@@ -329,6 +329,7 @@ app-kind-pdf = PDF-asiakirja
 app-kind-image = { $format }-kuva
 app-kind-svg = SVG-piirros
 app-kind-markdown = Markdown-asiakirja
+app-kind-text = Tekstitiedosto
 app-file-dialog-failed = Tiedostoikkunan näyttäminen epäonnistui: { $error }
 
 ## Actions
@@ -389,6 +390,7 @@ dialog-filter-pdf = PDF-asiakirjat
 dialog-filter-images = Kuvat
 dialog-filter-svg = SVG-piirrokset
 dialog-filter-markdown = Markdown-tiedostot
+dialog-filter-text = Tekstitiedostot
 dialog-choose-signatures = Valitse allekirjoitusten kansio
 dialog-choose-versions = Valitse versiohistorian kansio
 dialog-choose-bookmarks = Valitse kirjanmerkkitiedosto
@@ -415,6 +417,11 @@ settings-language-system = Järjestelmän oletus: { $language }
 settings-input-language = Syöttökieli
 settings-input-language-system = Seuraa näppäimistöasettelua
 settings-input-language-note = Määrittää, kummasta reunasta tyhjä tekstikenttä alkaa. Kirjoittamasi teksti säilyttää oman suuntansa.
+settings-text-editor = Tekstieditori
+settings-editor-font-system = Järjestelmän tasalevyinen fontti
+settings-editor-font-note = Tekstitiedostoja ja Markdownin lähdekoodia muokataan tällä fontilla. Luettelossa on vain tasalevyisiä fontteja.
+settings-vim = Vim-liikkeet
+settings-vim-note = Muokkaa Vimin tiloilla ja komennoilla: Esc siirtää normaalitilaan, i aloittaa kirjoittamisen ja :w tallentaa.
 
 settings-appearance-system = Järjestelmä
 settings-appearance-light = Vaalea
@@ -587,6 +594,7 @@ markdown-larger-text = Suurempi teksti
 markdown-zoom = { $percent } %
 markdown-actual-size = Todellinen koko
 markdown-limit-width = Rajoita tekstin leveyttä
+markdown-edit-source = Muokkaa lähdekoodia
 markdown-inspector = Tiedot
 markdown-export = Vie
 markdown-settings = Asetukset
@@ -595,6 +603,28 @@ markdown-document = Asiakirja
 markdown-words = Sanat
 markdown-lines = Rivit
 markdown-pictures = Kuvat
+
+## Text editor
+
+editor-text = Teksti
+editor-position = Rv { $line }, sar { $column }
+editor-vim-normal = NORMAALI
+editor-vim-insert = SYÖTTÖ
+editor-vim-visual = VALINTA
+editor-vim-visual-line = VALINTARIVI
+editor-vim-unknown = Ei ole editorikomento: { $command }
+editor-vim-not-found = Ei löytynyt: { $text }
+editor-too-large = Tämä tiedosto on liian suuri avattavaksi tekstinä.
+editor-changed-elsewhere = Toinen sovellus muutti tätä tiedostoa. Muokkauksesi korvaavat sen tekstin tallennettaessa; aiempi teksti säilyy kohdassa ”Palauta versioon”.
+editor-save-failed = Tiedoston tallentaminen epäonnistui: { $error }
+editor-keep-failed = Tiedoston aiemman version säilyttäminen epäonnistui: { $error }
+editor-saving-stopped = Tallentaminen keskeytyi
+editor-revert-to = Palauta versioon
+editor-no-versions-kept = Aiempia versioita ei vielä ole. Tiedoston alkuperäinen sisältö säilytetään, kun ensimmäinen muokkaus tallennetaan.
+editor-revert = Palauta
+editor-no-versions = Versioille ei ole tallennuspaikkaa
+editor-revert-failed = Palauttaminen epäonnistui: { $error }
+editor-reverting-stopped = Palauttaminen keskeytyi
 
 ## Image details
 

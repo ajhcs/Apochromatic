@@ -334,6 +334,7 @@ app-kind-pdf = PDF دستاویز
 app-kind-image = { $format } تصویر
 app-kind-svg = SVG ڈرائنگ
 app-kind-markdown = Markdown دستاویز
+app-kind-text = ٹیکسٹ فائل
 app-file-dialog-failed = فائل ڈائیلاگ نہیں دکھایا جا سکا: { $error }
 
 ## Actions
@@ -394,6 +395,7 @@ dialog-filter-pdf = PDF دستاویزات
 dialog-filter-images = تصاویر
 dialog-filter-svg = SVG ڈرائنگز
 dialog-filter-markdown = Markdown
+dialog-filter-text = ٹیکسٹ فائلیں
 dialog-choose-signatures = دستخطوں کا فولڈر منتخب کریں
 dialog-choose-versions = ورژن ہسٹری کا فولڈر منتخب کریں
 dialog-choose-bookmarks = بک مارکس کی فائل منتخب کریں
@@ -420,6 +422,11 @@ settings-language-system = سسٹم ڈیفالٹ: { $language }
 settings-input-language = ان پٹ زبان
 settings-input-language-system = کی بورڈ لے آؤٹ کے مطابق
 settings-input-language-note = طے کرتا ہے کہ خالی ٹیکسٹ فیلڈ کس طرف سے شروع ہو۔ آپ جو متن ٹائپ کرتے ہیں وہ اپنی سمت برقرار رکھتا ہے۔
+settings-text-editor = ٹیکسٹ ایڈیٹر
+settings-editor-font-system = سسٹم کا یکساں چوڑائی والا فونٹ
+settings-editor-font-note = ٹیکسٹ فائلوں اور Markdown کے سورس میں اسی فونٹ میں ترمیم ہوتی ہے۔ صرف یکساں چوڑائی والے فونٹ دکھائے جاتے ہیں۔
+settings-vim = Vim موشنز
+settings-vim-note = vim کے موڈز اور کمانڈز سے ترمیم کریں: Esc سے نارمل موڈ، i سے ٹائپ کریں، ‎:w سے محفوظ کریں۔
 
 settings-appearance-system = سسٹم
 settings-appearance-light = روشن
@@ -592,6 +599,7 @@ markdown-larger-text = بڑا متن
 markdown-zoom = { $percent }%
 markdown-actual-size = اصل سائز
 markdown-limit-width = متن کی چوڑائی محدود کریں
+markdown-edit-source = سورس میں ترمیم کریں
 markdown-inspector = انسپکٹر
 markdown-export = برآمد کریں
 markdown-settings = ترتیبات
@@ -600,6 +608,28 @@ markdown-document = دستاویز
 markdown-words = الفاظ
 markdown-lines = سطریں
 markdown-pictures = تصاویر
+
+## Text editor
+
+editor-text = متن
+editor-position = سطر { $line }، کالم { $column }
+editor-vim-normal = NORMAL
+editor-vim-insert = INSERT
+editor-vim-visual = VISUAL
+editor-vim-visual-line = VISUAL LINE
+editor-vim-unknown = ایڈیٹر کی کمانڈ نہیں: { $command }
+editor-vim-not-found = نہیں ملا: { $text }
+editor-too-large = یہ فائل بطور متن کھولنے کے لیے بہت بڑی ہے۔
+editor-changed-elsewhere = کسی دوسری ایپ نے یہ فائل بدل دی ہے۔ محفوظ ہونے پر آپ کی ترامیم اس کے متن کی جگہ لے لیں گی؛ اس کا پچھلا متن “کسی ورژن پر بحال کریں” میں رکھا جاتا ہے۔
+editor-save-failed = فائل محفوظ نہیں کی جا سکی: { $error }
+editor-keep-failed = فائل کا پچھلا ورژن نہیں رکھا جا سکا: { $error }
+editor-saving-stopped = محفوظ کرنا رک گیا
+editor-revert-to = کسی ورژن پر بحال کریں
+editor-no-versions-kept = ابھی کوئی پچھلا ورژن نہیں۔ پہلی ترمیم محفوظ ہونے پر فائل اپنی پہلی حالت میں رکھ لی جاتی ہے۔
+editor-revert = بحال کریں
+editor-no-versions = ورژن رکھنے کی کوئی جگہ نہیں
+editor-revert-failed = بحال نہیں کیا جا سکا: { $error }
+editor-reverting-stopped = بحال کرنا رک گیا
 
 ## Image details
 

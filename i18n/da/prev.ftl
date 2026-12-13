@@ -401,6 +401,7 @@ app-kind-pdf = PDF-dokument
 app-kind-image = { $format }-billede
 app-kind-svg = SVG-tegning
 app-kind-markdown = Markdown-dokument
+app-kind-text = Tekstfil
 app-file-dialog-failed = Fildialogen kunne ikke vises: { $error }
 
 ## Actions
@@ -469,6 +470,7 @@ dialog-filter-pdf = PDF-dokumenter
 dialog-filter-images = Billeder
 dialog-filter-svg = SVG-tegninger
 dialog-filter-markdown = Markdown
+dialog-filter-text = Tekstfiler
 dialog-choose-signatures = Vælg mappen til underskrifter
 dialog-choose-versions = Vælg mappen til versionshistorik
 dialog-choose-bookmarks = Vælg filen til bogmærker
@@ -501,6 +503,15 @@ settings-language-system = Systemstandard: { $language }
 settings-input-language = Indtastningssprog
 settings-input-language-system = Følg tastaturlayoutet
 settings-input-language-note = Bestemmer, hvilken side et tomt tekstfelt starter i. Tekst, du skriver, beholder sin egen retning.
+# The section for editing text files and Markdown's source.
+settings-text-editor = Teksteditor
+# The first entry of the editor's font list.
+settings-editor-font-system = Systemets skrift med fast bredde
+settings-editor-font-note = Tekstfiler og Markdown-kildetekst redigeres med denne skrift. Kun skrifter med fast bredde vises.
+# Vim is the name of a text editor; "motions" are its keys for moving
+# and editing, which this turns on. Keep "Vim" as it is.
+settings-vim = Vim-bevægelser
+settings-vim-note = Rediger med Vims tilstande og kommandoer: Esc for normal tilstand, i for at skrive, :w for at gemme.
 
 settings-appearance-system = System
 settings-appearance-light = Lys
@@ -713,6 +724,8 @@ markdown-larger-text = Større tekst
 markdown-zoom = { $percent }%
 markdown-actual-size = Faktisk størrelse
 markdown-limit-width = Begræns tekstbredden
+# Shows the Markdown's text beside the document, to edit it.
+markdown-edit-source = Rediger kildetekst
 # Tooltip and panel title.
 markdown-inspector = Inspektør
 markdown-export = Eksporter
@@ -723,6 +736,36 @@ markdown-document = Dokument
 markdown-words = Ord
 markdown-lines = Linjer
 markdown-pictures = Billeder
+
+## Text editor
+# Text files open in the editor, and Markdown's source can be edited.
+# Edits are saved a moment after the typing stops.
+
+# The inspector heading over a text file's counts.
+editor-text = Tekst
+# Where the cursor is, under the editor: line and column numbers.
+editor-position = Lin { $line }, Kol { $column }
+# Vim's modes, shown under the editor as vim shows them.
+editor-vim-normal = NORMAL
+editor-vim-insert = INDSÆT
+editor-vim-visual = VISUEL
+editor-vim-visual-line = VISUEL LINJE
+# $command is what was typed after a colon.
+editor-vim-unknown = Ikke en editor-kommando: { $command }
+editor-vim-not-found = Ikke fundet: { $text }
+editor-too-large = Denne fil er for stor til at blive åbnet som tekst.
+editor-changed-elsewhere = En anden app har ændret denne fil. Når dine ændringer gemmes, erstatter de filens tekst; den tidligere tekst bevares under Gendan til.
+editor-save-failed = Filen kunne ikke gemmes: { $error }
+editor-keep-failed = Filens tidligere version kunne ikke bevares: { $error }
+# Shown if saving ends unexpectedly.
+editor-saving-stopped = Lagringen stoppede
+editor-revert-to = Gendan til
+editor-no-versions-kept = Ingen tidligere versioner endnu. Filen, som den var, bevares, når den første ændring gemmes.
+editor-revert = Gendan
+editor-no-versions = Intet sted at gemme versioner
+editor-revert-failed = Kunne ikke gendanne: { $error }
+# Shown if reverting ends unexpectedly.
+editor-reverting-stopped = Gendannelsen stoppede
 
 ## Image details
 # The camera's data in the image inspector: group headings, field names

@@ -333,6 +333,7 @@ app-kind-pdf = PDF ஆவணம்
 app-kind-image = { $format } படம்
 app-kind-svg = SVG வரைபடம்
 app-kind-markdown = Markdown ஆவணம்
+app-kind-text = உரைக் கோப்பு
 app-file-dialog-failed = கோப்பு உரையாடலைக் காட்ட முடியவில்லை: { $error }
 
 ## Actions
@@ -393,6 +394,7 @@ dialog-filter-pdf = PDF ஆவணங்கள்
 dialog-filter-images = படங்கள்
 dialog-filter-svg = SVG வரைபடங்கள்
 dialog-filter-markdown = Markdown
+dialog-filter-text = உரைக் கோப்புகள்
 dialog-choose-signatures = கையொப்பக் கோப்புறையைத் தேர்வுசெய்
 dialog-choose-versions = பதிப்பு வரலாற்றுக் கோப்புறையைத் தேர்வுசெய்
 dialog-choose-bookmarks = புத்தகக்குறிக் கோப்பைத் தேர்வுசெய்
@@ -419,6 +421,11 @@ settings-language-system = கணினி இயல்புநிலை: { $la
 settings-input-language = உள்ளீட்டு மொழி
 settings-input-language-system = விசைப்பலகை தளவமைப்பைப் பின்பற்று
 settings-input-language-note = வெற்று உரைப் புலம் எந்தப் பக்கத்திலிருந்து தொடங்கும் என்பதை அமைக்கும். நீங்கள் தட்டச்சிடும் உரை அதன் சொந்தத் திசையைத் தக்கவைக்கும்.
+settings-text-editor = உரைத் திருத்தி
+settings-editor-font-system = கணினியின் நிலையான அகல எழுத்துரு
+settings-editor-font-note = உரைக் கோப்புகளும் Markdown மூலமும் இந்த எழுத்துருவில் திருத்தப்படும். நிலையான அகல எழுத்துருக்கள் மட்டுமே பட்டியலிடப்படும்.
+settings-vim = Vim மோஷன்கள்
+settings-vim-note = vim-இன் பயன்முறைகள், கட்டளைகளைக் கொண்டு திருத்தவும்: இயல்புப் பயன்முறைக்கு Esc, தட்டச்சிட i, சேமிக்க :w.
 
 settings-appearance-system = கணினி
 settings-appearance-light = வெளிர்
@@ -591,6 +598,7 @@ markdown-larger-text = பெரிய உரை
 markdown-zoom = { $percent }%
 markdown-actual-size = உண்மையான அளவு
 markdown-limit-width = உரையின் அகலத்தைக் கட்டுப்படுத்து
+markdown-edit-source = மூலத்தைத் திருத்து
 markdown-inspector = ஆய்வி
 markdown-export = ஏற்றுமதி செய்
 markdown-settings = அமைப்புகள்
@@ -599,6 +607,28 @@ markdown-document = ஆவணம்
 markdown-words = சொற்கள்
 markdown-lines = வரிகள்
 markdown-pictures = படங்கள்
+
+## Text editor
+
+editor-text = உரை
+editor-position = வரி { $line }, நெடுவரிசை { $column }
+editor-vim-normal = NORMAL
+editor-vim-insert = INSERT
+editor-vim-visual = VISUAL
+editor-vim-visual-line = VISUAL LINE
+editor-vim-unknown = திருத்தியின் கட்டளை அல்ல: { $command }
+editor-vim-not-found = கிடைக்கவில்லை: { $text }
+editor-too-large = இந்தக் கோப்பு உரையாகத் திறக்க முடியாத அளவுக்குப் பெரியது.
+editor-changed-elsewhere = வேறொரு பயன்பாடு இந்தக் கோப்பை மாற்றியுள்ளது. உங்கள் திருத்தங்கள் சேமிக்கப்படும்போது அதன் உரைக்குப் பதிலாக அமையும்; அதில் முன்பு இருந்த உரை “முந்தைய பதிப்புக்கு மீட்டமை” என்பதில் வைக்கப்படும்.
+editor-save-failed = கோப்பைச் சேமிக்க முடியவில்லை: { $error }
+editor-keep-failed = கோப்பின் முந்தைய பதிப்பை வைத்திருக்க முடியவில்லை: { $error }
+editor-saving-stopped = சேமித்தல் நின்றுவிட்டது
+editor-revert-to = முந்தைய பதிப்புக்கு மீட்டமை
+editor-no-versions-kept = இன்னும் முந்தைய பதிப்புகள் இல்லை. முதல் திருத்தம் சேமிக்கப்படும்போது, கோப்பு முன்பு இருந்தபடியே வைக்கப்படும்.
+editor-revert = மீட்டமை
+editor-no-versions = பதிப்புகளை வைத்திருக்க இடம் இல்லை
+editor-revert-failed = மீட்டமைக்க முடியவில்லை: { $error }
+editor-reverting-stopped = மீட்டமைத்தல் நின்றுவிட்டது
 
 ## Image details
 

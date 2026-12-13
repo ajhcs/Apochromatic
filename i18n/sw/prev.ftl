@@ -336,6 +336,7 @@ app-kind-pdf = Hati ya PDF
 app-kind-image = Picha ya { $format }
 app-kind-svg = Mchoro wa SVG
 app-kind-markdown = Hati ya Markdown
+app-kind-text = Faili ya maandishi
 app-file-dialog-failed = Imeshindwa kuonyesha kidirisha cha faili: { $error }
 
 ## Actions
@@ -396,6 +397,7 @@ dialog-filter-pdf = Hati za PDF
 dialog-filter-images = Picha
 dialog-filter-svg = Michoro ya SVG
 dialog-filter-markdown = Markdown
+dialog-filter-text = Faili za maandishi
 dialog-choose-signatures = Chagua folda ya sahihi
 dialog-choose-versions = Chagua folda ya historia ya matoleo
 dialog-choose-bookmarks = Chagua faili ya alamisho
@@ -422,6 +424,11 @@ settings-language-system = Chaguomsingi la mfumo: { $language }
 settings-input-language = Lugha ya kuingiza
 settings-input-language-system = Fuata mpangilio wa kibodi
 settings-input-language-note = Huweka upande ambao sehemu tupu ya maandishi inaanzia. Maandishi unayoandika hubaki na mwelekeo wake.
+settings-text-editor = Kihariri cha maandishi
+settings-editor-font-system = Fonti ya mfumo ya upana usiobadilika
+settings-editor-font-note = Faili za maandishi na chanzo cha Markdown huhaririwa kwa fonti hii. Fonti za upana usiobadilika pekee ndizo zinazoorodheshwa.
+settings-vim = Miondoko ya Vim
+settings-vim-note = Hariri kwa hali na amri za vim: Esc kwa hali ya kawaida, i kuandika, :w kuhifadhi.
 
 settings-appearance-system = Mfumo
 settings-appearance-light = Angavu
@@ -594,6 +601,7 @@ markdown-larger-text = Maandishi makubwa zaidi
 markdown-zoom = { $percent }%
 markdown-actual-size = Ukubwa halisi
 markdown-limit-width = Weka kikomo cha upana wa maandishi
+markdown-edit-source = Hariri chanzo
 markdown-inspector = Kikaguzi
 markdown-export = Hamisha
 markdown-settings = Mipangilio
@@ -602,6 +610,28 @@ markdown-document = Hati
 markdown-words = Maneno
 markdown-lines = Mistari
 markdown-pictures = Picha
+
+## Text editor
+
+editor-text = Maandishi
+editor-position = Mstari { $line }, Safu { $column }
+editor-vim-normal = NORMAL
+editor-vim-insert = INSERT
+editor-vim-visual = VISUAL
+editor-vim-visual-line = VISUAL LINE
+editor-vim-unknown = Si amri ya kihariri: { $command }
+editor-vim-not-found = Haikupatikana: { $text }
+editor-too-large = Faili hii ni kubwa mno kuweza kufunguliwa kama maandishi.
+editor-changed-elsewhere = Programu nyingine imebadilisha faili hii. Mabadiliko yako yakihifadhiwa yatachukua nafasi ya maandishi yake; maandishi iliyokuwa nayo yanabaki katika Rejesha Hadi.
+editor-save-failed = Imeshindwa kuhifadhi faili: { $error }
+editor-keep-failed = Imeshindwa kuhifadhi toleo la awali la faili: { $error }
+editor-saving-stopped = Kuhifadhi kumesimama
+editor-revert-to = Rejesha Hadi
+editor-no-versions-kept = Bado hakuna matoleo ya awali. Faili kama ilivyokuwa hutunzwa badiliko la kwanza linapohifadhiwa.
+editor-revert = Rejesha
+editor-no-versions = Hakuna mahali pa kuhifadhi matoleo
+editor-revert-failed = Imeshindwa kurejesha: { $error }
+editor-reverting-stopped = Kurejesha kumesimama
 
 ## Image details
 

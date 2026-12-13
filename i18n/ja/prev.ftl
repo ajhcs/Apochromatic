@@ -374,6 +374,7 @@ app-kind-pdf = PDF書類
 app-kind-image = { $format }画像
 app-kind-svg = SVGドローイング
 app-kind-markdown = Markdown書類
+app-kind-text = テキストファイル
 app-file-dialog-failed = ファイルダイアログを表示できませんでした：{ $error }
 
 ## Actions
@@ -442,6 +443,7 @@ dialog-filter-pdf = PDF書類
 dialog-filter-images = 画像
 dialog-filter-svg = SVGドローイング
 dialog-filter-markdown = Markdown
+dialog-filter-text = テキストファイル
 dialog-choose-signatures = 署名フォルダを選択
 dialog-choose-versions = バージョン履歴フォルダを選択
 dialog-choose-bookmarks = ブックマークファイルを選択
@@ -474,6 +476,15 @@ settings-language-system = システムのデフォルト：{ $language }
 settings-input-language = 入力言語
 settings-input-language-system = キーボードレイアウトに従う
 settings-input-language-note = 空のテキストフィールドで入力を始める側を決めます。入力したテキストはそれぞれの方向を保ちます。
+# The section for editing text files and Markdown's source.
+settings-text-editor = テキストエディタ
+# The first entry of the editor's font list.
+settings-editor-font-system = システムの等幅フォント
+settings-editor-font-note = テキストファイルとMarkdownのソースはこのフォントで編集します。一覧には等幅フォントだけが表示されます。
+# Vim is the name of a text editor; "motions" are its keys for moving
+# and editing, which this turns on. Keep "Vim" as it is.
+settings-vim = Vimモーション
+settings-vim-note = Vimのモードとコマンドで編集します：Escでノーマルモード、iで入力、:wで保存。
 
 settings-appearance-system = システム
 settings-appearance-light = ライト
@@ -683,6 +694,8 @@ markdown-larger-text = 文字を大きく
 markdown-zoom = { $percent }%
 markdown-actual-size = 実際のサイズ
 markdown-limit-width = テキストの幅を制限
+# Shows the Markdown's text beside the document, to edit it.
+markdown-edit-source = ソースを編集
 # Tooltip and panel title.
 markdown-inspector = インスペクタ
 markdown-export = 書き出す
@@ -693,6 +706,36 @@ markdown-document = 書類
 markdown-words = 単語数
 markdown-lines = 行数
 markdown-pictures = 画像
+
+## Text editor
+# Text files open in the editor, and Markdown's source can be edited.
+# Edits are saved a moment after the typing stops.
+
+# The inspector heading over a text file's counts.
+editor-text = テキスト
+# Where the cursor is, under the editor: line and column numbers.
+editor-position = 行 { $line }、列 { $column }
+# Vim's modes, shown under the editor as vim shows them.
+editor-vim-normal = ノーマル
+editor-vim-insert = 挿入
+editor-vim-visual = ビジュアル
+editor-vim-visual-line = ビジュアル 行
+# $command is what was typed after a colon.
+editor-vim-unknown = エディタのコマンドではありません：{ $command }
+editor-vim-not-found = 見つかりません：{ $text }
+editor-too-large = このファイルは大きすぎるため、テキストとして開けません。
+editor-changed-elsewhere = 別のアプリがこのファイルを変更しました。保存すると、編集内容でそのテキストが置き換えられます。元のテキストは「バージョンを戻す」に保持されます。
+editor-save-failed = ファイルを保存できませんでした：{ $error }
+editor-keep-failed = ファイルの以前のバージョンを保持できませんでした：{ $error }
+# Shown if saving ends unexpectedly.
+editor-saving-stopped = 保存が中断されました
+editor-revert-to = バージョンを戻す
+editor-no-versions-kept = 以前のバージョンはまだありません。最初の編集を保存するときに、元のファイルが保持されます。
+editor-revert = 復元
+editor-no-versions = バージョンを保存する場所がありません
+editor-revert-failed = 復元できませんでした：{ $error }
+# Shown if reverting ends unexpectedly.
+editor-reverting-stopped = 復元が中断されました
 
 ## Image details
 # The camera's data in the image inspector: group headings, field names

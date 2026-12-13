@@ -321,6 +321,7 @@ app-kind-pdf = Dokumen PDF
 app-kind-image = Gambar { $format }
 app-kind-svg = Grafik SVG
 app-kind-markdown = Dokumen Markdown
+app-kind-text = Berkas teks
 app-file-dialog-failed = Tidak dapat menampilkan dialog berkas: { $error }
 
 ## Actions
@@ -381,6 +382,7 @@ dialog-filter-pdf = Dokumen PDF
 dialog-filter-images = Gambar
 dialog-filter-svg = Grafik SVG
 dialog-filter-markdown = Markdown
+dialog-filter-text = Berkas teks
 dialog-choose-signatures = Pilih folder tanda tangan
 dialog-choose-versions = Pilih folder riwayat versi
 dialog-choose-bookmarks = Pilih berkas penanda
@@ -407,6 +409,11 @@ settings-language-system = Bawaan sistem: { $language }
 settings-input-language = Bahasa input
 settings-input-language-system = Ikuti tata letak keyboard
 settings-input-language-note = Menentukan sisi awal kolom teks yang kosong. Teks yang Anda ketik tetap mengikuti arahnya sendiri.
+settings-text-editor = Editor teks
+settings-editor-font-system = Fon lebar tetap sistem
+settings-editor-font-note = Berkas teks dan sumber Markdown diedit dengan fon ini. Hanya fon lebar tetap yang ditampilkan.
+settings-vim = Gerakan Vim
+settings-vim-note = Edit dengan mode dan perintah Vim: Esc untuk mode normal, i untuk mengetik, :w untuk menyimpan.
 
 settings-appearance-system = Sistem
 settings-appearance-light = Terang
@@ -578,6 +585,7 @@ markdown-larger-text = Teks lebih besar
 markdown-zoom = { $percent }%
 markdown-actual-size = Ukuran sebenarnya
 markdown-limit-width = Batasi lebar teks
+markdown-edit-source = Edit sumber
 markdown-inspector = Inspektur
 markdown-export = Ekspor
 markdown-settings = Pengaturan
@@ -586,6 +594,28 @@ markdown-document = Dokumen
 markdown-words = Kata
 markdown-lines = Baris
 markdown-pictures = Gambar
+
+## Text editor
+
+editor-text = Teks
+editor-position = Brs { $line }, Kol { $column }
+editor-vim-normal = NORMAL
+editor-vim-insert = INSERT
+editor-vim-visual = VISUAL
+editor-vim-visual-line = VISUAL LINE
+editor-vim-unknown = Bukan perintah editor: { $command }
+editor-vim-not-found = Tidak ditemukan: { $text }
+editor-too-large = Berkas ini terlalu besar untuk dibuka sebagai teks.
+editor-changed-elsewhere = Aplikasi lain mengubah berkas ini. Saat disimpan, editan Anda menggantikan teksnya; teks sebelumnya disimpan di “Kembalikan ke”.
+editor-save-failed = Tidak dapat menyimpan berkas: { $error }
+editor-keep-failed = Tidak dapat menyimpan versi sebelumnya dari berkas: { $error }
+editor-saving-stopped = Penyimpanan terhenti
+editor-revert-to = Kembalikan ke
+editor-no-versions-kept = Belum ada versi sebelumnya. Versi asli berkas disimpan begitu editan pertama tersimpan.
+editor-revert = Kembalikan
+editor-no-versions = Tidak ada tempat untuk menyimpan versi
+editor-revert-failed = Tidak dapat mengembalikan: { $error }
+editor-reverting-stopped = Pengembalian terhenti
 
 ## Image details
 

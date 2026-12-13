@@ -409,6 +409,7 @@ app-kind-pdf = PDF दस्तावेज़
 app-kind-image = { $format } छवि
 app-kind-svg = SVG ड्रॉइंग
 app-kind-markdown = Markdown दस्तावेज़
+app-kind-text = टेक्स्ट फ़ाइल
 app-file-dialog-failed = फ़ाइल डायलॉग नहीं दिखाया जा सका: { $error }
 
 ## Actions
@@ -477,6 +478,7 @@ dialog-filter-pdf = PDF दस्तावेज़
 dialog-filter-images = छवियाँ
 dialog-filter-svg = SVG ड्रॉइंग
 dialog-filter-markdown = Markdown
+dialog-filter-text = टेक्स्ट फ़ाइलें
 dialog-choose-signatures = हस्ताक्षर फ़ोल्डर चुनें
 dialog-choose-versions = संस्करण इतिहास फ़ोल्डर चुनें
 dialog-choose-bookmarks = बुकमार्क फ़ाइल चुनें
@@ -509,6 +511,15 @@ settings-language-system = सिस्टम डिफ़ॉल्ट: { $langu
 settings-input-language = इनपुट भाषा
 settings-input-language-system = कीबोर्ड लेआउट का पालन करें
 settings-input-language-note = यह तय करता है कि खाली टेक्स्ट फ़ील्ड किस ओर से शुरू हो। आपका टाइप किया गया टेक्स्ट अपनी दिशा बनाए रखता है।
+# The section for editing text files and Markdown's source.
+settings-text-editor = टेक्स्ट संपादक
+# The first entry of the editor's font list.
+settings-editor-font-system = सिस्टम का निश्चित चौड़ाई वाला फ़ॉन्ट
+settings-editor-font-note = टेक्स्ट फ़ाइलें और Markdown का स्रोत इसी फ़ॉन्ट में संपादित होते हैं। सूची में केवल निश्चित चौड़ाई वाले फ़ॉन्ट हैं।
+# Vim is the name of a text editor; "motions" are its keys for moving
+# and editing, which this turns on. Keep "Vim" as it is.
+settings-vim = Vim मोशन
+settings-vim-note = Vim के मोड और कमांड से संपादित करें: सामान्य मोड के लिए Esc, टाइप करने के लिए i, सहेजने के लिए :w।
 
 settings-appearance-system = सिस्टम
 settings-appearance-light = लाइट
@@ -721,6 +732,8 @@ markdown-larger-text = बड़ा टेक्स्ट
 markdown-zoom = { $percent }%
 markdown-actual-size = वास्तविक आकार
 markdown-limit-width = टेक्स्ट की चौड़ाई सीमित करें
+# Shows the Markdown's text beside the document, to edit it.
+markdown-edit-source = स्रोत संपादित करें
 # Tooltip and panel title.
 markdown-inspector = इंस्पेक्टर
 markdown-export = एक्सपोर्ट करें
@@ -731,6 +744,36 @@ markdown-document = दस्तावेज़
 markdown-words = शब्द
 markdown-lines = पंक्तियाँ
 markdown-pictures = छवियाँ
+
+## Text editor
+# Text files open in the editor, and Markdown's source can be edited.
+# Edits are saved a moment after the typing stops.
+
+# The inspector heading over a text file's counts.
+editor-text = टेक्स्ट
+# Where the cursor is, under the editor: line and column numbers.
+editor-position = पंक्ति { $line }, स्तंभ { $column }
+# Vim's modes, shown under the editor as vim shows them.
+editor-vim-normal = NORMAL
+editor-vim-insert = INSERT
+editor-vim-visual = VISUAL
+editor-vim-visual-line = VISUAL LINE
+# $command is what was typed after a colon.
+editor-vim-unknown = यह संपादक कमांड नहीं है: { $command }
+editor-vim-not-found = नहीं मिला: { $text }
+editor-too-large = यह फ़ाइल टेक्स्ट के रूप में खोलने के लिए बहुत बड़ी है।
+editor-changed-elsewhere = किसी दूसरे ऐप ने यह फ़ाइल बदल दी है। सहेजने पर आपके बदलाव उसके टेक्स्ट की जगह ले लेते हैं; उसका पिछला टेक्स्ट “पिछले संस्करण पर लौटें” में रखा जाता है।
+editor-save-failed = फ़ाइल सहेजी नहीं जा सकी: { $error }
+editor-keep-failed = फ़ाइल का पिछला संस्करण रखा नहीं जा सका: { $error }
+# Shown if saving ends unexpectedly.
+editor-saving-stopped = सहेजना रुक गया
+editor-revert-to = पिछले संस्करण पर लौटें
+editor-no-versions-kept = अभी कोई पुराना संस्करण नहीं है। पहला बदलाव सहेजते समय फ़ाइल का मूल रूप रख लिया जाता है।
+editor-revert = लौटें
+editor-no-versions = संस्करण रखने के लिए कोई जगह नहीं है
+editor-revert-failed = पिछले संस्करण पर नहीं लौटा जा सका: { $error }
+# Shown if reverting ends unexpectedly.
+editor-reverting-stopped = पिछले संस्करण पर लौटना रुक गया
 
 ## Image details
 # The camera's data in the image inspector: group headings, field names

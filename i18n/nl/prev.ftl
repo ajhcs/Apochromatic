@@ -401,6 +401,7 @@ app-kind-pdf = PDF-document
 app-kind-image = { $format }-afbeelding
 app-kind-svg = SVG-tekening
 app-kind-markdown = Markdown-document
+app-kind-text = Tekstbestand
 app-file-dialog-failed = Kan het bestandsvenster niet tonen: { $error }
 
 ## Actions
@@ -472,6 +473,7 @@ dialog-filter-pdf = PDF-documenten
 dialog-filter-images = Afbeeldingen
 dialog-filter-svg = SVG-tekeningen
 dialog-filter-markdown = Markdown
+dialog-filter-text = Tekstbestanden
 dialog-choose-signatures = Kies de map voor handtekeningen
 dialog-choose-versions = Kies de map voor de versiegeschiedenis
 dialog-choose-bookmarks = Kies het bestand voor bladwijzers
@@ -504,6 +506,15 @@ settings-language-system = Systeemstandaard: { $language }
 settings-input-language = Invoertaal
 settings-input-language-system = Toetsenbordindeling volgen
 settings-input-language-note = Bepaalt aan welke kant een leeg tekstveld begint. Getypte tekst houdt zijn eigen richting.
+# The section for editing text files and Markdown's source.
+settings-text-editor = Teksteditor
+# The first entry of the editor's font list.
+settings-editor-font-system = Systeemlettertype met vaste breedte
+settings-editor-font-note = Tekstbestanden en de brontekst van Markdown worden in dit lettertype bewerkt. Alleen lettertypen met vaste breedte staan in de lijst.
+# Vim is the name of a text editor; "motions" are its keys for moving
+# and editing, which this turns on. Keep "Vim" as it is.
+settings-vim = Vim-bewegingen
+settings-vim-note = Bewerk met de modi en opdrachten van vim: Esc voor de normaalmodus, i om te typen, :w om op te slaan.
 
 settings-appearance-system = Systeem
 settings-appearance-light = Licht
@@ -716,6 +727,8 @@ markdown-larger-text = Grotere tekst
 markdown-zoom = { $percent }%
 markdown-actual-size = Ware grootte
 markdown-limit-width = Tekstbreedte beperken
+# Shows the Markdown's text beside the document, to edit it.
+markdown-edit-source = Brontekst bewerken
 # Tooltip and panel title.
 markdown-inspector = Infovenster
 markdown-export = Exporteren
@@ -726,6 +739,36 @@ markdown-document = Document
 markdown-words = Woorden
 markdown-lines = Regels
 markdown-pictures = Afbeeldingen
+
+## Text editor
+# Text files open in the editor, and Markdown's source can be edited.
+# Edits are saved a moment after the typing stops.
+
+# The inspector heading over a text file's counts.
+editor-text = Tekst
+# Where the cursor is, under the editor: line and column numbers.
+editor-position = Rg { $line }, kol { $column }
+# Vim's modes, shown under the editor as vim shows them.
+editor-vim-normal = NORMAAL
+editor-vim-insert = INVOEGEN
+editor-vim-visual = VISUEEL
+editor-vim-visual-line = VISUELE REGEL
+# $command is what was typed after a colon.
+editor-vim-unknown = Geen editoropdracht: { $command }
+editor-vim-not-found = Niet gevonden: { $text }
+editor-too-large = Dit bestand is te groot om als tekst te openen.
+editor-changed-elsewhere = Een andere app heeft dit bestand gewijzigd. Bij het opslaan vervangen je wijzigingen de tekst ervan; de tekst die het had, blijft bewaard onder Terugzetten naar.
+editor-save-failed = Kan het bestand niet opslaan: { $error }
+editor-keep-failed = Kan de eerdere versie van het bestand niet behouden: { $error }
+# Shown if saving ends unexpectedly.
+editor-saving-stopped = Opslaan is gestopt
+editor-revert-to = Terugzetten naar
+editor-no-versions-kept = Nog geen eerdere versies. Het bestand zoals het was, wordt bewaard zodra de eerste wijziging is opgeslagen.
+editor-revert = Terugzetten
+editor-no-versions = Geen plek om versies te bewaren
+editor-revert-failed = Kan niet terugzetten: { $error }
+# Shown if reverting ends unexpectedly.
+editor-reverting-stopped = Terugzetten is gestopt
 
 ## Image details
 # The camera's data in the image inspector: group headings, field names

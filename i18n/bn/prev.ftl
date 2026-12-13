@@ -332,6 +332,7 @@ app-kind-pdf = PDF নথি
 app-kind-image = { $format } ছবি
 app-kind-svg = SVG অঙ্কন
 app-kind-markdown = Markdown নথি
+app-kind-text = টেক্সট ফাইল
 app-file-dialog-failed = ফাইল ডায়ালগ দেখানো যায়নি: { $error }
 
 ## Actions
@@ -392,6 +393,7 @@ dialog-filter-pdf = PDF নথি
 dialog-filter-images = ছবি
 dialog-filter-svg = SVG অঙ্কন
 dialog-filter-markdown = Markdown
+dialog-filter-text = টেক্সট ফাইল
 dialog-choose-signatures = স্বাক্ষরের ফোল্ডার বেছে নিন
 dialog-choose-versions = সংস্করণ ইতিহাসের ফোল্ডার বেছে নিন
 dialog-choose-bookmarks = বুকমার্ক ফাইল বেছে নিন
@@ -418,6 +420,11 @@ settings-language-system = সিস্টেম ডিফল্ট: { $language
 settings-input-language = ইনপুট ভাষা
 settings-input-language-system = কীবোর্ড লেআউট অনুসরণ করুন
 settings-input-language-note = খালি টেক্সট ফিল্ড কোন দিক থেকে শুরু হবে তা ঠিক করে। আপনার টাইপ করা টেক্সট নিজের দিক বজায় রাখে।
+settings-text-editor = টেক্সট এডিটর
+settings-editor-font-system = সিস্টেমের নির্দিষ্ট-প্রস্থের ফন্ট
+settings-editor-font-note = টেক্সট ফাইল ও Markdown-এর উৎস এই ফন্টে সম্পাদনা করা হয়। শুধু নির্দিষ্ট-প্রস্থের ফন্টগুলো দেখানো হয়।
+settings-vim = Vim মোশন
+settings-vim-note = Vim-এর মোড ও কমান্ড দিয়ে সম্পাদনা করুন: নরমাল মোডের জন্য Esc, টাইপ করতে i, সংরক্ষণ করতে :w।
 
 settings-appearance-system = সিস্টেম
 settings-appearance-light = হালকা
@@ -590,6 +597,7 @@ markdown-larger-text = বড় লেখা
 markdown-zoom = { $percent }%
 markdown-actual-size = প্রকৃত আকার
 markdown-limit-width = লেখার প্রস্থ সীমিত করুন
+markdown-edit-source = উৎস সম্পাদনা করুন
 markdown-inspector = পরিদর্শক
 markdown-export = রপ্তানি করুন
 markdown-settings = সেটিংস
@@ -598,6 +606,28 @@ markdown-document = নথি
 markdown-words = শব্দ
 markdown-lines = লাইন
 markdown-pictures = ছবি
+
+## Text editor
+
+editor-text = টেক্সট
+editor-position = লাইন { $line }, কলাম { $column }
+editor-vim-normal = NORMAL
+editor-vim-insert = INSERT
+editor-vim-visual = VISUAL
+editor-vim-visual-line = VISUAL LINE
+editor-vim-unknown = এডিটরের কমান্ড নয়: { $command }
+editor-vim-not-found = পাওয়া যায়নি: { $text }
+editor-too-large = এই ফাইলটি টেক্সট হিসেবে খোলার জন্য খুব বড়।
+editor-changed-elsewhere = অন্য একটি অ্যাপ এই ফাইলটি পরিবর্তন করেছে। সংরক্ষণ করলে আপনার সম্পাদনা ফাইলটির লেখা প্রতিস্থাপন করবে; আগের লেখা “আগের সংস্করণে ফেরান”-এ রাখা থাকে।
+editor-save-failed = ফাইলটি সংরক্ষণ করা যায়নি: { $error }
+editor-keep-failed = ফাইলটির আগের সংস্করণ রাখা যায়নি: { $error }
+editor-saving-stopped = সংরক্ষণ থেমে গেছে
+editor-revert-to = আগের সংস্করণে ফেরান
+editor-no-versions-kept = এখনো কোনো আগের সংস্করণ নেই। প্রথম সম্পাদনা সংরক্ষণ করার সময় ফাইলটি যেমন ছিল তেমনই রাখা হয়।
+editor-revert = ফেরান
+editor-no-versions = সংস্করণ রাখার কোনো জায়গা নেই
+editor-revert-failed = আগের সংস্করণে ফেরানো যায়নি: { $error }
+editor-reverting-stopped = আগের সংস্করণে ফেরানো থেমে গেছে
 
 ## Image details
 

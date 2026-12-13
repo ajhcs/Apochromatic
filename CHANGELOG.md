@@ -3,6 +3,26 @@
 All notable changes to prev. Versions follow
 [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+### Added
+
+- Markdown windows have an Edit source button, which shows the file's
+  Markdown beside the document, highlighted, to edit. The document
+  follows each keystroke, and the file saves a moment after typing
+  stops, with the original kept for Revert To.
+- Text files of any kind open in the same editor, without a preview,
+  with find, undo and the cursor's line and column under the text.
+- Settings has a Text editor section: the editor's font, from the fixed
+  width fonts installed, and Vim motions, with vim's modes, counts,
+  operators, text objects, search and `:` commands.
+
+### Fixed
+
+- In a narrow window, toolbar buttons move into the More menu instead
+  of shrinking, and the full screen and close buttons always stay.
+  Markdown windows have a More menu too.
+
 ## [2.4.3] - 2026-12-11
 
 ### Added

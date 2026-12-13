@@ -10,8 +10,8 @@ Website and downloads: **[prev.run](https://prev.run)**
 
 > **Status:** [released](https://github.com/scrambletools/prev/releases/latest)
 > for Linux and Windows on x86_64 and ARM64, Linux on RISC-V, and
-> macOS on Apple Silicon and Intel, with the interface in 38 languages. PDF, image, SVG and Markdown viewing, image editing, PDF
-> markup, form filling, signatures, page editing, redaction and printing
+> macOS on Apple Silicon and Intel, with the interface in 38 languages. PDF, image, SVG and Markdown viewing, image, Markdown and text
+> editing, PDF markup, form filling, signatures, page editing, redaction and printing
 > all work, and an assistant and outside AI agents can do them for you.
 > See the [development plan](docs/PLAN.md) for what comes next.
 
@@ -137,7 +137,14 @@ For a walkthrough of every feature with more screenshots, see
 - **Markdown** with tables, task lists, syntax highlighted code and images;
   reloads when the file changes on disk. Text size, search and an
   inspector, as in the other windows, export as a picture, and printing
-  on light pages that end between lines.
+  on light pages that end between lines. Edit source puts the
+  highlighted Markdown beside the document, which follows each
+  keystroke; the file saves a moment after typing stops, and the
+  original is kept for Revert To.
+- **Text files** of any kind open straight into the same editor, with
+  find, undo and the cursor's line and column under the text. It draws
+  in a fixed width font chosen in Settings, where Vim motions can be
+  turned on.
 - **Material Design 3 interface:** an
   [M3 Expressive](https://m3.material.io) look with Roboto Flex, Material
   Symbols icons, spring motion and keyboard focus (Tab and Shift+Tab).

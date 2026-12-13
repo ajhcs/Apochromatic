@@ -233,6 +233,7 @@ impl Prev {
                         Ok(Some(FileKind::Pdf)) => "a PDF",
                         Ok(Some(FileKind::Image(_) | FileKind::Svg)) => "an image",
                         Ok(Some(FileKind::Markdown)) => "a Markdown document",
+                        Ok(Some(FileKind::Text)) => "a text file",
                         _ => "a file",
                     };
                     Some(format!("{name}, {kind}"))

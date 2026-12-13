@@ -2461,8 +2461,7 @@ impl ImageWindow {
         let is_svg = matches!(self.items[self.current].source, Source::Svg);
         use component::{DIVIDER_WIDTH, TOOL_WIDTH};
         let tools = |count: f32| count * TOOL_WIDTH + (count - 1.0) * 4.0;
-        // Each slot: its content, its width, when it moves into "More", and
-        // whether a divider goes before it in the bar.
+        // Each slot: its content, its width, when it goes into "More", lowest first, and a divider before it.
         let mut slots: Vec<(Element<'_, Message>, f32, Option<u8>, bool)> = Vec::new();
         // Open, and the sidebar's button when there are images to list.
         let mut start = vec![ui::open_file(Message::Open)];
@@ -2480,27 +2479,19 @@ impl ImageWindow {
         }
         let start_width = tools(start.len() as f32);
         slots.push((
-            row![component::group(start), component::toolbar_divider()]
-                .spacing(8)
-                .align_y(Center)
-                .into(),
+            component::group(start),
             start_width + DIVIDER_WIDTH + 8.0,
-            None,
+            Some(9),
             false,
         ));
         // As in the PDF toolbar: what is shown and the view on the left,
         // editing, panels and export on the right.
         let details_width = ui::font::measure(&details, Type::BodyMedium).ceil() + 8.0;
         slots.push((
-            row![
-                ui::styled(details, Type::BodyMedium)
-                    .style(style::on_surface_variant)
-                    .wrapping(text::Wrapping::None),
-                component::toolbar_divider(),
-            ]
-            .spacing(8)
-            .align_y(Center)
-            .into(),
+            ui::styled(details, Type::BodyMedium)
+                .style(style::on_surface_variant)
+                .wrapping(text::Wrapping::None)
+                .into(),
             details_width + DIVIDER_WIDTH + 8.0,
             Some(0),
             false,
@@ -2688,7 +2679,8 @@ impl ImageWindow {
             Some(6),
             false,
         ));
-        slots.push((undo, tools(2.0), None, false));
+        let undo_slot = slots.len();
+        slots.push((undo, tools(2.0), Some(7), false));
         slots.push((
             component::group([
                 component::floating_bars_toggle(Message::ToggleFloatingBars),
@@ -2699,7 +2691,7 @@ impl ImageWindow {
                 ),
             ]),
             TOOL_WIDTH * 2.0 + 4.0,
-            None,
+            Some(8),
             false,
         ));
         // The window's own buttons end the bar, after More.
@@ -2719,17 +2711,27 @@ impl ImageWindow {
         let shown = component::fitting_slots(width, &widths);
         let mut bar = crate::line![].spacing(8).align_y(Center);
         let mut hidden = Vec::new();
+        let mut right_shown = false;
         for (index, ((element, _, _, divider), shown)) in slots.into_iter().zip(shown).enumerate() {
             if index == right {
                 bar = bar.push(space::horizontal());
             }
-            if shown {
-                if divider {
-                    bar = bar.push(component::toolbar_divider());
+            if !shown {
+                // The room kept for undo while the markup bar has its own is not a button.
+                if !(index == undo_slot && markup_bar) {
+                    hidden.push(element);
                 }
-                bar = bar.push(element);
-            } else {
-                hidden.push(element);
+                continue;
+            }
+            // A divider sets a slot apart from shown tools on its side.
+            if divider && right_shown {
+                bar = bar.push(component::toolbar_divider());
+            }
+            right_shown |= index >= right;
+            bar = bar.push(element);
+            // Open and the details end with a divider.
+            if index < 2 {
+                bar = bar.push(component::toolbar_divider());
             }
         }
         if !hidden.is_empty() {

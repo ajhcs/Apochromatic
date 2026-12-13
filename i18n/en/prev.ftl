@@ -403,6 +403,7 @@ app-kind-pdf = PDF document
 app-kind-image = { $format } image
 app-kind-svg = SVG drawing
 app-kind-markdown = Markdown document
+app-kind-text = Text file
 app-file-dialog-failed = Could not show the file dialog: { $error }
 
 ## Actions
@@ -477,6 +478,7 @@ dialog-filter-pdf = PDF documents
 dialog-filter-images = Images
 dialog-filter-svg = SVG drawings
 dialog-filter-markdown = Markdown
+dialog-filter-text = Text files
 dialog-choose-signatures = Choose the signatures folder
 dialog-choose-versions = Choose the version history folder
 dialog-choose-bookmarks = Choose the bookmarks file
@@ -509,6 +511,15 @@ settings-language-system = System default: { $language }
 settings-input-language = Input language
 settings-input-language-system = Follow the keyboard layout
 settings-input-language-note = Sets the side an empty text field starts on. Text you type keeps its own direction.
+# The section for editing text files and Markdown's source.
+settings-text-editor = Text editor
+# The first entry of the editor's font list.
+settings-editor-font-system = System fixed width font
+settings-editor-font-note = Text files and Markdown's source are edited in this font. Only fixed width fonts are listed.
+# Vim is the name of a text editor; "motions" are its keys for moving
+# and editing, which this turns on. Keep "Vim" as it is.
+settings-vim = Vim motions
+settings-vim-note = Edit with vim's modes and commands: Esc for normal mode, i to type, :w to save.
 
 settings-appearance-system = System
 settings-appearance-light = Light
@@ -725,6 +736,8 @@ markdown-larger-text = Larger text
 markdown-zoom = { $percent }%
 markdown-actual-size = Actual size
 markdown-limit-width = Limit text width
+# Shows the Markdown's text beside the document, to edit it.
+markdown-edit-source = Edit source
 # Tooltip and panel title.
 markdown-inspector = Inspector
 # Tooltip of the button whose menu exports or prints the document.
@@ -736,6 +749,36 @@ markdown-document = Document
 markdown-words = Words
 markdown-lines = Lines
 markdown-pictures = Pictures
+
+## Text editor
+# Text files open in the editor, and Markdown's source can be edited.
+# Edits are saved a moment after the typing stops.
+
+# The inspector heading over a text file's counts.
+editor-text = Text
+# Where the cursor is, under the editor: line and column numbers.
+editor-position = Ln { $line }, Col { $column }
+# Vim's modes, shown under the editor as vim shows them.
+editor-vim-normal = NORMAL
+editor-vim-insert = INSERT
+editor-vim-visual = VISUAL
+editor-vim-visual-line = VISUAL LINE
+# $command is what was typed after a colon.
+editor-vim-unknown = Not an editor command: { $command }
+editor-vim-not-found = Not found: { $text }
+editor-too-large = This file is too large to open as text.
+editor-changed-elsewhere = Another app changed this file. Your edits replace its text when saved; the text it had is kept in Revert To.
+editor-save-failed = Could not save the file: { $error }
+editor-keep-failed = Could not keep the file's earlier version: { $error }
+# Shown if saving ends unexpectedly.
+editor-saving-stopped = Saving stopped
+editor-revert-to = Revert To
+editor-no-versions-kept = No earlier versions yet. The file as it was is kept when the first edit is saved.
+editor-revert = Revert
+editor-no-versions = No place to keep versions
+editor-revert-failed = Could not revert: { $error }
+# Shown if reverting ends unexpectedly.
+editor-reverting-stopped = Reverting stopped
 
 ## Image details
 # The camera's data in the image inspector: group headings, field names

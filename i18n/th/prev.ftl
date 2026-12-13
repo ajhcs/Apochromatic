@@ -320,6 +320,7 @@ app-kind-pdf = เอกสาร PDF
 app-kind-image = รูปภาพ { $format }
 app-kind-svg = ภาพวาด SVG
 app-kind-markdown = เอกสาร Markdown
+app-kind-text = ไฟล์ข้อความ
 app-file-dialog-failed = ไม่สามารถแสดงกล่องโต้ตอบไฟล์ได้: { $error }
 
 ## Actions
@@ -380,6 +381,7 @@ dialog-filter-pdf = เอกสาร PDF
 dialog-filter-images = รูปภาพ
 dialog-filter-svg = ภาพวาด SVG
 dialog-filter-markdown = Markdown
+dialog-filter-text = ไฟล์ข้อความ
 dialog-choose-signatures = เลือกโฟลเดอร์ลายเซ็น
 dialog-choose-versions = เลือกโฟลเดอร์ประวัติเวอร์ชัน
 dialog-choose-bookmarks = เลือกไฟล์บุ๊กมาร์ก
@@ -406,6 +408,11 @@ settings-language-system = ค่าเริ่มต้นของระบ�
 settings-input-language = ภาษาสำหรับป้อนข้อความ
 settings-input-language-system = ตามรูปแบบแป้นพิมพ์
 settings-input-language-note = กำหนดว่าช่องข้อความว่างจะเริ่มจากด้านใด ข้อความที่คุณพิมพ์จะคงทิศทางของตัวเองไว้
+settings-text-editor = ตัวแก้ไขข้อความ
+settings-editor-font-system = แบบอักษรความกว้างคงที่ของระบบ
+settings-editor-font-note = ไฟล์ข้อความและซอร์สของ Markdown จะแก้ไขด้วยแบบอักษรนี้ แสดงเฉพาะแบบอักษรที่มีความกว้างคงที่
+settings-vim = Vim โมชัน
+settings-vim-note = แก้ไขด้วยโหมดและคำสั่งของ vim: Esc เพื่อเข้าโหมดปกติ, i เพื่อพิมพ์, :w เพื่อบันทึก
 
 settings-appearance-system = ระบบ
 settings-appearance-light = สว่าง
@@ -577,6 +584,7 @@ markdown-larger-text = ข้อความใหญ่ขึ้น
 markdown-zoom = { $percent }%
 markdown-actual-size = ขนาดจริง
 markdown-limit-width = จำกัดความกว้างของข้อความ
+markdown-edit-source = แก้ไขซอร์ส
 markdown-inspector = ตัวตรวจสอบ
 markdown-export = ส่งออก
 markdown-settings = การตั้งค่า
@@ -585,6 +593,28 @@ markdown-document = เอกสาร
 markdown-words = คำ
 markdown-lines = บรรทัด
 markdown-pictures = รูปภาพ
+
+## Text editor
+
+editor-text = ข้อความ
+editor-position = บ. { $line } ค. { $column }
+editor-vim-normal = NORMAL
+editor-vim-insert = INSERT
+editor-vim-visual = VISUAL
+editor-vim-visual-line = VISUAL LINE
+editor-vim-unknown = ไม่ใช่คำสั่งของตัวแก้ไข: { $command }
+editor-vim-not-found = ไม่พบ: { $text }
+editor-too-large = ไฟล์นี้ใหญ่เกินกว่าจะเปิดเป็นข้อความได้
+editor-changed-elsewhere = แอปอื่นเปลี่ยนแปลงไฟล์นี้ เมื่อบันทึก การแก้ไขของคุณจะแทนที่ข้อความของไฟล์ ส่วนข้อความเดิมจะเก็บไว้ใน “ย้อนกลับเป็น”
+editor-save-failed = ไม่สามารถบันทึกไฟล์ได้: { $error }
+editor-keep-failed = ไม่สามารถเก็บเวอร์ชันก่อนหน้าของไฟล์ไว้ได้: { $error }
+editor-saving-stopped = การบันทึกหยุดลง
+editor-revert-to = ย้อนกลับเป็น
+editor-no-versions-kept = ยังไม่มีเวอร์ชันก่อนหน้า ไฟล์ตามที่เป็นอยู่เดิมจะถูกเก็บไว้เมื่อบันทึกการแก้ไขครั้งแรก
+editor-revert = ย้อนกลับ
+editor-no-versions = ไม่มีที่สำหรับเก็บเวอร์ชัน
+editor-revert-failed = ไม่สามารถย้อนกลับได้: { $error }
+editor-reverting-stopped = การย้อนกลับหยุดลง
 
 ## Image details
 

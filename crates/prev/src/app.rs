@@ -80,6 +80,8 @@ pub struct Prev {
     agents: agents::Agents,
     /// The Settings tab shown, kept for the next time Settings opens.
     settings_tab: settings_view::SettingsTab,
+    /// The fixed width fonts installed, listed as Settings opens.
+    editor_fonts: Vec<String>,
     /// The model being added in Settings' Assistant tab.
     model_form: assistant::ModelForm,
     /// The notices each window showed after the last update, so new ones
@@ -290,6 +292,8 @@ pub enum Message {
     Markdown(window::Id, markdown::Message),
     SystemTheme(iced::theme::Mode),
     Key(window::Id, Key, Modifiers),
+    /// Escape was taken by a widget, such as a search field letting go.
+    EscapeTaken(window::Id),
     Modifiers(window::Id, Modifiers),
     MouseReleased(window::Id),
     /// The pointer entered (`true`) or left a window.
@@ -314,6 +318,9 @@ pub enum Message {
     LanguageSelected(String),
     /// The input language's tag, or `system`.
     InputLanguageSelected(String),
+    /// The text editor's font family, or empty for the system's.
+    EditorFontSelected(String),
+    VimModeToggled(bool),
     /// The keyboard layout changed direction.
     KeyboardDirection(Option<bool>),
     SystemAccentToggled(bool),
@@ -432,6 +439,7 @@ impl Prev {
             focused: None,
             agents: agents::Agents::default(),
             settings_tab: settings_view::SettingsTab::default(),
+            editor_fonts: Vec::new(),
             model_form: assistant::ModelForm::default(),
             notices_seen: BTreeMap::new(),
         };
@@ -590,8 +598,13 @@ impl Prev {
                 opening.map(move |message| Message::Pdf(id, message)),
             ]);
         }
-        if matches!(kind, Ok(Some(FileKind::Markdown))) {
-            let (document, loading) = MarkdownWindow::open(path.clone());
+        let text = match kind {
+            Ok(Some(FileKind::Markdown)) => Some(markdown::Kind::Markdown),
+            Ok(Some(FileKind::Text)) => Some(markdown::Kind::Text),
+            _ => None,
+        };
+        if let Some(text) = text {
+            let (document, loading) = MarkdownWindow::open(path.clone(), text, self.editing());
             let (id, opened) = self.open_window_with_id(Content::Document(Document {
                 path,
                 kind,
@@ -958,12 +971,15 @@ impl Prev {
                 let task = document
                     .update(message)
                     .map(move |message| Message::Markdown(id, message));
-                let paths: Vec<PathBuf> = document
-                    .take_effects()
-                    .into_iter()
-                    .map(|markdown::Effect::OpenPath(path)| path)
-                    .collect();
-                Task::batch([task, self.open_paths_if_any(paths)])
+                let mut paths = Vec::new();
+                let mut close = Task::none();
+                for effect in document.take_effects() {
+                    match effect {
+                        markdown::Effect::OpenPath(path) => paths.push(path),
+                        markdown::Effect::Close => close = window::close(id),
+                    }
+                }
+                Task::batch([task, self.open_paths_if_any(paths), close])
             }
             Message::SystemTheme(mode) => {
                 // iced reports no preference when the portal is slow to
@@ -1014,7 +1030,11 @@ impl Prev {
                     .and_then(|window| match window.content {
                         Content::Document(Document {
                             pdf: Some(mut pdf), ..
-                        }) => pdf.flush(),
+                        }) => pdf.flush().map(|task| task.map(|_| ())),
+                        Content::Document(Document {
+                            markdown: Some(mut document),
+                            ..
+                        }) => document.flush().map(|task| task.map(|_| ())),
                         _ => None,
                     });
                 if let Some(flush) = flush {
@@ -1101,6 +1121,14 @@ impl Prev {
                     iced::widget::operation::focus_next()
                 }
             }
+            Message::EscapeTaken(id) => self
+                .markdown_mut(id)
+                .map(|markdown| {
+                    markdown
+                        .escape_taken()
+                        .map(move |message| Message::Markdown(id, message))
+                })
+                .unwrap_or_else(Task::none),
             Message::Key(id, key, modifiers) => match shortcuts::lookup(&key, modifiers) {
                 Some(action) => self.shortcut(id, action),
                 None => {
@@ -1263,6 +1291,18 @@ impl Prev {
             Message::InputLanguageSelected(tag) => {
                 self.settings.input_language = tag;
                 self.apply_input_direction();
+                self.save_settings();
+                Task::none()
+            }
+            Message::EditorFontSelected(family) => {
+                self.settings.editor_font = (!family.is_empty()).then_some(family);
+                self.apply_editing();
+                self.save_settings();
+                Task::none()
+            }
+            Message::VimModeToggled(on) => {
+                self.settings.vim_mode = on;
+                self.apply_editing();
                 self.save_settings();
                 Task::none()
             }
@@ -1544,6 +1584,16 @@ impl Prev {
                 match asking.first() {
                     Some(first) => window::gain_focus(*first),
                     None => {
+                        // Text edits not saved yet are written first.
+                        for window in self.windows.values_mut() {
+                            if let Content::Document(Document {
+                                markdown: Some(document),
+                                ..
+                            }) = &mut window.content
+                            {
+                                document.flush_now();
+                            }
+                        }
                         prev::drag::clean_up();
                         quit()
                     }
@@ -1551,6 +1601,7 @@ impl Prev {
             }
             Action::Settings => {
                 self.reset_storage_drafts();
+                self.editor_fonts = ui::source_editor::fonts::families();
                 if let Some(window) = self.windows.get_mut(&id) {
                     window.settings_open = true;
                 }
@@ -1650,6 +1701,13 @@ impl Prev {
                     Event::Keyboard(keyboard::Event::KeyPressed { key, modifiers, .. }),
                     event::Status::Ignored,
                 ) => Some(Message::Key(id, key, modifiers)),
+                (
+                    Event::Keyboard(keyboard::Event::KeyPressed {
+                        key: Key::Named(keyboard::key::Named::Escape),
+                        ..
+                    }),
+                    event::Status::Captured,
+                ) => Some(Message::EscapeTaken(id)),
                 (Event::Keyboard(keyboard::Event::ModifiersChanged(modifiers)), _) => {
                     Some(Message::Modifiers(id, modifiers))
                 }
@@ -1910,6 +1968,51 @@ impl Prev {
         .into()
     }
 
+    /// How text is edited: the font and keys chosen in Settings.
+    fn editing(&self) -> markdown::Editing {
+        markdown::Editing {
+            font: ui::source_editor::fonts::font(self.settings.editor_font.as_deref()),
+            vim: self.settings.vim_mode,
+        }
+    }
+
+    /// Gives every text window the editor settings.
+    fn apply_editing(&mut self) {
+        let editing = self.editing();
+        for window in self.windows.values_mut() {
+            if let Content::Document(Document {
+                markdown: Some(document),
+                ..
+            }) = &mut window.content
+            {
+                document.set_editing(editing.clone());
+            }
+        }
+    }
+
+    /// The text editor's font: the system's fixed width font, or one of those installed.
+    fn editor_font_field(&self) -> Element<'_, Message> {
+        let mut choices = vec![LanguageChoice {
+            tag: String::new(),
+            label: prev::fl!("settings-editor-font-system"),
+        }];
+        choices.extend(self.editor_fonts.iter().map(|family| LanguageChoice {
+            tag: family.clone(),
+            label: family.clone(),
+        }));
+        let chosen = self.settings.editor_font.as_deref().unwrap_or_default();
+        let selected = choices
+            .iter()
+            .find(|choice| choice.tag == chosen)
+            .unwrap_or(&choices[0])
+            .clone();
+        ui::dropdown::pick(choices, Some(selected), |choice: LanguageChoice| {
+            Message::EditorFontSelected(choice.tag)
+        })
+        .width(Fill)
+        .into()
+    }
+
     /// Sets the side empty text fields start on: the chosen input
     /// language's, else the keyboard layout's, else the interface's.
     fn apply_input_direction(&self) {
@@ -2119,7 +2222,7 @@ const INPUT_LANGUAGES: &[(&str, &str)] = &[
     ("zh", "中文"),
 ];
 
-/// An entry of the Settings language list.
+/// An entry of a Settings list: a language, or the editor's font.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct LanguageChoice {
     tag: String,
@@ -2366,6 +2469,7 @@ fn kind_name(kind: FileKind) -> String {
         }
         FileKind::Svg => prev::fl!("app-kind-svg"),
         FileKind::Markdown => prev::fl!("app-kind-markdown"),
+        FileKind::Text => prev::fl!("app-kind-text"),
     }
 }
 

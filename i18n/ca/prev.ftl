@@ -334,6 +334,7 @@ app-kind-pdf = Document PDF
 app-kind-image = Imatge { $format }
 app-kind-svg = Dibuix SVG
 app-kind-markdown = Document Markdown
+app-kind-text = Fitxer de text
 app-file-dialog-failed = No s'ha pogut mostrar el diàleg de fitxers: { $error }
 
 ## Actions
@@ -397,6 +398,7 @@ dialog-filter-pdf = Documents PDF
 dialog-filter-images = Imatges
 dialog-filter-svg = Dibuixos SVG
 dialog-filter-markdown = Markdown
+dialog-filter-text = Fitxers de text
 dialog-choose-signatures = Tria la carpeta de signatures
 dialog-choose-versions = Tria la carpeta de l'historial de versions
 dialog-choose-bookmarks = Tria el fitxer de marcadors
@@ -423,6 +425,11 @@ settings-language-system = Llengua del sistema: { $language }
 settings-input-language = Llengua d'entrada
 settings-input-language-system = Segueix la disposició del teclat
 settings-input-language-note = Defineix el costat on comença un camp de text buit. El text que escrius manté la seva pròpia direcció.
+settings-text-editor = Editor de text
+settings-editor-font-system = Tipus de lletra d'amplada fixa del sistema
+settings-editor-font-note = Els fitxers de text i el codi font dels documents Markdown s'editen amb aquest tipus de lletra. Només es mostren els tipus de lletra d'amplada fixa.
+settings-vim = Moviments del Vim
+settings-vim-note = Edita amb els modes i les ordres del Vim: Esc per al mode normal, i per escriure, :w per desar.
 
 settings-appearance-system = Sistema
 settings-appearance-light = Clar
@@ -595,6 +602,7 @@ markdown-larger-text = Text més gran
 markdown-zoom = { $percent } %
 markdown-actual-size = Mida real
 markdown-limit-width = Limita l'amplada del text
+markdown-edit-source = Edita el codi font
 markdown-inspector = Inspector
 markdown-export = Exporta
 markdown-settings = Configuració
@@ -603,6 +611,28 @@ markdown-document = Document
 markdown-words = Paraules
 markdown-lines = Línies
 markdown-pictures = Imatges
+
+## Text editor
+
+editor-text = Text
+editor-position = Lín. { $line }, col. { $column }
+editor-vim-normal = NORMAL
+editor-vim-insert = INSERIR
+editor-vim-visual = VISUAL
+editor-vim-visual-line = VISUAL LÍNIA
+editor-vim-unknown = No és una ordre d'edició: { $command }
+editor-vim-not-found = No s'ha trobat: { $text }
+editor-too-large = Aquest fitxer és massa gran per obrir-lo com a text.
+editor-changed-elsewhere = Una altra aplicació ha canviat aquest fitxer. En desar, els teus canvis substitueixen el text del fitxer; el text anterior es conserva a «Reverteix a».
+editor-save-failed = No s'ha pogut desar el fitxer: { $error }
+editor-keep-failed = No s'ha pogut conservar la versió anterior del fitxer: { $error }
+editor-saving-stopped = El desament s'ha aturat
+editor-revert-to = Reverteix a
+editor-no-versions-kept = Encara no hi ha versions anteriors. El fitxer tal com era es conserva quan es desa el primer canvi.
+editor-revert = Reverteix
+editor-no-versions = No hi ha cap lloc on guardar les versions
+editor-revert-failed = No s'ha pogut revertir: { $error }
+editor-reverting-stopped = La reversió s'ha aturat
 
 ## Image details
 

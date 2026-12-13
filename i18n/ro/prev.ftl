@@ -342,6 +342,7 @@ app-kind-pdf = Document PDF
 app-kind-image = Imagine { $format }
 app-kind-svg = Desen SVG
 app-kind-markdown = Document Markdown
+app-kind-text = Fișier text
 app-file-dialog-failed = Dialogul de fișiere nu a putut fi afișat: { $error }
 
 ## Actions
@@ -406,6 +407,7 @@ dialog-filter-pdf = Documente PDF
 dialog-filter-images = Imagini
 dialog-filter-svg = Desene SVG
 dialog-filter-markdown = Markdown
+dialog-filter-text = Fișiere text
 dialog-choose-signatures = Alege dosarul de semnături
 dialog-choose-versions = Alege dosarul istoricului de versiuni
 dialog-choose-bookmarks = Alege fișierul de semne de carte
@@ -432,6 +434,11 @@ settings-language-system = Limba sistemului: { $language }
 settings-input-language = Limba de introducere
 settings-input-language-system = Urmează aspectul tastaturii
 settings-input-language-note = Stabilește partea din care pornește un câmp de text gol. Textul scris își păstrează propria direcție.
+settings-text-editor = Editor de text
+settings-editor-font-system = Fontul cu lățime fixă al sistemului
+settings-editor-font-note = Fișierele text și sursa Markdown se editează cu acest font. Sunt afișate doar fonturile cu lățime fixă.
+settings-vim = Mișcări Vim
+settings-vim-note = Editează cu modurile și comenzile vim: Esc pentru modul normal, i pentru a scrie, :w pentru a salva.
 
 settings-appearance-system = Sistem
 settings-appearance-light = Luminos
@@ -604,6 +611,7 @@ markdown-larger-text = Text mai mare
 markdown-zoom = { $percent }%
 markdown-actual-size = Dimensiune reală
 markdown-limit-width = Limitează lățimea textului
+markdown-edit-source = Editează sursa
 markdown-inspector = Inspector
 markdown-export = Exportă
 markdown-settings = Configurări
@@ -612,6 +620,28 @@ markdown-document = Document
 markdown-words = Cuvinte
 markdown-lines = Rânduri
 markdown-pictures = Imagini
+
+## Text editor
+
+editor-text = Text
+editor-position = Ln { $line }, Col { $column }
+editor-vim-normal = NORMAL
+editor-vim-insert = INSERT
+editor-vim-visual = VISUAL
+editor-vim-visual-line = VISUAL LINE
+editor-vim-unknown = Nu este o comandă a editorului: { $command }
+editor-vim-not-found = Nu s-a găsit: { $text }
+editor-too-large = Acest fișier este prea mare pentru a fi deschis ca text.
+editor-changed-elsewhere = O altă aplicație a modificat acest fișier. La salvare, modificările tale îi înlocuiesc textul; textul pe care îl avea este păstrat în Revino la.
+editor-save-failed = Fișierul nu a putut fi salvat: { $error }
+editor-keep-failed = Versiunea anterioară a fișierului nu a putut fi păstrată: { $error }
+editor-saving-stopped = Salvarea s-a oprit
+editor-revert-to = Revino la
+editor-no-versions-kept = Încă nu există versiuni anterioare. Fișierul așa cum era se păstrează când se salvează prima modificare.
+editor-revert = Revino
+editor-no-versions = Niciun loc pentru păstrarea versiunilor
+editor-revert-failed = Nu s-a putut reveni: { $error }
+editor-reverting-stopped = Revenirea s-a oprit
 
 ## Image details
 

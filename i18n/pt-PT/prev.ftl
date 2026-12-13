@@ -335,6 +335,7 @@ app-kind-pdf = Documento PDF
 app-kind-image = Imagem { $format }
 app-kind-svg = Desenho SVG
 app-kind-markdown = Documento Markdown
+app-kind-text = Ficheiro de texto
 app-file-dialog-failed = Não foi possível mostrar a caixa de diálogo de ficheiros: { $error }
 
 ## Actions
@@ -398,6 +399,7 @@ dialog-filter-pdf = Documentos PDF
 dialog-filter-images = Imagens
 dialog-filter-svg = Desenhos SVG
 dialog-filter-markdown = Markdown
+dialog-filter-text = Ficheiros de texto
 dialog-choose-signatures = Escolha a pasta das assinaturas
 dialog-choose-versions = Escolha a pasta do histórico de versões
 dialog-choose-bookmarks = Escolha o ficheiro de marcadores
@@ -424,6 +426,11 @@ settings-language-system = Predefinição do sistema: { $language }
 settings-input-language = Idioma de introdução
 settings-input-language-system = Seguir o esquema de teclado
 settings-input-language-note = Define o lado em que começa um campo de texto vazio. O texto escrito mantém a sua própria direção.
+settings-text-editor = Editor de texto
+settings-editor-font-system = Tipo de letra monoespaçado do sistema
+settings-editor-font-note = Os ficheiros de texto e o código-fonte Markdown são editados com este tipo de letra. Só são apresentados tipos de letra monoespaçados.
+settings-vim = Movimentos do Vim
+settings-vim-note = Edite com os modos e comandos do vim: Esc para o modo normal, i para escrever, :w para guardar.
 
 settings-appearance-system = Sistema
 settings-appearance-light = Claro
@@ -596,6 +603,7 @@ markdown-larger-text = Texto maior
 markdown-zoom = { $percent }%
 markdown-actual-size = Tamanho real
 markdown-limit-width = Limitar a largura do texto
+markdown-edit-source = Editar código-fonte
 markdown-inspector = Inspetor
 markdown-export = Exportar
 markdown-settings = Definições
@@ -604,6 +612,28 @@ markdown-document = Documento
 markdown-words = Palavras
 markdown-lines = Linhas
 markdown-pictures = Imagens
+
+## Text editor
+
+editor-text = Texto
+editor-position = Ln { $line }, Col { $column }
+editor-vim-normal = NORMAL
+editor-vim-insert = INSERT
+editor-vim-visual = VISUAL
+editor-vim-visual-line = VISUAL LINE
+editor-vim-unknown = Não é um comando do editor: { $command }
+editor-vim-not-found = Não encontrado: { $text }
+editor-too-large = Este ficheiro é demasiado grande para ser aberto como texto.
+editor-changed-elsewhere = Outra aplicação alterou este ficheiro. Ao guardar, as suas alterações substituem o texto dele; o texto anterior fica guardado em Reverter para.
+editor-save-failed = Não foi possível guardar o ficheiro: { $error }
+editor-keep-failed = Não foi possível manter a versão anterior do ficheiro: { $error }
+editor-saving-stopped = A gravação foi interrompida
+editor-revert-to = Reverter para
+editor-no-versions-kept = Ainda não há versões anteriores. O ficheiro tal como estava será mantido quando a primeira alteração for guardada.
+editor-revert = Reverter
+editor-no-versions = Não há local para guardar versões
+editor-revert-failed = Não foi possível reverter: { $error }
+editor-reverting-stopped = A reversão foi interrompida
 
 ## Image details
 

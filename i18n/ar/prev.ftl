@@ -437,6 +437,7 @@ app-kind-pdf = مستند PDF
 app-kind-image = صورة { $format }
 app-kind-svg = رسم SVG
 app-kind-markdown = مستند Markdown
+app-kind-text = ملف نصي
 app-file-dialog-failed = تعذّر عرض مربع حوار الملفات: { $error }
 
 ## Actions
@@ -505,6 +506,7 @@ dialog-filter-pdf = مستندات PDF
 dialog-filter-images = الصور
 dialog-filter-svg = رسومات SVG
 dialog-filter-markdown = Markdown
+dialog-filter-text = ملفات نصية
 dialog-choose-signatures = اختر مجلد التوقيعات
 dialog-choose-versions = اختر مجلد سجل الإصدارات
 dialog-choose-bookmarks = اختر ملف الإشارات المرجعية
@@ -537,6 +539,15 @@ settings-language-system = الافتراضي للنظام: { $language }
 settings-input-language = لغة الإدخال
 settings-input-language-system = اتباع تخطيط لوحة المفاتيح
 settings-input-language-note = يحدد الجانب الذي يبدأ منه حقل النص الفارغ. يحتفظ النص الذي تكتبه باتجاهه الخاص.
+# The section for editing text files and Markdown's source.
+settings-text-editor = محرر النصوص
+# The first entry of the editor's font list.
+settings-editor-font-system = خط النظام ذو العرض الثابت
+settings-editor-font-note = تُحرر الملفات النصية ومصدر ملفات Markdown بهذا الخط. لا تُعرض إلا الخطوط ذات العرض الثابت.
+# Vim is the name of a text editor; "motions" are its keys for moving
+# and editing, which this turns on. Keep "Vim" as it is.
+settings-vim = حركات Vim
+settings-vim-note = حرّر بأوضاع Vim وأوامره: Esc للوضع العادي، i للكتابة، ‎:w للحفظ.
 
 settings-appearance-system = النظام
 settings-appearance-light = فاتح
@@ -753,6 +764,8 @@ markdown-larger-text = نص أكبر
 markdown-zoom = { $percent }%
 markdown-actual-size = الحجم الفعلي
 markdown-limit-width = تحديد عرض النص
+# Shows the Markdown's text beside the document, to edit it.
+markdown-edit-source = تحرير المصدر
 # Tooltip and panel title.
 markdown-inspector = المراقب
 markdown-export = تصدير
@@ -763,6 +776,36 @@ markdown-document = المستند
 markdown-words = الكلمات
 markdown-lines = الأسطر
 markdown-pictures = الصور
+
+## Text editor
+# Text files open in the editor, and Markdown's source can be edited.
+# Edits are saved a moment after the typing stops.
+
+# The inspector heading over a text file's counts.
+editor-text = النص
+# Where the cursor is, under the editor: line and column numbers.
+editor-position = السطر { $line }، العمود { $column }
+# Vim's modes, shown under the editor as vim shows them.
+editor-vim-normal = NORMAL
+editor-vim-insert = INSERT
+editor-vim-visual = VISUAL
+editor-vim-visual-line = VISUAL LINE
+# $command is what was typed after a colon.
+editor-vim-unknown = ليس أمرًا من أوامر المحرر: { $command }
+editor-vim-not-found = لم يُعثر على: { $text }
+editor-too-large = هذا الملف أكبر من أن يُفتح كنص.
+editor-changed-elsewhere = غيّر تطبيق آخر هذا الملف. عند الحفظ تحل تعديلاتك محل نصه، ويُحتفظ بنصه السابق في “الرجوع إلى”.
+editor-save-failed = تعذّر حفظ الملف: { $error }
+editor-keep-failed = تعذّر الاحتفاظ بالإصدار السابق من الملف: { $error }
+# Shown if saving ends unexpectedly.
+editor-saving-stopped = توقف الحفظ
+editor-revert-to = الرجوع إلى
+editor-no-versions-kept = لا توجد إصدارات سابقة بعد. يُحتفظ بالملف كما كان عند حفظ أول تعديل.
+editor-revert = رجوع
+editor-no-versions = لا يوجد مكان للاحتفاظ بالإصدارات
+editor-revert-failed = تعذّر الرجوع: { $error }
+# Shown if reverting ends unexpectedly.
+editor-reverting-stopped = توقف الرجوع
 
 ## Image details
 # The camera's data in the image inspector: group headings, field names

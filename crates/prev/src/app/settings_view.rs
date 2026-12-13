@@ -186,7 +186,7 @@ impl Prev {
         .into()
     }
 
-    /// Languages and the default app.
+    /// Languages, the default app and the text editor.
     fn general_settings(&self) -> iced::widget::Column<'_, Message> {
         column![
             component::section(prev::fl!("settings-language")),
@@ -199,6 +199,18 @@ impl Prev {
             ),
             component::section(prev::fl!("settings-default-app")),
             self.default_app_view(),
+            component::section(prev::fl!("settings-text-editor")),
+            self.editor_font_field(),
+            ui::aligned(
+                ui::styled(prev::fl!("settings-editor-font-note"), Type::BodySmall)
+                    .style(style::on_surface_variant)
+            ),
+            switch_row(
+                prev::fl!("settings-vim"),
+                prev::fl!("settings-vim-note"),
+                self.settings.vim_mode,
+                Message::VimModeToggled,
+            ),
         ]
         .spacing(12)
     }

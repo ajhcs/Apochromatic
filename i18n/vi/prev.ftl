@@ -321,6 +321,7 @@ app-kind-pdf = Tài liệu PDF
 app-kind-image = Hình ảnh { $format }
 app-kind-svg = Bản vẽ SVG
 app-kind-markdown = Tài liệu Markdown
+app-kind-text = Tệp văn bản
 app-file-dialog-failed = Không thể hiển thị hộp thoại tệp: { $error }
 
 ## Actions
@@ -381,6 +382,7 @@ dialog-filter-pdf = Tài liệu PDF
 dialog-filter-images = Hình ảnh
 dialog-filter-svg = Bản vẽ SVG
 dialog-filter-markdown = Markdown
+dialog-filter-text = Tệp văn bản
 dialog-choose-signatures = Chọn thư mục chữ ký
 dialog-choose-versions = Chọn thư mục lịch sử phiên bản
 dialog-choose-bookmarks = Chọn tệp dấu trang
@@ -407,6 +409,11 @@ settings-language-system = Mặc định của hệ thống: { $language }
 settings-input-language = Ngôn ngữ nhập
 settings-input-language-system = Theo bố cục bàn phím
 settings-input-language-note = Đặt phía bắt đầu của trường văn bản trống. Văn bản bạn nhập vẫn giữ hướng riêng của nó.
+settings-text-editor = Trình soạn thảo văn bản
+settings-editor-font-system = Phông chữ độ rộng cố định của hệ thống
+settings-editor-font-note = Tệp văn bản và mã nguồn Markdown được sửa bằng phông chữ này. Chỉ liệt kê các phông chữ có độ rộng cố định.
+settings-vim = Chuyển động Vim
+settings-vim-note = Sửa bằng các chế độ và câu lệnh của vim: Esc để về chế độ Normal, i để gõ, :w để lưu.
 
 settings-appearance-system = Hệ thống
 settings-appearance-light = Sáng
@@ -578,6 +585,7 @@ markdown-larger-text = Chữ lớn hơn
 markdown-zoom = { $percent }%
 markdown-actual-size = Kích thước thực
 markdown-limit-width = Giới hạn độ rộng văn bản
+markdown-edit-source = Sửa mã nguồn
 markdown-inspector = Bộ kiểm tra
 markdown-export = Xuất
 markdown-settings = Cài đặt
@@ -586,6 +594,28 @@ markdown-document = Tài liệu
 markdown-words = Số từ
 markdown-lines = Số dòng
 markdown-pictures = Hình ảnh
+
+## Text editor
+
+editor-text = Văn bản
+editor-position = Dòng { $line }, Cột { $column }
+editor-vim-normal = NORMAL
+editor-vim-insert = CHÈN
+editor-vim-visual = CHẾ ĐỘ VISUAL
+editor-vim-visual-line = DÒNG VISUAL
+editor-vim-unknown = Không phải là câu lệnh của trình soạn thảo: { $command }
+editor-vim-not-found = Không tìm thấy: { $text }
+editor-too-large = Tệp này quá lớn để mở dưới dạng văn bản.
+editor-changed-elsewhere = Một ứng dụng khác đã thay đổi tệp này. Khi được lưu, các chỉnh sửa của bạn sẽ thay thế văn bản của tệp; văn bản trước đó được giữ trong “Khôi phục về”.
+editor-save-failed = Không thể lưu tệp: { $error }
+editor-keep-failed = Không thể giữ phiên bản trước của tệp: { $error }
+editor-saving-stopped = Việc lưu đã dừng
+editor-revert-to = Khôi phục về
+editor-no-versions-kept = Chưa có phiên bản trước nào. Tệp như ban đầu sẽ được giữ lại khi chỉnh sửa đầu tiên được lưu.
+editor-revert = Khôi phục
+editor-no-versions = Không có nơi lưu giữ phiên bản
+editor-revert-failed = Không thể khôi phục: { $error }
+editor-reverting-stopped = Việc khôi phục đã dừng
 
 ## Image details
 

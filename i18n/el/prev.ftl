@@ -331,6 +331,7 @@ app-kind-pdf = Έγγραφο PDF
 app-kind-image = Εικόνα { $format }
 app-kind-svg = Σχέδιο SVG
 app-kind-markdown = Έγγραφο Markdown
+app-kind-text = Αρχείο κειμένου
 app-file-dialog-failed = Δεν ήταν δυνατή η εμφάνιση του παραθύρου αρχείων: { $error }
 
 ## Actions
@@ -391,6 +392,7 @@ dialog-filter-pdf = Έγγραφα PDF
 dialog-filter-images = Εικόνες
 dialog-filter-svg = Σχέδια SVG
 dialog-filter-markdown = Αρχεία Markdown
+dialog-filter-text = Αρχεία κειμένου
 dialog-choose-signatures = Επιλέξτε τον φάκελο υπογραφών
 dialog-choose-versions = Επιλέξτε τον φάκελο ιστορικού εκδόσεων
 dialog-choose-bookmarks = Επιλέξτε το αρχείο σελιδοδεικτών
@@ -417,6 +419,11 @@ settings-language-system = Προεπιλογή συστήματος: { $languag
 settings-input-language = Γλώσσα εισαγωγής
 settings-input-language-system = Σύμφωνα με τη διάταξη πληκτρολογίου
 settings-input-language-note = Ορίζει από ποια πλευρά ξεκινά ένα κενό πεδίο κειμένου. Το κείμενο που πληκτρολογείτε διατηρεί τη δική του κατεύθυνση.
+settings-text-editor = Επεξεργαστής κειμένου
+settings-editor-font-system = Γραμματοσειρά σταθερού πλάτους του συστήματος
+settings-editor-font-note = Τα αρχεία κειμένου και ο πηγαίος κώδικας των αρχείων Markdown επεξεργάζονται με αυτή τη γραμματοσειρά. Εμφανίζονται μόνο γραμματοσειρές σταθερού πλάτους.
+settings-vim = Κινήσεις Vim
+settings-vim-note = Επεξεργασία με τις λειτουργίες και τις εντολές του Vim: Esc για την κανονική λειτουργία, i για πληκτρολόγηση, :w για αποθήκευση.
 
 settings-appearance-system = Σύστημα
 settings-appearance-light = Φωτεινή
@@ -589,6 +596,7 @@ markdown-larger-text = Μεγαλύτερο κείμενο
 markdown-zoom = { $percent }%
 markdown-actual-size = Πραγματικό μέγεθος
 markdown-limit-width = Περιορισμός πλάτους κειμένου
+markdown-edit-source = Επεξεργασία πηγαίου κώδικα
 markdown-inspector = Επιθεωρητής
 markdown-export = Εξαγωγή
 markdown-settings = Ρυθμίσεις
@@ -597,6 +605,28 @@ markdown-document = Έγγραφο
 markdown-words = Λέξεις
 markdown-lines = Γραμμές
 markdown-pictures = Εικόνες
+
+## Text editor
+
+editor-text = Κείμενο
+editor-position = Γρ. { $line }, Στ. { $column }
+editor-vim-normal = NORMAL
+editor-vim-insert = INSERT
+editor-vim-visual = VISUAL
+editor-vim-visual-line = VISUAL LINE
+editor-vim-unknown = Δεν είναι εντολή του επεξεργαστή: { $command }
+editor-vim-not-found = Δεν βρέθηκε: { $text }
+editor-too-large = Αυτό το αρχείο είναι πολύ μεγάλο για να ανοίξει ως κείμενο.
+editor-changed-elsewhere = Μια άλλη εφαρμογή άλλαξε αυτό το αρχείο. Κατά την αποθήκευση, οι αλλαγές σας αντικαθιστούν το κείμενό του· το κείμενο που είχε διατηρείται στην «Επαναφορά σε έκδοση».
+editor-save-failed = Δεν ήταν δυνατή η αποθήκευση του αρχείου: { $error }
+editor-keep-failed = Δεν ήταν δυνατή η διατήρηση της προηγούμενης έκδοσης του αρχείου: { $error }
+editor-saving-stopped = Η αποθήκευση διακόπηκε
+editor-revert-to = Επαναφορά σε έκδοση
+editor-no-versions-kept = Δεν υπάρχουν ακόμη προηγούμενες εκδόσεις. Το αρχείο όπως ήταν διατηρείται όταν αποθηκευτεί η πρώτη αλλαγή.
+editor-revert = Επαναφορά
+editor-no-versions = Δεν υπάρχει θέση για τη διατήρηση εκδόσεων
+editor-revert-failed = Δεν ήταν δυνατή η επαναφορά: { $error }
+editor-reverting-stopped = Η επαναφορά διακόπηκε
 
 ## Image details
 

@@ -1,6 +1,7 @@
 //! One PDF document window: opening and unlocking, the toolbar, sidebar,
 //! slideshow and printing around the page canvas.
 
+use std::cell::Cell;
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
@@ -258,6 +259,8 @@ pub struct PdfWindow {
     menu: Option<Menu>,
     /// The toolbar whose "More" menu is open.
     overflow: Option<Bar>,
+    /// The toolbar last put the search bar in its "More" menu.
+    search_in_more: Cell<bool>,
     signatures: Vec<LoadedSignature>,
     signature_dialog: Option<markup_ui::SignatureDialog>,
     notes: Vec<(usize, Vec<prev_pdf::annotation::Annotation>)>,
@@ -353,6 +356,7 @@ impl PdfWindow {
             markup_bar: false,
             menu: None,
             overflow: None,
+            search_in_more: Cell::new(false),
             signatures: Vec::new(),
             signature_dialog: None,
             notes: Vec::new(),
@@ -1136,7 +1140,12 @@ impl PdfWindow {
                 viewer.select_all();
                 Task::none()
             }
-            Action::Find => operation::focus(self.search_id.clone()),
+            Action::Find => {
+                if self.search_in_more.get() {
+                    self.overflow = Some(Bar::Main);
+                }
+                operation::focus(self.search_id.clone())
+            }
             Action::FindNext => self.viewer_update(PdfMessage::NextMatch),
             Action::FindPrevious => self.viewer_update(PdfMessage::PreviousMatch),
             Action::ZoomIn => self.viewer_update(PdfMessage::Zoom(Zoom::In)),
@@ -1660,35 +1669,23 @@ impl PdfWindow {
         };
 
         use component::{DIVIDER_WIDTH, TOOL_WIDTH};
-        // Each slot: its content, its width, and when it moves into "More".
+        // Each slot: its content, its width, and when it moves into "More", lowest first.
         let mut slots: Vec<(Element<'a, Message>, f32, Option<u8>)> = vec![
             (
-                row![
-                    component::group([ui::open_file(Message::Open), sidebar_toggle]),
-                    component::toolbar_divider()
-                ]
-                .spacing(8)
-                .align_y(Center)
-                .into(),
+                component::group([ui::open_file(Message::Open), sidebar_toggle]),
                 TOOL_WIDTH * 2.0 + 4.0 + DIVIDER_WIDTH + 8.0,
-                None,
+                Some(10),
             ),
             (
-                row![
-                    {
-                        // "Page 1 of 9" reads in the interface's direction:
-                        // the page box is on the right in right to left
-                        // languages.
-                        let _reading = ui::dir::reading();
-                        row![page_box, pages].spacing(8).align_y(Center)
-                    },
-                    component::toolbar_divider()
-                ]
-                .spacing(8)
-                .align_y(Center)
-                .into(),
+                {
+                    // "Page 1 of 9" reads in the interface's direction:
+                    // the page box is on the right in right to left
+                    // languages.
+                    let _reading = ui::dir::reading();
+                    row![page_box, pages].spacing(8).align_y(Center).into()
+                },
                 52.0 + pages_width + DIVIDER_WIDTH + 16.0,
-                None,
+                Some(9),
             ),
             (
                 component::group([
@@ -1784,7 +1781,7 @@ impl PdfWindow {
                     ),
                 ]),
                 DIVIDER_WIDTH + TOOL_WIDTH * 3.0 + 16.0,
-                None,
+                Some(6),
             ),
             // Made once the room left over is known.
             (space().into(), SEARCH_WIDTH, Some(SEARCH_SLOT_ORDER)),
@@ -1799,7 +1796,10 @@ impl PdfWindow {
                 component::TOOL_WIDTH,
                 Some(5),
             ),
-            (undo, TOOL_WIDTH * 2.0 + 4.0, None),
+        ]);
+        let undo_slot = slots.len();
+        slots.extend([
+            (undo, TOOL_WIDTH * 2.0 + 4.0, Some(7)),
             (
                 component::group([
                     component::floating_bars_toggle(Message::ToggleFloatingBars),
@@ -1810,7 +1810,7 @@ impl PdfWindow {
                     ),
                 ]),
                 TOOL_WIDTH * 2.0 + 4.0,
-                None,
+                Some(8),
             ),
         ]);
         // The window's own buttons end the bar, after More.
@@ -1828,6 +1828,11 @@ impl PdfWindow {
             .map(|(_, width, order)| (*width, *order))
             .collect();
         let shown = component::fitting_slots(width, &widths);
+        let search_slot = widths
+            .iter()
+            .position(|(_, order)| *order == Some(SEARCH_SLOT_ORDER));
+        self.search_in_more
+            .set(search_slot.is_some_and(|slot| !shown[slot]));
         // The search field takes room the other slots leave, so a query
         // shows beside its match count.
         let used: f32 = widths
@@ -1860,13 +1865,20 @@ impl PdfWindow {
             if index == right {
                 bar = bar.push(space::horizontal());
             }
+            if !shown {
+                // The room kept for undo while the markup bar has its own is not a button.
+                if !(index == undo_slot && self.markup_bar) {
+                    hidden.push(element);
+                }
+                continue;
+            }
             if index == page_tools + 1 && page_tools_shown {
                 bar = bar.push(component::toolbar_divider());
             }
-            if shown {
-                bar = bar.push(element);
-            } else {
-                hidden.push(element);
+            bar = bar.push(element);
+            // Open and the page number end with a divider.
+            if index < 2 {
+                bar = bar.push(component::toolbar_divider());
             }
         }
         if !hidden.is_empty() {

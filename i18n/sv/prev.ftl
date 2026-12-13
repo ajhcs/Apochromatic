@@ -328,6 +328,7 @@ app-kind-pdf = PDF-dokument
 app-kind-image = { $format }-bild
 app-kind-svg = SVG-teckning
 app-kind-markdown = Markdown-dokument
+app-kind-text = Textfil
 app-file-dialog-failed = Det gick inte att visa fildialogen: { $error }
 
 ## Actions
@@ -388,6 +389,7 @@ dialog-filter-pdf = PDF-dokument
 dialog-filter-images = Bilder
 dialog-filter-svg = SVG-teckningar
 dialog-filter-markdown = Markdown-filer
+dialog-filter-text = Textfiler
 dialog-choose-signatures = Välj mappen för signaturer
 dialog-choose-versions = Välj mappen för versionshistorik
 dialog-choose-bookmarks = Välj filen för bokmärken
@@ -414,6 +416,11 @@ settings-language-system = Systemstandard: { $language }
 settings-input-language = Inmatningsspråk
 settings-input-language-system = Följ tangentbordslayouten
 settings-input-language-note = Anger vilken sida ett tomt textfält börjar på. Text du skriver behåller sin egen riktning.
+settings-text-editor = Textredigerare
+settings-editor-font-system = Systemets typsnitt med fast bredd
+settings-editor-font-note = Textfiler och Markdown-källkod redigeras med det här typsnittet. Bara typsnitt med fast bredd visas.
+settings-vim = Vim-rörelser
+settings-vim-note = Redigera med vims lägen och kommandon: Esc för normalläge, i för att skriva, :w för att spara.
 
 settings-appearance-system = Följ systemet
 settings-appearance-light = Ljust
@@ -586,6 +593,7 @@ markdown-larger-text = Större text
 markdown-zoom = { $percent } %
 markdown-actual-size = Verklig storlek
 markdown-limit-width = Begränsa textbredden
+markdown-edit-source = Redigera källkod
 markdown-inspector = Inspektör
 markdown-export = Exportera
 markdown-settings = Inställningar
@@ -594,6 +602,28 @@ markdown-document = Dokument
 markdown-words = Ord
 markdown-lines = Rader
 markdown-pictures = Bilder
+
+## Text editor
+
+editor-text = Text
+editor-position = Rad { $line }, kol { $column }
+editor-vim-normal = NORMAL
+editor-vim-insert = INFOGA
+editor-vim-visual = VISUELL
+editor-vim-visual-line = VISUELL RAD
+editor-vim-unknown = Inte ett redigerarkommando: { $command }
+editor-vim-not-found = Hittades inte: { $text }
+editor-too-large = Filen är för stor för att öppnas som text.
+editor-changed-elsewhere = En annan app har ändrat filen. Dina ändringar ersätter filens text när de sparas; texten den hade behålls under Återställ till.
+editor-save-failed = Det gick inte att spara filen: { $error }
+editor-keep-failed = Det gick inte att behålla filens tidigare version: { $error }
+editor-saving-stopped = Sparandet avbröts
+editor-revert-to = Återställ till
+editor-no-versions-kept = Inga tidigare versioner än. Filen som den var behålls när den första ändringen sparas.
+editor-revert = Återställ
+editor-no-versions = Ingen plats att spara versioner på
+editor-revert-failed = Det gick inte att återställa: { $error }
+editor-reverting-stopped = Återställningen avbröts
 
 ## Image details
 

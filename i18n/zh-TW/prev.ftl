@@ -374,6 +374,7 @@ app-kind-pdf = PDF 文件
 app-kind-image = { $format } 影像
 app-kind-svg = SVG 繪圖
 app-kind-markdown = Markdown 文件
+app-kind-text = 文字檔案
 app-file-dialog-failed = 無法顯示檔案對話框：{ $error }
 
 ## Actions
@@ -442,6 +443,7 @@ dialog-filter-pdf = PDF 文件
 dialog-filter-images = 影像
 dialog-filter-svg = SVG 繪圖
 dialog-filter-markdown = Markdown
+dialog-filter-text = 文字檔案
 dialog-choose-signatures = 選擇簽名資料夾
 dialog-choose-versions = 選擇版本記錄資料夾
 dialog-choose-bookmarks = 選擇書籤檔案
@@ -474,6 +476,15 @@ settings-language-system = 系統預設：{ $language }
 settings-input-language = 輸入語言
 settings-input-language-system = 依照鍵盤配置
 settings-input-language-note = 決定空白文字欄位從哪一側開始。你輸入的文字會保有其本身的方向。
+# The section for editing text files and Markdown's source.
+settings-text-editor = 文字編輯器
+# The first entry of the editor's font list.
+settings-editor-font-system = 系統等寬字體
+settings-editor-font-note = 文字檔案與 Markdown 原始碼會以此字體編輯。僅列出等寬字體。
+# Vim is the name of a text editor; "motions" are its keys for moving
+# and editing, which this turns on. Keep "Vim" as it is.
+settings-vim = Vim 操作
+settings-vim-note = 以 vim 的模式與命令編輯：Esc 進入一般模式，i 輸入文字，:w 儲存。
 
 settings-appearance-system = 系統
 settings-appearance-light = 淺色
@@ -683,6 +694,8 @@ markdown-larger-text = 放大文字
 markdown-zoom = { $percent }%
 markdown-actual-size = 實際大小
 markdown-limit-width = 限制文字寬度
+# Shows the Markdown's text beside the document, to edit it.
+markdown-edit-source = 編輯原始碼
 # Tooltip and panel title.
 markdown-inspector = 檢閱器
 markdown-export = 輸出
@@ -693,6 +706,36 @@ markdown-document = 文件
 markdown-words = 字數
 markdown-lines = 行數
 markdown-pictures = 圖片
+
+## Text editor
+# Text files open in the editor, and Markdown's source can be edited.
+# Edits are saved a moment after the typing stops.
+
+# The inspector heading over a text file's counts.
+editor-text = 文字
+# Where the cursor is, under the editor: line and column numbers.
+editor-position = 第 { $line } 行，第 { $column } 欄
+# Vim's modes, shown under the editor as vim shows them.
+editor-vim-normal = 一般
+editor-vim-insert = 插入
+editor-vim-visual = 選取
+editor-vim-visual-line = [行]
+# $command is what was typed after a colon.
+editor-vim-unknown = 不是編輯器的命令：{ $command }
+editor-vim-not-found = 找不到：{ $text }
+editor-too-large = 此檔案太大，無法以文字形式開啟。
+editor-changed-elsewhere = 另一個 App 變更了此檔案。儲存時，你的編輯會取代其中的文字；原有的文字會保留在「回復成」中。
+editor-save-failed = 無法儲存檔案：{ $error }
+editor-keep-failed = 無法保留檔案先前的版本：{ $error }
+# Shown if saving ends unexpectedly.
+editor-saving-stopped = 儲存已中斷
+editor-revert-to = 回復成
+editor-no-versions-kept = 尚無先前的版本。第一次編輯儲存時，會保留檔案原本的樣子。
+editor-revert = 回復
+editor-no-versions = 沒有可保留版本的位置
+editor-revert-failed = 無法回復：{ $error }
+# Shown if reverting ends unexpectedly.
+editor-reverting-stopped = 回復已中斷
 
 ## Image details
 # The camera's data in the image inspector: group headings, field names

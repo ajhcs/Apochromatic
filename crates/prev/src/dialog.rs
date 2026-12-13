@@ -40,7 +40,7 @@ mod portal {
     pub async fn open_files() -> Result<Vec<PathBuf>, String> {
         let all = filter(
             &crate::fl!("dialog-filter-all"),
-            filetype::supported_mime_types(),
+            filetype::supported_mime_types().chain(filetype::TEXT_MIME_TYPES.iter().copied()),
         );
         let title = crate::fl!("dialog-open");
         let request = SelectedFiles::open_file()
@@ -63,6 +63,10 @@ mod portal {
                 filter(
                     &crate::fl!("dialog-filter-markdown"),
                     filetype::MARKDOWN_MIME_TYPES.iter().copied(),
+                ),
+                filter(
+                    &crate::fl!("dialog-filter-text"),
+                    filetype::TEXT_MIME_TYPES.iter().copied(),
                 ),
             ])
             .current_filter(all)
@@ -209,7 +213,14 @@ mod native {
 
     /// Asks the user for files to open. Cancelling yields an empty list.
     pub async fn open_files() -> Result<Vec<PathBuf>, String> {
-        let all: Vec<&str> = [PDF, IMAGES, SVG, filetype::MARKDOWN_EXTENSIONS].concat();
+        let all: Vec<&str> = [
+            PDF,
+            IMAGES,
+            SVG,
+            filetype::MARKDOWN_EXTENSIONS,
+            filetype::TEXT_EXTENSIONS,
+        ]
+        .concat();
         let files = starting(AsyncFileDialog::new())
             .set_title(crate::fl!("dialog-open"))
             .add_filter(crate::fl!("dialog-filter-all"), &all)
@@ -220,6 +231,7 @@ mod native {
                 crate::fl!("dialog-filter-markdown"),
                 filetype::MARKDOWN_EXTENSIONS,
             )
+            .add_filter(crate::fl!("dialog-filter-text"), filetype::TEXT_EXTENSIONS)
             .pick_files()
             .await;
         let files: Vec<PathBuf> = files

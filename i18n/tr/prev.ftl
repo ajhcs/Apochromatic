@@ -401,6 +401,7 @@ app-kind-pdf = PDF belgesi
 app-kind-image = { $format } resmi
 app-kind-svg = SVG çizimi
 app-kind-markdown = Markdown belgesi
+app-kind-text = Metin dosyası
 app-file-dialog-failed = Dosya iletişim kutusu gösterilemedi: { $error }
 
 ## Actions
@@ -469,6 +470,7 @@ dialog-filter-pdf = PDF belgeleri
 dialog-filter-images = Resimler
 dialog-filter-svg = SVG çizimleri
 dialog-filter-markdown = Markdown
+dialog-filter-text = Metin dosyaları
 dialog-choose-signatures = İmzalar klasörünü seçin
 dialog-choose-versions = Sürüm geçmişi klasörünü seçin
 dialog-choose-bookmarks = Yer işaretleri dosyasını seçin
@@ -501,6 +503,15 @@ settings-language-system = Sistem varsayılanı: { $language }
 settings-input-language = Giriş dili
 settings-input-language-system = Klavye düzenine uy
 settings-input-language-note = Boş bir metin alanının hangi taraftan başlayacağını belirler. Yazdığınız metin kendi yönünü korur.
+# The section for editing text files and Markdown's source.
+settings-text-editor = Metin düzenleyici
+# The first entry of the editor's font list.
+settings-editor-font-system = Sistemin sabit genişlikli yazı tipi
+settings-editor-font-note = Metin dosyaları ve Markdown kaynağı bu yazı tipiyle düzenlenir. Yalnızca sabit genişlikli yazı tipleri listelenir.
+# Vim is the name of a text editor; "motions" are its keys for moving
+# and editing, which this turns on. Keep "Vim" as it is.
+settings-vim = Vim hareketleri
+settings-vim-note = Vim'in kipleri ve komutlarıyla düzenleyin: normal kip için Esc, yazmak için i, kaydetmek için :w.
 
 settings-appearance-system = Sistem
 settings-appearance-light = Açık
@@ -713,6 +724,8 @@ markdown-larger-text = Daha büyük metin
 markdown-zoom = %{ $percent }
 markdown-actual-size = Gerçek boyut
 markdown-limit-width = Metin genişliğini sınırla
+# Shows the Markdown's text beside the document, to edit it.
+markdown-edit-source = Kaynağı düzenle
 # Tooltip and panel title.
 markdown-inspector = Denetçi
 markdown-export = Dışa aktar
@@ -723,6 +736,36 @@ markdown-document = Belge
 markdown-words = Sözcükler
 markdown-lines = Satırlar
 markdown-pictures = Resimler
+
+## Text editor
+# Text files open in the editor, and Markdown's source can be edited.
+# Edits are saved a moment after the typing stops.
+
+# The inspector heading over a text file's counts.
+editor-text = Metin
+# Where the cursor is, under the editor: line and column numbers.
+editor-position = Satır { $line }, Sütun { $column }
+# Vim's modes, shown under the editor as vim shows them.
+editor-vim-normal = NORMAL
+editor-vim-insert = EKLE
+editor-vim-visual = GÖRSEL
+editor-vim-visual-line = GÖRSEL SATIR
+# $command is what was typed after a colon.
+editor-vim-unknown = Bir düzenleyici komutu değil: { $command }
+editor-vim-not-found = Bulunamadı: { $text }
+editor-too-large = Bu dosya metin olarak açılamayacak kadar büyük.
+editor-changed-elsewhere = Başka bir uygulama bu dosyayı değiştirdi. Düzenlemeleriniz kaydedildiğinde dosyadaki metnin yerini alır; dosyanın önceki metni “Şu Sürüme Geri Döndür” içinde saklanır.
+editor-save-failed = Dosya kaydedilemedi: { $error }
+editor-keep-failed = Dosyanın önceki sürümü saklanamadı: { $error }
+# Shown if saving ends unexpectedly.
+editor-saving-stopped = Kaydetme durdu
+editor-revert-to = Şu Sürüme Geri Döndür
+editor-no-versions-kept = Henüz önceki sürüm yok. Dosyanın önceki hâli, ilk düzenleme kaydedildiğinde saklanır.
+editor-revert = Geri Döndür
+editor-no-versions = Sürümlerin saklanacağı bir yer yok
+editor-revert-failed = Geri döndürülemedi: { $error }
+# Shown if reverting ends unexpectedly.
+editor-reverting-stopped = Geri döndürme durdu
 
 ## Image details
 # The camera's data in the image inspector: group headings, field names

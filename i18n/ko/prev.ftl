@@ -393,6 +393,7 @@ app-kind-pdf = PDF 문서
 app-kind-image = { $format } 이미지
 app-kind-svg = SVG 드로잉
 app-kind-markdown = Markdown 문서
+app-kind-text = 텍스트 파일
 app-file-dialog-failed = 파일 대화상자를 표시할 수 없습니다: { $error }
 
 ## Actions
@@ -461,6 +462,7 @@ dialog-filter-pdf = PDF 문서
 dialog-filter-images = 이미지
 dialog-filter-svg = SVG 드로잉
 dialog-filter-markdown = Markdown
+dialog-filter-text = 텍스트 파일
 dialog-choose-signatures = 서명 폴더 선택
 dialog-choose-versions = 버전 기록 폴더 선택
 dialog-choose-bookmarks = 책갈피 파일 선택
@@ -493,6 +495,15 @@ settings-language-system = 시스템 기본값: { $language }
 settings-input-language = 입력 언어
 settings-input-language-system = 키보드 레이아웃 따르기
 settings-input-language-note = 빈 텍스트 필드에서 입력이 시작되는 쪽을 설정합니다. 입력한 텍스트는 원래 방향을 유지합니다.
+# The section for editing text files and Markdown's source.
+settings-text-editor = 텍스트 편집기
+# The first entry of the editor's font list.
+settings-editor-font-system = 시스템 고정폭 서체
+settings-editor-font-note = 텍스트 파일과 Markdown 소스를 이 서체로 편집합니다. 고정폭 서체만 표시됩니다.
+# Vim is the name of a text editor; "motions" are its keys for moving
+# and editing, which this turns on. Keep "Vim" as it is.
+settings-vim = Vim 모션
+settings-vim-note = Vim의 모드와 명령으로 편집합니다. Esc는 NORMAL 모드로 전환하고, i는 입력을 시작하며, :w는 저장합니다.
 
 settings-appearance-system = 시스템
 settings-appearance-light = 라이트
@@ -704,6 +715,8 @@ markdown-larger-text = 텍스트 크게
 markdown-zoom = { $percent }%
 markdown-actual-size = 실제 크기
 markdown-limit-width = 텍스트 너비 제한
+# Shows the Markdown's text beside the document, to edit it.
+markdown-edit-source = 소스 편집
 # Tooltip and panel title.
 markdown-inspector = 속성
 markdown-export = 내보내기
@@ -714,6 +727,36 @@ markdown-document = 문서
 markdown-words = 단어
 markdown-lines = 줄
 markdown-pictures = 이미지
+
+## Text editor
+# Text files open in the editor, and Markdown's source can be edited.
+# Edits are saved a moment after the typing stops.
+
+# The inspector heading over a text file's counts.
+editor-text = 텍스트
+# Where the cursor is, under the editor: line and column numbers.
+editor-position = 줄 { $line }, 열 { $column }
+# Vim's modes, shown under the editor as vim shows them.
+editor-vim-normal = NORMAL
+editor-vim-insert = 끼워넣기
+editor-vim-visual = 비주얼
+editor-vim-visual-line = 비주얼 라인
+# $command is what was typed after a colon.
+editor-vim-unknown = 편집기 명령이 아닙니다: { $command }
+editor-vim-not-found = 찾을 수 없음: { $text }
+editor-too-large = 이 파일은 너무 커서 텍스트로 열 수 없습니다.
+editor-changed-elsewhere = 다른 앱이 이 파일을 변경했습니다. 저장하면 편집한 내용이 파일의 텍스트를 대체하며, 이전 텍스트는 “되돌릴 버전”에 보관됩니다.
+editor-save-failed = 파일을 저장할 수 없습니다: { $error }
+editor-keep-failed = 파일의 이전 버전을 보관할 수 없습니다: { $error }
+# Shown if saving ends unexpectedly.
+editor-saving-stopped = 저장이 중단됨
+editor-revert-to = 되돌릴 버전
+editor-no-versions-kept = 아직 이전 버전이 없습니다. 첫 편집을 저장할 때 원래 파일이 보관됩니다.
+editor-revert = 되돌리기
+editor-no-versions = 버전을 보관할 위치가 없습니다
+editor-revert-failed = 되돌릴 수 없습니다: { $error }
+# Shown if reverting ends unexpectedly.
+editor-reverting-stopped = 되돌리기가 중단됨
 
 ## Image details
 # The camera's data in the image inspector: group headings, field names

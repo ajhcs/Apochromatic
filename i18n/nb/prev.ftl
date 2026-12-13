@@ -328,6 +328,7 @@ app-kind-pdf = PDF-dokument
 app-kind-image = { $format }-bilde
 app-kind-svg = SVG-tegning
 app-kind-markdown = Markdown-dokument
+app-kind-text = Tekstfil
 app-file-dialog-failed = Kunne ikke vise fildialogen: { $error }
 
 ## Actions
@@ -388,6 +389,7 @@ dialog-filter-pdf = PDF-dokumenter
 dialog-filter-images = Bilder
 dialog-filter-svg = SVG-tegninger
 dialog-filter-markdown = Markdown-filer
+dialog-filter-text = Tekstfiler
 dialog-choose-signatures = Velg mappen for signaturer
 dialog-choose-versions = Velg mappen for versjonslogg
 dialog-choose-bookmarks = Velg filen for bokmerker
@@ -414,6 +416,11 @@ settings-language-system = Systemstandard: { $language }
 settings-input-language = Inndataspråk
 settings-input-language-system = Følg tastaturoppsettet
 settings-input-language-note = Bestemmer hvilken side et tomt tekstfelt starter på. Tekst du skriver, beholder sin egen retning.
+settings-text-editor = Tekstredigering
+settings-editor-font-system = Systemets skrift med fast bredde
+settings-editor-font-note = Tekstfiler og Markdown-kildekode redigeres med denne skriften. Bare skrifter med fast bredde vises.
+settings-vim = Vim-bevegelser
+settings-vim-note = Rediger med vims moduser og kommandoer: Esc for normalmodus, i for å skrive, :w for å lagre.
 
 settings-appearance-system = Følg systemet
 settings-appearance-light = Lys
@@ -586,6 +593,7 @@ markdown-larger-text = Større tekst
 markdown-zoom = { $percent } %
 markdown-actual-size = Faktisk størrelse
 markdown-limit-width = Begrens tekstbredden
+markdown-edit-source = Rediger kildekode
 markdown-inspector = Inspektør
 markdown-export = Eksporter
 markdown-settings = Innstillinger
@@ -594,6 +602,28 @@ markdown-document = Dokument
 markdown-words = Ord
 markdown-lines = Linjer
 markdown-pictures = Bilder
+
+## Text editor
+
+editor-text = Tekst
+editor-position = Ln { $line }, kol { $column }
+editor-vim-normal = NORMAL
+editor-vim-insert = SETT INN
+editor-vim-visual = VISUELL
+editor-vim-visual-line = VISUELL LINJE
+editor-vim-unknown = Ikke en editorkommando: { $command }
+editor-vim-not-found = Ikke funnet: { $text }
+editor-too-large = Filen er for stor til å åpnes som tekst.
+editor-changed-elsewhere = En annen app har endret denne filen. Endringene dine erstatter filens tekst når de lagres; teksten den hadde, tas vare på under Tilbakestill til.
+editor-save-failed = Kunne ikke lagre filen: { $error }
+editor-keep-failed = Kunne ikke beholde filens tidligere versjon: { $error }
+editor-saving-stopped = Lagringen stoppet
+editor-revert-to = Tilbakestill til
+editor-no-versions-kept = Ingen tidligere versjoner ennå. Filen slik den var, tas vare på når den første endringen lagres.
+editor-revert = Tilbakestill
+editor-no-versions = Ingen plass å ta vare på versjoner
+editor-revert-failed = Kunne ikke tilbakestille: { $error }
+editor-reverting-stopped = Tilbakestillingen stoppet
 
 ## Image details
 

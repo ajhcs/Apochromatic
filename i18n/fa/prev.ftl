@@ -401,6 +401,7 @@ app-kind-pdf = سند PDF
 app-kind-image = تصویر { $format }
 app-kind-svg = نقاشی SVG
 app-kind-markdown = سند Markdown
+app-kind-text = پروندهٔ متنی
 app-file-dialog-failed = نمایش پنجرهٔ انتخاب پرونده ممکن نشد: { $error }
 
 ## Actions
@@ -469,6 +470,7 @@ dialog-filter-pdf = سندهای PDF
 dialog-filter-images = تصویرها
 dialog-filter-svg = نقاشی‌های SVG
 dialog-filter-markdown = Markdown
+dialog-filter-text = پرونده‌های متنی
 dialog-choose-signatures = پوشهٔ امضاها را انتخاب کنید
 dialog-choose-versions = پوشهٔ تاریخچهٔ نسخه‌ها را انتخاب کنید
 dialog-choose-bookmarks = پروندهٔ نشانک‌ها را انتخاب کنید
@@ -501,6 +503,15 @@ settings-language-system = پیش‌فرض سیستم: { $language }
 settings-input-language = زبان ورودی
 settings-input-language-system = پیروی از چیدمان صفحه‌کلید
 settings-input-language-note = تعیین می‌کند کادر متن خالی از کدام سمت شروع شود. متنی که تایپ می‌کنید جهت خودش را حفظ می‌کند.
+# The section for editing text files and Markdown's source.
+settings-text-editor = ویرایشگر متن
+# The first entry of the editor's font list.
+settings-editor-font-system = قلم هم‌عرض سیستم
+settings-editor-font-note = پرونده‌های متنی و منبع پرونده‌های Markdown با این قلم ویرایش می‌شوند. فقط قلم‌های هم‌عرض نشان داده می‌شوند.
+# Vim is the name of a text editor; "motions" are its keys for moving
+# and editing, which this turns on. Keep "Vim" as it is.
+settings-vim = حرکت‌های Vim
+settings-vim-note = با حالت‌ها و فرمان‌های Vim ویرایش کنید: Esc برای حالت عادی، i برای نوشتن، ‎:w برای ذخیره.
 
 settings-appearance-system = سیستم
 settings-appearance-light = روشن
@@ -713,6 +724,8 @@ markdown-larger-text = متن بزرگ‌تر
 markdown-zoom = { $percent }%
 markdown-actual-size = اندازهٔ واقعی
 markdown-limit-width = محدود کردن عرض متن
+# Shows the Markdown's text beside the document, to edit it.
+markdown-edit-source = ویرایش منبع
 # Tooltip and panel title.
 markdown-inspector = بازرس
 markdown-export = صادر کردن
@@ -723,6 +736,36 @@ markdown-document = سند
 markdown-words = واژه‌ها
 markdown-lines = خط‌ها
 markdown-pictures = تصویرها
+
+## Text editor
+# Text files open in the editor, and Markdown's source can be edited.
+# Edits are saved a moment after the typing stops.
+
+# The inspector heading over a text file's counts.
+editor-text = متن
+# Where the cursor is, under the editor: line and column numbers.
+editor-position = سطر { $line }، ستون { $column }
+# Vim's modes, shown under the editor as vim shows them.
+editor-vim-normal = NORMAL
+editor-vim-insert = INSERT
+editor-vim-visual = VISUAL
+editor-vim-visual-line = VISUAL LINE
+# $command is what was typed after a colon.
+editor-vim-unknown = فرمان ویرایشگر نیست: { $command }
+editor-vim-not-found = پیدا نشد: { $text }
+editor-too-large = این پرونده بزرگ‌تر از آن است که به‌صورت متن باز شود.
+editor-changed-elsewhere = برنامهٔ دیگری این پرونده را تغییر داد. هنگام ذخیره، ویرایش‌های شما جای متن آن را می‌گیرند؛ متن قبلی‌اش در «بازگشت به» نگه داشته می‌شود.
+editor-save-failed = ذخیرهٔ پرونده ممکن نشد: { $error }
+editor-keep-failed = نگه‌داشتن نسخهٔ قبلی پرونده ممکن نشد: { $error }
+# Shown if saving ends unexpectedly.
+editor-saving-stopped = ذخیره متوقف شد
+editor-revert-to = بازگشت به
+editor-no-versions-kept = هنوز نسخهٔ قبلی‌ای وجود ندارد. وقتی نخستین ویرایش ذخیره شود، پرونده همان‌طور که بود نگه داشته می‌شود.
+editor-revert = بازگرداندن
+editor-no-versions = جایی برای نگه‌داشتن نسخه‌ها وجود ندارد
+editor-revert-failed = بازگردانی ممکن نشد: { $error }
+# Shown if reverting ends unexpectedly.
+editor-reverting-stopped = بازگردانی متوقف شد
 
 ## Image details
 # The camera's data in the image inspector: group headings, field names

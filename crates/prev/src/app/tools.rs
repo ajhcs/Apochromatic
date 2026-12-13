@@ -674,6 +674,7 @@ impl Prev {
                             Ok(Some(FileKind::Image(_))) => "image",
                             Ok(Some(FileKind::Svg)) => "svg",
                             Ok(Some(FileKind::Markdown)) => "markdown",
+                            Ok(Some(FileKind::Text)) => "text",
                             Ok(None) | Err(_) => "unreadable",
                         };
                         let path = document

@@ -45,6 +45,10 @@ pub struct Settings {
     /// Interface motion: springs, slides and growing dialogs. Off, or the
     /// system's reduced motion setting, makes changes happen at once.
     pub animations: bool,
+    /// Family name of the text editor's font; the system's monospace font when unset or not installed.
+    pub editor_font: Option<String>,
+    /// Edit text with vim's keys.
+    pub vim_mode: bool,
     /// Let programs such as AI agents control prev over its control
     /// channel, through `prev --mcp`.
     pub outside_control: bool,
@@ -95,6 +99,8 @@ impl Default for Settings {
             corner_radius: DEFAULT_CORNER_RADIUS,
             overlay_transparency: 25.0,
             animations: false,
+            editor_font: None,
+            vim_mode: false,
             outside_control: true,
             allowed_agents: Vec::new(),
             signatures: locations.signatures,

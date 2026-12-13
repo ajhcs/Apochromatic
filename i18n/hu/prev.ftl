@@ -331,6 +331,7 @@ app-kind-pdf = PDF-dokumentum
 app-kind-image = { $format }-kép
 app-kind-svg = SVG-rajz
 app-kind-markdown = Markdown-dokumentum
+app-kind-text = Szövegfájl
 app-file-dialog-failed = Nem sikerült megjeleníteni a fájlválasztó ablakot: { $error }
 
 ## Actions
@@ -391,6 +392,7 @@ dialog-filter-pdf = PDF-dokumentumok
 dialog-filter-images = Képek
 dialog-filter-svg = SVG-rajzok
 dialog-filter-markdown = Markdown-fájlok
+dialog-filter-text = Szövegfájlok
 dialog-choose-signatures = Válassza ki az aláírások mappáját
 dialog-choose-versions = Válassza ki a verzióelőzmények mappáját
 dialog-choose-bookmarks = Válassza ki a könyvjelzőfájlt
@@ -417,6 +419,11 @@ settings-language-system = Rendszer alapértelmezése: { $language }
 settings-input-language = Beviteli nyelv
 settings-input-language-system = A billentyűzetkiosztás szerint
 settings-input-language-note = Meghatározza, melyik oldalon kezdődik egy üres szövegmező. A begépelt szöveg megtartja a saját irányát.
+settings-text-editor = Szövegszerkesztő
+settings-editor-font-system = Rendszer fix szélességű betűtípusa
+settings-editor-font-note = A szövegfájlok és a Markdown-forrás szerkesztése ezzel a betűtípussal történik. Csak fix szélességű betűtípusok jelennek meg.
+settings-vim = Vim-mozgások
+settings-vim-note = Szerkesztés a Vim módjaival és parancsaival: Esc a normál módhoz, i a gépeléshez, :w a mentéshez.
 
 settings-appearance-system = Rendszer
 settings-appearance-light = Világos
@@ -589,6 +596,7 @@ markdown-larger-text = Nagyobb szöveg
 markdown-zoom = { $percent }%
 markdown-actual-size = Tényleges méret
 markdown-limit-width = Szövegszélesség korlátozása
+markdown-edit-source = Forrás szerkesztése
 markdown-inspector = Felügyelő
 markdown-export = Exportálás
 markdown-settings = Beállítások
@@ -597,6 +605,28 @@ markdown-document = Dokumentum
 markdown-words = Szavak
 markdown-lines = Sorok
 markdown-pictures = Képek
+
+## Text editor
+
+editor-text = Szöveg
+editor-position = { $line }. sor, { $column }. oszlop
+editor-vim-normal = NORMAL
+editor-vim-insert = INSERT
+editor-vim-visual = VISUAL
+editor-vim-visual-line = VISUAL LINE
+editor-vim-unknown = Nem szerkesztőparancs: { $command }
+editor-vim-not-found = Nincs találat: { $text }
+editor-too-large = Ez a fájl túl nagy ahhoz, hogy szövegként meg lehessen nyitni.
+editor-changed-elsewhere = Egy másik alkalmazás módosította ezt a fájlt. Mentéskor a szerkesztései felülírják a szövegét; a korábbi szöveg a „Visszaállítás korábbi változatra” alatt megmarad.
+editor-save-failed = Nem sikerült menteni a fájlt: { $error }
+editor-keep-failed = Nem sikerült megtartani a fájl korábbi változatát: { $error }
+editor-saving-stopped = A mentés leállt
+editor-revert-to = Visszaállítás korábbi változatra
+editor-no-versions-kept = Még nincsenek korábbi változatok. Az első módosítás mentésekor a fájl eredeti állapota megmarad.
+editor-revert = Visszaállítás
+editor-no-versions = Nincs hely a változatok tárolására
+editor-revert-failed = Nem sikerült visszaállítani: { $error }
+editor-reverting-stopped = A visszaállítás leállt
 
 ## Image details
 

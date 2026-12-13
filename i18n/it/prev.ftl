@@ -401,6 +401,7 @@ app-kind-pdf = Documento PDF
 app-kind-image = Immagine { $format }
 app-kind-svg = Disegno SVG
 app-kind-markdown = Documento Markdown
+app-kind-text = File di testo
 app-file-dialog-failed = Impossibile mostrare la finestra dei file: { $error }
 
 ## Actions
@@ -469,6 +470,7 @@ dialog-filter-pdf = Documenti PDF
 dialog-filter-images = Immagini
 dialog-filter-svg = Disegni SVG
 dialog-filter-markdown = Markdown
+dialog-filter-text = File di testo
 dialog-choose-signatures = Scegli la cartella delle firme
 dialog-choose-versions = Scegli la cartella della cronologia versioni
 dialog-choose-bookmarks = Scegli il file dei segnalibri
@@ -501,6 +503,15 @@ settings-language-system = Predefinita di sistema: { $language }
 settings-input-language = Lingua di immissione
 settings-input-language-system = Segui il layout della tastiera
 settings-input-language-note = Imposta il lato da cui parte un campo di testo vuoto. Il testo che scrivi mantiene la propria direzione.
+# The section for editing text files and Markdown's source.
+settings-text-editor = Editor di testo
+# The first entry of the editor's font list.
+settings-editor-font-system = Font a spaziatura fissa di sistema
+settings-editor-font-note = I file di testo e il sorgente Markdown si modificano con questo font. Sono elencati solo i font a spaziatura fissa.
+# Vim is the name of a text editor; "motions" are its keys for moving
+# and editing, which this turns on. Keep "Vim" as it is.
+settings-vim = Movimenti Vim
+settings-vim-note = Modifica con le modalità e i comandi di Vim: Esc per la modalità normale, i per scrivere, :w per salvare.
 
 settings-appearance-system = Sistema
 settings-appearance-light = Chiaro
@@ -713,6 +724,8 @@ markdown-larger-text = Testo più grande
 markdown-zoom = { $percent }%
 markdown-actual-size = Dimensioni reali
 markdown-limit-width = Limita la larghezza del testo
+# Shows the Markdown's text beside the document, to edit it.
+markdown-edit-source = Modifica sorgente
 # Tooltip and panel title.
 markdown-inspector = Inspector
 markdown-export = Esporta
@@ -723,6 +736,36 @@ markdown-document = Documento
 markdown-words = Parole
 markdown-lines = Righe
 markdown-pictures = Immagini
+
+## Text editor
+# Text files open in the editor, and Markdown's source can be edited.
+# Edits are saved a moment after the typing stops.
+
+# The inspector heading over a text file's counts.
+editor-text = Testo
+# Where the cursor is, under the editor: line and column numbers.
+editor-position = Rig { $line }, Col { $column }
+# Vim's modes, shown under the editor as vim shows them.
+editor-vim-normal = NORMALE
+editor-vim-insert = INSERISCI
+editor-vim-visual = VISUALE
+editor-vim-visual-line = VISUALE RIGA
+# $command is what was typed after a colon.
+editor-vim-unknown = Non è un comando dell'editor: { $command }
+editor-vim-not-found = Non trovato: { $text }
+editor-too-large = Questo file è troppo grande per essere aperto come testo.
+editor-changed-elsewhere = Un'altra app ha modificato questo file. Al salvataggio le tue modifiche ne sostituiscono il testo; il testo precedente resta in “Ripristina a”.
+editor-save-failed = Impossibile salvare il file: { $error }
+editor-keep-failed = Impossibile conservare la versione precedente del file: { $error }
+# Shown if saving ends unexpectedly.
+editor-saving-stopped = Il salvataggio si è interrotto
+editor-revert-to = Ripristina a
+editor-no-versions-kept = Ancora nessuna versione precedente. Il file com'era viene conservato al salvataggio della prima modifica.
+editor-revert = Ripristina
+editor-no-versions = Nessuna posizione in cui conservare le versioni
+editor-revert-failed = Impossibile ripristinare: { $error }
+# Shown if reverting ends unexpectedly.
+editor-reverting-stopped = Il ripristino si è interrotto
 
 ## Image details
 # The camera's data in the image inspector: group headings, field names

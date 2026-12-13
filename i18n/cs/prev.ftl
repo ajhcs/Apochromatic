@@ -349,6 +349,7 @@ app-kind-pdf = Dokument PDF
 app-kind-image = Obrázek { $format }
 app-kind-svg = Kresba SVG
 app-kind-markdown = Dokument Markdown
+app-kind-text = Textový soubor
 app-file-dialog-failed = Dialog souborů se nepodařilo zobrazit: { $error }
 
 ## Actions
@@ -414,6 +415,7 @@ dialog-filter-pdf = Dokumenty PDF
 dialog-filter-images = Obrázky
 dialog-filter-svg = Kresby SVG
 dialog-filter-markdown = Soubory Markdown
+dialog-filter-text = Textové soubory
 dialog-choose-signatures = Vyberte složku s podpisy
 dialog-choose-versions = Vyberte složku historie verzí
 dialog-choose-bookmarks = Vyberte soubor záložek
@@ -440,6 +442,11 @@ settings-language-system = Podle systému: { $language }
 settings-input-language = Jazyk zadávání
 settings-input-language-system = Podle rozložení klávesnice
 settings-input-language-note = Určuje, na které straně začíná prázdné textové pole. Napsaný text si zachovává vlastní směr.
+settings-text-editor = Textový editor
+settings-editor-font-system = Systémové písmo s pevnou šířkou
+settings-editor-font-note = Textové soubory a zdrojový text souborů Markdown se upravují tímto písmem. Zobrazují se jen písma s pevnou šířkou.
+settings-vim = Pohyby Vim
+settings-vim-note = Upravovat pomocí režimů a příkazů editoru Vim: Esc pro normální režim, i pro psaní, :w pro uložení.
 
 settings-appearance-system = Podle systému
 settings-appearance-light = Světlý
@@ -614,6 +621,7 @@ markdown-larger-text = Větší text
 markdown-zoom = { $percent } %
 markdown-actual-size = Skutečná velikost
 markdown-limit-width = Omezit šířku textu
+markdown-edit-source = Upravit zdrojový text
 markdown-inspector = Inspektor
 markdown-export = Exportovat
 markdown-settings = Nastavení
@@ -622,6 +630,28 @@ markdown-document = Dokument
 markdown-words = Slova
 markdown-lines = Řádky
 markdown-pictures = Obrázky
+
+## Text editor
+
+editor-text = Text
+editor-position = Řád { $line }, Sl { $column }
+editor-vim-normal = NORMAL
+editor-vim-insert = INSERT
+editor-vim-visual = VISUAL
+editor-vim-visual-line = VISUAL LINE
+editor-vim-unknown = Není příkazem editoru: { $command }
+editor-vim-not-found = Nenalezeno: { $text }
+editor-too-large = Tento soubor je příliš velký na to, aby se dal otevřít jako text.
+editor-changed-elsewhere = Tento soubor změnila jiná aplikace. Při uložení vaše úpravy nahradí jeho text; dosavadní text zůstane zachován v části Vrátit k verzi.
+editor-save-failed = Soubor se nepodařilo uložit: { $error }
+editor-keep-failed = Starší verzi souboru se nepodařilo zachovat: { $error }
+editor-saving-stopped = Ukládání bylo přerušeno
+editor-revert-to = Vrátit k verzi
+editor-no-versions-kept = Zatím žádné starší verze. Původní podoba souboru se zachová při uložení první úpravy.
+editor-revert = Obnovit
+editor-no-versions = Chybí místo pro ukládání verzí
+editor-revert-failed = Nepodařilo se obnovit: { $error }
+editor-reverting-stopped = Obnovování bylo přerušeno
 
 ## Image details
 

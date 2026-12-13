@@ -30,7 +30,8 @@ Material Design 3.
 | Images | The `image` crate and format decoders; rawler for camera RAW (LGPL-2.1, pure Rust) |
 | HEIC and AVIF | Open only, through libheif loaded at run time: the system's on Linux, bundled in the Flatpak, on Windows and on macOS (a decode-only build with libde265 and aom's decoder, built for macOS 11). Never encoded |
 | SVG | resvg |
-| Markdown | iced's Markdown widget (pulldown-cmark), syntect highlighting; view and export as a picture, no editing |
+| Markdown | iced's Markdown widget (pulldown-cmark), syntect highlighting; view, export as a picture, and edit the source beside the document |
+| Text editing | scramble-ui's source editor on iced's `text_editor`: fixed width fonts only, Markdown highlighting, undo history and optional Vim motions; every text file opens in it |
 | Windows | One window per document; images opened together share one window with a thumbnail sidebar; one running instance |
 | Saving | Autosave in place, with the original kept as a version ("Revert To"); Export for copies |
 | Design | Material Design 3 Expressive, drawn with scramble-ui's iced styles and widgets |
@@ -42,8 +43,8 @@ Material Design 3.
 
 ## Not in scope
 
-Audio and video, editing Markdown, math, Mermaid and raw HTML in
-Markdown, and SVG scripting and animation.
+Audio and video, math, Mermaid and raw HTML in Markdown, and SVG
+scripting and animation.
 
 ## Not built yet
 
@@ -62,6 +63,7 @@ Planned or considered, but not in prev today:
 - A search results list, a contact sheet view, navigation history (back
   and forward), a rotated view that leaves the file alone, dark-mode page
   inversion, and Markdown footnotes.
+- Editing Markdown in the document itself, a block at a time.
 - JPEG 2000 export (the `image` crate cannot encode it).
 - On Windows, a picture of what is dragged under the pointer (Windows
   shows its own drag cursor).

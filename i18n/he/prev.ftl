@@ -335,6 +335,7 @@ app-kind-pdf = מסמך PDF
 app-kind-image = תמונת { $format }
 app-kind-svg = ציור SVG
 app-kind-markdown = מסמך Markdown
+app-kind-text = קובץ טקסט
 app-file-dialog-failed = לא ניתן להציג את חלון בחירת הקבצים: { $error }
 
 ## Actions
@@ -395,6 +396,7 @@ dialog-filter-pdf = מסמכי PDF
 dialog-filter-images = תמונות
 dialog-filter-svg = ציורי SVG
 dialog-filter-markdown = Markdown
+dialog-filter-text = קובצי טקסט
 dialog-choose-signatures = בחירת תיקיית החתימות
 dialog-choose-versions = בחירת תיקיית היסטוריית הגרסאות
 dialog-choose-bookmarks = בחירת קובץ הסימניות
@@ -421,6 +423,11 @@ settings-language-system = ברירת המחדל של המערכת: { $language 
 settings-input-language = שפת הקלדה
 settings-input-language-system = לפי פריסת המקלדת
 settings-input-language-note = קובעת מאיזה צד מתחיל שדה טקסט ריק. טקסט שמקלידים נשאר בכיוון שלו.
+settings-text-editor = עורך טקסט
+settings-editor-font-system = גופן ברוחב קבוע של המערכת
+settings-editor-font-note = קובצי טקסט וקוד המקור של Markdown נערכים בגופן הזה. מוצגים רק גופנים ברוחב קבוע.
+settings-vim = תנועות Vim
+settings-vim-note = עריכה עם המצבים והפקודות של Vim: Esc למצב רגיל, i להקלדה, ‎:w לשמירה.
 
 settings-appearance-system = מערכת
 settings-appearance-light = בהיר
@@ -593,6 +600,7 @@ markdown-larger-text = טקסט גדול יותר
 markdown-zoom = { $percent }%
 markdown-actual-size = גודל אמיתי
 markdown-limit-width = הגבלת רוחב הטקסט
+markdown-edit-source = עריכת קוד המקור
 markdown-inspector = פרטים
 markdown-export = ייצוא
 markdown-settings = הגדרות
@@ -601,6 +609,28 @@ markdown-document = מסמך
 markdown-words = מילים
 markdown-lines = שורות
 markdown-pictures = תמונות
+
+## Text editor
+
+editor-text = טקסט
+editor-position = שורה { $line }, עמודה { $column }
+editor-vim-normal = NORMAL
+editor-vim-insert = INSERT
+editor-vim-visual = VISUAL
+editor-vim-visual-line = VISUAL LINE
+editor-vim-unknown = זו לא פקודה של העורך: { $command }
+editor-vim-not-found = לא נמצא: { $text }
+editor-too-large = הקובץ הזה גדול מדי לפתיחה כטקסט.
+editor-changed-elsewhere = אפליקציה אחרת שינתה את הקובץ הזה. בשמירה, העריכות שלך יחליפו את הטקסט שלו; הטקסט הקודם נשמר תחת "שחזור לגרסה".
+editor-save-failed = לא ניתן לשמור את הקובץ: { $error }
+editor-keep-failed = לא ניתן לשמור את הגרסה הקודמת של הקובץ: { $error }
+editor-saving-stopped = השמירה הופסקה
+editor-revert-to = שחזור לגרסה
+editor-no-versions-kept = אין עדיין גרסאות קודמות. הגרסה המקורית של הקובץ נשמרת עם שמירת העריכה הראשונה.
+editor-revert = שחזור
+editor-no-versions = אין מקום לשמירת גרסאות
+editor-revert-failed = לא ניתן לשחזר: { $error }
+editor-reverting-stopped = השחזור הופסק
 
 ## Image details
 

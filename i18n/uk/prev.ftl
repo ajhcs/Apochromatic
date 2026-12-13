@@ -424,6 +424,7 @@ app-kind-pdf = Документ PDF
 app-kind-image = Зображення { $format }
 app-kind-svg = Малюнок SVG
 app-kind-markdown = Документ Markdown
+app-kind-text = Текстовий файл
 app-file-dialog-failed = Не вдалося показати вікно вибору файлу: { $error }
 
 ## Actions
@@ -497,6 +498,7 @@ dialog-filter-pdf = Документи PDF
 dialog-filter-images = Зображення
 dialog-filter-svg = Малюнки SVG
 dialog-filter-markdown = Markdown
+dialog-filter-text = Текстові файли
 dialog-choose-signatures = Виберіть папку для підписів
 dialog-choose-versions = Виберіть папку для історії версій
 dialog-choose-bookmarks = Виберіть файл закладок
@@ -529,6 +531,15 @@ settings-language-system = Як у системі: { $language }
 settings-input-language = Мова введення
 settings-input-language-system = За розкладкою клавіатури
 settings-input-language-note = Визначає, з якого боку починається порожнє текстове поле. Введений текст зберігає свій напрямок.
+# The section for editing text files and Markdown's source.
+settings-text-editor = Текстовий редактор
+# The first entry of the editor's font list.
+settings-editor-font-system = Системний моноширинний шрифт
+settings-editor-font-note = Цим шрифтом редагуються текстові файли й код Markdown. У списку лише моноширинні шрифти.
+# Vim is the name of a text editor; "motions" are its keys for moving
+# and editing, which this turns on. Keep "Vim" as it is.
+settings-vim = Рухи Vim
+settings-vim-note = Редагуйте за допомогою режимів і команд vim: Esc — нормальний режим, i — введення тексту, :w — збереження.
 
 settings-appearance-system = Як у системі
 settings-appearance-light = Світле
@@ -744,6 +755,8 @@ markdown-larger-text = Збільшити текст
 markdown-zoom = { $percent }%
 markdown-actual-size = Справжній розмір
 markdown-limit-width = Обмежити ширину тексту
+# Shows the Markdown's text beside the document, to edit it.
+markdown-edit-source = Редагувати код
 # Tooltip and panel title.
 markdown-inspector = Інспектор
 markdown-export = Експорт
@@ -754,6 +767,36 @@ markdown-document = Документ
 markdown-words = Слова
 markdown-lines = Рядки
 markdown-pictures = Малюнки
+
+## Text editor
+# Text files open in the editor, and Markdown's source can be edited.
+# Edits are saved a moment after the typing stops.
+
+# The inspector heading over a text file's counts.
+editor-text = Текст
+# Where the cursor is, under the editor: line and column numbers.
+editor-position = Рд { $line }, Поз { $column }
+# Vim's modes, shown under the editor as vim shows them.
+editor-vim-normal = НОРМАЛЬНИЙ
+editor-vim-insert = ВСТАВИТИ
+editor-vim-visual = ВИБІР
+editor-vim-visual-line = ВИБІР РЯДКІВ
+# $command is what was typed after a colon.
+editor-vim-unknown = Це не команда редактора: { $command }
+editor-vim-not-found = Не знайдено: { $text }
+editor-too-large = Цей файл завеликий, щоб відкрити його як текст.
+editor-changed-elsewhere = Інша програма змінила цей файл. Після збереження ваші зміни замінять його текст; попередній текст залишиться в «Повернути до версії».
+editor-save-failed = Не вдалося зберегти файл: { $error }
+editor-keep-failed = Не вдалося зберегти попередню версію файлу: { $error }
+# Shown if saving ends unexpectedly.
+editor-saving-stopped = Збереження перервано
+editor-revert-to = Повернути до версії
+editor-no-versions-kept = Попередніх версій ще немає. Файл у початковому вигляді буде збережено, коли збережеться перша зміна.
+editor-revert = Повернути
+editor-no-versions = Немає де зберігати версії
+editor-revert-failed = Не вдалося повернути версію: { $error }
+# Shown if reverting ends unexpectedly.
+editor-reverting-stopped = Повернення версії перервано
 
 ## Image details
 # The camera's data in the image inspector: group headings, field names

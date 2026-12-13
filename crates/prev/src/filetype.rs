@@ -14,6 +14,8 @@ pub enum FileKind {
     Image(ImageFormat),
     Svg,
     Markdown,
+    /// Any other text: UTF-8 without NUL bytes, opened in the text editor.
+    Text,
 }
 
 pub use prev_image::ImageFormat;
@@ -84,6 +86,16 @@ pub fn supported_mime_types() -> impl Iterator<Item = &'static str> {
 
 pub const MARKDOWN_EXTENSIONS: &[&str] = &["md", "markdown", "mdown", "mkd", "mkdn"];
 
+/// Text files the Open dialog shows, where it filters by MIME type; any other text opens too.
+pub const TEXT_MIME_TYPES: &[&str] = &["text/plain"];
+
+/// Text files the Open dialog shows, where it filters by extension.
+pub const TEXT_EXTENSIONS: &[&str] = &[
+    "txt", "text", "log", "csv", "tsv", "conf", "cfg", "ini", "toml", "yaml", "yml", "json", "xml",
+    "html", "css", "js", "ts", "rs", "py", "rb", "go", "c", "h", "cpp", "hpp", "java", "kt",
+    "swift", "sh", "bash", "zsh", "fish", "ps1", "bat", "sql", "lua", "tex", "rst", "org", "adoc",
+];
+
 /// Every file extension prev opens, as the Windows installer registers
 /// them and macOS maps them to content types.
 pub const EXTENSIONS: &[&str] = &[
@@ -126,7 +138,23 @@ pub fn detect(header: &[u8], extension: Option<&str>) -> Option<FileKind> {
         Some(ext) if MARKDOWN_EXTENSIONS.contains(&ext) => Some(FileKind::Markdown),
         Some("tga") => Some(FileKind::Image(ImageFormat::Tga)),
         Some(_) if has_raw_extension => Some(FileKind::Image(ImageFormat::Raw)),
+        // An empty file is text, unless it is named as one of the others.
+        _ if header.is_empty() => {
+            (!extension.is_some_and(|ext| EXTENSIONS.contains(&ext))).then_some(FileKind::Text)
+        }
+        _ if is_text(header) => Some(FileKind::Text),
         _ => None,
+    }
+}
+
+/// UTF-8 without NUL bytes, allowing a character cut off where the header ends.
+fn is_text(header: &[u8]) -> bool {
+    if header.contains(&0) {
+        return false;
+    }
+    match std::str::from_utf8(header) {
+        Ok(_) => true,
+        Err(error) => error.error_len().is_none() && header.len() == SNIFF_LEN,
     }
 }
 
@@ -273,9 +301,10 @@ mod tests {
         let mut header = vec![b' '; 500];
         header.extend_from_slice(b"%PDF-1.4");
         assert_eq!(detect(&header, None), Some(Pdf));
+        // Too far in for a PDF, it is only text.
         let mut too_far = vec![b' '; 1100];
         too_far.extend_from_slice(b"%PDF-1.4");
-        assert_eq!(detect(&too_far, None), None);
+        assert_eq!(detect(&too_far, None), Some(Text));
     }
 
     #[test]
@@ -289,8 +318,12 @@ mod tests {
         let svg = b"\xef\xbb\xbf<?xml version=\"1.0\"?>\n<!-- drawn by hand -->\n\
 <!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"x\">\n<svg width=\"10\">";
         assert_eq!(detect(svg, None), Some(Svg));
-        assert_eq!(detect(b"<?xml version=\"1.0\"?><html>", Some("svg")), None);
-        assert_eq!(detect(b"<svgfoo>", None), None);
+        // Other XML is only text, whatever its name.
+        assert_eq!(
+            detect(b"<?xml version=\"1.0\"?><html>", Some("svg")),
+            Some(Text)
+        );
+        assert_eq!(detect(b"<svgfoo>", None), Some(Text));
         assert_eq!(detect(&[0x1f, 0x8b, 8, 0], Some("svgz")), Some(Svg));
     }
 
@@ -299,8 +332,31 @@ mod tests {
         assert_eq!(detect(b"# Title\n", Some("md")), Some(Markdown));
         assert_eq!(detect(b"# Title\n", Some("MARKDOWN")), Some(Markdown));
         assert_eq!(detect(&[0, 0, 2, 0], Some("tga")), Some(Image(Tga)));
-        assert_eq!(detect(b"# Title\n", Some("txt")), None);
-        assert_eq!(detect(b"", None), None);
+    }
+
+    #[test]
+    fn other_text_opens_as_text() {
+        assert_eq!(detect(b"# Title\n", Some("txt")), Some(Text));
+        assert_eq!(
+            detect(
+                "fn main() {}\n// \u{5e9}\u{5dc}\u{5d5}\u{5dd}".as_bytes(),
+                Some("rs")
+            ),
+            Some(Text)
+        );
+        assert_eq!(detect(b"[section]\nkey = 1\n", None), Some(Text));
+        assert_eq!(detect(b"", None), Some(Text));
+        assert_eq!(detect(b"", Some("conf")), Some(Text));
+        // Empty files named as pictures or documents are not text.
+        assert_eq!(detect(b"", Some("png")), None);
+        assert_eq!(detect(b"text\0with a NUL", None), None);
+        assert_eq!(detect(&[0xff, 0xfe, b'a', 0], None), None);
+        assert_eq!(detect(b"caf\xe9", None), None);
+        // A character cut off by the end of the header still counts.
+        let mut cut = vec![b'a'; SNIFF_LEN - 1];
+        cut.push(0xd7);
+        assert_eq!(detect(&cut, None), Some(Text));
+        assert_eq!(detect(&cut[SNIFF_LEN - 8..], None), None);
     }
 
     #[test]
