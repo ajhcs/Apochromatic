@@ -2322,7 +2322,7 @@ dependencies = [
 [[package]]
 name = "iced_graphics"
 version = "0.14.0"
-source = "git+https://github.com/scrambletools/scramble-ui?rev=9cebb10a7a0e50ffd06c7984a211164f164f491a#9cebb10a7a0e50ffd06c7984a211164f164f491a"
+source = "git+https://github.com/scrambletools/scramble-ui?rev=65de495f01690996b9490400c83e8a9a2e231544#65de495f01690996b9490400c83e8a9a2e231544"
 dependencies = [
  "bitflags 2.13.2",
  "bytemuck",
@@ -2406,7 +2406,7 @@ dependencies = [
 [[package]]
 name = "iced_wgpu"
 version = "0.14.0"
-source = "git+https://github.com/scrambletools/scramble-ui?rev=9cebb10a7a0e50ffd06c7984a211164f164f491a#9cebb10a7a0e50ffd06c7984a211164f164f491a"
+source = "git+https://github.com/scrambletools/scramble-ui?rev=65de495f01690996b9490400c83e8a9a2e231544#65de495f01690996b9490400c83e8a9a2e231544"
 dependencies = [
  "bitflags 2.13.2",
  "bytemuck",
@@ -2426,7 +2426,7 @@ dependencies = [
 [[package]]
 name = "iced_widget"
 version = "0.14.2"
-source = "git+https://github.com/scrambletools/scramble-ui?rev=9cebb10a7a0e50ffd06c7984a211164f164f491a#9cebb10a7a0e50ffd06c7984a211164f164f491a"
+source = "git+https://github.com/scrambletools/scramble-ui?rev=65de495f01690996b9490400c83e8a9a2e231544#65de495f01690996b9490400c83e8a9a2e231544"
 dependencies = [
  "iced_highlighter",
  "iced_renderer",
@@ -5326,7 +5326,7 @@ checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
 [[package]]
 name = "scramble-ui"
 version = "0.1.0"
-source = "git+https://github.com/scrambletools/scramble-ui?rev=9cebb10a7a0e50ffd06c7984a211164f164f491a#9cebb10a7a0e50ffd06c7984a211164f164f491a"
+source = "git+https://github.com/scrambletools/scramble-ui?rev=65de495f01690996b9490400c83e8a9a2e231544#65de495f01690996b9490400c83e8a9a2e231544"
 dependencies = [
  "ashpd",
  "iced",
