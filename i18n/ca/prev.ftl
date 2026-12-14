@@ -430,6 +430,7 @@ settings-text-editor = Editor de text
 settings-editor-font-system = Tipus de lletra d'amplada fixa del sistema
 settings-vim = Moviments del Vim
 settings-vim-note = Edita amb els modes i les ordres del Vim: Esc per al mode normal, i per escriure, :w per desar.
+settings-update-held = L'actualització espera que s'exportin les marques o que se'n tanqui la finestra.
 
 settings-appearance-system = Sistema
 settings-appearance-light = Clar

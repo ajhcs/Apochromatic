@@ -512,6 +512,7 @@ settings-editor-font-system = Fonte monoespaçada do sistema
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Movimentos do Vim
 settings-vim-note = Edite com os modos e comandos do vim: Esc para o modo normal, i para digitar, :w para salvar.
+settings-update-held = A atualização espera até que as marcações sejam exportadas ou a janela delas seja fechada.
 
 settings-appearance-system = Sistema
 settings-appearance-light = Claro

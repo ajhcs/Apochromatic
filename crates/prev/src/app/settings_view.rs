@@ -197,9 +197,9 @@ impl Prev {
         .into()
     }
 
-    /// Languages, the default app and the text editor's keys.
+    /// Languages, the default app, the text editor's keys and updates.
     fn general_settings(&self) -> iced::widget::Column<'_, Message> {
-        column![
+        let mut general = column![
             component::section(prev::fl!("settings-language")),
             self.language_field(),
             component::section(prev::fl!("settings-input-language")),
@@ -218,7 +218,17 @@ impl Prev {
                 Message::VimModeToggled,
             ),
         ]
-        .spacing(12)
+        .spacing(12);
+        if self.updater.shown() {
+            general = general.push(
+                column![
+                    component::section(self.updater.title()),
+                    self.updater.view(Message::Update),
+                ]
+                .spacing(12),
+            );
+        }
+        general
     }
 
     /// Light or dark, colors, fonts, and how windows look and move.

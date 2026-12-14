@@ -426,6 +426,7 @@ settings-text-editor = உரைத் திருத்தி
 settings-editor-font-system = கணினியின் நிலையான அகல எழுத்துரு
 settings-vim = Vim மோஷன்கள்
 settings-vim-note = vim-இன் பயன்முறைகள், கட்டளைகளைக் கொண்டு திருத்தவும்: இயல்புப் பயன்முறைக்கு Esc, தட்டச்சிட i, சேமிக்க :w.
+settings-update-held = மார்க்அப் ஏற்றுமதி செய்யப்படும் வரை அல்லது அதன் சாளரம் மூடப்படும் வரை புதுப்பிப்பு காத்திருக்கும்.
 
 settings-appearance-system = கணினி
 settings-appearance-light = வெளிர்

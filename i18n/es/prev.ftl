@@ -512,6 +512,7 @@ settings-editor-font-system = Tipo de letra de ancho fijo del sistema
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Movimientos de Vim
 settings-vim-note = Edita con los modos y las órdenes de Vim: Esc para el modo normal, i para escribir, :w para guardar.
+settings-update-held = La actualización espera a que se exporten las marcas o se cierre su ventana.
 
 settings-appearance-system = Sistema
 settings-appearance-light = Claro

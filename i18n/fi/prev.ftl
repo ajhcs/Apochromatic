@@ -422,6 +422,7 @@ settings-text-editor = Tekstieditori
 settings-editor-font-system = Järjestelmän tasalevyinen fontti
 settings-vim = Vim-liikkeet
 settings-vim-note = Muokkaa Vimin tiloilla ja komennoilla: Esc siirtää normaalitilaan, i aloittaa kirjoittamisen ja :w tallentaa.
+settings-update-held = Päivitys odottaa, kunnes merkinnät on viety tai niiden ikkuna suljettu.
 
 settings-appearance-system = Järjestelmä
 settings-appearance-light = Vaalea

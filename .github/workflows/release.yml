@@ -440,6 +440,8 @@ jobs:
   release:
     if: github.ref_type == 'tag'
     needs: [packages, flatpak, aur, windows, macos, install-test]
+    # For UPDATE_SIGNING_KEY, which signs the update manifest.
+    environment: release
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -460,6 +462,19 @@ jobs:
           awk -v version="$version" '
             /^## / { found = index($0, "[" version "]") > 0; next }
             found' CHANGELOG.md >notes.md
+      - name: Sign the update manifest
+        run: |
+          [ -n "$UPDATE_SIGNING_KEY" ] || { echo "UPDATE_SIGNING_KEY is not set" >&2; exit 1; }
+          # The manifest script from scramble-ui at the commit prev is built with.
+          rev=$(sed -n 's/^scramble-ui = .*rev = "\([0-9a-f]*\)".*/\1/p' Cargo.toml)
+          curl -fsSL "https://raw.githubusercontent.com/scrambletoolsllc/scramble-ui/$rev/scripts/update-manifest.py" \
+            -o "$RUNNER_TEMP/update-manifest.py"
+          key="$RUNNER_TEMP/update-key.pem"
+          trap 'rm -f "$key"' EXIT
+          (umask 077 && printf '%s\n' "$UPDATE_SIGNING_KEY" >"$key")
+          packaging/update-manifest.sh "$RUNNER_TEMP/update-manifest.py" upload "${GITHUB_REF_NAME#v}" "$key"
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
       - name: Draft the release
         run: |
           gh release create "$GITHUB_REF_NAME" upload/* \

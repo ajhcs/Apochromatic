@@ -512,6 +512,7 @@ settings-editor-font-system = Font a spaziatura fissa di sistema
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Movimenti Vim
 settings-vim-note = Modifica con le modalità e i comandi di Vim: Esc per la modalità normale, i per scrivere, :w per salvare.
+settings-update-held = L'aggiornamento attende che il markup venga esportato o che la sua finestra venga chiusa.
 
 settings-appearance-system = Sistema
 settings-appearance-light = Chiaro

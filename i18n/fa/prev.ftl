@@ -512,6 +512,7 @@ settings-editor-font-system = قلم هم‌عرض سیستم
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = حرکت‌های Vim
 settings-vim-note = با حالت‌ها و فرمان‌های Vim ویرایش کنید: Esc برای حالت عادی، i برای نوشتن، ‎:w برای ذخیره.
+settings-update-held = به‌روزرسانی تا صادر شدن حاشیه‌نویسی یا بسته شدن پنجره‌اش صبر می‌کند.
 
 settings-appearance-system = سیستم
 settings-appearance-light = روشن

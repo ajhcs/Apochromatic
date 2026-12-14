@@ -439,6 +439,7 @@ settings-text-editor = Editor de text
 settings-editor-font-system = Fontul cu lățime fixă al sistemului
 settings-vim = Mișcări Vim
 settings-vim-note = Editează cu modurile și comenzile vim: Esc pentru modul normal, i pentru a scrie, :w pentru a salva.
+settings-update-held = Actualizarea așteaptă până când marcajele sunt exportate sau fereastra lor este închisă.
 
 settings-appearance-system = Sistem
 settings-appearance-light = Luminos

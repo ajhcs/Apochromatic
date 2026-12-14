@@ -431,6 +431,7 @@ settings-text-editor = Editor de texto
 settings-editor-font-system = Tipo de letra monoespaçado do sistema
 settings-vim = Movimentos do Vim
 settings-vim-note = Edite com os modos e comandos do vim: Esc para o modo normal, i para escrever, :w para guardar.
+settings-update-held = A atualização aguarda até as marcações serem exportadas ou a respetiva janela ser fechada.
 
 settings-appearance-system = Sistema
 settings-appearance-light = Claro

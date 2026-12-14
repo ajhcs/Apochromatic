@@ -512,6 +512,7 @@ settings-editor-font-system = Systemschrift mit fester Breite
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Vim-Bewegungen
 settings-vim-note = Mit den Modi und Befehlen von Vim bearbeiten: Esc für den Normalmodus, i zum Eingeben, :w zum Speichern.
+settings-update-held = Die Aktualisierung wartet, bis die Markierungen exportiert sind oder ihr Fenster geschlossen ist.
 
 settings-appearance-system = System
 settings-appearance-light = Hell

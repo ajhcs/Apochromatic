@@ -425,6 +425,7 @@ settings-text-editor = টেক্সট এডিটর
 settings-editor-font-system = সিস্টেমের নির্দিষ্ট-প্রস্থের ফন্ট
 settings-vim = Vim মোশন
 settings-vim-note = Vim-এর মোড ও কমান্ড দিয়ে সম্পাদনা করুন: নরমাল মোডের জন্য Esc, টাইপ করতে i, সংরক্ষণ করতে :w।
+settings-update-held = মার্কআপ রপ্তানি করা বা তার উইন্ডো বন্ধ না হওয়া পর্যন্ত আপডেট অপেক্ষা করবে।
 
 settings-appearance-system = সিস্টেম
 settings-appearance-light = হালকা

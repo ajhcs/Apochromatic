@@ -535,6 +535,7 @@ settings-editor-font-system = Systemowa czcionka o stałej szerokości
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Ruchy Vim
 settings-vim-note = Edycja trybami i poleceniami edytora vim: Esc przełącza w tryb normalny, i pozwala pisać, :w zapisuje.
+settings-update-held = Aktualizacja poczeka, aż oznaczenia zostaną wyeksportowane lub ich okno zostanie zamknięte.
 
 settings-appearance-system = Systemowy
 settings-appearance-light = Jasny

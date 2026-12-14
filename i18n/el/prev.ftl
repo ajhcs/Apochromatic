@@ -424,6 +424,7 @@ settings-text-editor = Επεξεργαστής κειμένου
 settings-editor-font-system = Γραμματοσειρά σταθερού πλάτους του συστήματος
 settings-vim = Κινήσεις Vim
 settings-vim-note = Επεξεργασία με τις λειτουργίες και τις εντολές του Vim: Esc για την κανονική λειτουργία, i για πληκτρολόγηση, :w για αποθήκευση.
+settings-update-held = Η ενημέρωση περιμένει μέχρι να εξαχθεί η σήμανση ή να κλείσει το παράθυρό της.
 
 settings-appearance-system = Σύστημα
 settings-appearance-light = Φωτεινή

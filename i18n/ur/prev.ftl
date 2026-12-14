@@ -427,6 +427,7 @@ settings-text-editor = ٹیکسٹ ایڈیٹر
 settings-editor-font-system = سسٹم کا یکساں چوڑائی والا فونٹ
 settings-vim = Vim موشنز
 settings-vim-note = vim کے موڈز اور کمانڈز سے ترمیم کریں: Esc سے نارمل موڈ، i سے ٹائپ کریں، ‎:w سے محفوظ کریں۔
+settings-update-held = اپ ڈیٹ اس وقت تک رکے گی جب تک مارک اپ برآمد نہ ہو یا اس کی ونڈو بند نہ ہو۔
 
 settings-appearance-system = سسٹم
 settings-appearance-light = روشن

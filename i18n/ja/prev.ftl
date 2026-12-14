@@ -485,6 +485,7 @@ settings-editor-font-system = システムの等幅フォント
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Vimモーション
 settings-vim-note = Vimのモードとコマンドで編集します：Escでノーマルモード、iで入力、:wで保存。
+settings-update-held = マークアップを書き出すか、そのウインドウを閉じるまで、アップデートは待機します。
 
 settings-appearance-system = システム
 settings-appearance-light = ライト

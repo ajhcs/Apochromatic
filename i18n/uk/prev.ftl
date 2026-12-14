@@ -540,6 +540,7 @@ settings-editor-font-system = Системний моноширинний шри
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Рухи Vim
 settings-vim-note = Редагуйте за допомогою режимів і команд vim: Esc — нормальний режим, i — введення тексту, :w — збереження.
+settings-update-held = Оновлення зачекає, доки розмітку не буде експортовано або її вікно не буде закрито.
 
 settings-appearance-system = Як у системі
 settings-appearance-light = Світле

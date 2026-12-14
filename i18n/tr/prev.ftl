@@ -512,6 +512,7 @@ settings-editor-font-system = Sistemin sabit genişlikli yazı tipi
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Vim hareketleri
 settings-vim-note = Vim'in kipleri ve komutlarıyla düzenleyin: normal kip için Esc, yazmak için i, kaydetmek için :w.
+settings-update-held = Güncelleme, işaretleme dışa aktarılana veya penceresi kapatılana kadar bekler.
 
 settings-appearance-system = Sistem
 settings-appearance-light = Açık

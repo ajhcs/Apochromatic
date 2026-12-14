@@ -428,6 +428,7 @@ settings-text-editor = עורך טקסט
 settings-editor-font-system = גופן ברוחב קבוע של המערכת
 settings-vim = תנועות Vim
 settings-vim-note = עריכה עם המצבים והפקודות של Vim: Esc למצב רגיל, i להקלדה, ‎:w לשמירה.
+settings-update-held = העדכון ימתין עד שהסימונים ייוצאו או שהחלון שלהם ייסגר.
 
 settings-appearance-system = מערכת
 settings-appearance-light = בהיר

@@ -520,6 +520,7 @@ settings-editor-font-system = System fixed width font
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Vim motions
 settings-vim-note = Edit with vim's modes and commands: Esc for normal mode, i to type, :w to save.
+settings-update-held = Updating waits until the markup is exported or its window is closed.
 
 settings-appearance-system = System
 settings-appearance-light = Light

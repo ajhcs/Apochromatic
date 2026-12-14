@@ -414,6 +414,7 @@ settings-text-editor = Trình soạn thảo văn bản
 settings-editor-font-system = Phông chữ độ rộng cố định của hệ thống
 settings-vim = Chuyển động Vim
 settings-vim-note = Sửa bằng các chế độ và câu lệnh của vim: Esc để về chế độ Normal, i để gõ, :w để lưu.
+settings-update-held = Bản cập nhật sẽ chờ đến khi phần đánh dấu được xuất hoặc cửa sổ của nó được đóng.
 
 settings-appearance-system = Hệ thống
 settings-appearance-light = Sáng

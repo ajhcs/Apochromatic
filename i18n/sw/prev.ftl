@@ -429,6 +429,7 @@ settings-text-editor = Kihariri cha maandishi
 settings-editor-font-system = Fonti ya mfumo ya upana usiobadilika
 settings-vim = Miondoko ya Vim
 settings-vim-note = Hariri kwa hali na amri za vim: Esc kwa hali ya kawaida, i kuandika, :w kuhifadhi.
+settings-update-held = Usasishaji unasubiri hadi alama zihamishwe au dirisha lake lifungwe.
 
 settings-appearance-system = Mfumo
 settings-appearance-light = Angavu

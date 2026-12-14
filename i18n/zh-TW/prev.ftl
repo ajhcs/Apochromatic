@@ -485,6 +485,7 @@ settings-editor-font-system = 系統等寬字體
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Vim 操作
 settings-vim-note = 以 vim 的模式與命令編輯：Esc 進入一般模式，i 輸入文字，:w 儲存。
+settings-update-held = 更新會等到標示輸出或其視窗關閉後再進行。
 
 settings-appearance-system = 系統
 settings-appearance-light = 淺色

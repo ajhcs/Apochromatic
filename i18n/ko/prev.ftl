@@ -504,6 +504,7 @@ settings-editor-font-system = 시스템 고정폭 서체
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Vim 모션
 settings-vim-note = Vim의 모드와 명령으로 편집합니다. Esc는 NORMAL 모드로 전환하고, i는 입력을 시작하며, :w는 저장합니다.
+settings-update-held = 마크업을 내보내거나 해당 창을 닫을 때까지 업데이트가 대기합니다.
 
 settings-appearance-system = 시스템
 settings-appearance-light = 라이트

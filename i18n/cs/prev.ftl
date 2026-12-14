@@ -447,6 +447,7 @@ settings-text-editor = Textový editor
 settings-editor-font-system = Systémové písmo s pevnou šířkou
 settings-vim = Pohyby Vim
 settings-vim-note = Upravovat pomocí režimů a příkazů editoru Vim: Esc pro normální režim, i pro psaní, :w pro uložení.
+settings-update-held = Aktualizace počká, dokud anotace nevyexportujete nebo nezavřete jejich okno.
 
 settings-appearance-system = Podle systému
 settings-appearance-light = Světlý

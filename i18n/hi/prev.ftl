@@ -520,6 +520,7 @@ settings-editor-font-system = सिस्टम का निश्चित �
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Vim मोशन
 settings-vim-note = Vim के मोड और कमांड से संपादित करें: सामान्य मोड के लिए Esc, टाइप करने के लिए i, सहेजने के लिए :w।
+settings-update-held = मार्कअप एक्सपोर्ट होने या उसकी विंडो बंद होने तक अपडेट रुका रहेगा।
 
 settings-appearance-system = सिस्टम
 settings-appearance-light = लाइट

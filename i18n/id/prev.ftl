@@ -414,6 +414,7 @@ settings-text-editor = Editor teks
 settings-editor-font-system = Fon lebar tetap sistem
 settings-vim = Gerakan Vim
 settings-vim-note = Edit dengan mode dan perintah Vim: Esc untuk mode normal, i untuk mengetik, :w untuk menyimpan.
+settings-update-held = Pembaruan menunggu sampai markah diekspor atau jendelanya ditutup.
 
 settings-appearance-system = Sistem
 settings-appearance-light = Terang

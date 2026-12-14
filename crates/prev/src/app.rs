@@ -82,8 +82,12 @@ pub struct Prev {
     settings_tab: settings_view::SettingsTab,
     /// The fixed width fonts installed, listed as Settings opens.
     editor_fonts: Vec<String>,
-    /// All the fonts installed, listed as Settings opens.
+    /// The fonts installed that draw text, listed as Settings opens.
     document_fonts: Vec<String>,
+    /// Settings' Updates row and the check, download or install it runs.
+    updater: ui::update::Updater,
+    /// Whether Update and Restart waits for markup, as last told to the updater.
+    updates_held: bool,
     /// The model being added in Settings' Assistant tab.
     model_form: assistant::ModelForm,
     /// The notices each window showed after the last update, so new ones
@@ -325,6 +329,8 @@ pub enum Message {
     /// The Markdown font's family, or empty for prev's own.
     DocumentFontSelected(String),
     VimModeToggled(bool),
+    /// The Updates row's buttons and the work they started.
+    Update(ui::update::Event),
     /// The keyboard layout changed direction.
     KeyboardDirection(Option<bool>),
     SystemAccentToggled(bool),
@@ -445,6 +451,8 @@ impl Prev {
             settings_tab: settings_view::SettingsTab::default(),
             editor_fonts: Vec::new(),
             document_fonts: Vec::new(),
+            updater: ui::update::Updater::new(prev::update::APP),
+            updates_held: false,
             model_form: assistant::ModelForm::default(),
             notices_seen: BTreeMap::new(),
         };
@@ -720,7 +728,36 @@ impl Prev {
     pub fn update(&mut self, message: Message) -> Task<Message> {
         let task = self.update_inner(message);
         self.one_side_panel();
+        self.hold_updates();
         Task::batch([task, self.time_notices()])
+    }
+
+    /// Keeps Update and Restart from quitting prev while a window has markup that would be lost.
+    fn hold_updates(&mut self) {
+        let held = self.windows.values().any(|window| {
+            matches!(&window.content, Content::Document(Document { images: Some(images), .. })
+                if images.unexported())
+        });
+        if held != self.updates_held {
+            self.updates_held = held;
+            self.updater
+                .hold(held.then(|| prev::fl!("settings-update-held")));
+        }
+    }
+
+    /// Writes the text edits not saved yet and lets prev go.
+    fn quit_now(&mut self) -> Task<Message> {
+        for window in self.windows.values_mut() {
+            if let Content::Document(Document {
+                markdown: Some(document),
+                ..
+            }) = &mut window.content
+            {
+                document.flush_now();
+            }
+        }
+        prev::drag::clean_up();
+        quit()
     }
 
     /// A window shows one panel on its right at a time: one of its own,
@@ -1315,6 +1352,10 @@ impl Prev {
                 self.save_settings();
                 Task::none()
             }
+            Message::Update(event) => match self.updater.update(event) {
+                ui::update::Effect::Task(task) => task.map(Message::Update),
+                ui::update::Effect::Quit => self.quit_now(),
+            },
             Message::VimModeToggled(on) => {
                 self.settings.vim_mode = on;
                 self.apply_editing();
@@ -1598,20 +1639,7 @@ impl Prev {
                     .collect();
                 match asking.first() {
                     Some(first) => window::gain_focus(*first),
-                    None => {
-                        // Text edits not saved yet are written first.
-                        for window in self.windows.values_mut() {
-                            if let Content::Document(Document {
-                                markdown: Some(document),
-                                ..
-                            }) = &mut window.content
-                            {
-                                document.flush_now();
-                            }
-                        }
-                        prev::drag::clean_up();
-                        quit()
-                    }
+                    None => self.quit_now(),
                 }
             }
             Action::Settings => {

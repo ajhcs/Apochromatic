@@ -38,6 +38,9 @@ pub(crate) fn post(event: External) {
 }
 
 fn main() -> iced::Result {
+    if let Some(code) = ui::update::run_helper(&prev::update::APP) {
+        std::process::exit(code);
+    }
     #[cfg(windows)]
     attach_console();
     // The input language Windows keeps for this thread, where iced runs.

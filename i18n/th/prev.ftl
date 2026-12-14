@@ -413,6 +413,7 @@ settings-text-editor = ตัวแก้ไขข้อความ
 settings-editor-font-system = แบบอักษรความกว้างคงที่ของระบบ
 settings-vim = Vim โมชัน
 settings-vim-note = แก้ไขด้วยโหมดและคำสั่งของ vim: Esc เพื่อเข้าโหมดปกติ, i เพื่อพิมพ์, :w เพื่อบันทึก
+settings-update-held = การอัปเดตจะรอจนกว่าจะส่งออกมาร์กอัปหรือปิดหน้าต่างของมาร์กอัป
 
 settings-appearance-system = ระบบ
 settings-appearance-light = สว่าง

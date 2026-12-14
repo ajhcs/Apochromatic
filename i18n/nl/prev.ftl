@@ -515,6 +515,7 @@ settings-editor-font-system = Systeemlettertype met vaste breedte
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Vim-bewegingen
 settings-vim-note = Bewerk met de modi en opdrachten van vim: Esc voor de normaalmodus, i om te typen, :w om op te slaan.
+settings-update-held = De update wacht tot de annotaties zijn geëxporteerd of hun venster is gesloten.
 
 settings-appearance-system = Systeem
 settings-appearance-light = Licht

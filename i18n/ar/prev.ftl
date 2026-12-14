@@ -548,6 +548,7 @@ settings-editor-font-system = خط النظام ذو العرض الثابت
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = حركات Vim
 settings-vim-note = حرّر بأوضاع Vim وأوامره: Esc للوضع العادي، i للكتابة، ‎:w للحفظ.
+settings-update-held = ينتظر التحديث حتى يُصدَّر التوصيف أو تُغلق نافذته.
 
 settings-appearance-system = النظام
 settings-appearance-light = فاتح

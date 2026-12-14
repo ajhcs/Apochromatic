@@ -424,6 +424,7 @@ settings-text-editor = Szövegszerkesztő
 settings-editor-font-system = Rendszer fix szélességű betűtípusa
 settings-vim = Vim-mozgások
 settings-vim-note = Szerkesztés a Vim módjaival és parancsaival: Esc a normál módhoz, i a gépeléshez, :w a mentéshez.
+settings-update-held = A frissítés megvárja, amíg a jelöléseket exportálja vagy bezárja az ablakukat.
 
 settings-appearance-system = Rendszer
 settings-appearance-light = Világos

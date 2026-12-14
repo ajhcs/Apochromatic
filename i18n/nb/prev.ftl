@@ -421,6 +421,7 @@ settings-text-editor = Tekstredigering
 settings-editor-font-system = Systemets skrift med fast bredde
 settings-vim = Vim-bevegelser
 settings-vim-note = Rediger med vims moduser og kommandoer: Esc for normalmodus, i for å skrive, :w for å lagre.
+settings-update-held = Oppdateringen venter til markeringen er eksportert eller vinduet er lukket.
 
 settings-appearance-system = Følg systemet
 settings-appearance-light = Lys

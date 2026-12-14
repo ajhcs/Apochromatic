@@ -38,6 +38,7 @@ fn select(loader: &FluentLanguageLoader) {
     let right_to_left = direction_of(&loader.current_language()) == CharacterDirection::RTL;
     loader.set_use_isolating(right_to_left);
     crate::ui::dir::set_right_to_left(right_to_left);
+    crate::ui::update::set_language(&loader.current_language().to_string());
 }
 
 /// The languages the user asks for, most wanted first: `PREV_LANG` (a

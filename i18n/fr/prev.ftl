@@ -515,6 +515,7 @@ settings-editor-font-system = Police à chasse fixe du système
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Mouvements Vim
 settings-vim-note = Modifier le texte avec les modes et les commandes de Vim : Esc pour le mode normal, i pour saisir, :w pour enregistrer.
+settings-update-held = La mise à jour attend que les annotations soient exportées ou que leur fenêtre soit fermée.
 
 settings-appearance-system = Système
 settings-appearance-light = Clair

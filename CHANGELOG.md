@@ -44,6 +44,16 @@ All notable changes to prev. Versions follow
   fonts.
 - Settings has a Text editor section with Vim motions: vim's modes,
   counts, operators, text objects, search and `:` commands.
+- Settings' General tab has Check for Updates, which asks GitHub for
+  prev's latest release only when you click it. Update and Restart
+  installs a newer one in place of the Windows installer or zip, the
+  macOS app, or the Linux AppImage, tarball, .deb or .rpm. While a
+  window has markup that hasn't been exported, Update and Restart
+  waits. A copy from Homebrew, from an Arch package or from the
+  Flatpak shows how to update it instead. Each release carries a
+  manifest signed with prev's own key, and prev installs nothing that
+  doesn't match it. The next release is the first prev that can update
+  itself, so updates start with the release after it.
 
 ### Changed
 

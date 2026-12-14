@@ -373,14 +373,17 @@ impl ImageWindow {
         self.update(Message::Exported(result))
     }
 
+    /// Whether markup drawn here would be lost if the window closed.
+    pub fn unexported(&self) -> bool {
+        self.items
+            .iter()
+            .any(|item| item.markup.as_ref().is_some_and(Markup::unexported))
+    }
+
     /// Whether the window can close now. If markup would be lost, it asks
     /// first and the answer comes as `Message::Close`.
     pub fn request_close(&mut self) -> bool {
-        if self
-            .items
-            .iter()
-            .any(|item| item.markup.as_ref().is_some_and(Markup::unexported))
-        {
+        if self.unexported() {
             self.close_prompt = true;
             return false;
         }

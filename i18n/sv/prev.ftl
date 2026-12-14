@@ -421,6 +421,7 @@ settings-text-editor = Textredigerare
 settings-editor-font-system = Systemets typsnitt med fast bredd
 settings-vim = Vim-rörelser
 settings-vim-note = Redigera med vims lägen och kommandon: Esc för normalläge, i för att skriva, :w för att spara.
+settings-update-held = Uppdateringen väntar tills märkningen har exporterats eller dess fönster har stängts.
 
 settings-appearance-system = Följ systemet
 settings-appearance-light = Ljust

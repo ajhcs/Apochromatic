@@ -20,7 +20,7 @@ iced = { version = "0.14", features = ["advanced", "canvas", "highlighter", "ima
 iced_runtime = "0.14"
 # Where a code block starts and ends, with the options iced's Markdown parses with.
 pulldown-cmark = "0.12"
-scramble-ui.workspace = true
+scramble-ui = { workspace = true, features = ["update"] }
 # The interface's text, from i18n/<language>/prev.ftl (Project Fluent).
 i18n-embed = { version = "0.16", features = ["desktop-requester", "fluent-system"] }
 i18n-embed-fl = "0.10"
