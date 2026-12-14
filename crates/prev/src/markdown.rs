@@ -4829,22 +4829,25 @@ mod tests {
 
     #[test]
     fn pictures_are_written_from_the_document() {
-        let document = Path::new("/notes/trip/readme.md");
+        // An absolute path starts with a drive on Windows.
+        let drive = if cfg!(windows) { "C:" } else { "" };
+        let path = |path: &str| PathBuf::from(format!("{drive}{path}"));
+        let document = path("/notes/trip/readme.md");
         assert_eq!(
-            picture_address(document, Path::new("/notes/trip/cat.png")),
+            picture_address(&document, &path("/notes/trip/cat.png")),
             "cat.png"
         );
         assert_eq!(
-            picture_address(document, Path::new("/notes/trip/images/cat.png")),
+            picture_address(&document, &path("/notes/trip/images/cat.png")),
             "images/cat.png"
         );
         assert_eq!(
-            picture_address(document, Path::new("/notes/cat.png")),
+            picture_address(&document, &path("/notes/cat.png")),
             "../cat.png"
         );
         assert_eq!(
-            picture_address(document, Path::new("/srv/cat.png")),
-            "/srv/cat.png"
+            picture_address(&document, &path("/srv/cat.png")),
+            format!("{drive}/srv/cat.png")
         );
     }
 
