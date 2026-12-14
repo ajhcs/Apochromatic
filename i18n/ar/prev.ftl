@@ -510,6 +510,7 @@ dialog-filter-text = ملفات نصية
 dialog-choose-signatures = اختر مجلد التوقيعات
 dialog-choose-versions = اختر مجلد سجل الإصدارات
 dialog-choose-bookmarks = اختر ملف الإشارات المرجعية
+dialog-choose-picture = اختر صورة
 
 ## Command line
 
@@ -543,7 +544,6 @@ settings-input-language-note = يحدد الجانب الذي يبدأ منه ح
 settings-text-editor = محرر النصوص
 # The first entry of the editor's font list.
 settings-editor-font-system = خط النظام ذو العرض الثابت
-settings-editor-font-note = تُحرر الملفات النصية ومصدر ملفات Markdown بهذا الخط. لا تُعرض إلا الخطوط ذات العرض الثابت.
 # Vim is the name of a text editor; "motions" are its keys for moving
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = حركات Vim
@@ -552,6 +552,12 @@ settings-vim-note = حرّر بأوضاع Vim وأوامره: Esc للوضع ا�
 settings-appearance-system = النظام
 settings-appearance-light = فاتح
 settings-appearance-dark = داكن
+settings-fonts = الخطوط
+settings-document-font = Markdown
+settings-document-font-note = نص مستندات Markdown.
+settings-document-font-default = الافتراضي
+settings-raw-font = النص الخام
+settings-raw-font-note = كتل الشيفرة والشيفرة المضمنة والملفات النصية ومصدر ملفات Markdown. لا تُعرض إلا الخطوط ذات العرض الثابت.
 settings-system-accent = استخدام لون التمييز في النظام
 # $theme is the Omarchy theme's name.
 settings-omarchy-note = الألوان مبنية على لون التمييز في سمة “{ $theme }”.
@@ -766,6 +772,40 @@ markdown-actual-size = الحجم الفعلي
 markdown-limit-width = تحديد عرض النص
 # Shows the Markdown's text beside the document, to edit it.
 markdown-edit-source = تحرير المصدر
+# The bar over text selected in the document: inline code, and text with its styles taken off.
+markdown-format-code = رمز برمجي
+markdown-format-plain = نص عادي
+# The selection's link, its address and taking it off; then what the selected paragraphs become.
+markdown-format-link = رابط
+markdown-format-link-address = عنوان الرابط
+markdown-format-unlink = إزالة الرابط
+markdown-format-body = نص أساسي
+markdown-format-heading = عنوان { $level }
+markdown-format-bullets = قائمة نقطية
+markdown-format-numbers = قائمة مرقمة
+markdown-format-tasks = قائمة مهام
+markdown-format-quote = اقتباس
+markdown-format-code-block = كتلة رمز برمجي
+markdown-format-rule = خط أفقي
+markdown-link-go = انتقال
+markdown-table-insert = إدراج جدول
+markdown-table-row = صف
+markdown-table-row-above = إدراج صف أعلى
+markdown-table-row-below = إدراج صف أسفل
+markdown-table-row-delete = حذف الصف
+markdown-table-column = عمود
+markdown-table-column-left = إدراج عمود إلى اليسار
+markdown-table-column-right = إدراج عمود إلى اليمين
+markdown-table-column-delete = حذف العمود
+markdown-table-align-left = محاذاة لليسار
+markdown-table-align-center = توسيط
+markdown-table-align-right = محاذاة لليمين
+markdown-table-delete = حذف الجدول
+markdown-image-insert = إدراج صورة
+markdown-image-description = الوصف
+markdown-image-edit = تحرير الصورة
+markdown-image-replace = اختيار صورة أخرى
+markdown-image-delete = حذف الصورة
 # Tooltip and panel title.
 markdown-inspector = المراقب
 markdown-export = تصدير

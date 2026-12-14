@@ -82,6 +82,8 @@ pub struct Prev {
     settings_tab: settings_view::SettingsTab,
     /// The fixed width fonts installed, listed as Settings opens.
     editor_fonts: Vec<String>,
+    /// All the fonts installed, listed as Settings opens.
+    document_fonts: Vec<String>,
     /// The model being added in Settings' Assistant tab.
     model_form: assistant::ModelForm,
     /// The notices each window showed after the last update, so new ones
@@ -318,8 +320,10 @@ pub enum Message {
     LanguageSelected(String),
     /// The input language's tag, or `system`.
     InputLanguageSelected(String),
-    /// The text editor's font family, or empty for the system's.
+    /// The raw text font's family, or empty for the system's.
     EditorFontSelected(String),
+    /// The Markdown font's family, or empty for prev's own.
+    DocumentFontSelected(String),
     VimModeToggled(bool),
     /// The keyboard layout changed direction.
     KeyboardDirection(Option<bool>),
@@ -440,6 +444,7 @@ impl Prev {
             agents: agents::Agents::default(),
             settings_tab: settings_view::SettingsTab::default(),
             editor_fonts: Vec::new(),
+            document_fonts: Vec::new(),
             model_form: assistant::ModelForm::default(),
             notices_seen: BTreeMap::new(),
         };
@@ -977,6 +982,10 @@ impl Prev {
                     match effect {
                         markdown::Effect::OpenPath(path) => paths.push(path),
                         markdown::Effect::Close => close = window::close(id),
+                        markdown::Effect::SourceShare(share) => {
+                            self.settings.source_share = (share * 1000.0).round() / 1000.0;
+                            self.save_settings();
+                        }
                     }
                 }
                 Task::batch([task, self.open_paths_if_any(paths), close])
@@ -1300,6 +1309,12 @@ impl Prev {
                 self.save_settings();
                 Task::none()
             }
+            Message::DocumentFontSelected(family) => {
+                self.settings.document_font = (!family.is_empty()).then_some(family);
+                self.apply_editing();
+                self.save_settings();
+                Task::none()
+            }
             Message::VimModeToggled(on) => {
                 self.settings.vim_mode = on;
                 self.apply_editing();
@@ -1602,6 +1617,7 @@ impl Prev {
             Action::Settings => {
                 self.reset_storage_drafts();
                 self.editor_fonts = ui::source_editor::fonts::families();
+                self.document_fonts = ui::source_editor::fonts::all_families();
                 if let Some(window) = self.windows.get_mut(&id) {
                     window.settings_open = true;
                 }
@@ -1972,7 +1988,12 @@ impl Prev {
     fn editing(&self) -> markdown::Editing {
         markdown::Editing {
             font: ui::source_editor::fonts::font(self.settings.editor_font.as_deref()),
+            document: ui::source_editor::fonts::any_font(
+                self.settings.document_font.as_deref(),
+                ui::font::TEXT,
+            ),
             vim: self.settings.vim_mode,
+            share: self.settings.source_share,
         }
     }
 
@@ -1990,27 +2011,24 @@ impl Prev {
         }
     }
 
-    /// The text editor's font: the system's fixed width font, or one of those installed.
+    /// The raw text font: the system's fixed width font, or one of those installed.
     fn editor_font_field(&self) -> Element<'_, Message> {
-        let mut choices = vec![LanguageChoice {
-            tag: String::new(),
-            label: prev::fl!("settings-editor-font-system"),
-        }];
-        choices.extend(self.editor_fonts.iter().map(|family| LanguageChoice {
-            tag: family.clone(),
-            label: family.clone(),
-        }));
-        let chosen = self.settings.editor_font.as_deref().unwrap_or_default();
-        let selected = choices
-            .iter()
-            .find(|choice| choice.tag == chosen)
-            .unwrap_or(&choices[0])
-            .clone();
-        ui::dropdown::pick(choices, Some(selected), |choice: LanguageChoice| {
-            Message::EditorFontSelected(choice.tag)
-        })
-        .width(Fill)
-        .into()
+        font_field(
+            prev::fl!("settings-editor-font-system"),
+            &self.editor_fonts,
+            self.settings.editor_font.as_deref(),
+            Message::EditorFontSelected,
+        )
+    }
+
+    /// The Markdown font: prev's own, or any installed.
+    fn document_font_field(&self) -> Element<'_, Message> {
+        font_field(
+            prev::fl!("settings-document-font-default"),
+            &self.document_fonts,
+            self.settings.document_font.as_deref(),
+            Message::DocumentFontSelected,
+        )
     }
 
     /// Sets the side empty text fields start on: the chosen input
@@ -2153,6 +2171,34 @@ impl Prev {
         .align_y(Center)
         .into()
     }
+}
+
+/// A list of font families, with `default` first for no choice.
+fn font_field<'a>(
+    default: String,
+    families: &[String],
+    chosen: Option<&str>,
+    picked: fn(String) -> Message,
+) -> Element<'a, Message> {
+    let mut choices = vec![LanguageChoice {
+        tag: String::new(),
+        label: default,
+    }];
+    choices.extend(families.iter().map(|family| LanguageChoice {
+        tag: family.clone(),
+        label: family.clone(),
+    }));
+    let chosen = chosen.unwrap_or_default();
+    let selected = choices
+        .iter()
+        .find(|choice| choice.tag == chosen)
+        .unwrap_or(&choices[0])
+        .clone();
+    ui::dropdown::pick(choices, Some(selected), move |choice: LanguageChoice| {
+        picked(choice.tag)
+    })
+    .width(Fill)
+    .into()
 }
 
 /// Reads again how many file types prev opens.

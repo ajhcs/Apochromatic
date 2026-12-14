@@ -482,6 +482,7 @@ dialog-filter-text = Text files
 dialog-choose-signatures = Choose the signatures folder
 dialog-choose-versions = Choose the version history folder
 dialog-choose-bookmarks = Choose the bookmarks file
+dialog-choose-picture = Choose an image
 
 ## Command line
 
@@ -515,7 +516,6 @@ settings-input-language-note = Sets the side an empty text field starts on. Text
 settings-text-editor = Text editor
 # The first entry of the editor's font list.
 settings-editor-font-system = System fixed width font
-settings-editor-font-note = Text files and Markdown's source are edited in this font. Only fixed width fonts are listed.
 # Vim is the name of a text editor; "motions" are its keys for moving
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Vim motions
@@ -524,6 +524,12 @@ settings-vim-note = Edit with vim's modes and commands: Esc for normal mode, i t
 settings-appearance-system = System
 settings-appearance-light = Light
 settings-appearance-dark = Dark
+settings-fonts = Fonts
+settings-document-font = Markdown
+settings-document-font-note = The text of Markdown documents.
+settings-document-font-default = Default
+settings-raw-font = Raw text
+settings-raw-font-note = Code blocks, inline code, text files and Markdown's source. Only fixed width fonts are listed.
 settings-system-accent = Use the system accent color
 # $theme is the Omarchy theme's name.
 settings-omarchy-note = Colors are built from the accent of “{ $theme }”.
@@ -738,6 +744,40 @@ markdown-actual-size = Actual size
 markdown-limit-width = Limit text width
 # Shows the Markdown's text beside the document, to edit it.
 markdown-edit-source = Edit source
+# The bar over text selected in the document: inline code, and text with its styles taken off.
+markdown-format-code = Code
+markdown-format-plain = Plain text
+# The selection's link, its address and taking it off; then what the selected paragraphs become.
+markdown-format-link = Link
+markdown-format-link-address = Link address
+markdown-format-unlink = Remove link
+markdown-format-body = Body text
+markdown-format-heading = Heading { $level }
+markdown-format-bullets = Bulleted list
+markdown-format-numbers = Numbered list
+markdown-format-tasks = Task list
+markdown-format-quote = Quote
+markdown-format-code-block = Code block
+markdown-format-rule = Horizontal line
+markdown-link-go = Go
+markdown-table-insert = Insert table
+markdown-table-row = Row
+markdown-table-row-above = Insert row above
+markdown-table-row-below = Insert row below
+markdown-table-row-delete = Delete row
+markdown-table-column = Column
+markdown-table-column-left = Insert column left
+markdown-table-column-right = Insert column right
+markdown-table-column-delete = Delete column
+markdown-table-align-left = Align left
+markdown-table-align-center = Align center
+markdown-table-align-right = Align right
+markdown-table-delete = Delete table
+markdown-image-insert = Insert image
+markdown-image-description = Description
+markdown-image-edit = Edit image
+markdown-image-replace = Choose another image
+markdown-image-delete = Delete image
 # Tooltip and panel title.
 markdown-inspector = Inspector
 # Tooltip of the button whose menu exports or prints the document.

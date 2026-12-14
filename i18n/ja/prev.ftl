@@ -447,6 +447,7 @@ dialog-filter-text = テキストファイル
 dialog-choose-signatures = 署名フォルダを選択
 dialog-choose-versions = バージョン履歴フォルダを選択
 dialog-choose-bookmarks = ブックマークファイルを選択
+dialog-choose-picture = 画像を選択
 
 ## Command line
 
@@ -480,7 +481,6 @@ settings-input-language-note = 空のテキストフィールドで入力を始�
 settings-text-editor = テキストエディタ
 # The first entry of the editor's font list.
 settings-editor-font-system = システムの等幅フォント
-settings-editor-font-note = テキストファイルとMarkdownのソースはこのフォントで編集します。一覧には等幅フォントだけが表示されます。
 # Vim is the name of a text editor; "motions" are its keys for moving
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Vimモーション
@@ -489,6 +489,12 @@ settings-vim-note = Vimのモードとコマンドで編集します：Escでノ
 settings-appearance-system = システム
 settings-appearance-light = ライト
 settings-appearance-dark = ダーク
+settings-fonts = フォント
+settings-document-font = Markdown
+settings-document-font-note = Markdown文書の本文。
+settings-document-font-default = デフォルト
+settings-raw-font = プレーンテキスト
+settings-raw-font-note = コードブロック、インラインコード、テキストファイル、Markdownのソース。一覧には等幅フォントだけが表示されます。
 settings-system-accent = システムのアクセントカラーを使用
 # $theme is the Omarchy theme's name.
 settings-omarchy-note = 「{ $theme }」のアクセントからカラーを作成しています。
@@ -696,6 +702,40 @@ markdown-actual-size = 実際のサイズ
 markdown-limit-width = テキストの幅を制限
 # Shows the Markdown's text beside the document, to edit it.
 markdown-edit-source = ソースを編集
+# The bar over text selected in the document: inline code, and text with its styles taken off.
+markdown-format-code = コード
+markdown-format-plain = プレーンテキスト
+# The selection's link, its address and taking it off; then what the selected paragraphs become.
+markdown-format-link = リンク
+markdown-format-link-address = リンク先のアドレス
+markdown-format-unlink = リンクを解除
+markdown-format-body = 本文
+markdown-format-heading = 見出し { $level }
+markdown-format-bullets = 箇条書き
+markdown-format-numbers = 番号付きリスト
+markdown-format-tasks = タスクリスト
+markdown-format-quote = 引用
+markdown-format-code-block = コードブロック
+markdown-format-rule = 水平線
+markdown-link-go = 移動
+markdown-table-insert = 表を挿入
+markdown-table-row = 行
+markdown-table-row-above = 上に行を挿入
+markdown-table-row-below = 下に行を挿入
+markdown-table-row-delete = 行を削除
+markdown-table-column = 列
+markdown-table-column-left = 左に列を挿入
+markdown-table-column-right = 右に列を挿入
+markdown-table-column-delete = 列を削除
+markdown-table-align-left = 左揃え
+markdown-table-align-center = 中央揃え
+markdown-table-align-right = 右揃え
+markdown-table-delete = 表を削除
+markdown-image-insert = 画像を挿入
+markdown-image-description = 説明
+markdown-image-edit = 画像を編集
+markdown-image-replace = 別の画像を選択
+markdown-image-delete = 画像を削除
 # Tooltip and panel title.
 markdown-inspector = インスペクタ
 markdown-export = 書き出す

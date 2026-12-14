@@ -474,6 +474,7 @@ dialog-filter-text = پرونده‌های متنی
 dialog-choose-signatures = پوشهٔ امضاها را انتخاب کنید
 dialog-choose-versions = پوشهٔ تاریخچهٔ نسخه‌ها را انتخاب کنید
 dialog-choose-bookmarks = پروندهٔ نشانک‌ها را انتخاب کنید
+dialog-choose-picture = یک تصویر انتخاب کنید
 
 ## Command line
 
@@ -507,7 +508,6 @@ settings-input-language-note = تعیین می‌کند کادر متن خالی
 settings-text-editor = ویرایشگر متن
 # The first entry of the editor's font list.
 settings-editor-font-system = قلم هم‌عرض سیستم
-settings-editor-font-note = پرونده‌های متنی و منبع پرونده‌های Markdown با این قلم ویرایش می‌شوند. فقط قلم‌های هم‌عرض نشان داده می‌شوند.
 # Vim is the name of a text editor; "motions" are its keys for moving
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = حرکت‌های Vim
@@ -516,6 +516,12 @@ settings-vim-note = با حالت‌ها و فرمان‌های Vim ویرایش
 settings-appearance-system = سیستم
 settings-appearance-light = روشن
 settings-appearance-dark = تیره
+settings-fonts = قلم‌ها
+settings-document-font = Markdown
+settings-document-font-note = متن سندهای Markdown.
+settings-document-font-default = پیش‌فرض
+settings-raw-font = متن خام
+settings-raw-font-note = بلوک‌های کد، کد درون‌خطی، پرونده‌های متنی و منبع پرونده‌های Markdown. فقط قلم‌های هم‌عرض نشان داده می‌شوند.
 settings-system-accent = استفاده از رنگ تأکیدی سیستم
 # $theme is the Omarchy theme's name.
 settings-omarchy-note = رنگ‌ها از رنگ تأکیدی پوستهٔ «{ $theme }» ساخته می‌شوند.
@@ -726,6 +732,40 @@ markdown-actual-size = اندازهٔ واقعی
 markdown-limit-width = محدود کردن عرض متن
 # Shows the Markdown's text beside the document, to edit it.
 markdown-edit-source = ویرایش منبع
+# The bar over text selected in the document: inline code, and text with its styles taken off.
+markdown-format-code = کد
+markdown-format-plain = متن ساده
+# The selection's link, its address and taking it off; then what the selected paragraphs become.
+markdown-format-link = پیوند
+markdown-format-link-address = نشانی پیوند
+markdown-format-unlink = حذف پیوند
+markdown-format-body = متن اصلی
+markdown-format-heading = سرتیتر { $level }
+markdown-format-bullets = فهرست نشانه‌دار
+markdown-format-numbers = فهرست شماره‌دار
+markdown-format-tasks = فهرست کارها
+markdown-format-quote = نقل‌قول
+markdown-format-code-block = بلوک کد
+markdown-format-rule = خط افقی
+markdown-link-go = برو
+markdown-table-insert = درج جدول
+markdown-table-row = ردیف
+markdown-table-row-above = درج ردیف در بالا
+markdown-table-row-below = درج ردیف در پایین
+markdown-table-row-delete = حذف ردیف
+markdown-table-column = ستون
+markdown-table-column-left = درج ستون در چپ
+markdown-table-column-right = درج ستون در راست
+markdown-table-column-delete = حذف ستون
+markdown-table-align-left = تراز چپ
+markdown-table-align-center = تراز وسط
+markdown-table-align-right = تراز راست
+markdown-table-delete = حذف جدول
+markdown-image-insert = درج تصویر
+markdown-image-description = توضیح
+markdown-image-edit = ویرایش تصویر
+markdown-image-replace = انتخاب تصویری دیگر
+markdown-image-delete = حذف تصویر
 # Tooltip and panel title.
 markdown-inspector = بازرس
 markdown-export = صادر کردن

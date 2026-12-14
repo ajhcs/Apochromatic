@@ -10,18 +10,56 @@ All notable changes to prev. Versions follow
 - Markdown windows have an Edit source button, which shows the file's
   Markdown beside the document, highlighted, to edit. The document
   follows each keystroke, and the file saves a moment after typing
-  stops, with the original kept for Revert To.
+  stops, with the original kept for Revert To. The line between the
+  source and the document can be dragged, as far as the window's width
+  allows, and the next window opens with it where it was left.
+- Markdown can also be edited in the document itself. Click anywhere in
+  a heading, paragraph, list item, quote, table cell or code block and
+  type: the marks stay hidden, Enter starts a new paragraph or list
+  item, and Shift+Enter a new line. Characters Markdown would read as
+  marks are escaped in the file. A selection can run across paragraphs,
+  code blocks and tables, and copies, cuts and deletes as one.
+- Selecting text brings up a format bar for bold, italic,
+  strikethrough, code, plain text and links (Ctrl+B, Ctrl+I and Ctrl+K
+  work too), and for what the paragraphs are: body text, a heading, a
+  bulleted, numbered or task list, a quote or a code block. On an empty
+  line it inserts a horizontal line, a table or an image. A click
+  selects a horizontal line or an image, and a selection that takes one
+  in deletes it whole.
+- Links show in the accent color, underlined. Pointing at one shows a
+  Go button that opens it in the default browser, as Ctrl+click does.
+  A click on a task list box ticks or unticks it.
+- Tables have a border and a tinted header row, with the text centered
+  in each cell. The bar of the table being edited adds and deletes rows
+  and columns, aligns a column and deletes the table.
+- The bar of a selected image changes its description, chooses another
+  file, opens the image in a window of its own to edit, or deletes it.
 - Text files of any kind open in the same editor, without a preview,
   with find, undo and the cursor's line and column under the text.
-- Settings has a Text editor section: the editor's font, from the fixed
-  width fonts installed, and Vim motions, with vim's modes, counts,
-  operators, text objects, search and `:` commands.
+- In both editors, the caret, clicks, selections and arrow keys follow
+  text that mixes right to left and left to right words as it shows.
+- Settings has a Fonts section: one for Markdown documents, from the
+  installed fonts that draw text, and one for raw text (code blocks,
+  inline code, text files and Markdown's source), from the fixed width
+  fonts.
+- Settings has a Text editor section with Vim motions: vim's modes,
+  counts, operators, text objects, search and `:` commands.
+
+### Changed
+
+- A Markdown document of short lines starts at the same left edge as a
+  long one instead of being centered, so its text stays put while it
+  is edited.
+- List items and quotes whose text reads right to left have their
+  bullet, number, box or bar on the right.
 
 ### Fixed
 
 - In a narrow window, toolbar buttons move into the More menu instead
   of shrinking, and the full screen and close buttons always stay.
   Markdown windows have a More menu too.
+- Text before an image in the same paragraph shows above the image,
+  where it was missing, and the text after it below.
 
 ## [2.4.3] - 2026-12-11
 

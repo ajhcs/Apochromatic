@@ -1,13 +1,19 @@
 //! A window rendering a Markdown file, reloading when it changes; other text files open in its editor.
 
+mod block;
 mod code;
 mod find;
+mod framed;
+mod inline;
+mod leaf;
+mod rule;
 mod source;
+mod table;
 
 pub use source::Editing;
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -15,6 +21,7 @@ use std::time::Duration;
 
 use iced::futures::channel::{mpsc, oneshot};
 use iced::widget::image::Handle;
+use iced::widget::text_editor::Position;
 use iced::widget::{
     Id, column, container, image, markdown, operation, rich_text, scrollable, text, text_input,
 };
@@ -74,6 +81,10 @@ pub enum Message {
     Reveal(Option<f32>),
     ToggleInspector,
     InspectorResized(Drag),
+    /// The line between the source and the document moved, giving the source this share of the width.
+    SourceSplit(f32),
+    /// The line between the source and the document was let go.
+    SourceSplitDone,
     /// Handled by the app, as in the other windows.
     ToggleFloatingBars,
     OpenSettings,
@@ -119,6 +130,185 @@ pub enum Message {
     Reverted(Result<String, String>),
     /// A drawing finished: its number, the editor's revision it drew, and the document unless it failed.
     Drawn(u64, u64, Arc<Mutex<Option<Drawing>>>),
+    /// A press on a paragraph of the document: its place among the paragraphs, and where in its text.
+    Press(usize, usize),
+    /// A press in the document beside its paragraphs, which ends editing.
+    PressOutside,
+    /// What the paragraph being edited asks for, in the editing session given.
+    Inline(u64, leaf::Edit),
+    /// The format bar makes the paragraphs the selection takes in a heading, list, quote or code block, or takes it off.
+    Reformat(u64, block::Format),
+    /// The format bar's field for the selection's link address.
+    Link(u64, LinkEdit),
+    /// A drag from the paragraph being edited reached paragraph `index`, at this shown byte.
+    Sweep(u64, usize, usize),
+    /// A click on a horizontal rule or a picture, by its place among the paragraphs, which selects it.
+    PickWhole(usize),
+    /// The format bar makes the empty paragraph being edited a horizontal rule.
+    Rule(u64),
+    /// The format bar puts a table in place of the empty paragraph being edited.
+    InsertTable(u64),
+    /// A change from the bar of the table the caret is in.
+    Table(u64, table::Edit),
+    /// The format bar asks for a picture to put in place of the empty paragraph being edited.
+    InsertPicture(u64),
+    /// The picture bar asks for another file for the selected picture.
+    ReplacePicture(u64),
+    /// The file chosen for a new picture or, with `true`, for the selected one.
+    PictureChosen(u64, bool, Result<Option<PathBuf>, String>),
+    /// A change from the bar of the selected picture.
+    Picture(u64, PictureEdit),
+    /// A click on the box of the nth of the document's task list items, with how many it has.
+    ToggleTask(usize, usize),
+}
+
+/// What is done in the format bar's field for a link address.
+#[derive(Debug, Clone)]
+pub enum LinkEdit {
+    Typed(String),
+    Apply,
+    Remove,
+    Cancel,
+}
+
+/// What a restyle does to each part of a selection.
+enum Restyle {
+    Toggle(inline::Toggle),
+    Plain,
+    Link(Option<String>),
+}
+
+/// What the format bar shows for the selection.
+#[derive(Debug, Clone)]
+struct Formats {
+    /// Which styles all of it has, where it can be restyled.
+    styles: Option<[bool; 4]>,
+    /// The link all of it goes to, where it can be linked.
+    link: Option<Option<String>>,
+    /// What holds each paragraph it takes in.
+    kinds: Vec<block::Kind>,
+    /// The address being typed for its link.
+    linking: Option<String>,
+    /// It offers to make the empty paragraph a horizontal rule.
+    rule: bool,
+}
+
+/// What the bar of the selected picture does.
+#[derive(Debug, Clone)]
+pub enum PictureEdit {
+    /// The description as typed so far.
+    Describe(String),
+    /// The description typed is applied.
+    Described,
+    /// The picture's file opens in a window of its own, to be edited there.
+    Open,
+}
+
+/// What the bar of the selected picture shows.
+#[derive(Debug, Clone)]
+struct PictureBar {
+    session: u64,
+    /// The description, as written or as being typed.
+    description: String,
+    typing: bool,
+    /// The picture is a file here, which can be opened.
+    file: bool,
+}
+
+/// What the bar of the table the caret is in offers.
+#[derive(Debug, Clone, Copy)]
+struct TableBar {
+    session: u64,
+    /// The alignment of the caret's column.
+    align: table::Align,
+    /// The caret is in the header row, which stays first.
+    header: bool,
+}
+
+/// A paragraph format on the bar, with its icon and its name.
+type Block = (block::Format, Icon, fn() -> String);
+
+/// The paragraph formats the bar offers, in its order.
+const BLOCKS: [Block; 5] = [
+    (
+        block::Format::List(block::List::Bullet),
+        Icon::FormatListBulleted,
+        || crate::fl!("markdown-format-bullets"),
+    ),
+    (
+        block::Format::List(block::List::Numbered),
+        Icon::FormatListNumbered,
+        || crate::fl!("markdown-format-numbers"),
+    ),
+    (
+        block::Format::List(block::List::Task),
+        Icon::Checklist,
+        || crate::fl!("markdown-format-tasks"),
+    ),
+    (block::Format::Quote, Icon::FormatQuote, || {
+        crate::fl!("markdown-format-quote")
+    }),
+    (block::Format::Code, Icon::CodeBlocks, || {
+        crate::fl!("markdown-format-code-block")
+    }),
+];
+
+/// A paragraph being edited in the document itself.
+struct Inline {
+    /// Its place among the document's paragraphs, as `inline::leaves` lists them.
+    index: usize,
+    leaf: inline::Leaf,
+    /// The caret and the selection's other end, in the paragraph's text.
+    caret: usize,
+    anchor: Option<usize>,
+    /// Where the caret goes once the paragraph is laid out, coming from the one above or below.
+    arrive: Option<leaf::Arrive>,
+    session: u64,
+    /// The style the next typing takes, after Ctrl+B or the like with nothing selected.
+    typing: Option<inline::Style>,
+    /// The selection's other end when it reaches into another paragraph: that paragraph's place and the shown byte in it.
+    reach: Option<(usize, usize)>,
+    /// A press in the paragraph is being dragged, so the others say when the pointer is over them.
+    dragging: bool,
+    /// The address being typed in the format bar for the selection's link.
+    linking: Option<String>,
+    /// The description being typed in the bar of the selected picture.
+    describing: Option<String>,
+    /// A double-click on the empty paragraph asked for the format bar, with nothing selected.
+    bar: bool,
+}
+
+impl Inline {
+    fn selection(&self) -> std::ops::Range<usize> {
+        let anchor = self.anchor.unwrap_or(self.caret);
+        anchor.min(self.caret)..anchor.max(self.caret)
+    }
+
+    /// The first and last ends of a selection that reaches into other paragraphs, as paragraph and shown byte.
+    fn ends(&self) -> Option<((usize, usize), (usize, usize))> {
+        let (other, offset) = self.reach?;
+        let anchor = self.anchor.unwrap_or(self.caret);
+        Some(if other > self.index {
+            ((self.index, anchor.min(self.caret)), (other, offset))
+        } else {
+            ((other, offset), (self.index, anchor.max(self.caret)))
+        })
+    }
+
+    /// The part of paragraph `index`, `length` bytes long, that such a selection takes in, and whether it goes on past its end.
+    fn part(&self, index: usize, length: usize) -> Option<(std::ops::Range<usize>, bool)> {
+        let ((first, from), (last, to)) = self.ends()?;
+        if index < first || index > last {
+            return None;
+        }
+        let start = if index == first { from.min(length) } else { 0 };
+        let end = if index == last {
+            to.min(length)
+        } else {
+            length
+        };
+        Some((start..end.max(start), index != last))
+    }
 }
 
 /// A text counted and parsed into a document, away from the editor.
@@ -151,11 +341,13 @@ struct ExportChoice {
 }
 
 /// Changes the app applies on the window's behalf.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Effect {
     OpenPath(PathBuf),
     /// Vim's `:q`: close the window, saving first.
     Close,
+    /// The line between the source and the document was let go, leaving the source this share of the width.
+    SourceShare(f32),
 }
 
 pub struct MarkdownWindow {
@@ -196,6 +388,8 @@ pub struct MarkdownWindow {
     highlights: code::Highlights,
     inspector: bool,
     inspector_width: Width,
+    /// The source's share of the width beside the document, within limits that depend on the window's width.
+    source_share: f32,
     /// The text fills the window rather than keeping to `MAX_WIDTH`.
     full_width: bool,
     /// Whether the app shows its assistant panel beside this window.
@@ -205,6 +399,8 @@ pub struct MarkdownWindow {
     pointer_inside: bool,
     scroll_id: Id,
     search_id: Id,
+    /// The format bar's field for a link address.
+    link_id: Id,
     export: Option<ExportChoice>,
     export_menu: bool,
     /// The menu of toolbar buttons that do not fit is open.
@@ -218,6 +414,12 @@ pub struct MarkdownWindow {
     theme: RefCell<Option<Theme>>,
     /// Matches counted while drawing a picture, which has none marked.
     picture_found: Cell<usize>,
+    /// The paragraph being edited in the document, if one is.
+    inline: Option<Inline>,
+    /// Counts the paragraphs edited, so what one asks for doesn't reach the next.
+    sessions: u64,
+    /// Escape just ended editing in the document, so the source doesn't take the keyboard.
+    escaped: bool,
 }
 
 impl Drop for MarkdownWindow {
@@ -311,6 +513,75 @@ fn local_target(document: &Path, reference: &str) -> Option<PathBuf> {
     Some(base.join(reference))
 }
 
+/// Where each horizontal rule, or with `picture` each picture, is written.
+fn whole_ranges(markdown: &str, picture: bool) -> Vec<std::ops::Range<usize>> {
+    if picture {
+        block::pictures(markdown)
+    } else {
+        block::rules(markdown)
+    }
+}
+
+/// How a document at `document` writes the address of the picture at `picked`: from the document's folder when the
+/// two share one, with `/` between folders.
+fn picture_address(document: &Path, picked: &Path) -> String {
+    let folder = document.parent().unwrap_or(Path::new(""));
+    let from: Vec<_> = folder.components().collect();
+    let to: Vec<_> = picked.components().collect();
+    let shared = from
+        .iter()
+        .zip(&to)
+        .take_while(|(one, other)| one == other)
+        .count();
+    let named = |part: &std::path::Component| part.as_os_str().to_string_lossy().into_owned();
+    // Only the root, or a drive, in common: the full path says it best.
+    let rooted = to
+        .iter()
+        .take(shared)
+        .all(|part| !matches!(part, std::path::Component::Normal(_)));
+    if rooted && picked.is_absolute() {
+        let mut written = String::new();
+        for part in &to {
+            match part {
+                std::path::Component::RootDir => written.push('/'),
+                std::path::Component::Prefix(prefix) => {
+                    written.push_str(&prefix.as_os_str().to_string_lossy())
+                }
+                other => {
+                    if !written.is_empty() && !written.ends_with('/') {
+                        written.push('/');
+                    }
+                    written.push_str(&named(other));
+                }
+            }
+        }
+        return written;
+    }
+    let ups = (shared..from.len()).map(|_| "..".to_owned());
+    let downs = to[shared..].iter().map(named);
+    ups.chain(downs).collect::<Vec<_>>().join("/")
+}
+
+/// The web address a link with no scheme means when it starts with a host name, as in `example.com/page`.
+fn web_address(reference: &str) -> Option<String> {
+    if reference.contains("://") || reference.starts_with(['/', '.', '#', '~']) {
+        return None;
+    }
+    let host = reference.split(['/', '?', '#']).next()?;
+    let labels: Vec<&str> = host.split('.').collect();
+    let named = labels.len() >= 2
+        && labels.iter().all(|label| {
+            !label.is_empty()
+                && label
+                    .chars()
+                    .all(|letter| letter.is_alphanumeric() || letter == '-')
+        })
+        && labels.last().is_some_and(|ending| {
+            ending.chars().count() >= 2 && ending.chars().all(char::is_alphabetic)
+        });
+    named.then(|| format!("https://{reference}"))
+}
+
 /// A picture in the document and the width it is drawn at, in pixels at
 /// the normal text size.
 #[derive(Debug, Clone)]
@@ -387,6 +658,11 @@ impl MarkdownWindow {
 
     pub fn open(path: PathBuf, kind: Kind, editing: Editing) -> (Self, Task<Message>) {
         let watching = Arc::new(AtomicBool::new(true));
+        let source_share = if editing.share.is_finite() {
+            editing.share.clamp(0.0, 1.0)
+        } else {
+            0.5
+        };
         let window = Self {
             path: path.clone(),
             kind,
@@ -415,12 +691,14 @@ impl MarkdownWindow {
             highlights: code::Highlights::default(),
             inspector: false,
             inspector_width: component::SIDE_SHEET_RESIZE,
+            source_share,
             full_width: false,
             assistant_shown: false,
             fullscreen: false,
             pointer_inside: true,
             scroll_id: Id::unique(),
             search_id: Id::unique(),
+            link_id: Id::unique(),
             export: None,
             export_menu: false,
             overflow_open: false,
@@ -428,6 +706,9 @@ impl MarkdownWindow {
             export_height: 0.0,
             theme: RefCell::new(None),
             picture_found: Cell::new(0),
+            inline: None,
+            sessions: 0,
+            escaped: false,
         };
         let load = window.load();
         let changes = Task::run(watch(path, watching), |()| Message::FileChanged);
@@ -463,15 +744,33 @@ impl MarkdownWindow {
 
     /// Saves edits not yet in the file before returning, as prev quits.
     pub fn flush_now(&mut self) {
+        if !self.source.as_ref().is_some_and(source::Source::unsaved) {
+            return;
+        }
+        let Some((text, revision, keep)) = self.start_save() else {
+            return;
+        };
         let Some(source) = &mut self.source else {
             return;
         };
-        if !source.unsaved() {
-            return;
-        }
-        let (text, revision, keep) = source.start_save();
         let result = source.writer.write(&self.path, &text, revision, keep);
         source.saved(revision, &result);
+    }
+
+    /// Starts a save of the editor's text, without the empty paragraph Enter leaves for the caret.
+    fn start_save(&mut self) -> Option<(String, u64, bool)> {
+        let empty = self
+            .inline
+            .as_ref()
+            .map(|inline| inline.leaf.clone())
+            .filter(inline::Leaf::is_empty);
+        let source = self.source.as_mut()?;
+        let (mut text, revision, keep) = source.start_save();
+        if let Some(change) = empty.and_then(|leaf| leaf.remove_empty(&text)) {
+            text.replace_range(change.range, &change.text);
+            source.written = Some(text.clone());
+        }
+        Some((text, revision, keep))
     }
 
     pub fn take_effects(&mut self) -> Vec<Effect> {
@@ -495,14 +794,106 @@ impl MarkdownWindow {
             }
             Message::FileChanged => self.load(),
             Message::Source(message) => {
+                // Working in the source ends editing in the document.
+                let stop = self.stop_inline();
                 let Some(source) = &mut self.source else {
-                    return Task::none();
+                    return stop;
                 };
                 if matches!(message, source_editor::Message::Vim(_)) {
                     source.said = None;
                 }
                 let events = source.editor.update(message);
-                self.edited(events)
+                Task::batch([stop, self.edited(events)])
+            }
+            Message::Press(index, offset) => {
+                let task = self.press(index, offset);
+                if let Some(inline) = &mut self.inline {
+                    inline.dragging = true;
+                }
+                task
+            }
+            Message::Sweep(session, index, offset) => {
+                let reach = self.swept(index, offset);
+                if let Some(reach) = reach
+                    && let Some(inline) = &mut self.inline
+                    && inline.session == session
+                    && inline.dragging
+                    && index != inline.index
+                {
+                    inline.reach = Some(reach);
+                }
+                Task::none()
+            }
+            Message::PickWhole(index) => Task::batch([self.pick_whole(index), self.show_caret()]),
+            Message::ToggleTask(nth, count) => self.toggle_task(nth, count),
+            Message::Rule(session) => {
+                if self.in_session(session) {
+                    Task::batch([self.insert_rule(), self.show_caret()])
+                } else {
+                    Task::none()
+                }
+            }
+            Message::InsertTable(session) => {
+                if self.in_session(session) {
+                    Task::batch([self.insert_table(), self.show_caret()])
+                } else {
+                    Task::none()
+                }
+            }
+            Message::Table(session, edit) => {
+                if self.in_session(session) {
+                    Task::batch([self.edit_table(edit), self.show_caret()])
+                } else {
+                    Task::none()
+                }
+            }
+            Message::InsertPicture(session) => self.choose_picture(session, false),
+            Message::ReplacePicture(session) => self.choose_picture(session, true),
+            Message::PictureChosen(session, replace, chosen) => {
+                if !self.in_session(session) {
+                    return Task::none();
+                }
+                match chosen {
+                    Ok(Some(path)) if replace => {
+                        let address = picture_address(&self.path, &path);
+                        self.rewrite_picture(move |picture| picture.address = address)
+                    }
+                    Ok(Some(path)) => Task::batch([self.insert_picture(&path), self.show_caret()]),
+                    Ok(None) => Task::none(),
+                    Err(error) => {
+                        self.notice = Some(error);
+                        Task::none()
+                    }
+                }
+            }
+            Message::Picture(session, edit) => {
+                if self.in_session(session) {
+                    self.picture_edit(edit)
+                } else {
+                    Task::none()
+                }
+            }
+            Message::PressOutside => self.stop_inline(),
+            Message::Inline(session, edit) => {
+                if self.in_session(session) {
+                    Task::batch([self.inline_edit(edit), self.show_caret()])
+                } else {
+                    Task::none()
+                }
+            }
+            Message::Reformat(session, format) => {
+                if self.in_session(session) {
+                    Task::batch([self.reformat(format), self.show_caret()])
+                } else {
+                    Task::none()
+                }
+            }
+            Message::Link(session, edit) => {
+                if self.in_session(session) {
+                    self.link_edit(edit)
+                } else {
+                    Task::none()
+                }
             }
             Message::ToggleSource => self.toggle_source(),
             Message::Drawn(drawing, revision, document) => {
@@ -543,6 +934,7 @@ impl MarkdownWindow {
                     source.kept = true;
                 }
                 let task = self.show(&text, true);
+                self.resync();
                 self.text = text;
                 Task::batch([task, self.load_versions()])
             }
@@ -561,14 +953,21 @@ impl MarkdownWindow {
                 }
                 Task::none()
             }
-            Message::LinkClicked(url) => match local_target(&self.path, &url) {
-                Some(path) => {
-                    self.effects.push(Effect::OpenPath(path));
-                    Task::none()
+            Message::LinkClicked(url) => {
+                let local = local_target(&self.path, &url);
+                // A link such as `example.com` is a file only when there is one.
+                let web =
+                    web_address(&url).filter(|_| local.as_ref().is_none_or(|path| !path.exists()));
+                match (local, web) {
+                    (_, Some(web)) => Task::perform(portal::open_uri(web), Message::UriOpened),
+                    (Some(path), None) => {
+                        self.effects.push(Effect::OpenPath(path));
+                        Task::none()
+                    }
+                    (None, None) if url.starts_with('#') => Task::none(),
+                    (None, None) => Task::perform(portal::open_uri(url), Message::UriOpened),
                 }
-                None if url.starts_with('#') => Task::none(),
-                None => Task::perform(portal::open_uri(url), Message::UriOpened),
-            },
+            }
             Message::DismissNotice => {
                 self.notice = None;
                 Task::none()
@@ -622,6 +1021,14 @@ impl MarkdownWindow {
             }
             Message::InspectorResized(drag) => {
                 self.inspector_width.drag_left_edge(drag);
+                Task::none()
+            }
+            Message::SourceSplit(share) => {
+                self.source_share = share;
+                Task::none()
+            }
+            Message::SourceSplitDone => {
+                self.effects.push(Effect::SourceShare(self.source_share));
                 Task::none()
             }
             Message::ToggleFloatingBars
@@ -767,6 +1174,7 @@ impl MarkdownWindow {
             None => {}
         }
         let task = self.show(&text, true);
+        self.resync();
         self.text = text;
         Task::batch([task, focus])
     }
@@ -841,6 +1249,7 @@ impl MarkdownWindow {
                 self.put(document);
             }
             self.drawn = revision;
+            self.resync();
             if let Some(source) = &mut self.source
                 && self.source_shown
                 && !self.query.is_empty()
@@ -917,14 +1326,15 @@ impl MarkdownWindow {
 
     /// Writes the edited text to the file, if it has changes.
     fn save(&mut self) -> Task<Message> {
-        let Some(source) = &mut self.source else {
-            return Task::none();
-        };
-        if !source.unsaved() {
+        if !self.source.as_ref().is_some_and(source::Source::unsaved) {
             return Task::none();
         }
-        let (text, revision, keep) = source.start_save();
-        let writer = source.writer.clone();
+        let Some((text, revision, keep)) = self.start_save() else {
+            return Task::none();
+        };
+        let Some(writer) = self.source.as_ref().map(|source| source.writer.clone()) else {
+            return Task::none();
+        };
         let path = self.path.clone();
         Task::perform(
             crate::image::editor::spawn(move || writer.write(&path, &text, revision, keep)),
@@ -951,10 +1361,13 @@ impl MarkdownWindow {
             if self.source.is_none() {
                 self.source = Some(source::Source::new(&self.text, self.editing.vim));
             }
-            return Task::batch([
-                operation::focus(self.editor_id.clone()),
-                self.load_versions(),
-            ]);
+            // A caret in the document keeps the keyboard.
+            let focus = if self.inline.is_some() {
+                Task::none()
+            } else {
+                operation::focus(self.editor_id.clone())
+            };
+            return Task::batch([focus, self.load_versions()]);
         }
         let save = self.save();
         Task::batch([save, self.catch_up()])
@@ -973,7 +1386,1432 @@ impl MarkdownWindow {
             return Task::none();
         }
         source.changed();
+        if self.inline.is_some() {
+            // The paragraph being edited follows the editor's cursor.
+            let markdown = source.editor.text();
+            let at = offset_of(&markdown, source.editor.position());
+            let task = self.show(&markdown, false);
+            self.follow(&markdown, at, None);
+            return Task::batch([task, self.schedule()]);
+        }
         Task::batch([self.redraw(), self.schedule()])
+    }
+
+    /// Scrolls the caret of the paragraph being edited into view, when it is out of it.
+    fn show_caret(&self) -> Task<Message> {
+        if self.inline.is_none() {
+            return Task::none();
+        }
+        let covered = component::floating_room(true);
+        iced::advanced::widget::operate(leaf::ShowCaret::new(self.scroll_id.clone(), covered))
+            .map(Message::Reveal)
+    }
+
+    /// The Markdown as edited, or else as read.
+    fn markdown(&self) -> String {
+        self.source
+            .as_ref()
+            .map_or_else(|| self.text.clone(), |source| source.editor.text())
+    }
+
+    /// The document shows an older text than the editor's.
+    fn stale(&self) -> bool {
+        self.source
+            .as_ref()
+            .is_some_and(|source| self.drawn != source.editor.revision())
+    }
+
+    /// Paragraph `index` of the document shown, or line of code, horizontal rule or picture.
+    fn paragraph(&self, markdown: &str, index: usize) -> Option<inline::Leaf> {
+        let leaves = inline::leaves(&self.items);
+        let (text, place) = leaves.get(index)?;
+        if let Some(text) = text {
+            return Some(inline::Leaf::new(markdown, &text.sources(), *place));
+        }
+        let alike = |other: &&(Option<&markdown::Text>, inline::Place)| {
+            other.1.whole && other.1.picture == place.picture
+        };
+        let nth = leaves[..index].iter().filter(alike).count();
+        let written = whole_ranges(markdown, place.picture);
+        // Where the editor's parse finds others than the drawing has, they can't be told apart.
+        if written.len() != leaves.iter().filter(alike).count() {
+            return None;
+        }
+        Some(inline::Leaf::whole(
+            written.get(nth)?.clone(),
+            place.picture,
+        ))
+    }
+
+    /// The horizontal rule, or with `picture` the picture, written at Markdown byte `at`, with its place among the
+    /// paragraphs.
+    fn whole_at(&self, markdown: &str, at: usize, picture: bool) -> Option<(usize, inline::Leaf)> {
+        let nth = whole_ranges(markdown, picture)
+            .iter()
+            .position(|range| range.start == at)?;
+        let index = inline::leaves(&self.items)
+            .iter()
+            .enumerate()
+            .filter(|(_, (_, place))| place.whole && place.picture == picture)
+            .nth(nth)?
+            .0;
+        Some((index, self.paragraph(markdown, index)?))
+    }
+
+    /// The places among the paragraphs of the lines of the code block, or the cells of the table, that holds paragraph
+    /// `index`: a drag from outside takes either whole, and one from inside stays in it.
+    fn held(&self, markdown: &str, index: usize) -> Option<std::ops::RangeInclusive<usize>> {
+        self.block_run(markdown, index, false)
+            .or_else(|| self.block_run(markdown, index, true))
+    }
+
+    /// The places among the paragraphs of the code block's lines, or with `table` the table's cells, around `index`.
+    fn block_run(
+        &self,
+        markdown: &str,
+        index: usize,
+        table: bool,
+    ) -> Option<std::ops::RangeInclusive<usize>> {
+        let leaves = inline::leaves(&self.items);
+        let start = |index: usize| {
+            let (text, place) = leaves.get(index)?;
+            if (table && !place.table) || (!table && !place.code) {
+                return None;
+            }
+            text.as_ref()?.range()
+        };
+        let at = start(index)?.start;
+        let block = if table {
+            block::table_at(markdown, at)?
+        } else {
+            block::code_block_at(markdown, at)?
+        };
+        let within = |index: usize| start(index).is_some_and(|line| block.contains(&line.start));
+        let mut first = index;
+        while first > 0 && within(first - 1) {
+            first -= 1;
+        }
+        let mut last = index;
+        while within(last + 1) {
+            last += 1;
+        }
+        Some(first..=last)
+    }
+
+    /// Where a drag that reached paragraph `index` at `offset` ends, if it goes there: a code block or a table is taken
+    /// whole from outside it, and a drag from inside one stays in it.
+    fn swept(&self, index: usize, offset: usize) -> Option<(usize, usize)> {
+        let inline = self.inline.as_ref()?;
+        let markdown = self.markdown();
+        if let Some(lines) = self.held(&markdown, inline.index) {
+            return lines.contains(&index).then_some((index, offset));
+        }
+        let Some(lines) = self.held(&markdown, index) else {
+            return Some((index, offset));
+        };
+        Some(if index > inline.index {
+            let last = *lines.end();
+            let length = self
+                .paragraph(&markdown, last)
+                .map_or(0, |leaf| leaf.text.len());
+            (last, length)
+        } else {
+            (*lines.start(), 0)
+        })
+    }
+
+    /// Where the rule, code block or table at selection end `index` is written, when it goes whole: a code block or a
+    /// table only where the other end, `other`, is outside it.
+    fn whole(&self, markdown: &str, index: usize, other: usize) -> Option<std::ops::Range<usize>> {
+        let leaf = self.paragraph(markdown, index)?;
+        if leaf.place.whole {
+            return Some(leaf.bounds(markdown));
+        }
+        if !(leaf.place.code || leaf.place.table) || self.held(markdown, index)?.contains(&other) {
+            return None;
+        }
+        let at = leaf.bounds(markdown).start;
+        if leaf.place.table {
+            block::table_at(markdown, at)
+        } else {
+            block::code_block_at(markdown, at)
+        }
+    }
+
+    /// What replacing the selection from `first` to `last` in one table with `inserted` changes: the cells keep their
+    /// places, emptied of what is selected, and `inserted` goes in the first.
+    fn replaced_in_table(
+        &self,
+        markdown: &str,
+        (first, from): (usize, usize),
+        (last, to): (usize, usize),
+        inserted: &str,
+        typing: Option<&inline::Style>,
+    ) -> Option<inline::Change> {
+        let changes: Vec<inline::Change> = (first..=last)
+            .filter_map(|index| {
+                let leaf = self.paragraph(markdown, index)?;
+                let length = if leaf.text == inline::EMPTY {
+                    0
+                } else {
+                    leaf.text.len()
+                };
+                let start = if index == first { from.min(length) } else { 0 };
+                let end = if index == last {
+                    to.min(length)
+                } else {
+                    length
+                };
+                let (text, style) = if index == first {
+                    (inserted, typing)
+                } else {
+                    ("", None)
+                };
+                if start >= end && text.is_empty() {
+                    return None;
+                }
+                leaf.edit(markdown, start..end.max(start), text, style)
+            })
+            .collect();
+        block::combine(markdown, &changes, 0)
+    }
+
+    /// Selects the horizontal rule or picture at `index` among the paragraphs, whole.
+    fn pick_whole(&mut self, index: usize) -> Task<Message> {
+        if self.kind != Kind::Markdown {
+            return Task::none();
+        }
+        if self.source.is_none() {
+            self.source = Some(source::Source::new(&self.text, self.editing.vim));
+        }
+        let task = if self
+            .inline
+            .as_ref()
+            .is_some_and(|inline| inline.index == index)
+        {
+            Task::none()
+        } else {
+            self.enter(index, |_| 0, None)
+        };
+        if let Some(inline) = &mut self.inline
+            && inline.leaf.place.whole
+        {
+            inline.reach = Some((inline.index, 0));
+        }
+        task
+    }
+
+    /// Checks or unchecks the `nth` of the document's `count` task list items, keeping the caret where it is.
+    fn toggle_task(&mut self, nth: usize, count: usize) -> Task<Message> {
+        if self.kind != Kind::Markdown {
+            return Task::none();
+        }
+        if self.source.is_none() {
+            self.source = Some(source::Source::new(&self.text, self.editing.vim));
+        }
+        let markdown = self.markdown();
+        let tasks = block::tasks(&markdown);
+        let Some((range, done)) = tasks.get(nth).filter(|_| tasks.len() == count).cloned() else {
+            return Task::none();
+        };
+        // The box keeps its length, so the caret's place in the Markdown stays good.
+        let (caret, keep) = match &self.inline {
+            Some(inline) => (
+                inline.leaf.to_source(inline.caret),
+                Some((inline.caret, inline.anchor)),
+            ),
+            None => (range.start, None),
+        };
+        let text = if done { "[ ]" } else { "[x]" };
+        self.apply(
+            Some(inline::Change {
+                range,
+                text: text.to_owned(),
+                caret,
+                leaf: None,
+            }),
+            keep,
+        )
+    }
+
+    /// Makes the empty paragraph being edited a horizontal rule, going on in an empty paragraph after it.
+    fn insert_rule(&mut self) -> Task<Message> {
+        let markdown = self.markdown();
+        let Some(inline) = &mut self.inline else {
+            return Task::none();
+        };
+        let change = inline.leaf.to_rule(&markdown);
+        inline.bar = false;
+        inline.typing = None;
+        self.apply(change, None)
+    }
+
+    /// Puts an empty table of three columns and two rows in place of the empty paragraph, with the caret in its
+    /// first cell.
+    fn insert_table(&mut self) -> Task<Message> {
+        let markdown = self.markdown();
+        let Some(inline) = &mut self.inline else {
+            return Task::none();
+        };
+        let (written, _) = table::Table::empty(3, 2).write();
+        let lines: Vec<&str> = written.lines().collect();
+        let change = inline.leaf.to_block(&markdown, &lines, Some(2));
+        inline.bar = false;
+        inline.typing = None;
+        self.apply(change, None)
+    }
+
+    /// Asks for a picture file, for a new picture or, with `replace`, for the selected one.
+    fn choose_picture(&self, session: u64, replace: bool) -> Task<Message> {
+        if !self.in_session(session) {
+            return Task::none();
+        }
+        let folder = self.path.parent().map(Path::to_path_buf);
+        Task::perform(crate::dialog::choose_picture(folder), move |chosen| {
+            Message::PictureChosen(session, replace, chosen)
+        })
+    }
+
+    /// Puts the picture at `path` in place of the empty paragraph being edited, going on in an empty paragraph after it.
+    fn insert_picture(&mut self, path: &Path) -> Task<Message> {
+        let markdown = self.markdown();
+        let written = block::Picture {
+            description: path
+                .file_stem()
+                .map(|stem| stem.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+            address: picture_address(&self.path, path),
+            title: String::new(),
+        }
+        .write();
+        let Some(inline) = &mut self.inline else {
+            return Task::none();
+        };
+        let change = inline.leaf.to_block(&markdown, &[written.as_str()], None);
+        inline.bar = false;
+        inline.typing = None;
+        self.apply(change, None)
+    }
+
+    /// The selected picture as written, and where.
+    fn picture_here(&self, markdown: &str) -> Option<(block::Picture, std::ops::Range<usize>)> {
+        let inline = self.inline.as_ref()?;
+        if !inline.leaf.place.picture {
+            return None;
+        }
+        let range = inline.leaf.bounds(markdown);
+        Some((block::Picture::read(markdown, &range)?, range))
+    }
+
+    /// What the bar of the selected picture shows.
+    fn picture_bar(&self) -> Option<PictureBar> {
+        let inline = self.inline.as_ref()?;
+        let (picture, _) = self.picture_here(&self.markdown())?;
+        Some(PictureBar {
+            session: inline.session,
+            typing: inline.describing.is_some(),
+            description: inline.describing.clone().unwrap_or(picture.description),
+            file: local_target(&self.path, &picture.address).is_some_and(|path| path.is_file()),
+        })
+    }
+
+    /// Writes the selected picture again with `change` made to it, and keeps it selected.
+    fn rewrite_picture(&mut self, change: impl FnOnce(&mut block::Picture)) -> Task<Message> {
+        let catch_up = self.caught_up();
+        let markdown = self.markdown();
+        let Some((mut picture, range)) = self.picture_here(&markdown) else {
+            return catch_up;
+        };
+        change(&mut picture);
+        let start = range.start;
+        let edit = inline::Change {
+            range,
+            text: picture.write(),
+            caret: start,
+            leaf: None,
+        };
+        let Some(markdown) = self.splice(&edit) else {
+            return catch_up;
+        };
+        let shown = self.show(&markdown, false);
+        if let Some((index, leaf)) = self.whole_at(&markdown, start, true)
+            && let Some(inline) = &mut self.inline
+        {
+            inline.index = index;
+            inline.leaf = leaf;
+            inline.caret = 0;
+            inline.anchor = None;
+            inline.reach = Some((index, 0));
+            inline.describing = None;
+        }
+        Task::batch([catch_up, shown, self.schedule()])
+    }
+
+    /// Does what the bar of the selected picture asks.
+    fn picture_edit(&mut self, edit: PictureEdit) -> Task<Message> {
+        match edit {
+            PictureEdit::Describe(typed) => {
+                if let Some(inline) = &mut self.inline {
+                    inline.describing = Some(typed);
+                }
+                Task::none()
+            }
+            PictureEdit::Described => {
+                let Some(typed) = self
+                    .inline
+                    .as_mut()
+                    .and_then(|inline| inline.describing.take())
+                else {
+                    return Task::none();
+                };
+                self.rewrite_picture(move |picture| picture.description = typed)
+            }
+            PictureEdit::Open => {
+                let file = self
+                    .picture_here(&self.markdown())
+                    .and_then(|(picture, _)| local_target(&self.path, &picture.address))
+                    .filter(|path| path.is_file());
+                if let Some(path) = file {
+                    self.effects.push(Effect::OpenPath(path));
+                }
+                Task::none()
+            }
+        }
+    }
+
+    /// Brings the document up to the newest text, for the paragraphs to be found in it.
+    fn caught_up(&mut self) -> Task<Message> {
+        if self.stale() {
+            self.catch_up()
+        } else {
+            Task::none()
+        }
+    }
+
+    /// What the bar of the table the caret is in offers there.
+    fn table_bar(&self) -> Option<TableBar> {
+        let inline = self.inline.as_ref()?;
+        let (found, (row, column)) = self.table_here(&self.markdown())?;
+        Some(TableBar {
+            session: inline.session,
+            align: found.aligns.get(column).copied().unwrap_or_default(),
+            header: row == 0,
+        })
+    }
+
+    /// The table the caret is in, and its cell there.
+    fn table_here(&self, markdown: &str) -> Option<(table::Table, table::Spot)> {
+        let inline = self.inline.as_ref()?;
+        if !inline.leaf.place.table {
+            return None;
+        }
+        let at = inline.leaf.to_source(inline.caret);
+        let found = table::Table::find(markdown, at)?;
+        let spot = found.spot(at)?;
+        Some((found, spot))
+    }
+
+    /// Changes the table the caret is in.
+    fn edit_table(&mut self, edit: table::Edit) -> Task<Message> {
+        let catch_up = self.caught_up();
+        let markdown = self.markdown();
+        let Some((found, spot)) = self.table_here(&markdown) else {
+            return catch_up;
+        };
+        let change = found.edit(&markdown, edit, spot);
+        if let Some(inline) = &mut self.inline {
+            inline.bar = false;
+            inline.typing = None;
+        }
+        Task::batch([catch_up, self.apply(change, None)])
+    }
+
+    /// Edits cell `spot` of table `found` next, with the caret at the end of its text.
+    fn go_to_cell(
+        &mut self,
+        markdown: &str,
+        found: &table::Table,
+        spot: table::Spot,
+        arrive: Option<leaf::Arrive>,
+    ) -> Task<Message> {
+        // A row that leaves cells out has no paragraphs for them, until it's written out whole.
+        if found.ragged {
+            return self.apply(Some(found.rewrite(spot)), None);
+        }
+        let Some(cell) = found.cells.get(spot.0).and_then(|row| row.get(spot.1)) else {
+            return Task::none();
+        };
+        let Some((index, _)) = self.locate(markdown, cell.end) else {
+            return Task::none();
+        };
+        self.enter(index, |leaf| leaf.text.len(), arrive)
+    }
+
+    /// Tab goes on to the next cell, adding a row after the last, and Shift+Tab back to the one before.
+    fn tab(&mut self, back: bool) -> Task<Message> {
+        let catch_up = self.caught_up();
+        let markdown = self.markdown();
+        let Some((found, (row, column))) = self.table_here(&markdown) else {
+            return catch_up;
+        };
+        let last = found.columns().saturating_sub(1);
+        let to = if back {
+            match (row, column) {
+                (0, 0) => return catch_up,
+                (row, 0) => (row - 1, last),
+                (row, column) => (row, column - 1),
+            }
+        } else if column < last {
+            (row, column + 1)
+        } else if row + 1 < found.rows.len() {
+            (row + 1, 0)
+        } else {
+            return Task::batch([catch_up, self.apply(Some(found.add_row(0)), None)]);
+        };
+        Task::batch([catch_up, self.go_to_cell(&markdown, &found, to, None)])
+    }
+
+    /// Enter in a table goes down to the cell below, adding a row under the last.
+    fn table_enter(&mut self) -> Task<Message> {
+        let catch_up = self.caught_up();
+        let markdown = self.markdown();
+        let Some((found, (row, column))) = self.table_here(&markdown) else {
+            return catch_up;
+        };
+        if row + 1 < found.rows.len() {
+            return Task::batch([
+                catch_up,
+                self.go_to_cell(&markdown, &found, (row + 1, column), None),
+            ]);
+        }
+        Task::batch([catch_up, self.apply(Some(found.add_row(column)), None)])
+    }
+
+    /// Up and Down in a table go along the column, and past its first or last row out of the table.
+    fn table_leave(&mut self, up: bool, left: f32) -> Task<Message> {
+        use leaf::Arrive;
+        let catch_up = self.caught_up();
+        let markdown = self.markdown();
+        let Some((found, (row, column))) = self.table_here(&markdown) else {
+            return catch_up;
+        };
+        let arrive = if up {
+            Arrive::Bottom(left)
+        } else {
+            Arrive::Top(left)
+        };
+        let to = if up {
+            row.checked_sub(1)
+        } else {
+            Some(row + 1).filter(|below| *below < found.rows.len())
+        };
+        if let Some(to) = to {
+            return Task::batch([
+                catch_up,
+                self.go_to_cell(&markdown, &found, (to, column), Some(arrive)),
+            ]);
+        }
+        let Some(index) = self.inline.as_ref().map(|inline| inline.index) else {
+            return catch_up;
+        };
+        let leaves = inline::leaves(&self.items);
+        let inside = |at: &usize| {
+            leaves.get(*at).is_some_and(|(text, place)| {
+                place.table
+                    && text
+                        .and_then(markdown::Text::range)
+                        .is_some_and(|range| found.range.contains(&range.start))
+            })
+        };
+        let text = |at: &usize| leaves.get(*at).is_some_and(|(_, place)| !place.whole);
+        let next = if up {
+            let first = (0..=index).rev().take_while(inside).last().unwrap_or(index);
+            (0..first).rev().find(text)
+        } else {
+            let last = (index..leaves.len())
+                .take_while(inside)
+                .last()
+                .unwrap_or(index);
+            (last + 1..leaves.len()).find(text)
+        };
+        let task = match next {
+            Some(next) => self.enter(
+                next,
+                |leaf| if up { leaf.text.len() } else { 0 },
+                Some(arrive),
+            ),
+            // Below a table that ends the document, an empty paragraph is made for the caret.
+            None if !up => self.apply(Some(found.paragraph_after()), None),
+            None => Task::none(),
+        };
+        Task::batch([catch_up, task])
+    }
+
+    /// The paragraph that holds Markdown byte `at`, or else the one after it.
+    fn locate(&self, markdown: &str, at: usize) -> Option<(usize, inline::Leaf)> {
+        let leaves: Vec<_> = inline::leaves(&self.items)
+            .into_iter()
+            .enumerate()
+            .filter_map(|(index, (text, place))| {
+                let text = text?;
+                Some((index, text, place, text.range()?))
+            })
+            .collect();
+        let mut chosen = leaves
+            .iter()
+            .rposition(|(.., range)| range.start <= at)
+            .unwrap_or(0);
+        if let Some((.., range)) = leaves.get(chosen)
+            && chosen + 1 < leaves.len()
+            && range.end < at
+            && markdown
+                .get(range.end..at)
+                .is_some_and(|between| between.contains('\n'))
+        {
+            chosen += 1;
+        }
+        let (index, text, place, _) = leaves.get(chosen)?;
+        Some((*index, inline::Leaf::new(markdown, &text.sources(), *place)))
+    }
+
+    /// Makes `change` in the editor, returning the Markdown after it.
+    fn splice(&mut self, change: &inline::Change) -> Option<String> {
+        let source = self.source.as_mut()?;
+        let markdown = source.editor.text();
+        if change.range.end > markdown.len() {
+            return None;
+        }
+        let start = position_of(&markdown, change.range.start);
+        let end = position_of(&markdown, change.range.end);
+        source.editor.replace(start, end, &change.text);
+        source.changed();
+        Some(source.editor.text())
+    }
+
+    /// Makes an edit of the paragraph being edited, keeping the caret and selection at `keep` if given.
+    fn apply(
+        &mut self,
+        change: Option<inline::Change>,
+        keep: Option<(usize, Option<usize>)>,
+    ) -> Task<Message> {
+        let Some(change) = change else {
+            return Task::none();
+        };
+        let Some(markdown) = self.splice(&change) else {
+            return Task::none();
+        };
+        let mut tasks = Vec::new();
+        match change.leaf {
+            Some(leaf) => {
+                if let Some(inline) = &mut self.inline {
+                    inline.caret = leaf.to_shown(change.caret);
+                    inline.anchor = None;
+                    inline.leaf = leaf;
+                }
+                tasks.push(self.redraw());
+            }
+            // The paragraphs changed, so the document is drawn again now.
+            None => {
+                tasks.push(self.show(&markdown, false));
+                self.follow(&markdown, change.caret, keep);
+            }
+        }
+        tasks.push(self.schedule());
+        Task::batch(tasks)
+    }
+
+    /// Moves editing to the paragraph holding Markdown byte `at`, with the caret there or at `keep`.
+    fn follow(&mut self, markdown: &str, at: usize, keep: Option<(usize, Option<usize>)>) {
+        let Some((index, mut leaf)) = self.locate(markdown, at) else {
+            self.inline = None;
+            return;
+        };
+        leaf.extend_to(markdown, at);
+        let Some(inline) = &mut self.inline else {
+            return;
+        };
+        let length = leaf.text.len();
+        let (caret, anchor) = keep.unwrap_or((leaf.to_shown(at), None));
+        inline.caret = caret.min(length);
+        inline.anchor = anchor.map(|anchor| anchor.min(length));
+        inline.index = index;
+        inline.leaf = leaf;
+    }
+
+    /// Takes the paragraph being edited from a new drawing of the newest text.
+    fn resync(&mut self) {
+        if self.stale() {
+            return;
+        }
+        let Some(inline) = &self.inline else {
+            return;
+        };
+        let markdown = self.markdown();
+        let at = inline.leaf.to_source(inline.caret);
+        match self
+            .paragraph(&markdown, inline.index)
+            .filter(|leaf| leaf.text == inline.leaf.text)
+        {
+            Some(leaf) => {
+                if let Some(inline) = &mut self.inline {
+                    inline.leaf = leaf;
+                }
+            }
+            None => self.follow(&markdown, at, None),
+        }
+    }
+
+    /// Starts editing paragraph `index` of the document where it was pressed.
+    fn press(&mut self, index: usize, offset: usize) -> Task<Message> {
+        if self.kind != Kind::Markdown
+            || self
+                .inline
+                .as_ref()
+                .is_some_and(|inline| inline.index == index)
+        {
+            return Task::none();
+        }
+        if self.source.is_none() {
+            self.source = Some(source::Source::new(&self.text, self.editing.vim));
+        }
+        self.enter(index, |leaf| offset.min(leaf.text.len()), None)
+    }
+
+    /// Edits paragraph `index` next, after taking out the empty paragraph the last one may have left.
+    fn enter(
+        &mut self,
+        index: usize,
+        caret: impl FnOnce(&inline::Leaf) -> usize,
+        arrive: Option<leaf::Arrive>,
+    ) -> Task<Message> {
+        self.escaped = false;
+        let mut tasks = Vec::new();
+        if self.stale() {
+            tasks.push(self.catch_up());
+        }
+        let markdown = self.markdown();
+        let Some(mut leaf) = self.paragraph(&markdown, index) else {
+            return Task::batch(tasks);
+        };
+        let mut index = index;
+        let mut caret = caret(&leaf);
+        let left = self.inline.take();
+        if let Some(removal) = left.and_then(|left| left.leaf.remove_empty(&markdown))
+            && let Some(markdown) = self.splice(&removal)
+        {
+            let mut at = leaf.to_source(caret);
+            if removal.range.end <= at {
+                at -= removal.range.len() - removal.text.len();
+            }
+            tasks.push(self.show(&markdown, false));
+            tasks.push(self.schedule());
+            let found = if leaf.place.whole {
+                self.whole_at(&markdown, at, leaf.place.picture)
+            } else {
+                self.locate(&markdown, at)
+            };
+            let Some(found) = found else {
+                return Task::batch(tasks);
+            };
+            (index, leaf) = found;
+            caret = leaf.to_shown(at);
+        }
+        self.sessions += 1;
+        self.inline = Some(Inline {
+            index,
+            leaf,
+            caret,
+            anchor: None,
+            arrive,
+            session: self.sessions,
+            typing: None,
+            reach: None,
+            dragging: false,
+            linking: None,
+            describing: None,
+            bar: false,
+        });
+        Task::batch(tasks)
+    }
+
+    /// Ends editing in the document, taking out the empty paragraph Enter may have left.
+    fn stop_inline(&mut self) -> Task<Message> {
+        let Some(left) = self.inline.take() else {
+            return Task::none();
+        };
+        let markdown = self.markdown();
+        let Some(removal) = left.leaf.remove_empty(&markdown) else {
+            return Task::none();
+        };
+        match self.splice(&removal) {
+            Some(markdown) => Task::batch([self.show(&markdown, false), self.schedule()]),
+            None => Task::none(),
+        }
+    }
+
+    /// Goes on to the paragraph above or below, or before or after, the one being edited.
+    fn leave(&mut self, leave: leaf::Leave) -> Task<Message> {
+        use leaf::{Arrive, Leave};
+        let Some(inline) = &mut self.inline else {
+            return Task::none();
+        };
+        if inline.leaf.place.table
+            && let Leave::Up(left) | Leave::Down(left) = leave
+        {
+            return self.table_leave(matches!(leave, Leave::Up(_)), left);
+        }
+        let forward = matches!(leave, Leave::Down(_) | Leave::Forward);
+        let leaves = inline::leaves(&self.items);
+        // The caret passes over horizontal rules.
+        let text = |index: &usize| leaves.get(*index).is_some_and(|(_, place)| !place.whole);
+        let next = if forward {
+            (inline.index + 1..leaves.len()).find(text)
+        } else {
+            (0..inline.index).rev().find(text)
+        };
+        let Some(next) = next else {
+            if inline.leaf.place.whole {
+                return Task::none();
+            }
+            inline.caret = if forward { inline.leaf.text.len() } else { 0 };
+            inline.anchor = None;
+            return Task::none();
+        };
+        let arrive = match leave {
+            Leave::Up(left) => Some(Arrive::Bottom(left)),
+            Leave::Down(left) => Some(Arrive::Top(left)),
+            Leave::Back | Leave::Forward => None,
+        };
+        self.enter(
+            next,
+            |leaf| if forward { 0 } else { leaf.text.len() },
+            arrive,
+        )
+    }
+
+    /// Does what the paragraph being edited asks for.
+    fn inline_edit(&mut self, edit: leaf::Edit) -> Task<Message> {
+        use leaf::Edit;
+        let markdown = self.markdown();
+        let Some(inline) = &mut self.inline else {
+            return Task::none();
+        };
+        if !matches!(edit, Edit::Link) {
+            inline.linking = None;
+        }
+        if !matches!(
+            edit,
+            Edit::Style(_) | Edit::Plain | Edit::Bar | Edit::Drag(_)
+        ) {
+            inline.bar = false;
+        }
+        if inline.reach.is_some() {
+            match edit {
+                Edit::Insert(typed) => return self.replace_across(&typed),
+                Edit::Delete(_) | Edit::Join { .. } => return self.replace_across(""),
+                Edit::Split { hard } => {
+                    // The selection goes, then the paragraph breaks where it was.
+                    let session = inline.session;
+                    return Task::batch([
+                        self.replace_across(""),
+                        Task::done(Message::Inline(session, Edit::Split { hard })),
+                    ]);
+                }
+                Edit::Style(toggle) => return self.restyle_across(Restyle::Toggle(toggle)),
+                Edit::Plain => return self.restyle_across(Restyle::Plain),
+                Edit::Copy { cut } => return self.copy_across(cut),
+                Edit::Collapse { forward } => {
+                    let Some((start, end)) = inline.ends() else {
+                        return Task::none();
+                    };
+                    let (index, offset) = if forward { end } else { start };
+                    inline.reach = None;
+                    inline.anchor = None;
+                    if index == inline.index {
+                        inline.caret = offset.min(inline.leaf.text.len());
+                        return Task::none();
+                    }
+                    return self.enter(index, |leaf| offset.min(leaf.text.len()), None);
+                }
+                _ => {}
+            }
+        }
+        match edit {
+            Edit::Select { caret, anchor } => {
+                inline.caret = caret.min(inline.leaf.text.len());
+                inline.anchor = anchor.filter(|anchor| *anchor != caret);
+                inline.arrive = None;
+                inline.typing = None;
+                inline.reach = None;
+                Task::none()
+            }
+            Edit::Past {
+                caret,
+                anchor,
+                down,
+            } => {
+                inline.caret = caret.min(inline.leaf.text.len());
+                inline.anchor = anchor.filter(|anchor| *anchor != caret);
+                inline.arrive = None;
+                inline.typing = None;
+                // Past the other side, the paragraph that was reached into no longer is.
+                if inline
+                    .reach
+                    .is_some_and(|(other, _)| (other > inline.index) != down)
+                {
+                    inline.reach = None;
+                }
+                Task::none()
+            }
+            Edit::Drag(dragging) => {
+                inline.dragging = dragging;
+                Task::none()
+            }
+            Edit::Bar => {
+                inline.bar = true;
+                inline.anchor = None;
+                Task::none()
+            }
+            Edit::Copy { .. } | Edit::Collapse { .. } => Task::none(),
+            // A style picked with nothing selected stays on for the typing, until the caret is moved.
+            Edit::Insert(typed) => {
+                let change = inline.leaf.edit(
+                    &markdown,
+                    inline.selection(),
+                    &typed,
+                    inline.typing.as_ref(),
+                );
+                self.apply(change, None)
+            }
+            Edit::Delete(range) => {
+                let change = inline.leaf.edit(&markdown, range, "", None);
+                self.apply(change, None)
+            }
+            Edit::Split { .. } if inline.leaf.place.table => self.table_enter(),
+            Edit::Split { hard } => {
+                let change = inline.leaf.split(&markdown, inline.caret, hard);
+                self.apply(change, None)
+            }
+            Edit::Join { forward } => {
+                // The paragraph after is read from the document, which must show the newest text.
+                let catch_up = if self.stale() {
+                    self.catch_up()
+                } else {
+                    Task::none()
+                };
+                let Some(inline) = &self.inline else {
+                    return catch_up;
+                };
+                let other = if forward {
+                    inline.index.checked_add(1)
+                } else {
+                    inline.index.checked_sub(1)
+                };
+                // Backspace after a horizontal rule, or Delete before one, selects it, for the next to take out.
+                if let Some(other) = other
+                    && self
+                        .paragraph(&markdown, other)
+                        .is_some_and(|leaf| leaf.place.whole)
+                {
+                    return Task::batch([catch_up, self.pick_whole(other)]);
+                }
+                let Some(inline) = &self.inline else {
+                    return catch_up;
+                };
+                let empty = inline.leaf.text == inline::EMPTY;
+                let change = other
+                    .and_then(|other| self.paragraph(&markdown, other))
+                    .and_then(|other| {
+                        if forward {
+                            inline.leaf.join(&markdown, &other)
+                        } else {
+                            other.join(&markdown, &inline.leaf)
+                        }
+                    });
+                // An empty paragraph that can't be joined is taken out on the way to the next one.
+                if change.is_none() && empty {
+                    let leave = if forward {
+                        leaf::Leave::Forward
+                    } else {
+                        leaf::Leave::Back
+                    };
+                    return Task::batch([catch_up, self.leave(leave)]);
+                }
+                Task::batch([catch_up, self.apply(change, None)])
+            }
+            Edit::Style(toggle) => {
+                let range = inline.selection();
+                if range.is_empty() {
+                    let style = inline
+                        .typing
+                        .clone()
+                        .unwrap_or_else(|| inline.leaf.style_at(inline.caret));
+                    inline.typing = Some(toggle.flipped(&style));
+                    return Task::none();
+                }
+                let keep = (inline.caret, inline.anchor);
+                let change = inline.leaf.restyle(&markdown, range, toggle);
+                self.apply(change, Some(keep))
+            }
+            Edit::Plain => {
+                let range = inline.selection();
+                if range.is_empty() {
+                    let style = inline
+                        .typing
+                        .clone()
+                        .unwrap_or_else(|| inline.leaf.style_at(inline.caret));
+                    inline.typing = Some(style.plain());
+                    return Task::none();
+                }
+                let keep = (inline.caret, inline.anchor);
+                let change = inline.leaf.plain(&markdown, range);
+                self.apply(change, Some(keep))
+            }
+            Edit::Link => self.open_link(),
+            Edit::Leave(leave) => self.leave(leave),
+            Edit::Tab { back } => self.tab(back),
+            Edit::Exit => {
+                self.escaped = self.source_shown;
+                self.stop_inline()
+            }
+        }
+    }
+
+    /// Replaces a selection that reaches into other paragraphs with `inserted`, joining what is left of its first and last.
+    fn replace_across(&mut self, inserted: &str) -> Task<Message> {
+        let catch_up = if self.stale() {
+            self.catch_up()
+        } else {
+            Task::none()
+        };
+        let markdown = self.markdown();
+        let Some(inline) = &mut self.inline else {
+            return catch_up;
+        };
+        let Some(((first, from), (last, to))) = inline.ends() else {
+            return catch_up;
+        };
+        let typing = inline.typing.take();
+        inline.reach = None;
+        inline.anchor = None;
+        let change = self.replaced(
+            &markdown,
+            (first, from),
+            (last, to),
+            inserted,
+            typing.as_ref(),
+        );
+        Task::batch([catch_up, self.apply(change, None)])
+    }
+
+    /// What replacing the selection from `first` to `last`, each a paragraph's place and a shown byte in it, with
+    /// `inserted` changes. A rule or a code block at either end goes whole, and what is left of the paragraph past it
+    /// stays as it is.
+    fn replaced(
+        &self,
+        markdown: &str,
+        (first, from): (usize, usize),
+        (last, to): (usize, usize),
+        inserted: &str,
+        typing: Option<&inline::Style>,
+    ) -> Option<inline::Change> {
+        let start = self.paragraph(markdown, first)?;
+        let end = self.paragraph(markdown, last)?;
+        let text = |index: &usize| {
+            self.paragraph(markdown, *index)
+                .filter(|leaf| !leaf.place.whole && !leaf.place.code)
+        };
+        match (
+            self.whole(markdown, first, last),
+            self.whole(markdown, last, first),
+        ) {
+            (None, None) if start.place.table => {
+                self.replaced_in_table(markdown, (first, from), (last, to), inserted, typing)
+            }
+            (None, None) => start.edit_through(markdown, from, &end, to, inserted, typing),
+            (Some(head), Some(_)) if first == last && start.place.picture => {
+                block::replace_picture(markdown, head, inserted)
+            }
+            (Some(head), Some(tail)) => {
+                block::replace_lines(markdown, head.start..tail.end, inserted)
+            }
+            (Some(head), None) => {
+                let (next, after) = (first + 1..=last)
+                    .filter_map(|index| Some((index, text(&index)?)))
+                    .find(|(_, leaf)| leaf.bounds(markdown).start >= head.end)?;
+                let typed = if next == last {
+                    end.edit(markdown, 0..to, inserted, typing)?
+                } else {
+                    after.edit_through(markdown, 0, &end, to, inserted, typing)?
+                };
+                let gone = block::replace_lines(
+                    markdown,
+                    head.start..block::line_start(markdown, after.bounds(markdown).start),
+                    "",
+                )?;
+                block::combine(markdown, &[gone, typed], 1)
+            }
+            (None, Some(tail)) => {
+                let (before, kept) = (first..last)
+                    .rev()
+                    .filter_map(|index| Some((index, text(&index)?)))
+                    .find(|(_, leaf)| leaf.bounds(markdown).end <= tail.start)?;
+                let typed = if before == first {
+                    start.edit(markdown, from..start.text.len(), inserted, typing)?
+                } else {
+                    start.edit_through(markdown, from, &kept, kept.text.len(), inserted, typing)?
+                };
+                let after = block::line_end(markdown, kept.bounds(markdown).end) + 1;
+                let gone = block::replace_lines(markdown, after.min(tail.start)..tail.end, "")?;
+                block::combine(markdown, &[typed, gone], 0)
+            }
+        }
+    }
+
+    /// The paragraphs a selection that reaches into other paragraphs restyles, with the part of each it takes in.
+    fn restyled_parts(&self, markdown: &str) -> Vec<(inline::Leaf, std::ops::Range<usize>)> {
+        let Some(inline) = &self.inline else {
+            return Vec::new();
+        };
+        let Some(((first, _), (last, _))) = inline.ends() else {
+            return Vec::new();
+        };
+        (first..=last)
+            .filter_map(|index| {
+                let leaf = self.paragraph(markdown, index)?;
+                let (range, _) = inline.part(index, leaf.text.len())?;
+                (!range.is_empty() && !leaf.place.code).then_some((leaf, range))
+            })
+            .collect()
+    }
+
+    /// Whether `session` is the editing under way, so what it asks for is still meant.
+    fn in_session(&self, session: u64) -> bool {
+        self.inline
+            .as_ref()
+            .is_some_and(|inline| inline.session == session)
+    }
+
+    /// The first and last paragraphs the selection takes in, as `inline::leaves` lists them.
+    fn selected(&self) -> Option<(usize, usize)> {
+        let inline = self.inline.as_ref()?;
+        Some(match inline.ends() {
+            Some(((first, _), (last, _))) => (first, last),
+            None => (inline.index, inline.index),
+        })
+    }
+
+    /// The parts of the selection a style or link changes, each paragraph's with the part it takes in.
+    fn style_parts(&self, markdown: &str) -> Vec<(inline::Leaf, std::ops::Range<usize>)> {
+        let Some(inline) = &self.inline else {
+            return Vec::new();
+        };
+        if inline.reach.is_some() {
+            self.restyled_parts(markdown)
+        } else if inline.leaf.place.code || inline.selection().is_empty() {
+            Vec::new()
+        } else {
+            vec![(inline.leaf.clone(), inline.selection())]
+        }
+    }
+
+    /// What the format bar shows for the selection, while there is one and the pointer has let go.
+    fn formats(&self) -> Option<Formats> {
+        let inline = self.inline.as_ref()?;
+        let markdown = self.markdown();
+        if inline.bar && inline.reach.is_none() && inline.leaf.is_empty() && !inline.leaf.place.code
+        {
+            // Nothing is selected, so the styles are those typing takes next.
+            let typing = inline.typing.clone().unwrap_or_default();
+            return Some(Formats {
+                styles: Some(inline::Toggle::ALL.map(|toggle| toggle.get(&typing))),
+                link: None,
+                kinds: block::kinds(&self.items)
+                    .get(inline.index)
+                    .copied()
+                    .into_iter()
+                    .collect(),
+                linking: None,
+                rule: inline.leaf.to_rule(&markdown).is_some(),
+            });
+        }
+        if inline.dragging || (inline.reach.is_none() && inline.selection().is_empty()) {
+            return None;
+        }
+        let parts = self.style_parts(&markdown);
+        let restylable = !parts.is_empty()
+            && parts.iter().all(|(leaf, range)| {
+                leaf.styled(&markdown, range.clone(), inline::Toggle::Strong)
+                    .is_some()
+            });
+        let styles = restylable.then(|| {
+            inline::Toggle::ALL.map(|toggle| {
+                parts.iter().all(|(leaf, range)| {
+                    leaf.styled(&markdown, range.clone(), toggle) == Some(true)
+                })
+            })
+        });
+        // One address for all of it, or none yet.
+        let link = restylable.then(|| {
+            let mut links = parts
+                .iter()
+                .map(|(leaf, range)| leaf.link_of(&markdown, range.clone()));
+            let first = links.next().flatten();
+            first.filter(|first| links.all(|link| link.as_ref() == Some(first)))
+        });
+        let (first, last) = self.selected()?;
+        let kinds = block::kinds(&self.items)
+            .get(first..=last)
+            .map(<[block::Kind]>::to_vec)
+            .unwrap_or_default();
+        let blocks = BLOCKS
+            .iter()
+            .any(|(format, ..)| block::allowed(&kinds, *format));
+        if styles.is_none() && !blocks {
+            return None;
+        }
+        Some(Formats {
+            styles,
+            link,
+            kinds,
+            linking: inline.linking.clone(),
+            rule: false,
+        })
+    }
+
+    /// Makes the paragraphs the selection takes in `format`, or takes it off if all of them are.
+    fn reformat(&mut self, format: block::Format) -> Task<Message> {
+        let catch_up = if self.stale() {
+            self.catch_up()
+        } else {
+            Task::none()
+        };
+        let markdown = self.markdown();
+        let Some((first, last)) = self.selected() else {
+            return catch_up;
+        };
+        let kinds = block::kinds(&self.items);
+        let parts: Option<Vec<block::Part>> = (first..=last)
+            .map(|index| {
+                let leaf = self.paragraph(&markdown, index)?;
+                Some(block::Part {
+                    bounds: leaf.bounds(&markdown),
+                    kind: *kinds.get(index)?,
+                    text: leaf.text,
+                })
+            })
+            .collect();
+        let Some(parts) = parts else {
+            return catch_up;
+        };
+        let kinds: Vec<block::Kind> = parts.iter().map(|part| part.kind).collect();
+        if !block::allowed(&kinds, format) {
+            return catch_up;
+        }
+        let on = !block::all(&kinds, format);
+        // Rules, and code blocks selected with text, stay as they are between the runs of paragraphs changed.
+        let runs: Vec<&[block::Part]> = parts
+            .split(|part| block::passes(part.kind, format))
+            .filter(|run| !run.is_empty())
+            .collect();
+        let mut changed = markdown.clone();
+        let mut caret = None;
+        for run in runs.iter().rev() {
+            let Some(change) = block::change(&changed, run, format, on) else {
+                continue;
+            };
+            let length = changed.len();
+            changed.replace_range(change.range.clone(), &change.text);
+            caret = Some(caret.map_or(change.caret, |caret: usize| caret + changed.len() - length));
+        }
+        let Some(change) = caret.and_then(|caret| block::diff(&markdown, &changed, caret)) else {
+            return catch_up;
+        };
+        let count = inline::leaves(&self.items).len();
+        let Some(markdown) = self.splice(&change) else {
+            return catch_up;
+        };
+        let show = self.show(&markdown, false);
+        // With no paragraph come or gone, each shows the text it did, so the selection stays on it.
+        let kept = self.inline.as_ref().and_then(|inline| {
+            let leaf = self.paragraph(&markdown, inline.index)?;
+            (inline::leaves(&self.items).len() == count && leaf.text == inline.leaf.text)
+                .then_some(leaf)
+        });
+        match kept {
+            Some(leaf) => {
+                if let Some(inline) = &mut self.inline {
+                    inline.leaf = leaf;
+                }
+            }
+            None => {
+                if let Some(inline) = &mut self.inline {
+                    inline.reach = None;
+                    inline.anchor = None;
+                }
+                self.follow(&markdown, change.caret, None);
+            }
+        }
+        Task::batch([catch_up, show, self.schedule()])
+    }
+
+    /// Opens the format bar's field for the selection's link, with the address it has.
+    fn open_link(&mut self) -> Task<Message> {
+        let Some(link) = self.formats().and_then(|formats| formats.link) else {
+            return Task::none();
+        };
+        let Some(inline) = &mut self.inline else {
+            return Task::none();
+        };
+        inline.linking = Some(link.unwrap_or_default());
+        Task::batch([
+            operation::focus(self.link_id.clone()),
+            operation::select_all(self.link_id.clone()),
+        ])
+    }
+
+    /// Does what the format bar's link field asks.
+    fn link_edit(&mut self, edit: LinkEdit) -> Task<Message> {
+        let markdown = self.markdown();
+        let Some(inline) = &mut self.inline else {
+            return Task::none();
+        };
+        if let LinkEdit::Typed(address) = edit {
+            inline.linking = Some(address);
+            return Task::none();
+        }
+        let typed = inline.linking.take().unwrap_or_default();
+        // A new editing session gives the paragraph the keys back from the field.
+        self.sessions += 1;
+        inline.session = self.sessions;
+        inline.arrive = None;
+        let address = typed.trim();
+        let link = match edit {
+            LinkEdit::Apply if !address.is_empty() => Some(address.to_owned()),
+            LinkEdit::Apply | LinkEdit::Remove => None,
+            LinkEdit::Typed(_) | LinkEdit::Cancel => return Task::none(),
+        };
+        if inline.reach.is_some() {
+            return self.restyle_across(Restyle::Link(link));
+        }
+        let keep = (inline.caret, inline.anchor);
+        let change = inline
+            .leaf
+            .relink(&markdown, inline.selection(), link.as_deref());
+        self.apply(change, Some(keep))
+    }
+
+    /// Restyles a selection that reaches into other paragraphs: a style goes on, or off if all of it has it.
+    fn restyle_across(&mut self, restyle: Restyle) -> Task<Message> {
+        let catch_up = if self.stale() {
+            self.catch_up()
+        } else {
+            Task::none()
+        };
+        let markdown = self.markdown();
+        let Some(index) = self.inline.as_ref().map(|inline| inline.index) else {
+            return catch_up;
+        };
+        let parts = self.restyled_parts(&markdown);
+        let changes: Vec<_> = match restyle {
+            Restyle::Toggle(toggle) => {
+                let all = parts.iter().all(|(leaf, range)| {
+                    leaf.styled(&markdown, range.clone(), toggle) == Some(true)
+                });
+                parts
+                    .iter()
+                    .filter_map(|(leaf, range)| {
+                        leaf.restyle_as(&markdown, range.clone(), toggle, !all)
+                    })
+                    .collect()
+            }
+            Restyle::Plain => parts
+                .iter()
+                .filter_map(|(leaf, range)| leaf.plain(&markdown, range.clone()))
+                .collect(),
+            Restyle::Link(link) => parts
+                .iter()
+                .filter_map(|(leaf, range)| leaf.relink(&markdown, range.clone(), link.as_deref()))
+                .collect(),
+        };
+        // One change from the first paragraph's to the last's, so one undo takes it back.
+        let (Some(start), Some(end)) = (
+            changes.first().map(|change| change.range.start),
+            changes.last().map(|change| change.range.end),
+        ) else {
+            return catch_up;
+        };
+        let mut written = String::new();
+        let mut at = start;
+        for change in &changes {
+            written.push_str(&markdown[at..change.range.start]);
+            written.push_str(&change.text);
+            at = change.range.end;
+        }
+        let change = inline::Change {
+            range: start..end,
+            text: written,
+            caret: start,
+            leaf: None,
+        };
+        let Some(markdown) = self.splice(&change) else {
+            return catch_up;
+        };
+        // Only marks changed, so the paragraphs and their shown text, and the selection in them, stay.
+        let show = self.show(&markdown, false);
+        if let Some(leaf) = self.paragraph(&markdown, index)
+            && let Some(inline) = &mut self.inline
+        {
+            inline.leaf = leaf;
+        }
+        Task::batch([catch_up, show, self.schedule()])
+    }
+
+    /// Copies, or with `cut` cuts, a selection that reaches into other paragraphs, each on a line of its own, but for
+    /// the cells of a table's row, which go on one line with tabs between them.
+    fn copy_across(&mut self, cut: bool) -> Task<Message> {
+        let markdown = self.markdown();
+        let Some(inline) = &self.inline else {
+            return Task::none();
+        };
+        let Some(((first, _), (last, _))) = inline.ends() else {
+            return Task::none();
+        };
+        let leaves = inline::leaves(&self.items);
+        // Each part with the line a table cell is written on.
+        let parts: Vec<(String, Option<usize>)> = (first..=last)
+            .filter_map(|index| {
+                let (text, place) = leaves.get(index)?;
+                let Some(text) = text else {
+                    return inline.part(index, 0).map(|_| ("---".to_owned(), None));
+                };
+                let leaf = inline::Leaf::new(&markdown, &text.sources(), *place);
+                let shown = if leaf.text == inline::EMPTY {
+                    ""
+                } else {
+                    leaf.text.as_str()
+                };
+                let (range, _) = inline.part(index, shown.len())?;
+                let row = place
+                    .table
+                    .then(|| block::line_start(&markdown, leaf.bounds(&markdown).start));
+                Some((shown.get(range).unwrap_or_default().to_owned(), row))
+            })
+            .collect();
+        let mut copied = String::new();
+        for (at, (part, row)) in parts.iter().enumerate() {
+            if at > 0 {
+                let same_row = row.is_some() && *row == parts[at - 1].1;
+                copied.push(if same_row { '\t' } else { '\n' });
+            }
+            copied.push_str(part);
+        }
+        let copy = iced::clipboard::write(copied);
+        if cut {
+            Task::batch([copy, self.replace_across("")])
+        } else {
+            copy
+        }
     }
 
     /// Lists the versions kept, while the inspector shows them.
@@ -1036,7 +2874,10 @@ impl MarkdownWindow {
     }
 
     /// A field let go of the keyboard on Escape; the editor takes it back while it shows.
-    pub fn escape_taken(&self) -> Task<Message> {
+    pub fn escape_taken(&mut self) -> Task<Message> {
+        if std::mem::take(&mut self.escaped) {
+            return Task::none();
+        }
         if self.source_shown {
             operation::focus(self.editor_id.clone())
         } else {
@@ -1047,6 +2888,9 @@ impl MarkdownWindow {
     pub fn shortcut(&mut self, action: Action) -> Option<Task<Message>> {
         if action == Action::Escape && self.overflow_open {
             return Some(self.update(Message::Overflow(false)));
+        }
+        if self.inline.is_some() && matches!(action, Action::Undo | Action::Redo) {
+            return Some(self.undo(action == Action::Redo));
         }
         if self.source_shown {
             match action {
@@ -1220,7 +3064,7 @@ impl MarkdownWindow {
     /// The document as the picture draws it: the page at its full width
     /// on the page color, without matches marked.
     fn picture_page(&self, theme: &Theme) -> Element<'_, Message> {
-        container(self.rendered(theme, "", &self.picture_found))
+        container(self.rendered(theme, "", &self.picture_found, false))
             .width(MAX_WIDTH * self.zoom())
             .padding([32, 40])
             .style(style::surface)
@@ -1267,7 +3111,7 @@ impl MarkdownWindow {
     /// The document as printed: `width` pixels wide on the paper's white,
     /// without matches marked.
     fn print_page(&self, theme: &Theme, width: f32) -> Element<'_, Message> {
-        container(self.rendered(theme, "", &self.picture_found))
+        container(self.rendered(theme, "", &self.picture_found, false))
             .width(width)
             .into()
     }
@@ -1282,7 +3126,7 @@ impl MarkdownWindow {
         let theme = self.theme.borrow().clone().ok_or_else(failed)?;
         let scheme = ui::Scheme::of(&theme);
         let theme = if scheme.dark {
-            ui::scheme::theme("prev".to_owned(), scheme.primary, false)
+            ui::scheme::theme("prev".to_owned(), scheme.seed, false)
         } else {
             theme
         };
@@ -1464,9 +3308,49 @@ impl MarkdownWindow {
         theme: &Theme,
         query: &'a str,
         found: &'a Cell<usize>,
+        editable: bool,
     ) -> Element<'a, Message> {
         let scheme = ui::Scheme::of(theme);
+        let editable = editable && self.kind == Kind::Markdown;
+        let leaves = if editable {
+            inline::leaves(&self.items)
+        } else {
+            Vec::new()
+        };
+        let order = leaves
+            .iter()
+            .enumerate()
+            .filter_map(|(index, (text, place))| {
+                Some((
+                    std::ptr::from_ref::<markdown::Text>((*text)?).addr(),
+                    (index, *place),
+                ))
+            })
+            .collect();
+        let rules = leaves
+            .iter()
+            .enumerate()
+            .filter_map(|(index, (_, place))| (place.whole && !place.picture).then_some(index))
+            .collect();
+        let pictures = if editable {
+            inline::pictures(&self.items)
+                .into_iter()
+                .map(|url| std::ptr::from_ref(url).addr())
+                .zip(
+                    leaves
+                        .iter()
+                        .enumerate()
+                        .filter_map(|(index, (_, place))| place.picture.then_some(index)),
+                )
+                .collect()
+        } else {
+            HashMap::new()
+        };
         let viewer = Viewer {
+            order,
+            inline: self.inline.as_ref().filter(|_| editable),
+            caret: scheme.primary,
+            selection: ui::faded(scheme.primary, 0.3),
             images: &self.images,
             finder: find::Finder::new(
                 query,
@@ -1478,8 +3362,24 @@ impl MarkdownWindow {
             highlights: &self.highlights,
             dark: scheme.dark,
             zoom: self.zoom(),
+            formats: if editable { self.formats() } else { None },
+            link_id: self.link_id.clone(),
+            rules,
+            ruled: Cell::new(0),
+            tasks: editable.then(|| task_count(&self.items)),
+            tasked: Cell::new(0),
+            editable,
+            table: if editable { self.table_bar() } else { None },
+            lonely: RefCell::new(HashSet::new()),
+            font: self.editing.document,
+            pictures,
+            picture: if editable { self.picture_bar() } else { None },
         };
-        markdown::view_with(&self.items, settings(theme, SIZES[self.size]), &viewer)
+        markdown::view_with(
+            &self.items,
+            settings(theme, SIZES[self.size], &self.editing),
+            &viewer,
+        )
     }
 
     fn document(&self, theme: &Theme) -> Element<'_, Message> {
@@ -1487,9 +3387,9 @@ impl MarkdownWindow {
         let zoom = self.zoom();
         // Beside the source, the search is the editor's.
         let document = if self.source_shown {
-            self.rendered(theme, "", &self.picture_found)
+            self.rendered(theme, "", &self.picture_found, true)
         } else {
-            self.rendered(theme, &self.query, &self.found)
+            self.rendered(theme, &self.query, &self.found, true)
         };
         let top = 32.0 + component::floating_room(true);
         let width = if self.full_width {
@@ -1497,14 +3397,23 @@ impl MarkdownWindow {
         } else {
             MAX_WIDTH * zoom
         };
-        let page = container(document).max_width(width).padding(Padding {
-            top,
-            right: 40.0,
-            bottom: 32.0,
-            left: 40.0,
-        });
+        // The page keeps its width as the text changes.
+        let page = container(document)
+            .width(Fill)
+            .max_width(width)
+            .padding(Padding {
+                top,
+                right: 40.0,
+                bottom: 32.0,
+                left: 40.0,
+            });
+        // The page is always in a mouse area, so starting to edit keeps what each paragraph remembers.
+        let mut page = iced::widget::mouse_area(container(page).center_x(Fill));
+        if self.inline.is_some() {
+            page = page.on_press(Message::PressOutside);
+        }
         container(
-            component::scroll(container(page).center_x(Fill))
+            component::scroll(page)
                 .id(self.scroll_id.clone())
                 .width(Fill)
                 .height(Fill),
@@ -1543,12 +3452,13 @@ impl MarkdownWindow {
         match self.kind {
             Kind::Text => editor.into(),
             // Side by side as the text runs, in every language.
-            Kind::Markdown => iced::widget::row![
+            Kind::Markdown => ui::resize::split(
                 editor,
-                iced::widget::rule::vertical(1).style(style::divider),
                 container(self.document(theme)).width(Fill),
-            ]
-            .height(Fill)
+                self.source_share,
+                Message::SourceSplit,
+            )
+            .on_release(|| Message::SourceSplitDone)
             .into(),
         }
     }
@@ -1815,20 +3725,338 @@ impl MarkdownWindow {
     }
 }
 
+/// The bar over a selection in the document: styles lit while all of it has them, plain text, a link, and paragraph formats.
+fn format_bar<'a>(session: u64, formats: &Formats, link_id: Id) -> Element<'a, Message> {
+    let edit = move |edit| Message::Inline(session, edit);
+    // Tooltips go above, as the bar may sit below the selection.
+    let tool = |glyph, label, selected, message| {
+        component::tip_above(
+            ui::icon_button(glyph).selected(selected).on_press(message),
+            label,
+        )
+    };
+    let mut bar = crate::line![].spacing(2).align_y(Center);
+    if let Some(address) = &formats.linking {
+        let link = move |edit| Message::Link(session, edit);
+        let field = text_input(&crate::fl!("markdown-format-link-address"), address)
+            .id(link_id)
+            .align_x(crate::ui::dir::input_align(address))
+            .on_input(move |typed| link(LinkEdit::Typed(typed)))
+            .on_submit(link(LinkEdit::Apply))
+            .style(style::bare_field)
+            .padding([0, 4])
+            .width(280)
+            .size(Type::BodyLarge.size())
+            .font(Type::BodyLarge.font(false));
+        bar = bar
+            .push(ui::icon(Icon::Link, 20).style(style::on_surface_variant))
+            .push(field)
+            .push(tool(
+                Icon::Check,
+                crate::fl!("markup-apply"),
+                false,
+                link(LinkEdit::Apply),
+            ));
+        if matches!(formats.link, Some(Some(_))) {
+            bar = bar.push(tool(
+                Icon::LinkOff,
+                crate::fl!("markdown-format-unlink"),
+                false,
+                link(LinkEdit::Remove),
+            ));
+        }
+        bar = bar.push(tool(
+            Icon::Close,
+            crate::fl!("common-cancel"),
+            false,
+            link(LinkEdit::Cancel),
+        ));
+        return bar_box(bar.padding(crate::ui::dir::padding(0.0, 0.0, 0.0, 8.0)));
+    }
+    if let Some(styles) = formats.styles {
+        let labels = [
+            (Icon::FormatBold, crate::fl!("markup-text-bold")),
+            (Icon::FormatItalic, crate::fl!("markup-text-italic")),
+            (
+                Icon::FormatStrikethrough,
+                crate::fl!("markup-style-strikethrough"),
+            ),
+            (Icon::Code, crate::fl!("markdown-format-code")),
+        ];
+        for (((glyph, label), toggle), on) in
+            labels.into_iter().zip(inline::Toggle::ALL).zip(styles)
+        {
+            bar = bar.push(tool(glyph, label, on, edit(leaf::Edit::Style(toggle))));
+        }
+        bar = bar.push(tool(
+            Icon::FormatClear,
+            crate::fl!("markdown-format-plain"),
+            false,
+            edit(leaf::Edit::Plain),
+        ));
+    }
+    if let Some(link) = &formats.link {
+        bar = bar.push(tool(
+            Icon::Link,
+            crate::fl!("markdown-format-link"),
+            link.is_some(),
+            edit(leaf::Edit::Link),
+        ));
+    }
+    let kinds = &formats.kinds;
+    let reformat = move |format| Message::Reformat(session, format);
+    let mut blocks: Vec<Element<'a, Message>> = Vec::new();
+    if block::allowed(kinds, block::Format::Heading(None)) {
+        let levels = [None, Some(1), Some(2), Some(3)];
+        let name = |level: Option<u8>| match level {
+            Some(level) => crate::fl!("markdown-format-heading", level = level),
+            None => crate::fl!("markdown-format-body"),
+        };
+        let current = levels
+            .into_iter()
+            .find(|level| block::all(kinds, block::Format::Heading(*level)));
+        let entries = levels
+            .into_iter()
+            .map(|level| {
+                ui::dropdown::Entry::item(name(level), reformat(block::Format::Heading(level)))
+                    .checked(current == Some(level))
+            })
+            .collect();
+        let label = current.map_or_else(|| crate::fl!("markup-text-style"), name);
+        blocks.push(
+            ui::dropdown::menu(label, entries)
+                .tip(crate::fl!("markup-text-style"))
+                .into(),
+        );
+    }
+    for (format, glyph, label) in BLOCKS {
+        if block::allowed(kinds, format) {
+            blocks.push(tool(
+                glyph,
+                label(),
+                block::all(kinds, format),
+                reformat(format),
+            ));
+        }
+    }
+    if formats.rule {
+        blocks.push(tool(
+            Icon::HorizontalRule,
+            crate::fl!("markdown-format-rule"),
+            false,
+            Message::Rule(session),
+        ));
+        blocks.push(tool(
+            Icon::GridOn,
+            crate::fl!("markdown-table-insert"),
+            false,
+            Message::InsertTable(session),
+        ));
+        blocks.push(tool(
+            Icon::Image,
+            crate::fl!("markdown-image-insert"),
+            false,
+            Message::InsertPicture(session),
+        ));
+    }
+    if !blocks.is_empty() {
+        if formats.styles.is_some() {
+            bar = bar.push(component::toolbar_divider());
+        }
+        for element in blocks {
+            bar = bar.push(element);
+        }
+    }
+    bar_box(bar)
+}
+
+/// The bar over the table the caret is in, for its rows, columns and alignment.
+fn table_bar<'a>(here: TableBar) -> Element<'a, Message> {
+    use ui::dropdown::Entry;
+    let edit = move |edit| Message::Table(here.session, edit);
+    let tool = |glyph, label, selected, message| {
+        component::tip_above(
+            ui::icon_button(glyph).selected(selected).on_press(message),
+            label,
+        )
+    };
+    let mut rows = Vec::new();
+    if !here.header {
+        rows.push(Entry::item(
+            crate::fl!("markdown-table-row-above"),
+            edit(table::Edit::RowAbove),
+        ));
+    }
+    rows.push(Entry::item(
+        crate::fl!("markdown-table-row-below"),
+        edit(table::Edit::RowBelow),
+    ));
+    if !here.header {
+        rows.push(Entry::item(
+            crate::fl!("markdown-table-row-delete"),
+            edit(table::Edit::DeleteRow),
+        ));
+    }
+    let columns = vec![
+        Entry::item(
+            crate::fl!("markdown-table-column-left"),
+            edit(table::Edit::ColumnLeft),
+        ),
+        Entry::item(
+            crate::fl!("markdown-table-column-right"),
+            edit(table::Edit::ColumnRight),
+        ),
+        Entry::item(
+            crate::fl!("markdown-table-column-delete"),
+            edit(table::Edit::DeleteColumn),
+        ),
+    ];
+    let mut bar = crate::line![]
+        .spacing(2)
+        .align_y(Center)
+        .push(ui::dropdown::menu(crate::fl!("markdown-table-row"), rows))
+        .push(ui::dropdown::menu(
+            crate::fl!("markdown-table-column"),
+            columns,
+        ))
+        .push(component::toolbar_divider());
+    let aligns = [
+        (
+            table::Align::Left,
+            Icon::FormatAlignLeft,
+            crate::fl!("markdown-table-align-left"),
+        ),
+        (
+            table::Align::Center,
+            Icon::FormatAlignCenter,
+            crate::fl!("markdown-table-align-center"),
+        ),
+        (
+            table::Align::Right,
+            Icon::FormatAlignRight,
+            crate::fl!("markdown-table-align-right"),
+        ),
+    ];
+    for (align, glyph, label) in aligns {
+        let on = here.align == align;
+        // Picked again, an alignment goes back to the default.
+        let to = if on { table::Align::None } else { align };
+        bar = bar.push(tool(glyph, label, on, edit(table::Edit::Align(to))));
+    }
+    bar = bar.push(component::toolbar_divider()).push(tool(
+        Icon::Delete,
+        crate::fl!("markdown-table-delete"),
+        false,
+        edit(table::Edit::Delete),
+    ));
+    bar_box(bar)
+}
+
+/// The format bar's raised box.
+fn bar_box<'a>(content: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
+    container(content)
+        .height(40)
+        .padding([0, 4])
+        .align_y(Center)
+        .style(|theme: &Theme| {
+            let scheme = ui::Scheme::of(theme);
+            container::Style {
+                background: Some(scheme.chrome.into()),
+                border: iced::border::rounded(ui::shape::LARGE),
+                shadow: ui::elevation::shadow(&scheme, 2),
+                ..Default::default()
+            }
+        })
+        .into()
+}
+
+/// The parsed spans of the paragraph being edited, each with its text as edited.
+fn edited_spans(
+    parsed: &[text::Span<'static, markdown::Uri>],
+    leaf: &inline::Leaf,
+) -> Vec<text::Span<'static, markdown::Uri>> {
+    let mut texts = vec![String::new(); parsed.len()];
+    let mut trailing = String::new();
+    for piece in &leaf.pieces {
+        let shown = &leaf.text[piece.shown.clone()];
+        match texts.get_mut(piece.span) {
+            Some(text) => text.push_str(shown),
+            None => trailing.push_str(shown),
+        }
+    }
+    let mut spans: Vec<_> = parsed
+        .iter()
+        .zip(texts)
+        .map(|(span, text)| text::Span {
+            text: text.into(),
+            ..span.clone()
+        })
+        .collect();
+    if !trailing.is_empty() {
+        spans.push(text::Span::new(trailing));
+    }
+    spans
+}
+
+/// Where byte `at` of `text` is as the editor counts: by line, and bytes into it.
+fn position_of(text: &str, at: usize) -> Position {
+    let at = at.min(text.len());
+    let start = text[..at].rfind('\n').map_or(0, |index| index + 1);
+    Position {
+        line: text[..at].matches('\n').count(),
+        column: text[start..at].trim_end_matches('\r').len(),
+    }
+}
+
+/// The byte of `text` at the editor's `position`.
+fn offset_of(text: &str, position: Position) -> usize {
+    let start: usize = text
+        .split_inclusive('\n')
+        .take(position.line)
+        .map(str::len)
+        .sum();
+    (start + position.column).min(text.len())
+}
+
 /// Markdown in the M3 type and color roles, at `size`.
-fn settings(theme: &Theme, size: f32) -> markdown::Settings {
+fn settings(theme: &Theme, size: f32, editing: &source::Editing) -> markdown::Settings {
     let scheme = ui::Scheme::of(theme);
     let style = markdown::Style {
-        font: ui::font::TEXT,
+        font: editing.document,
+        inline_code_font: editing.font,
+        code_block_font: editing.font,
         inline_code_highlight: iced::advanced::text::Highlight {
             background: scheme.surface_container_highest.into(),
             border: iced::border::rounded(ui::shape::EXTRA_SMALL),
         },
         inline_code_color: scheme.on_surface,
-        link_color: scheme.primary,
+        link_color: link_color(&scheme),
         ..markdown::Style::from(theme)
     };
     markdown::Settings::with_text_size(size, style)
+}
+
+/// The accent for link text, taken toward the text color only as far as it needs to read on the page.
+fn link_color(scheme: &ui::Scheme) -> iced::Color {
+    let luminance = |color: iced::Color| {
+        let linear = |channel: f32| {
+            if channel <= 0.04045 {
+                channel / 12.92
+            } else {
+                ((channel + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * linear(color.r) + 0.7152 * linear(color.g) + 0.0722 * linear(color.b)
+    };
+    let page = luminance(scheme.surface);
+    let contrast = |color: iced::Color| {
+        let text = luminance(color);
+        (text.max(page) + 0.05) / (text.min(page) + 0.05)
+    };
+    (0..=10)
+        .map(|step| ui::blend(scheme.seed, scheme.on_surface, step as f32 / 10.0))
+        .find(|color| contrast(*color) >= 4.5)
+        .unwrap_or(scheme.on_surface)
 }
 
 fn picture_scale(choice: &str) -> f32 {
@@ -1887,26 +4115,217 @@ fn picture_renderer() -> Option<iced::Renderer> {
     ))
 }
 
+/// Whether the text of `items` starts in a right to left script.
+fn reads_right_to_left(items: &[markdown::Item]) -> bool {
+    inline::leaves(items)
+        .iter()
+        .find_map(|(text, _)| *text)
+        .is_some_and(|text| {
+            let shown: String = text
+                .sources()
+                .into_iter()
+                .map(|source| source.text)
+                .collect();
+            ui::dir::text_direction(&shown) == Some(true)
+        })
+}
+
 struct Viewer<'a> {
+    /// Each editable paragraph's place among the paragraphs, and where it sits, by its address.
+    order: HashMap<usize, (usize, inline::Place)>,
+    inline: Option<&'a Inline>,
+    caret: iced::Color,
+    selection: iced::Color,
     images: &'a HashMap<String, Picture>,
     finder: find::Finder<'a>,
     highlights: &'a code::Highlights,
     dark: bool,
     zoom: f32,
+    /// What the format bar shows over the selection, while it does.
+    formats: Option<Formats>,
+    link_id: Id,
+    /// The place among the paragraphs of each horizontal rule, in order, where the document can be edited.
+    rules: Vec<usize>,
+    /// The rules drawn so far, as iced draws them in order.
+    ruled: Cell<usize>,
+    /// How many task list items the document has, where their boxes can be clicked.
+    tasks: Option<usize>,
+    /// The task list items drawn so far, in order.
+    tasked: Cell<usize>,
+    editable: bool,
+    /// The bar of the table the caret is in.
+    table: Option<TableBar>,
+    /// The addresses of the cells of table columns that are empty all the way down, which keep some width.
+    lonely: RefCell<HashSet<usize>>,
+    /// The font of the document's text.
+    font: iced::Font,
+    /// The pictures' places among the paragraphs, by the address of their URL in the drawing.
+    pictures: HashMap<usize, usize>,
+    /// The bar of the selected picture.
+    picture: Option<PictureBar>,
+}
+
+impl<'a> Viewer<'a> {
+    /// A list item, with its marker on the side its text starts from.
+    fn list_item(
+        &self,
+        settings: markdown::Settings,
+        bullet: &'a markdown::Bullet,
+        marker: Element<'a, Message>,
+    ) -> Element<'a, Message> {
+        let (markdown::Bullet::Point { items } | markdown::Bullet::Task { items, .. }) = bullet;
+        let content = markdown::view_with(
+            items,
+            markdown::Settings {
+                spacing: settings.spacing * 0.6,
+                ..settings
+            },
+            self,
+        );
+        if reads_right_to_left(items) {
+            iced::widget::row![container(content).width(Fill), marker]
+                .spacing(settings.spacing)
+                .into()
+        } else {
+            iced::widget::row![marker, content]
+                .spacing(settings.spacing)
+                .into()
+        }
+    }
 }
 
 impl Viewer<'_> {
+    /// Notes the cells of the table's columns that have no text, which would have no width to click.
+    fn find_lonely(
+        &self,
+        settings: markdown::Settings,
+        columns: &[markdown::Column],
+        rows: &[markdown::Row],
+    ) {
+        let blank = |text: &markdown::Text| {
+            let address = std::ptr::from_ref(text).addr();
+            let edited = self.inline.filter(|inline| {
+                self.order
+                    .get(&address)
+                    .is_some_and(|(index, _)| *index == inline.index)
+            });
+            match edited {
+                Some(inline) => inline.leaf.text.is_empty(),
+                None => text
+                    .spans(settings.style)
+                    .iter()
+                    .all(|span| span.text.is_empty()),
+            }
+        };
+        let mut lonely = self.lonely.borrow_mut();
+        for (at, column) in columns.iter().enumerate() {
+            let texts: Vec<&markdown::Text> = inline::leaves(&column.header)
+                .into_iter()
+                .chain(
+                    rows.iter()
+                        .filter_map(|row| row.cells().get(at))
+                        .flat_map(|cell| inline::leaves(cell)),
+                )
+                .filter_map(|(text, _)| text)
+                .collect();
+            if texts.iter().all(|text| blank(text)) {
+                lonely.extend(texts.iter().map(|text| std::ptr::from_ref(*text).addr()));
+            }
+        }
+    }
+
     /// Text with its matches marked, wrapped so the current match can be
     /// scrolled to.
     fn text<'b>(
         &self,
+        paragraph: &markdown::Text,
         spans: &[text::Span<'static, markdown::Uri>],
         size: iced::Pixels,
     ) -> Element<'b, Message> {
-        let (spans, current) = self.finder.mark(spans);
-        let text = rich_text(spans)
-            .size(size)
-            .on_link_click(Message::LinkClicked);
+        self.text_in(paragraph, spans, size, None)
+    }
+
+    /// Text as `text` makes it, or with `code` a line of code in that font.
+    fn text_in<'b>(
+        &self,
+        paragraph: &markdown::Text,
+        spans: &[text::Span<'static, markdown::Uri>],
+        size: iced::Pixels,
+        code: Option<iced::Font>,
+    ) -> Element<'b, Message> {
+        let address = std::ptr::from_ref(paragraph).addr();
+        let found = self.order.get(&address).copied();
+        let index = found.map(|(index, _)| index);
+        let editing = self.inline.filter(|inline| Some(inline.index) == index);
+        let spans = match (editing, code) {
+            // A line of code keeps its colors while it reads as they were worked out for.
+            (Some(inline), Some(_)) => {
+                let shown: String = spans.iter().map(|span| span.text.as_ref()).collect();
+                if shown == inline.leaf.text {
+                    spans.to_vec()
+                } else {
+                    vec![text::Span::new(inline.leaf.text.clone())]
+                }
+            }
+            (Some(inline), None) => edited_spans(spans, &inline.leaf),
+            (None, _) => spans.to_vec(),
+        };
+        let length = spans.iter().map(|span| span.text.len()).sum();
+        let (spans, current) = self.finder.mark(&spans);
+        let linked = spans.iter().any(|span| span.link.is_some());
+        let mut text = leaf::leaf(spans, size, Message::LinkClicked);
+        // A press in a paragraph edits it, so its links are followed with a button.
+        if linked && (index.is_some() || editing.is_some()) {
+            text = text.go(go_button());
+        }
+        match code {
+            Some(font) => text = text.font(font).wide(),
+            None => text = text.font(self.font),
+        }
+        // An empty cell is as wide as its column, so it can be clicked without widening it.
+        if length == 0 && found.is_some_and(|(_, place)| place.table) {
+            text = if self.lonely.borrow().contains(&address) {
+                text.min_width(size.0 * 3.0)
+            } else {
+                text.fill()
+            };
+        }
+        match (index, editing) {
+            (_, Some(inline)) => {
+                let session = inline.session;
+                text = text.editing(leaf::Editing {
+                    caret: inline.caret,
+                    anchor: inline.anchor,
+                    arrive: inline.arrive,
+                    session,
+                    caret_color: self.caret,
+                    selection_color: self.selection,
+                    reach: inline.reach.map(|(other, _)| other > inline.index),
+                    on_edit: Box::new(move |edit| Message::Inline(session, edit)),
+                });
+                if let Some(formats) = &self.formats {
+                    text = text.bar(format_bar(session, formats, self.link_id.clone()));
+                    if formats.linking.is_some() {
+                        text = text.bar_keys(move || Message::Link(session, LinkEdit::Cancel));
+                    }
+                }
+            }
+            (Some(index), None) => {
+                text = text.on_press(move |offset| Message::Press(index, offset));
+                if let Some(inline) = self.inline {
+                    if let Some((range, through)) = inline.part(index, length) {
+                        text = text.selected(range, through, self.selection);
+                    }
+                    if inline.dragging {
+                        let session = inline.session;
+                        text = text.sweeping(index > inline.index, move |offset| {
+                            Message::Sweep(session, index, offset)
+                        });
+                    }
+                }
+            }
+            (None, None) => {}
+        }
         if current {
             find::current(text)
         } else {
@@ -1915,9 +4334,205 @@ impl Viewer<'_> {
     }
 }
 
+/// How many task list items `items` hold, nested ones too.
+fn task_count(items: &[markdown::Item]) -> usize {
+    items
+        .iter()
+        .map(|item| match item {
+            markdown::Item::List { bullets, .. } => bullets
+                .iter()
+                .map(|bullet| match bullet {
+                    markdown::Bullet::Task { items, .. } => 1 + task_count(items),
+                    markdown::Bullet::Point { items } => task_count(items),
+                })
+                .sum(),
+            markdown::Item::Quote(items) => task_count(items),
+            _ => 0,
+        })
+        .sum()
+}
+
+/// The button beside a link under the pointer, which follows it.
+/// A table with lines between its cells, a border, and a tinted header.
+fn lined_table<'a>(
+    viewer: &Viewer<'a>,
+    settings: markdown::Settings,
+    columns: &'a [markdown::Column],
+    rows: &'a [markdown::Row],
+) -> Element<'a, Message> {
+    use iced::widget::table;
+    // Text whose letters sit high in its lines goes down by as much, to look centered in its cell.
+    let room = settings.spacing.0 / 2.0;
+    let lift = -ui::source_editor::fonts::letters_middle(viewer.font) * settings.text_size.0;
+    let cell = move |content: Element<'a, Message>| -> Element<'a, Message> {
+        container(content)
+            .padding(Padding {
+                top: (room + lift).max(0.0),
+                bottom: (room - lift).max(0.0),
+                ..Padding::ZERO
+            })
+            .into()
+    };
+    let lined = table::table(
+        columns.iter().enumerate().map(move |(index, column)| {
+            table::column(
+                cell(markdown::items(viewer, settings, &column.header)),
+                move |row: &markdown::Row| {
+                    cell(match row.cells().get(index) {
+                        Some(content) => markdown::items(viewer, settings, content),
+                        None => text("").into(),
+                    })
+                },
+            )
+            .align_x(match column.alignment {
+                pulldown_cmark::Alignment::None | pulldown_cmark::Alignment::Left => {
+                    iced::alignment::Horizontal::Left
+                }
+                pulldown_cmark::Alignment::Center => iced::alignment::Horizontal::Center,
+                pulldown_cmark::Alignment::Right => iced::alignment::Horizontal::Right,
+            })
+            .align_y(iced::alignment::Vertical::Center)
+        }),
+        rows,
+    )
+    // In a horizontal scrollable, a first column that fills would be endless.
+    .shrink_columns()
+    .padding_x(settings.spacing.0)
+    .padding_y(0)
+    .separator(1)
+    .style(|theme: &Theme| {
+        let scheme = ui::Scheme::of(theme);
+        let line = ui::faded(scheme.outline_variant, 0.5);
+        table::Style {
+            separator_x: line.into(),
+            separator_y: line.into(),
+            header: Some(scheme.surface_container_high.into()),
+            border: iced::Border {
+                color: line,
+                width: 1.0,
+                radius: ui::shape::SMALL.into(),
+            },
+        }
+    });
+    scrollable(lined)
+        .direction(scrollable::Direction::Horizontal(
+            scrollable::Scrollbar::default(),
+        ))
+        .spacing(settings.spacing.0 / 2.0)
+        .into()
+}
+
+/// The bar over the selected picture: its description, and buttons to edit its file, choose another, and delete it.
+fn picture_bar<'a>(here: PictureBar) -> Element<'a, Message> {
+    let session = here.session;
+    let edit = move |edit| Message::Picture(session, edit);
+    let tool = |glyph, label, message| {
+        component::tip_above(ui::icon_button(glyph).on_press(message), label)
+    };
+    let field = text_input(&crate::fl!("markdown-image-description"), &here.description)
+        .align_x(crate::ui::dir::input_align(&here.description))
+        .on_input(move |typed| edit(PictureEdit::Describe(typed)))
+        .on_submit(edit(PictureEdit::Described))
+        .style(style::bare_field)
+        .padding([0, 4])
+        .width(220)
+        .size(Type::BodyLarge.size())
+        .font(Type::BodyLarge.font(false));
+    let mut bar = crate::line![].spacing(2).align_y(Center).push(field);
+    if here.typing {
+        bar = bar.push(tool(
+            Icon::Check,
+            crate::fl!("markup-apply"),
+            edit(PictureEdit::Described),
+        ));
+    }
+    bar = bar.push(component::toolbar_divider());
+    if here.file {
+        bar = bar.push(tool(
+            Icon::Edit,
+            crate::fl!("markdown-image-edit"),
+            edit(PictureEdit::Open),
+        ));
+    }
+    bar = bar
+        .push(tool(
+            Icon::PhotoLibrary,
+            crate::fl!("markdown-image-replace"),
+            Message::ReplacePicture(session),
+        ))
+        .push(tool(
+            Icon::Delete,
+            crate::fl!("markdown-image-delete"),
+            Message::Inline(session, leaf::Edit::Delete(0..0)),
+        ));
+    bar_box(bar.padding(crate::ui::dir::padding(0.0, 0.0, 0.0, 8.0)))
+}
+
+fn go_button<'b>() -> Element<'b, ()> {
+    ui::button(button::Kind::Filled, crate::fl!("markdown-link-go"))
+        .size(button::Size::ExtraSmall)
+        .height(24.0)
+        .on_press(())
+        .into()
+}
+
 impl<'a> markdown::Viewer<'a, Message> for Viewer<'a> {
     fn on_link_click(url: markdown::Uri) -> Message {
         Message::LinkClicked(url)
+    }
+
+    fn table(
+        &self,
+        settings: markdown::Settings,
+        columns: &'a [markdown::Column],
+        rows: &'a [markdown::Row],
+    ) -> Element<'a, Message> {
+        if self.editable {
+            self.find_lonely(settings, columns, rows);
+        }
+        let drawn = lined_table(self, settings, columns, rows);
+        if !self.editable {
+            return drawn;
+        }
+        // Framed even without its bar, so the cells keep their state as the caret comes and goes.
+        let holds = self.inline.is_some_and(|inline| {
+            columns
+                .iter()
+                .flat_map(|column| inline::leaves(&column.header))
+                .chain(
+                    rows.iter()
+                        .flat_map(|row| row.cells().iter().flat_map(|cell| inline::leaves(cell))),
+                )
+                .filter_map(|(text, _)| self.order.get(&std::ptr::from_ref(text?).addr()))
+                .any(|(index, _)| *index == inline.index)
+        });
+        let bar = self
+            .table
+            .filter(|_| holds && self.formats.is_none())
+            .map(table_bar);
+        framed::Framed::new(drawn, bar).into()
+    }
+
+    fn rule(&self, settings: markdown::Settings) -> Element<'a, Message> {
+        let nth = self.ruled.get();
+        self.ruled.set(nth + 1);
+        let Some(&index) = self.rules.get(nth) else {
+            return markdown::rule();
+        };
+        let mut line = rule::Rule::new(markdown::rule(), settings.spacing.0 / 2.0)
+            .on_pick(move || Message::PickWhole(index));
+        if let Some(inline) = self.inline {
+            let session = inline.session;
+            if inline.part(index, 0).is_some() {
+                line = line.selected(self.selection);
+            }
+            if inline.index == index {
+                line = line.editing(session, move |edit| Message::Inline(session, edit));
+            } else if inline.dragging && !inline.leaf.place.table {
+                line = line.sweeping(move || Message::Sweep(session, index, 0));
+            }
+        }
+        line.into()
     }
 
     fn heading(
@@ -1941,7 +4556,7 @@ impl<'a> markdown::Viewer<'a, Message> for Viewer<'a> {
         } else {
             0.0
         };
-        container(self.text(&text.spans(settings.style), size))
+        container(self.text(text, &text.spans(settings.style), size))
             .padding(padding::top(top))
             .into()
     }
@@ -1951,7 +4566,116 @@ impl<'a> markdown::Viewer<'a, Message> for Viewer<'a> {
         settings: markdown::Settings,
         text: &markdown::Text,
     ) -> Element<'a, Message> {
-        self.text(&text.spans(settings.style), settings.text_size)
+        self.text(text, &text.spans(settings.style), settings.text_size)
+    }
+
+    fn quote(
+        &self,
+        settings: markdown::Settings,
+        contents: &'a [markdown::Item],
+    ) -> Element<'a, Message> {
+        let body = column(
+            contents
+                .iter()
+                .enumerate()
+                .map(|(index, content)| markdown::item(self, settings, content, index)),
+        )
+        .spacing(settings.spacing.0);
+        let bar = iced::widget::rule::vertical(4);
+        // A quote that reads right to left has its bar on the right.
+        let quote = if reads_right_to_left(contents) {
+            iced::widget::row![container(body).width(Fill), bar]
+        } else {
+            iced::widget::row![bar, body]
+        };
+        quote
+            .height(iced::Length::Shrink)
+            .spacing(settings.spacing.0)
+            .into()
+    }
+
+    fn unordered_list(
+        &self,
+        settings: markdown::Settings,
+        bullets: &'a [markdown::Bullet],
+    ) -> Element<'a, Message> {
+        column(bullets.iter().map(|bullet| {
+            let marker: Element<'a, Message> = match bullet {
+                markdown::Bullet::Point { .. } => {
+                    let diameter = (settings.text_size.0 * 0.3).round().max(4.0);
+                    let dot = container(iced::widget::space())
+                        .width(diameter)
+                        .height(diameter)
+                        .style(move |theme: &Theme| container::Style {
+                            background: Some(ui::Scheme::of(theme).on_surface.into()),
+                            border: iced::border::rounded(diameter / 2.0),
+                            ..container::Style::default()
+                        });
+                    self.on_first_line(settings, container(dot).center_x(settings.text_size * 0.5))
+                }
+                markdown::Bullet::Task { done, .. } => {
+                    let nth = self.tasked.get();
+                    self.tasked.set(nth + 1);
+                    // A box that can't be ticked still looks like one that can.
+                    let mut check = iced::widget::checkbox(*done)
+                        .size(settings.text_size)
+                        .style(|theme, status| {
+                            style::checkbox(
+                                theme,
+                                match status {
+                                    iced::widget::checkbox::Status::Disabled { is_checked } => {
+                                        iced::widget::checkbox::Status::Active { is_checked }
+                                    }
+                                    other => other,
+                                },
+                            )
+                        });
+                    if let Some(count) = self.tasks {
+                        check = check.on_toggle(move |_| Message::ToggleTask(nth, count));
+                    }
+                    self.on_first_line(settings, check)
+                }
+            };
+            self.list_item(settings, bullet, marker)
+        }))
+        .spacing(settings.spacing * 0.75)
+        .padding([0.0, settings.spacing.0])
+        .into()
+    }
+
+    fn ordered_list(
+        &self,
+        settings: markdown::Settings,
+        start: u64,
+        bullets: &'a [markdown::Bullet],
+    ) -> Element<'a, Message> {
+        let digits = ((start + bullets.len() as u64).max(1) as f32)
+            .log10()
+            .ceil();
+        column(bullets.iter().enumerate().map(|(index, bullet)| {
+            let number = index as u64 + start;
+            // A numbered task has no box, but counts among the tasks.
+            if let markdown::Bullet::Task { .. } = bullet {
+                self.tasked.set(self.tasked.get() + 1);
+            }
+            // A number before right to left text shows its full stop on its left.
+            let (markdown::Bullet::Point { items } | markdown::Bullet::Task { items, .. }) = bullet;
+            let (label, align) = if reads_right_to_left(items) {
+                (format!(".{number}"), iced::alignment::Horizontal::Left)
+            } else {
+                (format!("{number}."), iced::alignment::Horizontal::Right)
+            };
+            // In the text's font, or one standing in where it has no digits, a number sits on the text's baseline.
+            let marker = text(label)
+                .size(settings.text_size)
+                .font(self.font)
+                .shaping(iced::widget::text::Shaping::Advanced)
+                .align_x(align)
+                .width(settings.text_size * ((digits / 2.0).ceil() + 1.0));
+            self.list_item(settings, bullet, marker.into())
+        }))
+        .spacing(settings.spacing * 0.75)
+        .into()
     }
 
     fn code_block(
@@ -1959,31 +4683,41 @@ impl<'a> markdown::Viewer<'a, Message> for Viewer<'a> {
         settings: markdown::Settings,
         language: Option<&'a str>,
         code: &'a str,
-        _lines: &'a [markdown::Text],
+        parsed: &'a [markdown::Text],
     ) -> Element<'a, Message> {
         let font = settings.style.code_block_font;
-        let lines = self.highlights.lines(language, code, self.dark);
-        // The document's own lines, never mirrored.
-        let lines = column(lines.iter().map(|line| {
-            let (spans, current) = self.finder.mark(line);
-            let text = rich_text(spans)
-                .font(font)
-                .size(settings.code_size)
-                .on_link_click(Message::LinkClicked);
-            if current {
-                find::current(text)
-            } else {
-                text.into()
+        let highlighted = self.highlights.lines(language, code, self.dark);
+        // The document's own lines, never mirrored, each edited as a paragraph is.
+        let lines = column((0..highlighted.len().max(parsed.len())).map(|number| {
+            let spans = highlighted.get(number).cloned();
+            match parsed.get(number) {
+                Some(line) => {
+                    let spans = spans.unwrap_or_else(|| line.spans(settings.style).to_vec());
+                    self.text_in(line, &spans, settings.code_size, Some(font))
+                }
+                None => {
+                    let (spans, current) = self.finder.mark(&spans.unwrap_or_default());
+                    let text = rich_text(spans)
+                        .font(font)
+                        .size(settings.code_size)
+                        .on_link_click(Message::LinkClicked);
+                    if current {
+                        find::current(text)
+                    } else {
+                        text.into()
+                    }
+                }
             }
         }));
         container(
-            scrollable(container(lines).padding(settings.code_size)).direction(
-                scrollable::Direction::Horizontal(
+            // As wide as the block, so a press beside a short line reaches it.
+            scrollable(container(lines).padding(settings.code_size))
+                .direction(scrollable::Direction::Horizontal(
                     scrollable::Scrollbar::default()
                         .width(settings.code_size / 2)
                         .scroller_width(settings.code_size / 2),
-                ),
-            ),
+                ))
+                .width(Fill),
         )
         .width(Fill)
         .padding(settings.code_size / 4)
@@ -1996,6 +4730,57 @@ impl<'a> markdown::Viewer<'a, Message> for Viewer<'a> {
         settings: markdown::Settings,
         url: &'a markdown::Uri,
         _title: &'a str,
+        alt: &markdown::Text,
+    ) -> Element<'a, Message> {
+        let drawn = self.picture_drawn(settings, url, alt);
+        let Some(&index) = self.pictures.get(&std::ptr::from_ref(url).addr()) else {
+            return drawn;
+        };
+        let mut whole = rule::Rule::new(drawn, 0.0)
+            .over()
+            .on_pick(move || Message::PickWhole(index));
+        let mut bar = None;
+        if let Some(inline) = self.inline {
+            let session = inline.session;
+            if inline.part(index, 0).is_some() {
+                whole = whole.selected(self.selection);
+            }
+            if inline.index == index {
+                whole = whole.editing(session, move |edit| Message::Inline(session, edit));
+                bar = self.picture.clone().map(picture_bar);
+            } else if inline.dragging && !inline.leaf.place.table {
+                whole = whole.sweeping(move || Message::Sweep(session, index, 0));
+            }
+        }
+        framed::Framed::new(whole, bar).into()
+    }
+}
+
+impl<'a> Viewer<'a> {
+    /// `marker` beside the first line of a list item, its middle level with the middle of the line's letters.
+    fn on_first_line(
+        &self,
+        settings: markdown::Settings,
+        marker: impl Into<Element<'a, Message>>,
+    ) -> Element<'a, Message> {
+        let line = iced::widget::text::LineHeight::default().to_absolute(settings.text_size);
+        let shift =
+            2.0 * ui::source_editor::fonts::letters_middle(self.font) * settings.text_size.0;
+        container(marker)
+            .center_y(line)
+            .padding(Padding {
+                top: shift.max(0.0),
+                bottom: (-shift).max(0.0),
+                ..Padding::ZERO
+            })
+            .into()
+    }
+
+    /// A picture as it is drawn, or its description while it isn't loaded.
+    fn picture_drawn(
+        &self,
+        settings: markdown::Settings,
+        url: &'a markdown::Uri,
         alt: &markdown::Text,
     ) -> Element<'a, Message> {
         match self.images.get(url) {
@@ -2040,6 +4825,41 @@ mod tests {
         assert_eq!(local_target(document, "https://example.org/a.png"), None);
         assert_eq!(local_target(document, "mailto:someone@example.org"), None);
         assert_eq!(local_target(document, "#heading"), None);
+    }
+
+    #[test]
+    fn pictures_are_written_from_the_document() {
+        let document = Path::new("/notes/trip/readme.md");
+        assert_eq!(
+            picture_address(document, Path::new("/notes/trip/cat.png")),
+            "cat.png"
+        );
+        assert_eq!(
+            picture_address(document, Path::new("/notes/trip/images/cat.png")),
+            "images/cat.png"
+        );
+        assert_eq!(
+            picture_address(document, Path::new("/notes/cat.png")),
+            "../cat.png"
+        );
+        assert_eq!(
+            picture_address(document, Path::new("/srv/cat.png")),
+            "/srv/cat.png"
+        );
+    }
+
+    #[test]
+    fn host_names_are_web_addresses() {
+        assert_eq!(web_address("prev.run"), Some("https://prev.run".into()));
+        assert_eq!(
+            web_address("www.example.org/a?b#c"),
+            Some("https://www.example.org/a?b#c".into())
+        );
+        assert_eq!(web_address("images/a.png"), None);
+        assert_eq!(web_address("./prev.run"), None);
+        assert_eq!(web_address("https://prev.run"), None);
+        assert_eq!(web_address("#heading"), None);
+        assert_eq!(web_address("v1.2"), None);
     }
 
     #[test]

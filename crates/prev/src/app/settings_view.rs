@@ -49,6 +49,17 @@ fn switch_row<'a>(
     .into()
 }
 
+/// A setting with a title and a note over the field that sets it.
+fn field_row<'a>(title: String, note: String, field: Element<'a, Message>) -> Element<'a, Message> {
+    column![
+        ui::styled(title, Type::BodyLarge),
+        ui::aligned(ui::styled(note, Type::BodyMedium).style(style::on_surface_variant)),
+        field,
+    ]
+    .spacing(6)
+    .into()
+}
+
 /// A setting with a title, a note, its value and a slider.
 fn slider_row<'a>(
     title: String,
@@ -186,7 +197,7 @@ impl Prev {
         .into()
     }
 
-    /// Languages, the default app and the text editor.
+    /// Languages, the default app and the text editor's keys.
     fn general_settings(&self) -> iced::widget::Column<'_, Message> {
         column![
             component::section(prev::fl!("settings-language")),
@@ -200,11 +211,6 @@ impl Prev {
             component::section(prev::fl!("settings-default-app")),
             self.default_app_view(),
             component::section(prev::fl!("settings-text-editor")),
-            self.editor_font_field(),
-            ui::aligned(
-                ui::styled(prev::fl!("settings-editor-font-note"), Type::BodySmall)
-                    .style(style::on_surface_variant)
-            ),
             switch_row(
                 prev::fl!("settings-vim"),
                 prev::fl!("settings-vim-note"),
@@ -215,7 +221,7 @@ impl Prev {
         .spacing(12)
     }
 
-    /// Light or dark, colors, and how windows look and move.
+    /// Light or dark, colors, fonts, and how windows look and move.
     fn appearance_settings(&self) -> iced::widget::Column<'_, Message> {
         let appearance = self.settings.appearance;
         let choice = |glyph: Icon, label: String, value: Appearance| {
@@ -278,6 +284,17 @@ impl Prev {
                 Message::SystemAccentToggled,
             ),
             swatches.map_or_else(|| Element::from(space()), Element::from),
+            component::section(prev::fl!("settings-fonts")),
+            field_row(
+                prev::fl!("settings-document-font"),
+                prev::fl!("settings-document-font-note"),
+                self.document_font_field(),
+            ),
+            field_row(
+                prev::fl!("settings-raw-font"),
+                prev::fl!("settings-raw-font-note"),
+                self.editor_font_field(),
+            ),
             component::section(prev::fl!("settings-windows")),
             switch_row(
                 prev::fl!("settings-auto-hide"),

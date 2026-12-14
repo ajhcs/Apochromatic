@@ -18,6 +18,8 @@ bytes = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 iced = { version = "0.14", features = ["advanced", "canvas", "highlighter", "image-without-codecs", "markdown"] }
 iced_runtime = "0.14"
+# Where a code block starts and ends, with the options iced's Markdown parses with.
+pulldown-cmark = "0.12"
 scramble-ui.workspace = true
 # The interface's text, from i18n/<language>/prev.ftl (Project Fluent).
 i18n-embed = { version = "0.16", features = ["desktop-requester", "fluent-system"] }
@@ -33,6 +35,8 @@ tempfile = "3"
 tiff = { version = "0.11", default-features = false, features = ["lzw"] }
 tiny-skia = "0.11"
 toml = "1"
+# Caret steps by whole characters and words in a paragraph being edited.
+unicode-segmentation = "1.13"
 usvg = "0.46"
 prev-image.workspace = true
 prev-pdf.workspace = true

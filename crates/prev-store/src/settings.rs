@@ -45,10 +45,16 @@ pub struct Settings {
     /// Interface motion: springs, slides and growing dialogs. Off, or the
     /// system's reduced motion setting, makes changes happen at once.
     pub animations: bool,
-    /// Family name of the text editor's font; the system's monospace font when unset or not installed.
+    /// Family name of the font for raw text: code, text files and Markdown's source; the system's monospace font
+    /// when unset or not installed.
     pub editor_font: Option<String>,
+    /// Family name of the font Markdown documents are shown in; prev's own font when unset or not installed.
+    pub document_font: Option<String>,
     /// Edit text with vim's keys.
     pub vim_mode: bool,
+    /// The share of a Markdown window's width the source takes beside the document, where the line between them was
+    /// last left.
+    pub source_share: f32,
     /// Let programs such as AI agents control prev over its control
     /// channel, through `prev --mcp`.
     pub outside_control: bool,
@@ -100,7 +106,9 @@ impl Default for Settings {
             overlay_transparency: 25.0,
             animations: false,
             editor_font: None,
+            document_font: None,
             vim_mode: false,
+            source_share: 0.5,
             outside_control: true,
             allowed_agents: Vec::new(),
             signatures: locations.signatures,

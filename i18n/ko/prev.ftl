@@ -466,6 +466,7 @@ dialog-filter-text = 텍스트 파일
 dialog-choose-signatures = 서명 폴더 선택
 dialog-choose-versions = 버전 기록 폴더 선택
 dialog-choose-bookmarks = 책갈피 파일 선택
+dialog-choose-picture = 이미지 선택
 
 ## Command line
 
@@ -499,7 +500,6 @@ settings-input-language-note = 빈 텍스트 필드에서 입력이 시작되는
 settings-text-editor = 텍스트 편집기
 # The first entry of the editor's font list.
 settings-editor-font-system = 시스템 고정폭 서체
-settings-editor-font-note = 텍스트 파일과 Markdown 소스를 이 서체로 편집합니다. 고정폭 서체만 표시됩니다.
 # Vim is the name of a text editor; "motions" are its keys for moving
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Vim 모션
@@ -508,6 +508,12 @@ settings-vim-note = Vim의 모드와 명령으로 편집합니다. Esc는 NORMAL
 settings-appearance-system = 시스템
 settings-appearance-light = 라이트
 settings-appearance-dark = 다크
+settings-fonts = 서체
+settings-document-font = Markdown
+settings-document-font-note = Markdown 문서의 본문입니다.
+settings-document-font-default = 기본값
+settings-raw-font = 원시 텍스트
+settings-raw-font-note = 코드 블록, 인라인 코드, 텍스트 파일, Markdown 소스입니다. 고정폭 서체만 표시됩니다.
 settings-system-accent = 시스템 강조 색상 사용
 # $theme is the Omarchy theme's name.
 settings-omarchy-note = “{ $theme }”의 강조 색상으로 색상을 만듭니다.
@@ -717,6 +723,40 @@ markdown-actual-size = 실제 크기
 markdown-limit-width = 텍스트 너비 제한
 # Shows the Markdown's text beside the document, to edit it.
 markdown-edit-source = 소스 편집
+# The bar over text selected in the document: inline code, and text with its styles taken off.
+markdown-format-code = 코드
+markdown-format-plain = 일반 텍스트
+# The selection's link, its address and taking it off; then what the selected paragraphs become.
+markdown-format-link = 링크
+markdown-format-link-address = 링크 주소
+markdown-format-unlink = 링크 제거
+markdown-format-body = 본문
+markdown-format-heading = 제목 { $level }
+markdown-format-bullets = 글머리 기호 목록
+markdown-format-numbers = 번호 매기기 목록
+markdown-format-tasks = 할 일 목록
+markdown-format-quote = 인용
+markdown-format-code-block = 코드 블록
+markdown-format-rule = 가로줄
+markdown-link-go = 이동
+markdown-table-insert = 표 삽입
+markdown-table-row = 행
+markdown-table-row-above = 위에 행 삽입
+markdown-table-row-below = 아래에 행 삽입
+markdown-table-row-delete = 행 삭제
+markdown-table-column = 열
+markdown-table-column-left = 왼쪽에 열 삽입
+markdown-table-column-right = 오른쪽에 열 삽입
+markdown-table-column-delete = 열 삭제
+markdown-table-align-left = 왼쪽 정렬
+markdown-table-align-center = 가운데 정렬
+markdown-table-align-right = 오른쪽 정렬
+markdown-table-delete = 표 삭제
+markdown-image-insert = 이미지 삽입
+markdown-image-description = 설명
+markdown-image-edit = 이미지 편집
+markdown-image-replace = 다른 이미지 선택
+markdown-image-delete = 이미지 삭제
 # Tooltip and panel title.
 markdown-inspector = 속성
 markdown-export = 내보내기

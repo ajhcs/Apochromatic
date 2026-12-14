@@ -447,6 +447,7 @@ dialog-filter-text = 文本文件
 dialog-choose-signatures = 选择签名文件夹
 dialog-choose-versions = 选择版本历史记录文件夹
 dialog-choose-bookmarks = 选择书签文件
+dialog-choose-picture = 选择图片
 
 ## Command line
 
@@ -480,7 +481,6 @@ settings-input-language-note = 决定空文本框从哪一侧开始。你键入�
 settings-text-editor = 文本编辑器
 # The first entry of the editor's font list.
 settings-editor-font-system = 系统等宽字体
-settings-editor-font-note = 文本文件和 Markdown 源代码使用此字体编辑。仅列出等宽字体。
 # Vim is the name of a text editor; "motions" are its keys for moving
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Vim 操作
@@ -489,6 +489,12 @@ settings-vim-note = 使用 vim 的模式和命令编辑：Esc 进入普通模式
 settings-appearance-system = 系统
 settings-appearance-light = 浅色
 settings-appearance-dark = 深色
+settings-fonts = 字体
+settings-document-font = Markdown
+settings-document-font-note = Markdown 文档的正文。
+settings-document-font-default = 默认
+settings-raw-font = 纯文本
+settings-raw-font-note = 代码块、行内代码、文本文件和 Markdown 源代码。仅列出等宽字体。
 settings-system-accent = 使用系统强调色
 # $theme is the Omarchy theme's name.
 settings-omarchy-note = 颜色根据“{ $theme }”的强调色生成。
@@ -696,6 +702,40 @@ markdown-actual-size = 实际大小
 markdown-limit-width = 限制文本宽度
 # Shows the Markdown's text beside the document, to edit it.
 markdown-edit-source = 编辑源代码
+# The bar over text selected in the document: inline code, and text with its styles taken off.
+markdown-format-code = 代码
+markdown-format-plain = 纯文本
+# The selection's link, its address and taking it off; then what the selected paragraphs become.
+markdown-format-link = 链接
+markdown-format-link-address = 链接地址
+markdown-format-unlink = 移除链接
+markdown-format-body = 正文
+markdown-format-heading = 标题 { $level }
+markdown-format-bullets = 项目符号列表
+markdown-format-numbers = 编号列表
+markdown-format-tasks = 任务列表
+markdown-format-quote = 引用
+markdown-format-code-block = 代码块
+markdown-format-rule = 水平线
+markdown-link-go = 前往
+markdown-table-insert = 插入表格
+markdown-table-row = 行
+markdown-table-row-above = 在上方插入行
+markdown-table-row-below = 在下方插入行
+markdown-table-row-delete = 删除行
+markdown-table-column = 列
+markdown-table-column-left = 在左侧插入列
+markdown-table-column-right = 在右侧插入列
+markdown-table-column-delete = 删除列
+markdown-table-align-left = 左对齐
+markdown-table-align-center = 居中
+markdown-table-align-right = 右对齐
+markdown-table-delete = 删除表格
+markdown-image-insert = 插入图片
+markdown-image-description = 描述
+markdown-image-edit = 编辑图片
+markdown-image-replace = 选择其他图片
+markdown-image-delete = 删除图片
 # Tooltip and panel title.
 markdown-inspector = 检查器
 markdown-export = 导出

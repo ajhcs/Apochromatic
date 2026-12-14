@@ -477,6 +477,7 @@ dialog-filter-text = Tekstbestanden
 dialog-choose-signatures = Kies de map voor handtekeningen
 dialog-choose-versions = Kies de map voor de versiegeschiedenis
 dialog-choose-bookmarks = Kies het bestand voor bladwijzers
+dialog-choose-picture = Kies een afbeelding
 
 ## Command line
 
@@ -510,7 +511,6 @@ settings-input-language-note = Bepaalt aan welke kant een leeg tekstveld begint.
 settings-text-editor = Teksteditor
 # The first entry of the editor's font list.
 settings-editor-font-system = Systeemlettertype met vaste breedte
-settings-editor-font-note = Tekstbestanden en de brontekst van Markdown worden in dit lettertype bewerkt. Alleen lettertypen met vaste breedte staan in de lijst.
 # Vim is the name of a text editor; "motions" are its keys for moving
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Vim-bewegingen
@@ -519,6 +519,12 @@ settings-vim-note = Bewerk met de modi en opdrachten van vim: Esc voor de normaa
 settings-appearance-system = Systeem
 settings-appearance-light = Licht
 settings-appearance-dark = Donker
+settings-fonts = Lettertypen
+settings-document-font = Markdown
+settings-document-font-note = De tekst van Markdown-documenten.
+settings-document-font-default = Standaard
+settings-raw-font = Platte tekst
+settings-raw-font-note = Codeblokken, code in de tekst, tekstbestanden en de brontekst van Markdown. Alleen lettertypen met vaste breedte staan in de lijst.
 settings-system-accent = Accentkleur van het systeem gebruiken
 # $theme is the Omarchy theme's name.
 settings-omarchy-note = De kleuren zijn afgeleid van het accent van ‘{ $theme }’.
@@ -729,6 +735,40 @@ markdown-actual-size = Ware grootte
 markdown-limit-width = Tekstbreedte beperken
 # Shows the Markdown's text beside the document, to edit it.
 markdown-edit-source = Brontekst bewerken
+# The bar over text selected in the document: inline code, and text with its styles taken off.
+markdown-format-code = Code
+markdown-format-plain = Tekst zonder opmaak
+# The selection's link, its address and taking it off; then what the selected paragraphs become.
+markdown-format-link = Link
+markdown-format-link-address = Linkadres
+markdown-format-unlink = Link verwijderen
+markdown-format-body = Platte tekst
+markdown-format-heading = Kop { $level }
+markdown-format-bullets = Lijst met opsommingstekens
+markdown-format-numbers = Genummerde lijst
+markdown-format-tasks = Takenlijst
+markdown-format-quote = Citaat
+markdown-format-code-block = Codeblok
+markdown-format-rule = Horizontale lijn
+markdown-link-go = Ga naar
+markdown-table-insert = Tabel invoegen
+markdown-table-row = Rij
+markdown-table-row-above = Rij erboven invoegen
+markdown-table-row-below = Rij eronder invoegen
+markdown-table-row-delete = Rij verwijderen
+markdown-table-column = Kolom
+markdown-table-column-left = Kolom links invoegen
+markdown-table-column-right = Kolom rechts invoegen
+markdown-table-column-delete = Kolom verwijderen
+markdown-table-align-left = Links uitlijnen
+markdown-table-align-center = Centreren
+markdown-table-align-right = Rechts uitlijnen
+markdown-table-delete = Tabel verwijderen
+markdown-image-insert = Afbeelding invoegen
+markdown-image-description = Beschrijving
+markdown-image-edit = Afbeelding bewerken
+markdown-image-replace = Andere afbeelding kiezen
+markdown-image-delete = Afbeelding verwijderen
 # Tooltip and panel title.
 markdown-inspector = Infovenster
 markdown-export = Exporteren

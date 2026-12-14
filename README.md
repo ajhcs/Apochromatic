@@ -140,7 +140,10 @@ For a walkthrough of every feature with more screenshots, see
   on light pages that end between lines. Edit source puts the
   highlighted Markdown beside the document, which follows each
   keystroke; the file saves a moment after typing stops, and the
-  original is kept for Revert To.
+  original is kept for Revert To. Or click anywhere in the document and
+  type there, with the marks hidden: a bar formats the selection and
+  inserts tables, images and lines, and tables and images have bars of
+  their own. Documents can be shown in a font of their own.
 - **Text files** of any kind open straight into the same editor, with
   find, undo and the cursor's line and column under the text. It draws
   in a fixed width font chosen in Settings, where Vim motions can be

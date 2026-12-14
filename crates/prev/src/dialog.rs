@@ -86,6 +86,36 @@ mod portal {
         }
     }
 
+    /// Asks for a picture to put in a document, starting in `folder`. Cancelling yields `None`.
+    pub async fn choose_picture(folder: Option<PathBuf>) -> Result<Option<PathBuf>, String> {
+        let pictures = filter(
+            &crate::fl!("dialog-filter-images"),
+            filetype::IMAGE_MIME_TYPES
+                .iter()
+                .chain(filetype::SVG_MIME_TYPES)
+                .copied(),
+        );
+        let title = crate::fl!("dialog-choose-picture");
+        let request = SelectedFiles::open_file()
+            .title(title.as_str())
+            .multiple(false)
+            .filters([pictures.clone()])
+            .current_filter(pictures)
+            .current_folder::<&std::path::Path>(folder.as_deref())
+            .map_err(|error| error.to_string())?
+            .send()
+            .await
+            .map_err(|error| error.to_string())?;
+        match request.response() {
+            Ok(selected) => Ok(selected
+                .uris()
+                .first()
+                .and_then(|uri| file_uri_to_path(uri.as_str()))),
+            Err(ashpd::Error::Response(_)) => Ok(None),
+            Err(error) => Err(error.to_string()),
+        }
+    }
+
     /// Asks for a folder, starting in `current`. Cancelling yields `None`.
     pub async fn choose_folder(
         title: String,
@@ -243,6 +273,25 @@ mod native {
             remember(first);
         }
         Ok(files)
+    }
+
+    /// Asks for a picture to put in a document, starting in `folder`. Cancelling yields `None`.
+    pub async fn choose_picture(folder: Option<PathBuf>) -> Result<Option<PathBuf>, String> {
+        let pictures: Vec<&str> = [IMAGES, SVG].concat();
+        let mut dialog = starting(AsyncFileDialog::new())
+            .set_title(crate::fl!("dialog-choose-picture"))
+            .add_filter(crate::fl!("dialog-filter-images"), &pictures);
+        if let Some(folder) = folder {
+            dialog = dialog.set_directory(folder);
+        }
+        let picked = dialog
+            .pick_file()
+            .await
+            .map(|file| file.path().to_path_buf());
+        if let Some(path) = &picked {
+            remember(path);
+        }
+        Ok(picked)
     }
 
     /// Asks for a folder, starting in `current`. Cancelling yields `None`.

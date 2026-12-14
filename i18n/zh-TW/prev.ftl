@@ -447,6 +447,7 @@ dialog-filter-text = 文字檔案
 dialog-choose-signatures = 選擇簽名資料夾
 dialog-choose-versions = 選擇版本記錄資料夾
 dialog-choose-bookmarks = 選擇書籤檔案
+dialog-choose-picture = 選擇圖片
 
 ## Command line
 
@@ -480,7 +481,6 @@ settings-input-language-note = 決定空白文字欄位從哪一側開始。你�
 settings-text-editor = 文字編輯器
 # The first entry of the editor's font list.
 settings-editor-font-system = 系統等寬字體
-settings-editor-font-note = 文字檔案與 Markdown 原始碼會以此字體編輯。僅列出等寬字體。
 # Vim is the name of a text editor; "motions" are its keys for moving
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Vim 操作
@@ -489,6 +489,12 @@ settings-vim-note = 以 vim 的模式與命令編輯：Esc 進入一般模式，
 settings-appearance-system = 系統
 settings-appearance-light = 淺色
 settings-appearance-dark = 深色
+settings-fonts = 字體
+settings-document-font = Markdown
+settings-document-font-note = Markdown 文件的內文。
+settings-document-font-default = 預設
+settings-raw-font = 純文字
+settings-raw-font-note = 程式碼區塊、行內程式碼、文字檔案與 Markdown 原始碼。僅列出等寬字體。
 settings-system-accent = 使用系統強調色
 # $theme is the Omarchy theme's name.
 settings-omarchy-note = 顏色是根據「{ $theme }」的強調色產生。
@@ -696,6 +702,40 @@ markdown-actual-size = 實際大小
 markdown-limit-width = 限制文字寬度
 # Shows the Markdown's text beside the document, to edit it.
 markdown-edit-source = 編輯原始碼
+# The bar over text selected in the document: inline code, and text with its styles taken off.
+markdown-format-code = 程式碼
+markdown-format-plain = 純文字
+# The selection's link, its address and taking it off; then what the selected paragraphs become.
+markdown-format-link = 連結
+markdown-format-link-address = 連結位址
+markdown-format-unlink = 移除連結
+markdown-format-body = 內文
+markdown-format-heading = 標題 { $level }
+markdown-format-bullets = 項目符號清單
+markdown-format-numbers = 編號清單
+markdown-format-tasks = 工作清單
+markdown-format-quote = 引文
+markdown-format-code-block = 程式碼區塊
+markdown-format-rule = 水平線
+markdown-link-go = 前往
+markdown-table-insert = 插入表格
+markdown-table-row = 列
+markdown-table-row-above = 在上方插入列
+markdown-table-row-below = 在下方插入列
+markdown-table-row-delete = 刪除列
+markdown-table-column = 欄
+markdown-table-column-left = 在左側插入欄
+markdown-table-column-right = 在右側插入欄
+markdown-table-column-delete = 刪除欄
+markdown-table-align-left = 靠左對齊
+markdown-table-align-center = 置中
+markdown-table-align-right = 靠右對齊
+markdown-table-delete = 刪除表格
+markdown-image-insert = 插入圖片
+markdown-image-description = 描述
+markdown-image-edit = 編輯圖片
+markdown-image-replace = 選擇其他圖片
+markdown-image-delete = 刪除圖片
 # Tooltip and panel title.
 markdown-inspector = 檢閱器
 markdown-export = 輸出

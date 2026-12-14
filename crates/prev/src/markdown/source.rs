@@ -19,19 +19,25 @@ pub const PREVIEW_DELAY: Duration = Duration::from_millis(300);
 /// Larger files are not opened as text.
 pub const LARGEST: u64 = 32 * 1024 * 1024;
 
-/// How the editor looks and acts, from Settings.
+/// How text looks and is edited, from Settings.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Editing {
-    /// A fixed width font.
+    /// A fixed width font, for raw text: the source, text files and code.
     pub font: Font,
+    /// The font Markdown is shown in.
+    pub document: Font,
     pub vim: bool,
+    /// The source's share of the width beside the document that a window opens with.
+    pub share: f32,
 }
 
 impl Default for Editing {
     fn default() -> Self {
         Self {
             font: Font::MONOSPACE,
+            document: crate::ui::font::TEXT,
             vim: false,
+            share: 0.5,
         }
     }
 }

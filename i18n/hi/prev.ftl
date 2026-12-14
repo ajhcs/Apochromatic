@@ -482,6 +482,7 @@ dialog-filter-text = टेक्स्ट फ़ाइलें
 dialog-choose-signatures = हस्ताक्षर फ़ोल्डर चुनें
 dialog-choose-versions = संस्करण इतिहास फ़ोल्डर चुनें
 dialog-choose-bookmarks = बुकमार्क फ़ाइल चुनें
+dialog-choose-picture = एक छवि चुनें
 
 ## Command line
 
@@ -515,7 +516,6 @@ settings-input-language-note = यह तय करता है कि खा�
 settings-text-editor = टेक्स्ट संपादक
 # The first entry of the editor's font list.
 settings-editor-font-system = सिस्टम का निश्चित चौड़ाई वाला फ़ॉन्ट
-settings-editor-font-note = टेक्स्ट फ़ाइलें और Markdown का स्रोत इसी फ़ॉन्ट में संपादित होते हैं। सूची में केवल निश्चित चौड़ाई वाले फ़ॉन्ट हैं।
 # Vim is the name of a text editor; "motions" are its keys for moving
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Vim मोशन
@@ -524,6 +524,12 @@ settings-vim-note = Vim के मोड और कमांड से संप
 settings-appearance-system = सिस्टम
 settings-appearance-light = लाइट
 settings-appearance-dark = डार्क
+settings-fonts = फ़ॉन्ट
+settings-document-font = Markdown
+settings-document-font-note = Markdown दस्तावेज़ों का टेक्स्ट।
+settings-document-font-default = डिफ़ॉल्ट
+settings-raw-font = कच्चा टेक्स्ट
+settings-raw-font-note = कोड ब्लॉक, इनलाइन कोड, टेक्स्ट फ़ाइलें और Markdown का स्रोत। सूची में केवल निश्चित चौड़ाई वाले फ़ॉन्ट हैं।
 settings-system-accent = सिस्टम के एक्सेंट रंग का उपयोग करें
 # $theme is the Omarchy theme's name.
 settings-omarchy-note = रंग “{ $theme }” के एक्सेंट से बनाए जाते हैं।
@@ -734,6 +740,40 @@ markdown-actual-size = वास्तविक आकार
 markdown-limit-width = टेक्स्ट की चौड़ाई सीमित करें
 # Shows the Markdown's text beside the document, to edit it.
 markdown-edit-source = स्रोत संपादित करें
+# The bar over text selected in the document: inline code, and text with its styles taken off.
+markdown-format-code = कोड
+markdown-format-plain = सादा टेक्स्ट
+# The selection's link, its address and taking it off; then what the selected paragraphs become.
+markdown-format-link = लिंक
+markdown-format-link-address = लिंक का पता
+markdown-format-unlink = लिंक हटाएँ
+markdown-format-body = सामान्य टेक्स्ट
+markdown-format-heading = शीर्षक { $level }
+markdown-format-bullets = बुलेट सूची
+markdown-format-numbers = क्रमांकित सूची
+markdown-format-tasks = कार्य सूची
+markdown-format-quote = उद्धरण
+markdown-format-code-block = कोड ब्लॉक
+markdown-format-rule = क्षैतिज रेखा
+markdown-link-go = जाएँ
+markdown-table-insert = तालिका जोड़ें
+markdown-table-row = पंक्ति
+markdown-table-row-above = ऊपर पंक्ति जोड़ें
+markdown-table-row-below = नीचे पंक्ति जोड़ें
+markdown-table-row-delete = पंक्ति हटाएँ
+markdown-table-column = स्तंभ
+markdown-table-column-left = बाएँ स्तंभ जोड़ें
+markdown-table-column-right = दाएँ स्तंभ जोड़ें
+markdown-table-column-delete = स्तंभ हटाएँ
+markdown-table-align-left = बाएँ संरेखित करें
+markdown-table-align-center = बीच में संरेखित करें
+markdown-table-align-right = दाएँ संरेखित करें
+markdown-table-delete = तालिका हटाएँ
+markdown-image-insert = छवि डालें
+markdown-image-description = विवरण
+markdown-image-edit = छवि संपादित करें
+markdown-image-replace = दूसरी छवि चुनें
+markdown-image-delete = छवि हटाएँ
 # Tooltip and panel title.
 markdown-inspector = इंस्पेक्टर
 markdown-export = एक्सपोर्ट करें

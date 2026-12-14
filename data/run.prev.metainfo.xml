@@ -23,7 +23,7 @@
       <li>Fill in forms, sign documents, and redact content for good</li>
       <li>Reorder, rotate, insert, delete, crop and merge pages, and export to PDF or images</li>
       <li>Edit photos: rotate, flip, crop, resize and adjust color, keeping their metadata, and mark them up</li>
-      <li>Edit Markdown beside a live preview, and any text file, in a fixed width font with optional Vim motions</li>
+      <li>Edit Markdown in the document itself or as source beside it, and any text file, in a fixed width font with optional Vim motions</li>
       <li>Drag and drop, copy and paste with other apps both ways</li>
       <li>Autosave with versions kept, Material 3 design, and colors from the system accent color</li>
     </ul>

@@ -474,6 +474,7 @@ dialog-filter-text = Tekstfiler
 dialog-choose-signatures = Vælg mappen til underskrifter
 dialog-choose-versions = Vælg mappen til versionshistorik
 dialog-choose-bookmarks = Vælg filen til bogmærker
+dialog-choose-picture = Vælg et billede
 
 ## Command line
 
@@ -507,7 +508,6 @@ settings-input-language-note = Bestemmer, hvilken side et tomt tekstfelt starter
 settings-text-editor = Teksteditor
 # The first entry of the editor's font list.
 settings-editor-font-system = Systemets skrift med fast bredde
-settings-editor-font-note = Tekstfiler og Markdown-kildetekst redigeres med denne skrift. Kun skrifter med fast bredde vises.
 # Vim is the name of a text editor; "motions" are its keys for moving
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Vim-bevægelser
@@ -516,6 +516,12 @@ settings-vim-note = Rediger med Vims tilstande og kommandoer: Esc for normal til
 settings-appearance-system = System
 settings-appearance-light = Lys
 settings-appearance-dark = Mørk
+settings-fonts = Skrifter
+settings-document-font = Markdown
+settings-document-font-note = Teksten i Markdown-dokumenter.
+settings-document-font-default = Standard
+settings-raw-font = Rå tekst
+settings-raw-font-note = Kodeblokke, kode i teksten, tekstfiler og Markdown-kildetekst. Kun skrifter med fast bredde vises.
 settings-system-accent = Brug systemets accentfarve
 # $theme is the Omarchy theme's name.
 settings-omarchy-note = Farverne er dannet ud fra accentfarven i “{ $theme }”.
@@ -726,6 +732,40 @@ markdown-actual-size = Faktisk størrelse
 markdown-limit-width = Begræns tekstbredden
 # Shows the Markdown's text beside the document, to edit it.
 markdown-edit-source = Rediger kildetekst
+# The bar over text selected in the document: inline code, and text with its styles taken off.
+markdown-format-code = Kode
+markdown-format-plain = Almindelig tekst
+# The selection's link, its address and taking it off; then what the selected paragraphs become.
+markdown-format-link = Link
+markdown-format-link-address = Linkadresse
+markdown-format-unlink = Fjern link
+markdown-format-body = Brødtekst
+markdown-format-heading = Overskrift { $level }
+markdown-format-bullets = Punktopstilling
+markdown-format-numbers = Nummereret liste
+markdown-format-tasks = Opgaveliste
+markdown-format-quote = Citat
+markdown-format-code-block = Kodeblok
+markdown-format-rule = Vandret linje
+markdown-link-go = Gå til
+markdown-table-insert = Indsæt tabel
+markdown-table-row = Række
+markdown-table-row-above = Indsæt række over
+markdown-table-row-below = Indsæt række under
+markdown-table-row-delete = Slet række
+markdown-table-column = Kolonne
+markdown-table-column-left = Indsæt kolonne til venstre
+markdown-table-column-right = Indsæt kolonne til højre
+markdown-table-column-delete = Slet kolonne
+markdown-table-align-left = Venstrejuster
+markdown-table-align-center = Centrer
+markdown-table-align-right = Højrejuster
+markdown-table-delete = Slet tabel
+markdown-image-insert = Indsæt billede
+markdown-image-description = Beskrivelse
+markdown-image-edit = Rediger billede
+markdown-image-replace = Vælg et andet billede
+markdown-image-delete = Slet billede
 # Tooltip and panel title.
 markdown-inspector = Inspektør
 markdown-export = Eksporter

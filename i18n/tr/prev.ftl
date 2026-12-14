@@ -474,6 +474,7 @@ dialog-filter-text = Metin dosyaları
 dialog-choose-signatures = İmzalar klasörünü seçin
 dialog-choose-versions = Sürüm geçmişi klasörünü seçin
 dialog-choose-bookmarks = Yer işaretleri dosyasını seçin
+dialog-choose-picture = Bir görüntü seçin
 
 ## Command line
 
@@ -507,7 +508,6 @@ settings-input-language-note = Boş bir metin alanının hangi taraftan başlaya
 settings-text-editor = Metin düzenleyici
 # The first entry of the editor's font list.
 settings-editor-font-system = Sistemin sabit genişlikli yazı tipi
-settings-editor-font-note = Metin dosyaları ve Markdown kaynağı bu yazı tipiyle düzenlenir. Yalnızca sabit genişlikli yazı tipleri listelenir.
 # Vim is the name of a text editor; "motions" are its keys for moving
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Vim hareketleri
@@ -516,6 +516,12 @@ settings-vim-note = Vim'in kipleri ve komutlarıyla düzenleyin: normal kip içi
 settings-appearance-system = Sistem
 settings-appearance-light = Açık
 settings-appearance-dark = Koyu
+settings-fonts = Yazı tipleri
+settings-document-font = Markdown
+settings-document-font-note = Markdown belgelerinin metni.
+settings-document-font-default = Varsayılan
+settings-raw-font = Ham metin
+settings-raw-font-note = Kod blokları, satır içi kod, metin dosyaları ve Markdown kaynağı. Yalnızca sabit genişlikli yazı tipleri listelenir.
 settings-system-accent = Sistem vurgu rengini kullan
 # $theme is the Omarchy theme's name.
 settings-omarchy-note = Renkler “{ $theme }” temasının vurgu renginden oluşturulur.
@@ -726,6 +732,40 @@ markdown-actual-size = Gerçek boyut
 markdown-limit-width = Metin genişliğini sınırla
 # Shows the Markdown's text beside the document, to edit it.
 markdown-edit-source = Kaynağı düzenle
+# The bar over text selected in the document: inline code, and text with its styles taken off.
+markdown-format-code = Kod
+markdown-format-plain = Düz metin
+# The selection's link, its address and taking it off; then what the selected paragraphs become.
+markdown-format-link = Bağlantı
+markdown-format-link-address = Bağlantı adresi
+markdown-format-unlink = Bağlantıyı kaldır
+markdown-format-body = Gövde metni
+markdown-format-heading = Başlık { $level }
+markdown-format-bullets = Madde işaretli liste
+markdown-format-numbers = Numaralı liste
+markdown-format-tasks = Görev listesi
+markdown-format-quote = Alıntı
+markdown-format-code-block = Kod bloğu
+markdown-format-rule = Yatay çizgi
+markdown-link-go = Git
+markdown-table-insert = Tablo ekle
+markdown-table-row = Satır
+markdown-table-row-above = Üste satır ekle
+markdown-table-row-below = Alta satır ekle
+markdown-table-row-delete = Satırı sil
+markdown-table-column = Sütun
+markdown-table-column-left = Sola sütun ekle
+markdown-table-column-right = Sağa sütun ekle
+markdown-table-column-delete = Sütunu sil
+markdown-table-align-left = Sola hizala
+markdown-table-align-center = Ortala
+markdown-table-align-right = Sağa hizala
+markdown-table-delete = Tabloyu sil
+markdown-image-insert = Görüntü ekle
+markdown-image-description = Açıklama
+markdown-image-edit = Görüntüyü düzenle
+markdown-image-replace = Başka görüntü seç
+markdown-image-delete = Görüntüyü sil
 # Tooltip and panel title.
 markdown-inspector = Denetçi
 markdown-export = Dışa aktar

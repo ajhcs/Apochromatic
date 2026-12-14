@@ -502,6 +502,7 @@ dialog-filter-text = Текстовые файлы
 dialog-choose-signatures = Выберите папку для подписей
 dialog-choose-versions = Выберите папку для истории версий
 dialog-choose-bookmarks = Выберите файл закладок
+dialog-choose-picture = Выберите изображение
 
 ## Command line
 
@@ -535,7 +536,6 @@ settings-input-language-note = Определяет, с какой сторон�
 settings-text-editor = Текстовый редактор
 # The first entry of the editor's font list.
 settings-editor-font-system = Системный моноширинный шрифт
-settings-editor-font-note = Этим шрифтом редактируются текстовые файлы и исходный текст Markdown. В списке только моноширинные шрифты.
 # Vim is the name of a text editor; "motions" are its keys for moving
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Движения Vim
@@ -544,6 +544,12 @@ settings-vim-note = Редактирование с режимами и кома
 settings-appearance-system = Как в системе
 settings-appearance-light = Светлое
 settings-appearance-dark = Тёмное
+settings-fonts = Шрифты
+settings-document-font = Markdown
+settings-document-font-note = Текст документов Markdown.
+settings-document-font-default = По умолчанию
+settings-raw-font = Простой текст
+settings-raw-font-note = Блоки кода, код в тексте, текстовые файлы и исходный текст Markdown. В списке только моноширинные шрифты.
 settings-system-accent = Использовать акцентный цвет системы
 # $theme is the Omarchy theme's name.
 settings-omarchy-note = Цвета строятся на основе акцентного цвета темы «{ $theme }».
@@ -757,6 +763,40 @@ markdown-actual-size = Фактический размер
 markdown-limit-width = Ограничить ширину текста
 # Shows the Markdown's text beside the document, to edit it.
 markdown-edit-source = Редактировать исходный текст
+# The bar over text selected in the document: inline code, and text with its styles taken off.
+markdown-format-code = Код
+markdown-format-plain = Обычный текст
+# The selection's link, its address and taking it off; then what the selected paragraphs become.
+markdown-format-link = Ссылка
+markdown-format-link-address = Адрес ссылки
+markdown-format-unlink = Удалить ссылку
+markdown-format-body = Обычный текст
+markdown-format-heading = Заголовок { $level }
+markdown-format-bullets = Маркированный список
+markdown-format-numbers = Нумерованный список
+markdown-format-tasks = Список задач
+markdown-format-quote = Цитата
+markdown-format-code-block = Блок кода
+markdown-format-rule = Горизонтальная линия
+markdown-link-go = Перейти
+markdown-table-insert = Вставить таблицу
+markdown-table-row = Строка
+markdown-table-row-above = Вставить строку выше
+markdown-table-row-below = Вставить строку ниже
+markdown-table-row-delete = Удалить строку
+markdown-table-column = Столбец
+markdown-table-column-left = Вставить столбец слева
+markdown-table-column-right = Вставить столбец справа
+markdown-table-column-delete = Удалить столбец
+markdown-table-align-left = По левому краю
+markdown-table-align-center = По центру
+markdown-table-align-right = По правому краю
+markdown-table-delete = Удалить таблицу
+markdown-image-insert = Вставить изображение
+markdown-image-description = Описание
+markdown-image-edit = Изменить изображение
+markdown-image-replace = Выбрать другое изображение
+markdown-image-delete = Удалить изображение
 # Tooltip and panel title.
 markdown-inspector = Инспектор
 markdown-export = Экспорт

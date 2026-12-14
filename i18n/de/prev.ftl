@@ -474,6 +474,7 @@ dialog-filter-text = Textdateien
 dialog-choose-signatures = Ordner für Signaturen auswählen
 dialog-choose-versions = Ordner für den Versionsverlauf auswählen
 dialog-choose-bookmarks = Lesezeichendatei auswählen
+dialog-choose-picture = Bild auswählen
 
 ## Command line
 
@@ -507,7 +508,6 @@ settings-input-language-note = Legt fest, auf welcher Seite ein leeres Textfeld 
 settings-text-editor = Texteditor
 # The first entry of the editor's font list.
 settings-editor-font-system = Systemschrift mit fester Breite
-settings-editor-font-note = Textdateien und der Markdown-Quelltext werden in dieser Schrift bearbeitet. Es werden nur Schriften mit fester Breite aufgeführt.
 # Vim is the name of a text editor; "motions" are its keys for moving
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Vim-Bewegungen
@@ -516,6 +516,12 @@ settings-vim-note = Mit den Modi und Befehlen von Vim bearbeiten: Esc für den N
 settings-appearance-system = System
 settings-appearance-light = Hell
 settings-appearance-dark = Dunkel
+settings-fonts = Schriften
+settings-document-font = Markdown
+settings-document-font-note = Der Text von Markdown-Dokumenten.
+settings-document-font-default = Standard
+settings-raw-font = Rohtext
+settings-raw-font-note = Codeblöcke, Code im Text, Textdateien und der Markdown-Quelltext. Es werden nur Schriften mit fester Breite aufgeführt.
 settings-system-accent = Akzentfarbe des Systems verwenden
 # $theme is the Omarchy theme's name.
 settings-omarchy-note = Die Farben werden aus der Akzentfarbe von „{ $theme }“ abgeleitet.
@@ -726,6 +732,40 @@ markdown-actual-size = Originalgröße
 markdown-limit-width = Textbreite begrenzen
 # Shows the Markdown's text beside the document, to edit it.
 markdown-edit-source = Quelltext bearbeiten
+# The bar over text selected in the document: inline code, and text with its styles taken off.
+markdown-format-code = Code
+markdown-format-plain = Reiner Text
+# The selection's link, its address and taking it off; then what the selected paragraphs become.
+markdown-format-link = Link
+markdown-format-link-address = Linkadresse
+markdown-format-unlink = Link entfernen
+markdown-format-body = Fließtext
+markdown-format-heading = Überschrift { $level }
+markdown-format-bullets = Aufzählung
+markdown-format-numbers = Nummerierte Liste
+markdown-format-tasks = Aufgabenliste
+markdown-format-quote = Zitat
+markdown-format-code-block = Codeblock
+markdown-format-rule = Horizontale Linie
+markdown-link-go = Öffnen
+markdown-table-insert = Tabelle einfügen
+markdown-table-row = Zeile
+markdown-table-row-above = Zeile oberhalb einfügen
+markdown-table-row-below = Zeile unterhalb einfügen
+markdown-table-row-delete = Zeile löschen
+markdown-table-column = Spalte
+markdown-table-column-left = Spalte links einfügen
+markdown-table-column-right = Spalte rechts einfügen
+markdown-table-column-delete = Spalte löschen
+markdown-table-align-left = Linksbündig
+markdown-table-align-center = Zentriert
+markdown-table-align-right = Rechtsbündig
+markdown-table-delete = Tabelle löschen
+markdown-image-insert = Bild einfügen
+markdown-image-description = Beschreibung
+markdown-image-edit = Bild bearbeiten
+markdown-image-replace = Anderes Bild wählen
+markdown-image-delete = Bild löschen
 # Tooltip and panel title.
 markdown-inspector = Informationen
 markdown-export = Exportieren
