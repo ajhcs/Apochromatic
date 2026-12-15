@@ -93,6 +93,11 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="2.5.0" date="2026-12-14">
+      <description>
+        <p>Markdown documents can be edited where they show, with a bar for bold, links, headings, lists, tables and images, or as source beside the document. Text files of any kind open in the same editor. Settings has fonts for Markdown and for raw text, Vim motions for the text editor, and Check for Updates, which installs a newer release from GitHub when you ask.</p>
+      </description>
+    </release>
     <release version="2.4.3" date="2026-12-11">
       <description>
         <p>prev runs on the Raspberry Pi 5 with Raspberry Pi OS. The window with no document open has a Settings button. A window more than 2048 pixels across no longer stops prev on a GPU with smaller textures, prev draws on the CPU when the GPU can't set up a window, and resizing on Wayland, PDF windows included, shows each new size sooner.</p>

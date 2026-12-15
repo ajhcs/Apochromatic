@@ -3,7 +3,7 @@
 All notable changes to prev. Versions follow
 [Semantic Versioning](https://semver.org).
 
-## [Unreleased]
+## [2.5.0] - 2026-12-14
 
 ### Added
 
@@ -52,8 +52,9 @@ All notable changes to prev. Versions follow
   Restart waits. A copy from Homebrew, from an Arch package or from
   the Flatpak shows how to update it instead. Each release carries a
   manifest signed with prev's own key, and prev installs nothing that
-  doesn't match it. The next release is the first prev that can update
-  itself, so updates start with the release after it.
+  doesn't match it. 2.5.0 is the first prev that can update itself, so
+  install it by hand over 2.4.3 or older. Releases after it come
+  through Check for Updates.
 
 ### Changed
 
@@ -599,6 +600,8 @@ The first release.
 - Material 3 design, light and dark, with colors from the desktop theme,
   an optional floating toolbar, and reduced motion.
 
+[2.5.0]: https://github.com/scrambletools/prev/releases/tag/v2.5.0
+[2.4.3]: https://github.com/scrambletools/prev/releases/tag/v2.4.3
 [2.4.2]: https://github.com/scrambletools/prev/releases/tag/v2.4.2
 [2.4.1]: https://github.com/scrambletools/prev/releases/tag/v2.4.1
 [2.4.0]: https://github.com/scrambletools/prev/releases/tag/v2.4.0
