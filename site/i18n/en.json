@@ -1291,6 +1291,10 @@
   "page": "guide.html",
   "text": "Windows lets only you choose default apps, so there the button opens prev's page in Settings, Apps, Default apps."
  },
+ "9216ebe0fa76": {
+  "page": "guide.html",
+  "text": "<strong>Check for Updates</strong>: asks GitHub for prev's latest release, only when you click it. If a newer one is out, Release Notes opens its page, and Update and Restart downloads it, installs it over the copy you're running and opens prev again. That works for a copy from the Windows installer or zip, the macOS app, or a Linux AppImage, tarball, .deb or .rpm. A .deb or .rpm asks for your password. Each release's list of files is signed with prev's own key, and prev installs nothing that doesn't match it. While a window has markup that hasn't been exported, Update and Restart waits. A copy from Homebrew, an Arch package or the Flatpak shows the command that updates it instead, with a button that copies it."
+ },
  "c57d4c742553": {
   "page": "guide.html",
   "text": "<strong>Assistant</strong>: the models the assistant can talk to, and adding one; see <a1>Adding a model</a1>."
@@ -1529,6 +1533,11 @@
  "9350b9c5b839": {
   "page": "guide.html",
   "text": "The Default app row three times: a red dot with 0 of 41 file types, an amber dot with 3 of 41, and a green dot with 41 of 41",
+  "attribute": true
+ },
+ "6026e17ba0bc": {
+  "page": "guide.html",
+  "text": "The General tab of Settings, where Updates says prev {v} is available, with Release Notes and Update and Restart beside it",
   "attribute": true
  },
  "ccc645e1c69b": {

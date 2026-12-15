@@ -680,6 +680,17 @@ files:</p>
   <li>Windows lets only you choose default apps, so there the button opens
     prev's page in Settings, Apps, Default apps.</li>
   </ul></li>
+<li><strong>Check for Updates</strong>: asks GitHub for prev's latest release, only
+  when you click it. If a newer one is out, Release Notes opens its page,
+  and Update and Restart downloads it, installs it over the copy you're
+  running and opens prev again. That works for a copy from the Windows
+  installer or zip, the macOS app, or a Linux AppImage, tarball, .deb or
+  .rpm. A .deb or .rpm asks for your password. Each release's list of
+  files is signed with prev's own key, and prev installs nothing that
+  doesn't match it. While a window has markup that hasn't been exported,
+  Update and Restart waits. A copy from Homebrew, an Arch package or the
+  Flatpak shows the command that updates it instead, with a button that
+  copies it.</li>
 <li><strong>Assistant</strong>: the models the assistant can talk to, and adding
   one; see <a href="#assistant-models">Adding a model</a>.</li>
 <li><strong>Outside control</strong>: whether AI agents may control prev, the
@@ -690,6 +701,7 @@ files:</p>
 </ul>
 <figure><img class="shot" src="screenshots/default-app.png" alt="The General tab of Settings, with the languages and Default app: a green dot beside Make Default and the line 41 of 41 file types open with prev" width="1360" height="796" loading="lazy"></figure>
 <figure class="states"><img class="shot" src="screenshots/default-app-states.png" alt="The Default app row three times: a red dot with 0 of 41 file types, an amber dot with 3 of 41, and a green dot with 41 of 41" width="520" height="349" loading="lazy"><figcaption>None, some and all of prev's file types opening with prev.</figcaption></figure>
+<figure><img class="shot" src="screenshots/updates.png" alt="The General tab of Settings, where Updates says prev 2.5.1 is available, with Release Notes and Update and Restart beside it" width="1360" height="796" loading="lazy"></figure>
 <p>Keyboard shortcuts can be changed in the <code>[keys]</code> table of the settings
 file, <code>prev.toml</code>; the Settings dialog has no place for them. The
 <a href="https://github.com/scrambletools/prev#changing-shortcuts">README</a> lists the
