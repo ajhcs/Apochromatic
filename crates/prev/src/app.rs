@@ -451,7 +451,7 @@ impl Prev {
             settings_tab: settings_view::SettingsTab::default(),
             editor_fonts: Vec::new(),
             document_fonts: Vec::new(),
-            updater: ui::update::Updater::new(prev::update::APP),
+            updater: prev::update::updater(),
             updates_held: false,
             model_form: assistant::ModelForm::default(),
             notices_seen: BTreeMap::new(),

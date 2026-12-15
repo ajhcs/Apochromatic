@@ -9,6 +9,10 @@ repository.workspace = true
 [lints]
 workspace = true
 
+[features]
+# Settings shows an update to the next release that does nothing, for the website's pictures.
+example-update = []
+
 # Embeds the icon and version details on Windows; see build.rs.
 [build-dependencies]
 winresource = "0.1"
