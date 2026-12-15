@@ -35,6 +35,7 @@
 <li><a href="#printing">Printing</a></li>
 <li><a href="#images">Images</a></li>
 <li><a href="#svg-and-markdown">SVG and Markdown</a></li>
+<li><a href="#editing-text">Editing Markdown and text</a></li>
 <li><a href="#inspector">Inspector</a></li>
 <li><a href="#drag-and-drop">Drag and drop</a></li>
 <li><a href="#assistant">The assistant</a></li>
@@ -51,8 +52,8 @@ on macOS, use ⌘ where this guide says Ctrl and ⌥ (Option) where it says
 Alt, and the menu bar lists each shortcut. Shortcuts can be changed; see
 <a href="#settings">Settings</a>.</p>
 <p class="small">Documents shown: a sample form, a sample annual report, a sample
-account statement, a newsletter and a landscape image, all fictional and
-made for prev.</p>
+account statement, a newsletter, a landscape image, a planting plan and
+a drip timer's settings, all fictional and made for prev.</p>
 <h2 id="opening-files">Opening files</h2>
 <p>Open files with Ctrl+O, from the file manager's "Open With", from the
 command line (<code>prev report.pdf photo.jpg</code>), or by dropping them on a prev
@@ -260,6 +261,49 @@ document as one picture, in any of the image formats, at its actual size
 or twice as sharp; very long documents are scaled down to fit the
 16,383 pixel height some formats allow. Print (Ctrl+P) puts it on
 pages; see <a href="#printing">Printing</a>.</p>
+<h2 id="editing-text">Editing Markdown and text</h2>
+<figure><img class="shot" src="screenshots/markdown-editing.png" alt="The spring planting plan with &quot;three weekends in April&quot; selected and the format bar above it: bold, italic, strikethrough, code, plain text and link, Body text, the three kinds of list, quote and code block" width="1360" height="796" loading="lazy"></figure>
+<p>Markdown documents can be edited where they show. Click in a heading,
+paragraph, list item, quote, table cell or code block and type: the
+marks stay hidden, Enter starts a new paragraph or list item, and
+Shift+Enter a new line. A selection can run across paragraphs, code
+blocks and tables, and copies, cuts and deletes as one. The file saves a
+moment after you stop typing; see <a href="#saving-and-versions">Saving and versions</a>.</p>
+<p>Selecting text brings up the format bar. It makes text bold, italic,
+struck through, code or plain, adds links (Ctrl+B, Ctrl+I and Ctrl+K
+work too), and sets what the paragraphs are: body text, a heading, a
+bulleted, numbered or task list, a quote or a code block. On an empty
+line it inserts a horizontal line, a table or an image. A click on a
+task list's box ticks or unticks it, and pointing at a link shows a Go
+button that opens it in the browser, as Ctrl+click does.</p>
+<p>The bar of the table being edited adds and deletes rows and columns,
+aligns a column and deletes the table. A click selects an image, and its
+bar changes the image's description, chooses another file, opens the
+image in a window of its own to edit, or deletes it.</p>
+<h3 id="markdown-source">The source</h3>
+<figure><img class="shot" src="screenshots/markdown-source.png" alt="The planting plan with its Markdown source on the left and the document on the right, a row for bed 17 typed into the source's table and already shown in the document" width="1360" height="796" loading="lazy"></figure>
+<p>Edit source, in the toolbar, shows the file's Markdown beside the
+document, with its marks dimmed. The document follows each keystroke,
+and the cursor's line and column show under the source. Drag the line
+between them to make either side wider; the next window opens with it
+where you left it.</p>
+<h3 id="text-files">Text files</h3>
+<figure><img class="shot" src="screenshots/text-vim.png" alt="A drip timer's settings file with the Potatoes zone selected in Vim's Visual Line mode, VISUAL LINE under the text and the cursor on line 23" width="1360" height="796" loading="lazy"></figure>
+<p>Text files of any kind, such as notes, settings files and scripts, open
+in the same editor, without a preview. Search, undo and the text size
+work as in Markdown windows, and the cursor's line and column show under
+the text. Choose the fonts in Settings, under Appearance: one for
+Markdown documents, and a fixed width one for raw text, meaning code,
+text files and Markdown's source.</p>
+<h3 id="vim-motions">Vim motions</h3>
+<p>Turn on Vim motions in Settings, under General, to edit text files and
+Markdown's source with vim's keys. Esc goes to normal mode; <code>i</code>,
+<code>a</code> and <code>o</code> start typing; <code>v</code> and <code>V</code> select by
+character and by line. Counts, operators such as <code>d</code>, <code>c</code> and
+<code>y</code>, text objects, searching with <code>/</code> and <code>?</code>, and
+<code>.</code> to repeat work as they do in vim, and the mode shows under the
+text. <code>:w</code> saves at once, <code>:q</code> closes the window, <code>:wq</code>
+does both, and <code>:</code> with a number goes to that line.</p>
 <h2 id="inspector">Inspector</h2>
 <figure><img class="shot" src="screenshots/inspector.png" alt="A PDF with the inspector open on the right, listing its file name, folder, size and date, its title, author, subject, keywords, producing application, PDF version and security, and its page count and page size" width="1360" height="796" loading="lazy"></figure>
 <p>The inspector (the info button on the toolbar, or Ctrl+I) opens a panel
@@ -571,20 +615,21 @@ prints.</p>
 <p>Agents work as you do: each change saves by itself and is one step of
 Undo, so you can take back what an agent did.</p>
 <h2 id="saving-and-versions">Saving and versions</h2>
-<p>There is no Save command: edits to PDFs and images are written in place
-a moment after you stop, and when a window closes. Before the first
+<p>There is no Save command: edits to PDFs, images, Markdown and text
+files are written in place a moment after you stop, and when a window closes. Before the first
 write, prev keeps the original as a version in the version history
 folder (<code>~/.local/share/prev/versions</code>; <code>%APPDATA%\prev\versions</code> on
 Windows; <code>~/Library/Application Support/prev/versions</code> on macOS),
-unless the settings say otherwise. For images, the inspector's Revert To
-list puts an earlier version back; Revert To for PDFs is still to come.</p>
+unless the settings say otherwise. For images, Markdown and text files,
+the inspector's Revert To list puts an earlier version back; Revert To for PDFs is still to come.</p>
 <h2 id="settings">Settings</h2>
 <figure><img class="shot" src="screenshots/settings.png" alt="The Appearance tab of Settings: light or dark, the accent color, and how windows look" width="1360" height="796" loading="lazy"></figure>
 <p>Settings opens over the current window, from the gear button at the end
 of the toolbar or Ctrl+,. Close it with its close button, Escape or a
 click outside it. Changes apply to every window at once. Its five tabs
-are General, with the languages and the default app; Appearance, with
-light or dark, colors and how windows look; Assistant, with the models
+are General, with the languages, the default app, Vim motions and Check
+for Updates; Appearance, with light or dark, colors, fonts and how
+windows look; Assistant, with the models
 for <a href="#assistant">the assistant</a>; Agents, for
 <a href="#ai-agents">AI agents</a>; and Storage, with where prev keeps your
 files:</p>

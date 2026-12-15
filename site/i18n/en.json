@@ -511,6 +511,10 @@
   "page": "guide.html",
   "text": "<a1>SVG and Markdown</a1>"
  },
+ "16b3002dd396": {
+  "page": "guide.html",
+  "text": "<a1>Editing Markdown and text</a1>"
+ },
  "9e24965d94e5": {
   "page": "guide.html",
   "text": "<a1>Inspector</a1>"
@@ -543,9 +547,9 @@
   "page": "guide.html",
   "text": "This guide walks through what prev does, in the order you are likely to meet it. Keyboard shortcuts are listed in the <a1>README</a1>; on macOS, use ⌘ where this guide says Ctrl and ⌥ (Option) where it says Alt, and the menu bar lists each shortcut. Shortcuts can be changed; see <a2>Settings</a2>."
  },
- "45d4e0d70b76": {
+ "0a4e38530fa5": {
   "page": "guide.html",
-  "text": "Documents shown: a sample form, a sample annual report, a sample account statement, a newsletter and a landscape image, all fictional and made for prev."
+  "text": "Documents shown: a sample form, a sample annual report, a sample account statement, a newsletter, a landscape image, a planting plan and a drip timer's settings, all fictional and made for prev."
  },
  "a535bff5bb48": {
   "page": "guide.html",
@@ -778,6 +782,46 @@
  "0fd544588366": {
   "page": "guide.html",
   "text": "Markdown files show with tables, task lists, syntax highlighted code and images, and reload when the file changes on disk. The toolbar makes the text larger or smaller (Ctrl+= and Ctrl+-, Ctrl+0 for the normal size), searches the document (Ctrl+F, then Enter or the arrows for the next and previous match) and opens the <a1>inspector</a1> with the file's details and word count. Code is colored to suit the light or dark look, and pictures show at their own size, shrunk only to fit the page. Export saves the whole document as one picture, in any of the image formats, at its actual size or twice as sharp; very long documents are scaled down to fit the 16,383 pixel height some formats allow. Print (Ctrl+P) puts it on pages; see <a2>Printing</a2>."
+ },
+ "b860f4c68961": {
+  "page": "guide.html",
+  "text": "Editing Markdown and text"
+ },
+ "aae9fb5393c3": {
+  "page": "guide.html",
+  "text": "Markdown documents can be edited where they show. Click in a heading, paragraph, list item, quote, table cell or code block and type: the marks stay hidden, Enter starts a new paragraph or list item, and Shift+Enter a new line. A selection can run across paragraphs, code blocks and tables, and copies, cuts and deletes as one. The file saves a moment after you stop typing; see <a1>Saving and versions</a1>."
+ },
+ "629a9923283d": {
+  "page": "guide.html",
+  "text": "Selecting text brings up the format bar. It makes text bold, italic, struck through, code or plain, adds links (Ctrl+B, Ctrl+I and Ctrl+K work too), and sets what the paragraphs are: body text, a heading, a bulleted, numbered or task list, a quote or a code block. On an empty line it inserts a horizontal line, a table or an image. A click on a task list's box ticks or unticks it, and pointing at a link shows a Go button that opens it in the browser, as Ctrl+click does."
+ },
+ "6f8c91e5b0cd": {
+  "page": "guide.html",
+  "text": "The bar of the table being edited adds and deletes rows and columns, aligns a column and deletes the table. A click selects an image, and its bar changes the image's description, chooses another file, opens the image in a window of its own to edit, or deletes it."
+ },
+ "5f0eb343b2ac": {
+  "page": "guide.html",
+  "text": "The source"
+ },
+ "7a128598d933": {
+  "page": "guide.html",
+  "text": "Edit source, in the toolbar, shows the file's Markdown beside the document, with its marks dimmed. The document follows each keystroke, and the cursor's line and column show under the source. Drag the line between them to make either side wider; the next window opens with it where you left it."
+ },
+ "0a988a505d4f": {
+  "page": "guide.html",
+  "text": "Text files"
+ },
+ "9eaca755ca67": {
+  "page": "guide.html",
+  "text": "Text files of any kind, such as notes, settings files and scripts, open in the same editor, without a preview. Search, undo and the text size work as in Markdown windows, and the cursor's line and column show under the text. Choose the fonts in Settings, under Appearance: one for Markdown documents, and a fixed width one for raw text, meaning code, text files and Markdown's source."
+ },
+ "e08367359c5d": {
+  "page": "guide.html",
+  "text": "Vim motions"
+ },
+ "b2c178c37ac6": {
+  "page": "guide.html",
+  "text": "Turn on Vim motions in Settings, under General, to edit text files and Markdown's source with vim's keys. Esc goes to normal mode; <code>i</code>, <code>a</code> and <code>o</code> start typing; <code>v</code> and <code>V</code> select by character and by line. Counts, operators such as <code>d</code>, <code>c</code> and <code>y</code>, text objects, searching with <code>/</code> and <code>?</code>, and <code>.</code> to repeat work as they do in vim, and the mode shows under the text. <code>:w</code> saves at once, <code>:q</code> closes the window, <code>:wq</code> does both, and <code>:</code> with a number goes to that line."
  },
  "8222c902ae07": {
   "page": "guide.html",
@@ -1183,17 +1227,17 @@
   "page": "guide.html",
   "text": "Saving and versions"
  },
- "a3cfcfefaf3d": {
+ "118b45b90fe2": {
   "page": "guide.html",
-  "text": "There is no Save command: edits to PDFs and images are written in place a moment after you stop, and when a window closes. Before the first write, prev keeps the original as a version in the version history folder (<code>~/.local/share/prev/versions</code>; <code>%APPDATA%\\prev\\versions</code> on Windows; <code>~/Library/Application Support/prev/versions</code> on macOS), unless the settings say otherwise. For images, the inspector's Revert To list puts an earlier version back; Revert To for PDFs is still to come."
+  "text": "There is no Save command: edits to PDFs, images, Markdown and text files are written in place a moment after you stop, and when a window closes. Before the first write, prev keeps the original as a version in the version history folder (<code>~/.local/share/prev/versions</code>; <code>%APPDATA%\\prev\\versions</code> on Windows; <code>~/Library/Application Support/prev/versions</code> on macOS), unless the settings say otherwise. For images, Markdown and text files, the inspector's Revert To list puts an earlier version back; Revert To for PDFs is still to come."
  },
  "c7f73bb54d92": {
   "page": "guide.html",
   "text": "Settings"
  },
- "fa337edf900c": {
+ "e5ed4659d00a": {
   "page": "guide.html",
-  "text": "Settings opens over the current window, from the gear button at the end of the toolbar or Ctrl+,. Close it with its close button, Escape or a click outside it. Changes apply to every window at once. Its five tabs are General, with the languages and the default app; Appearance, with light or dark, colors and how windows look; Assistant, with the models for <a1>the assistant</a1>; Agents, for <a2>AI agents</a2>; and Storage, with where prev keeps your files:"
+  "text": "Settings opens over the current window, from the gear button at the end of the toolbar or Ctrl+,. Close it with its close button, Escape or a click outside it. Changes apply to every window at once. Its five tabs are General, with the languages, the default app, Vim motions and Check for Updates; Appearance, with light or dark, colors, fonts and how windows look; Assistant, with the models for <a1>the assistant</a1>; Agents, for <a2>AI agents</a2>; and Storage, with where prev keeps your files:"
  },
  "04846aae4f2e": {
   "page": "guide.html",
@@ -1405,6 +1449,21 @@
  "d28357d29bc2": {
   "page": "guide.html",
   "text": "A photo open with the Adjust Color panel",
+  "attribute": true
+ },
+ "9ad2178efe75": {
+  "page": "guide.html",
+  "text": "The spring planting plan with &quot;three weekends in April&quot; selected and the format bar above it: bold, italic, strikethrough, code, plain text and link, Body text, the three kinds of list, quote and code block",
+  "attribute": true
+ },
+ "c89744ba17f1": {
+  "page": "guide.html",
+  "text": "The planting plan with its Markdown source on the left and the document on the right, a row for bed 17 typed into the source's table and already shown in the document",
+  "attribute": true
+ },
+ "a8b0e8e91748": {
+  "page": "guide.html",
+  "text": "A drip timer's settings file with the Potatoes zone selected in Vim's Visual Line mode, VISUAL LINE under the text and the cursor on line 23",
   "attribute": true
  },
  "0578216ed437": {
