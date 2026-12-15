@@ -32,13 +32,19 @@ deb [arch=$debarch] http://ports.ubuntu.com/ubuntu-ports $codename-security main
 SOURCES
 sudo dpkg --add-architecture "$debarch"
 sudo apt-get update
-# Runtime libraries both architectures install need one version, and ports can lag behind the main archive.
+# Runtime libraries both architectures install need one version, the newest both archives have, as ports and the main archive get updates on different days.
 base=$(apt-cache depends "libgcc-s1:$debarch" | sed -n 's/.*Depends: \(gcc-[0-9]*-base\).*/\1/p')
 pins=
 for package in $base libgcc-s1 libstdc++6; do
-  version=$(apt-cache policy "$package:$debarch" | sed -n 's/^  Candidate: //p')
-  [ -n "$version" ] && [ "$version" != "(none)" ] &&
-    pins="$pins $package=$version $package:$debarch=$version"
+  version=
+  hosted=$(apt-cache show "$package:$host" 2>/dev/null | sed -n 's/^Version: //p')
+  for offered in $(apt-cache show "$package:$debarch" 2>/dev/null | sed -n 's/^Version: //p'); do
+    grep -qxF -- "$offered" <<<"$hosted" || continue
+    if [ -z "$version" ] || dpkg --compare-versions "$offered" gt "$version"; then
+      version=$offered
+    fi
+  done
+  [ -n "$version" ] && pins="$pins $package=$version $package:$debarch=$version"
 done
 sudo apt-get install -y --allow-downgrades --no-install-recommends $pins \
   clang libclang-dev pkg-config desktop-file-utils file qemu-user-static \
