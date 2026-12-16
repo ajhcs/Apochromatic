@@ -203,6 +203,34 @@ html:not([lang="en"]) .lede-rest { width: auto; min-width: 0; margin-inline-star
 
 .shot { display: block; width: 100%; height: auto; border-radius: 16px; box-shadow: var(--shadow); }
 .hero-shot { margin-top: 40px; box-shadow: var(--hero-shadow); }
+/* On hover, a note that a screenshot shows prev in English; the figure is
+   one cell, so the note sits over the picture above any caption. */
+figure:has(> .shot-note) { display: grid; align-content: start; }
+figure > .shot, figure > .shot-note { grid-area: 1 / 1; }
+.shot-note {
+  align-self: end;
+  justify-self: start;
+  margin: 0 0 12px;
+  margin-inline-start: 12px;
+  max-width: calc(100% - 24px);
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.72);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  text-align: start;
+  opacity: 0;
+  transition: opacity 150ms ease;
+  pointer-events: none;
+}
+@media (hover: hover) {
+  figure:hover > .shot-note { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shot-note { transition: none; }
+}
 
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
 .grid article { background: var(--surface-container); border-radius: 20px; padding: 22px 24px; }
