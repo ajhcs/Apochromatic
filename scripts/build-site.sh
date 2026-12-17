@@ -20,7 +20,7 @@ rm -rf "$out/i18n"
 # be signed in, as GH_TOKEN in CI.
 release=$(mktemp)
 trap 'rm -f "$release"' EXIT
-gh api repos/scrambletoolsllc/prev/releases/latest >"$release"
+gh api repos/scrambletools/prev/releases/latest >"$release"
 python3 "$root/scripts/site-i18n.py" build "$out" "$release"
 cp "$root/data/icons/hicolor/scalable/apps/run.prev.svg" "$out/icon.svg"
 cp -r "$root/docs/screenshots/." "$out/screenshots/"

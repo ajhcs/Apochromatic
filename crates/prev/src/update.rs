@@ -18,11 +18,11 @@ const INSTALLS: &[Kind] = &[
 ];
 
 /// prev's Arch package builds from its release's PKGBUILD, as the AUR has none.
-const ARCH: &str = "mkdir -p prev-update && cd prev-update && curl -fLO 'https://github.com/scrambletoolsllc/prev/releases/latest/download/{PKGBUILD,prev.install}' && makepkg -si";
+const ARCH: &str = "mkdir -p prev-update && cd prev-update && curl -fLO 'https://github.com/scrambletools/prev/releases/latest/download/{PKGBUILD,prev.install}' && makepkg -si";
 
 pub const APP: App = App {
     name: "prev",
-    repo: "scrambletoolsllc/prev",
+    repo: "scrambletools/prev",
     version: env!("CARGO_PKG_VERSION"),
     production: prev_store::paths::PRODUCTION,
     key: KEY,

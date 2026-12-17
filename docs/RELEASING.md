@@ -97,9 +97,9 @@ up again, such as in a new account:
    `Scramble-Tools-Authority` in the account `Scramble-Tools`.
 4. In Microsoft Entra ID, register an app, such as `prev`, and add a
    federated credential for GitHub Actions: organization
-   `scrambletoolsllc`, repository `prev`, entity type Environment, name
+   `scrambletools`, repository `prev`, entity type Environment, name
    `release`. GitHub names the run by its ids, so the subject is
-   `repo:scrambletoolsllc@339905752/prev@1388495165:environment:release`.
+   `repo:scrambletools@339924107/prev@1388495165:environment:release`.
    Give the app the role "Artifact Signing Certificate Profile Signer"
    on the account (Access control (IAM), Add role assignment, then
    search for the app by name).

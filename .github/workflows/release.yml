@@ -467,7 +467,7 @@ jobs:
           [ -n "$UPDATE_SIGNING_KEY" ] || { echo "UPDATE_SIGNING_KEY is not set" >&2; exit 1; }
           # The manifest script from scramble-ui at the commit prev is built with.
           rev=$(sed -n 's/^scramble-ui = .*rev = "\([0-9a-f]*\)".*/\1/p' Cargo.toml)
-          curl -fsSL "https://raw.githubusercontent.com/scrambletoolsllc/scramble-ui/$rev/scripts/update-manifest.py" \
+          curl -fsSL "https://raw.githubusercontent.com/scrambletools/scramble-ui/$rev/scripts/update-manifest.py" \
             -o "$RUNNER_TEMP/update-manifest.py"
           key="$RUNNER_TEMP/update-key.pem"
           trap 'rm -f "$key"' EXIT
