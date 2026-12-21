@@ -208,7 +208,7 @@ fn checksum(bytes: &[u8]) -> u32 {
 }
 
 /// The tables as a font file with correct checksums.
-fn assemble(tables: &BTreeMap<[u8; 4], Vec<u8>>) -> Vec<u8> {
+pub(crate) fn assemble(tables: &BTreeMap<[u8; 4], Vec<u8>>) -> Vec<u8> {
     let count = tables.len() as u16;
     let selector = count.max(1).ilog2() as u16;
     let range = (1u16 << selector) * 16;

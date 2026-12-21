@@ -403,8 +403,14 @@ fn pick(index: &Index, candidates: &[u32], want: Want) -> Option<u32> {
 /// Glyph for a character; the symbol area is tried first in symbol fonts.
 fn glyph_for(face: &rustybuzz::ttf_parser::Face<'_>, character: char, symbol: bool) -> Option<u16> {
     let code = character as u32;
-    if symbol && (0x20..=0xFF).contains(&code) {
-        let found = symbol_subtable(face, 0xF000 + code).or_else(|| symbol_subtable(face, code));
+    // Wingdings and the like are keyed at U+F020 and up in some fonts and at
+    // U+0020 in others; text may use either spelling.
+    let low = match code {
+        0x20..=0xFF | 0xF020..=0xF0FF if symbol => Some(code & 0xFF),
+        _ => None,
+    };
+    if let Some(low) = low {
+        let found = symbol_subtable(face, 0xF000 + low).or_else(|| symbol_subtable(face, low));
         if found.is_some() {
             return found;
         }
@@ -740,6 +746,144 @@ mod tests {
         assert!(book.with_character('\u{0e01}', &like).is_none());
         assert!(book.with_character('\n', &like).is_none());
         assert_eq!(locked(&book.characters).len(), 2);
+    }
+
+    /// A font with three glyphs and a symbol cmap, keyed the way Wingdings
+    /// is: 'A' at U+F041 and a bullet at U+F0A7.
+    fn symbol_font() -> Vec<u8> {
+        let mut cmap = Vec::new();
+        let (ends, starts, deltas): ([u16; 3], [u16; 3], [u16; 3]) = (
+            [0xF041, 0xF0A7, 0xFFFF],
+            [0xF041, 0xF0A7, 0xFFFF],
+            [1u16.wrapping_sub(0xF041), 2u16.wrapping_sub(0xF0A7), 1],
+        );
+        let words: Vec<u16> = [4, 16 + 8 * 3 + 2, 0, 6, 4, 1, 2]
+            .into_iter()
+            .chain(ends)
+            .chain([0])
+            .chain(starts)
+            .chain(deltas)
+            .chain([0, 0, 0])
+            .collect();
+        for word in [0u16, 1, 3, 0] {
+            cmap.extend_from_slice(&word.to_be_bytes());
+        }
+        cmap.extend_from_slice(&12u32.to_be_bytes());
+        for word in words {
+            cmap.extend_from_slice(&word.to_be_bytes());
+        }
+        let mut head = vec![0u8; 54];
+        head[18..20].copy_from_slice(&1000u16.to_be_bytes());
+        let mut hhea = vec![0u8; 36];
+        hhea[4..6].copy_from_slice(&800i16.to_be_bytes());
+        hhea[6..8].copy_from_slice(&(-200i16).to_be_bytes());
+        hhea[34..36].copy_from_slice(&3u16.to_be_bytes());
+        let mut maxp = vec![0, 0, 0x50, 0, 0, 3];
+        maxp.truncate(6);
+        let hmtx: Vec<u8> = (0..3).flat_map(|_| [0x02, 0x58, 0, 0]).collect();
+        let tables = [
+            (*b"cmap", cmap),
+            (*b"head", head),
+            (*b"hhea", hhea),
+            (*b"hmtx", hmtx),
+            (*b"maxp", maxp),
+        ];
+        subset::assemble(&tables.into_iter().collect())
+    }
+
+    #[test]
+    fn symbol_fonts_answer_both_spellings() {
+        let bytes = symbol_font();
+        let face = Face::from_bytes("Symbolic", bytes.clone(), Style::default()).expect("parses");
+        assert!(face.symbol);
+        for (plain, private, glyph) in [('A', '\u{f041}', 1), ('\u{a7}', '\u{f0a7}', 2)] {
+            assert_eq!(face.glyph(plain), Some(glyph));
+            assert_eq!(face.glyph(private), Some(glyph));
+            assert!(face.has(private));
+            assert_eq!(face.shape(&private.to_string(), false)[0].id, glyph);
+        }
+        assert_eq!(face.glyph('B'), None);
+        assert_eq!(face.glyph('\u{f042}'), None);
+
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("s.ttf"), &bytes).unwrap();
+        let book = FontBook::with_roots(None, vec![dir.path().to_path_buf()]);
+        let like = book.bundled(Want::new(Style::default()));
+        let found = book.with_character('\u{f0a7}', &like).expect("covered");
+        assert_eq!(found.glyph('\u{f0a7}'), Some(2));
+        assert!(book.with_character('\u{f0a8}', &like).is_none());
+    }
+
+    #[test]
+    fn installed_wingdings_answers_private_use_bullets() {
+        let book = FontBook::system(None);
+        let Some(face) = book.find("Wingdings", Style::default()) else {
+            eprintln!("skipped: Wingdings is not installed");
+            return;
+        };
+        assert!(face.symbol);
+        for low in ['\u{a7}', '\u{b7}'] {
+            let private = char::from_u32(0xF000 + low as u32).unwrap();
+            assert!(face.glyph(low).is_some());
+            assert_eq!(face.glyph(low), face.glyph(private));
+            assert_eq!(
+                face.shape(&private.to_string(), false)[0].id,
+                face.glyph(low).unwrap()
+            );
+        }
+    }
+
+    #[test]
+    fn subset_of_a_later_collection_face_keeps_its_outline() {
+        use rustybuzz::ttf_parser::{GlyphId, OutlineBuilder};
+        struct Nothing;
+        impl OutlineBuilder for Nothing {
+            fn move_to(&mut self, _: f32, _: f32) {}
+            fn line_to(&mut self, _: f32, _: f32) {}
+            fn quad_to(&mut self, _: f32, _: f32, _: f32, _: f32) {}
+            fn curve_to(&mut self, _: f32, _: f32, _: f32, _: f32, _: f32, _: f32) {}
+            fn close(&mut self) {}
+        }
+        let windows = std::env::var_os("WINDIR")
+            .map(PathBuf::from)
+            .unwrap_or_default();
+        let candidates = ["msgothic.ttc", "cambria.ttc", "simsun.ttc", "msyh.ttc"];
+        let Some((data, index)) = candidates.iter().find_map(|name| {
+            let data = std::fs::read(windows.join("Fonts").join(name)).ok()?;
+            let count = rustybuzz::ttf_parser::fonts_in_collection(&data)?;
+            (count > 1).then_some((data, 1))
+        }) else {
+            eprintln!("skipped: no font collection installed");
+            return;
+        };
+        let original = rustybuzz::ttf_parser::Face::parse(&data, index).unwrap();
+        let glyph = original
+            .glyph_index('A')
+            .or_else(|| original.glyph_index('\u{3042}'))
+            .unwrap();
+        let Some(rect) = original.outline_glyph(glyph, &mut Nothing) else {
+            return eprintln!("skipped: glyph has no outline");
+        };
+        let face = Face {
+            source: Source::Owned(data.clone().into()),
+            index,
+            ..Face::build(
+                "c",
+                Source::Owned(data.into()),
+                index,
+                Want::new(Style::default()),
+                None,
+            )
+            .unwrap()
+        };
+        let Subset::TrueType(bytes) = face.subset(&[glyph.0]) else {
+            return eprintln!("skipped: collection face has CFF outlines");
+        };
+        let cut = rustybuzz::ttf_parser::Face::parse(&bytes, 0).expect("subset parses on its own");
+        let kept = cut
+            .outline_glyph(GlyphId(glyph.0), &mut Nothing)
+            .expect("outline kept");
+        assert_eq!((kept.x_min, kept.y_max), (rect.x_min, rect.y_max));
     }
 
     #[test]
