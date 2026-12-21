@@ -146,6 +146,7 @@ pub fn slide(job: Job<'_>) {
             .into_iter()
             .flatten()
             .collect(),
+        duotones: HashMap::new(),
     };
 
     let show = |root: Node<'_>| root.attribute("showMasterSp") != Some("0");
@@ -785,7 +786,7 @@ fn draw_shape<'a>(
             }
             _ => {}
         }
-        if let (Some(line), true) = (&line, part.stroked) {
+        if let (Some(line), true, false) = (&line, part.stroked, feathered) {
             let path = trimmed_if_open(&part.path, line);
             render.canvas.stroke(&path, &line.stroke);
             if is_open(&part.path) {
@@ -887,16 +888,36 @@ fn unspun<'a>(fill: Fill<'a>, element: Node<'_>, placed: Placed) -> Fill<'a> {
     if !fixed || placed.rotation.abs() < 0.01 {
         return Fill::Paint(Paint::Gradient(gradient));
     }
-    let back = Affine::translate(-placed.width / 2.0, -placed.height / 2.0)
-        .then(Affine::rotate(-placed.rotation))
-        .then(Affine::translate(placed.width / 2.0, placed.height / 2.0));
+    let turn = Affine::rotate(-placed.rotation);
+    let (half_w, half_h) = (placed.width / 2.0, placed.height / 2.0);
     gradient.kind = match gradient.kind {
-        GradientKind::Linear { from, to } => GradientKind::Linear {
-            from: back.apply(from),
-            to: back.apply(to),
-        },
+        GradientKind::Linear { from, to } => {
+            // The ramp keeps its slide direction and spans the box in it.
+            let step = turn.apply(Point {
+                x: to.x - from.x,
+                y: to.y - from.y,
+            });
+            let origin = turn.apply(Point { x: 0.0, y: 0.0 });
+            let (dx, dy) = (step.x - origin.x, step.y - origin.y);
+            let length = dx.hypot(dy).max(f32::EPSILON);
+            let (dx, dy) = (dx / length, dy / length);
+            let reach = (half_w * dx).abs() + (half_h * dy).abs();
+            GradientKind::Linear {
+                from: Point {
+                    x: half_w - dx * reach,
+                    y: half_h - dy * reach,
+                },
+                to: Point {
+                    x: half_w + dx * reach,
+                    y: half_h + dy * reach,
+                },
+            }
+        }
         GradientKind::Radial { center, radius } => GradientKind::Radial {
-            center: back.apply(center),
+            center: Affine::translate(-half_w, -half_h)
+                .then(turn)
+                .then(Affine::translate(half_w, half_h))
+                .apply(center),
             radius,
         },
     };
@@ -1234,12 +1255,12 @@ fn draw_blip(
         };
         let two_tone = child(blip, "duotone").and_then(|effect| {
             duotone::recolored(
-                &mut render.pdf,
-                &render.palette,
+                render,
                 effect,
                 placeholder,
                 &part,
                 &bytes,
+                child(fill, "tile").is_some(),
             )
         });
         if let Some(picture) = two_tone.or_else(|| render.pdf.picture(&part, &bytes)) {

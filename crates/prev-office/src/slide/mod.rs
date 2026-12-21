@@ -290,6 +290,8 @@ pub struct Render<'d> {
     /// inherits from them (picture bullets).
     #[allow(dead_code)]
     pub inherited: Vec<Arc<Relations>>,
+    /// Recolored pictures already made for this slide, by name.
+    pub duotones: std::collections::HashMap<String, Option<Picture>>,
 }
 
 impl Render<'_> {
