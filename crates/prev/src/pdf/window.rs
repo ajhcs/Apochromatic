@@ -11,7 +11,7 @@ use iced::keyboard::{Key, Modifiers, key::Named};
 use iced::widget::scrollable::{Direction, Scrollbar, Viewport};
 use iced::widget::{Id, container, image, mouse_area, operation, scrollable, space, text_input};
 use iced::{Center, Color, Element, Fill, Length, Task};
-use prev_pdf::engine::{Engine, LinkTarget, OutlineItem};
+use prev_pdf::engine::{Engine, Form, LinkTarget, OutlineItem};
 use prev_pdf::mupdf_engine::MupdfEngine;
 use prev_pdf::worker::{DocumentHandle, DocumentInfo, Opened, RenderPool, flatten};
 use prev_store::bookmarks::{self, Bookmark, BookmarkStore};
@@ -732,6 +732,20 @@ impl PdfWindow {
                 Task::none()
             }
             Request::DragOut(out) => self.drag_out(out),
+            Request::PagesAdded { finished } => {
+                let (offset, height) = self.thumbnails_view;
+                let thumbnails = self.thumbnails_for(offset, height);
+                let State::Ready(viewer) = &self.state else {
+                    return thumbnails;
+                };
+                if !finished {
+                    return thumbnails;
+                }
+                let outline = Task::perform(viewer.handle.outline(), |result| {
+                    Message::OutlineLoaded(flatten(result).unwrap_or_default())
+                });
+                Task::batch([thumbnails, outline])
+            }
             Request::PagesChanged => {
                 let State::Ready(viewer) = &self.state else {
                     return Task::none();
@@ -886,9 +900,15 @@ impl PdfWindow {
                 self.viewer_update(PdfMessage::ScrollBy { dx: 0.0, dy: 1.0 })
             }
             Message::OutlineLoaded(outline) => {
-                self.outline_loaded = true;
+                // A document still being laid out loads its outline again,
+                // which must not bring back a sidebar closed since.
+                let again = std::mem::replace(&mut self.outline_loaded, true) && self.read_only;
                 if let State::Ready(viewer) = &mut self.state {
-                    if !outline.is_empty() && self.sidebar.is_none() && !self.read_only {
+                    if !outline.is_empty()
+                        && self.sidebar.is_none()
+                        && !again
+                        && viewer.info.form != Form::Slides
+                    {
                         self.sidebar = Some(Sidebar::Contents);
                     }
                     viewer.info.outline = outline;
@@ -1045,16 +1065,24 @@ impl PdfWindow {
             self.state = State::Failed(crate::fl!("pdf-no-pages"));
             return Task::none();
         }
-        if info.read_only {
+        self.read_only = info.read_only;
+        let form = info.form;
+        if form == Form::Slides {
             // A deck shows its slides, one at a time, not a table of
             // contents.
-            self.read_only = true;
             self.sidebar = Some(Sidebar::Thumbnails);
         }
         if let Some(store) = bookmarks::default_path() {
             self.bookmarks = BookmarkStore::load_from(&store).get(&self.path).to_vec();
         }
         let outline = handle.outline();
+        let growth = if info.read_only {
+            Task::run(handle.growth(info.page_sizes.len()), |grown| {
+                Message::Viewer(PdfMessage::Grown(grown))
+            })
+        } else {
+            Task::none()
+        };
         self.state = State::Ready(Box::new(PdfViewer::new(handle, info, render_pool())));
         let outline = Task::perform(outline, |result| {
             Message::OutlineLoaded(flatten(result).unwrap_or_default())
@@ -1078,12 +1106,12 @@ impl PdfWindow {
                 viewer.pending_view = self.start_view.take();
             }
             task
-        } else if self.read_only {
+        } else if form == Form::Slides {
             Task::batch([
                 self.viewer_update(PdfMessage::SetMode(ViewMode::SinglePage)),
                 self.viewer_update(PdfMessage::Zoom(Zoom::FitPage)),
             ])
-        } else if std::mem::take(&mut self.fit_page_on_open) {
+        } else if std::mem::take(&mut self.fit_page_on_open) || form == Form::Book {
             self.viewer_update(PdfMessage::Zoom(Zoom::FitPage))
         } else {
             Task::none()
@@ -1092,6 +1120,7 @@ impl PdfWindow {
             self.viewer_update(PdfMessage::DeviceScale(scale)),
             self.thumbnails_for(0.0, 1000.0),
             outline,
+            growth,
             bench,
             initial_view,
         ])
@@ -1263,13 +1292,7 @@ impl PdfWindow {
                 page: 0,
                 point: None,
             }),
-            Action::LastPage => {
-                let last = viewer.page_count() - 1;
-                self.viewer_update(PdfMessage::GoTo {
-                    page: last,
-                    point: None,
-                })
-            }
+            Action::LastPage => self.viewer_update(PdfMessage::LastPage),
             Action::Print => self.update(Message::Print),
             Action::Slideshow => self.toggle_slideshow(),
             Action::Escape if self.slideshow.is_some() => self.toggle_slideshow(),
@@ -1674,7 +1697,12 @@ impl PdfWindow {
             .size(14)
             .padding([5, 4])
             .width(48);
-        let pages_label = crate::fl!("pdf-page-of", count = viewer.page_count());
+        // A plus says that pages are still being laid out.
+        let pages_label = if viewer.growing {
+            crate::fl!("pdf-page-of", count = format!("{}+", viewer.page_count()))
+        } else {
+            crate::fl!("pdf-page-of", count = viewer.page_count())
+        };
         let pages_width = ui::font::measure(&pages_label, Type::BodyMedium).ceil();
         let pages = ui::styled(pages_label, Type::BodyMedium).style(style::on_surface_variant);
         let fit = |glyph: Icon, label: String, selected: bool, zoom: Zoom| {
@@ -2207,9 +2235,9 @@ fn resolve_page(input: &str, viewer: &PdfViewer) -> Option<usize> {
         return Some(page);
     }
     let number: usize = input.parse().ok()?;
-    (1..=viewer.page_count())
-        .contains(&number)
-        .then(|| number - 1)
+    // A page not laid out yet is shown once it is.
+    let known = number <= viewer.page_count() || viewer.growing;
+    number.checked_sub(1).filter(|_| known)
 }
 
 #[cfg(test)]

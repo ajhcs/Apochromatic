@@ -10,7 +10,7 @@ use iced::widget::image::Handle;
 use prev_pdf::engine::{Bitmap, Link, LinkTarget, PageDisplay};
 use prev_pdf::geometry::{PixelRect, Point, Quad, Rect, Size};
 use prev_pdf::text::{Selection, TextLayout};
-use prev_pdf::worker::{DocumentHandle, DocumentInfo, RenderPool, SearchEvent, Ticket};
+use prev_pdf::worker::{DocumentHandle, DocumentInfo, Grown, RenderPool, SearchEvent, Ticket};
 
 use super::layout::{self, Area, Fit, Layout, ViewMode};
 pub use pages::Pick;
@@ -145,6 +145,9 @@ pub enum PdfMessage {
     Editing(editing::EditMessage),
     SearchChanged(String),
     SearchEvent(u64, SearchEvent),
+    /// More of the document has been laid out.
+    Grown(Grown),
+    LastPage,
     NextMatch,
     PreviousMatch,
     /// A result about pages, from before or after the page numbers last
@@ -170,9 +173,23 @@ pub enum Request {
     /// Pages were added, removed, moved or changed: thumbnails, outline
     /// and notes need loading again.
     PagesChanged,
+    /// Pages joined at the end; `finished` when there are no more to come.
+    PagesAdded {
+        finished: bool,
+    },
     Notice(String),
     /// Selected text or an area is being dragged out of the document.
     DragOut(editing::Outgoing),
+}
+
+/// A page to show once it is laid out, unless the reader moves on first.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Awaited {
+    /// The last page of all when `None`.
+    page: Option<usize>,
+    point: Option<Point>,
+    /// Where the view was when it was asked for.
+    from: (f32, f32),
 }
 
 #[derive(Debug, Default)]
@@ -231,6 +248,9 @@ pub struct PdfViewer {
     resized_at: Option<Instant>,
     /// Whether a `SizeSettled` check is already on its way.
     settle_pending: bool,
+    /// More pages may still join at the end.
+    pub growing: bool,
+    awaited: Option<Awaited>,
     pub search: SearchState,
     requests: Vec<Request>,
     pub markup: HashMap<usize, PageMarkup>,
@@ -305,6 +325,8 @@ impl PdfViewer {
             edge_ticking: false,
             resized_at: None,
             settle_pending: false,
+            growing: false,
+            awaited: None,
             search: SearchState::default(),
             requests: Vec::new(),
             markup: HashMap::new(),
@@ -644,6 +666,14 @@ impl PdfViewer {
                 self.search_event(generation, event);
                 Task::none()
             }
+            PdfMessage::Grown(grown) => self.grown(grown),
+            PdfMessage::LastPage => {
+                let task = self.go_to(self.page_count().saturating_sub(1), None);
+                if self.growing {
+                    self.wait_for(None, None);
+                }
+                task
+            }
             PdfMessage::NextMatch => self.step_match(1),
             PdfMessage::PreviousMatch => self.step_match(-1),
             PdfMessage::Fresh(epoch, message) if epoch == self.epoch => self.update(*message),
@@ -652,10 +682,80 @@ impl PdfViewer {
         }
     }
 
+    fn wait_for(&mut self, page: Option<usize>, point: Option<Point>) {
+        self.awaited = Some(Awaited {
+            page,
+            point,
+            from: (self.view.x, self.view.y),
+        });
+    }
+
+    /// Adds pages laid out since the document opened. What is on screen
+    /// stays where it is, at the zoom it has.
+    fn grown(&mut self, grown: Grown) -> Task<PdfMessage> {
+        let before = self.page_count();
+        self.growing = !grown.finished;
+        if grown.first != before {
+            return Task::none();
+        }
+        if !grown.page_sizes.is_empty() {
+            let everything = self.everything();
+            let all_text = self
+                .selection
+                .is_some_and(|selection| Some(selection) == everything);
+            let all_pages = before > 1 && self.selected_pages.len() == before;
+            self.info.page_sizes.extend(grown.page_sizes);
+            self.info.page_labels.extend(grown.page_labels);
+            if all_text {
+                self.selection = self.everything();
+            }
+            if all_pages {
+                self.select_all_pages();
+            }
+            // A wider page further on must not change the zoom of the one
+            // being read. Two pages are fitted as a pair, which the first
+            // page alone was not.
+            let zoom = (self.mode != ViewMode::TwoPages).then_some(self.layout.zoom);
+            self.relayout_in_place_at(zoom);
+        }
+        if grown.finished {
+            // Links to pages that were not known yet lead somewhere now.
+            self.links.clear();
+            self.links_requested.clear();
+        }
+        self.requests.push(Request::PagesAdded {
+            finished: grown.finished,
+        });
+        let arrived = self.awaited.and_then(|awaited| {
+            let (x, y) = awaited.from;
+            if (self.view.x - x).abs() > 1.0 || (self.view.y - y).abs() > 1.0 {
+                self.awaited = None;
+                return None;
+            }
+            let page = match awaited.page {
+                Some(page) => (page < self.page_count()).then_some(page),
+                None => grown.finished.then(|| self.page_count() - 1),
+            };
+            if page.is_some() || grown.finished {
+                self.awaited = None;
+            }
+            Some((page?, awaited.point))
+        });
+        match arrived {
+            Some((page, point)) => self.go_to(page, point),
+            None => self.schedule(),
+        }
+    }
+
     /// Keep the top-left point and its distance from the page edge. A
     /// toolbar change must preserve both the first margin and a zoomed
     /// single page's pan position.
     fn relayout_in_place(&mut self) {
+        self.relayout_in_place_at(None);
+    }
+
+    /// The same at `zoom`, or at the one the view is fitted to.
+    fn relayout_in_place_at(&mut self, zoom: Option<f32>) {
         let anchor = self
             .layout
             .hit_nearest(self.view.x, self.view.y)
@@ -663,11 +763,27 @@ impl PdfViewer {
                 let (x, y) = self.layout.to_document(page, point)?;
                 Some((page, point, x - self.view.x, y - self.view.y))
             });
-        self.relayout();
+        match zoom {
+            Some(zoom) => {
+                self.layout = layout::layout(
+                    self.mode,
+                    &self.info.page_sizes,
+                    self.current,
+                    zoom,
+                    size_of(&self.view),
+                );
+            }
+            None => self.relayout(),
+        }
         if let Some((page, point, dx, dy)) = anchor
             && let Some((x, y)) = self.layout.to_document(page, point)
         {
-            self.scroll_to(x - dx, y - dy);
+            let (x, y) = (x - dx, y - dy);
+            // Scrolling to where the view already is would stop a scroll
+            // that is under way.
+            if zoom.is_none() || (x - self.view.x).abs() > 0.5 || (y - self.view.y).abs() > 0.5 {
+                self.scroll_to(x, y);
+            }
         }
     }
 
@@ -801,6 +917,9 @@ impl PdfViewer {
 
     fn go_to(&mut self, page: usize, point: Option<Point>) -> Task<PdfMessage> {
         if page >= self.page_count() {
+            if self.growing {
+                self.wait_for(Some(page), point);
+            }
             return Task::none();
         }
         self.current = page;
@@ -1182,17 +1301,21 @@ impl PdfViewer {
     }
 
     pub fn select_all(&mut self) {
+        self.selection = self.everything();
+    }
+
+    fn everything(&self) -> Option<TextSelection> {
         let last = self.page_count().saturating_sub(1);
         let end = self
             .info
             .page_sizes
             .get(last)
             .map_or(Point::default(), |size| Point::new(size.width, size.height));
-        self.selection = Some(TextSelection {
+        Some(TextSelection {
             anchor: (0, Point::default()),
             focus: (last, end),
             granularity: Granularity::Character,
-        });
+        })
     }
 
     /// Copies the selection, loading text for pages not yet seen.
@@ -1331,4 +1454,125 @@ fn to_handle(bitmap: Bitmap) -> (Handle, usize) {
         Handle::from_rgba(bitmap.width, bitmap.height, bitmap.pixels),
         bytes,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const PAGE: Size = Size::new(432.0, 648.0);
+
+    /// A viewer of `count` pages with no document behind it.
+    fn viewer(count: usize) -> PdfViewer {
+        struct Nothing;
+        impl prev_pdf::engine::Engine for Nothing {
+            fn open(
+                &self,
+                _: &std::path::Path,
+            ) -> prev_pdf::engine::Result<Box<dyn prev_pdf::engine::Document>> {
+                Err(prev_pdf::engine::Error::NoPages)
+            }
+        }
+        let (handle, _) = DocumentHandle::open(Arc::new(Nothing), "book".into());
+        let info = DocumentInfo {
+            page_sizes: vec![PAGE; count],
+            page_labels: vec![None; count],
+            title: None,
+            read_only: true,
+            form: Default::default(),
+            outline: Vec::new(),
+        };
+        PdfViewer::new(handle, info, RenderPool::new(1))
+    }
+
+    fn grow(viewer: &mut PdfViewer, sizes: Vec<Size>, finished: bool) {
+        let first = viewer.page_count();
+        let _ = viewer.update(PdfMessage::Grown(Grown {
+            first,
+            page_labels: vec![None; sizes.len()],
+            page_sizes: sizes,
+            finished,
+        }));
+    }
+
+    fn scrolls(viewer: &mut PdfViewer) -> bool {
+        viewer
+            .take_requests()
+            .iter()
+            .any(|request| matches!(request, Request::ScrollTo { .. }))
+    }
+
+    #[test]
+    fn pages_join_without_moving_what_is_read() {
+        for mode in [ViewMode::Continuous, ViewMode::SinglePage] {
+            let mut viewer = viewer(10);
+            let _ = viewer.update(PdfMessage::SetMode(mode));
+            let _ = viewer.go_to(4, Some(Point::new(0.0, 100.0)));
+            viewer.take_requests();
+            let (view, zoom, current) = (viewer.view, viewer.layout.zoom, viewer.current);
+            // A wider page further on would change a zoom fitted to all.
+            grow(&mut viewer, vec![PAGE, Size::new(900.0, 648.0)], false);
+            assert!(viewer.growing);
+            assert_eq!(viewer.page_count(), 12);
+            assert_eq!((viewer.layout.zoom, viewer.current), (zoom, current));
+            let area = viewer.layout.page_area(4).unwrap();
+            assert!((viewer.view.y - view.y).abs() < 0.5, "{mode:?}");
+            assert!(area.y <= viewer.view.y + viewer.view.height);
+            grow(&mut viewer, vec![PAGE], true);
+            assert!(!viewer.growing);
+        }
+    }
+
+    #[test]
+    fn a_scroll_under_way_is_left_alone() {
+        let mut viewer = viewer(10);
+        let _ = viewer.go_to(4, None);
+        viewer.take_requests();
+        grow(&mut viewer, vec![PAGE; 5], false);
+        assert!(!scrolls(&mut viewer));
+    }
+
+    #[test]
+    fn a_page_asked_for_early_is_shown_once_it_is_there() {
+        let mut viewer = viewer(3);
+        grow(&mut viewer, Vec::new(), false);
+        let _ = viewer.update(PdfMessage::GoTo {
+            page: 6,
+            point: None,
+        });
+        assert_eq!(viewer.current, 0);
+        grow(&mut viewer, vec![PAGE; 2], false);
+        assert_eq!(viewer.current, 0);
+        grow(&mut viewer, vec![PAGE; 2], false);
+        assert_eq!(viewer.current, 6);
+
+        let _ = viewer.update(PdfMessage::LastPage);
+        grow(&mut viewer, vec![PAGE; 5], false);
+        grow(&mut viewer, vec![PAGE; 5], true);
+        assert_eq!(viewer.current, 16);
+    }
+
+    #[test]
+    fn scrolling_away_gives_up_the_page_waited_for() {
+        let mut viewer = viewer(10);
+        grow(&mut viewer, Vec::new(), false);
+        let _ = viewer.update(PdfMessage::LastPage);
+        let _ = viewer.update(PdfMessage::ScrollBy {
+            dx: 0.0,
+            dy: -900.0,
+        });
+        let current = viewer.current;
+        grow(&mut viewer, vec![PAGE; 5], true);
+        assert_eq!(viewer.current, current);
+    }
+
+    #[test]
+    fn everything_selected_covers_pages_added_later() {
+        let mut viewer = viewer(3);
+        viewer.select_all();
+        viewer.select_all_pages();
+        grow(&mut viewer, vec![PAGE; 4], true);
+        assert_eq!(viewer.selection.unwrap().focus.0, 6);
+        assert_eq!(viewer.selected_pages.len(), 7);
+    }
 }

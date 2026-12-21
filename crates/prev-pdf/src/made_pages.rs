@@ -12,7 +12,7 @@ use prev_office::Properties;
 
 use crate::annotation::{Annotation, Field, Removed, StampContent};
 use crate::engine::{
-    CropBox, Document, Error, ExportOptions, Growth, Lifted, Link, Metadata, OutlineItem,
+    CropBox, Document, Error, ExportOptions, Form, Growth, Lifted, Link, Metadata, OutlineItem,
     PageDisplay, RemovedPage, Result,
 };
 use crate::geometry::{Rect, Size};
@@ -34,6 +34,9 @@ const FALLBACK_SIZE: Size = Size {
 pub(crate) trait PageSource {
     /// What the file is, for its information panel: "PowerPoint".
     fn format(&self) -> &str;
+    fn form(&self) -> Form {
+        Form::Paper
+    }
     /// Pages known so far. Asked for often, so it must be cheap.
     fn count(&self) -> usize;
     /// Width and height in points. It must not make the page.
@@ -82,6 +85,8 @@ pub(crate) struct MadeDocument<S: PageSource> {
     /// Links of pages made, which are small: thumbnails make many pages,
     /// and the one shown later still finds its links without a new layout.
     links: RefCell<HashMap<usize, Vec<Link>>>,
+    /// Whether it has been laid out in more than one go.
+    grew: bool,
 }
 
 impl<S: PageSource> MadeDocument<S> {
@@ -93,6 +98,7 @@ impl<S: PageSource> MadeDocument<S> {
             source,
             kept: RefCell::new(Vec::new()),
             links: RefCell::new(HashMap::new()),
+            grew: false,
         })
     }
 
@@ -199,6 +205,10 @@ impl<S: PageSource> Document for MadeDocument<S> {
         true
     }
 
+    fn form(&self) -> Form {
+        self.source.form()
+    }
+
     fn prefetches(&self) -> bool {
         true
     }
@@ -229,7 +239,17 @@ impl<S: PageSource> Document for MadeDocument<S> {
     }
 
     fn grow(&mut self) -> Growth {
-        guard(|| self.source.grow()).unwrap_or(Growth::Finished)
+        let growth = guard(|| self.source.grow()).unwrap_or(Growth::Finished);
+        match growth {
+            Growth::More => self.grew = true,
+            // Pages made earlier could not link to pages not yet known.
+            Growth::Finished if self.grew => {
+                self.links.borrow_mut().clear();
+                self.kept.borrow_mut().clear();
+            }
+            Growth::Finished => {}
+        }
+        growth
     }
 
     fn title(&self) -> Option<String> {

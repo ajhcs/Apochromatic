@@ -4,13 +4,17 @@ use std::path::Path;
 
 use prev_office::{Presentation, Properties, Target};
 
-use crate::engine::{Document, Error, Link, LinkTarget, OutlineItem, Result};
+use crate::engine::{Document, Error, Form, Link, LinkTarget, OutlineItem, Result};
 use crate::geometry::Rect;
 use crate::made_pages::{MadeDocument, MadePage, PageSource, guard};
 
 impl PageSource for Presentation {
     fn format(&self) -> &str {
         "PowerPoint"
+    }
+
+    fn form(&self) -> Form {
+        Form::Slides
     }
 
     fn count(&self) -> usize {

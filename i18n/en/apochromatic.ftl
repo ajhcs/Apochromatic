@@ -231,7 +231,8 @@ pdf-unlock = Unlock
 
 # Toolbar tooltips and labels.
 pdf-sidebar = Sidebar
-# After the page number box: "3 of 12". $count is the number of pages.
+# After the page number box: "3 of 12". $count is the number of pages, with a
+# plus while more are being laid out: "3 of 412+".
 pdf-page-of = of { $count }
 pdf-zoom-out = Zoom out
 pdf-zoom-in = Zoom in
