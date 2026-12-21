@@ -344,12 +344,19 @@ pub fn is_presentation(bytes: &[u8]) -> bool {
                         .is_some_and(|name| normalize(name) == wanted)
                         && node
                             .attribute("ContentType")
-                            .is_some_and(|kind| kind.contains("presentationml"))
+                            .is_some_and(is_presentation_type)
                 })
             })
         }
         None => main.ends_with("presentation.xml"),
     }
+}
+
+/// Decks, slide shows and templates. Those with macros have content types of
+/// their own that do not mention PresentationML.
+fn is_presentation_type(kind: &str) -> bool {
+    let kind = kind.to_ascii_lowercase();
+    kind.contains("presentationml") || kind.starts_with("application/vnd.ms-powerpoint.")
 }
 
 /// The first child element with this local name.
@@ -389,6 +396,39 @@ pub fn attr_ns<'a>(node: Node<'a>, local: &str) -> Option<&'a str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A package with nothing but its main part, of this content type.
+    fn package_of(kind: &str) -> Vec<u8> {
+        use std::io::Write;
+        let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        let options = zip::write::SimpleFileOptions::default();
+        let types = format!(
+            r#"<Types><Override PartName="/ppt/presentation.xml" ContentType="{kind}"/></Types>"#
+        );
+        for (name, text) in [
+            ("[Content_Types].xml", types.as_str()),
+            ("ppt/presentation.xml", "<p/>"),
+        ] {
+            zip.start_file(name, options).unwrap();
+            zip.write_all(text.as_bytes()).unwrap();
+        }
+        zip.finish().unwrap().into_inner()
+    }
+
+    #[test]
+    fn decks_with_macros_are_presentations_too() {
+        let open = "application/vnd.openxmlformats-officedocument.presentationml";
+        let macros = "application/vnd.ms-powerpoint";
+        for kind in ["presentation", "slideshow", "template"] {
+            assert!(is_presentation(&package_of(&format!(
+                "{open}.{kind}.main+xml"
+            ))));
+            let kind = format!("{macros}.{kind}.macroEnabled.main+xml");
+            assert!(is_presentation(&package_of(&kind)), "{kind}");
+        }
+        let sheet = "application/vnd.ms-excel.sheet.macroEnabled.main+xml";
+        assert!(!is_presentation(&package_of(sheet)));
+    }
 
     #[test]
     fn targets_resolve_against_the_folder() {

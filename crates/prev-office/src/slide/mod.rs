@@ -13,7 +13,7 @@ use prev_fonts::{Face, FontBook, Style};
 use crate::color::Palette;
 use crate::image::Pictures;
 use crate::package::{self, Node, Package, Relations, attr_ns, child, children, number};
-use crate::pdf::{Canvas, Pdf};
+use crate::pdf::{Canvas, Pdf, Picture};
 use crate::types::{EMU, Rect};
 use crate::{Error, Result};
 
@@ -285,6 +285,32 @@ pub struct Render<'d> {
     pub links: &'d mut Vec<Link>,
     /// Slide part names, in lowercase, to indexes, for links between slides.
     pub slides: &'d HashMap<String, usize>,
+    /// The relationships of the layout and master, for pictures that text
+    /// inherits from them (picture bullets).
+    #[allow(
+        dead_code,
+        reason = "for picture bullets, which the text layout does not draw yet"
+    )]
+    pub inherited: Vec<Arc<Relations>>,
+}
+
+impl Render<'_> {
+    /// The picture a relationship id names, as a blip's `r:embed` does: first
+    /// in the part being drawn, then in its layout and master. Where the ids
+    /// say an ordinary picture and an SVG, the ordinary one that can be
+    /// drawn comes first.
+    #[allow(
+        dead_code,
+        reason = "for picture bullets, which the text layout does not draw yet"
+    )]
+    pub fn picture_by_id(&mut self, id: &str) -> Option<Picture> {
+        let part = std::iter::once(&self.relations)
+            .chain(self.inherited.iter())
+            .find_map(|relations| relations.part(id))?
+            .to_string();
+        let bytes = self.package.bytes(&part)?;
+        self.pdf.picture(&part, &bytes)
+    }
 }
 
 /// The fonts in the deck, then those on the computer.
@@ -430,6 +456,77 @@ mod tests {
         // Asked to use the background, the shape drops its own fill.
         let marked = drawn(&slide(r#" useBgFill="1""#), &[]);
         assert_eq!((red(&marked), green(&marked)), (2, 0));
+    }
+
+    /// A deck whose master's title placeholder says no fill and whose
+    /// theme has one solid fill, with `slide` as the slide's content.
+    fn with_master(slide: &str, master_shapes: &str, master_extra: &str) -> String {
+        let rels = |target: &str, kind: &str| {
+            format!(
+                r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/{kind}" Target="{target}"/></Relationships>"#
+            )
+        };
+        let master = format!(
+            r#"<p:sldMaster {NS}><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>{master_shapes}</p:spTree></p:cSld>{master_extra}</p:sldMaster>"#
+        );
+        let layout = format!(
+            r#"<p:sldLayout {NS}><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld></p:sldLayout>"#
+        );
+        let theme = r#"<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:themeElements><a:fmtScheme><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst><a:lnStyleLst/><a:effectStyleLst/><a:bgFillStyleLst/></a:fmtScheme></a:themeElements></a:theme>"#;
+        drawn(
+            slide,
+            &[
+                (
+                    "ppt/slides/_rels/slide1.xml.rels",
+                    &rels("../slideLayouts/slideLayout1.xml", "slideLayout"),
+                ),
+                ("ppt/slideLayouts/slideLayout1.xml", &layout),
+                (
+                    "ppt/slideLayouts/_rels/slideLayout1.xml.rels",
+                    &rels("../slideMasters/slideMaster1.xml", "slideMaster"),
+                ),
+                ("ppt/slideMasters/slideMaster1.xml", &master),
+                (
+                    "ppt/slideMasters/_rels/slideMaster1.xml.rels",
+                    &rels("../theme/theme1.xml", "theme"),
+                ),
+                ("ppt/theme/theme1.xml", theme),
+            ],
+        )
+    }
+
+    #[test]
+    fn a_slide_shapes_style_fill_beats_no_fill_from_the_master() {
+        let master = r#"<p:sp><p:nvSpPr><p:cNvPr id="2" name="t"/><p:cNvSpPr/><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1270000" cy="635000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr></p:sp>"#;
+        let slide = |style: &str| {
+            format!(
+                r#"<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:sp><p:nvSpPr><p:cNvPr id="2" name="t"/><p:cNvSpPr/><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr><p:spPr><a:xfrm><a:off x="127000" y="127000"/><a:ext cx="254000" cy="254000"/></a:xfrm></p:spPr>{style}</p:sp></p:spTree></p:cSld>"#
+            )
+        };
+        let style = r#"<p:style><a:lnRef idx="0"><a:srgbClr val="000000"/></a:lnRef><a:fillRef idx="1"><a:srgbClr val="00FF00"/></a:fillRef><a:effectRef idx="0"><a:srgbClr val="000000"/></a:effectRef><a:fontRef idx="minor"><a:srgbClr val="FFFFFF"/></a:fontRef></p:style>"#;
+        let green = |text: &str| text.matches("0 1 0 rg").count();
+        assert_eq!(green(&with_master(&slide(style), master, "")), 1);
+        // Without a style of its own the shape keeps what it inherits.
+        assert_eq!(green(&with_master(&slide(""), master, "")), 0);
+    }
+
+    #[test]
+    fn slide_text_boxes_skip_the_masters_other_style() {
+        let slide = r#"<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:sp><p:nvSpPr><p:cNvPr id="2" name="b"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1270000" cy="635000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr><p:txBody><a:bodyPr/><a:p><a:r><a:rPr lang="en-US"/><a:t>Hello</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld>"#;
+        let other = |size: u32| {
+            format!(
+                r#"<p:txStyles><p:otherStyle><a:lvl1pPr><a:defRPr sz="{size}"/></a:lvl1pPr></p:otherStyle></p:txStyles>"#
+            )
+        };
+        let size = |text: &str| {
+            text.split_whitespace()
+                .collect::<Vec<_>>()
+                .windows(2)
+                .find(|pair| pair[1] == "Tf")
+                .and_then(|pair| pair[0].parse::<f32>().ok())
+        };
+        // The master's other style would say 30; a text box ignores it.
+        assert_eq!(size(&with_master(slide, "", &other(3000))), Some(18.0));
     }
 
     #[test]
