@@ -1225,24 +1225,77 @@ impl Canvas {
         text: &str,
         color: Color,
     ) {
-        let alpha = unit(color.alpha);
+        let bold = face.fake_bold.then_some((color, size / 35.0));
+        self.show(face, size, (x, y), glyphs, text, Some(color), bold);
+    }
+
+    /// Like [`Canvas::glyphs`], but with an outline `width` points wide in
+    /// `line`. `fill` is `None` for a transparent inside; the text can still
+    /// be found and copied.
+    #[allow(clippy::too_many_arguments, dead_code)] // until the slide text code draws outlines
+    pub fn outlined_glyphs(
+        &mut self,
+        face: &Arc<Face>,
+        size: f32,
+        x: f32,
+        y: f32,
+        glyphs: &[Glyph],
+        text: &str,
+        fill: Option<Color>,
+        line: Color,
+        width: f32,
+    ) {
+        if !(width.is_finite() && width > 0.0) {
+            return;
+        }
+        self.show(face, size, (x, y), glyphs, text, fill, Some((line, width)));
+    }
+
+    /// Shows glyphs filled, outlined, both, or (when neither is given) not at
+    /// all. PDF text rendering mode 0 fills, 1 outlines and 2 does both.
+    #[allow(clippy::too_many_arguments)]
+    fn show(
+        &mut self,
+        face: &Arc<Face>,
+        size: f32,
+        (x, y): (f32, f32),
+        glyphs: &[Glyph],
+        text: &str,
+        fill: Option<Color>,
+        outline: Option<(Color, f32)>,
+    ) {
         let finite = size.is_finite() && x.is_finite() && y.is_finite();
-        if glyphs.is_empty() || !finite || size <= 0.0 || alpha <= 0.0 {
+        let seen = |color: &Color| unit(color.alpha) > 0.0;
+        let fill = fill.filter(seen);
+        let outline = outline.filter(|(color, width)| seen(color) && width.is_finite());
+        if glyphs.is_empty() || !finite || size <= 0.0 || (fill.is_none() && outline.is_none()) {
             return;
         }
         self.drawn = true;
         self.record_glyphs(face, glyphs, text);
         self.ops.extend_from_slice(b"q\n");
-        if alpha < 0.999 {
-            let state = self.alpha_state(alpha, alpha);
+        let alpha = |color: &Option<Color>| color.as_ref().map_or(1.0, |c| unit(c.alpha));
+        let (fill_alpha, line_alpha) = (
+            alpha(&fill),
+            outline.as_ref().map_or(1.0, |(c, _)| unit(c.alpha)),
+        );
+        if fill_alpha < 0.999 || line_alpha < 0.999 {
+            let state = self.alpha_state(fill_alpha, line_alpha);
             let _ = writeln!(self.ops, "/G{state} gs");
         }
-        color_operator(&mut self.ops, color, "rg");
-        if face.fake_bold {
-            color_operator(&mut self.ops, color, "RG");
-            operator(&mut self.ops, &[size / 35.0], "w");
-            self.ops.extend_from_slice(b"2 Tr\n");
+        if let Some(color) = fill {
+            color_operator(&mut self.ops, color, "rg");
         }
+        if let Some((color, width)) = outline {
+            color_operator(&mut self.ops, color, "RG");
+            operator(&mut self.ops, &[width], "w");
+        }
+        let mode = match (fill.is_some(), outline.is_some()) {
+            (true, true) => "2 Tr\n",
+            (false, true) => "1 Tr\n",
+            _ => "",
+        };
+        self.ops.extend_from_slice(mode.as_bytes());
         let _ = write!(self.ops, "BT\n/F{} ", face.id);
         num(&mut self.ops, size);
         self.ops.extend_from_slice(b" Tf\n");
@@ -1879,6 +1932,62 @@ mod tests {
         let used = &canvas.fonts[&face.id];
         assert_eq!(used.glyphs[&5].text, "fi");
         assert_eq!(used.glyphs[&5].width, 500);
+    }
+
+    #[test]
+    fn outlined_glyphs_stroke_with_a_transparent_inside_and_stay_searchable() {
+        let bytes = include_bytes!("../../../vendor/scramble-ui/assets/fonts/RobotoFlex.ttf");
+        let face =
+            Face::from_bytes("Test", bytes.to_vec(), prev_fonts::Style::default()).expect("a font");
+        let glyph = Glyph {
+            id: 5,
+            cluster: 0,
+            advance: 0.5,
+            x: 0.0,
+            y: 0.0,
+        };
+        let mut canvas = Pdf::new().page(100.0, 100.0);
+        canvas.outlined_glyphs(
+            &face,
+            10.0,
+            5.0,
+            50.0,
+            &[glyph],
+            "a",
+            None,
+            Color::BLACK,
+            0.5,
+        );
+        let content = text(&canvas.ops);
+        assert!(content.contains("1 Tr") && !content.contains("2 Tr"));
+        assert!(content.contains("0.5 w"));
+        assert_eq!(canvas.fonts[&face.id].glyphs[&5].text, "a");
+        let mut both = Pdf::new().page(100.0, 100.0);
+        both.outlined_glyphs(
+            &face,
+            10.0,
+            5.0,
+            50.0,
+            &[glyph],
+            "a",
+            Some(Color::WHITE),
+            Color::BLACK,
+            1.0,
+        );
+        assert!(text(&both.ops).contains("2 Tr"));
+        let mut none = Pdf::new().page(100.0, 100.0);
+        none.outlined_glyphs(
+            &face,
+            10.0,
+            5.0,
+            50.0,
+            &[glyph],
+            "a",
+            None,
+            Color::BLACK,
+            f32::NAN,
+        );
+        assert!(text(&none.ops).is_empty());
     }
 
     #[test]
