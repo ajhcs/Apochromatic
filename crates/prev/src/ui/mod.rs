@@ -5,6 +5,8 @@
 pub use scramble_ui::*;
 
 pub mod export;
+pub mod file_icons;
+pub mod pane;
 pub mod toolbar;
 
 use iced::Element;

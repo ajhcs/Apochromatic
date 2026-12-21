@@ -1803,13 +1803,11 @@ impl PdfWindow {
             ]);
         }
         let count = viewer.page_count();
-        let mut pages = vec![fact(
-            crate::fl!("pdf-inspector-pages"),
-            crate::fl!("pdf-inspector-page-count", count = count),
-        )];
+        let page_count = crate::fl!("pdf-inspector-page-count", count = count);
+        let mut dimensions = Vec::new();
         if let Some(size) = viewer.info.page_sizes.get(viewer.current) {
             let millimetres = |points: f32| points / 72.0 * 25.4;
-            pages.push(fact(
+            dimensions.push(fact(
                 crate::fl!("pdf-inspector-page-size"),
                 crate::fl!(
                     "pdf-inspector-page-size-value",
@@ -1820,31 +1818,30 @@ impl PdfWindow {
                 ),
             ));
         }
-        let content: Element<'a, Message> = if metadata.is_none() {
+        let width = self.inspector_width.value;
+        let details: Element<'a, Message> = if metadata.is_none() {
             ui::styled(crate::fl!("pdf-loading"), Type::BodyMedium)
                 .style(style::on_surface_variant)
                 .into()
         } else {
-            info::sections_view(vec![
-                (
-                    crate::i18n::lasting(crate::fl!("pdf-inspector-file")),
-                    info::file_facts(&self.path),
-                ),
-                (
-                    crate::i18n::lasting(crate::fl!("pdf-inspector-document")),
-                    document,
-                ),
-                (
-                    crate::i18n::lasting(crate::fl!("pdf-inspector-pages")),
-                    pages,
-                ),
-            ])
+            info::section(crate::fl!("pdf-inspector-document"), document, width)
         };
-        component::side_sheet_resizable(
-            crate::i18n::lasting(crate::fl!("pdf-inspector")),
+        let content = crate::column![
+            info::file_view(
+                &self.path,
+                crate::fl!("pdf-inspector-file"),
+                width,
+                Some(page_count),
+                dimensions
+            ),
+            details,
+        ]
+        .spacing(8);
+        info::inspector(
+            crate::fl!("pdf-inspector"),
             Message::ToggleInspector,
-            content,
-            self.inspector_width.value,
+            content.into(),
+            width,
             Message::InspectorResized,
         )
     }

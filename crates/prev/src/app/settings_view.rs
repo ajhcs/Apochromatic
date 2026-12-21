@@ -3,13 +3,14 @@
 //! in an icon strip and let the preference rows use the entire width.
 
 use iced::widget::{
-    Column, container, image, keyed_column, mouse_area, opaque, rule, space, text_input, toggler,
+    Column, container, image, keyed_column, mouse_area, opaque, space, text_input, toggler,
 };
 use iced::{Border, Center, Color, Element, Fill, Font, Length, Size, Theme, border, window};
 use prev::default_app;
 use prev::ui::button::{self, Kind};
 use prev::ui::dir::row;
 use prev::ui::glass::controls;
+use prev::ui::pane::separator;
 use prev::ui::{self, Icon, Scheme, Type, component, style};
 use prev::{column, row};
 use prev_store::settings::Appearance;
@@ -75,7 +76,6 @@ fn sheet(theme: &Theme) -> container::Style {
 }
 
 fn pane(theme: &Theme, compact: bool) -> container::Style {
-    let s = Scheme::of(theme);
     let radius = (ui::shape::surface() - 1.).max(0.);
     let corners = if compact {
         border::bottom(radius)
@@ -84,20 +84,9 @@ fn pane(theme: &Theme, compact: bool) -> container::Style {
     } else {
         border::right(radius)
     };
-    let color = if s.dark {
-        Color::from_rgb8(35, 35, 37)
-    } else {
-        Color::WHITE
-    };
-    container::Style {
-        background: Some(ui::faded(color, 0.975).into()),
-        border: Border {
-            radius: corners,
-            ..Default::default()
-        },
-        text_color: Some(s.on_surface),
-        ..Default::default()
-    }
+    let mut surface = ui::pane::surface(theme);
+    surface.border.radius = corners;
+    surface
 }
 
 fn well(theme: &Theme) -> container::Style {
@@ -143,16 +132,6 @@ fn note<'a>(label: String) -> Element<'a, Message> {
             .size(13)
             .style(style::on_surface_variant),
     )
-}
-
-fn separator<'a>() -> Element<'a, Message> {
-    rule::horizontal(1)
-        .style(|theme: &Theme| {
-            let mut divider = style::divider(theme);
-            divider.color = ui::faded(divider.color, 0.46);
-            divider
-        })
-        .into()
 }
 
 fn switch_row<'a>(
@@ -445,24 +424,7 @@ impl Prev {
         if compact {
             content = content.push(separator()).push(build_info());
         }
-        let close = component::tip(
-            controls(
-                ui::icon_button(Icon::Close)
-                    .size(button::Size::ExtraSmall)
-                    .on_press(Message::CloseSettings(id)),
-            ),
-            prev::fl!("common-close"),
-        );
-        let heading = row![
-            ui::aligned(
-                ui::styled(self.settings_tab.label(), Type::TitleMedium)
-                    .size(18)
-                    .font(Type::TitleMedium.font(true))
-            ),
-            close,
-        ]
-        .align_y(Center)
-        .spacing(10);
+        let heading = ui::pane::heading(self.settings_tab.label(), Message::CloseSettings(id));
         // Key the scroll state to the destination. Switching from a scrolled
         // page always starts at the first control of the newly selected pane.
         let scroll = component::scroll(

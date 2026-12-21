@@ -18,7 +18,9 @@ Choose **Open file**, press **Ctrl+O**, or drop files into the window. The five 
 
 Choose **Markup** and open **Mark** to underline, circle, box, highlight, strike through, cross out or bracket a passage. Drag to draw, or start with a PDF text selection. Hand-drawn strokes use editable PDF ink. The image editor uses the same paths for its markup layer.
 
-On supported GPUs, the toolbar blurs the actual document behind it as you scroll. Hover or activate a tool to see a small glass lens enlarge its icon. The center stays sharp as focus softens toward the curved edge. Labels retain their original size. Use Settings to switch between docked and floating controls.
+On supported GPUs, the toolbar blurs the actual document behind it as you scroll. Hover or activate a tool to see a small glass lens enlarge its icon. The center stays sharp as focus softens in the outer quarter of the lens. Labels retain their original size. Use Settings to switch between docked and floating controls.
+
+Open Inspector to see the filename, size, and PDF page count together. Drag the left edge to resize the panel. Long paths and descriptions wrap below their labels when space is tight.
 
 The welcome screen and frosted panes use [liquid-rust](https://github.com/al1h3n/liquid-rust) with a software fallback. The drawing tools adapt [Rough Notation](https://github.com/rough-stuff/rough-notation) to native Rust. See [third-party notices](docs/THIRD-PARTY.md) for the source revisions and licenses.
 

@@ -127,7 +127,7 @@ dependencies = [
 
 [[package]]
 name = "apochromatic"
-version = "2.6.0"
+version = "2.6.1"
 dependencies = [
  "ashpd",
  "bytes",
@@ -3746,7 +3746,7 @@ checksum = "e8cf8e6a8aa66ce33f63993ffc4ea4271eb5b0530a9002db8455ea6050c77bfa"
 
 [[package]]
 name = "prev-image"
-version = "2.6.0"
+version = "2.6.1"
 dependencies = [
  "bytes",
  "flate2",
@@ -3764,7 +3764,7 @@ dependencies = [
 
 [[package]]
 name = "prev-pdf"
-version = "2.6.0"
+version = "2.6.1"
 dependencies = [
  "futures",
  "futures-channel",
@@ -3776,7 +3776,7 @@ dependencies = [
 
 [[package]]
 name = "prev-store"
-version = "2.6.0"
+version = "2.6.1"
 dependencies = [
  "serde",
  "tempfile",

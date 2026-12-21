@@ -111,18 +111,43 @@ fn gpu_previews() {
         images: None,
         markdown: None,
     });
-    for (mode, file, scale, cursor) in [
-        (Appearance::Light, "pdf-light", 1., Cursor::Unavailable),
+    // Exercise the same open, resize, and close paths used by a reader.
+    use ui::resize::Drag;
+    let idle = Cursor::Unavailable;
+    let over_close = Cursor::Available(iced::Point::new(normal.width - 28., 30.));
+    for (mode, file, scale, cursor, resize) in [
+        (Appearance::Light, "pdf-light", 1., idle, None),
+        (Appearance::Light, "inspector-light", 1., idle, Some(0.)),
+        (
+            Appearance::Light,
+            "inspector-compact",
+            1.,
+            over_close,
+            Some(40.),
+        ),
+        (Appearance::Dark, "inspector-dark", 1., idle, Some(-40.)),
         (
             Appearance::Dark,
             "pdf-dark-hover-2x",
             2.,
             Cursor::Available(iced::Point::new(28., 28.)),
+            None,
         ),
     ] {
         app.settings.appearance = mode;
         app.refresh_theme();
         let pdf = app.pdf_mut(id).unwrap();
+        if pdf.inspector_shown() != resize.is_some() {
+            let task = pdf.update(pdf_window::Message::ToggleInspector);
+            settle(pdf, task);
+            assert_eq!(pdf.inspector_shown(), resize.is_some());
+        }
+        if let Some(offset) = resize.filter(|offset| *offset != 0.) {
+            for drag in [Drag::Started, Drag::Moved(offset), Drag::Ended] {
+                let task = pdf.update(pdf_window::Message::InspectorResized(drag));
+                settle(pdf, task);
+            }
+        }
         let task = pdf.set_device_scale(scale);
         settle(pdf, task);
         // Let the real viewport report its geometry and request its page tiles.
@@ -224,7 +249,7 @@ fn lens_probe(
     let size = Size::new(2. * BAR_PADDING + 7. * stride - TOOLBAR_GAP, TOOLBAR_HEIGHT);
     let pixels = Size::new((size.width * SCALE) as u32, (size.height * SCALE) as u32);
     let scheme = ui::Scheme::of(theme);
-    let mut render = |middle, cursor| {
+    let mut render = |middle, cursor, oversized: bool| {
         let icons = [
             Icon::FolderOpen,
             Icon::EditDocument,
@@ -234,9 +259,20 @@ fn lens_probe(
             Icon::InkHighlighter,
             Icon::Undo,
         ];
-        let buttons = icons
-            .into_iter()
-            .map(|glyph| component::toggle_tool(glyph, "", true, ()));
+        let buttons = icons.into_iter().map(|glyph| {
+            if oversized && glyph == middle {
+                // Reach into the rim deliberately to test that the glass
+                // still samples actual content at its outer edge.
+                ui::button::custom(ui::button::Kind::Standard, ui::icon::symbol(glyph, 32.))
+                    .unpadded()
+                    .width(TOOL_WIDTH)
+                    .selected(true)
+                    .on_press(())
+                    .into()
+            } else {
+                component::toggle_tool(glyph, "", true, ())
+            }
+        });
         let bar = component::toolbar(
             iced::widget::row(buttons)
                 .spacing(TOOLBAR_GAP)
@@ -262,12 +298,14 @@ fn lens_probe(
         );
         renderer.screenshot(pixels, SCALE, scheme.surface)
     };
-    let crop = render(Icon::Crop, Cursor::Unavailable);
-    let play = render(Icon::PlayArrow, Cursor::Unavailable);
+    let crop = render(Icon::Crop, Cursor::Unavailable, false);
+    let oversized = render(Icon::Crop, Cursor::Unavailable, true);
+    let play = render(Icon::PlayArrow, Cursor::Unavailable, false);
     let center_x = BAR_PADDING + TOOL_WIDTH / 2. + 3. * stride;
     let tilt = render(
         Icon::Crop,
         Cursor::Available(iced::Point::new(center_x - 10., size.height / 2. + 7.)),
+        false,
     );
     let mut center_changes = 0;
     let mut optical_changes = 0;
@@ -284,10 +322,10 @@ fn lens_probe(
         let x = (i % pixels.width as usize) as f32 + 0.5;
         let y = (i / pixels.width as usize) as f32 + 0.5;
         let radius = (x / SCALE - center_x).hypot(y / SCALE - size.height / 2.);
-        if radius < 6. {
+        if radius < 11.5 {
             center_changes += 1;
         }
-        if (9.0..16.0).contains(&radius) {
+        if (12.0..16.0).contains(&radius) {
             optical_changes += 1;
         }
     }
@@ -299,13 +337,13 @@ fn lens_probe(
 
     // Match the selected lens inset and lift in focus.rs and focus.wgsl.
     // Sample the curved outer zone, clear of the printed glyph.
-    let rim_changes = |slot: f32| {
+    let rim_changes = |source: &[u8], slot: f32| {
         let cx = BAR_PADDING + TOOL_WIDTH / 2. + slot * stride;
         let cy = size.height / 2. - 0.8;
         let radius = TOOL_WIDTH / 2. - 0.5 - 2.65;
         let mut changed = 0;
         let width = pixels.width as usize;
-        for (i, (a, b)) in crop
+        for (i, (a, b)) in source
             .as_chunks::<4>()
             .0
             .iter()
@@ -321,9 +359,11 @@ fn lens_probe(
         }
         changed
     };
-    let changed = rim_changes(3.);
-    let neighbor = rim_changes(4.);
-    println!("{name}: {changed} rim pixels changed (Crop → Play), {neighbor} on adjacent Settings");
+    let bleed = rim_changes(&crop, 3.);
+    let changed = rim_changes(&oversized, 3.);
+    let neighbor = rim_changes(&oversized, 4.);
+    println!("{name}: {bleed} normal glyph rim pixels, {changed} oversized, {neighbor} adjacent");
+    assert_eq!(bleed, 0, "normal icon ink spread into the rim");
     image::save_buffer(
         out.join(format!("{name}.png")),
         &[crop, play].concat(),

@@ -5,40 +5,15 @@ use std::path::Path;
 
 use crate::{column, row};
 use chrono::{DateTime, Local, NaiveDate, NaiveDateTime, TimeZone};
-use iced::Element;
-use iced::widget::text;
+use iced::widget::{container, image, rule, text};
+use iced::{Center, Element, Fill, Padding};
+
+use crate::dialog::Format;
 
 use crate::ui::{self, Type, component, style};
 
 /// A labeled value in an inspector.
 pub type Fact = (String, String);
-
-/// Name, folder, size and modification time of `path`.
-pub fn file_facts(path: &Path) -> Vec<Fact> {
-    let mut facts = Vec::new();
-    if let Some(name) = path.file_name() {
-        facts.push((
-            crate::fl!("app-fact-name"),
-            name.to_string_lossy().into_owned(),
-        ));
-    }
-    if let Some(folder) = path.parent() {
-        facts.push((
-            crate::fl!("app-fact-folder"),
-            prev_store::paths::abbreviate_home(folder)
-                .to_string_lossy()
-                .into_owned(),
-        ));
-    }
-    if let Ok(metadata) = std::fs::metadata(path) {
-        facts.push((crate::fl!("app-fact-size"), human_size(metadata.len())));
-        if let Ok(modified) = metadata.modified() {
-            let modified: DateTime<Local> = modified.into();
-            facts.push((crate::fl!("app-fact-modified"), readable(&modified)));
-        }
-    }
-    facts
-}
 
 /// Bytes as a short size, in the units file managers use.
 pub fn human_size(bytes: u64) -> String {
@@ -122,37 +97,180 @@ pub fn pdf_date(raw: &str) -> String {
     when(naive).unwrap_or_else(|| raw.to_owned())
 }
 
-/// Sections of facts, as the inspectors show them: a heading, then each
-/// label beside its value. Empty values are left out.
-pub fn sections_view<'a, Message: Clone + 'a>(
-    sections: Vec<(impl text::IntoFragment<'a>, Vec<Fact>)>,
+const INSET: f32 = 20.;
+
+/// The header stays put while the facts and any editing controls scroll together.
+pub fn inspector<'a, Message: Clone + 'a>(
+    title: String,
+    on_close: Message,
+    content: Element<'a, Message>,
+    width: f32,
+    on_resize: impl Fn(ui::resize::Drag) -> Message + 'a,
 ) -> Element<'a, Message> {
-    let mut content = column![].spacing(6);
-    for (heading, facts) in sections {
-        let facts: Vec<Fact> = facts
-            .into_iter()
-            .filter(|(_, value)| !value.trim().is_empty())
-            .collect();
-        if facts.is_empty() {
-            continue;
-        }
-        content = content.push(component::section(heading));
-        for (label, value) in facts {
-            content = content.push(
-                row![
-                    ui::aligned_to(
-                        ui::styled(label, Type::BodySmall).style(style::on_surface_variant),
-                        104,
-                    ),
-                    ui::aligned(
-                        ui::styled(value, Type::BodyMedium).wrapping(text::Wrapping::WordOrGlyph)
-                    ),
-                ]
-                .spacing(8),
-            );
-        }
+    let heading = container(ui::pane::heading(title, on_close))
+        .padding(ui::dir::padding(14., 12., 12., INSET));
+    let body = component::scroll(container(content).width(Fill).padding(Padding {
+        top: 6.,
+        bottom: 24.,
+        left: INSET,
+        right: INSET,
+    }))
+    .height(Fill);
+    // The dock and resize target stay on the right in either reading direction.
+    let panel = container(iced::widget::row![
+        rule::vertical(1).style(ui::pane::divider),
+        column![heading, body].width(Fill),
+    ])
+    .width(width)
+    .height(Fill)
+    .style(ui::pane::surface);
+    ui::enter::from_right(ui::resize::on_left_edge(panel, on_resize))
+}
+
+/// Give the file an identity above its details. Keep size and page count
+/// together so both are easy to see even with a long list of metadata.
+pub fn file_view<'a, Message: 'a>(
+    path: &Path,
+    heading: String,
+    width: f32,
+    detail: Option<String>,
+    mut extra: Vec<Fact>,
+) -> Element<'a, Message> {
+    let name = path
+        .file_name()
+        .unwrap_or(path.as_os_str())
+        .to_string_lossy()
+        .into_owned();
+    let format = match path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or_default()
+        .to_ascii_lowercase()
+        .as_str()
+    {
+        "pdf" => Some(Format::Pdf),
+        "jpg" | "jpeg" => Some(Format::Jpeg),
+        "png" => Some(Format::Png),
+        "svg" | "svgz" => Some(Format::Svg),
+        "txt" => Some(Format::Text),
+        _ => None,
+    };
+    let icon: Element<'a, Message> = match format {
+        Some(format) => image(ui::file_icons::icon(format))
+            .width(38)
+            .height(38)
+            .into(),
+        None => container(ui::icon::symbol(ui::Icon::Draft, 26.))
+            .center(38)
+            .into(),
+    };
+    let metadata = std::fs::metadata(path).ok();
+    let subtitle = metadata
+        .as_ref()
+        .map(|m| human_size(m.len()))
+        .into_iter()
+        .chain(detail)
+        .collect::<Vec<_>>()
+        .join("  ·  ");
+    let identity = column![ui::aligned(
+        ui::styled(name, Type::TitleSmall)
+            .font(Type::TitleSmall.font(true))
+            .wrapping(text::Wrapping::WordOrGlyph)
+    )]
+    .push((!subtitle.is_empty()).then(|| {
+        ui::aligned(
+            ui::styled(subtitle, Type::BodyMedium)
+                .size(13)
+                .style(style::on_surface_variant),
+        )
+    }))
+    .spacing(1)
+    .width(Fill);
+    let mut file = Vec::new();
+    if let Some(folder) = path.parent() {
+        file.push((
+            crate::fl!("app-fact-folder"),
+            prev_store::paths::abbreviate_home(folder)
+                .to_string_lossy()
+                .into_owned(),
+        ));
     }
-    content.into()
+    if let Some(modified) = metadata.and_then(|m| m.modified().ok()) {
+        file.push((
+            crate::fl!("app-fact-modified"),
+            readable(&DateTime::<Local>::from(modified)),
+        ));
+    }
+    file.append(&mut extra);
+    column![
+        row![icon, identity].align_y(Center).spacing(12),
+        section(heading, file, width)
+    ]
+    .spacing(8)
+    .width(Fill)
+    .into()
+}
+
+/// Section dividers follow the same rhythm as the Settings pane.
+pub fn heading<'a, Message: 'a>(title: String) -> Element<'a, Message> {
+    column![
+        ui::pane::separator(),
+        ui::aligned(ui::styled(title, Type::TitleSmall).font(Type::TitleSmall.font(true))),
+    ]
+    .padding(Padding {
+        top: 8.,
+        ..Padding::ZERO
+    })
+    .spacing(14)
+    .into()
+}
+
+pub fn section<'a, Message: 'a>(
+    title: String,
+    facts: Vec<Fact>,
+    width: f32,
+) -> Element<'a, Message> {
+    let mut rows = column![].spacing(10).width(Fill);
+    let mut facts = facts
+        .into_iter()
+        .filter(|(_, value)| !value.trim().is_empty())
+        .peekable();
+    if facts.peek().is_some() {
+        rows = rows.push(heading(title));
+    }
+    for (label, value) in facts {
+        rows = rows.push(fact(label, value, width));
+    }
+    rows.into()
+}
+
+/// Allow descriptions, paths and translated labels to use the whole line
+/// when they cannot fit side by side. Measure with the actual UI fonts.
+fn fact<'a, Message: 'a>(label: String, value: String, width: f32) -> Element<'a, Message> {
+    const GAP: f32 = 12.;
+    let fits = !value.contains(['\r', '\n'])
+        && value.len() < 512
+        && ui::font::measure(&label, Type::BodyMedium)
+            + ui::font::measure(&value, Type::BodyMedium)
+            + GAP
+            + 2. * INSET
+            + 2.
+            <= width;
+    let label = ui::styled(label, Type::BodyMedium)
+        .size(13)
+        .wrapping(text::Wrapping::WordOrGlyph)
+        .style(style::on_surface_variant);
+    let value = ui::styled(value, Type::BodyMedium).wrapping(text::Wrapping::WordOrGlyph);
+    if fits {
+        row![ui::aligned(label), value]
+            .spacing(GAP)
+            .align_y(Center)
+            .into()
+    } else {
+        column![ui::aligned(label), ui::aligned(value)]
+            .spacing(1)
+            .into()
+    }
 }
 
 #[cfg(test)]

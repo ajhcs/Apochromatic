@@ -2957,7 +2957,7 @@ impl MarkdownWindow {
         // bars end where they begin. They keep their side in every language.
         let mut window = iced::widget::row![bars].height(Fill);
         if self.inspector {
-            window = window.push(component::side_sheet_resizable(
+            window = window.push(info::inspector(
                 crate::fl!("markdown-inspector"),
                 Message::ToggleInspector,
                 self.inspector_view(),
@@ -3540,15 +3540,22 @@ impl MarkdownWindow {
             }
             Kind::Text => crate::fl!("editor-text"),
         };
-        let facts = info::sections_view(vec![
-            (crate::fl!("markdown-file"), info::file_facts(&self.path)),
-            (heading, document),
-        ]);
+        let width = self.inspector_width.value;
+        let mut content = crate::column![
+            info::file_view(
+                &self.path,
+                crate::fl!("markdown-file"),
+                width,
+                None,
+                Vec::new()
+            ),
+            info::section(heading, document, width),
+        ]
+        .spacing(8);
         if self.source.is_none() {
-            return facts;
+            return content.into();
         }
-        let mut content =
-            crate::column![facts, component::section(crate::fl!("editor-revert-to"))].spacing(6);
+        content = content.push(info::heading(crate::fl!("editor-revert-to")));
         if self.versions.is_empty() {
             content = content.push(
                 ui::styled(crate::fl!("editor-no-versions-kept"), Type::BodyMedium)

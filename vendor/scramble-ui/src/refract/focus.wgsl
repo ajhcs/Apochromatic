@@ -84,15 +84,17 @@ fn defocus(input:Vertex, pos:vec2<f32>, n:vec2<f32>, spread:f32, dims:vec2<f32>,
     // Preserve the text baseline under a long barrel. A small tilt shifts
     // the focus near the rim, while the central image stays stationary.
     let radial = clamp(1. - depth / radius, 0., 1.);
-    let slope = smoothstep(mix(0.67, 0.47, icon), 0.94, radial);
-    let bend = smoothstep(0.64, 1., radial);
+    // Keep the entire glyph on the clear part of the lens. Only the
+    // outer shoulder tilts and loses focus, even on a small round button.
+    let slope = smoothstep(mix(0.80, 0.74, icon), 0.99, radial);
+    let bend = smoothstep(0.76, 1., radial);
     let zoom = (0.069 + 0.068 * lift) * strength * icon;
     let rolloff = (1. - bend) * zoom;
     let tilt = input.view * min(1.3, radius * 0.085);
     let point = p * (1. - rolloff) - slope * (tilt + n * (1. - icon) * 0.62);
     var through = sample_at(point, input.rect, scale, dimensions);
     if (slope > 0.035) {
-        let aperture = min(3.6, radius * 0.22) * slope * (0.8 + 0.20 * lift);
+        let aperture = min(2.45, radius * 0.15) * slope * (0.8 + 0.20 * lift);
         let soft = defocus(input, point, n, aperture, dimensions, through);
         through = mix(through, soft, smoothstep(0., 0.43, slope));
     } else if (icon > 0.) {

@@ -2381,7 +2381,15 @@ impl ImageWindow {
         let (title, content) = match panel {
             Panel::AdjustColor => (crate::fl!("image-adjust-color"), self.color_panel()),
             Panel::AdjustSize => (crate::fl!("image-adjust-size"), self.size_panel()),
-            Panel::Inspector => (crate::fl!("image-inspector"), self.inspector_panel()),
+            Panel::Inspector => {
+                return crate::info::inspector(
+                    crate::fl!("image-inspector"),
+                    Message::TogglePanel(panel),
+                    self.inspector_panel(),
+                    self.panel_width.value,
+                    Message::PanelResized,
+                );
+            }
         };
         component::side_sheet_resizable(
             title,
@@ -2559,7 +2567,7 @@ impl ImageWindow {
         };
         // The file first, as Preview's inspector shows it.
         let item = &self.items[self.current];
-        let mut file = crate::info::file_facts(&item.path);
+        let mut file = Vec::new();
         file.push((
             crate::fl!("image-format"),
             match item.source {
@@ -2573,28 +2581,29 @@ impl ImageWindow {
                 crate::fl!("image-pixels", width = width, height = height),
             ));
         }
-        let mut content = column![crate::info::sections_view(vec![(
+        let width = self.panel_width.value;
+        let mut content = column![crate::info::file_view(
+            &item.path,
             crate::fl!("image-file"),
-            file
-        )])]
-        .spacing(6);
-        let mut section = None;
-        for field in &inspector.details.fields {
-            if section != Some(field.section) {
-                section = Some(field.section);
-                content = content.push(component::section(meta_section(field.section)));
-            }
-            content = content.push(
-                row![
-                    ui::aligned_to(
-                        ui::styled(meta_label(field.label), Type::BodySmall)
-                            .style(style::on_surface_variant),
-                        104,
-                    ),
-                    ui::aligned(ui::styled(meta_value(&field.value), Type::BodyMedium)),
-                ]
-                .spacing(8),
-            );
+            width,
+            None,
+            file,
+        )]
+        .spacing(8);
+        for group in inspector
+            .details
+            .fields
+            .chunk_by(|a, b| a.section == b.section)
+        {
+            let fields = group
+                .iter()
+                .map(|field| (meta_label(field.label), meta_value(&field.value)))
+                .collect();
+            content = content.push(crate::info::section(
+                meta_section(group[0].section),
+                fields,
+                width,
+            ));
         }
         if inspector.details.fields.is_empty() {
             content = content.push(
@@ -2602,7 +2611,7 @@ impl ImageWindow {
                     .style(style::on_surface_variant),
             );
         }
-        content = content.push(component::section(crate::fl!("image-location")));
+        content = content.push(crate::info::heading(crate::fl!("image-location")));
         content = match inspector.details.location {
             Some((latitude, longitude)) => content
                 .push(
@@ -2627,7 +2636,9 @@ impl ImageWindow {
             ),
         };
         content = content
-            .push(component::section(crate::fl!("image-keywords-description")))
+            .push(crate::info::heading(crate::fl!(
+                "image-keywords-description"
+            )))
             .push(component::text_field(
                 crate::fl!("image-keywords-hint"),
                 &inspector.keywords,
@@ -2656,7 +2667,7 @@ impl ImageWindow {
                     .style(style::on_surface_variant),
             ));
         }
-        content = content.push(component::section(crate::fl!("image-revert-to")));
+        content = content.push(crate::info::heading(crate::fl!("image-revert-to")));
         if inspector.versions.is_empty() {
             content = content.push(
                 ui::styled(crate::fl!("image-no-versions"), Type::BodyMedium)
