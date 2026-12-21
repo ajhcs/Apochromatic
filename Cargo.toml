@@ -14,6 +14,7 @@ repository = "https://github.com/ajhcs/Apochromatic"
 prev-fonts = { path = "crates/prev-fonts", version = "2.2.2" }
 prev-image = { path = "crates/prev-image", version = "2.2.2" }
 prev-office = { path = "crates/prev-office", version = "2.2.2" }
+prev-sheet = { path = "crates/prev-sheet", version = "2.2.2" }
 prev-pdf = { path = "crates/prev-pdf", version = "2.2.2" }
 prev-store = { path = "crates/prev-store", version = "2.2.2" }
 # Material Design 3 for iced, shared by Scramble Tools apps.
