@@ -8,9 +8,11 @@
 //! only the finished points are turned into points.
 
 mod presets;
+mod shapes;
 
 use std::collections::HashMap;
 use std::f64::consts::PI;
+use std::sync::{Mutex, OnceLock, PoisonError};
 
 use crate::package::{Node, child, children};
 use crate::types::{EMU, Path, Point, Rect, Segment};
@@ -69,9 +71,25 @@ pub fn outline(properties: Option<Node<'_>>, width: f32, height: f32) -> Outline
 /// shape tree, such as chart frames.
 pub fn preset_outline(name: &str, overrides: &[(&str, &str)], width: f32, height: f32) -> Outline {
     match presets::definition(name) {
-        Some(text) => build(&parse_text(text), overrides, width, height),
+        Some(text) => build(parsed(name, text), overrides, width, height),
         None => rectangle(width, height),
     }
+}
+
+/// A preset read once, the first time it is drawn. There are fewer than
+/// two hundred, so keeping them all costs little.
+fn parsed(name: &str, text: &'static str) -> &'static Definition<'static> {
+    static PARSED: OnceLock<Mutex<HashMap<String, &'static Definition<'static>>>> = OnceLock::new();
+    let mut cache = PARSED
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    if let Some(found) = cache.get(name) {
+        return found;
+    }
+    let definition: &'static Definition<'static> = Box::leak(Box::new(parse_text(text)));
+    cache.insert(name.to_string(), definition);
+    definition
 }
 
 pub fn rectangle(width: f32, height: f32) -> Outline {
@@ -850,6 +868,128 @@ mod tests {
         let document = roxmltree::Document::parse(xml).unwrap();
         let outline = outline(Some(document.root_element()), 50.0, 20.0);
         assert_eq!(bounds(&outline), (0.0, 0.0, 50.0, 20.0));
+    }
+
+    /// Even-odd test of `point` against the filled outline of one part.
+    fn covers(part: &Part, x: f32, y: f32) -> bool {
+        let mut inside = false;
+        let mut edges: Vec<(Point, Point)> = Vec::new();
+        let (mut at, mut start) = (Point { x: 0.0, y: 0.0 }, Point { x: 0.0, y: 0.0 });
+        for segment in &part.path.0 {
+            match *segment {
+                Segment::Move(p) => {
+                    if at != start {
+                        edges.push((at, start));
+                    }
+                    (at, start) = (p, p);
+                }
+                Segment::Line(p) => {
+                    edges.push((at, p));
+                    at = p;
+                }
+                Segment::Curve(a, b, c) => {
+                    let mut last = at;
+                    for step in 1..=12 {
+                        let t = step as f32 / 12.0;
+                        let u = 1.0 - t;
+                        let mix = |p0: f32, p1: f32, p2: f32, p3: f32| {
+                            u * u * u * p0
+                                + 3.0 * u * u * t * p1
+                                + 3.0 * u * t * t * p2
+                                + t * t * t * p3
+                        };
+                        let next = Point {
+                            x: mix(at.x, a.x, b.x, c.x),
+                            y: mix(at.y, a.y, b.y, c.y),
+                        };
+                        edges.push((last, next));
+                        last = next;
+                    }
+                    at = c;
+                }
+                Segment::Close => {
+                    edges.push((at, start));
+                    at = start;
+                }
+            }
+        }
+        if at != start {
+            edges.push((at, start));
+        }
+        for (p, q) in edges {
+            if (p.y > y) != (q.y > y) && x < (q.x - p.x) * (y - p.y) / (q.y - p.y) + p.x {
+                inside = !inside;
+            }
+        }
+        inside
+    }
+
+    #[test]
+    fn text_sits_inside_the_shape() {
+        // Shapes whose text goes in a hole, on a line or beside the outline.
+        let apart = [
+            "frame",
+            "halfFrame",
+            "donut",
+            "noSmoking",
+            "funnel",
+            "cornerTabs",
+            "squareTabs",
+            "plaqueTabs",
+            "chartX",
+            "chartStar",
+            "chartPlus",
+            "arc",
+            "line",
+            "lineInv",
+            "leftBracket",
+            "rightBracket",
+            "leftBrace",
+            "rightBrace",
+            "bracketPair",
+            "bracePair",
+            "straightConnector1",
+            "bentConnector2",
+            "bentConnector3",
+            "bentConnector4",
+            "bentConnector5",
+            "curvedConnector2",
+            "curvedConnector3",
+            "curvedConnector4",
+            "curvedConnector5",
+            "blockArc",
+            "leftCircularArrow",
+            "leftRightCircularArrow",
+            "circularArrow",
+            "swooshArrow",
+            "wave",
+            "doubleWave",
+            "flowChartCollate",
+            "mathEqual",
+            "uturnArrow",
+            "bentArrow",
+        ];
+        let mut problems = Vec::new();
+        for name in presets::names() {
+            if apart.contains(&name) || name.contains("allout") || name.starts_with("curved") {
+                continue;
+            }
+            for (w, h) in [(100.0, 60.0), (60.0, 100.0), (200.0, 40.0)] {
+                let outline = preset_outline(name, &[], w, h);
+                let (cx, cy) = (
+                    outline.text.x + outline.text.width / 2.0,
+                    outline.text.y + outline.text.height / 2.0,
+                );
+                let hit = outline
+                    .parts
+                    .iter()
+                    .any(|part| part.fill.is_some() && covers(part, cx, cy));
+                if !hit {
+                    problems.push(format!("{name} at {w}x{h}: text centre {cx:.1},{cy:.1}"));
+                }
+            }
+        }
+        assert!(problems.is_empty(), "{problems:#?}");
     }
 
     #[test]
