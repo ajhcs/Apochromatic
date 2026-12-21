@@ -4,11 +4,12 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use super::duotone;
 use super::paint::{self, Fill, LineBuilder, Shadow, StyleRef};
+use super::recolor::recolored;
 use super::shadow;
 use super::{Fonts, Link, Render, Target};
 use crate::color::{Palette, Theme};
+use crate::effects::Effects;
 use crate::geometry;
 use crate::package::{self, Node, Package, Relations, attr_ns, child, number};
 use crate::pdf::{Canvas, Pdf};
@@ -146,7 +147,6 @@ pub fn slide(job: Job<'_>) {
             .into_iter()
             .flatten()
             .collect(),
-        duotones: HashMap::new(),
     };
 
     let show = |root: Node<'_>| root.attribute("showMasterSp") != Some("0");
@@ -1249,21 +1249,13 @@ fn draw_blip(
     // The ordinary picture first; a vector one that PowerPoint adds beside
     // it, or alone, when that cannot be drawn.
     let mut found = None;
+    let effects = Effects::from_blip(blip, &|node| render.palette.color(node, placeholder));
     for part in blip_parts(render, blip) {
         let Some(bytes) = render.package.bytes(&part) else {
             continue;
         };
-        let two_tone = child(blip, "duotone").and_then(|effect| {
-            duotone::recolored(
-                render,
-                effect,
-                placeholder,
-                &part,
-                &bytes,
-                child(fill, "tile").is_some(),
-            )
-        });
-        if let Some(picture) = two_tone.or_else(|| render.pdf.picture(&part, &bytes)) {
+        let tiled = child(fill, "tile").is_some();
+        if let Some(picture) = recolored(render, &effects, &part, &bytes, tiled) {
             found = Some(picture);
             break;
         }
@@ -1333,32 +1325,8 @@ fn draw_blip(
             height: dest.height / kept_y,
         };
         canvas.picture(picture, full, opacity);
-        brighten(canvas, blip, dest);
     }
     canvas.restore();
-}
-
-/// `a:lum` brightness as a translucent white or black layer over the picture.
-/// That is close to what PowerPoint does for brightness and ignores contrast;
-/// grayscale and duotone are not applied.
-fn brighten(canvas: &mut Canvas, blip: Node<'_>, area: Rect) {
-    let Some(amount) = child(blip, "lum")
-        .and_then(|node| number(node, "bright"))
-        .map(|value| (value / 100_000.0).clamp(-1.0, 1.0))
-        .filter(|value| value.is_finite() && *value != 0.0)
-    else {
-        return;
-    };
-    let layer = if amount > 0.0 {
-        Color::WHITE
-    } else {
-        Color::BLACK
-    };
-    let layer = Color {
-        alpha: amount.abs(),
-        ..layer
-    };
-    canvas.fill(&Path::rect(area), &Paint::Solid(layer), false);
 }
 
 /// The slide's background inside a shape: the fill is laid out on the slide,
@@ -1586,7 +1554,8 @@ fn vml_relation(text: &str, spid: &str) -> Option<String> {
     Some(tail[..tail.find(quote)?].to_string())
 }
 
-/// A diagram is drawn from the shapes saved beside its data.
+/// A diagram is drawn from the shapes saved beside its data; when there are
+/// none, from its layout definition.
 fn draw_diagram<'a>(
     scene: &Scene<'a>,
     render: &mut Render<'_>,
@@ -1611,21 +1580,16 @@ fn draw_diagram<'a>(
             .of_kind("diagramDrawing")
             .map(str::to_string)
     });
-    let Some(part) = part else {
-        return;
-    };
-    let Some(text) = render.package.text(&part) else {
-        return;
-    };
-    let Some(document) = package::parse(&text) else {
-        return;
-    };
-    let Some(tree) = document
-        .descendants()
-        .find(|node| node.is_element() && node.tag_name().name() == "spTree")
-    else {
-        return;
-    };
+    let saved_text = part.as_deref().and_then(|part| render.package.text(part));
+    let saved = saved_text.as_deref().and_then(package::parse);
+    let saved_tree = saved.as_ref().and_then(|document| {
+        let tree = document
+            .descendants()
+            .find(|node| node.is_element() && node.tag_name().name() == "spTree")?;
+        tree.children()
+            .any(|node| node.is_element() && node.tag_name().name() == "sp")
+            .then_some(tree)
+    });
     let origin = Affine::translate(xfrm.x, xfrm.y).then(context.frame.affine);
     let inner = Context {
         frame: Frame {
@@ -1635,12 +1599,93 @@ fn draw_diagram<'a>(
         group_fill: None,
         role: Role::Slide,
     };
-    let labels = diagram_text_colors(render, ids);
-    let saved = std::mem::replace(&mut render.relations, render.package.relations(&part));
-    let outer = scene.labels.replace(Some(labels));
+    if let (Some(tree), Some(part)) = (saved_tree, part.as_deref()) {
+        let labels = diagram_text_colors(render, ids);
+        let before = std::mem::replace(&mut render.relations, render.package.relations(part));
+        let outer = scene.labels.replace(Some(labels));
+        draw_children(scene, render, &inner, tree);
+        scene.labels.replace(outer);
+        render.relations = before;
+        return;
+    }
+    let Some((generated, data_part)) = laid_out_diagram(render, ids, xfrm) else {
+        return;
+    };
+    let Some(document) = package::parse(&generated) else {
+        return;
+    };
+    let Some(tree) = document
+        .descendants()
+        .find(|node| node.is_element() && node.tag_name().name() == "spTree")
+    else {
+        return;
+    };
+    let before = std::mem::replace(&mut render.relations, render.package.relations(&data_part));
+    let outer = scene.labels.replace(Some(HashMap::new()));
     draw_children(scene, render, &inner, tree);
     scene.labels.replace(outer);
-    render.relations = saved;
+    render.relations = before;
+}
+
+/// Sets text out for the layout code of the diagram, with the real fonts.
+struct DiagramText<'r, 'd> {
+    render: &'r Render<'d>,
+}
+
+impl crate::smartart::Measure for DiagramText<'_, '_> {
+    fn height(&self, xml: &str, size: f32, width: f32) -> f32 {
+        let declared = xml.replacen(
+            "<a:txBody>",
+            r#"<a:txBody xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">"#,
+            1,
+        );
+        let Some(document) = package::parse(&declared) else {
+            return 0.0;
+        };
+        let body = text::Body {
+            node: document.root_element(),
+            properties: Vec::new(),
+            lists: Vec::new(),
+            color: None,
+            typeface: Some("+mn-lt".to_string()),
+            bold: None,
+            italic: None,
+            size,
+            insets: None,
+            anchor: None,
+        };
+        text::height(self.render, &body, width)
+    }
+}
+
+/// The drawing for a diagram laid out from its definition, and the part its
+/// links resolve against.
+fn laid_out_diagram(render: &Render<'_>, ids: Node<'_>, xfrm: &Xfrm) -> Option<(String, String)> {
+    let part_of = |name: &str| {
+        render
+            .relations
+            .part(attr_ns(ids, name)?)
+            .map(str::to_string)
+    };
+    let data_part = part_of("dm")?;
+    let load = |name: &str| part_of(name).and_then(|part| render.package.text(&part));
+    let data = render.package.text(&data_part)?;
+    let layout = load("lo")?;
+    let (colors, quick) = (load("cs"), load("qs"));
+    let palette = render.palette.clone();
+    let resolve = move |node: Node<'_>| palette.color(node, None);
+    let measure = DiagramText { render };
+    let input = crate::smartart::Input {
+        data: &data,
+        layout: &layout,
+        colors: colors.as_deref(),
+        quick: quick.as_deref(),
+        width: xfrm.w,
+        height: xfrm.h,
+        resolve: &resolve,
+        measure: &measure,
+    };
+    Some((crate::smartart::drawing(&input)?, data_part))
 }
 
 /// The text color of each diagram shape, by the shape's model id. The

@@ -210,7 +210,6 @@ impl Pdf {
     /// Like [`Pdf::picture`], with the colors of the picture changed by
     /// `effects`. A picture that is not made of pixels, or that has no
     /// effects, comes out as it is.
-    #[allow(dead_code)] // until the slide code passes a blip's effects
     pub(crate) fn picture_with(
         &mut self,
         key: &str,

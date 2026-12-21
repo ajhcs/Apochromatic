@@ -7,9 +7,6 @@
 //! the finished picture as the blip's own image and keeps the original and the
 //! effect list beside it, so using the blip's `r:embed` already shows them.
 
-// The slide code is to call this; until it does, nothing here is used.
-#![allow(dead_code)]
-
 use roxmltree::Node;
 
 use crate::image::{Data, Embedded, Space};
@@ -124,6 +121,23 @@ impl Effects {
         self.0
             .iter()
             .any(|e| matches!(e, Effect::Change(_, _, alpha) if *alpha < 255))
+    }
+
+    /// Whether one exact color is looked for, so pixels must not be averaged
+    /// first.
+    pub(crate) fn replaces_a_color(&self) -> bool {
+        self.0.iter().any(|e| matches!(e, Effect::Change(..)))
+    }
+
+    /// What one pixel becomes: red, green, blue and opacity.
+    pub(crate) fn pixel(&self, [red, green, blue, opacity]: [u8; 4]) -> [u8; 4] {
+        let mut rgb = [red, green, blue].map(|v| f32::from(v) / 255.0);
+        let mut alpha = f32::from(opacity) / 255.0;
+        for effect in &self.0 {
+            rgb = step(effect, rgb, &mut alpha);
+        }
+        let [red, green, blue] = rgb.map(byte);
+        [red, green, blue, byte(alpha)]
     }
 
     /// A short name for these effects, to tell a picture drawn with them from

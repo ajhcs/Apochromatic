@@ -2,8 +2,8 @@
 //! and what a placeholder takes from its layout and master.
 
 mod draw;
-mod duotone;
 pub(crate) mod paint;
+mod recolor;
 mod shadow;
 
 use std::collections::HashMap;
@@ -288,10 +288,7 @@ pub struct Render<'d> {
     pub slides: &'d HashMap<String, usize>,
     /// The relationships of the layout and master, for pictures that text
     /// inherits from them (picture bullets).
-    #[allow(dead_code)]
     pub inherited: Vec<Arc<Relations>>,
-    /// Recolored pictures already made for this slide, by name.
-    pub duotones: std::collections::HashMap<String, Option<Picture>>,
 }
 
 impl Render<'_> {
@@ -299,7 +296,6 @@ impl Render<'_> {
     /// in the part being drawn, then in its layout and master. Where the ids
     /// say an ordinary picture and an SVG, the ordinary one that can be
     /// drawn comes first.
-    #[allow(dead_code)]
     pub fn picture_by_id(&mut self, id: &str) -> Option<Picture> {
         let part = std::iter::once(&self.relations)
             .chain(self.inherited.iter())
