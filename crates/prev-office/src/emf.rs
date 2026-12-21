@@ -2,6 +2,8 @@
 //! a header, one StretchDIBits record and the end. Drawn ones, with lines
 //! and text, are not read and give `None`.
 
+use std::rc::Rc;
+
 use crate::image::{self, Data, Embedded, Space};
 use crate::pdf::Canvas;
 use crate::types::{Cap, Color, Join, Paint, Path, Point, Segment, Stroke};
@@ -208,6 +210,7 @@ const MAX_POINTS: usize = 4_000_000;
 const MAX_OBJECTS: usize = 8192;
 const MAX_SAVED: usize = 32;
 const MAX_PAGE_POINTS: f64 = 14_400.0;
+const MAX_BATCH: usize = 512;
 const KAPPA: f64 = 0.552_284_749_8;
 
 /// A transform as `[a, b, c, d, e, f]`: `x' = a*x + c*y + e`.
@@ -267,6 +270,21 @@ struct State {
     pen: Pen,
     brush: Option<Color>,
     even_odd: bool,
+    /// Shapes the clip is the common part of, in points.
+    clip: Vec<Rc<ClipPart>>,
+}
+
+struct ClipPart {
+    path: Path,
+    even_odd: bool,
+}
+
+/// Fills of one color that touch nothing in common, drawn as one.
+struct Batch {
+    color: Color,
+    even_odd: bool,
+    segments: Vec<Segment>,
+    boxes: Vec<[f32; 4]>,
 }
 
 struct Player {
@@ -287,6 +305,39 @@ struct Player {
     points: usize,
     dc_pen: Color,
     dc_brush: Color,
+    batch: Option<Batch>,
+    grid: f64,
+    /// The clip the canvas has now, and whether it is inside a `q`.
+    applied: Vec<Rc<ClipPart>>,
+    clip_open: bool,
+}
+
+/// Steps per point that give a picture 40000 across, which is more than a
+/// screen shows even when zoomed, rounded to a power of ten.
+fn grid_for(largest: f64) -> f64 {
+    10f64.powi((40_000.0 / largest.max(1.0)).log10().ceil().clamp(0.0, 3.0) as i32)
+}
+
+/// The box around the points of `path`, controls included.
+fn bounds(path: &Path) -> Option<[f32; 4]> {
+    let mut found: Option<[f32; 4]> = None;
+    let mut add = |p: &Point| {
+        let b = found.get_or_insert([p.x, p.y, p.x, p.y]);
+        *b = [b[0].min(p.x), b[1].min(p.y), b[2].max(p.x), b[3].max(p.y)];
+    };
+    for segment in &path.0 {
+        match segment {
+            Segment::Move(p) | Segment::Line(p) => add(p),
+            Segment::Curve(a, b, c) => [a, b, c].into_iter().for_each(&mut add),
+            Segment::Close => {}
+        }
+    }
+    found
+}
+
+/// Two boxes with no point in common.
+fn apart(a: &[f32; 4], b: &[f32; 4]) -> bool {
+    a[2] < b[0] || b[2] < a[0] || a[3] < b[1] || b[3] < a[1]
 }
 
 fn colorref(value: u32) -> Color {
@@ -361,6 +412,7 @@ pub(crate) fn draw(bytes: &[u8]) -> Option<Canvas> {
             },
             brush: Some(Color::WHITE),
             even_odd: true,
+            clip: Vec::new(),
         },
         saved: Vec::new(),
         objects: Vec::new(),
@@ -374,8 +426,13 @@ pub(crate) fn draw(bytes: &[u8]) -> Option<Canvas> {
         points: 0,
         dc_pen: Color::BLACK,
         dc_brush: Color::WHITE,
+        batch: None,
+        grid: grid_for(width.max(height)),
+        applied: Vec::new(),
+        clip_open: false,
     };
     player.play(bytes);
+    player.flush();
     player.canvas.painted().then_some(player.canvas)
 }
 
@@ -420,9 +477,12 @@ impl Player {
         then(then(s.world, to_device), self.device)
     }
 
+    /// A point in points, kept to `grid` steps per point: far finer than a
+    /// screen shows, and shorter to write and read.
     fn at(&self, matrix: Mat, x: f64, y: f64) -> Point {
         let [a, b, c, d, e, f] = matrix;
-        point(a * x + c * y + e, b * x + d * y + f)
+        let snap = |value: f64| (value * self.grid).round() / self.grid;
+        point(snap(a * x + c * y + e), snap(b * x + d * y + f))
     }
 
     fn record(&mut self, kind: u32, rec: &[u8]) -> Option<()> {
@@ -475,7 +535,8 @@ impl Player {
             62 => self.paint_finished(true, false),
             63 => self.paint_finished(true, true),
             64 => self.paint_finished(false, true),
-            67 => self.clip_to_finished(),
+            67 => self.clip_to_finished(le32(rec, 8)?),
+            75 => self.select_region(rec)?,
             68 => {
                 self.building = false;
                 self.figure.clear();
@@ -553,11 +614,11 @@ impl Player {
     fn save(&mut self) {
         if self.saved.len() < MAX_SAVED {
             self.saved.push(self.state.clone());
-            self.canvas.save();
         }
     }
 
     fn restore(&mut self, relative: i32) {
+        self.flush();
         let depth = self.saved.len();
         let target = if relative < 0 {
             depth.saturating_sub(relative.unsigned_abs() as usize)
@@ -567,7 +628,6 @@ impl Player {
         while self.saved.len() > target {
             if let Some(state) = self.saved.pop() {
                 self.state = state;
-                self.canvas.restore();
             }
         }
     }
@@ -712,11 +772,29 @@ impl Player {
             rest = tail;
         }
         if curves {
+            let mut at = match segments.last() {
+                Some(Segment::Move(p) | Segment::Curve(_, _, p)) => *p,
+                _ => Point::default(),
+            };
             for triple in rest.as_chunks::<3>().0 {
-                segments.push(Segment::Curve(triple[0], triple[1], triple[2]));
+                // A curve that stays on one point draws nothing.
+                if triple.iter().any(|p| *p != at) {
+                    segments.push(Segment::Curve(triple[0], triple[1], triple[2]));
+                }
+                at = triple[2];
             }
         } else {
-            segments.extend(rest.iter().map(|p| Segment::Line(*p)));
+            let mut last = match segments.last() {
+                Some(Segment::Move(p) | Segment::Line(p)) => Some(*p),
+                _ => None,
+            };
+            // Points that land on the one before add nothing.
+            for p in rest {
+                if last != Some(*p) {
+                    segments.push(Segment::Line(*p));
+                    last = Some(*p);
+                }
+            }
         }
         if continuing {
             self.position = last;
@@ -873,13 +951,96 @@ impl Player {
     }
 
     fn paint(&mut self, path: Path, fill: bool, stroke: bool) {
-        if fill && let Some(color) = self.state.brush {
+        let brush = self.state.brush.filter(|_| fill);
+        let line = if stroke { self.stroke() } else { None };
+        if let (Some(color), None) = (brush, &line) {
+            return self.add_fill(path, color);
+        }
+        self.flush();
+        self.sync_clip();
+        if let Some(color) = brush {
             self.canvas
                 .fill(&path, &Paint::Solid(color), self.state.even_odd);
         }
-        if stroke && let Some(line) = self.stroke() {
+        if let Some(line) = line {
             self.canvas.stroke(&path, &line);
         }
+    }
+
+    /// Holds a fill back to draw with the ones after it, when they cannot
+    /// overlap: same color, same rule, and boxes that share no point.
+    fn add_fill(&mut self, path: Path, color: Color) {
+        let Some(area) = bounds(&path) else {
+            return;
+        };
+        let even_odd = self.state.even_odd;
+        let fits = self.batch.as_ref().is_some_and(|batch| {
+            batch.color == color
+                && batch.even_odd == even_odd
+                && batch.boxes.len() < MAX_BATCH
+                && batch.boxes.iter().all(|other| apart(other, &area))
+        });
+        if !fits {
+            self.flush();
+            self.batch = Some(Batch {
+                color,
+                even_odd,
+                segments: Vec::new(),
+                boxes: Vec::new(),
+            });
+        }
+        if let Some(batch) = &mut self.batch {
+            batch.boxes.push(area);
+            // A fill closes its figures, so the closes are not written.
+            batch
+                .segments
+                .extend(path.0.into_iter().filter(|s| !matches!(s, Segment::Close)));
+        }
+    }
+
+    fn flush(&mut self) {
+        let Some(batch) = self.batch.take() else {
+            return;
+        };
+        self.sync_clip();
+        self.canvas.fill(
+            &Path(batch.segments),
+            &Paint::Solid(batch.color),
+            batch.even_odd,
+        );
+    }
+
+    /// Makes the canvas clip what the metafile's clip is. A clip that only
+    /// grew narrower is added to; any other change starts over.
+    fn sync_clip(&mut self) {
+        let wanted = &self.state.clip;
+        let same = |a: &Rc<ClipPart>, b: &Rc<ClipPart>| Rc::ptr_eq(a, b);
+        let common = self
+            .applied
+            .iter()
+            .zip(wanted)
+            .take_while(|(a, b)| same(a, b))
+            .count();
+        if common == wanted.len() && common == self.applied.len() {
+            return;
+        }
+        let keep = if common == self.applied.len() {
+            common
+        } else {
+            if self.clip_open {
+                self.canvas.restore();
+                self.clip_open = false;
+            }
+            0
+        };
+        if !wanted.is_empty() && !self.clip_open {
+            self.canvas.save();
+            self.clip_open = true;
+        }
+        for part in &wanted[keep..] {
+            self.canvas.clip_rule(&part.path, part.even_odd);
+        }
+        self.applied = wanted.clone();
     }
 
     fn paint_finished(&mut self, fill: bool, stroke: bool) {
@@ -888,29 +1049,91 @@ impl Player {
         }
     }
 
-    fn clip_to_finished(&mut self) {
-        if let Some(segments) = self.finished.take() {
-            self.canvas.clip_rule(&Path(segments), self.state.even_odd);
+    /// Combines `shape` with the clip the way `mode` says. Region modes that a
+    /// clip made only of intersections cannot say are approximated: OR and
+    /// XOR merge into one shape when the clip is a single one (XOR with the
+    /// even odd rule, OR with nonzero), and otherwise the new shape replaces
+    /// the clip; DIFF keeps the clip as it is.
+    fn combine_clip(&mut self, shape: Vec<Segment>, even_odd: bool, mode: u32) {
+        self.flush();
+        let part = Rc::new(ClipPart {
+            path: Path(shape),
+            even_odd,
+        });
+        let clip = &mut self.state.clip;
+        match mode {
+            1 => clip.push(part),
+            2 | 3 => {
+                let merged = match clip.as_slice() {
+                    [only] => {
+                        let mut path = only.path.0.clone();
+                        path.extend_from_slice(&part.path.0);
+                        Some(ClipPart {
+                            path: Path(path),
+                            even_odd: mode == 3,
+                        })
+                    }
+                    _ => None,
+                };
+                *clip = vec![merged.map_or(part, Rc::new)];
+            }
+            4 => {}
+            _ => *clip = vec![part],
         }
     }
 
+    fn clip_to_finished(&mut self, mode: u32) {
+        if let Some(segments) = self.finished.take() {
+            self.combine_clip(segments, self.state.even_odd, mode);
+        }
+    }
+
+    /// ExtSelectClipRgn: rectangles, or nothing, which with a copy removes
+    /// the clip.
+    fn select_region(&mut self, rec: &[u8]) -> Option<()> {
+        let size = le32(rec, 8)? as usize;
+        let mode = le32(rec, 12)?;
+        if size == 0 {
+            if mode == 5 {
+                self.flush();
+                self.state.clip.clear();
+            }
+            return Some(());
+        }
+        let count = (le32(rec, 24)? as usize).min(100_000);
+        let matrix = self.transform();
+        let mut shape = Vec::with_capacity(count * 5);
+        for at in 0..count {
+            let base = 48 + at * 16;
+            let rect = rect_at(rec, base)?;
+            let (l, t, r, b) = rect;
+            shape.push(Segment::Move(self.at(matrix, l, t)));
+            shape.push(Segment::Line(self.at(matrix, r, t)));
+            shape.push(Segment::Line(self.at(matrix, r, b)));
+            shape.push(Segment::Line(self.at(matrix, l, b)));
+            shape.push(Segment::Close);
+        }
+        self.points += count;
+        self.combine_clip(shape, false, mode);
+        Some(())
+    }
+
     fn clip_rect(&mut self, rect: (f64, f64, f64, f64), intersect: bool) {
-        // Cutting a hole needs an even odd clip of two shapes; only the
-        // common intersection is done.
+        // Cutting a hole is not done; only the intersection is.
         if !intersect {
             return;
         }
         let matrix = self.transform();
         let (l, t, r, b) = rect;
         let corner = |x, y| self.at(matrix, x, y);
-        let path = Path(vec![
+        let shape = vec![
             Segment::Move(corner(l, t)),
             Segment::Line(corner(r, t)),
             Segment::Line(corner(r, b)),
             Segment::Line(corner(l, b)),
             Segment::Close,
-        ]);
-        self.canvas.clip_rule(&path, false);
+        ];
+        self.combine_clip(shape, false, 1);
     }
 
     /// The pen as the writer wants it, widths in points.
@@ -1140,7 +1363,7 @@ mod tests {
         let text = content(&drawn(&records));
         // 100 pixels are 72 points: 10 -> 7.2, 50 -> 36.
         assert!(
-            text.contains("1 0 0 rg\n7.2 7.2 m\n36 7.2 l\n36 36 l\nh\nf*\n"),
+            text.contains("1 0 0 rg\n7.2 7.2 m\n36 7.2 l\n36 36 l\nf*\n"),
             "{text}"
         );
     }
@@ -1163,20 +1386,78 @@ mod tests {
         assert!(text.contains("0 0 1 RG"), "{text}");
     }
 
+    /// A clip path of the rectangle, selected with `mode`, then a fill of
+    /// the whole picture.
+    fn clip_and_fill(mode: i32, rect: [i32; 4]) -> Vec<Vec<u8>> {
+        vec![
+            record(59, &[]),
+            record(43, &ints(&rect)),
+            record(60, &[]),
+            record(67, &ints(&[mode])),
+            record(43, &ints(&[0, 0, 99, 99])),
+        ]
+    }
+
+    fn red_brush_only() -> Vec<Vec<u8>> {
+        vec![
+            record(39, &ints(&[1, 0, 0x0000FF, 0])),
+            record(37, &ints(&[1])),
+            record(37, &[0x08, 0, 0, 0x80]),
+        ]
+    }
+
     #[test]
-    fn clip_paths_and_saved_states_stay_balanced() {
-        let mut records = red_brush_and_pen();
-        records.push(record(33, &[]));
-        records.push(record(59, &[]));
-        records.push(record(43, &ints(&[0, 0, 50, 50])));
-        records.push(record(60, &[]));
-        records.push(record(67, &ints(&[5])));
-        records.push(record(43, &ints(&[0, 0, 10, 10])));
-        records.push(record(34, &ints(&[-1])));
-        records.push(record(34, &ints(&[-1])));
+    fn two_clip_copies_in_a_row_each_replace_the_clip() {
+        let mut records = red_brush_only();
+        records.extend(clip_and_fill(5, [0, 0, 30, 30]));
+        records.extend(clip_and_fill(5, [60, 60, 90, 90]));
         let text = content(&drawn(&records));
-        assert!(text.contains("W* n"), "even odd by default: {text}");
-        assert_eq!(text.matches("q\n").count(), text.matches("Q\n").count());
+        let first = text.find("W* n").expect("first clip");
+        let second = text.rfind("W* n").expect("second clip");
+        assert!(first < second);
+        // The first clip is closed before the second is made.
+        assert!(text[first..second].contains("Q\n"), "{text}");
+        assert_eq!(text.matches("f*").count(), 2, "{text}");
+        assert!(text[first..second].contains("43.2 43.2 m"), "{text}");
+    }
+
+    #[test]
+    fn an_and_clip_narrows_what_is_already_there() {
+        let mut records = red_brush_only();
+        records.extend(clip_and_fill(1, [0, 0, 60, 60]));
+        records.extend(clip_and_fill(1, [30, 30, 90, 90]));
+        let text = content(&drawn(&records));
+        let first = text.find("W* n").expect("first clip");
+        let second = text.rfind("W* n").expect("second clip");
+        assert!(first < second);
+        assert!(!text[first..second].contains("Q\n"), "{text}");
+    }
+
+    #[test]
+    fn a_copy_without_a_region_removes_the_clip_and_restore_brings_it_back() {
+        let mut records = red_brush_only();
+        records.extend(clip_and_fill(1, [0, 0, 30, 30]));
+        records.push(record(33, &[]));
+        records.push(record(75, &ints(&[0, 5])));
+        records.push(record(43, &ints(&[0, 0, 98, 98])));
+        records.push(record(34, &ints(&[-1])));
+        records.push(record(43, &ints(&[1, 1, 97, 97])));
+        let text = content(&drawn(&records));
+        // Clipped, then free, then clipped again.
+        assert_eq!(text.matches("W* n").count(), 2, "{text}");
+        assert_eq!(text.matches("q\n").count(), text.matches("Q\n").count() + 1);
+    }
+
+    #[test]
+    fn fills_that_cannot_overlap_are_merged_and_those_that_can_are_not() {
+        let mut records = red_brush_only();
+        records.push(record(43, &ints(&[0, 0, 10, 10])));
+        records.push(record(43, &ints(&[20, 20, 30, 30])));
+        records.push(record(43, &ints(&[25, 25, 40, 40])));
+        let text = content(&drawn(&records));
+        // The first two are one fill; the third overlaps the second.
+        let fills = text.matches("f*").count();
+        assert_eq!(fills, 2, "{text}");
     }
 
     #[test]
