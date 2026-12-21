@@ -182,6 +182,17 @@ pub fn slide(job: Job<'_>) {
             ..root
         };
         draw_children(&scene, &mut render, &on_slide, tree);
+        // ActiveX controls follow the shapes, each as its saved picture.
+        if let Some(controls) = child(slide_root, "controls") {
+            let pictures: Vec<Node<'_>> = controls
+                .descendants()
+                .filter(|node| node.is_element() && node.tag_name().name() == "pic")
+                .take(MAX_SHAPES)
+                .collect();
+            for picture in pictures {
+                draw_picture(&scene, &mut render, &on_slide, picture);
+            }
+        }
     }
 }
 
@@ -1336,7 +1347,57 @@ fn draw_frame<'a>(
         draw_diagram(scene, render, context, ids, &xfrm);
     } else if let Some(picture) = find("pic") {
         draw_picture(scene, render, context, picture);
+    } else if let Some(object) = find("oleObj") {
+        // An old-style object keeps its preview in the slide's VML.
+        let Some(part) = object
+            .attribute("spid")
+            .and_then(|spid| vml_picture(render, spid))
+        else {
+            return;
+        };
+        let Some(bytes) = render.package.bytes(&part) else {
+            return;
+        };
+        let Some(picture) = render.pdf.picture(&part, &bytes) else {
+            return;
+        };
+        render.canvas.save();
+        render.canvas.transform(placed.transform());
+        render.canvas.picture(picture, placed.local(), 1.0);
+        render.canvas.restore();
     }
+}
+
+/// The picture part that the VML shape `spid` shows, found through the
+/// slide's legacy drawing. The VML is searched as text, since it is often
+/// not well formed XML.
+fn vml_picture(render: &Render<'_>, spid: &str) -> Option<String> {
+    let drawing = render.relations.of_kind("vmlDrawing")?.to_string();
+    let text = render.package.text(&drawing)?;
+    let relation = vml_relation(&text, spid)?;
+    render
+        .package
+        .relations(&drawing)
+        .part(&relation)
+        .map(str::to_string)
+}
+
+/// The `o:relid` of the VML shape whose id is `spid`.
+fn vml_relation(text: &str, spid: &str) -> Option<String> {
+    let start = ["id=\"", "id='"]
+        .iter()
+        .find_map(|quote| text.find(&format!("{quote}{spid}{}", &quote[3..])))?;
+    let rest = &text[start..];
+    // The shape ends at the next shape or the end of the drawing.
+    let end = rest[1..].find("<v:shape ").map_or(rest.len(), |at| at + 1);
+    let shape = &rest[..end];
+    let at = shape.find("relid=")? + "relid=".len();
+    let quote = shape[at..]
+        .chars()
+        .next()
+        .filter(|c| *c == '"' || *c == '\'')?;
+    let tail = &shape[at + 1..];
+    Some(tail[..tail.find(quote)?].to_string())
 }
 
 /// A diagram is drawn from the shapes saved beside its data.
@@ -1451,6 +1512,14 @@ fn label_colors(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_vml_shape_gives_its_picture_relation() {
+        let vml = "<xml><v:shape id=\"_x0000_s1\" type=\"#t\"><v:imagedata o:relid=\"rId9\"/></v:shape>\n<v:shape id='_x0000_s12' style='a'>\n <v:imagedata o:relid='rId2' o:title=''/></v:shape></xml>";
+        assert_eq!(vml_relation(vml, "_x0000_s1").as_deref(), Some("rId9"));
+        assert_eq!(vml_relation(vml, "_x0000_s12").as_deref(), Some("rId2"));
+        assert_eq!(vml_relation(vml, "_x0000_s2"), None);
+    }
 
     fn parsed(xml: &str) -> roxmltree::Document<'_> {
         roxmltree::Document::parse(xml).unwrap()

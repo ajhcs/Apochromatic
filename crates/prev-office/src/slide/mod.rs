@@ -414,19 +414,43 @@ mod tests {
 
     /// The same, with these elements at the end of `p:presentation`.
     fn drawn_with(slide: &str, extra: &[(&str, &str)], presentation: &str) -> String {
+        drawn_full(slide, extra, &[], presentation)
+    }
+
+    /// A small PNG, for parts that hold a picture.
+    pub(crate) fn tiny_png() -> Vec<u8> {
+        let mut out = std::io::Cursor::new(Vec::new());
+        image::RgbaImage::from_pixel(2, 2, image::Rgba([200, 30, 30, 255]))
+            .write_to(&mut out, image::ImageFormat::Png)
+            .unwrap();
+        out.into_inner()
+    }
+
+    /// The same, with parts that are not text.
+    fn drawn_full(
+        slide: &str,
+        extra: &[(&str, &str)],
+        binary: &[(&str, Vec<u8>)],
+        presentation: &str,
+    ) -> String {
         use std::io::Write;
         let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
         let options = zip::write::SimpleFileOptions::default();
-        let mut parts: Vec<(String, String)> = vec![
+        let mut parts: Vec<(String, Vec<u8>)> = vec![
             ("_rels/.rels".into(), r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/></Relationships>"#.into()),
-            ("ppt/presentation.xml".into(), format!(r#"<p:presentation {NS}><p:sldIdLst><p:sldId id="256" r:id="r2"/></p:sldIdLst><p:sldSz cx="1270000" cy="1270000"/>{presentation}</p:presentation>"#)),
+            ("ppt/presentation.xml".into(), format!(r#"<p:presentation {NS}><p:sldIdLst><p:sldId id="256" r:id="r2"/></p:sldIdLst><p:sldSz cx="1270000" cy="1270000"/>{presentation}</p:presentation>"#).into_bytes()),
             ("ppt/_rels/presentation.xml.rels".into(), r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/></Relationships>"#.into()),
-            ("ppt/slides/slide1.xml".into(), format!(r#"<p:sld {NS}>{slide}</p:sld>"#)),
+            ("ppt/slides/slide1.xml".into(), format!(r#"<p:sld {NS}>{slide}</p:sld>"#).into_bytes()),
         ];
-        parts.extend(extra.iter().map(|(n, t)| (n.to_string(), t.to_string())));
-        for (name, text) in parts {
+        parts.extend(
+            extra
+                .iter()
+                .map(|(n, t)| (n.to_string(), t.as_bytes().to_vec())),
+        );
+        parts.extend(binary.iter().map(|(n, b)| (n.to_string(), b.clone())));
+        for (name, data) in parts {
             zip.start_file(name, options).unwrap();
-            zip.write_all(text.as_bytes()).unwrap();
+            zip.write_all(&data).unwrap();
         }
         let bytes = zip.finish().unwrap().into_inner();
         let book = prev_fonts::FontBook::system(None);
@@ -519,6 +543,49 @@ mod tests {
         };
         // The master's other style would say 30; a text box ignores it.
         assert_eq!(size(&with_master(slide, "", &other(3000))), Some(18.0));
+    }
+
+    const RELS: &str =
+        r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">"#;
+
+    #[test]
+    fn an_object_shows_the_picture_its_vml_shape_names() {
+        let slide = r#"<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="2" name="o"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="0" y="0"/><a:ext cx="635000" cy="635000"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/presentationml/2006/ole"><p:oleObj spid="_x0000_s7" r:id="rId9"><p:embed/></p:oleObj></a:graphicData></a:graphic></p:graphicFrame></p:spTree></p:cSld>"#;
+        let slide_rels = format!(
+            r#"{RELS}<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/vmlDrawing" Target="../drawings/vml1.vml"/></Relationships>"#
+        );
+        let vml_rels = format!(
+            r#"{RELS}<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/a.png"/></Relationships>"#
+        );
+        let vml = r#"<xml><v:shape id="_x0000_s7"><v:imagedata o:relid="rId1"/></v:shape></xml>"#;
+        let text = drawn_full(
+            slide,
+            &[
+                ("ppt/slides/_rels/slide1.xml.rels", &slide_rels),
+                ("ppt/drawings/vml1.vml", vml),
+                ("ppt/drawings/_rels/vml1.vml.rels", &vml_rels),
+            ],
+            &[("ppt/media/a.png", tiny_png())],
+            "",
+        );
+        assert!(text.contains(" Do"));
+        let without = drawn(slide, &[]);
+        assert!(!without.contains(" Do"));
+    }
+
+    #[test]
+    fn a_control_shows_its_saved_picture() {
+        let slide = r#"<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld><p:controls><mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice Requires="v"><p:control spid="1" r:id="rId9"/></mc:Choice><mc:Fallback><p:control r:id="rId9"><p:pic><p:nvPicPr><p:cNvPr id="5" name="c"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="635000" cy="635000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic></p:control></mc:Fallback></mc:AlternateContent></p:controls>"#;
+        let rels = format!(
+            r#"{RELS}<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/a.png"/></Relationships>"#
+        );
+        let text = drawn_full(
+            slide,
+            &[("ppt/slides/_rels/slide1.xml.rels", &rels)],
+            &[("ppt/media/a.png", tiny_png())],
+            "",
+        );
+        assert!(text.contains(" Do"));
     }
 
     #[test]
