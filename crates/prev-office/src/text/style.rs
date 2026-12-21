@@ -237,7 +237,7 @@ impl RunProps {
 
     /// Answers what is still open. `scale` is the autofit font scale.
     pub fn resolve(&self, scale: f32, colors: &dyn Colors) -> RunStyle {
-        let size = self.size.unwrap_or(18.0) * scale;
+        let size = snapped_size(self.size.unwrap_or(18.0), scale);
         let link = self.link.clone();
         let hyperlink = link.is_some().then(|| colors.named("hlink")).flatten();
         let color = match (hyperlink, self.color) {
@@ -333,6 +333,14 @@ pub struct ParaStyle {
     pub bullet_color: Option<Color>,
 }
 
+/// A size shrunk by autofit, which PowerPoint draws in whole points, half up.
+fn snapped_size(size: f32, scale: f32) -> f32 {
+    if scale >= 1.0 {
+        return size;
+    }
+    ((size * scale * 1000.0).round() / 1000.0 + 0.5).floor().max(1.0)
+}
+
 fn spacing(node: Node<'_>) -> Option<Spacing> {
     if let Some(percent) = child(node, "spcPct").and_then(|n| number(n, "val")) {
         return Some(Spacing::Percent(percent / 100_000.0));
@@ -423,7 +431,11 @@ impl ParaProps {
     /// off percent line spacing.
     pub fn resolve(&self, reduction: f32) -> ParaStyle {
         let line = match self.line.unwrap_or(Spacing::Percent(1.0)) {
-            Spacing::Percent(percent) => Spacing::Percent((percent - reduction).max(0.2)),
+            Spacing::Percent(percent) => {
+                // PowerPoint keeps line spacing in whole percent, half up.
+                let whole = (percent * 100.0 + 0.5).floor() / 100.0;
+                Spacing::Percent((whole - reduction).max(0.2))
+            }
             points => points,
         };
         let finite = |value: Option<f32>| value.filter(|v| v.is_finite()).unwrap_or(0.0);
@@ -653,6 +665,18 @@ mod tests {
         let mut para = ParaProps::default();
         para.apply(bullet.root_element(), &Fake);
         assert_eq!(para.bullet, Some(BulletKind::Picture("rId7".into())));
+    }
+
+    #[test]
+    fn autofit_sizes_and_line_spacing_are_whole_numbers() {
+        assert_eq!(snapped_size(15.0, 0.5), 8.0);
+        assert_eq!(snapped_size(31.0, 0.5), 16.0);
+        assert_eq!(snapped_size(14.0, 1.0), 14.0);
+        let mut para = ParaProps::default();
+        para.line = Some(Spacing::Percent(1.00015));
+        assert_eq!(para.resolve(0.0).line, Spacing::Percent(1.0));
+        para.line = Some(Spacing::Percent(1.005));
+        assert!(matches!(para.resolve(0.0).line, Spacing::Percent(p) if (p - 1.01).abs() < 1e-4));
     }
 
     #[test]

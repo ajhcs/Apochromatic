@@ -304,10 +304,8 @@ impl Builder<'_, '_, '_> {
         let size = effective_size(style, open.small);
         let rtl = open.level % 2 == 1;
         let mut glyphs = open.face.shape(&open.text, rtl);
-        if style.spacing != 0.0 {
-            for glyph in glyphs.iter_mut().filter(|glyph| glyph.advance > 0.0) {
-                glyph.advance += style.spacing / size;
-            }
+        for glyph in glyphs.iter_mut().filter(|glyph| glyph.advance > 0.0) {
+            glyph.advance = on_grid(glyph.advance + style.spacing / size, size);
         }
         let item = self.segment.items.len();
         for cluster in clusters(&glyphs, open.text.len(), rtl) {
@@ -584,6 +582,16 @@ fn text_start(mar_l: f32, indent: f32, width: f32, tabs: &Tabs) -> f32 {
     }
 }
 
+/// An advance, in ems, rounded to an eighth of a point as PowerPoint
+/// measures it before it breaks lines (rule measured by the Oxi project,
+/// https://github.com/Ryujiyasu/oxi).
+fn on_grid(advance: f32, size: f32) -> f32 {
+    if size <= 0.0 || !advance.is_finite() {
+        return advance;
+    }
+    (advance * size * 8.0).round() / 8.0 / size
+}
+
 /// A bullet is one character; a second one in the file is ignored.
 fn first_cluster(text: &str) -> String {
     let mut out = String::new();
@@ -684,9 +692,15 @@ impl Layouter<'_, '_> {
             stops.push((style.mar_l, super::style::TabKind::Left));
         }
         let tabs = Tabs::new(&stops, style.default_tab);
-        let bullet_at = style.mar_l + style.indent;
+        // A hanging indent larger than the margin cannot reach left of the box.
+        let lead = if style.indent < 0.0 {
+            style.mar_l.max(-style.indent)
+        } else {
+            style.mar_l
+        };
+        let bullet_at = lead + style.indent;
         let text_at = match bullet {
-            Some(bullet) => text_start(style.mar_l, style.indent, bullet.width, &tabs),
+            Some(bullet) => text_start(lead, style.indent, bullet.width, &tabs),
             None => bullet_at,
         };
         let (first, rest, bullet_x) = if style.rtl {
@@ -988,12 +1002,15 @@ impl Layouter<'_, '_> {
                 baseline: top + baseline,
             };
             if let (Some(bullet), true) = (&bullet, line.first) {
-                emit_bullet(
-                    bullet,
-                    &frame,
-                    column_x + geometry.bullet_x,
-                    &mut state.marks,
-                );
+                // Without a hanging indent the bullet is part of the line, so
+                // centred or right-aligned lines move it with the text.
+                let follows = !style.rtl && style.indent >= 0.0;
+                let at = if follows {
+                    origin - bullet.width
+                } else {
+                    geometry.bullet_x
+                };
+                emit_bullet(bullet, &frame, column_x + at, &mut state.marks);
             }
             let placed = Placed {
                 widths: &widths,
@@ -1354,6 +1371,14 @@ mod tests {
     fn upper_case_never_changes_the_length() {
         assert_eq!(upper('a'), 'A');
         assert_eq!(upper('ß'), 'ß');
+    }
+
+    #[test]
+    fn advances_sit_on_an_eighth_of_a_point() {
+        let wide = on_grid(0.5237, 10.0);
+        assert!((wide * 10.0 * 8.0 - (wide * 10.0 * 8.0).round()).abs() < 1e-3);
+        assert_eq!(on_grid(f32::NAN, 10.0).is_nan(), true);
+        assert_eq!(on_grid(0.5, 0.0), 0.5);
     }
 
     #[test]
