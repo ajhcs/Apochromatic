@@ -1,15 +1,39 @@
 //! Writes the PDF a slide becomes. Fonts and pictures used on several pages
 //! are written once.
 
+use std::collections::{BTreeMap, HashMap};
+use std::io::Write as _;
 use std::sync::Arc;
 
-use prev_fonts::{Face, Glyph};
+use flate2::Compression;
+use flate2::write::ZlibEncoder;
+use prev_fonts::{Face, Glyph, Subset};
 
-use crate::types::{Affine, Color, Paint, Path, Rect, Stroke};
+use crate::image::{self, Embedded, push_int};
+use crate::types::{
+    Affine, Cap, Color, Gradient, GradientKind, Join, Paint, Path, Point, Rect, Segment, Stroke,
+};
+
+/// Page sizes the format allows.
+const MAX_PAGE: f32 = 14400.0;
+/// Offsets closer than this in a gradient are pulled apart: stitching
+/// functions need them to rise.
+const STOP_GAP: f32 = 1.0e-4;
+const MAX_STOPS: usize = 256;
+/// Hard stops need a pen at the same place; below this a TJ gap is noise.
+const TJ_NOISE: f32 = 0.02;
+const ITALIC_SLANT: f32 = 0.212_556_56; // tan(12 degrees)
 
 /// A PDF being made.
 #[derive(Default)]
-pub struct Pdf {}
+pub struct Pdf {
+    /// The next object number; 1 and 2 are the catalog and the page tree.
+    next: u32,
+    pictures: HashMap<String, Option<Picture>>,
+    images: Vec<StoredImage>,
+    pages: Vec<PageData>,
+    fonts: BTreeMap<u64, FontEntry>,
+}
 
 /// A picture in the PDF, `width` by `height` pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -20,61 +44,941 @@ pub struct Picture {
     pub(crate) object: u32,
 }
 
+struct StoredImage {
+    object: u32,
+    alpha_object: Option<u32>,
+    picture: Embedded,
+}
+
 /// A page being drawn. Coordinates are points from its top left.
-pub struct Canvas {}
+pub struct Canvas {
+    width: f32,
+    height: f32,
+    ops: Vec<u8>,
+    ctm: Affine,
+    saved: Vec<Affine>,
+    gstates: Vec<GState>,
+    alphas: HashMap<(u16, u16), usize>,
+    shadings: Vec<Vec<u8>>,
+    patterns: Vec<Vec<u8>>,
+    masks: Vec<Mask>,
+    images: Vec<u32>,
+    fonts: BTreeMap<u64, FontUse>,
+}
+
+enum GState {
+    Alpha { fill: f32, stroke: f32 },
+    Mask(usize),
+}
+
+/// A luminosity mask that carries the opacity of a gradient.
+struct Mask {
+    bbox: [f32; 4],
+    shading: Vec<u8>,
+}
+
+struct PageData {
+    object: u32,
+    contents: u32,
+    width: f32,
+    height: f32,
+    content: Vec<u8>,
+    resources: Vec<u8>,
+    annotations: Vec<u8>,
+    extras: Vec<Extra>,
+}
+
+/// An object only one page uses, such as a mask.
+struct Extra {
+    object: u32,
+    dictionary: Vec<u8>,
+    data: Vec<u8>,
+}
+
+/// What the pages drew with one face.
+struct FontUse {
+    face: Arc<Face>,
+    glyphs: BTreeMap<u16, GlyphInfo>,
+}
+
+struct GlyphInfo {
+    /// Width in thousandths of the font size.
+    width: u32,
+    text: String,
+}
+
+struct FontEntry {
+    used: FontUse,
+    /// Five objects from here: Type0, CID font, descriptor, file, ToUnicode.
+    object: u32,
+}
 
 impl Pdf {
+    pub fn new() -> Self {
+        Self {
+            next: 3,
+            ..Self::default()
+        }
+    }
+
+    fn allocate(&mut self, count: u32) -> u32 {
+        let first = self.next.max(3);
+        self.next = first + count;
+        first
+    }
+
     /// Adds a picture file, or finds the one added before under `key` (its
     /// part name). `None` when it cannot be decoded. JPEG and plain PNG data
     /// go in as they are, undecoded.
-    pub fn picture(&mut self, _key: &str, _bytes: &[u8]) -> Option<Picture> {
-        todo!()
+    pub fn picture(&mut self, key: &str, bytes: &[u8]) -> Option<Picture> {
+        if let Some(known) = self.pictures.get(key) {
+            return *known;
+        }
+        let made = image::decode(bytes).map(|embedded| {
+            let object = self.allocate(1);
+            let alpha_object = embedded.alpha.is_some().then(|| self.allocate(1));
+            let picture = Picture {
+                width: embedded.width,
+                height: embedded.height,
+                object,
+            };
+            self.images.push(StoredImage {
+                object,
+                alpha_object,
+                picture: embedded,
+            });
+            picture
+        });
+        self.pictures.insert(key.to_owned(), made);
+        made
     }
 
-    pub fn page(&mut self, _width: f32, _height: f32) -> Canvas {
-        todo!()
+    pub fn page(&mut self, width: f32, height: f32) -> Canvas {
+        let clean = |size: f32| {
+            if size.is_finite() {
+                size.clamp(1.0, MAX_PAGE)
+            } else {
+                1.0
+            }
+        };
+        Canvas::new(clean(width), clean(height))
     }
 
     /// Puts a drawn page at the end, with links to web addresses.
-    pub fn finish_page(&mut self, _canvas: Canvas, _links: &[(Rect, String)]) {
-        todo!()
+    pub fn finish_page(&mut self, mut canvas: Canvas, links: &[(Rect, String)]) {
+        while canvas.saved.pop().is_some() {
+            canvas.ops.extend_from_slice(b"Q\n");
+        }
+        let object = self.allocate(2);
+        let mut extras = Vec::new();
+        for mask in &canvas.masks {
+            extras.push(mask_form(self.allocate(1), mask));
+        }
+        let mut font_objects = Vec::new();
+        for (id, used) in std::mem::take(&mut canvas.fonts) {
+            let entry = match self.fonts.get_mut(&id) {
+                Some(entry) => {
+                    merge_glyphs(&mut entry.used, used);
+                    entry
+                }
+                None => {
+                    let object = self.allocate(5);
+                    self.fonts.entry(id).or_insert(FontEntry { used, object })
+                }
+            };
+            font_objects.push((id, entry.object));
+        }
+        let resources = canvas.resources(&extras, &font_objects);
+        let annotations = annotations(links, canvas.height);
+        self.pages.push(PageData {
+            object,
+            contents: object + 1,
+            width: canvas.width,
+            height: canvas.height,
+            content: canvas.ops,
+            resources,
+            annotations,
+            extras,
+        });
     }
 
     /// The file. `compress` deflates it, for one that is kept.
-    pub fn finish(self, _compress: bool) -> Vec<u8> {
-        todo!()
+    pub fn finish(self, compress: bool) -> Vec<u8> {
+        let mut out = Out::new(self.next.max(3));
+        out.buffer
+            .extend_from_slice(b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n");
+        for (id, entry) in &self.fonts {
+            write_font(&mut out, *id, entry, compress);
+        }
+        for stored in &self.images {
+            write_image(&mut out, stored, compress);
+        }
+        let mut kids = Vec::new();
+        for page in &self.pages {
+            write_page(&mut out, page, compress);
+            kids.extend_from_slice(b" ");
+            push_int(&mut kids, u64::from(page.object));
+            kids.extend_from_slice(b" 0 R");
+        }
+        out.begin(2);
+        out.buffer.extend_from_slice(b"<< /Type /Pages /Kids [");
+        out.buffer.extend_from_slice(&kids);
+        out.buffer.extend_from_slice(b" ] /Count ");
+        push_int(&mut out.buffer, self.pages.len() as u64);
+        out.buffer.extend_from_slice(b" >>\nendobj\n");
+        out.begin(1);
+        out.buffer
+            .extend_from_slice(b"<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+        out.finish()
+    }
+}
+
+fn merge_glyphs(into: &mut FontUse, from: FontUse) {
+    for (id, info) in from.glyphs {
+        let known = into.glyphs.entry(id).or_insert(GlyphInfo {
+            width: info.width,
+            text: String::new(),
+        });
+        if known.text.is_empty() {
+            known.text = info.text;
+        }
+    }
+}
+
+/// The bytes of the file being written, and where each object starts.
+struct Out {
+    buffer: Vec<u8>,
+    offsets: Vec<usize>,
+}
+
+impl Out {
+    fn new(count: u32) -> Self {
+        Self {
+            buffer: Vec::with_capacity(16 * 1024),
+            offsets: vec![0; count as usize],
+        }
+    }
+
+    fn begin(&mut self, object: u32) {
+        let at = object as usize;
+        if at >= self.offsets.len() {
+            self.offsets.resize(at + 1, 0);
+        }
+        self.offsets[at] = self.buffer.len();
+        push_int(&mut self.buffer, u64::from(object));
+        self.buffer.extend_from_slice(b" 0 obj\n");
+    }
+
+    /// A stream object. `dictionary` holds the entries other than the length
+    /// and the filter, which is added when deflating helps.
+    fn stream(&mut self, object: u32, dictionary: &[u8], data: &[u8], compress: bool) {
+        let packed = if compress && data.len() > 48 {
+            deflate(data).filter(|packed| packed.len() < data.len())
+        } else {
+            None
+        };
+        let (data, filter) = match &packed {
+            Some(packed) => (packed.as_slice(), &b" /Filter /FlateDecode"[..]),
+            None => (data, &b""[..]),
+        };
+        self.raw_stream(object, dictionary, filter, data);
+    }
+
+    fn raw_stream(&mut self, object: u32, dictionary: &[u8], filter: &[u8], data: &[u8]) {
+        self.begin(object);
+        self.buffer.extend_from_slice(b"<< ");
+        self.buffer.extend_from_slice(dictionary);
+        self.buffer.extend_from_slice(filter);
+        self.buffer.extend_from_slice(b" /Length ");
+        push_int(&mut self.buffer, data.len() as u64);
+        self.buffer.extend_from_slice(b" >>\nstream\n");
+        self.buffer.extend_from_slice(data);
+        self.buffer.extend_from_slice(b"\nendstream\nendobj\n");
+    }
+
+    fn finish(mut self) -> Vec<u8> {
+        let start = self.buffer.len();
+        self.buffer.extend_from_slice(b"xref\n0 ");
+        push_int(&mut self.buffer, self.offsets.len() as u64);
+        self.buffer.extend_from_slice(b"\n0000000000 65535 f \n");
+        for &offset in self.offsets.iter().skip(1) {
+            if offset == 0 {
+                self.buffer.extend_from_slice(b"0000000000 65535 f \n");
+            } else {
+                let _ = writeln!(self.buffer, "{offset:010} 00000 n ");
+            }
+        }
+        self.buffer.extend_from_slice(b"trailer\n<< /Size ");
+        push_int(&mut self.buffer, self.offsets.len() as u64);
+        self.buffer
+            .extend_from_slice(b" /Root 1 0 R >>\nstartxref\n");
+        push_int(&mut self.buffer, start as u64);
+        self.buffer.extend_from_slice(b"\n%%EOF\n");
+        self.buffer
+    }
+}
+
+fn deflate(data: &[u8]) -> Option<Vec<u8>> {
+    let mut encoder =
+        ZlibEncoder::new(Vec::with_capacity(data.len() / 2 + 16), Compression::new(6));
+    encoder.write_all(data).ok()?;
+    encoder.finish().ok()
+}
+
+fn write_page(out: &mut Out, page: &PageData, compress: bool) {
+    for extra in &page.extras {
+        out.stream(extra.object, &extra.dictionary, &extra.data, compress);
+    }
+    let mut header = Vec::with_capacity(32);
+    header.extend_from_slice(b"1 0 0 -1 0 ");
+    num(&mut header, page.height);
+    header.extend_from_slice(b" cm\n");
+    header.extend_from_slice(&page.content);
+    out.stream(page.contents, b"", &header, compress);
+    out.begin(page.object);
+    let buffer = &mut out.buffer;
+    buffer.extend_from_slice(b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ");
+    num(buffer, page.width);
+    buffer.push(b' ');
+    num(buffer, page.height);
+    buffer.extend_from_slice(b"] /Contents ");
+    push_int(buffer, u64::from(page.contents));
+    buffer.extend_from_slice(b" 0 R /Resources ");
+    buffer.extend_from_slice(&page.resources);
+    if !page.annotations.is_empty() {
+        buffer.extend_from_slice(b" /Annots [");
+        buffer.extend_from_slice(&page.annotations);
+        buffer.extend_from_slice(b" ]");
+    }
+    buffer.extend_from_slice(b" >>\nendobj\n");
+}
+
+fn write_image(out: &mut Out, stored: &StoredImage, compress: bool) {
+    let picture = &stored.picture;
+    let dictionary = picture.dictionary(stored.alpha_object);
+    write_picture_stream(out, stored.object, &dictionary, picture, compress);
+    if let (Some(object), Some(mask)) = (stored.alpha_object, picture.alpha_picture()) {
+        write_picture_stream(out, object, &mask.dictionary(None), &mask, compress);
+    }
+}
+
+fn write_picture_stream(
+    out: &mut Out,
+    object: u32,
+    dictionary: &[u8],
+    picture: &Embedded,
+    compress: bool,
+) {
+    if picture.is_raw() {
+        out.stream(object, dictionary, picture.payload(), compress);
+    } else {
+        // Already in a filter's format; the dictionary names it.
+        out.raw_stream(object, dictionary, b"", picture.payload());
+    }
+}
+
+fn mask_form(object: u32, mask: &Mask) -> Extra {
+    let mut dictionary = Vec::with_capacity(160 + mask.shading.len());
+    dictionary.extend_from_slice(b"/Type /XObject /Subtype /Form /BBox [");
+    for (at, value) in mask.bbox.iter().enumerate() {
+        if at > 0 {
+            dictionary.push(b' ');
+        }
+        num(&mut dictionary, *value);
+    }
+    dictionary.extend_from_slice(
+        b"] /Group << /S /Transparency /CS /DeviceGray >> /Resources << /Shading << /S ",
+    );
+    dictionary.extend_from_slice(&mask.shading);
+    dictionary.extend_from_slice(b" >> >>");
+    Extra {
+        object,
+        dictionary,
+        data: b"/S sh\n".to_vec(),
+    }
+}
+
+fn annotations(links: &[(Rect, String)], page_height: f32) -> Vec<u8> {
+    let mut out = Vec::new();
+    for (rect, url) in links {
+        let finite = [rect.x, rect.y, rect.width, rect.height]
+            .iter()
+            .all(|value| value.is_finite());
+        if !finite {
+            continue;
+        }
+        out.extend_from_slice(b" << /Type /Annot /Subtype /Link /Border [0 0 0] /Rect [");
+        num(&mut out, rect.x);
+        out.push(b' ');
+        num(&mut out, page_height - rect.y - rect.height);
+        out.push(b' ');
+        num(&mut out, rect.x + rect.width);
+        out.push(b' ');
+        num(&mut out, page_height - rect.y);
+        out.extend_from_slice(b"] /A << /S /URI /URI (");
+        escape_uri(&mut out, url);
+        out.extend_from_slice(b") >> >>");
+    }
+    out
+}
+
+/// A literal string holding an address: bytes that are not plain ASCII are
+/// percent encoded, as addresses are.
+fn escape_uri(out: &mut Vec<u8>, url: &str) {
+    const DIGITS: &[u8; 16] = b"0123456789ABCDEF";
+    for &byte in url.as_bytes() {
+        match byte {
+            b'(' | b')' => {
+                out.push(b'\\');
+                out.push(byte);
+            }
+            b'\\' | 0..=0x20 | 0x7F.. => {
+                out.push(b'%');
+                out.push(DIGITS[usize::from(byte >> 4)]);
+                out.push(DIGITS[usize::from(byte & 15)]);
+            }
+            _ => out.push(byte),
+        }
+    }
+}
+
+/// Appends `value` with up to `decimals` digits, no trailing zeros. Values
+/// that are not finite are written as 0 so they cannot reach the file.
+fn fixed(out: &mut Vec<u8>, value: f32, decimals: u32) {
+    let value = if value.is_finite() {
+        f64::from(value).clamp(-1.0e7, 1.0e7)
+    } else {
+        0.0
+    };
+    let scale = 10i64.pow(decimals);
+    let scaled = (value * scale as f64).round() as i64;
+    if scaled == 0 {
+        out.push(b'0');
+        return;
+    }
+    if scaled < 0 {
+        out.push(b'-');
+    }
+    let magnitude = scaled.unsigned_abs();
+    push_int(out, magnitude / scale as u64);
+    let mut fraction = magnitude % scale as u64;
+    if fraction == 0 {
+        return;
+    }
+    let mut digits = decimals;
+    while fraction.is_multiple_of(10) {
+        fraction /= 10;
+        digits -= 1;
+    }
+    out.push(b'.');
+    let mut text = [b'0'; 8];
+    for slot in text[..digits as usize].iter_mut().rev() {
+        *slot = b'0' + (fraction % 10) as u8;
+        fraction /= 10;
+    }
+    out.extend_from_slice(&text[..digits as usize]);
+}
+
+fn num(out: &mut Vec<u8>, value: f32) {
+    fixed(out, value, 3);
+}
+
+/// For matrix entries, where a small scale must not round away.
+fn num_precise(out: &mut Vec<u8>, value: f32) {
+    fixed(out, value, 6);
+}
+
+fn operator(out: &mut Vec<u8>, values: &[f32], op: &str) {
+    for value in values {
+        num(out, *value);
+        out.push(b' ');
+    }
+    out.extend_from_slice(op.as_bytes());
+    out.push(b'\n');
+}
+
+fn matrix(out: &mut Vec<u8>, transform: Affine, op: &str) {
+    for value in transform.0 {
+        num_precise(out, value);
+        out.push(b' ');
+    }
+    out.extend_from_slice(op.as_bytes());
+    out.push(b'\n');
+}
+
+fn unit(value: f32) -> f32 {
+    if value.is_finite() {
+        value.clamp(0.0, 1.0)
+    } else {
+        0.0
+    }
+}
+
+fn color_operator(out: &mut Vec<u8>, color: Color, op: &str) {
+    operator(
+        out,
+        &[unit(color.red), unit(color.green), unit(color.blue)],
+        op,
+    );
+}
+
+fn put_path(out: &mut Vec<u8>, path: &Path) {
+    for segment in &path.0 {
+        match *segment {
+            Segment::Move(p) => operator(out, &[p.x, p.y], "m"),
+            Segment::Line(p) => operator(out, &[p.x, p.y], "l"),
+            Segment::Curve(a, b, c) => operator(out, &[a.x, a.y, b.x, b.y, c.x, c.y], "c"),
+            Segment::Close => out.extend_from_slice(b"h\n"),
+        }
+    }
+}
+
+/// The box around all points of `path`, controls included.
+fn bounds(path: &Path) -> Option<[f32; 4]> {
+    let mut found: Option<[f32; 4]> = None;
+    let mut add = |p: Point| {
+        if !p.x.is_finite() || !p.y.is_finite() {
+            return;
+        }
+        let b = found.get_or_insert([p.x, p.y, p.x, p.y]);
+        b[0] = b[0].min(p.x);
+        b[1] = b[1].min(p.y);
+        b[2] = b[2].max(p.x);
+        b[3] = b[3].max(p.y);
+    };
+    for segment in &path.0 {
+        match *segment {
+            Segment::Move(p) | Segment::Line(p) => add(p),
+            Segment::Curve(a, b, c) => {
+                add(a);
+                add(b);
+                add(c);
+            }
+            Segment::Close => {}
+        }
+    }
+    found
+}
+
+/// Stops sorted into a rising sequence from 0 to 1, with colors as RGBA.
+fn prepare_stops(gradient: &Gradient) -> Vec<(f32, [f32; 4])> {
+    let mut stops: Vec<(f32, [f32; 4])> = gradient
+        .stops
+        .iter()
+        .take(MAX_STOPS)
+        .map(|(offset, color)| {
+            let offset = if offset.is_finite() {
+                offset.clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            let rgba = [color.red, color.green, color.blue, color.alpha].map(unit);
+            (offset, rgba)
+        })
+        .collect();
+    if let Some(&(_, first)) = stops.first()
+        && stops[0].0 > 0.0
+    {
+        stops.insert(0, (0.0, first));
+    }
+    if let Some(&(offset, last)) = stops.last()
+        && offset < 1.0
+    {
+        stops.push((1.0, last));
+    }
+    if stops.len() == 1 {
+        let only = stops[0];
+        stops.push((1.0, only.1));
+    }
+    let count = stops.len();
+    for at in 1..count.saturating_sub(1) {
+        let floor = stops[at - 1].0 + STOP_GAP;
+        let ceiling = 1.0 - STOP_GAP * (count - 1 - at) as f32;
+        stops[at].0 = stops[at].0.max(floor).min(ceiling.max(floor));
+    }
+    stops
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Channels {
+    Color,
+    Alpha,
+}
+
+fn put_components(out: &mut Vec<u8>, rgba: &[f32; 4], channels: Channels) {
+    out.push(b'[');
+    match channels {
+        Channels::Color => {
+            for (at, value) in rgba[..3].iter().enumerate() {
+                if at > 0 {
+                    out.push(b' ');
+                }
+                num(out, *value);
+            }
+        }
+        Channels::Alpha => num(out, rgba[3]),
+    }
+    out.push(b']');
+}
+
+/// Colors between stops as a stitched function of exponential pieces.
+fn put_function(out: &mut Vec<u8>, stops: &[(f32, [f32; 4])], channels: Channels) {
+    let piece = |out: &mut Vec<u8>, from: &[f32; 4], to: &[f32; 4]| {
+        out.extend_from_slice(b"<< /FunctionType 2 /Domain [0 1] /N 1 /C0 ");
+        put_components(out, from, channels);
+        out.extend_from_slice(b" /C1 ");
+        put_components(out, to, channels);
+        out.extend_from_slice(b" >>");
+    };
+    if stops.len() == 2 {
+        piece(out, &stops[0].1, &stops[1].1);
+        return;
+    }
+    out.extend_from_slice(b"<< /FunctionType 3 /Domain [0 1] /Functions [");
+    for pair in stops.windows(2) {
+        out.push(b' ');
+        piece(out, &pair[0].1, &pair[1].1);
+    }
+    out.extend_from_slice(b" ] /Bounds [");
+    for (at, stop) in stops[1..stops.len() - 1].iter().enumerate() {
+        if at > 0 {
+            out.push(b' ');
+        }
+        fixed(out, stop.0, 5);
+    }
+    out.extend_from_slice(b"] /Encode [");
+    for at in 0..stops.len() - 1 {
+        if at > 0 {
+            out.push(b' ');
+        }
+        out.extend_from_slice(b"0 1");
+    }
+    out.extend_from_slice(b"] >>");
+}
+
+fn put_shading(
+    out: &mut Vec<u8>,
+    kind: GradientKind,
+    stops: &[(f32, [f32; 4])],
+    channels: Channels,
+) {
+    match kind {
+        GradientKind::Linear { from, to } => {
+            out.extend_from_slice(b"<< /ShadingType 2 /Coords [");
+            for (at, value) in [from.x, from.y, to.x, to.y].iter().enumerate() {
+                if at > 0 {
+                    out.push(b' ');
+                }
+                num(out, *value);
+            }
+        }
+        GradientKind::Radial { center, radius } => {
+            out.extend_from_slice(b"<< /ShadingType 3 /Coords [");
+            for (at, value) in [center.x, center.y, 0.0, center.x, center.y, radius]
+                .iter()
+                .enumerate()
+            {
+                if at > 0 {
+                    out.push(b' ');
+                }
+                num(out, *value);
+            }
+        }
+    }
+    out.extend_from_slice(match channels {
+        Channels::Color => b"] /ColorSpace /DeviceRGB /Extend [true true] /Function ",
+        Channels::Alpha => b"] /ColorSpace /DeviceGray /Extend [true true] /Function ",
+    });
+    put_function(out, stops, channels);
+    out.extend_from_slice(b" >>");
+}
+
+/// A gradient that cannot make a shading is painted as its last color.
+fn degenerate(kind: GradientKind) -> bool {
+    match kind {
+        GradientKind::Linear { from, to } => {
+            let finite = [from.x, from.y, to.x, to.y].iter().all(|v| v.is_finite());
+            !finite || (from.x - to.x).abs() + (from.y - to.y).abs() < 1.0e-4
+        }
+        GradientKind::Radial { center, radius } => {
+            !(center.x.is_finite() && center.y.is_finite() && radius.is_finite()) || radius < 1.0e-4
+        }
     }
 }
 
 impl Canvas {
+    fn new(width: f32, height: f32) -> Self {
+        Self {
+            width,
+            height,
+            ops: Vec::with_capacity(4096),
+            ctm: Affine::IDENTITY,
+            saved: Vec::new(),
+            gstates: Vec::new(),
+            alphas: HashMap::new(),
+            shadings: Vec::new(),
+            patterns: Vec::new(),
+            masks: Vec::new(),
+            images: Vec::new(),
+            fonts: BTreeMap::new(),
+        }
+    }
+
     pub fn save(&mut self) {
-        todo!()
+        self.saved.push(self.ctm);
+        self.ops.extend_from_slice(b"q\n");
     }
 
     pub fn restore(&mut self) {
-        todo!()
+        if let Some(ctm) = self.saved.pop() {
+            self.ctm = ctm;
+            self.ops.extend_from_slice(b"Q\n");
+        }
     }
 
     /// Everything drawn until `restore` goes through `transform` first.
-    pub fn transform(&mut self, _transform: Affine) {
-        todo!()
+    pub fn transform(&mut self, transform: Affine) {
+        if transform.0.iter().any(|v| !v.is_finite()) {
+            return;
+        }
+        self.ctm = transform.then(self.ctm);
+        matrix(&mut self.ops, transform, "cm");
     }
 
     /// Limits drawing until `restore` to the inside of `path`.
-    pub fn clip(&mut self, _path: &Path) {
-        todo!()
+    pub fn clip(&mut self, path: &Path) {
+        if path.0.is_empty() {
+            self.ops.extend_from_slice(b"0 0 0 0 re W n\n");
+            return;
+        }
+        put_path(&mut self.ops, path);
+        self.ops.extend_from_slice(b"W n\n");
     }
 
-    pub fn fill(&mut self, _path: &Path, _paint: &Paint, _even_odd: bool) {
-        todo!()
+    pub fn fill(&mut self, path: &Path, paint: &Paint, even_odd: bool) {
+        if path.0.is_empty() {
+            return;
+        }
+        match paint {
+            Paint::Solid(color) => self.fill_solid(path, *color, even_odd),
+            Paint::Gradient(gradient) => self.fill_gradient(path, gradient, even_odd),
+        }
     }
 
-    pub fn stroke(&mut self, _path: &Path, _stroke: &Stroke) {
-        todo!()
+    fn fill_solid(&mut self, path: &Path, color: Color, even_odd: bool) {
+        let alpha = unit(color.alpha);
+        if alpha <= 0.0 {
+            return;
+        }
+        let translucent = alpha < 0.999;
+        if translucent {
+            let state = self.alpha_state(alpha, alpha);
+            let _ = writeln!(self.ops, "q /G{state} gs");
+        }
+        color_operator(&mut self.ops, color, "rg");
+        put_path(&mut self.ops, path);
+        self.ops
+            .extend_from_slice(if even_odd { b"f*\n" } else { b"f\n" });
+        if translucent {
+            self.ops.extend_from_slice(b"Q\n");
+        }
     }
 
-    pub fn picture(&mut self, _picture: Picture, _into: Rect, _alpha: f32) {
-        todo!()
+    fn fill_gradient(&mut self, path: &Path, gradient: &Gradient, even_odd: bool) {
+        if gradient.stops.is_empty() {
+            return;
+        }
+        let stops = prepare_stops(gradient);
+        if degenerate(gradient.kind) {
+            let [red, green, blue, alpha] = stops.last().map_or([0.0; 4], |stop| stop.1);
+            let color = Color {
+                red,
+                green,
+                blue,
+                alpha,
+            };
+            return self.fill_solid(path, color, even_odd);
+        }
+        let (low, high) = alpha_range(&stops);
+        if high <= 0.0 {
+            return;
+        }
+        self.ops.extend_from_slice(b"q\n");
+        put_path(&mut self.ops, path);
+        self.ops
+            .extend_from_slice(if even_odd { b"W* n\n" } else { b"W n\n" });
+        if high - low > 0.002 {
+            let mask = self.masks.len();
+            let mut shading = Vec::new();
+            put_shading(&mut shading, gradient.kind, &stops, Channels::Alpha);
+            let area = bounds(path).unwrap_or([0.0; 4]);
+            self.masks.push(Mask {
+                bbox: [area[0] - 1.0, area[1] - 1.0, area[2] + 1.0, area[3] + 1.0],
+                shading,
+            });
+            self.gstates.push(GState::Mask(mask));
+            let _ = writeln!(self.ops, "/G{} gs", self.gstates.len() - 1);
+        } else if high < 0.999 {
+            let state = self.alpha_state(high, high);
+            let _ = writeln!(self.ops, "/G{state} gs");
+        }
+        let mut shading = Vec::new();
+        put_shading(&mut shading, gradient.kind, &stops, Channels::Color);
+        let _ = writeln!(self.ops, "/S{} sh\nQ", self.shadings.len());
+        self.shadings.push(shading);
+    }
+
+    pub fn stroke(&mut self, path: &Path, stroke: &Stroke) {
+        if path.0.is_empty() {
+            return;
+        }
+        let width = if stroke.width.is_finite() {
+            stroke.width.max(0.0)
+        } else {
+            0.0
+        };
+        self.ops.extend_from_slice(b"q\n");
+        operator(&mut self.ops, &[width], "w");
+        let cap = match stroke.cap {
+            Cap::Butt => 0,
+            Cap::Round => 1,
+            Cap::Square => 2,
+        };
+        let join = match stroke.join {
+            Join::Miter => 0,
+            Join::Round => 1,
+            Join::Bevel => 2,
+        };
+        let _ = writeln!(self.ops, "{cap} J {join} j 8 M");
+        self.put_dash(&stroke.dash);
+        if !self.stroke_paint(&stroke.paint, path) {
+            self.ops.extend_from_slice(b"Q\n");
+            return;
+        }
+        put_path(&mut self.ops, path);
+        self.ops.extend_from_slice(b"S\nQ\n");
+    }
+
+    fn put_dash(&mut self, dash: &[f32]) {
+        let usable = !dash.is_empty()
+            && dash.len() <= 32
+            && dash.iter().all(|v| v.is_finite() && *v >= 0.0)
+            && dash.iter().any(|v| *v > 0.0);
+        if !usable {
+            return;
+        }
+        self.ops.push(b'[');
+        for (at, value) in dash.iter().enumerate() {
+            if at > 0 {
+                self.ops.push(b' ');
+            }
+            num(&mut self.ops, *value);
+        }
+        self.ops.extend_from_slice(b"] 0 d\n");
+    }
+
+    /// Sets the stroke color. `false` when there is nothing to draw.
+    fn stroke_paint(&mut self, paint: &Paint, path: &Path) -> bool {
+        let _ = path;
+        match paint {
+            Paint::Solid(color) => {
+                let alpha = unit(color.alpha);
+                if alpha <= 0.0 {
+                    return false;
+                }
+                if alpha < 0.999 {
+                    let state = self.alpha_state(alpha, alpha);
+                    let _ = writeln!(self.ops, "/G{state} gs");
+                }
+                color_operator(&mut self.ops, *color, "RG");
+                true
+            }
+            Paint::Gradient(gradient) => self.stroke_gradient(gradient),
+        }
+    }
+
+    fn stroke_gradient(&mut self, gradient: &Gradient) -> bool {
+        if gradient.stops.is_empty() {
+            return false;
+        }
+        let stops = prepare_stops(gradient);
+        if degenerate(gradient.kind) {
+            let [red, green, blue, alpha] = stops.last().map_or([0.0; 4], |stop| stop.1);
+            if alpha <= 0.0 {
+                return false;
+            }
+            if alpha < 0.999 {
+                let state = self.alpha_state(alpha, alpha);
+                let _ = writeln!(self.ops, "/G{state} gs");
+            }
+            color_operator(
+                &mut self.ops,
+                Color {
+                    red,
+                    green,
+                    blue,
+                    alpha,
+                },
+                "RG",
+            );
+            return true;
+        }
+        // One opacity for the whole line; a soft mask cannot follow a stroke.
+        let mean = stops.iter().map(|stop| stop.1[3]).sum::<f32>() / stops.len() as f32;
+        if mean <= 0.0 {
+            return false;
+        }
+        if mean < 0.999 {
+            let state = self.alpha_state(mean, mean);
+            let _ = writeln!(self.ops, "/G{state} gs");
+        }
+        let mut pattern = Vec::new();
+        pattern.extend_from_slice(b"<< /Type /Pattern /PatternType 2 /Matrix ");
+        let page = self
+            .ctm
+            .then(Affine([1.0, 0.0, 0.0, -1.0, 0.0, self.height]));
+        pattern.push(b'[');
+        for (at, value) in page.0.iter().enumerate() {
+            if at > 0 {
+                pattern.push(b' ');
+            }
+            num_precise(&mut pattern, *value);
+        }
+        pattern.extend_from_slice(b"] /Shading ");
+        put_shading(&mut pattern, gradient.kind, &stops, Channels::Color);
+        pattern.extend_from_slice(b" >>");
+        let _ = writeln!(self.ops, "/Pattern CS /P{} SCN", self.patterns.len());
+        self.patterns.push(pattern);
+        true
+    }
+
+    pub fn picture(&mut self, picture: Picture, into: Rect, alpha: f32) {
+        let finite = [into.x, into.y, into.width, into.height]
+            .iter()
+            .all(|v| v.is_finite());
+        let alpha = unit(alpha);
+        if !finite || into.width <= 0.0 || into.height <= 0.0 || alpha <= 0.0 {
+            return;
+        }
+        if !self.images.contains(&picture.object) {
+            self.images.push(picture.object);
+        }
+        self.ops.extend_from_slice(b"q\n");
+        if alpha < 0.999 {
+            let state = self.alpha_state(alpha, alpha);
+            let _ = writeln!(self.ops, "/G{state} gs");
+        }
+        // The unit square, upright on a page that grows downward.
+        let place = Affine([
+            into.width,
+            0.0,
+            0.0,
+            -into.height,
+            into.x,
+            into.y + into.height,
+        ]);
+        matrix(&mut self.ops, place, "cm");
+        let _ = writeln!(self.ops, "/Im{} Do\nQ", picture.object);
     }
 
     /// Draws glyphs `size` points tall, the first with its origin at `x`,
@@ -83,14 +987,675 @@ impl Canvas {
     #[allow(clippy::too_many_arguments)]
     pub fn glyphs(
         &mut self,
-        _face: &Arc<Face>,
-        _size: f32,
-        _x: f32,
-        _y: f32,
-        _glyphs: &[Glyph],
-        _text: &str,
-        _color: Color,
+        face: &Arc<Face>,
+        size: f32,
+        x: f32,
+        y: f32,
+        glyphs: &[Glyph],
+        text: &str,
+        color: Color,
     ) {
-        todo!()
+        let alpha = unit(color.alpha);
+        let finite = size.is_finite() && x.is_finite() && y.is_finite();
+        if glyphs.is_empty() || !finite || size <= 0.0 || alpha <= 0.0 {
+            return;
+        }
+        self.record_glyphs(face, glyphs, text);
+        self.ops.extend_from_slice(b"q\n");
+        if alpha < 0.999 {
+            let state = self.alpha_state(alpha, alpha);
+            let _ = writeln!(self.ops, "/G{state} gs");
+        }
+        color_operator(&mut self.ops, color, "rg");
+        if face.fake_bold {
+            color_operator(&mut self.ops, color, "RG");
+            operator(&mut self.ops, &[size / 35.0], "w");
+            self.ops.extend_from_slice(b"2 Tr\n");
+        }
+        let _ = write!(self.ops, "BT\n/F{} ", face.id);
+        num(&mut self.ops, size);
+        self.ops.extend_from_slice(b" Tf\n");
+        let slant = if face.fake_italic { ITALIC_SLANT } else { 0.0 };
+        put_text(
+            &mut self.ops,
+            glyphs,
+            size,
+            x,
+            y,
+            slant,
+            &self.fonts[&face.id],
+        );
+        self.ops.extend_from_slice(b"ET\nQ\n");
+    }
+
+    /// Remembers which glyphs the document uses, and what they stand for.
+    fn record_glyphs(&mut self, face: &Arc<Face>, glyphs: &[Glyph], text: &str) {
+        let used = self.fonts.entry(face.id).or_insert_with(|| FontUse {
+            face: Arc::clone(face),
+            glyphs: BTreeMap::new(),
+        });
+        let mut clusters: Option<Vec<u32>> = None;
+        let mut given: Vec<u32> = Vec::new();
+        for glyph in glyphs {
+            let width = (glyph.advance * 1000.0).round().clamp(0.0, 65535.0);
+            let width = if glyph.advance.is_finite() {
+                width as u32
+            } else {
+                0
+            };
+            let info = used.glyphs.entry(glyph.id).or_insert(GlyphInfo {
+                width,
+                text: String::new(),
+            });
+            if !info.text.is_empty() || given.contains(&glyph.cluster) {
+                continue;
+            }
+            given.push(glyph.cluster);
+            let list = clusters.get_or_insert_with(|| {
+                let mut all: Vec<u32> = glyphs.iter().map(|g| g.cluster).collect();
+                all.sort_unstable();
+                all.dedup();
+                all
+            });
+            let end = list
+                .iter()
+                .copied()
+                .find(|cluster| *cluster > glyph.cluster)
+                .map_or(text.len(), |cluster| cluster as usize);
+            if let Some(piece) = text.get(glyph.cluster as usize..end) {
+                info.text.push_str(piece);
+            }
+        }
+    }
+
+    fn alpha_state(&mut self, fill: f32, stroke: f32) -> usize {
+        let key = ((unit(fill) * 1000.0) as u16, (unit(stroke) * 1000.0) as u16);
+        if let Some(&known) = self.alphas.get(&key) {
+            return known;
+        }
+        self.gstates.push(GState::Alpha {
+            fill: f32::from(key.0) / 1000.0,
+            stroke: f32::from(key.1) / 1000.0,
+        });
+        let at = self.gstates.len() - 1;
+        self.alphas.insert(key, at);
+        at
+    }
+
+    fn resources(&self, masks: &[Extra], fonts: &[(u64, u32)]) -> Vec<u8> {
+        let mut out = Vec::with_capacity(256);
+        out.extend_from_slice(b"<<");
+        if !self.gstates.is_empty() {
+            out.extend_from_slice(b" /ExtGState <<");
+            for (at, state) in self.gstates.iter().enumerate() {
+                let _ = write!(out, " /G{at} << ");
+                match state {
+                    GState::Alpha { fill, stroke } => {
+                        out.extend_from_slice(b"/ca ");
+                        num(&mut out, *fill);
+                        out.extend_from_slice(b" /CA ");
+                        num(&mut out, *stroke);
+                    }
+                    GState::Mask(index) => {
+                        let object = masks.get(*index).map_or(0, |extra| extra.object);
+                        let _ = write!(
+                            out,
+                            "/SMask << /Type /Mask /S /Luminosity /G {object} 0 R >>"
+                        );
+                    }
+                }
+                out.extend_from_slice(b" >>");
+            }
+            out.extend_from_slice(b" >>");
+        }
+        if !self.images.is_empty() {
+            out.extend_from_slice(b" /XObject <<");
+            for object in &self.images {
+                let _ = write!(out, " /Im{object} {object} 0 R");
+            }
+            out.extend_from_slice(b" >>");
+        }
+        put_named(&mut out, b"Shading", b"S", &self.shadings);
+        put_named(&mut out, b"Pattern", b"P", &self.patterns);
+        if !fonts.is_empty() {
+            out.extend_from_slice(b" /Font <<");
+            for (id, object) in fonts {
+                let _ = write!(out, " /F{id} {object} 0 R");
+            }
+            out.extend_from_slice(b" >>");
+        }
+        out.extend_from_slice(b" >>");
+        out
+    }
+}
+
+fn put_named(out: &mut Vec<u8>, category: &[u8], prefix: &[u8], items: &[Vec<u8>]) {
+    if items.is_empty() {
+        return;
+    }
+    out.extend_from_slice(b" /");
+    out.extend_from_slice(category);
+    out.extend_from_slice(b" <<");
+    for (at, item) in items.iter().enumerate() {
+        out.extend_from_slice(b" /");
+        out.extend_from_slice(prefix);
+        push_int(out, at as u64);
+        out.push(b' ');
+        out.extend_from_slice(item);
+    }
+    out.extend_from_slice(b" >>");
+}
+
+fn alpha_range(stops: &[(f32, [f32; 4])]) -> (f32, f32) {
+    stops.iter().fold((1.0f32, 0.0f32), |(low, high), stop| {
+        (low.min(stop.1[3]), high.max(stop.1[3]))
+    })
+}
+
+/// The text object's contents: runs of glyphs placed with TJ, and a new
+/// matrix wherever a glyph sits at another height.
+fn put_text(
+    out: &mut Vec<u8>,
+    glyphs: &[Glyph],
+    size: f32,
+    x: f32,
+    y: f32,
+    slant: f32,
+    used: &FontUse,
+) {
+    let mut pen = x;
+    let mut open = false;
+    let mut level = 0.0f32;
+    // Where the text position is after the last glyph shown.
+    let mut position = 0.0f32;
+    for glyph in glyphs {
+        let lift = finite_or_zero(glyph.y) * size;
+        let at = pen + finite_or_zero(glyph.x) * size;
+        pen += finite_or_zero(glyph.advance) * size;
+        let width = used.glyphs.get(&glyph.id).map_or(0, |info| info.width);
+        if !open || (lift - level).abs() > 0.001 {
+            if open {
+                out.extend_from_slice(b">] TJ\n");
+            }
+            out.extend_from_slice(b"1 0 ");
+            num_precise(out, slant);
+            out.extend_from_slice(b" -1 ");
+            num(out, at);
+            out.push(b' ');
+            num(out, y - lift);
+            out.extend_from_slice(b" Tm\n[<");
+            open = true;
+            level = lift;
+        } else {
+            let gap = (position - at) / size * 1000.0;
+            if gap.abs() > TJ_NOISE {
+                out.extend_from_slice(b">");
+                fixed(out, gap, 2);
+                out.extend_from_slice(b"<");
+            }
+        }
+        position = at + width as f32 * size / 1000.0;
+        let id = glyph.id.to_be_bytes();
+        for byte in id {
+            out.push(b"0123456789ABCDEF"[usize::from(byte >> 4)]);
+            out.push(b"0123456789ABCDEF"[usize::from(byte & 15)]);
+        }
+    }
+    if open {
+        out.extend_from_slice(b">] TJ\n");
+    }
+}
+
+fn finite_or_zero(value: f32) -> f32 {
+    if value.is_finite() { value } else { 0.0 }
+}
+
+fn write_font(out: &mut Out, id: u64, entry: &FontEntry, compress: bool) {
+    let glyphs: Vec<u16> = entry.used.glyphs.keys().copied().collect();
+    let face = &entry.used.face;
+    let subset = face.subset(&glyphs);
+    let tag: String = (0..6)
+        .map(|at| char::from(b'A' + ((id >> (at * 5)) % 26) as u8))
+        .collect();
+    let family: String = face
+        .family
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .take(40)
+        .collect();
+    let name = format!("{tag}+{}", if family.is_empty() { "Font" } else { &family });
+    let base = entry.object;
+    let (cid_kind, file_key, file_dictionary, file) = match subset {
+        Subset::TrueType(bytes) => {
+            let mut dictionary = b"/Length1 ".to_vec();
+            push_int(&mut dictionary, bytes.len() as u64);
+            ("CIDFontType2", "FontFile2", dictionary, bytes)
+        }
+        Subset::Cff(bytes) => (
+            "CIDFontType0",
+            "FontFile3",
+            b"/Subtype /CIDFontType0C".to_vec(),
+            bytes,
+        ),
+    };
+
+    out.begin(base);
+    let _ = write!(
+        out.buffer,
+        "<< /Type /Font /Subtype /Type0 /BaseFont /{name} /Encoding /Identity-H /DescendantFonts [{} 0 R] /ToUnicode {} 0 R >>\nendobj\n",
+        base + 1,
+        base + 4
+    );
+
+    out.begin(base + 1);
+    let _ = write!(
+        out.buffer,
+        "<< /Type /Font /Subtype /{cid_kind} /BaseFont /{name} /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor {} 0 R /DW 1000 /W [",
+        base + 2
+    );
+    put_widths(&mut out.buffer, &entry.used.glyphs);
+    out.buffer.extend_from_slice(b"]");
+    if cid_kind == "CIDFontType2" {
+        out.buffer.extend_from_slice(b" /CIDToGIDMap /Identity");
+    }
+    out.buffer.extend_from_slice(b" >>\nendobj\n");
+
+    let flags = if face.symbol { 4 } else { 32 };
+    let (ascent, descent) = (face.ascent * 1000.0, face.descent * 1000.0);
+    out.begin(base + 2);
+    let _ = write!(
+        out.buffer,
+        "<< /Type /FontDescriptor /FontName /{name} /Flags {flags} /FontBBox [0 -{} 1000 {}] /ItalicAngle 0 /Ascent {} /Descent -{} /CapHeight {} /StemV 80 /{file_key} {} 0 R >>\nendobj\n",
+        descent.round() as i32,
+        ascent.round() as i32,
+        ascent.round() as i32,
+        descent.round() as i32,
+        (ascent * 0.7).round() as i32,
+        base + 3
+    );
+
+    out.stream(base + 3, &file_dictionary, &file, compress);
+
+    let cmap = to_unicode(&entry.used.glyphs);
+    out.stream(base + 4, b"", &cmap, compress);
+}
+
+/// Widths as runs of consecutive glyph numbers.
+fn put_widths(out: &mut Vec<u8>, glyphs: &BTreeMap<u16, GlyphInfo>) {
+    let mut run_end: Option<u16> = None;
+    for (&id, info) in glyphs {
+        if run_end.is_some_and(|end| end.checked_add(1) == Some(id)) {
+            out.push(b' ');
+        } else {
+            if run_end.is_some() {
+                out.extend_from_slice(b"] ");
+            }
+            push_int(out, u64::from(id));
+            out.extend_from_slice(b" [");
+        }
+        push_int(out, u64::from(info.width));
+        run_end = Some(id);
+    }
+    if run_end.is_some() {
+        out.push(b']');
+    }
+}
+
+/// Maps glyph numbers to the characters they were shaped from, so text can be
+/// searched and copied.
+fn to_unicode(glyphs: &BTreeMap<u16, GlyphInfo>) -> Vec<u8> {
+    let mut out = Vec::with_capacity(256 + glyphs.len() * 20);
+    out.extend_from_slice(
+        b"/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n\
+/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n\
+/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n\
+1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n",
+    );
+    let mapped: Vec<(&u16, &GlyphInfo)> = glyphs
+        .iter()
+        .filter(|(_, info)| !info.text.is_empty())
+        .collect();
+    for block in mapped.chunks(100) {
+        let _ = writeln!(out, "{} beginbfchar", block.len());
+        for (id, info) in block {
+            let _ = write!(out, "<{id:04X}> <");
+            for unit in info.text.encode_utf16() {
+                let _ = write!(out, "{unit:04X}");
+            }
+            out.extend_from_slice(b">\n");
+        }
+        out.extend_from_slice(b"endbfchar\n");
+    }
+    out.extend_from_slice(b"endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n");
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::types::Segment;
+
+    fn text(bytes: &[u8]) -> String {
+        bytes.iter().map(|&byte| char::from(byte)).collect()
+    }
+
+    fn square() -> Path {
+        Path::rect(Rect {
+            x: 10.0,
+            y: 10.0,
+            width: 50.0,
+            height: 40.0,
+        })
+    }
+
+    fn gradient(alpha_end: f32) -> Gradient {
+        Gradient {
+            stops: vec![
+                (0.0, Color::rgb(1.0, 0.0, 0.0)),
+                (
+                    1.0,
+                    Color {
+                        alpha: alpha_end,
+                        ..Color::rgb(0.0, 0.0, 1.0)
+                    },
+                ),
+            ],
+            kind: GradientKind::Linear {
+                from: Point { x: 0.0, y: 0.0 },
+                to: Point { x: 100.0, y: 0.0 },
+            },
+        }
+    }
+
+    fn one_page(draw: impl FnOnce(&mut Canvas)) -> (Vec<u8>, String) {
+        let mut pdf = Pdf::new();
+        let mut canvas = pdf.page(200.0, 100.0);
+        draw(&mut canvas);
+        let content = text(&canvas.ops);
+        pdf.finish_page(canvas, &[]);
+        (pdf.finish(false), content)
+    }
+
+    #[test]
+    fn numbers_are_short_and_always_finite() {
+        let write = |value: f32| {
+            let mut out = Vec::new();
+            num(&mut out, value);
+            text(&out)
+        };
+        assert_eq!(write(12.0), "12");
+        assert_eq!(write(-0.5), "-0.5");
+        assert_eq!(write(1.23456), "1.235");
+        assert_eq!(write(0.0004), "0");
+        assert_eq!(write(f32::NAN), "0");
+        assert_eq!(write(f32::INFINITY), "0");
+        let mut out = Vec::new();
+        num_precise(&mut out, 0.000_078_7);
+        assert_eq!(text(&out), "0.000079");
+    }
+
+    #[test]
+    fn xref_offsets_point_at_their_objects() {
+        let (bytes, _) = one_page(|canvas| {
+            canvas.fill(&square(), &Paint::Solid(Color::rgb(1.0, 0.0, 0.0)), false);
+        });
+        let file = text(&bytes);
+        let start: usize = file
+            .rsplit("startxref\n")
+            .next()
+            .and_then(|tail| tail.lines().next())
+            .and_then(|line| line.parse().ok())
+            .expect("startxref");
+        let tail = text(&bytes[start..]);
+        assert!(tail.starts_with("xref\n0 "));
+        let table: Vec<&str> = tail
+            .lines()
+            .skip(2)
+            .take_while(|l| !l.starts_with("trailer"))
+            .collect();
+        for (number, entry) in table.iter().enumerate().skip(1) {
+            assert_eq!(entry.len(), 19, "entries are 20 bytes with the newline");
+            let offset: usize = entry[..10].parse().unwrap();
+            assert!(entry.ends_with(" n "), "object {number} is in use");
+            assert!(
+                bytes[offset..].starts_with(format!("{number} 0 obj").as_bytes()),
+                "object {number}"
+            );
+        }
+        assert!(file.contains("/Type /Catalog"));
+        assert!(file.contains("/MediaBox [0 0 200 100]"));
+    }
+
+    #[test]
+    fn page_is_flipped_once_and_unbalanced_saves_are_closed() {
+        let (bytes, content) = one_page(|canvas| {
+            canvas.restore();
+            canvas.save();
+            canvas.save();
+            canvas.transform(Affine::translate(5.0, 5.0));
+            canvas.restore();
+            canvas.save();
+        });
+        assert_eq!(content.matches("q\n").count(), 3);
+        let file = text(&bytes);
+        assert!(file.contains("1 0 0 -1 0 100 cm\nq\n"));
+        let stream = file.split("stream\n").nth(1).expect("content stream");
+        let body = stream.split("\nendstream").next().unwrap();
+        assert_eq!(body.matches("q\n").count(), body.matches("Q\n").count());
+    }
+
+    #[test]
+    fn gradient_with_alpha_uses_a_luminosity_mask_and_without_does_not() {
+        let (opaque, _) = one_page(|c| c.fill(&square(), &Paint::Gradient(gradient(1.0)), false));
+        assert!(!text(&opaque).contains("/Luminosity"));
+        assert!(text(&opaque).contains("/ShadingType 2"));
+        assert!(text(&opaque).contains("/Extend [true true]"));
+        let (faded, content) =
+            one_page(|c| c.fill(&square(), &Paint::Gradient(gradient(0.2)), false));
+        let file = text(&faded);
+        assert!(file.contains("/S /Luminosity"));
+        assert!(file.contains("/Group << /S /Transparency /CS /DeviceGray >>"));
+        assert!(content.contains("W n\n/G0 gs\n/S0 sh\nQ\n"));
+    }
+
+    #[test]
+    fn gradient_stroke_uses_a_pattern_with_the_page_matrix() {
+        let stroke = Stroke {
+            width: 3.0,
+            paint: Paint::Gradient(gradient(1.0)),
+            cap: Cap::Round,
+            join: Join::Bevel,
+            dash: vec![4.0, 2.0],
+        };
+        let (bytes, content) = one_page(|c| {
+            c.transform(Affine::translate(7.0, 0.0));
+            c.stroke(&square(), &stroke);
+        });
+        assert!(content.contains("3 w\n1 J 2 j 8 M\n[4 2] 0 d\n/Pattern CS /P0 SCN\n"));
+        assert!(text(&bytes).contains("/PatternType 2 /Matrix [1 0 0 -1 7 100]"));
+    }
+
+    #[test]
+    fn bad_values_never_reach_the_file() {
+        let nan = f32::NAN;
+        let path = Path(vec![
+            Segment::Move(Point { x: nan, y: 1.0 }),
+            Segment::Line(Point {
+                x: f32::INFINITY,
+                y: 2.0,
+            }),
+        ]);
+        let stroke = Stroke {
+            width: nan,
+            paint: Paint::Solid(Color::rgb(nan, 2.0, -1.0)),
+            cap: Cap::Butt,
+            join: Join::Miter,
+            dash: vec![nan, 1.0],
+        };
+        let (bytes, content) = one_page(|c| {
+            c.fill(&path, &Paint::Solid(Color::rgb(nan, 0.0, 0.0)), false);
+            c.stroke(&path, &stroke);
+            c.transform(Affine([nan; 6]));
+            c.picture(
+                Picture {
+                    width: 1,
+                    height: 1,
+                    object: 3,
+                },
+                Rect {
+                    x: nan,
+                    y: 0.0,
+                    width: 1.0,
+                    height: 1.0,
+                },
+                1.0,
+            );
+        });
+        assert!(!content.contains("NaN") && !content.contains("inf"));
+        assert!(!text(&bytes).contains("NaN"));
+        assert!(!content.contains("[nan"));
+    }
+
+    #[test]
+    fn jpeg_bytes_are_written_untouched_once_per_key() {
+        let mut jpeg = vec![0xFF, 0xD8, 0xFF, 0xC0, 0, 11, 8, 0, 4, 0, 6, 1, 1, 0x11, 0];
+        jpeg.extend_from_slice(&[0xFF, 0xDA, 0, 2, 0xAB, 0xCD, 0xFF, 0xD9]);
+        let mut pdf = Pdf::new();
+        let first = pdf.picture("/ppt/media/a.jpeg", &jpeg).expect("jpeg");
+        let again = pdf
+            .picture("/ppt/media/a.jpeg", b"not even a picture")
+            .expect("cached");
+        assert_eq!(first, again);
+        assert_eq!((first.width, first.height), (6, 4));
+        assert!(pdf.picture("/ppt/media/b.wdp", b"II\xBC\x01").is_none());
+        let mut canvas = pdf.page(100.0, 100.0);
+        canvas.picture(
+            first,
+            Rect {
+                x: 10.0,
+                y: 20.0,
+                width: 30.0,
+                height: 40.0,
+            },
+            0.5,
+        );
+        let content = text(&canvas.ops);
+        pdf.finish_page(canvas, &[]);
+        assert!(content.contains("30 0 0 -40 10 60 cm"));
+        let bytes = pdf.finish(true);
+        assert!(
+            bytes
+                .windows(jpeg.len())
+                .any(|window| window == jpeg.as_slice())
+        );
+        assert!(text(&bytes).contains("/Filter /DCTDecode"));
+    }
+
+    #[test]
+    fn links_become_borderless_annotations_with_escaped_addresses() {
+        let mut pdf = Pdf::new();
+        let canvas = pdf.page(100.0, 100.0);
+        let link = (
+            Rect {
+                x: 10.0,
+                y: 10.0,
+                width: 20.0,
+                height: 5.0,
+            },
+            "http://a.b/c d(e)é".to_owned(),
+        );
+        pdf.finish_page(canvas, &[link]);
+        let file = text(&pdf.finish(false));
+        assert!(file.contains("/Border [0 0 0] /Rect [10 85 30 90]"));
+        assert!(file.contains("(http://a.b/c%20d\\(e\\)%C3%A9)"));
+    }
+
+    #[test]
+    fn glyphs_use_tj_for_kerning_and_tm_for_raised_glyphs() {
+        let face = Arc::new(Face {
+            id: 77,
+            family: "Test".into(),
+            ascent: 0.9,
+            descent: 0.2,
+            line_gap: 0.0,
+            units_per_em: 1000,
+            fake_bold: true,
+            fake_italic: true,
+            symbol: false,
+        });
+        let glyph = |id, cluster, advance, y| Glyph {
+            id,
+            cluster,
+            advance,
+            x: 0.0,
+            y,
+        };
+        // "fi" as one ligature glyph, then a kerned pair, then a raised glyph.
+        let glyphs = [
+            glyph(5, 0, 0.5, 0.0),
+            glyph(6, 2, 0.5, 0.0),
+            glyph(7, 3, 0.5, 0.0),
+            glyph(8, 4, 0.5, 0.25),
+        ];
+        let mut canvas = Pdf::new().page(100.0, 100.0);
+        canvas.glyphs(&face, 10.0, 5.0, 50.0, &glyphs, "fi a b", Color::BLACK);
+        let content = text(&canvas.ops);
+        assert!(content.contains("2 Tr"));
+        assert!(content.contains("/F77 10 Tf"));
+        assert!(content.contains("1 0 0.212557 -1 5 50 Tm\n[<000500060007>] TJ"));
+        assert!(content.contains("1 0 0.212557 -1 20 47.5 Tm\n[<0008>] TJ"));
+        let used = &canvas.fonts[&77];
+        assert_eq!(used.glyphs[&5].text, "fi");
+        assert_eq!(used.glyphs[&5].width, 500);
+    }
+
+    #[test]
+    fn to_unicode_maps_ligatures_and_spaces() {
+        let mut glyphs = BTreeMap::new();
+        glyphs.insert(
+            5,
+            GlyphInfo {
+                width: 500,
+                text: "fi".into(),
+            },
+        );
+        glyphs.insert(
+            6,
+            GlyphInfo {
+                width: 250,
+                text: " ".into(),
+            },
+        );
+        glyphs.insert(
+            7,
+            GlyphInfo {
+                width: 250,
+                text: String::new(),
+            },
+        );
+        let cmap = text(&to_unicode(&glyphs));
+        assert!(cmap.contains("2 beginbfchar\n<0005> <00660069>\n<0006> <0020>\n"));
+        let mut widths = Vec::new();
+        put_widths(&mut widths, &glyphs);
+        assert_eq!(text(&widths), "5 [500 250 250]");
+    }
+
+    #[test]
+    fn stops_are_kept_in_order_and_inside_the_unit_range() {
+        let stops = prepare_stops(&Gradient {
+            stops: vec![
+                (0.3, Color::WHITE),
+                (0.3, Color::BLACK),
+                (f32::NAN, Color::BLACK),
+                (2.0, Color::WHITE),
+            ],
+            kind: GradientKind::Radial {
+                center: Point::default(),
+                radius: 5.0,
+            },
+        });
+        assert_eq!(stops.first().unwrap().0, 0.0);
+        assert_eq!(stops.last().unwrap().0, 1.0);
+        assert!(stops.windows(2).all(|pair| pair[0].0 < pair[1].0));
     }
 }
