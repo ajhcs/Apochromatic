@@ -3,8 +3,12 @@
 //! JPEG and plain PNG data goes into the PDF as it is: the viewer's PDF
 //! engine decodes it when the page is drawn, and only if it is drawn.
 
-use std::io::{Cursor, Read};
+use std::collections::HashMap;
+use std::io::{Cursor, Read, Write};
+use std::sync::{Arc, Mutex};
 
+use flate2::Compression;
+use flate2::write::ZlibEncoder;
 use image::{DynamicImage, ImageDecoder};
 
 use crate::emf;
@@ -298,10 +302,376 @@ fn split_alpha(rgba: Vec<u8>) -> (Space, Vec<u8>, Option<Vec<u8>>) {
     (space, samples, (!opaque).then_some(alpha))
 }
 
+/// A picture as the caller handed it over, kept in the cheapest form that
+/// can still be written.
+pub(crate) enum Source {
+    /// JPEG or plain PNG data the PDF reads as it is.
+    Ready(Embedded),
+    /// Pixels already decoded, from a bitmap inside a metafile.
+    Decoded(Embedded),
+    /// A file that must be decoded to be embedded, not yet decoded.
+    Encoded(Vec<u8>),
+}
+
+pub(crate) struct Opened {
+    pub width: u32,
+    pub height: u32,
+    pub source: Source,
+}
+
+/// Reads only what is needed to tell what a picture is and how big: nothing
+/// is decoded unless the format has to be.
+pub(crate) fn open(bytes: &[u8]) -> Option<Opened> {
+    open_depth(bytes, 0)
+}
+
+fn open_depth(bytes: &[u8], depth: u8) -> Option<Opened> {
+    let ready = |embedded: Embedded| Opened {
+        width: embedded.width,
+        height: embedded.height,
+        source: Source::Ready(embedded),
+    };
+    match bytes {
+        [0xFF, 0xD8, ..] => jpeg(bytes).map(ready).or_else(|| encoded(bytes)),
+        [0x89, b'P', b'N', b'G', ..] => png(bytes).map(ready).or_else(|| encoded(bytes)),
+        [0x1F, 0x8B, ..] if depth == 0 => open_depth(&gunzip(bytes)?, 1),
+        _ if emf::is_emf(bytes) => emf::decode(bytes).map(|embedded| Opened {
+            width: embedded.width,
+            height: embedded.height,
+            source: Source::Decoded(embedded),
+        }),
+        [b'G', b'I', b'F', ..]
+        | [b'B', b'M', ..]
+        | [b'I', b'I', 42, 0, ..]
+        | [b'M', b'M', 0, 42, ..] => encoded(bytes),
+        _ => None,
+    }
+}
+
+fn encoded(bytes: &[u8]) -> Option<Opened> {
+    let reader = image::ImageReader::new(Cursor::new(bytes))
+        .with_guessed_format()
+        .ok()?;
+    let (width, height) = reader.into_decoder().ok()?.dimensions();
+    within_limit(width, height).then(|| Opened {
+        width,
+        height,
+        source: Source::Encoded(bytes.to_vec()),
+    })
+}
+
+/// A decoded picture, packed for writing: deflated with a PNG predictor, so
+/// it stays small and is read as it is. Holds no pixels.
+pub(crate) struct Prepared {
+    pub color: Embedded,
+    pub mask: Option<Embedded>,
+}
+
+impl Prepared {
+    pub(crate) fn size(&self) -> usize {
+        self.color.payload().len() + self.mask.as_ref().map_or(0, |m| m.payload().len())
+    }
+}
+
+/// Decodes `source` and packs it, no larger than `target` pixels when that is
+/// smaller than the picture.
+pub(crate) fn prepare(source: Source, target: (u32, u32)) -> Option<Prepared> {
+    let mut embedded = match source {
+        Source::Decoded(embedded) => embedded,
+        Source::Encoded(bytes) => raster(&bytes)?,
+        Source::Ready(_) => return None,
+    };
+    if target.0 < embedded.width || target.1 < embedded.height {
+        downscale(&mut embedded, target.0.max(1), target.1.max(1));
+    }
+    let (width, height) = (embedded.width, embedded.height);
+    let Data::Samples(samples) = std::mem::replace(&mut embedded.data, Data::Samples(Vec::new()))
+    else {
+        return None;
+    };
+    let channels = match embedded.space {
+        Space::Rgb => 3,
+        _ => 1,
+    };
+    let mask = embedded.alpha.take().map(|alpha| Embedded {
+        width,
+        height,
+        space: Space::Gray,
+        bits: 8,
+        data: Data::Png {
+            idat: pack(&alpha, width, height, 1),
+            colors: 1,
+        },
+        inverted: false,
+        alpha: None,
+    });
+    embedded.data = Data::Png {
+        idat: pack(&samples, width, height, channels),
+        colors: channels as u8,
+    };
+    Some(Prepared {
+        color: embedded,
+        mask,
+    })
+}
+
+/// Rows of 8 bit samples, each led by the PNG filter that suits it best
+/// (none, sub or up), deflated at a fast level.
+fn pack(samples: &[u8], width: u32, height: u32, channels: usize) -> Vec<u8> {
+    let stride = width as usize * channels;
+    let mut encoder = ZlibEncoder::new(
+        Vec::with_capacity(samples.len() / 6 + 64),
+        Compression::fast(),
+    );
+    let mut row = vec![0u8; stride + 1];
+    let mut previous = vec![0u8; stride];
+    for line in samples.chunks_exact(stride).take(height as usize) {
+        let (mut sub, mut up, mut none) = (0u64, 0u64, 0u64);
+        for (at, &value) in line.iter().enumerate() {
+            let left = if at >= channels {
+                line[at - channels]
+            } else {
+                0
+            };
+            none += u64::from((value as i8).unsigned_abs());
+            sub += u64::from((value.wrapping_sub(left) as i8).unsigned_abs());
+            up += u64::from((value.wrapping_sub(previous[at]) as i8).unsigned_abs());
+        }
+        let (filter, out) = row.split_at_mut(1);
+        if sub < none && sub <= up {
+            filter[0] = 1;
+            for (at, slot) in out.iter_mut().enumerate() {
+                let left = if at >= channels {
+                    line[at - channels]
+                } else {
+                    0
+                };
+                *slot = line[at].wrapping_sub(left);
+            }
+        } else if up < none {
+            filter[0] = 2;
+            for (at, slot) in out.iter_mut().enumerate() {
+                *slot = line[at].wrapping_sub(previous[at]);
+            }
+        } else {
+            filter[0] = 0;
+            out.copy_from_slice(line);
+        }
+        if encoder.write_all(&row).is_err() {
+            return Vec::new();
+        }
+        previous.copy_from_slice(line);
+    }
+    encoder.finish().unwrap_or_default()
+}
+
+/// Shrinks gray and RGB pictures with a smooth filter. Opacity is carried as
+/// part of the pixel and premultiplied, so a clear edge does not bleed its
+/// color into the picture.
+fn downscale(embedded: &mut Embedded, width: u32, height: u32) {
+    let channels = match embedded.space {
+        Space::Gray => 1,
+        Space::Rgb => 3,
+        _ => return,
+    };
+    let Data::Samples(samples) = &mut embedded.data else {
+        return;
+    };
+    let (from_w, from_h) = (embedded.width, embedded.height);
+    let alpha = embedded.alpha.take();
+    let resized = match (channels, alpha) {
+        (1, None) => resize(samples, (from_w, from_h), (width, height), 1),
+        (3, None) => resize(samples, (from_w, from_h), (width, height), 3),
+        (channels, Some(alpha)) => {
+            let mut mixed = Vec::with_capacity(samples.len() / channels * (channels + 1));
+            for (pixel, &a) in samples.chunks_exact(channels).zip(&alpha) {
+                for &value in pixel {
+                    mixed.push(((u16::from(value) * u16::from(a) + 127) / 255) as u8);
+                }
+                mixed.push(a);
+            }
+            let out = resize(&mixed, (from_w, from_h), (width, height), channels + 1);
+            let Some(out) = out else {
+                embedded.alpha = Some(alpha);
+                return;
+            };
+            let mut colors = Vec::with_capacity(out.len() / (channels + 1) * channels);
+            let mut mask = Vec::with_capacity(out.len() / (channels + 1));
+            for pixel in out.chunks_exact(channels + 1) {
+                let a = pixel[channels];
+                for &value in &pixel[..channels] {
+                    let straight = if a == 0 {
+                        0
+                    } else {
+                        ((u32::from(value) * 255 + u32::from(a) / 2) / u32::from(a)).min(255)
+                    };
+                    colors.push(straight as u8);
+                }
+                mask.push(a);
+            }
+            *samples = colors;
+            embedded.alpha = Some(mask);
+            embedded.width = width;
+            embedded.height = height;
+            return;
+        }
+        _ => return,
+    };
+    match resized {
+        Some(out) => {
+            *samples = out;
+            embedded.width = width;
+            embedded.height = height;
+        }
+        None => embedded.alpha = None,
+    }
+}
+
+/// Shrinks interleaved 8 bit samples by averaging the area each new pixel
+/// covers, first along rows and then along columns. Smooth, and far quicker
+/// than a windowed sinc filter on a large picture.
+fn resize(raw: &[u8], from: (u32, u32), to: (u32, u32), channels: usize) -> Option<Vec<u8>> {
+    let (from_w, from_h) = (from.0 as usize, from.1 as usize);
+    let (to_w, to_h) = (to.0 as usize, to.1 as usize);
+    if raw.len() < from_w * from_h * channels || to_w == 0 || to_h == 0 {
+        return None;
+    }
+    let across = spans(from_w, to_w);
+    let down = spans(from_h, to_h);
+    // Rows shrunk, with 8 more bits of precision for the second pass.
+    let mut middle = vec![0u16; from_h * to_w * channels];
+    for (row, out) in raw
+        .chunks_exact(from_w * channels)
+        .zip(middle.chunks_exact_mut(to_w * channels))
+    {
+        for (span, pixel) in across.iter().zip(out.chunks_exact_mut(channels)) {
+            for (channel, slot) in pixel.iter_mut().enumerate() {
+                let mut sum = 0u32;
+                for (offset, weight) in span.1.iter().enumerate() {
+                    sum += u32::from(row[(span.0 + offset) * channels + channel]) * weight;
+                }
+                *slot = (sum >> 8) as u16;
+            }
+        }
+    }
+    let mut out = vec![0u8; to_h * to_w * channels];
+    for (y, row) in out.chunks_exact_mut(to_w * channels).enumerate() {
+        let span = &down[y];
+        for (at, slot) in row.iter_mut().enumerate() {
+            let mut sum = 0u64;
+            for (offset, weight) in span.1.iter().enumerate() {
+                sum += u64::from(middle[(span.0 + offset) * to_w * channels + at])
+                    * u64::from(*weight);
+            }
+            *slot = ((sum + (1 << 23)) >> 24).min(255) as u8;
+        }
+    }
+    Some(out)
+}
+
+/// For each of `to` new pixels along a side of `from`, the first old pixel it
+/// covers and the share of each old pixel it covers, in 16 bit fixed point
+/// adding up to 65536.
+fn spans(from: usize, to: usize) -> Vec<(usize, Vec<u32>)> {
+    let step = from as f64 / to as f64;
+    (0..to)
+        .map(|at| {
+            let (start, end) = (at as f64 * step, (at + 1) as f64 * step);
+            let first = start.floor() as usize;
+            let last = ((end.ceil() as usize).min(from)).max(first + 1);
+            let mut weights: Vec<u32> = (first..last)
+                .map(|old| {
+                    let covered = (old as f64 + 1.0).min(end) - (old as f64).max(start);
+                    (covered.max(0.0) / step * 65536.0).round() as u32
+                })
+                .collect();
+            let total: u32 = weights.iter().sum();
+            if let Some(biggest) = weights.iter_mut().max() {
+                *biggest = (*biggest + 65536).saturating_sub(total);
+            }
+            (first.min(from - 1), weights)
+        })
+        .collect()
+}
+
+/// Packed pictures kept for the life of a deck, so a picture on every slide is
+/// decoded once. Only the packed form is held, never pixels, and the oldest
+/// leave when the total passes the budget.
+pub(crate) struct Pictures {
+    budget: usize,
+    inner: Mutex<Store>,
+}
+
+#[derive(Default)]
+struct Store {
+    entries: HashMap<(String, u32, u32), (Arc<Prepared>, u64)>,
+    bytes: usize,
+    tick: u64,
+}
+
+impl Default for Pictures {
+    fn default() -> Self {
+        Self::new(64 * 1024 * 1024)
+    }
+}
+
+impl Pictures {
+    pub(crate) fn new(budget: usize) -> Self {
+        Self {
+            budget,
+            inner: Mutex::new(Store::default()),
+        }
+    }
+
+    pub(crate) fn get(&self, key: &str, size: (u32, u32)) -> Option<Arc<Prepared>> {
+        let mut store = self.inner.lock().ok()?;
+        store.tick += 1;
+        let tick = store.tick;
+        let entry = store.entries.get_mut(&(key.to_owned(), size.0, size.1))?;
+        entry.1 = tick;
+        Some(Arc::clone(&entry.0))
+    }
+
+    pub(crate) fn put(&self, key: &str, size: (u32, u32), prepared: &Arc<Prepared>) {
+        let weight = prepared.size();
+        if weight > self.budget / 2 {
+            return;
+        }
+        let Ok(mut store) = self.inner.lock() else {
+            return;
+        };
+        store.tick += 1;
+        let tick = store.tick;
+        let key = (key.to_owned(), size.0, size.1);
+        if let Some((old, _)) = store.entries.insert(key, (Arc::clone(prepared), tick)) {
+            store.bytes -= old.size();
+        }
+        store.bytes += weight;
+        while store.bytes > self.budget {
+            let Some(oldest) = store
+                .entries
+                .iter()
+                .min_by_key(|(_, (_, used))| *used)
+                .map(|(key, _)| key.clone())
+            else {
+                break;
+            };
+            if let Some((gone, _)) = store.entries.remove(&oldest) {
+                store.bytes -= gone.size();
+            }
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn bytes(&self) -> usize {
+        self.inner.lock().map_or(0, |store| store.bytes)
+    }
+}
+
 impl Embedded {
     /// Image dictionary entries up to and including the filter, for a stream
     /// that holds `self.data` in whatever form it has.
-    pub(crate) fn dictionary(&self, alpha_object: Option<u32>) -> Vec<u8> {
+    pub(crate) fn dictionary(&self, alpha_object: Option<u32>, interpolate: bool) -> Vec<u8> {
         let mut out = Vec::with_capacity(160);
         out.extend_from_slice(b"/Type /XObject /Subtype /Image /Width ");
         push_int(&mut out, u64::from(self.width));
@@ -324,6 +694,9 @@ impl Embedded {
         }
         out.extend_from_slice(b" /BitsPerComponent ");
         push_int(&mut out, u64::from(self.bits));
+        if interpolate {
+            out.extend_from_slice(b" /Interpolate true");
+        }
         if self.inverted {
             out.extend_from_slice(b" /Decode [1 0 1 0 1 0 1 0]");
         }
@@ -348,24 +721,6 @@ impl Embedded {
             }
         }
         out
-    }
-
-    /// The mask as a picture of its own.
-    pub(crate) fn alpha_picture(&self) -> Option<Embedded> {
-        Some(Embedded {
-            width: self.width,
-            height: self.height,
-            space: Space::Gray,
-            bits: 8,
-            data: Data::Samples(self.alpha.clone()?),
-            inverted: false,
-            alpha: None,
-        })
-    }
-
-    /// Whether the data is raw samples that deflating can shrink.
-    pub(crate) fn is_raw(&self) -> bool {
-        matches!(self.data, Data::Samples(_))
     }
 
     pub(crate) fn payload(&self) -> &[u8] {
@@ -432,7 +787,7 @@ mod tests {
         assert_eq!((picture.width, picture.height), (3, 2));
         assert_eq!(picture.space, Space::Rgb);
         assert_eq!(picture.payload(), b"abcdef");
-        let dict = String::from_utf8(picture.dictionary(None)).unwrap();
+        let dict = String::from_utf8(picture.dictionary(None, false)).unwrap();
         assert!(dict.contains("/Predictor 15 /Colors 3 /BitsPerComponent 8 /Columns 3"));
     }
 
@@ -440,7 +795,7 @@ mod tests {
     fn palette_png_becomes_indexed() {
         let bytes = png_bytes(3, 2, 0, &[(b"PLTE", &[1, 2, 3, 4, 5, 6])]);
         let picture = decode(&bytes).expect("png");
-        let dict = String::from_utf8(picture.dictionary(None)).unwrap();
+        let dict = String::from_utf8(picture.dictionary(None, false)).unwrap();
         assert!(dict.contains("[/Indexed /DeviceRGB 1 <010203040506>]"));
     }
 
@@ -487,5 +842,28 @@ mod tests {
         assert_eq!(space, Space::Rgb);
         assert_eq!(samples.len(), 6);
         assert_eq!(alpha, Some(vec![255, 7]));
+    }
+
+    #[test]
+    fn shrinking_averages_the_area_and_keeps_clear_edges_clean() {
+        // 4x2 gray to 2x1: each new pixel is the mean of a 2x2 block.
+        let out = resize(&[0, 100, 10, 20, 100, 200, 30, 40], (4, 2), (2, 1), 1).unwrap();
+        assert_eq!(out, vec![100, 25]);
+        // Odd ratios still add up to the whole.
+        let flat = resize(&[77; 7 * 5], (7, 5), (3, 2), 1).unwrap();
+        assert!(flat.iter().all(|v| *v == 77));
+        // A red pixel beside a fully clear black one stays red, half opaque.
+        let mut embedded = Embedded {
+            width: 2,
+            height: 1,
+            space: Space::Rgb,
+            bits: 8,
+            data: Data::Samples(vec![255, 0, 0, 0, 0, 0]),
+            inverted: false,
+            alpha: Some(vec![255, 0]),
+        };
+        downscale(&mut embedded, 1, 1);
+        assert_eq!(embedded.data, Data::Samples(vec![255, 0, 0]));
+        assert_eq!(embedded.alpha, Some(vec![128]));
     }
 }

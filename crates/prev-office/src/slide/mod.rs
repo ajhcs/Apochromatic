@@ -11,6 +11,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use prev_fonts::{Face, FontBook, Style};
 
 use crate::color::Palette;
+use crate::image::Pictures;
 use crate::package::{self, Node, Package, Relations, attr_ns, child, children, number};
 use crate::pdf::{Canvas, Pdf};
 use crate::types::{EMU, Rect};
@@ -27,6 +28,8 @@ pub struct Presentation {
     slides: Vec<String>,
     /// Slide part names, in lowercase, to their indexes.
     index: HashMap<String, usize>,
+    /// Pictures packed for writing, kept for every slide of the deck.
+    pictures: Arc<Pictures>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -107,6 +110,7 @@ impl Presentation {
             size,
             slides,
             index,
+            pictures: Arc::default(),
         })
     }
 
@@ -181,7 +185,7 @@ impl Presentation {
     }
 
     pub fn slide(&self, index: usize) -> Result<Slide> {
-        let mut pdf = Pdf::new();
+        let mut pdf = Pdf::with_pictures(Arc::clone(&self.pictures));
         let links = self.draw_page(index, &mut pdf)?;
         Ok(Slide {
             pdf: pdf.finish(false),
