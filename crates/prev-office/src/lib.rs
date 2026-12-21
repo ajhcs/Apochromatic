@@ -13,6 +13,7 @@ mod image;
 mod package;
 mod pdf;
 mod slide;
+mod svg;
 mod table;
 mod text;
 mod types;

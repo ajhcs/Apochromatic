@@ -32,6 +32,7 @@ pub struct Pdf {
     pictures: HashMap<String, Option<Picture>>,
     images: Vec<StoredImage>,
     pages: Vec<PageData>,
+    forms: Vec<FormData>,
     fonts: BTreeMap<u64, FontEntry>,
 }
 
@@ -56,6 +57,10 @@ pub struct Canvas {
     height: f32,
     ops: Vec<u8>,
     ctm: Affine,
+    /// Where user space sits in the space patterns are placed in: the page
+    /// flip for a page, nothing for a picture drawn as a form.
+    base: Affine,
+    drawn: bool,
     saved: Vec<Affine>,
     gstates: Vec<GState>,
     alphas: HashMap<(u16, u16), usize>,
@@ -85,6 +90,17 @@ struct PageData {
     content: Vec<u8>,
     resources: Vec<u8>,
     annotations: Vec<u8>,
+    extras: Vec<Extra>,
+}
+
+/// A drawn picture, kept as a form so it is written once and drawn like any
+/// other picture.
+struct FormData {
+    object: u32,
+    width: f32,
+    height: f32,
+    content: Vec<u8>,
+    resources: Vec<u8>,
     extras: Vec<Extra>,
 }
 
@@ -134,23 +150,70 @@ impl Pdf {
         if let Some(known) = self.pictures.get(key) {
             return *known;
         }
-        let made = image::decode(bytes).map(|embedded| {
-            let object = self.allocate(1);
-            let alpha_object = embedded.alpha.is_some().then(|| self.allocate(1));
-            let picture = Picture {
-                width: embedded.width,
-                height: embedded.height,
-                object,
-            };
-            self.images.push(StoredImage {
-                object,
-                alpha_object,
-                picture: embedded,
-            });
-            picture
-        });
+        let made = match image::decode(bytes) {
+            Some(embedded) => Some(self.add_image(embedded)),
+            None => self.vector(key, bytes),
+        };
         self.pictures.insert(key.to_owned(), made);
         made
+    }
+
+    /// SVG and drawn metafiles, as forms.
+    fn vector(&mut self, key: &str, bytes: &[u8]) -> Option<Picture> {
+        let unpacked = image::gunzip_if_packed(bytes)?;
+        let data = unpacked.as_deref().unwrap_or(bytes);
+        let canvas = if crate::emf::is_emf(data) {
+            crate::emf::draw(data)?
+        } else if crate::svg::looks_like_svg(data) {
+            crate::svg::draw(self, key, data)?
+        } else {
+            return None;
+        };
+        Some(self.add_form(canvas))
+    }
+
+    /// Keeps a finished drawing as a picture.
+    pub(crate) fn add_form(&mut self, mut canvas: Canvas) -> Picture {
+        while canvas.saved.pop().is_some() {
+            canvas.ops.extend_from_slice(b"Q\n");
+        }
+        let object = self.allocate(1);
+        let mut extras = Vec::new();
+        for mask in &canvas.masks {
+            extras.push(mask_form(self.allocate(1), mask));
+        }
+        let resources = canvas.resources(&extras, &[]);
+        let pixels = |points: f32| (points / 0.75).round().clamp(1.0, 1.0e6) as u32;
+        let picture = Picture {
+            width: pixels(canvas.width),
+            height: pixels(canvas.height),
+            object,
+        };
+        self.forms.push(FormData {
+            object,
+            width: canvas.width,
+            height: canvas.height,
+            content: canvas.ops,
+            resources,
+            extras,
+        });
+        picture
+    }
+
+    fn add_image(&mut self, embedded: Embedded) -> Picture {
+        let object = self.allocate(1);
+        let alpha_object = embedded.alpha.is_some().then(|| self.allocate(1));
+        let picture = Picture {
+            width: embedded.width,
+            height: embedded.height,
+            object,
+        };
+        self.images.push(StoredImage {
+            object,
+            alpha_object,
+            picture: embedded,
+        });
+        picture
     }
 
     pub fn page(&mut self, width: f32, height: f32) -> Canvas {
@@ -212,6 +275,9 @@ impl Pdf {
         }
         for stored in &self.images {
             write_image(&mut out, stored, compress);
+        }
+        for form in &self.forms {
+            write_form(&mut out, form, compress);
         }
         let mut kids = Vec::new();
         for page in &self.pages {
@@ -351,6 +417,24 @@ fn write_page(out: &mut Out, page: &PageData, compress: bool) {
         buffer.extend_from_slice(b" ]");
     }
     buffer.extend_from_slice(b" >>\nendobj\n");
+}
+
+/// A picture's drawing is in points from its top left; the matrix takes that
+/// to the unit square that pictures are placed by.
+fn write_form(out: &mut Out, form: &FormData, compress: bool) {
+    for extra in &form.extras {
+        out.stream(extra.object, &extra.dictionary, &extra.data, compress);
+    }
+    let (width, height) = (f64::from(form.width), f64::from(form.height));
+    let mut dictionary = Vec::with_capacity(200 + form.resources.len());
+    let _ = write!(
+        dictionary,
+        "/Type /XObject /Subtype /Form /BBox [0 0 {width} {height}] /Matrix [{} 0 0 {} 0 1] /Resources ",
+        1.0 / width,
+        -1.0 / height
+    );
+    dictionary.extend_from_slice(&form.resources);
+    out.stream(form.object, &dictionary, &form.content, compress);
 }
 
 fn write_image(out: &mut Out, stored: &StoredImage, compress: bool) {
@@ -708,11 +792,21 @@ fn degenerate(kind: GradientKind) -> bool {
 
 impl Canvas {
     fn new(width: f32, height: f32) -> Self {
+        let mut canvas = Self::form(width, height);
+        canvas.base = Affine([1.0, 0.0, 0.0, -1.0, 0.0, height]);
+        canvas
+    }
+
+    /// A drawing that becomes a picture: `width` by `height` points, from its
+    /// top left, with no page around it.
+    pub(crate) fn form(width: f32, height: f32) -> Self {
         Self {
             width,
             height,
             ops: Vec::with_capacity(4096),
             ctm: Affine::IDENTITY,
+            base: Affine::IDENTITY,
+            drawn: false,
             saved: Vec::new(),
             gstates: Vec::new(),
             alphas: HashMap::new(),
@@ -722,6 +816,16 @@ impl Canvas {
             images: Vec::new(),
             fonts: BTreeMap::new(),
         }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn content(&self) -> &[u8] {
+        &self.ops
+    }
+
+    /// Whether anything was drawn.
+    pub(crate) fn painted(&self) -> bool {
+        self.drawn
     }
 
     pub fn save(&mut self) {
@@ -747,12 +851,17 @@ impl Canvas {
 
     /// Limits drawing until `restore` to the inside of `path`.
     pub fn clip(&mut self, path: &Path) {
+        self.clip_rule(path, false);
+    }
+
+    pub(crate) fn clip_rule(&mut self, path: &Path, even_odd: bool) {
         if path.0.is_empty() {
             self.ops.extend_from_slice(b"0 0 0 0 re W n\n");
             return;
         }
         put_path(&mut self.ops, path);
-        self.ops.extend_from_slice(b"W n\n");
+        self.ops
+            .extend_from_slice(if even_odd { b"W* n\n" } else { b"W n\n" });
     }
 
     pub fn fill(&mut self, path: &Path, paint: &Paint, even_odd: bool) {
@@ -761,11 +870,26 @@ impl Canvas {
         }
         match paint {
             Paint::Solid(color) => self.fill_solid(path, *color, even_odd),
-            Paint::Gradient(gradient) => self.fill_gradient(path, gradient, even_odd),
+            Paint::Gradient(gradient) => self.fill_gradient(path, gradient, even_odd, None),
+        }
+    }
+
+    /// Fills with a gradient laid out in a space of its own: `shade` takes
+    /// the gradient's coordinates to the drawing's.
+    pub(crate) fn fill_shaded(
+        &mut self,
+        path: &Path,
+        gradient: &Gradient,
+        even_odd: bool,
+        shade: Affine,
+    ) {
+        if !path.0.is_empty() {
+            self.fill_gradient(path, gradient, even_odd, Some(shade));
         }
     }
 
     fn fill_solid(&mut self, path: &Path, color: Color, even_odd: bool) {
+        self.drawn = true;
         let alpha = unit(color.alpha);
         if alpha <= 0.0 {
             return;
@@ -784,10 +908,17 @@ impl Canvas {
         }
     }
 
-    fn fill_gradient(&mut self, path: &Path, gradient: &Gradient, even_odd: bool) {
+    fn fill_gradient(
+        &mut self,
+        path: &Path,
+        gradient: &Gradient,
+        even_odd: bool,
+        shade: Option<Affine>,
+    ) {
         if gradient.stops.is_empty() {
             return;
         }
+        self.drawn = true;
         let stops = prepare_stops(gradient);
         if degenerate(gradient.kind) {
             let [red, green, blue, alpha] = stops.last().map_or([0.0; 4], |stop| stop.1);
@@ -807,11 +938,15 @@ impl Canvas {
         put_path(&mut self.ops, path);
         self.ops
             .extend_from_slice(if even_odd { b"W* n\n" } else { b"W n\n" });
+        if let Some(shade) = shade {
+            matrix(&mut self.ops, shade, "cm");
+        }
         if high - low > 0.002 {
             let mask = self.masks.len();
             let mut shading = Vec::new();
             put_shading(&mut shading, gradient.kind, &stops, Channels::Alpha);
             let area = bounds(path).unwrap_or([0.0; 4]);
+            let area = shade.map_or(area, |shade| unmapped_bounds(area, shade));
             self.masks.push(Mask {
                 bbox: [area[0] - 1.0, area[1] - 1.0, area[2] + 1.0, area[3] + 1.0],
                 shading,
@@ -829,9 +964,15 @@ impl Canvas {
     }
 
     pub fn stroke(&mut self, path: &Path, stroke: &Stroke) {
+        self.stroke_shaded(path, stroke, None);
+    }
+
+    /// Like `stroke`; a gradient is in the space `shade` leads from.
+    pub(crate) fn stroke_shaded(&mut self, path: &Path, stroke: &Stroke, shade: Option<Affine>) {
         if path.0.is_empty() {
             return;
         }
+        self.drawn = true;
         let width = if stroke.width.is_finite() {
             stroke.width.max(0.0)
         } else {
@@ -851,7 +992,7 @@ impl Canvas {
         };
         let _ = writeln!(self.ops, "{cap} J {join} j 8 M");
         self.put_dash(&stroke.dash);
-        if !self.stroke_paint(&stroke.paint, path) {
+        if !self.stroke_paint(&stroke.paint, shade) {
             self.ops.extend_from_slice(b"Q\n");
             return;
         }
@@ -878,8 +1019,7 @@ impl Canvas {
     }
 
     /// Sets the stroke color. `false` when there is nothing to draw.
-    fn stroke_paint(&mut self, paint: &Paint, path: &Path) -> bool {
-        let _ = path;
+    fn stroke_paint(&mut self, paint: &Paint, shade: Option<Affine>) -> bool {
         match paint {
             Paint::Solid(color) => {
                 let alpha = unit(color.alpha);
@@ -893,11 +1033,11 @@ impl Canvas {
                 color_operator(&mut self.ops, *color, "RG");
                 true
             }
-            Paint::Gradient(gradient) => self.stroke_gradient(gradient),
+            Paint::Gradient(gradient) => self.stroke_gradient(gradient, shade),
         }
     }
 
-    fn stroke_gradient(&mut self, gradient: &Gradient) -> bool {
+    fn stroke_gradient(&mut self, gradient: &Gradient, shade: Option<Affine>) -> bool {
         if gradient.stops.is_empty() {
             return false;
         }
@@ -934,9 +1074,10 @@ impl Canvas {
         }
         let mut pattern = Vec::new();
         pattern.extend_from_slice(b"<< /Type /Pattern /PatternType 2 /Matrix ");
-        let page = self
-            .ctm
-            .then(Affine([1.0, 0.0, 0.0, -1.0, 0.0, self.height]));
+        let page = shade
+            .unwrap_or(Affine::IDENTITY)
+            .then(self.ctm)
+            .then(self.base);
         pattern.push(b'[');
         for (at, value) in page.0.iter().enumerate() {
             if at > 0 {
@@ -960,6 +1101,7 @@ impl Canvas {
         if !finite || into.width <= 0.0 || into.height <= 0.0 || alpha <= 0.0 {
             return;
         }
+        self.drawn = true;
         if !self.images.contains(&picture.object) {
             self.images.push(picture.object);
         }
@@ -1000,6 +1142,7 @@ impl Canvas {
         if glyphs.is_empty() || !finite || size <= 0.0 || alpha <= 0.0 {
             return;
         }
+        self.drawn = true;
         self.record_glyphs(face, glyphs, text);
         self.ops.extend_from_slice(b"q\n");
         if alpha < 0.999 {
@@ -1144,6 +1287,46 @@ fn put_named(out: &mut Vec<u8>, category: &[u8], prefix: &[u8], items: &[Vec<u8>
         out.extend_from_slice(item);
     }
     out.extend_from_slice(b" >>");
+}
+
+/// The box that `shade` carries onto `area`, so a mask drawn through it
+/// covers what is painted.
+fn unmapped_bounds(area: [f32; 4], shade: Affine) -> [f32; 4] {
+    let [a, b, c, d, e, f] = shade.0;
+    let det = a * d - b * c;
+    if !det.is_finite() || det.abs() < 1.0e-12 {
+        return [-MAX_PAGE, -MAX_PAGE, MAX_PAGE, MAX_PAGE];
+    }
+    let inverse = Affine([d / det, -b / det, -c / det, a / det, 0.0, 0.0]);
+    let (e2, f2) = (
+        -(e * inverse.0[0] + f * inverse.0[2]),
+        -(e * inverse.0[1] + f * inverse.0[3]),
+    );
+    let inverse = Affine([
+        inverse.0[0],
+        inverse.0[1],
+        inverse.0[2],
+        inverse.0[3],
+        e2,
+        f2,
+    ]);
+    let corners = [
+        (area[0], area[1]),
+        (area[2], area[1]),
+        (area[0], area[3]),
+        (area[2], area[3]),
+    ];
+    let mut out = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
+    for (x, y) in corners {
+        let p = inverse.apply(Point { x, y });
+        out = [
+            out[0].min(p.x),
+            out[1].min(p.y),
+            out[2].max(p.x),
+            out[3].max(p.y),
+        ];
+    }
+    out.map(|v| v.clamp(-1.0e7, 1.0e7))
 }
 
 fn alpha_range(stops: &[(f32, [f32; 4])]) -> (f32, f32) {

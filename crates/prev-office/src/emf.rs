@@ -3,6 +3,8 @@
 //! and text, are not read and give `None`.
 
 use crate::image::{self, Data, Embedded, Space};
+use crate::pdf::Canvas;
+use crate::types::{Cap, Color, Join, Paint, Path, Point, Segment, Stroke};
 
 const EMR_HEADER: u32 = 1;
 const EMR_EOF: u32 = 14;
@@ -199,6 +201,808 @@ fn index_at(line: &[u8], column: usize, bit_count: u16) -> u8 {
     (byte >> shift) & (0xFFu8 >> (8 - bits))
 }
 
+// Drawn metafiles ---------------------------------------------------------
+
+const MAX_DRAW_RECORDS: usize = 500_000;
+const MAX_POINTS: usize = 4_000_000;
+const MAX_OBJECTS: usize = 8192;
+const MAX_SAVED: usize = 32;
+const MAX_PAGE_POINTS: f64 = 14_400.0;
+const KAPPA: f64 = 0.552_284_749_8;
+
+/// A transform as `[a, b, c, d, e, f]`: `x' = a*x + c*y + e`.
+type Mat = [f64; 6];
+const IDENTITY: Mat = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
+
+/// Applies `first`, then `next`.
+fn then(first: Mat, next: Mat) -> Mat {
+    let [a, b, c, d, e, f] = first;
+    let [na, nb, nc, nd, ne, nf] = next;
+    [
+        a * na + b * nc,
+        a * nb + b * nd,
+        c * na + d * nc,
+        c * nb + d * nd,
+        e * na + f * nc + ne,
+        e * nb + f * nd + nf,
+    ]
+}
+
+#[derive(Clone)]
+enum Dash {
+    Solid,
+    /// Lengths in pen widths.
+    Pattern(&'static [f64]),
+    /// Lengths in logical units.
+    User(Vec<f64>),
+}
+
+#[derive(Clone)]
+enum Pen {
+    Null,
+    Line {
+        width: f64,
+        color: Color,
+        cap: Cap,
+        join: Join,
+        dash: Dash,
+    },
+}
+
+#[derive(Clone)]
+enum Object {
+    Pen(Pen),
+    Brush(Option<Color>),
+}
+
+/// What `SaveDC` keeps.
+#[derive(Clone)]
+struct State {
+    world: Mat,
+    map_mode: u32,
+    window_origin: (f64, f64),
+    window_extent: (f64, f64),
+    viewport_origin: (f64, f64),
+    viewport_extent: (f64, f64),
+    pen: Pen,
+    brush: Option<Color>,
+    even_odd: bool,
+}
+
+struct Player {
+    canvas: Canvas,
+    state: State,
+    saved: Vec<State>,
+    objects: Vec<Option<Object>>,
+    /// Device pixels to points, and the device pixel the picture starts at.
+    device: Mat,
+    /// Device pixels per millimeter.
+    density: (f64, f64),
+    position: (f64, f64),
+    building: bool,
+    /// The next line starts a new figure.
+    pen_up: bool,
+    figure: Vec<Segment>,
+    finished: Option<Vec<Segment>>,
+    points: usize,
+    dc_pen: Color,
+    dc_brush: Color,
+}
+
+fn colorref(value: u32) -> Color {
+    let channel = |shift: u32| ((value >> shift) & 255) as f32 / 255.0;
+    Color::rgb(channel(0), channel(8), channel(16))
+}
+
+fn point(x: f64, y: f64) -> Point {
+    Point {
+        x: x as f32,
+        y: y as f32,
+    }
+}
+
+/// Draws a metafile of lines, curves and filled shapes as a picture. Text and
+/// bitmaps inside it are left out. `None` when nothing is drawn.
+pub(crate) fn draw(bytes: &[u8]) -> Option<Canvas> {
+    let header = bytes.get(..88)?;
+    let bounds = [8, 12, 16, 20].map(|at| le32i(header, at));
+    let frame = [24, 28, 32, 36].map(|at| le32i(header, at));
+    let [Some(bl), Some(bt), Some(br), Some(bb)] = bounds else {
+        return None;
+    };
+    let [Some(fl), Some(ft), Some(fr), Some(fb)] = frame else {
+        return None;
+    };
+    let device = (le32i(header, 72)?.max(1), le32i(header, 76)?.max(1));
+    let millimeters = (le32i(header, 80)?.max(1), le32i(header, 84)?.max(1));
+    let density = (
+        f64::from(device.0) / f64::from(millimeters.0),
+        f64::from(device.1) / f64::from(millimeters.1),
+    );
+    let (bw, bh) = (
+        f64::from(br) - f64::from(bl) + 1.0,
+        f64::from(bb) - f64::from(bt) + 1.0,
+    );
+    let (bw, bh, bl, bt) = if bw > 1.0 && bh > 1.0 {
+        (bw, bh, f64::from(bl), f64::from(bt))
+    } else {
+        (f64::from(device.0), f64::from(device.1), 0.0, 0.0)
+    };
+    // The frame is in hundredths of a millimeter.
+    let per_hundredth = 72.0 / 25.4 / 100.0;
+    let mut width = (f64::from(fr) - f64::from(fl)) * per_hundredth;
+    let mut height = (f64::from(fb) - f64::from(ft)) * per_hundredth;
+    if !(width > 0.0 && height > 0.0) {
+        width = bw / density.0 / 25.4 * 72.0;
+        height = bh / density.1 / 25.4 * 72.0;
+    }
+    if !(width.is_finite() && height.is_finite() && width >= 0.5 && height >= 0.5)
+        || width > MAX_PAGE_POINTS
+        || height > MAX_PAGE_POINTS
+    {
+        return None;
+    }
+    let (sx, sy) = (width / bw, height / bh);
+    let mut player = Player {
+        canvas: Canvas::form(width as f32, height as f32),
+        state: State {
+            world: IDENTITY,
+            map_mode: 1,
+            window_origin: (0.0, 0.0),
+            window_extent: (1.0, 1.0),
+            viewport_origin: (0.0, 0.0),
+            viewport_extent: (1.0, 1.0),
+            pen: Pen::Line {
+                width: 0.0,
+                color: Color::BLACK,
+                cap: Cap::Round,
+                join: Join::Round,
+                dash: Dash::Solid,
+            },
+            brush: Some(Color::WHITE),
+            even_odd: true,
+        },
+        saved: Vec::new(),
+        objects: Vec::new(),
+        device: [sx, 0.0, 0.0, sy, -bl * sx, -bt * sy],
+        density,
+        position: (0.0, 0.0),
+        building: false,
+        pen_up: true,
+        figure: Vec::new(),
+        finished: None,
+        points: 0,
+        dc_pen: Color::BLACK,
+        dc_brush: Color::WHITE,
+    };
+    player.play(bytes);
+    player.canvas.painted().then_some(player.canvas)
+}
+
+impl Player {
+    fn play(&mut self, bytes: &[u8]) {
+        let mut at = 0usize;
+        for _ in 0..MAX_DRAW_RECORDS {
+            let (Some(kind), Some(size)) = (le32(bytes, at), le32(bytes, at + 4)) else {
+                return;
+            };
+            let size = size as usize;
+            if size < 8 || !size.is_multiple_of(4) {
+                return;
+            }
+            let Some(record) = bytes.get(at..at.saturating_add(size)) else {
+                return;
+            };
+            if kind == EMR_EOF || self.points > MAX_POINTS {
+                return;
+            }
+            let _ = self.record(kind, record);
+            at += size;
+        }
+    }
+
+    /// Logical units to points.
+    fn transform(&self) -> Mat {
+        let s = &self.state;
+        let ratio = |extent: f64, other: f64| if extent == 0.0 { 1.0 } else { other / extent };
+        let (kx, ky) = (
+            ratio(s.window_extent.0, s.viewport_extent.0),
+            ratio(s.window_extent.1, s.viewport_extent.1),
+        );
+        let to_device = [
+            kx,
+            0.0,
+            0.0,
+            ky,
+            s.viewport_origin.0 - s.window_origin.0 * kx,
+            s.viewport_origin.1 - s.window_origin.1 * ky,
+        ];
+        then(then(s.world, to_device), self.device)
+    }
+
+    fn at(&self, matrix: Mat, x: f64, y: f64) -> Point {
+        let [a, b, c, d, e, f] = matrix;
+        point(a * x + c * y + e, b * x + d * y + f)
+    }
+
+    fn record(&mut self, kind: u32, rec: &[u8]) -> Option<()> {
+        let int = |at: usize| le32i(rec, at).map(f64::from);
+        match kind {
+            2..=6 => self.poly32(kind, rec, false)?,
+            85..=89 => self.poly32(kind - 83, rec, true)?,
+            7 | 8 => self.polypoly(kind == 8, rec, false)?,
+            90 | 91 => self.polypoly(kind == 91, rec, true)?,
+            56 => self.polydraw(rec, false)?,
+            92 => self.polydraw(rec, true)?,
+            9 => self.set_extent(true, (int(8)?, int(12)?)),
+            10 => self.state.window_origin = (int(8)?, int(12)?),
+            11 => self.set_extent(false, (int(8)?, int(12)?)),
+            12 => self.state.viewport_origin = (int(8)?, int(12)?),
+            17 => self.set_map_mode(le32(rec, 8)?),
+            19 => self.state.even_odd = le32(rec, 8)? != 2,
+            27 => {
+                self.position = (int(8)?, int(12)?);
+                self.pen_up = true;
+            }
+            31 | 32 => self.scale_extent(kind == 31, rec)?,
+            33 => self.save(),
+            34 => self.restore(le32i(rec, 8)?),
+            35 => self.state.world = xform(rec, 8)?,
+            36 => self.modify_world(rec)?,
+            37 => self.select(le32(rec, 8)?),
+            38 => self.create_pen(rec)?,
+            39 => self.create_brush(rec)?,
+            40 => self.delete(le32(rec, 8)? as usize),
+            42 => self.ellipse(rect_at(rec, 8)?),
+            43 => self.rectangle(rect_at(rec, 8)?),
+            44 => self.round_rectangle(rect_at(rec, 8)?, (int(24)?, int(28)?)),
+            54 => self.line_to((int(8)?, int(12)?)),
+            59 => {
+                self.building = true;
+                self.pen_up = true;
+                self.figure.clear();
+            }
+            60 => {
+                self.building = false;
+                self.finished = Some(std::mem::take(&mut self.figure));
+            }
+            61 => {
+                if self.building && !self.figure.is_empty() {
+                    self.figure.push(Segment::Close);
+                    self.pen_up = true;
+                }
+            }
+            62 => self.paint_finished(true, false),
+            63 => self.paint_finished(true, true),
+            64 => self.paint_finished(false, true),
+            67 => self.clip_to_finished(),
+            68 => {
+                self.building = false;
+                self.figure.clear();
+                self.finished = None;
+            }
+            29 | 30 => self.clip_rect(rect_at(rec, 8)?, kind == 30),
+            95 => self.create_ext_pen(rec)?,
+            122 => self.set_dc_color(le32(rec, 8)?, false),
+            123 => self.set_dc_color(le32(rec, 8)?, true),
+            _ => {}
+        }
+        Some(())
+    }
+
+    fn set_map_mode(&mut self, mode: u32) {
+        self.state.map_mode = mode;
+        let millimeters = match mode {
+            2 => 0.1,
+            3 => 0.01,
+            4 => 0.254,
+            5 => 0.0254,
+            6 => 25.4 / 1440.0,
+            _ => 0.0,
+        };
+        if mode == 1 {
+            self.state.window_extent = (1.0, 1.0);
+            self.state.viewport_extent = (1.0, 1.0);
+        } else if millimeters > 0.0 {
+            self.state.window_extent = (1.0, 1.0);
+            self.state.viewport_extent =
+                (millimeters * self.density.0, -millimeters * self.density.1);
+        }
+    }
+
+    /// Extents can only be set freely in the modes that have none of their own.
+    fn set_extent(&mut self, window: bool, extent: (f64, f64)) {
+        if !matches!(self.state.map_mode, 7 | 8) {
+            return;
+        }
+        if window {
+            self.state.window_extent = extent;
+        } else {
+            self.state.viewport_extent = extent;
+        }
+    }
+
+    fn scale_extent(&mut self, viewport: bool, rec: &[u8]) -> Option<()> {
+        let [xn, xd, yn, yd] = [8, 12, 16, 20].map(|at| le32i(rec, at).map(f64::from));
+        let (xn, xd, yn, yd) = (xn?, xd?, yn?, yd?);
+        if xd == 0.0 || yd == 0.0 || !matches!(self.state.map_mode, 7 | 8) {
+            return Some(());
+        }
+        let extent = if viewport {
+            &mut self.state.viewport_extent
+        } else {
+            &mut self.state.window_extent
+        };
+        *extent = (extent.0 * xn / xd, extent.1 * yn / yd);
+        Some(())
+    }
+
+    fn modify_world(&mut self, rec: &[u8]) -> Option<()> {
+        let change = xform(rec, 8)?;
+        let world = self.state.world;
+        self.state.world = match le32(rec, 32)? {
+            1 => IDENTITY,
+            2 => then(change, world),
+            3 => then(world, change),
+            4 => change,
+            _ => world,
+        };
+        Some(())
+    }
+
+    fn save(&mut self) {
+        if self.saved.len() < MAX_SAVED {
+            self.saved.push(self.state.clone());
+            self.canvas.save();
+        }
+    }
+
+    fn restore(&mut self, relative: i32) {
+        let depth = self.saved.len();
+        let target = if relative < 0 {
+            depth.saturating_sub(relative.unsigned_abs() as usize)
+        } else {
+            (relative as usize).saturating_sub(1)
+        };
+        while self.saved.len() > target {
+            if let Some(state) = self.saved.pop() {
+                self.state = state;
+                self.canvas.restore();
+            }
+        }
+    }
+
+    fn slot(&mut self, handle: usize, object: Object) {
+        if handle >= MAX_OBJECTS {
+            return;
+        }
+        if self.objects.len() <= handle {
+            self.objects.resize(handle + 1, None);
+        }
+        self.objects[handle] = Some(object);
+    }
+
+    fn delete(&mut self, handle: usize) {
+        if let Some(slot) = self.objects.get_mut(handle) {
+            *slot = None;
+        }
+    }
+
+    fn create_pen(&mut self, rec: &[u8]) -> Option<()> {
+        let handle = le32(rec, 8)? as usize;
+        let style = le32(rec, 12)?;
+        let width = f64::from(le32i(rec, 16)?);
+        let color = colorref(le32(rec, 24)?);
+        let pen = simple_pen(style, width, color, true, Vec::new());
+        self.slot(handle, Object::Pen(pen));
+        Some(())
+    }
+
+    fn create_ext_pen(&mut self, rec: &[u8]) -> Option<()> {
+        let handle = le32(rec, 8)? as usize;
+        let style = le32(rec, 28)?;
+        let width = f64::from(le32(rec, 32)?);
+        let color = colorref(le32(rec, 40)?);
+        let count = (le32(rec, 48)? as usize).min(16);
+        let user: Vec<f64> = (0..count)
+            .filter_map(|at| le32(rec, 52 + at * 4).map(f64::from))
+            .collect();
+        let geometric = style & 0x000F_0000 == 0x0001_0000;
+        let pen = simple_pen(style, width, color, !geometric, user);
+        self.slot(handle, Object::Pen(pen));
+        Some(())
+    }
+
+    fn create_brush(&mut self, rec: &[u8]) -> Option<()> {
+        let handle = le32(rec, 8)? as usize;
+        let brush = match le32(rec, 12)? {
+            1 => None,
+            _ => Some(colorref(le32(rec, 16)?)),
+        };
+        self.slot(handle, Object::Brush(brush));
+        Some(())
+    }
+
+    fn select(&mut self, handle: u32) {
+        if handle & 0x8000_0000 != 0 {
+            match handle & 0x7FFF_FFFF {
+                0 => self.state.brush = Some(Color::WHITE),
+                1 => self.state.brush = Some(Color::rgb(0.75, 0.75, 0.75)),
+                2 => self.state.brush = Some(Color::rgb(0.5, 0.5, 0.5)),
+                3 => self.state.brush = Some(Color::rgb(0.25, 0.25, 0.25)),
+                4 => self.state.brush = Some(Color::BLACK),
+                5 => self.state.brush = None,
+                6 => self.state.pen = simple_pen(0, 0.0, Color::WHITE, true, Vec::new()),
+                7 => self.state.pen = simple_pen(0, 0.0, Color::BLACK, true, Vec::new()),
+                8 => self.state.pen = Pen::Null,
+                18 => self.state.brush = Some(self.dc_brush),
+                19 => self.state.pen = simple_pen(0, 0.0, self.dc_pen, true, Vec::new()),
+                _ => {}
+            }
+            return;
+        }
+        let object = self.objects.get(handle as usize).cloned().flatten();
+        match object {
+            Some(Object::Pen(pen)) => self.state.pen = pen,
+            Some(Object::Brush(brush)) => self.state.brush = brush,
+            _ => {}
+        }
+    }
+
+    fn set_dc_color(&mut self, value: u32, pen: bool) {
+        let color = colorref(value);
+        if pen {
+            self.dc_pen = color;
+        } else {
+            self.dc_brush = color;
+        }
+    }
+
+    /// Points from `rec` at `start`: 32 bit pairs, or 16 bit when `short`.
+    fn read_points(
+        &mut self,
+        rec: &[u8],
+        start: usize,
+        count: usize,
+        short: bool,
+    ) -> Vec<(f64, f64)> {
+        let step = if short { 4 } else { 8 };
+        let available = rec.len().saturating_sub(start) / step;
+        let count = count.min(available);
+        self.points += count;
+        (0..count)
+            .filter_map(|at| {
+                let base = start + at * step;
+                if short {
+                    let x = le16(rec, base)? as i16;
+                    let y = le16(rec, base + 2)? as i16;
+                    Some((f64::from(x), f64::from(y)))
+                } else {
+                    Some((
+                        f64::from(le32i(rec, base)?),
+                        f64::from(le32i(rec, base + 4)?),
+                    ))
+                }
+            })
+            .collect()
+    }
+
+    /// Records 2 to 6: bezier, polygon, polyline, and the two that continue
+    /// from the current position.
+    fn poly32(&mut self, kind: u32, rec: &[u8], short: bool) -> Option<()> {
+        let count = le32(rec, 24)? as usize;
+        let points = self.read_points(rec, 28, count, short);
+        let matrix = self.transform();
+        let mapped: Vec<Point> = points.iter().map(|p| self.at(matrix, p.0, p.1)).collect();
+        let last = *points.last()?;
+        let mut segments = Vec::with_capacity(mapped.len() + 2);
+        let continuing = kind == 5 || kind == 6;
+        if continuing && (!self.building || self.pen_up) {
+            segments.push(Segment::Move(self.at(
+                matrix,
+                self.position.0,
+                self.position.1,
+            )));
+        }
+        let curves = kind == 2 || kind == 5;
+        let mut rest = mapped.as_slice();
+        if !continuing {
+            let (first, tail) = rest.split_first()?;
+            segments.push(Segment::Move(*first));
+            rest = tail;
+        }
+        if curves {
+            for triple in rest.as_chunks::<3>().0 {
+                segments.push(Segment::Curve(triple[0], triple[1], triple[2]));
+            }
+        } else {
+            segments.extend(rest.iter().map(|p| Segment::Line(*p)));
+        }
+        if continuing {
+            self.position = last;
+            self.pen_up = false;
+        }
+        let closed = kind == 3;
+        if closed {
+            segments.push(Segment::Close);
+        }
+        self.shape(segments, closed, true, continuing);
+        Some(())
+    }
+
+    fn polypoly(&mut self, closed: bool, rec: &[u8], short: bool) -> Option<()> {
+        let polygons = (le32(rec, 24)? as usize).min(100_000);
+        let total = le32(rec, 28)? as usize;
+        let counts: Vec<usize> = (0..polygons)
+            .filter_map(|at| le32(rec, 32 + at * 4).map(|n| n as usize))
+            .collect();
+        let points = self.read_points(rec, 32 + polygons * 4, total, short);
+        let matrix = self.transform();
+        let mut segments = Vec::with_capacity(points.len() + counts.len() * 2);
+        let mut rest = points.as_slice();
+        for count in counts {
+            let take = count.min(rest.len());
+            let (part, tail) = rest.split_at(take);
+            rest = tail;
+            for (at, p) in part.iter().enumerate() {
+                let mapped = self.at(matrix, p.0, p.1);
+                segments.push(if at == 0 {
+                    Segment::Move(mapped)
+                } else {
+                    Segment::Line(mapped)
+                });
+            }
+            if closed && !part.is_empty() {
+                segments.push(Segment::Close);
+            }
+        }
+        self.shape(segments, closed, true, false);
+        Some(())
+    }
+
+    fn polydraw(&mut self, rec: &[u8], short: bool) -> Option<()> {
+        let count = le32(rec, 24)? as usize;
+        let points = self.read_points(rec, 28, count, short);
+        let types = rec.get(28 + points.len() * if short { 4 } else { 8 }..)?;
+        let matrix = self.transform();
+        let mut segments = Vec::new();
+        let mut pending: Vec<Point> = Vec::new();
+        for (p, kind) in points.iter().zip(types) {
+            let mapped = self.at(matrix, p.0, p.1);
+            match kind & !1 {
+                6 => segments.push(Segment::Move(mapped)),
+                2 => segments.push(Segment::Line(mapped)),
+                4 => {
+                    pending.push(mapped);
+                    if pending.len() == 3 {
+                        segments.push(Segment::Curve(pending[0], pending[1], pending[2]));
+                        pending.clear();
+                    }
+                }
+                _ => {}
+            }
+            if kind & 1 != 0 {
+                segments.push(Segment::Close);
+            }
+        }
+        self.position = *points.last()?;
+        self.shape(segments, false, true, false);
+        Some(())
+    }
+
+    fn line_to(&mut self, to: (f64, f64)) {
+        let matrix = self.transform();
+        let mut segments = Vec::with_capacity(2);
+        if !self.building || self.pen_up {
+            segments.push(Segment::Move(self.at(
+                matrix,
+                self.position.0,
+                self.position.1,
+            )));
+        }
+        self.pen_up = false;
+        segments.push(Segment::Line(self.at(matrix, to.0, to.1)));
+        self.position = to;
+        self.shape(segments, false, true, true);
+    }
+
+    fn rectangle(&mut self, rect: (f64, f64, f64, f64)) {
+        let matrix = self.transform();
+        let (l, t, r, b) = rect;
+        let corner = |x, y| self.at(matrix, x, y);
+        let segments = vec![
+            Segment::Move(corner(l, t)),
+            Segment::Line(corner(r, t)),
+            Segment::Line(corner(r, b)),
+            Segment::Line(corner(l, b)),
+            Segment::Close,
+        ];
+        self.shape(segments, true, true, false);
+    }
+
+    fn ellipse(&mut self, rect: (f64, f64, f64, f64)) {
+        let (l, t, r, b) = rect;
+        let (cx, cy, rx, ry) = ((l + r) / 2.0, (t + b) / 2.0, (r - l) / 2.0, (b - t) / 2.0);
+        let matrix = self.transform();
+        let at = |x: f64, y: f64| self.at(matrix, cx + x * rx, cy + y * ry);
+        let k = KAPPA;
+        let segments = vec![
+            Segment::Move(at(1.0, 0.0)),
+            Segment::Curve(at(1.0, k), at(k, 1.0), at(0.0, 1.0)),
+            Segment::Curve(at(-k, 1.0), at(-1.0, k), at(-1.0, 0.0)),
+            Segment::Curve(at(-1.0, -k), at(-k, -1.0), at(0.0, -1.0)),
+            Segment::Curve(at(k, -1.0), at(1.0, -k), at(1.0, 0.0)),
+            Segment::Close,
+        ];
+        self.shape(segments, true, true, false);
+    }
+
+    fn round_rectangle(&mut self, rect: (f64, f64, f64, f64), corner: (f64, f64)) {
+        let (l, t, r, b) = rect;
+        let rx = (corner.0.abs() / 2.0).min((r - l).abs() / 2.0);
+        let ry = (corner.1.abs() / 2.0).min((b - t).abs() / 2.0);
+        let matrix = self.transform();
+        let at = |x: f64, y: f64| self.at(matrix, x, y);
+        let (kx, ky) = (rx * KAPPA, ry * KAPPA);
+        let segments = vec![
+            Segment::Move(at(l + rx, t)),
+            Segment::Line(at(r - rx, t)),
+            Segment::Curve(at(r - rx + kx, t), at(r, t + ry - ky), at(r, t + ry)),
+            Segment::Line(at(r, b - ry)),
+            Segment::Curve(at(r, b - ry + ky), at(r - rx + kx, b), at(r - rx, b)),
+            Segment::Line(at(l + rx, b)),
+            Segment::Curve(at(l + rx - kx, b), at(l, b - ry + ky), at(l, b - ry)),
+            Segment::Line(at(l, t + ry)),
+            Segment::Curve(at(l, t + ry - ky), at(l + rx - kx, t), at(l + rx, t)),
+            Segment::Close,
+        ];
+        self.shape(segments, true, true, false);
+    }
+
+    /// Adds `segments` to the path being built, or draws them now. A shape
+    /// that is only a line (`open`) is stroked and never filled.
+    fn shape(&mut self, segments: Vec<Segment>, fill: bool, stroke: bool, open: bool) {
+        if segments.is_empty() {
+            return;
+        }
+        if self.building {
+            self.figure.extend(segments);
+            return;
+        }
+        self.paint(Path(segments), fill && !open, stroke);
+    }
+
+    fn paint(&mut self, path: Path, fill: bool, stroke: bool) {
+        if fill && let Some(color) = self.state.brush {
+            self.canvas
+                .fill(&path, &Paint::Solid(color), self.state.even_odd);
+        }
+        if stroke && let Some(line) = self.stroke() {
+            self.canvas.stroke(&path, &line);
+        }
+    }
+
+    fn paint_finished(&mut self, fill: bool, stroke: bool) {
+        if let Some(segments) = self.finished.take() {
+            self.paint(Path(segments), fill, stroke);
+        }
+    }
+
+    fn clip_to_finished(&mut self) {
+        if let Some(segments) = self.finished.take() {
+            self.canvas.clip_rule(&Path(segments), self.state.even_odd);
+        }
+    }
+
+    fn clip_rect(&mut self, rect: (f64, f64, f64, f64), intersect: bool) {
+        // Cutting a hole needs an even odd clip of two shapes; only the
+        // common intersection is done.
+        if !intersect {
+            return;
+        }
+        let matrix = self.transform();
+        let (l, t, r, b) = rect;
+        let corner = |x, y| self.at(matrix, x, y);
+        let path = Path(vec![
+            Segment::Move(corner(l, t)),
+            Segment::Line(corner(r, t)),
+            Segment::Line(corner(r, b)),
+            Segment::Line(corner(l, b)),
+            Segment::Close,
+        ]);
+        self.canvas.clip_rule(&path, false);
+    }
+
+    /// The pen as the writer wants it, widths in points.
+    fn stroke(&self) -> Option<Stroke> {
+        let Pen::Line {
+            width,
+            color,
+            cap,
+            join,
+            dash,
+        } = &self.state.pen
+        else {
+            return None;
+        };
+        let m = self.transform();
+        let scale = (m[0] * m[3] - m[1] * m[2]).abs().sqrt();
+        let pixel = self.device[0].abs();
+        let points = if *width <= 0.0 { pixel } else { width * scale };
+        let unit = points.max(pixel);
+        let dash = match dash {
+            Dash::Solid => Vec::new(),
+            Dash::Pattern(pattern) => pattern.iter().map(|n| (n * unit) as f32).collect(),
+            Dash::User(lengths) => lengths.iter().map(|n| (n * scale) as f32).collect(),
+        };
+        Some(Stroke {
+            width: points as f32,
+            paint: Paint::Solid(*color),
+            cap: *cap,
+            join: *join,
+            dash,
+        })
+    }
+}
+
+fn simple_pen(style: u32, width: f64, color: Color, plain: bool, user: Vec<f64>) -> Pen {
+    let dash = match style & 0xFF {
+        1 => Dash::Pattern(&[3.0, 1.0]),
+        2 => Dash::Pattern(&[1.0, 1.0]),
+        3 => Dash::Pattern(&[3.0, 1.0, 1.0, 1.0]),
+        4 => Dash::Pattern(&[3.0, 1.0, 1.0, 1.0, 1.0, 1.0]),
+        7 if !user.is_empty() => Dash::User(user),
+        5 => return Pen::Null,
+        _ => Dash::Solid,
+    };
+    let (cap, join) = if plain {
+        (Cap::Round, Join::Round)
+    } else {
+        let cap = match (style >> 8) & 0xF {
+            1 => Cap::Square,
+            2 => Cap::Butt,
+            _ => Cap::Round,
+        };
+        let join = match (style >> 12) & 0xF {
+            1 => Join::Bevel,
+            2 => Join::Miter,
+            _ => Join::Round,
+        };
+        (cap, join)
+    };
+    Pen::Line {
+        width,
+        color,
+        cap,
+        join,
+        dash,
+    }
+}
+
+fn xform(rec: &[u8], at: usize) -> Option<Mat> {
+    let value = |n: usize| {
+        let bits = le32(rec, at + n * 4)?;
+        let float = f32::from_bits(bits);
+        float.is_finite().then_some(f64::from(float))
+    };
+    // eM11 eM12 eM21 eM22 eDx eDy
+    Some([
+        value(0)?,
+        value(1)?,
+        value(2)?,
+        value(3)?,
+        value(4)?,
+        value(5)?,
+    ])
+}
+
+/// Left, top, right and bottom, ordered so that left <= right.
+fn rect_at(rec: &[u8], at: usize) -> Option<(f64, f64, f64, f64)> {
+    let value = |n: usize| le32i(rec, at + n * 4).map(f64::from);
+    let (l, t, r, b) = (value(0)?, value(1)?, value(2)?, value(3)?);
+    Some((l.min(r), t.min(b), l.max(r), t.max(b)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -281,5 +1085,121 @@ mod tests {
         let mut cut = file(&[stretch_record(2)]);
         cut.truncate(cut.len() - 30);
         assert!(decode(&cut).is_none());
+    }
+
+    /// A metafile 100 pixels wide and tall that is 72 points square.
+    fn drawn(records: &[Vec<u8>]) -> Vec<u8> {
+        let mut body = vec![0u8; 80];
+        body[8..12].copy_from_slice(&99i32.to_le_bytes());
+        body[12..16].copy_from_slice(&99i32.to_le_bytes());
+        body[16..20].copy_from_slice(&2540i32.to_le_bytes());
+        body[20..24].copy_from_slice(&2540i32.to_le_bytes());
+        body[32..36].copy_from_slice(b" EMF");
+        body[64..68].copy_from_slice(&1000i32.to_le_bytes());
+        body[68..72].copy_from_slice(&1000i32.to_le_bytes());
+        body[72..76].copy_from_slice(&254i32.to_le_bytes());
+        body[76..80].copy_from_slice(&254i32.to_le_bytes());
+        let mut out = record(EMR_HEADER, &body);
+        for one in records {
+            out.extend_from_slice(one);
+        }
+        out.extend_from_slice(&record(EMR_EOF, &[0; 12]));
+        out
+    }
+
+    fn ints(values: &[i32]) -> Vec<u8> {
+        values.iter().flat_map(|v| v.to_le_bytes()).collect()
+    }
+
+    fn content(bytes: &[u8]) -> String {
+        let canvas = draw(bytes).expect("a drawing");
+        String::from_utf8_lossy(canvas.content()).into_owned()
+    }
+
+    fn red_brush_and_pen() -> Vec<Vec<u8>> {
+        vec![
+            record(39, &ints(&[1, 0, 0x0000FF, 0])),
+            record(37, &ints(&[1])),
+            record(38, &ints(&[2, 0, 4, 0, 0xFF0000])),
+            record(37, &ints(&[2])),
+        ]
+    }
+
+    #[test]
+    fn a_filled_path_lands_in_points_with_the_brush_color() {
+        let mut records = red_brush_and_pen();
+        records.push(record(59, &[]));
+        records.push(record(27, &ints(&[10, 10])));
+        records.push(record(
+            89,
+            &[ints(&[0, 0, 0, 0, 2]), vec![50, 0, 10, 0, 50, 0, 50, 0]].concat(),
+        ));
+        records.push(record(61, &[]));
+        records.push(record(60, &[]));
+        records.push(record(62, &[]));
+        let text = content(&drawn(&records));
+        // 100 pixels are 72 points: 10 -> 7.2, 50 -> 36.
+        assert!(
+            text.contains("1 0 0 rg\n7.2 7.2 m\n36 7.2 l\n36 36 l\nh\nf*\n"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn rectangles_use_pen_and_brush_and_world_transform_applies() {
+        let mut records = red_brush_and_pen();
+        let scale = [2.0f32, 0.0, 0.0, 2.0, 0.0, 0.0]
+            .map(f32::to_bits)
+            .map(|b| b as i32);
+        records.push(record(35, &ints(&scale)));
+        records.push(record(43, &ints(&[0, 0, 10, 10])));
+        let text = content(&drawn(&records));
+        assert!(
+            text.contains("0 0 m\n14.4 0 l\n14.4 14.4 l\n0 14.4 l\nh\nf*"),
+            "{text}"
+        );
+        // A 4 unit pen at twice the scale is 4 * 2 * 0.72 points wide, blue.
+        assert!(text.contains("5.76 w"), "{text}");
+        assert!(text.contains("0 0 1 RG"), "{text}");
+    }
+
+    #[test]
+    fn clip_paths_and_saved_states_stay_balanced() {
+        let mut records = red_brush_and_pen();
+        records.push(record(33, &[]));
+        records.push(record(59, &[]));
+        records.push(record(43, &ints(&[0, 0, 50, 50])));
+        records.push(record(60, &[]));
+        records.push(record(67, &ints(&[5])));
+        records.push(record(43, &ints(&[0, 0, 10, 10])));
+        records.push(record(34, &ints(&[-1])));
+        records.push(record(34, &ints(&[-1])));
+        let text = content(&drawn(&records));
+        assert!(text.contains("W* n"), "even odd by default: {text}");
+        assert_eq!(text.matches("q\n").count(), text.matches("Q\n").count());
+    }
+
+    #[test]
+    fn damaged_or_hostile_files_return_quickly_without_panicking() {
+        let polygon = |count: u32| {
+            let mut body = ints(&[0, 0, 0, 0]);
+            body.extend_from_slice(&count.to_le_bytes());
+            body.extend_from_slice(&ints(&[1, 1]));
+            record(86, &body)
+        };
+        // A count far past the data, many saves, and a record of size zero.
+        let mut records = vec![polygon(u32::MAX)];
+        records.extend((0..1000).map(|_| record(33, &[])));
+        records.push(record(34, &ints(&[i32::MIN])));
+        records.push(record(35, &ints(&[0; 6])));
+        records.push(record(43, &ints(&[0, 0, 10, 10])));
+        let mut bytes = drawn(&records);
+        let _ = draw(&bytes);
+        bytes.truncate(bytes.len() / 2);
+        let _ = draw(&bytes);
+        let mut broken = drawn(&records);
+        broken[88 + 4..88 + 8].copy_from_slice(&0u32.to_le_bytes());
+        assert!(draw(&broken).is_none());
+        assert!(draw(&[0; 10]).is_none());
     }
 }

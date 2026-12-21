@@ -70,6 +70,15 @@ fn decode_depth(bytes: &[u8], depth: u8) -> Option<Embedded> {
     }
 }
 
+/// The unpacked data when `bytes` is gzip, `Some(None)` when it is not, and
+/// `None` when it is damaged or too large.
+pub(crate) fn gunzip_if_packed(bytes: &[u8]) -> Option<Option<Vec<u8>>> {
+    match bytes {
+        [0x1F, 0x8B, ..] => gunzip(bytes).map(Some),
+        _ => Some(None),
+    }
+}
+
 fn gunzip(bytes: &[u8]) -> Option<Vec<u8>> {
     let mut out = Vec::new();
     flate2::read::GzDecoder::new(bytes)
