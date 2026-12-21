@@ -150,7 +150,13 @@ fn title_block(ctx: &Ctx<'_>, area: &mut Rect) -> Option<TitleBlock> {
     let lines: Vec<String> = lines
         .iter()
         .take(4)
-        .flat_map(|line| cartesian::wrap(ctx, line, &font, limit))
+        .flat_map(|line| {
+            if ctx.text_width(line, &font) <= limit {
+                vec![line.clone()]
+            } else {
+                cartesian::wrap(ctx, line, &font, limit)
+            }
+        })
         .take(4)
         .collect();
     let height = font.size * 1.2 * lines.len() as f32;
@@ -389,6 +395,12 @@ fn legend_block(ctx: &Ctx<'_>, area: &mut Rect) -> Option<LegendBlock> {
         width = widths.iter().take(shown).copied().fold(0.0, f32::max) + 2.0 * pad;
         width = width.min(area.width * 0.45);
         height = shown as f32 * line_height + 2.0 * pad;
+        let room = width - 2.0 * pad - key_width(&font) - 4.0;
+        for (entry, w) in list.iter_mut().zip(&widths) {
+            if *w > width - 2.0 * pad {
+                entry.text = cartesian::clip_text(ctx, &entry.text, &font, room.max(20.0));
+            }
+        }
         for (i, entry) in list.into_iter().enumerate() {
             placed.push((entry, pad, pad + i as f32 * line_height));
         }
@@ -396,6 +408,14 @@ fn legend_block(ctx: &Ctx<'_>, area: &mut Rect) -> Option<LegendBlock> {
         let limit = (area.width - 2.0 * pad).max(40.0);
         let (mut x, mut row) = (0.0f32, 0usize);
         let mut widest = 0.0f32;
+        let mut widths = widths;
+        for (entry, w) in list.iter_mut().zip(widths.iter_mut()) {
+            if *w > limit {
+                let room = limit - key_width(&font) - 4.0;
+                entry.text = cartesian::clip_text(ctx, &entry.text, &font, room.max(20.0));
+                *w = key_width(&font) + 4.0 + ctx.text_width(&entry.text, &font);
+            }
+        }
         for (entry, w) in list.into_iter().zip(widths) {
             if x > 0.0 && x + w > limit {
                 x = 0.0;
@@ -979,5 +999,48 @@ pub(crate) mod tests {
         assert!(texts(&prims).contains(&"Chart Title".to_string()));
         let none = layout(&chart_of(&plot, ""), 300.0, 200.0, &Half);
         assert!(!texts(&none).contains(&"Chart Title".to_string()));
+    }
+
+    #[test]
+    fn a_long_legend_name_is_cut_to_the_chart() {
+        let long = "A legend entry far too long to fit beside the plot of this small chart";
+        let plot = BARS.replace("SER", &series(0, long, &[3.0, 5.0]));
+        let prims = layout(
+            &chart_of(&plot, r#"<c:legend><c:legendPos val="r"/></c:legend>"#),
+            300.0,
+            200.0,
+            &Half,
+        );
+        let entry = prims
+            .iter()
+            .find_map(|p| match p {
+                Prim::Text(l) if l.text.starts_with("A legend") => Some(l),
+                _ => None,
+            })
+            .expect("legend entry");
+        assert!(entry.text.ends_with('\u{2026}'));
+        assert!(entry.x + entry.text.chars().count() as f32 * entry.size * 0.5 <= 300.0);
+    }
+
+    #[test]
+    fn radar_names_stay_inside_the_chart() {
+        let plot = r#"<c:radarChart><c:radarStyle val="marker"/><c:ser><c:idx val="0"/>
+            <c:cat><c:strLit><c:ptCount val="3"/><c:pt idx="0"><c:v>A very long category name number zero</c:v></c:pt><c:pt idx="1"><c:v>B</c:v></c:pt><c:pt idx="2"><c:v>C</c:v></c:pt></c:strLit></c:cat>
+            <c:val><c:numLit><c:pt idx="0"><c:v>3</c:v></c:pt><c:pt idx="1"><c:v>4</c:v></c:pt><c:pt idx="2"><c:v>2</c:v></c:pt></c:numLit></c:val></c:ser></c:radarChart>"#;
+        let prims = layout(&chart_of(plot, ""), 300.0, 300.0, &Half);
+        for p in &prims {
+            if let Prim::Text(l) = p
+                && l.text.chars().count() > 1
+            {
+                let width = l.text.chars().count() as f32 * l.size * 0.5;
+                let left = l.x - l.anchor * width;
+                assert!(
+                    left >= -0.5 && left + width <= 300.5,
+                    "{} at {}",
+                    l.text,
+                    l.x
+                );
+            }
+        }
     }
 }

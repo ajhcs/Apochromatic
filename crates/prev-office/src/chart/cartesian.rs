@@ -950,7 +950,7 @@ pub fn wrap(ctx: &Ctx<'_>, text: &str, font: &Font, limit: f32) -> Vec<String> {
 }
 
 /// Cuts `text` to `limit` with an ellipsis.
-fn clip_text(ctx: &Ctx<'_>, text: &str, font: &Font, limit: f32) -> String {
+pub(crate) fn clip_text(ctx: &Ctx<'_>, text: &str, font: &Font, limit: f32) -> String {
     if ctx.text_width(text, font) <= limit {
         return text.to_string();
     }
