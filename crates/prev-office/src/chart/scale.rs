@@ -221,18 +221,8 @@ pub fn stack(series: &[&[f64]], cumulative: bool, percent: bool) -> Vec<Vec<(f64
     out
 }
 
-/// Shrinks `values` to at most `count` entries, keeping in each group the
-/// one furthest from zero, so spikes survive. Returns the group size.
-pub fn resample(values: &[f64], count: usize) -> (Vec<f64>, usize) {
-    let count = count.max(1);
-    if values.len() <= count {
-        return (values.to_vec(), 1);
-    }
-    let group = values.len().div_ceil(count);
-    (resample_by(values, group), group)
-}
-
-/// As [`resample`], with the size of the groups given.
+/// Shrinks `values` by taking groups of `group`, keeping in each the
+/// one furthest from zero, so spikes survive.
 pub fn resample_by(values: &[f64], group: usize) -> Vec<f64> {
     values
         .chunks(group.max(1))
@@ -438,11 +428,9 @@ mod tests {
         let mut values = vec![1.0; 1000];
         values[503] = 90.0;
         values[10] = -50.0;
-        let (shrunk, group) = resample(&values, 100);
-        assert_eq!(group, 10);
+        let shrunk = resample_by(&values, 10);
         assert_eq!(shrunk.len(), 100);
         assert!(shrunk.contains(&90.0) && shrunk.contains(&-50.0));
-        assert_eq!(resample(&[1.0, 2.0], 5).0, [1.0, 2.0]);
     }
 
     #[test]

@@ -40,14 +40,6 @@ impl Frame {
             self.rect.width
         }
     }
-
-    pub fn val_length(&self) -> f32 {
-        if self.horizontal {
-            self.rect.width
-        } else {
-            self.rect.height
-        }
-    }
 }
 
 pub struct Env<'a> {
