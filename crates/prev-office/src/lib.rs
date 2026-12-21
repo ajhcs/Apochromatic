@@ -7,6 +7,7 @@
 
 mod chart;
 mod color;
+mod emf;
 mod geometry;
 mod image;
 mod package;
