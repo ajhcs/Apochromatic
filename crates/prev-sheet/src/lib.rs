@@ -6,6 +6,7 @@
 
 mod block;
 mod excel;
+mod source;
 mod style;
 
 use std::ops::Range;
