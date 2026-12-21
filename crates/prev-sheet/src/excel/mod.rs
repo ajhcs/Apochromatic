@@ -18,8 +18,9 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 pub use sheet::Unshown;
 
+use crate::source::Source;
 use cells::Ctx;
-use read_at::{FileSource, ReadAt, read_vec};
+use read_at::{ReadAt, read_vec};
 use sheet::ExcelSheet;
 use strings::SharedStrings;
 use styles::{Color, Palette, Styles};
@@ -229,7 +230,7 @@ impl Workbook {
 /// and the first bytes of some sheets are read.
 pub fn open_workbook(path: &Path) -> Result<Workbook> {
     refuse_by_name(path)?;
-    open_source(Arc::new(FileSource::open(path)?))
+    open_source(Arc::new(Source::open(path)?))
 }
 
 fn open_source(source: Arc<dyn ReadAt>) -> Result<Workbook> {

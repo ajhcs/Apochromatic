@@ -178,7 +178,7 @@ impl Archive {
 }
 
 fn find_directory(source: &dyn ReadAt, len: u64) -> Result<(u64, u64, u64)> {
-    if len < 22 {
+    if source.is_empty() || len < 22 {
         return Err(damaged("the file is too short"));
     }
     let tail_len = len.min(22 + 65_535 + 20);

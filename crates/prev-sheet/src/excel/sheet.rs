@@ -293,6 +293,7 @@ impl Sheet for ExcelSheet {
     }
 
     fn map(&self, cancel: &Cancel, progress: &mut dyn FnMut(&Shape)) -> Result<()> {
+        self.shared.archive.source.check()?;
         if self.complete.load(Ordering::Acquire) {
             return Ok(());
         }
@@ -313,6 +314,7 @@ impl Sheet for ExcelSheet {
         cancel: &Cancel,
         block: &mut Block,
     ) -> Result<()> {
+        self.shared.archive.source.check()?;
         block.begin(rows.start);
         let rows = rows.start..rows.end.min(MAX_ROWS);
         if rows.is_empty() {
@@ -359,6 +361,7 @@ impl Sheet for ExcelSheet {
     }
 
     fn find(&self, query: &Query, cancel: &Cancel, found: &mut dyn FnMut(&[Hit])) -> Result<()> {
+        self.shared.archive.source.check()?;
         if query.text.is_empty() {
             return Ok(());
         }

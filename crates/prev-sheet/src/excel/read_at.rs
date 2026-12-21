@@ -1,66 +1,56 @@
-//! Positional reads, so several threads share one file handle without a seek
-//! position. Stands in for the shared `source.rs` until that lands.
+//! Positional reads of the file, behind a trait so that tests can read from
+//! memory. The file itself is `crate::source::Source`, shared with the
+//! delimited text reader.
 
-use std::fs::File;
-use std::io;
-use std::path::Path;
-
+use crate::source::Source;
 use crate::{Error, Result};
 
 pub(crate) trait ReadAt: Send + Sync {
     fn len(&self) -> u64;
-    fn read_at(&self, offset: u64, buf: &mut [u8]) -> io::Result<usize>;
-}
 
-pub(crate) struct FileSource {
-    file: File,
-    len: u64,
-}
+    fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
 
-impl FileSource {
-    pub(crate) fn open(path: &Path) -> io::Result<Self> {
-        let file = File::open(path)?;
-        let len = file.metadata()?.len();
-        Ok(Self { file, len })
+    /// Reads what lies inside the file of `buf`, as far as there is any.
+    fn read_at(&self, offset: u64, buf: &mut [u8]) -> Result<usize>;
+
+    /// `Changed` if the file is no longer what it was. Called at the start of
+    /// each request, since reads look only now and then.
+    fn check(&self) -> Result<()> {
+        Ok(())
     }
 }
 
-impl ReadAt for FileSource {
+impl ReadAt for Source {
     fn len(&self) -> u64 {
-        self.len
+        Source::len(self)
     }
 
-    #[cfg(windows)]
-    fn read_at(&self, offset: u64, buf: &mut [u8]) -> io::Result<usize> {
-        std::os::windows::fs::FileExt::seek_read(&self.file, buf, offset)
+    fn is_empty(&self) -> bool {
+        Source::is_empty(self)
     }
 
-    #[cfg(unix)]
-    fn read_at(&self, offset: u64, buf: &mut [u8]) -> io::Result<usize> {
-        std::os::unix::fs::FileExt::read_at(&self.file, buf, offset)
+    fn read_at(&self, offset: u64, buf: &mut [u8]) -> Result<usize> {
+        Source::read_at(self, offset, buf)
+    }
+
+    fn check(&self) -> Result<()> {
+        Source::check(self)
     }
 }
 
 /// Fills `buf` or fails. A file that ends early after it was measured was cut
 /// by another program, so that is `Changed` and not a damaged archive.
-pub(crate) fn read_exact_at(
-    source: &dyn ReadAt,
-    mut offset: u64,
-    mut buf: &mut [u8],
-) -> Result<()> {
-    while !buf.is_empty() {
-        match source.read_at(offset, buf) {
-            Ok(0) => return Err(Error::Changed),
-            Ok(count) => {
-                let rest = buf.get_mut(count..).ok_or(Error::Changed)?;
-                buf = rest;
-                offset = offset.checked_add(count as u64).ok_or(Error::Changed)?;
-            }
-            Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
-            Err(error) => return Err(error.into()),
-        }
+pub(crate) fn read_exact_at(source: &dyn ReadAt, offset: u64, buf: &mut [u8]) -> Result<()> {
+    let end = offset.checked_add(buf.len() as u64).ok_or(Error::Changed)?;
+    if end > source.len() {
+        return Err(Error::Changed);
     }
-    Ok(())
+    match source.read_at(offset, buf)? {
+        count if count == buf.len() => Ok(()),
+        _ => Err(Error::Changed),
+    }
 }
 
 /// A copy of up to `len` bytes at `offset`, shortened at the end of the file.
