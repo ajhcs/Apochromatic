@@ -296,7 +296,6 @@ pub struct Axis {
     pub line: LineSpec,
     pub has_line_spec: bool,
     pub tick_skip: Option<usize>,
-    pub cross_axis: i64,
 }
 
 impl Default for Axis {
@@ -325,7 +324,6 @@ impl Default for Axis {
             line: LineSpec::default(),
             has_line_spec: false,
             tick_skip: None,
-            cross_axis: 0,
         }
     }
 }
@@ -482,6 +480,35 @@ fn flag_of(node: Option<Node<'_>>) -> Option<bool> {
         None => true,
         Some(value) => matches!(value.trim(), "1" | "true" | "on"),
     })
+}
+
+/// The title of a chart too large to parse, found by scanning the text.
+pub fn quick_title(xml: &str) -> Option<String> {
+    let from = xml.find(":title>").or_else(|| xml.find("<title>"))?;
+    let rest = &xml[from..];
+    let end = rest
+        .find("title>")
+        .and_then(|_| rest[6..].find("title>"))
+        .map_or(rest.len(), |n| n + 6);
+    let rest = &rest[..end.min(rest.len())];
+    let mut text = String::new();
+    let mut at = 0;
+    while let Some(open) = rest[at..].find(":t>").or_else(|| rest[at..].find("<t>")) {
+        let start = at + open + 3;
+        let Some(len) = rest[start..].find('<') else {
+            break;
+        };
+        text.push_str(&rest[start..start + len]);
+        at = start + len;
+    }
+    let text = text
+        .replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&apos;", "'");
+    let text = text.trim();
+    (!text.is_empty()).then(|| text.chars().take(200).collect())
 }
 
 fn foreign_title(chart: Node<'_>) -> Option<String> {
@@ -940,7 +967,6 @@ fn axis(node: Node<'_>, theme: &dyn Theme) -> Option<Axis> {
         line: shape(line, theme).line,
         has_line_spec: line.is_some(),
         tick_skip: number_of(child(node, "tickLblSkip")).map(|n| n.max(1.0) as usize),
-        cross_axis: number_of(child(node, "crossAx")).map_or(0, |n| n as i64),
     })
 }
 
@@ -1166,5 +1192,12 @@ mod tests {
     fn rejects_other_xml() {
         assert!(parse("<a/>", &Plain).is_none());
         assert!(parse("not xml", &Plain).is_none());
+    }
+
+    #[test]
+    fn quick_title_reads_runs_without_parsing() {
+        let xml = r#"<c:chartSpace><c:chart><c:title><c:tx><c:rich><a:p><a:r><a:t>Sales &amp; </a:t></a:r><a:r><a:t>costs</a:t></a:r></a:p></c:rich></c:tx></c:title><c:plotArea/></c:chart></c:chartSpace>"#;
+        assert_eq!(quick_title(xml).as_deref(), Some("Sales & costs"));
+        assert_eq!(quick_title("<c:chartSpace/>"), None);
     }
 }

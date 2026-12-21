@@ -1113,8 +1113,9 @@ fn draw_category_axis(ctx: &Ctx<'_>, sheet: &mut Sheet, frame: &Frame, cat: &Cat
     let tick = tick_length(axis);
     let v = cat.scale.map_or(0.0, |s| s.fraction(cat.base));
     let place = axis.map_or(LabelPlace::NextTo, |a| a.label_place);
-    // Labels stay outside the plot even where the axis crosses it, so bars
-    // below the line do not cover them.
+    // Labels follow the axis line where it crosses inside the plot ("next to"),
+    // and sit at the plot edge only when asked to ("low") or when the line is there.
+    let beside = place == LabelPlace::NextTo && (0.02..=0.98).contains(&v);
     let line_at = |c: f32| frame.point(c, v);
     if let Some(line) = &line {
         sheet.segment(line_at(0.0), line_at(1.0), line);
@@ -1173,6 +1174,7 @@ fn draw_category_axis(ctx: &Ctx<'_>, sheet: &mut Sheet, frame: &Frame, cat: &Cat
             0.5
         };
         let (x, y) = line_at(c);
+        let (x_line, y_line) = line_at(0.0);
         let text = match &dates {
             Some(dates) => cat.names.date_at(dates, i),
             None => cat.names.text(i),
@@ -1182,10 +1184,11 @@ fn draw_category_axis(ctx: &Ctx<'_>, sheet: &mut Sheet, frame: &Frame, cat: &Cat
         }
         if frame.horizontal {
             let text = clip_text(ctx, &text, font, ctx.width * 0.35);
+            let near = if beside { x_line } else { p.x };
             let (edge, anchor, gap) = match (cat.side, far_label_side) {
                 ('r', _) => (p.x + p.width, 0.0, tick + LABEL_GAP),
                 (_, true) => (p.x + p.width, 0.0, tick + LABEL_GAP),
-                _ => (p.x, 1.0, tick + LABEL_GAP),
+                _ => (near, 1.0, tick + LABEL_GAP),
             };
             let x = if anchor == 1.0 {
                 edge - gap
@@ -1196,7 +1199,13 @@ fn draw_category_axis(ctx: &Ctx<'_>, sheet: &mut Sheet, frame: &Frame, cat: &Cat
             continue;
         }
         let top_side = cat.side == 't' || far_label_side;
-        let edge = if top_side { p.y } else { p.y + p.height };
+        let edge = if beside {
+            y_line
+        } else if top_side {
+            p.y
+        } else {
+            p.y + p.height
+        };
         let dir = if top_side { -1.0 } else { 1.0 };
         if plan.rotate != 0.0 {
             let room =
@@ -1595,6 +1604,30 @@ mod tests {
             rect,
         );
         assert!(plan.skip >= 2 || plan.rotate == -90.0);
+    }
+
+    fn label_y(position: &str) -> f32 {
+        let plot = format!(
+            r#"<c:barChart><c:barDir val="col"/><c:grouping val="clustered"/>{}<c:axId val="1"/><c:axId val="2"/></c:barChart>
+            <c:catAx><c:axId val="1"/><c:scaling/><c:axPos val="b"/>{position}<c:crossAx val="2"/></c:catAx>
+            <c:valAx><c:axId val="2"/><c:scaling/><c:axPos val="l"/><c:crossAx val="1"/></c:valAx>"#,
+            series(0, "S", &[-4.0, 4.0, -2.0, 6.0])
+        );
+        let prims = layout(&chart_of(&plot, ""), 400.0, 300.0, &Half);
+        prims
+            .iter()
+            .find_map(|p| match p {
+                Prim::Text(l) if l.text == "Cat 0" => Some(l.y),
+                _ => None,
+            })
+            .expect("category label")
+    }
+
+    #[test]
+    fn labels_follow_the_axis_unless_low() {
+        let beside = label_y("");
+        let low = label_y(r#"<c:tickLblPos val="low"/>"#);
+        assert!(beside < low - 20.0, "{beside} vs {low}");
     }
 
     #[test]

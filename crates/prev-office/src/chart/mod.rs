@@ -43,6 +43,10 @@ pub fn draw(render: &mut Render<'_>, part: &str, area: Rect) {
         Some(Parsed::Other(title)) => {
             placeholder(title, area, &Fonts { render: &*render }, &palette)
         }
+        None if xml.contains("chartSpace") => {
+            let title = model::quick_title(&xml);
+            placeholder(title, area, &Fonts { render: &*render }, &palette)
+        }
         None => return,
     };
     replay(render, &prims, area);
