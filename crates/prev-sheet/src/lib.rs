@@ -5,6 +5,7 @@
 //! take milliseconds, so it belongs on a worker thread.
 
 mod block;
+mod excel;
 mod style;
 
 use std::ops::Range;
@@ -12,6 +13,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 pub use block::{Block, Cell, Kind};
+pub use excel::{SheetInfo, SheetKind, Unshown, Visibility, Workbook, open_workbook};
 pub use style::{Align, Borders, Edge, Rgb, Style, StyleId, VerticalAlign};
 
 /// Rows are counted from 0. Excel stops at 1,048,576; text files do not.

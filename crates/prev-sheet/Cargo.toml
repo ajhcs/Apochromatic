@@ -9,3 +9,10 @@ repository.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+# Both are already in the lock file. `miniz_oxide`'s decompressor can be cloned
+# in the middle of a stream, which is what restarting inside a sheet needs; the
+# faster zlib-rs cannot.
+memchr = "2"
+miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
