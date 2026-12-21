@@ -19,6 +19,7 @@ use prev_sheet::{
 
 use super::cache::{self, Key};
 use super::open::{self, Workbook};
+use crate::filetype::Sheets;
 
 /// The most cells one copy takes, and the most text it makes.
 pub const COPY_CELLS: u64 = 1_000_000;
@@ -49,7 +50,11 @@ pub struct ReadRequest {
 #[derive(Debug)]
 pub enum Command {
     /// Opens the file and its first sheet.
-    Open { epoch: u64, path: PathBuf },
+    Open {
+        epoch: u64,
+        path: PathBuf,
+        kind: Sheets,
+    },
     Use { epoch: u64, index: usize },
     Read(ReadRequest),
     Find {
@@ -83,7 +88,7 @@ pub enum CopyFailure {
 
 #[derive(Debug, Clone)]
 pub enum Event {
-    Workbook(Vec<String>),
+    Workbook { names: Vec<String>, first: usize },
     /// A sheet is open; its map is being made.
     Ready {
         epoch: u64,
@@ -184,11 +189,15 @@ fn run(commands: &Receiver<Command>, events: &UnboundedSender<Event>) {
 impl State {
     fn handle(&mut self, command: Command, events: &UnboundedSender<Event>) {
         match command {
-            Command::Open { epoch, path } => match open::open(&path) {
+            Command::Open { epoch, path, kind } => match open::open(&path, kind) {
                 Ok(workbook) => {
-                    let _ = events.unbounded_send(Event::Workbook(workbook.names.clone()));
+                    let first = workbook.first;
+                    let _ = events.unbounded_send(Event::Workbook {
+                        names: workbook.names.clone(),
+                        first: workbook.first,
+                    });
                     self.workbook = Some(Arc::new(workbook));
-                    self.use_sheet(epoch, 0, events);
+                    self.use_sheet(epoch, first, events);
                 }
                 Err(error) => fail(events, epoch, &error),
             },

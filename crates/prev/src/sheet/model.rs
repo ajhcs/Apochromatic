@@ -155,6 +155,8 @@ impl Frame {
 #[derive(Debug, Default)]
 pub struct Widths {
     stated: Vec<(Column, Column, f32)>,
+    /// What columns without a width of their own have, where the file says.
+    usual: Option<f32>,
     user: HashMap<Column, f32>,
     auto: HashMap<Column, f32>,
     measured: HashSet<Column>,
@@ -170,6 +172,10 @@ impl Widths {
             .collect();
         stated.sort_by_key(|(start, _, _)| *start);
         self.stated = stated;
+        self.usual = layout
+            .column_width
+            .filter(|width| width.is_finite() && *width > 0.0)
+            .map(|width| width.clamp(MIN_WIDTH, MAX_WIDTH));
     }
 
     fn stated(&self, column: Column) -> Option<f32> {
@@ -188,6 +194,7 @@ impl Widths {
             .get(&column)
             .copied()
             .or_else(|| self.stated(column))
+            .or(self.usual)
             .or_else(|| self.auto.get(&column).copied())
             .unwrap_or(DEFAULT_WIDTH)
     }
@@ -199,13 +206,13 @@ impl Widths {
     }
 
     pub fn is_measured(&self, column: Column) -> bool {
-        self.measured.contains(&column) || self.stated(column).is_some()
+        self.measured.contains(&column) || self.stated(column).is_some() || self.usual.is_some()
     }
 
     /// Takes the width of text found in `column`, once.
     pub fn measure(&mut self, column: Column, content_width: f32) {
         self.measured.insert(column);
-        if self.stated(column).is_none() && !self.user.contains_key(&column) {
+        if self.stated(column).is_none() && self.usual.is_none() && !self.user.contains_key(&column) {
             let width = (content_width + PAD * 2.0 + 2.0).clamp(MIN_AUTO, MAX_AUTO);
             self.auto.insert(column, width);
         }
@@ -478,8 +485,20 @@ impl Viewer {
         HEADER_HEIGHT * self.scale()
     }
 
+    /// The height of a row that states none, at 100%.
+    fn usual_row_height(&self) -> f32 {
+        self.layout
+            .row_height
+            .filter(|height| height.is_finite() && *height > 0.0)
+            .map_or(ROW_HEIGHT, |height| height.clamp(4.0, 400.0))
+    }
+
     pub fn row_height(&self, row: Row) -> f32 {
-        self.cache.row_height(row).unwrap_or(ROW_HEIGHT).max(0.0) * self.scale()
+        self.cache
+            .row_height(row)
+            .unwrap_or(self.usual_row_height())
+            .max(0.0)
+            * self.scale()
     }
 
     pub fn column_width(&self, column: Column) -> f32 {
@@ -646,7 +665,7 @@ impl Viewer {
     pub fn scroll_by(&mut self, dx: f32, dy: f32) {
         let (frozen_rows, frozen_columns) = self.frozen();
         if dy != 0.0 && dy.is_finite() {
-            let usual = ROW_HEIGHT * self.scale();
+            let usual = self.usual_row_height() * self.scale();
             let mut offset = self.anchor.dy + dy;
             let far = (offset.abs() / usual) as u64;
             if far > 10_000 {

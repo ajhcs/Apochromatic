@@ -415,7 +415,6 @@ app-kind-image = { $format } image
 app-kind-svg = SVG drawing
 app-kind-markdown = Markdown document
 app-kind-text = Text file
-app-kind-sheet = Spreadsheet
 app-file-dialog-failed = Could not show the file dialog: { $error }
 
 ## Actions

@@ -542,7 +542,7 @@ impl Prev {
             return window::gain_focus(id);
         }
         let kind = filetype::detect_path(&path).map_err(|error| error.to_string());
-        if matches!(kind, Ok(Some(FileKind::Pdf | FileKind::Presentation))) {
+        if matches!(kind, Ok(Some(FileKind::Pdf | FileKind::Pages(_)))) {
             let (pdf, opening) = PdfWindow::open(path.clone());
             let (id, opened) = self.open_window_with_id(Content::Document(Document {
                 path,
@@ -557,14 +557,8 @@ impl Prev {
                 opening.map(move |message| Message::Pdf(id, message)),
             ]);
         }
-        if matches!(kind, Ok(Some(FileKind::Sheet))) {
-            let delimited = path
-                .extension()
-                .and_then(|extension| extension.to_str())
-                .is_some_and(|extension| {
-                    extension.eq_ignore_ascii_case("csv") || extension.eq_ignore_ascii_case("tsv")
-                });
-            let (sheet, opening) = SheetWindow::open(path.clone(), delimited);
+        if let Ok(Some(FileKind::Sheet(sheets))) = kind {
+            let (sheet, opening) = SheetWindow::open(path.clone(), sheets);
             let (id, opened) = self.open_window_with_id(Content::Document(Document {
                 path,
                 kind,
@@ -2184,8 +2178,8 @@ fn kind_name(kind: FileKind) -> String {
         FileKind::Svg => prev::fl!("app-kind-svg"),
         FileKind::Mermaid => "Mermaid".into(),
         FileKind::Comic => "CBZ".into(),
-        FileKind::Presentation => "PowerPoint".into(),
-        FileKind::Sheet => prev::fl!("app-kind-sheet"),
+        FileKind::Pages(pages) => pages.naming().name.into(),
+        FileKind::Sheet(sheets) => sheets.naming().name.into(),
         FileKind::Markdown => prev::fl!("app-kind-markdown"),
         FileKind::Text => prev::fl!("app-kind-text"),
     }

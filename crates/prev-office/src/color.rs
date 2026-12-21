@@ -84,6 +84,15 @@ impl Palette {
                         list[slot] = face.to_string();
                     }
                 }
+                // Text in a complex script with no `a:cs` takes the theme's
+                // entry for Arabic, the commonest such script.
+                if list[2].is_empty()
+                    && let Some(face) = children(font, "font")
+                        .find(|node| node.attribute("script") == Some("Arab"))
+                        .and_then(|node| node.attribute("typeface"))
+                {
+                    list[2] = face.to_string();
+                }
             }
         }
         palette
@@ -344,8 +353,9 @@ fn transform(mut color: Color, element: Node<'_>) -> Color {
             }
             "inv" => color = per_channel(color, &|c| 1.0 - c),
             "comp" => color = hsl(color, &|h, s, l| (h + 180.0, s, l)),
-            "gamma" => color = per_channel(color, &srgb_to_linear),
-            "invGamma" => color = per_channel(color, &linear_to_srgb),
+            // They bracket tint and shade, which already work on linear
+            // values here; doing the conversion twice darkened too far.
+            "gamma" | "invGamma" => {}
             name @ ("red" | "green" | "blue") => channel(&mut color, name, &|_| amount),
             name @ ("redMod" | "greenMod" | "blueMod") => {
                 channel(&mut color, &name[..name.len() - 3], &|c| c * amount)
@@ -497,6 +507,19 @@ mod tests {
         );
         assert!(close(color, 0.735, 0.735, 0.735), "{color:?}");
         assert!((color.alpha - 0.4).abs() < 1e-6);
+    }
+
+    #[test]
+    fn gamma_pairs_around_shade_change_nothing() {
+        let plain =
+            color_of(r#"<a:srgbClr xmlns:a="x" val="4080C0"><a:shade val="46000"/></a:srgbClr>"#);
+        let wrapped = color_of(
+            r#"<a:srgbClr xmlns:a="x" val="4080C0"><a:gamma/><a:shade val="46000"/><a:invGamma/></a:srgbClr>"#,
+        );
+        assert!(
+            close(wrapped, plain.red, plain.green, plain.blue),
+            "{wrapped:?} {plain:?}"
+        );
     }
 
     #[test]

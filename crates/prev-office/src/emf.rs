@@ -4,9 +4,12 @@
 
 use std::rc::Rc;
 
-use crate::image::{self, Data, Embedded, Space};
-use crate::pdf::Canvas;
-use crate::types::{Cap, Color, Join, Paint, Path, Point, Segment, Stroke};
+use prev_fonts::Style;
+
+use crate::effects::Effects;
+use crate::image::{self, Data, Embedded, Opened, Source, Space};
+use crate::pdf::{Canvas, Pdf};
+use crate::types::{Affine, Cap, Color, Join, Paint, Path, Point, Rect, Segment, Stroke};
 
 const EMR_HEADER: u32 = 1;
 const EMR_EOF: u32 = 14;
@@ -211,6 +214,10 @@ const MAX_OBJECTS: usize = 8192;
 const MAX_SAVED: usize = 32;
 const MAX_PAGE_POINTS: f64 = 14_400.0;
 const MAX_BATCH: usize = 512;
+const MAX_BITMAPS: usize = 64;
+const MAX_TEXT_CHARS: usize = 4096;
+const MAX_TEXT_RUNS: usize = 20_000;
+const SRCCOPY: u32 = 0x00CC_0020;
 const KAPPA: f64 = 0.552_284_749_8;
 
 /// A transform as `[a, b, c, d, e, f]`: `x' = a*x + c*y + e`.
@@ -256,6 +263,21 @@ enum Pen {
 enum Object {
     Pen(Pen),
     Brush(Option<Color>),
+    Font(Rc<FontSpec>),
+}
+
+/// A logical font as a metafile asks for it.
+struct FontSpec {
+    family: String,
+    /// Negative: the height of a character; positive: of the whole line.
+    height: f64,
+    bold: bool,
+    italic: bool,
+    /// Tenths of a degree, counterclockwise.
+    escapement: f64,
+    underline: bool,
+    strike_out: bool,
+    charset: u8,
 }
 
 /// What `SaveDC` keeps.
@@ -272,6 +294,11 @@ struct State {
     even_odd: bool,
     /// Shapes the clip is the common part of, in points.
     clip: Vec<Rc<ClipPart>>,
+    font: Option<Rc<FontSpec>>,
+    text_color: Color,
+    text_align: u32,
+    /// Arcs run clockwise instead of counterclockwise.
+    clockwise: bool,
 }
 
 struct ClipPart {
@@ -287,7 +314,13 @@ struct Batch {
     boxes: Vec<[f32; 4]>,
 }
 
-struct Player {
+struct Player<'a> {
+    pdf: &'a mut Pdf,
+    key: &'a str,
+    /// What the picture's blip does to its colors.
+    effects: &'a Effects,
+    bitmaps: usize,
+    texts: usize,
     canvas: Canvas,
     state: State,
     saved: Vec<State>,
@@ -352,9 +385,9 @@ fn point(x: f64, y: f64) -> Point {
     }
 }
 
-/// Draws a metafile of lines, curves and filled shapes as a picture. Text and
-/// bitmaps inside it are left out. `None` when nothing is drawn.
-pub(crate) fn draw(bytes: &[u8]) -> Option<Canvas> {
+/// Draws a metafile of lines, curves, filled shapes, text and bitmaps as a
+/// picture. `None` when nothing is drawn.
+pub(crate) fn draw(pdf: &mut Pdf, key: &str, bytes: &[u8], effects: &Effects) -> Option<Canvas> {
     let header = bytes.get(..88)?;
     let bounds = [8, 12, 16, 20].map(|at| le32i(header, at));
     let frame = [24, 28, 32, 36].map(|at| le32i(header, at));
@@ -395,6 +428,11 @@ pub(crate) fn draw(bytes: &[u8]) -> Option<Canvas> {
     }
     let (sx, sy) = (width / bw, height / bh);
     let mut player = Player {
+        pdf,
+        key,
+        effects,
+        bitmaps: 0,
+        texts: 0,
         canvas: Canvas::form(width as f32, height as f32),
         state: State {
             world: IDENTITY,
@@ -413,6 +451,10 @@ pub(crate) fn draw(bytes: &[u8]) -> Option<Canvas> {
             brush: Some(Color::WHITE),
             even_odd: true,
             clip: Vec::new(),
+            font: None,
+            text_color: Color::BLACK,
+            text_align: 0,
+            clockwise: false,
         },
         saved: Vec::new(),
         objects: Vec::new(),
@@ -436,7 +478,7 @@ pub(crate) fn draw(bytes: &[u8]) -> Option<Canvas> {
     player.canvas.painted().then_some(player.canvas)
 }
 
-impl Player {
+impl Player<'_> {
     fn play(&mut self, bytes: &[u8]) {
         let mut at = 0usize;
         for _ in 0..MAX_DRAW_RECORDS {
@@ -544,6 +586,15 @@ impl Player {
             }
             29 | 30 => self.clip_rect(rect_at(rec, 8)?, kind == 30),
             95 => self.create_ext_pen(rec)?,
+            45..=47 => self.arc(kind, rec)?,
+            57 => self.state.clockwise = le32(rec, 8)? == 2,
+            22 => self.state.text_align = le32(rec, 8)?,
+            24 => self.state.text_color = colorref(le32(rec, 8)?),
+            82 => self.create_font(rec)?,
+            83 => self.text(rec, false)?,
+            84 => self.text(rec, true)?,
+            81 => self.bitmap(rec)?,
+            76 => self.bit_blt(rec)?,
             122 => self.set_dc_color(le32(rec, 8)?, false),
             123 => self.set_dc_color(le32(rec, 8)?, true),
             _ => {}
@@ -673,6 +724,27 @@ impl Player {
         Some(())
     }
 
+    fn create_font(&mut self, rec: &[u8]) -> Option<()> {
+        let handle = le32(rec, 8)? as usize;
+        let name: Vec<u16> = (0..32)
+            .map_while(|at| le16(rec, 40 + at * 2))
+            .take_while(|unit| *unit != 0)
+            .collect();
+        let family = String::from_utf16_lossy(&name);
+        let spec = FontSpec {
+            family,
+            height: f64::from(le32i(rec, 12)?),
+            bold: le32i(rec, 28)? >= 600,
+            italic: *rec.get(32)? != 0,
+            escapement: f64::from(le32i(rec, 20)?),
+            underline: *rec.get(33)? != 0,
+            strike_out: *rec.get(34)? != 0,
+            charset: *rec.get(35)?,
+        };
+        self.slot(handle, Object::Font(Rc::new(spec)));
+        Some(())
+    }
+
     fn create_brush(&mut self, rec: &[u8]) -> Option<()> {
         let handle = le32(rec, 8)? as usize;
         let brush = match le32(rec, 12)? {
@@ -705,6 +777,7 @@ impl Player {
         match object {
             Some(Object::Pen(pen)) => self.state.pen = pen,
             Some(Object::Brush(brush)) => self.state.brush = brush,
+            Some(Object::Font(font)) => self.state.font = Some(font),
             _ => {}
         }
     }
@@ -937,6 +1010,298 @@ impl Player {
         self.shape(segments, true, true, false);
     }
 
+    /// Records 45 to 47: an arc of the ellipse in a box, alone, closed with a
+    /// chord, or closed through the center as a pie.
+    fn arc(&mut self, kind: u32, rec: &[u8]) -> Option<()> {
+        let (l, t, r, b) = rect_at(rec, 8)?;
+        let int = |at: usize| le32i(rec, at).map(f64::from);
+        let (start, end) = ((int(24)?, int(28)?), (int(32)?, int(36)?));
+        let (cx, cy, rx, ry) = ((l + r) / 2.0, (t + b) / 2.0, (r - l) / 2.0, (b - t) / 2.0);
+        if rx <= 0.0 || ry <= 0.0 {
+            return Some(());
+        }
+        let angle = |p: (f64, f64)| ((p.1 - cy) / ry).atan2((p.0 - cx) / rx);
+        let (from, to) = (angle(start), angle(end));
+        let matrix = self.transform();
+        let flipped = matrix[0] * matrix[3] - matrix[1] * matrix[2] < 0.0;
+        // Counterclockwise on screen is a falling angle when y points down.
+        let rising = self.state.clockwise != flipped;
+        let tau = std::f64::consts::TAU;
+        let mut sweep = if rising { to - from } else { from - to };
+        sweep = sweep.rem_euclid(tau);
+        if sweep == 0.0 {
+            sweep = tau;
+        }
+        if !rising {
+            sweep = -sweep;
+        }
+        let pieces = ((sweep.abs() / std::f64::consts::FRAC_PI_2).ceil() as usize).clamp(1, 4);
+        let step = sweep / pieces as f64;
+        let k = 4.0 / 3.0 * (step / 4.0).tan();
+        let on = |t: f64| (cx + rx * t.cos(), cy + ry * t.sin());
+        let slope = |t: f64| (-rx * t.sin(), ry * t.cos());
+        let begin = on(from);
+        let mut segments = vec![Segment::Move(self.at(matrix, begin.0, begin.1))];
+        for piece in 0..pieces {
+            let (a, z) = (from + step * piece as f64, from + step * (piece + 1) as f64);
+            let (p0, p3) = (on(a), on(z));
+            let (d0, d3) = (slope(a), slope(z));
+            let p1 = (p0.0 + k * d0.0, p0.1 + k * d0.1);
+            let p2 = (p3.0 - k * d3.0, p3.1 - k * d3.1);
+            segments.push(Segment::Curve(
+                self.at(matrix, p1.0, p1.1),
+                self.at(matrix, p2.0, p2.1),
+                self.at(matrix, p3.0, p3.1),
+            ));
+        }
+        match kind {
+            47 => {
+                segments.push(Segment::Line(self.at(matrix, cx, cy)));
+                segments.push(Segment::Close);
+            }
+            46 => segments.push(Segment::Close),
+            _ => {}
+        }
+        self.shape(segments, kind != 45, true, kind == 45);
+        Some(())
+    }
+
+    /// Records 83 and 84: a run of text, 8 bit or 16 bit.
+    fn text(&mut self, rec: &[u8], wide: bool) -> Option<()> {
+        let reference = (f64::from(le32i(rec, 36)?), f64::from(le32i(rec, 40)?));
+        let count = (le32(rec, 44)? as usize).min(MAX_TEXT_CHARS);
+        let at = le32(rec, 48)? as usize;
+        let characters: Vec<char> = if wide {
+            let units: Vec<u16> = (0..count)
+                .map_while(|n| le16(rec, at.checked_add(n * 2)?))
+                .collect();
+            char::decode_utf16(units)
+                .map(|c| c.unwrap_or('\u{FFFD}'))
+                .collect()
+        } else {
+            let (charset, family) = self
+                .state
+                .font
+                .as_ref()
+                .map_or((0, ""), |font| (font.charset, font.family.as_str()));
+            crate::charset::decode(rec.get(at..at.checked_add(count)?)?, charset, family)
+        };
+        let spacing = le32(rec, 72)? as usize;
+        let steps: Vec<f64> = if spacing == 0 {
+            Vec::new()
+        } else {
+            let pair = if le32(rec, 52)? & 0x2000 != 0 { 2 } else { 1 };
+            (0..characters.len())
+                .map_while(|n| le32i(rec, spacing.checked_add(n * 4 * pair)?).map(f64::from))
+                .collect()
+        };
+        self.draw_text(reference, &characters, &steps);
+        Some(())
+    }
+
+    fn draw_text(&mut self, reference: (f64, f64), characters: &[char], steps: &[f64]) {
+        let Some(book) = self.pdf.fonts().cloned() else {
+            return;
+        };
+        let Some(spec) = self.state.font.clone() else {
+            return;
+        };
+        if characters.is_empty() || spec.height == 0.0 || self.texts >= MAX_TEXT_RUNS {
+            return;
+        }
+        self.texts += 1;
+        self.flush();
+        self.sync_clip();
+        let style = Style {
+            bold: spec.bold,
+            italic: spec.italic,
+        };
+        let face = book.closest(&spec.family, style);
+        let m = self.transform();
+        let tall = if spec.height < 0.0 {
+            -spec.height
+        } else {
+            spec.height / f64::from((face.ascent + face.descent).max(0.5))
+        };
+        let size = (tall * m[2].hypot(m[3])) as f32;
+        let along = m[0].hypot(m[1]);
+        let update = self.state.text_align & 1 != 0;
+        let reference = if update { self.position } else { reference };
+        let text: String = characters.iter().collect();
+        // Each letter at its own place when the file spaces them.
+        let runs: Vec<(String, f64)> = if steps.len() == characters.len() {
+            let mut at = 0.0;
+            characters
+                .iter()
+                .zip(steps)
+                .map(|(c, step)| {
+                    let run = (c.to_string(), at);
+                    at += step;
+                    run
+                })
+                .collect()
+        } else {
+            vec![(text.clone(), 0.0)]
+        };
+        let shaped: Vec<(Vec<prev_fonts::Glyph>, f64)> = runs
+            .iter()
+            .map(|(piece, offset)| (face.shape(piece, false), *offset))
+            .collect();
+        let width = match (steps.len() == characters.len(), shaped.last()) {
+            (true, Some((glyphs, offset))) => offset * along + f64::from(size) * run_width(glyphs),
+            (_, Some((glyphs, _))) => f64::from(size) * run_width(glyphs),
+            _ => 0.0,
+        };
+        let shift = match self.state.text_align & 6 {
+            6 => -width / 2.0,
+            2 => -width,
+            _ => 0.0,
+        };
+        let lift = match self.state.text_align & 24 {
+            24 => 0.0,
+            8 => -f64::from(face.descent * size),
+            _ => f64::from(face.ascent * size),
+        };
+        let color = self.shade(self.state.text_color);
+        let [a, b, ..] = m;
+        let angle = b.atan2(a) - (spec.escapement / 10.0).to_radians();
+        let origin = (
+            m[0] * reference.0 + m[2] * reference.1 + m[4],
+            m[1] * reference.0 + m[3] * reference.1 + m[5],
+        );
+        let (sin, cos) = angle.sin_cos();
+        let place = Affine([
+            cos as f32,
+            sin as f32,
+            -sin as f32,
+            cos as f32,
+            origin.0 as f32,
+            origin.1 as f32,
+        ]);
+        self.canvas.save();
+        self.canvas.transform(place);
+        for ((glyphs, offset), (piece, _)) in shaped.iter().zip(&runs) {
+            let x = shift + offset * along;
+            self.canvas
+                .glyphs(&face, size, x as f32, lift as f32, glyphs, piece, color);
+        }
+        for (wanted, from_baseline) in [(spec.underline, 0.1), (spec.strike_out, -0.28)] {
+            if wanted && width > 0.0 {
+                let thickness = size * 0.065;
+                let line = Rect {
+                    x: shift as f32,
+                    y: lift as f32 + size * from_baseline - thickness / 2.0,
+                    width: width as f32,
+                    height: thickness,
+                };
+                self.canvas
+                    .fill(&Path::rect(line), &Paint::Solid(color), false);
+            }
+        }
+        self.canvas.restore();
+        if update && along > 0.0 {
+            self.position.0 += width / along;
+        }
+    }
+
+    /// Record 81: a bitmap, drawn into the box it is stretched to.
+    fn bitmap(&mut self, rec: &[u8]) -> Option<()> {
+        if le32(rec, 68)? != SRCCOPY {
+            return Some(());
+        }
+        let embedded = stretch_dibits(rec)?;
+        let int = |at: usize| le32i(rec, at).map(f64::from);
+        self.place(embedded, (int(24)?, int(28)?, int(72)?, int(76)?));
+        Some(())
+    }
+
+    /// Record 76: a bitmap copied as it is, or a box painted with the brush,
+    /// black or white when the operation says so.
+    fn bit_blt(&mut self, rec: &[u8]) -> Option<()> {
+        let int = |at: usize| le32i(rec, at).map(f64::from);
+        let rect = (int(24)?, int(28)?, int(32)?, int(36)?);
+        let operation = le32(rec, 40)?;
+        let info_size = le32(rec, 88)? as usize;
+        if info_size == 0 || operation != SRCCOPY {
+            let color = match operation {
+                0x00F0_0021 => self.state.brush,
+                0x0000_0042 => Some(Color::BLACK),
+                0x00FF_0062 => Some(Color::WHITE),
+                _ => None,
+            };
+            if let Some(color) = color {
+                let (x, y, w, h) = rect;
+                self.rectangle_fill((x, y, x + w, y + h), color);
+            }
+            return Some(());
+        }
+        let info = le32(rec, 84)? as usize;
+        let bits = le32(rec, 92)? as usize;
+        let bits_size = le32(rec, 96)? as usize;
+        let header = rec.get(info..info.checked_add(info_size)?)?;
+        let pixels = rec.get(bits..bits.checked_add(bits_size)?)?;
+        let crop = (
+            le32i(rec, 44)?.max(0) as u32,
+            le32i(rec, 48)?.max(0) as u32,
+            rect.2.abs() as u32,
+            rect.3.abs() as u32,
+        );
+        self.place(dib(header, pixels, crop)?, rect);
+        Some(())
+    }
+
+    /// Fills a box of the picture with one color.
+    fn rectangle_fill(&mut self, rect: (f64, f64, f64, f64), color: Color) {
+        let color = self.shade(color);
+        if color.alpha <= 0.0 {
+            return;
+        }
+        let (l, t, r, b) = rect;
+        let m = self.transform();
+        let corner = |x, y| self.at(m, x, y);
+        let segments = vec![
+            Segment::Move(corner(l, t)),
+            Segment::Line(corner(r, t)),
+            Segment::Line(corner(r, b)),
+            Segment::Line(corner(l, b)),
+            Segment::Close,
+        ];
+        self.add_fill(Path(segments), color);
+    }
+
+    /// Draws a bitmap into the box `x`, `y`, width, height of the metafile.
+    fn place(&mut self, mut embedded: Embedded, (x, y, w, h): (f64, f64, f64, f64)) {
+        if self.bitmaps >= MAX_BITMAPS {
+            return;
+        }
+        self.effects.apply(&mut embedded);
+        let m = self.transform();
+        let map = |px: f64, py: f64| (m[0] * px + m[2] * py + m[4], m[1] * px + m[3] * py + m[5]);
+        let (p, q) = (map(x, y), map(x + w, y + h));
+        let (left, top) = (p.0.min(q.0), p.1.min(q.1));
+        let (width, height) = ((p.0 - q.0).abs(), (p.1 - q.1).abs());
+        if !(width > 0.0 && height > 0.0) {
+            return;
+        }
+        self.flush();
+        self.sync_clip();
+        self.bitmaps += 1;
+        let key = format!("{}#{}", self.key, self.bitmaps);
+        let opened = Opened {
+            width: embedded.width,
+            height: embedded.height,
+            source: Source::Decoded(embedded),
+        };
+        let picture = self.pdf.add_image(&key, opened);
+        let into = Rect {
+            x: left as f32,
+            y: top as f32,
+            width: width as f32,
+            height: height as f32,
+        };
+        self.canvas.picture(picture, into, 1.0);
+    }
+
     /// Adds `segments` to the path being built, or draws them now. A shape
     /// that is only a line (`open`) is stroked and never filled.
     fn shape(&mut self, segments: Vec<Segment>, fill: bool, stroke: bool, open: bool) {
@@ -950,8 +1315,22 @@ impl Player {
         self.paint(Path(segments), fill && !open, stroke);
     }
 
+    /// A color of the metafile as the picture's effects change it.
+    fn shade(&self, color: Color) -> Color {
+        if self.effects.is_plain() {
+            color
+        } else {
+            self.effects.color(color)
+        }
+    }
+
     fn paint(&mut self, path: Path, fill: bool, stroke: bool) {
-        let brush = self.state.brush.filter(|_| fill);
+        let brush = self
+            .state
+            .brush
+            .filter(|_| fill)
+            .map(|color| self.shade(color))
+            .filter(|color| color.alpha > 0.0);
         let line = if stroke { self.stroke() } else { None };
         if let (Some(color), None) = (brush, &line) {
             return self.add_fill(path, color);
@@ -1148,6 +1527,9 @@ impl Player {
         else {
             return None;
         };
+        if self.shade(*color).alpha <= 0.0 {
+            return None;
+        }
         let m = self.transform();
         let scale = (m[0] * m[3] - m[1] * m[2]).abs().sqrt();
         let pixel = self.device[0].abs();
@@ -1160,12 +1542,17 @@ impl Player {
         };
         Some(Stroke {
             width: points as f32,
-            paint: Paint::Solid(*color),
+            paint: Paint::Solid(self.shade(*color)),
             cap: *cap,
             join: *join,
             dash,
         })
     }
+}
+
+/// The width of shaped glyphs, in em.
+fn run_width(glyphs: &[prev_fonts::Glyph]) -> f64 {
+    glyphs.iter().map(|g| f64::from(g.advance)).sum()
 }
 
 fn simple_pen(style: u32, width: f64, color: Color, plain: bool, user: Vec<f64>) -> Pen {
@@ -1229,6 +1616,10 @@ fn rect_at(rec: &[u8], at: usize) -> Option<(f64, f64, f64, f64)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn show(bytes: &[u8]) -> Option<Canvas> {
+        draw(&mut Pdf::new(), "test", bytes, &Effects::default())
+    }
 
     fn record(kind: u32, body: &[u8]) -> Vec<u8> {
         let mut out = kind.to_le_bytes().to_vec();
@@ -1335,7 +1726,7 @@ mod tests {
     }
 
     fn content(bytes: &[u8]) -> String {
-        let canvas = draw(bytes).expect("a drawing");
+        let canvas = show(bytes).expect("a drawing");
         String::from_utf8_lossy(canvas.content()).into_owned()
     }
 
@@ -1475,12 +1866,12 @@ mod tests {
         records.push(record(35, &ints(&[0; 6])));
         records.push(record(43, &ints(&[0, 0, 10, 10])));
         let mut bytes = drawn(&records);
-        let _ = draw(&bytes);
+        let _ = show(&bytes);
         bytes.truncate(bytes.len() / 2);
-        let _ = draw(&bytes);
+        let _ = show(&bytes);
         let mut broken = drawn(&records);
         broken[88 + 4..88 + 8].copy_from_slice(&0u32.to_le_bytes());
-        assert!(draw(&broken).is_none());
-        assert!(draw(&[0; 10]).is_none());
+        assert!(show(&broken).is_none());
+        assert!(show(&[0; 10]).is_none());
     }
 }

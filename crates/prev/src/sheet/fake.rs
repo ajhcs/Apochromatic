@@ -60,6 +60,8 @@ impl Fake {
             columns,
         };
         let layout = Layout {
+            column_width: None,
+            row_height: None,
             widths: vec![
                 (0..1, 76.0),
                 (1..2, 190.0),

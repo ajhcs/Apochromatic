@@ -28,11 +28,10 @@ use model::{Extent, Resolved, Selection, Viewer, ZOOMS};
 use widget::{Grid, Hits, Input, Spot};
 use worker::{Command, CopyFailure, Direction, Event, ReadRequest, Worker};
 
+use crate::filetype::Sheets;
 use crate::shortcuts::Action;
 use crate::ui::button::{self, Kind, Shape};
 use crate::ui::{self, Icon, Type, component, style};
-
-pub use open::available;
 
 /// The largest file the text editor takes, for "Open as text".
 const LARGEST_TEXT: u64 = 32 * 1024 * 1024;
@@ -90,6 +89,7 @@ enum Phase {
 
 pub struct SheetWindow {
     path: PathBuf,
+    kind: Sheets,
     /// Comma or tab separated text, which the text editor can also show.
     delimited: bool,
     size_on_disk: u64,
@@ -140,16 +140,18 @@ impl Drop for SheetWindow {
 }
 
 impl SheetWindow {
-    pub fn open(path: PathBuf, delimited: bool) -> (Self, Task<Message>) {
+    pub fn open(path: PathBuf, kind: Sheets) -> (Self, Task<Message>) {
         let (worker, events) = Worker::start();
         worker.send(Command::Open {
             epoch: 1,
             path: path.clone(),
+            kind,
         });
         let size_on_disk = std::fs::metadata(&path).map_or(0, |metadata| metadata.len());
         let window = Self {
             path,
-            delimited,
+            kind,
+            delimited: matches!(kind, Sheets::Csv | Sheets::Tsv),
             size_on_disk,
             viewer: Viewer::new(),
             worker,
@@ -270,6 +272,7 @@ impl SheetWindow {
         self.worker.send(Command::Open {
             epoch: self.epoch,
             path: self.path.clone(),
+            kind: self.kind,
         });
     }
 
@@ -296,7 +299,10 @@ impl SheetWindow {
 
     fn heard(&mut self, event: Event) -> Task<Message> {
         match event {
-            Event::Workbook(names) => self.names = names,
+            Event::Workbook { names, first } => {
+                self.names = names;
+                self.active = first;
+            }
             Event::Ready {
                 epoch,
                 shape,
