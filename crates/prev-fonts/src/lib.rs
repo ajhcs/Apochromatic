@@ -313,6 +313,9 @@ impl FontBook {
         let Some(entry) = self.index().entries.get(at as usize) else {
             return false;
         };
+        if !entry.may_cover(character) {
+            return false;
+        }
         let Some(data) = self.file(&entry.path) else {
             return false;
         };
@@ -884,6 +887,23 @@ mod tests {
             .outline_glyph(GlyphId(glyph.0), &mut Nothing)
             .expect("outline kept");
         assert_eq!((kept.x_min, kept.y_max), (rect.x_min, rect.y_max));
+    }
+
+    #[test]
+    fn characters_no_font_has_are_answered_without_opening_fonts() {
+        let (_dir, book) = book_with_roboto();
+        let like = book.bundled(Want::new(Style::default()));
+        for character in ['\u{e01}', '\u{1800}', '\u{f8ff}', '\u{1f600}', '\u{5b8b}'] {
+            assert!(book.with_character(character, &like).is_none());
+        }
+        assert!(
+            locked(&book.files).is_empty(),
+            "the summary ruled every face out"
+        );
+        let covered = book.with_character('\u{2020}', &like);
+        assert!(covered.is_some_and(|face| face.has('\u{2020}')));
+        let summary = &book.index().entries[0];
+        assert!(summary.may_cover('A') && !summary.may_cover('\u{e01}'));
     }
 
     #[test]
