@@ -304,6 +304,18 @@ fn split_alpha(rgba: Vec<u8>) -> (Space, Vec<u8>, Option<Vec<u8>>) {
     (space, samples, (!opaque).then_some(alpha))
 }
 
+/// The pixels of a picture file, for changing them. `None` for what is not a
+/// raster picture.
+pub(crate) fn pixels(bytes: &[u8]) -> Option<Embedded> {
+    match open(bytes)?.source {
+        Source::Decoded(embedded) => Some(embedded),
+        Source::Ready(_) | Source::Encoded(_) => {
+            let unpacked = gunzip_if_packed(bytes)?;
+            raster(unpacked.as_deref().unwrap_or(bytes))
+        }
+    }
+}
+
 /// A picture as the caller handed it over, kept in the cheapest form that
 /// can still be written.
 pub(crate) enum Source {

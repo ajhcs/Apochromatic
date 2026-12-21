@@ -185,7 +185,7 @@ impl Presentation {
     }
 
     pub fn slide(&self, index: usize) -> Result<Slide> {
-        let mut pdf = Pdf::with_pictures(Arc::clone(&self.pictures));
+        let mut pdf = Pdf::with_pictures(Arc::clone(&self.pictures)).with_fonts(self.fonts.book());
         let links = self.draw_page(index, &mut pdf)?;
         Ok(Slide {
             pdf: pdf.finish(false),
@@ -195,7 +195,7 @@ impl Presentation {
 
     /// One compressed PDF with these slides, in this order.
     pub fn pdf(&self, slides: &[usize]) -> Result<Vec<u8>> {
-        let mut pdf = Pdf::with_pictures(Arc::clone(&self.pictures));
+        let mut pdf = Pdf::with_pictures(Arc::clone(&self.pictures)).with_fonts(self.fonts.book());
         for &index in slides {
             self.draw_page(index, &mut pdf)?;
         }
@@ -303,6 +303,10 @@ impl Fonts {
             embedded,
             cache: Mutex::default(),
         }
+    }
+
+    pub fn book(&self) -> Arc<FontBook> {
+        Arc::clone(&self.book)
     }
 
     pub fn face(&self, family: &str, style: Style) -> Arc<Face> {
