@@ -56,6 +56,15 @@ pub enum Mark {
         glyphs: Vec<Glyph>,
         text: String,
         color: Color,
+        /// Color and width of an outline around the letters.
+        outline: Option<(Color, f32)>,
+    },
+    /// A picture bullet by the id of its relationship, with a dot to draw
+    /// in `color` where the picture cannot be found.
+    Picture {
+        rect: Rect,
+        id: String,
+        color: Color,
     },
     Fill {
         rect: Rect,
@@ -176,8 +185,8 @@ impl Faces {
         }
         let name = match kind {
             Kind::Latin => style.latin.as_deref(),
-            Kind::East => style.ea.as_deref().or(style.latin.as_deref()),
-            Kind::Complex => style.cs.as_deref().or(style.latin.as_deref()),
+            Kind::East => style.ea.as_deref().or(Some("+mn-ea")),
+            Kind::Complex => style.cs.as_deref().or(Some("+mn-cs")),
             Kind::Symbol => style.sym.as_deref().or(style.latin.as_deref()),
         };
         let palette = &render.palette;
@@ -295,10 +304,8 @@ impl Builder<'_, '_, '_> {
         let size = effective_size(style, open.small);
         let rtl = open.level % 2 == 1;
         let mut glyphs = open.face.shape(&open.text, rtl);
-        if style.spacing != 0.0 {
-            for glyph in glyphs.iter_mut().filter(|glyph| glyph.advance > 0.0) {
-                glyph.advance += style.spacing / size;
-            }
+        for glyph in glyphs.iter_mut().filter(|glyph| glyph.advance > 0.0) {
+            glyph.advance = on_grid(glyph.advance + style.spacing / size, size);
         }
         let item = self.segment.items.len();
         for cluster in clusters(&glyphs, open.text.len(), rtl) {
@@ -479,6 +486,8 @@ struct Bullet {
     text: String,
     color: Color,
     width: f32,
+    /// The relationship id of a picture to draw instead of the glyphs.
+    picture: Option<String>,
 }
 
 struct Geometry {
@@ -560,6 +569,41 @@ fn spacing_after(edge: bool, last: bool, space: f32) -> f32 {
     if last && !edge { 0.0 } else { space.max(0.0) }
 }
 
+/// Where text starts after a bullet `width` wide. With a hanging indent it
+/// starts at the left margin, or at the next tab stop if the bullet does not
+/// fit in the hang. Without one it follows the bullet at once.
+fn text_start(mar_l: f32, indent: f32, width: f32, tabs: &Tabs) -> f32 {
+    if indent >= 0.0 {
+        mar_l + indent + width
+    } else if indent + width > 0.0 {
+        tabs.next(mar_l + indent + width).0
+    } else {
+        mar_l
+    }
+}
+
+/// An advance, in ems, rounded to an eighth of a point as PowerPoint
+/// measures it before it breaks lines (rule measured by the Oxi project,
+/// https://github.com/Ryujiyasu/oxi).
+fn on_grid(advance: f32, size: f32) -> f32 {
+    if size <= 0.0 || !advance.is_finite() {
+        return advance;
+    }
+    (advance * size * 8.0).round() / 8.0 / size
+}
+
+/// A bullet is one character; a second one in the file is ignored.
+fn first_cluster(text: &str) -> String {
+    let mut out = String::new();
+    for (index, character) in text.chars().enumerate() {
+        if index > 0 && !sticky(character) {
+            break;
+        }
+        out.push(character);
+    }
+    out
+}
+
 fn style_at(para: &ParaIn, position: usize) -> usize {
     para.spans
         .iter()
@@ -569,19 +613,38 @@ fn style_at(para: &ParaIn, position: usize) -> usize {
 }
 
 /// How tall a line is and where its baseline sits in it.
-fn line_box(ascent: f32, descent: f32, gap: f32, spacing: Spacing) -> (f32, f32) {
-    let natural = ascent + descent + gap;
-    let (height, baseline) = match spacing {
-        Spacing::Percent(share) => {
-            let height = natural * share;
-            (height, height - descent)
-        }
-        Spacing::Points(points) if natural > 0.0 => {
-            (points, points * (natural - descent) / natural)
-        }
-        Spacing::Points(points) => (points, points),
+///
+/// PowerPoint sets a line 1.2 times its size tall whatever the font, times
+/// the spacing, and uses the font only to place the baseline: the share
+/// `ascent / (ascent + descent)` of the 1.2 box lies above it, except that
+/// the descent below the baseline is at least a quarter of the box and, when
+/// spacing opens the line, a quarter more for each extra line. The rules were
+/// measured by the Oxi project, https://github.com/Ryujiyasu/oxi.
+fn line_box(size: f32, share: f32, spacing: Spacing) -> (f32, f32) {
+    let pitch = size * 1.2;
+    let (height, multiple) = match spacing {
+        Spacing::Percent(share) => (pitch * share, share),
+        Spacing::Points(points) if pitch > 0.0 => (points, points / pitch),
+        Spacing::Points(points) => (points, 1.0),
     };
-    (height.max(0.0), baseline.max(0.0))
+    let natural = pitch * (1.0 - share);
+    let quarter = 0.25 * pitch;
+    let descent = if multiple <= 1.0 {
+        (natural + quarter * (multiple - 1.0)).max(natural.min(quarter * multiple))
+    } else {
+        natural.max(quarter) + quarter * (multiple - 1.0)
+    };
+    (height.max(0.0), (height - descent).max(0.0))
+}
+
+/// The share of its line height a face keeps above the baseline.
+fn ascent_share(face: &Face) -> f32 {
+    let total = face.ascent + face.descent;
+    if total > 0.0 {
+        face.ascent / total
+    } else {
+        0.8
+    }
 }
 
 impl Layouter<'_, '_> {
@@ -633,12 +696,15 @@ impl Layouter<'_, '_> {
             stops.push((style.mar_l, super::style::TabKind::Left));
         }
         let tabs = Tabs::new(&stops, style.default_tab);
-        let bullet_at = style.mar_l + style.indent;
+        // A hanging indent larger than the margin cannot reach left of the box.
+        let lead = if style.indent < 0.0 {
+            style.mar_l.max(-style.indent)
+        } else {
+            style.mar_l
+        };
+        let bullet_at = lead + style.indent;
         let text_at = match bullet {
-            Some(bullet) if style.indent + bullet.width > 0.0 => {
-                tabs.next(bullet_at + bullet.width).0
-            }
-            Some(_) => style.mar_l,
+            Some(bullet) => text_start(lead, style.indent, bullet.width, &tabs),
             None => bullet_at,
         };
         let (first, rest, bullet_x) = if style.rtl {
@@ -690,18 +756,20 @@ impl Layouter<'_, '_> {
     fn bullet(&self, para: &ParaIn, faces: &mut Faces, counters: &mut Counters) -> Option<Bullet> {
         let style = &para.style;
         let empty = para.text.chars().all(|c| c == '\n');
+        let mut picture = None;
         let text = match &style.bullet {
             _ if empty => return None,
             BulletKind::Char(text) => {
                 counters.interrupt(para.level);
-                text.chars().take(8).collect::<String>()
+                first_cluster(text)
             }
             BulletKind::Auto(scheme, start) => {
                 let number = counters.next(para.level, scheme, *start);
                 bullets::number_text(scheme, number)
             }
-            BulletKind::Picture => {
+            BulletKind::Picture(id) => {
                 counters.interrupt(para.level);
+                picture = Some(id.clone()).filter(|id| !id.is_empty());
                 "\u{2022}".to_string()
             }
             BulletKind::None => {
@@ -726,7 +794,11 @@ impl Layouter<'_, '_> {
         }
         .clamp(0.5, 1000.0);
         let glyphs = face.shape(&text, false);
-        let width = glyphs.iter().map(|glyph| glyph.advance).sum::<f32>() * size;
+        let mut width = glyphs.iter().map(|glyph| glyph.advance).sum::<f32>() * size;
+        if picture.is_some() {
+            // A picture bullet is a square a little smaller than the letters.
+            width = size * 0.7;
+        }
         Some(Bullet {
             face,
             size,
@@ -734,6 +806,7 @@ impl Layouter<'_, '_> {
             text,
             color: style.bullet_color.unwrap_or(run.color),
             width: if width.is_finite() { width } else { 0.0 },
+            picture,
         })
     }
 
@@ -870,29 +943,32 @@ impl Layouter<'_, '_> {
             }
         }
         let pieces = self.pieces(segment, &line.range, &widths);
-        let (mut ascent, mut descent, mut gap) = (0.0f32, 0.0f32, 0.0f32);
+        // The tallest letters set the line, and their face places the baseline.
+        let mut tallest: Option<(f32, f32)> = None;
+        let mut consider = |size: f32, face: &Face| {
+            if tallest.is_none_or(|(best, _)| size > best) {
+                tallest = Some((size, ascent_share(face)));
+            }
+        };
         for piece in &pieces {
             let item = &segment.items[piece.item];
             if let Some(face) = &item.face {
-                ascent = ascent.max(face.ascent * item.size);
-                descent = descent.max(face.descent * item.size);
-                gap = gap.max(face.line_gap * item.size);
+                consider(item.size, face);
             }
         }
         if let (Some(bullet), true) = (&bullet, line.first) {
-            ascent = ascent.max(bullet.face.ascent * bullet.size);
-            descent = descent.max(bullet.face.descent * bullet.size);
-            gap = gap.max(bullet.face.line_gap * bullet.size);
+            consider(bullet.size, &bullet.face);
         }
-        if pieces.iter().all(|p| segment.items[p.item].face.is_none()) && bullet.is_none() {
+        if tallest.is_none() {
             let position = segment
                 .infos
                 .get(line.range.start)
                 .map_or(0, |info| info.start);
-            let (a, d, g) = self.empty_metrics(para, position, context.faces);
-            (ascent, descent, gap) = (a, d, g);
+            let (size, share) = self.empty_metrics(para, position, context.faces);
+            tallest = Some((size, share));
         }
-        let (height, baseline) = line_box(ascent, descent, gap, style.line);
+        let (size, share) = tallest.unwrap_or((0.0, 0.8));
+        let (height, baseline) = line_box(size, share, style.line);
         let column_width = self.column_width();
         if self.flow.columns > 1
             && state.y > 0.0
@@ -914,6 +990,8 @@ impl Layouter<'_, '_> {
             _ if justify && visible >= available => span.start,
             Align::Center => span.start + (available - visible) / 2.0,
             Align::Right => span.end - visible,
+            // A line that is not stretched starts at the start side.
+            Align::Justify | Align::Distribute if style.rtl => span.end - visible,
             _ => span.start,
         };
         let start = if start.is_finite() { start } else { span.start };
@@ -928,12 +1006,15 @@ impl Layouter<'_, '_> {
                 baseline: top + baseline,
             };
             if let (Some(bullet), true) = (&bullet, line.first) {
-                emit_bullet(
-                    bullet,
-                    &frame,
-                    column_x + geometry.bullet_x,
-                    &mut state.marks,
-                );
+                // Without a hanging indent the bullet is part of the line, so
+                // centred or right-aligned lines move it with the text.
+                let follows = !style.rtl && style.indent >= 0.0;
+                let at = if follows {
+                    origin - bullet.width
+                } else {
+                    geometry.bullet_x
+                };
+                emit_bullet(bullet, &frame, column_x + at, &mut state.marks);
             }
             let placed = Placed {
                 widths: &widths,
@@ -953,16 +1034,11 @@ impl Layouter<'_, '_> {
         state.max_y = state.max_y.max(state.y);
     }
 
-    fn empty_metrics(&self, para: &ParaIn, position: usize, faces: &mut Faces) -> (f32, f32, f32) {
+    fn empty_metrics(&self, para: &ParaIn, position: usize, faces: &mut Faces) -> (f32, f32) {
         let index = style_at(para, position);
         let run = &para.styles[index];
         let face = faces.get(self.render, run, index, Kind::Latin);
-        let size = effective_size(run, false);
-        (
-            face.ascent * size,
-            face.descent * size,
-            face.line_gap * size,
-        )
+        (effective_size(run, false), ascent_share(&face))
     }
 
     fn pieces(&self, segment: &Segment<'_>, range: &Range<usize>, widths: &[f32]) -> Vec<Piece> {
@@ -1103,7 +1179,7 @@ impl Layouter<'_, '_> {
                 });
             }
         };
-        if style.visible && !glyphs.is_empty() {
+        if (style.visible || style.outline.is_some()) && !glyphs.is_empty() {
             marks.push(Mark::Glyphs {
                 face: face.clone(),
                 size: item.size,
@@ -1111,7 +1187,15 @@ impl Layouter<'_, '_> {
                 y: baseline,
                 glyphs,
                 text: segment.text.get(from..to).unwrap_or_default().to_string(),
-                color: style.color,
+                color: if style.visible {
+                    style.color
+                } else {
+                    Color {
+                        alpha: 0.0,
+                        ..style.color
+                    }
+                },
+                outline: style.outline,
             });
         }
         if !style.visible {
@@ -1145,6 +1229,20 @@ struct Placed<'a> {
 }
 
 fn emit_bullet(bullet: &Bullet, frame: &Frame, x: f32, marks: &mut Vec<Mark>) {
+    if let Some(id) = &bullet.picture {
+        let rect = Rect {
+            x,
+            y: frame.baseline - bullet.size * 0.35 - bullet.width / 2.0,
+            width: bullet.width,
+            height: bullet.width,
+        };
+        marks.push(Mark::Picture {
+            rect,
+            id: id.clone(),
+            color: bullet.color,
+        });
+        return;
+    }
     marks.push(Mark::Glyphs {
         face: bullet.face.clone(),
         size: bullet.size,
@@ -1153,6 +1251,7 @@ fn emit_bullet(bullet: &Bullet, frame: &Frame, x: f32, marks: &mut Vec<Mark>) {
         glyphs: bullet.glyphs.clone(),
         text: bullet.text.clone(),
         color: bullet.color,
+        outline: None,
     });
 }
 
@@ -1243,6 +1342,32 @@ mod tests {
     }
 
     #[test]
+    fn text_follows_a_bullet_without_a_hanging_indent() {
+        let tabs = Tabs::new(&[], 72.0);
+        assert_eq!(text_start(20.0, 0.0, 6.0, &tabs), 26.0);
+        assert_eq!(text_start(20.0, -20.0, 6.0, &tabs), 20.0);
+        // A bullet wider than the hang moves the text to the next stop.
+        assert_eq!(text_start(20.0, -4.0, 6.0, &tabs), 72.0);
+    }
+
+    #[test]
+    fn trailing_punctuation_follows_the_paragraph_direction() {
+        let text = " \u{641}\u{64a} \u{643}\u{646}\u{62a}: ";
+        let found = levels(text, false).unwrap();
+        let at = |i: usize| found[i].number();
+        let colon = text.find(':').unwrap();
+        assert_eq!(at(0), 0);
+        assert_eq!(at(2), 1);
+        assert_eq!(at(colon), 0);
+    }
+
+    #[test]
+    fn a_bullet_is_one_character() {
+        assert_eq!(first_cluster("\u{2022}\u{2022}"), "\u{2022}");
+        assert_eq!(first_cluster("e\u{301}x"), "e\u{301}");
+    }
+
+    #[test]
     fn edge_spacing_only_counts_when_asked() {
         assert_eq!(spacing_before(false, true, 6.0), 0.0);
         assert_eq!(spacing_before(true, true, 6.0), 6.0);
@@ -1260,13 +1385,25 @@ mod tests {
     }
 
     #[test]
-    fn line_boxes_shrink_from_the_top_and_points_scale_proportionally() {
-        let (height, baseline) = line_box(8.0, 2.0, 0.0, Spacing::Percent(1.0));
-        assert_eq!((height, baseline), (10.0, 8.0));
-        let (height, baseline) = line_box(8.0, 2.0, 0.0, Spacing::Percent(0.8));
-        assert_eq!((height, baseline), (8.0, 6.0));
-        let (height, baseline) = line_box(8.0, 2.0, 0.0, Spacing::Points(20.0));
-        assert_eq!((height, baseline), (20.0, 16.0));
+    fn advances_sit_on_an_eighth_of_a_point() {
+        let wide = on_grid(0.5237, 10.0);
+        assert!((wide * 10.0 * 8.0 - (wide * 10.0 * 8.0).round()).abs() < 1e-3);
+        assert!(on_grid(f32::NAN, 10.0).is_nan());
+        assert_eq!(on_grid(0.5, 0.0), 0.5);
+    }
+
+    #[test]
+    fn line_boxes_are_one_and_a_fifth_times_the_size() {
+        // Arial-like split: 0.905 above the baseline.
+        let (height, baseline) = line_box(10.0, 0.905, Spacing::Percent(1.0));
+        assert!((height - 12.0).abs() < 1e-4 && (baseline - 10.86).abs() < 1e-3);
+        // The font changes only the baseline, not the height.
+        let (tall, _) = line_box(10.0, 0.7, Spacing::Percent(1.0));
+        assert_eq!(tall, height);
+        let (height, _) = line_box(10.0, 0.905, Spacing::Percent(0.8));
+        assert!((height - 9.6).abs() < 1e-4);
+        let (height, baseline) = line_box(10.0, 0.8, Spacing::Points(24.0));
+        assert!(height == 24.0 && baseline < height);
     }
 
     #[test]
@@ -1288,6 +1425,7 @@ mod tests {
             visible: true,
             highlight: None,
             link: None,
+            outline: None,
         };
         assert!(kind_of('a', &style) == Kind::Latin);
         assert!(kind_of('漢', &style) == Kind::East);
