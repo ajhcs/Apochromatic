@@ -1,6 +1,7 @@
 //! Turns styled paragraphs into lines of glyphs: items of one style, face
 //! and direction are shaped once, broken over their clusters and placed.
 
+use std::collections::HashMap;
 use std::ops::Range;
 use std::sync::Arc;
 
@@ -123,16 +124,37 @@ fn effective_size(style: &RunStyle, small: bool) -> f32 {
     size
 }
 
-/// Faces by style and script, found when first needed.
+/// Faces by style and script, found when first needed. The lookups are kept
+/// for one layout, so a family or a character is asked about once.
+#[derive(Default)]
 struct Faces {
     cache: Vec<[Option<Arc<Face>>; 4]>,
+    /// By family, then bold and italic.
+    named: HashMap<String, [Option<Arc<Face>>; 4]>,
+    /// What shows a character, by the face asked first.
+    covering: HashMap<(u64, char), Arc<Face>>,
 }
 
 impl Faces {
-    fn new(styles: usize) -> Self {
-        Self {
-            cache: vec![[None, None, None, None]; styles],
+    /// Starts a paragraph with `styles` styles.
+    fn reset(&mut self, styles: usize) {
+        self.cache.clear();
+        self.cache.resize(styles, [None, None, None, None]);
+    }
+
+    /// A face that shows `character`, `primary` if it can.
+    fn covering(&mut self, render: &Render<'_>, character: char, primary: Arc<Face>) -> Arc<Face> {
+        let key = (primary.id, character);
+        if let Some(face) = self.covering.get(&key) {
+            return face.clone();
         }
+        let face = if primary.has(character) {
+            primary
+        } else {
+            render.fonts.with_character(character, &primary)
+        };
+        self.covering.insert(key, face.clone());
+        face
     }
 
     fn get(
@@ -160,13 +182,19 @@ impl Faces {
         if family.is_empty() {
             family = palette.typeface("+mn-lt");
         }
-        let face = render.fonts.face(
-            family,
-            Style {
-                bold: style.bold,
-                italic: style.italic,
-            },
-        );
+        let slot = usize::from(style.bold) | usize::from(style.italic) << 1;
+        let known = self.named.get(family).and_then(|row| row[slot].clone());
+        let face = known.unwrap_or_else(|| {
+            let face = render.fonts.face(
+                family,
+                Style {
+                    bold: style.bold,
+                    italic: style.italic,
+                },
+            );
+            self.named.entry(family.to_string()).or_default()[slot] = Some(face.clone());
+            face
+        });
         if let Some(row) = self.cache.get_mut(index) {
             row[kind as usize] = Some(face.clone());
         }
@@ -332,11 +360,7 @@ impl Builder<'_, '_, '_> {
         let primary = self
             .faces
             .get(self.render, run, style, kind_of(character, run));
-        if primary.has(character) {
-            primary
-        } else {
-            self.render.fonts.with_character(character, &primary)
-        }
+        self.faces.covering(self.render, character, primary)
     }
 }
 
@@ -474,6 +498,7 @@ struct State {
     right: f32,
     baseline: Option<f32>,
     counters: Counters,
+    faces: Faces,
 }
 
 pub fn run(render: &Render<'_>, paras: &[ParaIn], flow: &Flow) -> Laid {
@@ -486,6 +511,7 @@ pub fn run(render: &Render<'_>, paras: &[ParaIn], flow: &Flow) -> Laid {
         right: f32::NEG_INFINITY,
         baseline: None,
         counters: Counters::default(),
+        faces: Faces::default(),
     };
     for (index, para) in paras.iter().enumerate() {
         Layouter { render, flow }.paragraph(para, &mut state, index == 0);
@@ -557,7 +583,8 @@ impl Layouter<'_, '_> {
         if !first {
             state.y += amount(style.before, lead).max(0.0);
         }
-        let mut faces = Faces::new(para.styles.len());
+        let mut faces = std::mem::take(&mut state.faces);
+        faces.reset(para.styles.len());
         let bullet = self.bullet(para, &mut faces, &mut state.counters);
         let geometry = self.geometry(para, bullet.as_ref());
         let mut bullet = bullet;
@@ -581,13 +608,19 @@ impl Layouter<'_, '_> {
             }
             start = end + 1;
         }
+        state.faces = faces;
         state.y += amount(style.after, lead).max(0.0);
     }
 
     fn geometry(&self, para: &ParaIn, bullet: Option<&Bullet>) -> Geometry {
         let style = &para.style;
         let width = self.column_width();
-        let tabs = Tabs::new(&style.tabs, style.default_tab);
+        let mut stops = style.tabs.clone();
+        if style.indent < 0.0 && style.mar_l > 0.0 {
+            // The hanging indent is a tab stop for the first line.
+            stops.push((style.mar_l, super::style::TabKind::Left));
+        }
+        let tabs = Tabs::new(&stops, style.default_tab);
         let bullet_at = style.mar_l + style.indent;
         let text_at = match bullet {
             Some(bullet) if style.indent + bullet.width > 0.0 => {
@@ -742,6 +775,7 @@ impl Layouter<'_, '_> {
             let line = Line {
                 range,
                 first: *context.first_line,
+                wrapped: index > 0,
                 last: index + 1 == count,
             };
             *context.first_line = false;
@@ -755,6 +789,8 @@ struct Line {
     range: Range<usize>,
     /// The first line of the paragraph.
     first: bool,
+    /// Not the first line of its segment.
+    wrapped: bool,
     /// The last before a line break or the paragraph's end.
     last: bool,
 }
@@ -793,7 +829,7 @@ impl Layouter<'_, '_> {
         } else {
             geometry.rest
         };
-        let mut widths = lines::widths(units, span.start, &geometry.tabs);
+        let mut widths = lines::widths(units, span.start, &geometry.tabs, line.wrapped);
         let (hanging_count, hanging) = if widths.is_empty() {
             (0, 0.0)
         } else {
