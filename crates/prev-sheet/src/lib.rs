@@ -5,6 +5,9 @@
 //! take milliseconds, so it belongs on a worker thread.
 
 mod block;
+mod delimited;
+mod excel;
+mod source;
 mod style;
 
 use std::ops::Range;
@@ -12,6 +15,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 pub use block::{Block, Cell, Kind};
+pub use delimited::{DelimitedOptions, Encoding, open_delimited};
+pub use excel::{SheetInfo, SheetKind, Unshown, Visibility, Workbook, open_workbook};
 pub use style::{Align, Borders, Edge, Rgb, Style, StyleId, VerticalAlign};
 
 /// Rows are counted from 0. Excel stops at 1,048,576; text files do not.
@@ -83,6 +88,10 @@ pub struct Layout {
     /// Widths the file states, as `(columns, width)` in order. Others are
     /// measured from what is on screen. A width of 0 hides the columns.
     pub widths: Vec<(Range<Column>, f32)>,
+    /// The width of the columns not in `widths`, and the height of rows that
+    /// state none, where the file says so.
+    pub column_width: Option<f32>,
+    pub row_height: Option<f32>,
     /// Rows and columns that stay in place while the rest scrolls.
     pub frozen: (Row, Column),
     /// The first row names the columns.
