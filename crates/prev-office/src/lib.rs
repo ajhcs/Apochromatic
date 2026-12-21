@@ -5,8 +5,10 @@
 //! each slide is laid out when it is first shown. See
 //! docs/decisions/0002-presentations.md.
 
+mod charset;
 mod chart;
 mod color;
+mod effects;
 mod emf;
 mod geometry;
 mod image;
@@ -18,6 +20,7 @@ mod svg;
 mod table;
 mod text;
 mod types;
+mod wmf;
 
 pub use slide::{Link, Presentation, Properties, Target};
 pub use types::Rect;

@@ -11,7 +11,7 @@ workspace = true
 
 [dependencies]
 flate2 = "1"
-image = { version = "0.25", default-features = false, features = ["bmp", "gif", "jpeg", "png", "tiff"] }
+image = { version = "0.25", default-features = false, features = ["bmp", "gif", "jpeg", "png", "tiff", "webp"] }
 prev-fonts.workspace = true
 roxmltree = "0.20"
 tiny-skia = { version = "0.11", default-features = false, features = ["std"] }
