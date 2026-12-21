@@ -50,7 +50,8 @@ pub struct Style {
     pub strike: bool,
     pub color: Option<Rgb>,
     pub fill: Option<Rgb>,
-    /// Size of the text relative to the workbook's usual one; 0 for the same.
+    /// Size of the text as a multiple of the workbook's usual one: 1.5 is half
+    /// as large again. 0 is the usual size too.
     pub scale: f32,
     pub align: Align,
     pub vertical: VerticalAlign,
