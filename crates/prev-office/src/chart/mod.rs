@@ -16,6 +16,8 @@ mod scale;
 mod series;
 mod sheet;
 
+use std::sync::Arc;
+
 use crate::color::Palette;
 use crate::package::Node;
 use crate::slide::Render;
@@ -36,8 +38,8 @@ pub fn draw(render: &mut Render<'_>, part: &str, area: Rect) {
     let Some(xml) = render.package.text(part) else {
         return;
     };
-    let palette = render.palette.clone();
-    let prims = match model::parse(&xml, &Deck(&palette)) {
+    let palette = chart_palette(render, part, &xml);
+    let prims = match model::parse(&xml, &Deck(&palette, &render.palette)) {
         Some(Parsed::Chart(chart)) => {
             let measure = Fonts { render: &*render };
             layout::layout(&chart, area.width, area.height, &measure)
@@ -51,11 +53,102 @@ pub fn draw(render: &mut Render<'_>, part: &str, area: Rect) {
         }
         None => return,
     };
+    if xml.contains("blipFill") {
+        backdrop(render, part, &xml, area);
+    }
     replay(render, &prims, area);
 }
 
+/// A picture or texture behind the whole chart, stretched or tiled to the
+/// chart's frame.
+fn backdrop(render: &mut Render<'_>, part: &str, xml: &str, area: Rect) {
+    let Some(document) = crate::package::parse(xml) else {
+        return;
+    };
+    let root = document.root_element();
+    let Some(fill) = crate::package::child(root, "spPr")
+        .and_then(|properties| crate::package::child(properties, "blipFill"))
+    else {
+        return;
+    };
+    let relations = render.package.relations(part);
+    let Some(name) = crate::package::child(fill, "blip")
+        .and_then(|blip| crate::package::attr_ns(blip, "embed"))
+        .and_then(|id| relations.part(id))
+    else {
+        return;
+    };
+    let Some(bytes) = render.package.bytes(name) else {
+        return;
+    };
+    let Some(picture) = render.pdf.picture(name, &bytes) else {
+        return;
+    };
+    let canvas = &mut *render.canvas;
+    canvas.save();
+    canvas.clip(&Path::rect(area));
+    if let Some(tile) = crate::package::child(fill, "tile") {
+        let scale =
+            |name: &str| crate::package::number(tile, name).unwrap_or(100_000.0) / 100_000.0;
+        let width = (picture.width as f32 * 0.75 * scale("sx")).max(4.0);
+        let height = (picture.height as f32 * 0.75 * scale("sy")).max(4.0);
+        let columns = (area.width / width).ceil().min(50.0) as usize;
+        let rows = (area.height / height).ceil().min(50.0) as usize;
+        for row in 0..rows {
+            for column in 0..columns {
+                let cell = Rect {
+                    x: area.x + column as f32 * width,
+                    y: area.y + row as f32 * height,
+                    width,
+                    height,
+                };
+                canvas.picture(picture, cell, 1.0);
+            }
+        }
+    } else {
+        canvas.picture(picture, area, 1.0);
+    }
+    canvas.restore();
+}
+
+/// The colours a chart uses: the slide's, unless the chart brings a theme of
+/// its own (`themeOverride`) or its own colour map (`clrMapOvr`).
+fn chart_palette(render: &Render<'_>, part: &str, xml: &str) -> Arc<Palette> {
+    let relations = render.package.relations(part);
+    let theme = relations
+        .of_kind("themeOverride")
+        .and_then(|name| render.package.text(name));
+    let mapped = xml.contains("clrMapOvr");
+    if theme.is_none() && !mapped {
+        return render.palette.clone();
+    }
+    let mut palette = (*render.palette).clone();
+    if let Some(text) = theme.as_deref().and_then(wrapped_scheme)
+        && let Some(document) = crate::package::parse(&text)
+    {
+        palette = Palette::from_theme(document.root_element());
+    }
+    if mapped && let Some(document) = crate::package::parse(xml) {
+        let map = crate::package::child(document.root_element(), "clrMapOvr");
+        palette = palette.with_map(map);
+    }
+    Arc::new(palette)
+}
+
+/// An override theme holds its colour scheme straight under the root; put
+/// it where a whole theme keeps it, so one reader serves both.
+fn wrapped_scheme(text: &str) -> Option<String> {
+    let from = text.find("<a:clrScheme")?;
+    let end = text[from..].find("</a:clrScheme>")? + "</a:clrScheme>".len();
+    Some(format!(
+        r#"<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:themeElements>{}</a:themeElements></a:theme>"#,
+        &text[from..from + end]
+    ))
+}
+
 /// The deck's theme, as charts ask for it.
-struct Deck<'a>(&'a Palette);
+/// Colours from the chart's palette, typefaces from the slide's.
+struct Deck<'a>(&'a Palette, &'a Palette);
 
 impl Theme for Deck<'_> {
     fn color(&self, node: Node<'_>) -> Option<Color> {
@@ -67,7 +160,7 @@ impl Theme for Deck<'_> {
     }
 
     fn typeface(&self, name: &str) -> String {
-        self.0.typeface(name).to_string()
+        self.1.typeface(name).to_string()
     }
 }
 

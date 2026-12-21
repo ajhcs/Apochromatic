@@ -94,7 +94,7 @@ fn title_lines(chart: &Chart) -> Option<Vec<String>> {
     match &chart.title {
         Some(title) => match &title.text {
             Some(text) => Some(text.lines.clone()),
-            None => named(),
+            None => named().or_else(|| Some(vec!["Chart Title".into()])),
         },
         None if chart.auto_title => named(),
         None => None,
@@ -140,12 +140,19 @@ fn title_font(ctx: &Ctx<'_>, title: Option<&Title>) -> Font {
 
 fn title_block(ctx: &Ctx<'_>, area: &mut Rect) -> Option<TitleBlock> {
     let lines = title_lines(ctx.chart)?;
-    let lines: Vec<String> = lines.into_iter().take(4).collect();
     if lines.is_empty() {
         return None;
     }
     let title = ctx.chart.title.as_ref();
     let font = title_font(ctx, title);
+    // A long title wraps at about four fifths of the chart, as Office's does.
+    let limit = ctx.width * 0.8;
+    let lines: Vec<String> = lines
+        .iter()
+        .take(4)
+        .flat_map(|line| cartesian::wrap(ctx, line, &font, limit))
+        .take(4)
+        .collect();
     let height = font.size * 1.2 * lines.len() as f32;
     let widest = lines
         .iter()
@@ -941,5 +948,36 @@ pub(crate) mod tests {
             .filter(|p| matches!(p, Prim::Text(l) if l.rotate == -45.0))
             .count();
         assert!(leaning >= 2, "{leaning}");
+    }
+
+    #[test]
+    fn a_long_title_wraps_inside_the_chart() {
+        let long = "Employment of workers with a Bachelors degree or better grew at a rate over the past two decades";
+        let extra = format!(
+            r#"<c:title><c:tx><c:rich><a:p><a:r><a:t>{long}</a:t></a:r></a:p></c:rich></c:tx></c:title>"#
+        );
+        let plot = BARS.replace("SER", &series(0, "S", &[3.0, 5.0]));
+        let prims = layout(&chart_of(&plot, &extra), 400.0, 300.0, &Half);
+        let titles: Vec<&Label> = prims
+            .iter()
+            .filter_map(|p| match p {
+                Prim::Text(l) if l.bold && l.size > 12.0 => Some(l),
+                _ => None,
+            })
+            .collect();
+        assert!(titles.len() >= 2, "{}", titles.len());
+        for t in titles {
+            assert!(t.text.chars().count() as f32 * t.size * 0.5 <= 400.0 * 0.8 + 1.0);
+        }
+    }
+
+    #[test]
+    fn a_title_without_text_over_many_series_says_chart_title() {
+        let both = format!("{}{}", series(0, "A", &[1.0]), series(1, "B", &[2.0]));
+        let plot = BARS.replace("SER", &both);
+        let prims = layout(&chart_of(&plot, "<c:title/>"), 300.0, 200.0, &Half);
+        assert!(texts(&prims).contains(&"Chart Title".to_string()));
+        let none = layout(&chart_of(&plot, ""), 300.0, 200.0, &Half);
+        assert!(!texts(&none).contains(&"Chart Title".to_string()));
     }
 }

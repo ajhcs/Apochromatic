@@ -648,13 +648,14 @@ fn build_groups<'a>(
             area.height - 50.0
         };
         let per = if horizontal {
-            let shown = crate::chart::format::format_number(&source, high.abs().max(low.abs()));
+            let shown =
+                crate::chart::format::format_number(&source, high.abs().max(low.abs()).ceil());
             let chars = if percent {
                 4
             } else {
-                shown.chars().count().max(2)
+                shown.chars().count().max(1)
             };
-            font.size * (chars as f32 * 0.55 + 1.0) + 8.0
+            font.size * (chars as f32 * 0.55 + 0.6) + 4.0
         } else {
             font.size * 1.4
         };

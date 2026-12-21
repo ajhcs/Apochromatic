@@ -297,6 +297,41 @@ impl Ctx<'_> {
         });
     }
 
+    /// The colour of the n-th of `count` series or points. The chart style
+    /// picks the scheme: 1 is greys, 2 the accents in turn, and 3 to 8 one
+    /// accent from dark to light (the same again every eight styles).
+    pub fn series_color(&self, n: usize, count: usize) -> Color {
+        let mode = (usize::from(self.chart.style).max(1) - 1) % 8;
+        match mode {
+            1 => self.accent(n),
+            0 => {
+                const TINTS: [f32; 6] = [0.885, 0.55, 0.78, 0.925, 0.70, 0.30];
+                let grey = 1.0 - TINTS[n % 6];
+                Color::rgb(grey, grey, grey)
+            }
+            _ => {
+                let base = self.accent(mode - 2);
+                if count < 2 {
+                    return base;
+                }
+                let place = (n.min(count - 1) + 1) as f32 / (count + 1) as f32;
+                let amount = (place - 0.4) * 1.4;
+                let (toward, share) = if amount < 0.0 {
+                    (0.0, -amount)
+                } else {
+                    (1.0, amount)
+                };
+                let mix = |v: f32| v + (toward - v) * share;
+                Color {
+                    red: mix(base.red),
+                    green: mix(base.green),
+                    blue: mix(base.blue),
+                    alpha: base.alpha,
+                }
+            }
+        }
+    }
+
     /// The accent for the n-th series or point, and darker and lighter
     /// turns of them after the sixth, as Office does.
     pub fn accent(&self, n: usize) -> Color {
@@ -313,7 +348,11 @@ impl Ctx<'_> {
     /// Fill, outline and marker for a series, or one of its points.
     pub fn look(&self, plot: &Plot, series: &Series, order: usize, point: Option<usize>) -> Look {
         let color_at = point.filter(|_| plot.vary_colors).unwrap_or(order);
-        let base = self.accent(color_at);
+        let count = match point {
+            Some(_) if plot.vary_colors => series.values.len(),
+            _ => self.chart.plots.iter().map(|p| p.series.len()).sum(),
+        };
+        let base = self.series_color(color_at, count);
         let own: Option<&Shape> = point.and_then(|p| series.points.get(&p));
         let fill = match own.map(|s| s.fill).filter(|f| *f != Spec::Auto) {
             Some(spec) => spec,
