@@ -60,6 +60,8 @@ pub enum Entry<Message> {
         stays: bool,
         /// A small icon after its label, marking what kind of item it is.
         badge: Option<Icon>,
+        /// Non-interactive sample at the trailing edge, with its fixed width.
+        preview: Option<(f32, Element<'static, std::convert::Infallible>)>,
     },
     /// A line between groups of items.
     Divider,
@@ -114,7 +116,19 @@ pub struct Action<Message> {
 }
 
 impl<Message> Entry<Message> {
-    /// An item that sends `message` when chosen.
+    /// Show a fixed-width visual sample at the end of this item.
+    pub fn preview(
+        mut self,
+        width: f32,
+        sample: Element<'static, std::convert::Infallible>,
+    ) -> Self {
+        if let Entry::Item { preview, .. } = &mut self {
+            *preview = Some((width, sample));
+        }
+        self
+    }
+
+    /// An item that sends its message when chosen.
     pub fn item(label: impl Into<String>, message: Message) -> Self {
         Entry::Item {
             icon: None,
@@ -123,6 +137,7 @@ impl<Message> Entry<Message> {
             checked: false,
             stays: false,
             badge: None,
+            preview: None,
         }
     }
 
@@ -460,12 +475,17 @@ fn natural_width<Message>(entries: &[Entry<Message>]) -> f32 {
         .iter()
         .map(|entry| match entry {
             Entry::Item {
-                icon, label, badge, ..
+                icon,
+                label,
+                badge,
+                preview,
+                ..
             } => {
                 font::measure(label, Type::LabelLarge)
                     + ROW_ROOM
                     + if icon.is_some() { ICON_ROOM } else { 0.0 }
                     + if badge.is_some() { BADGE_ROOM } else { 0.0 }
+                    + preview.as_ref().map_or(0., |(width, _)| width + 12.)
             }
             Entry::Heading(label) => font::measure(label, Type::LabelMedium) + 2.0 * 16.0,
             Entry::Note(note) => font::measure(note, Type::BodyMedium) + 2.0 * 16.0,
@@ -509,10 +529,12 @@ fn entry_view<'a, Message: Clone + 'a>(entry: Entry<Message>) -> Element<'a, Pic
             checked,
             stays,
             badge,
+            preview,
         } => component::list_row_badged(
             icon,
             label,
             badge,
+            preview.map(|(_, sample)| sample.map(|never| match never {})),
             0.0,
             checked,
             Some(Pick {
@@ -874,20 +896,21 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer>
                 let (color, width) = if open {
                     (scheme.primary, 2.0)
                 } else if state.hovered {
-                    (scheme.on_surface, 1.0)
+                    (scheme.primary, 1.0)
                 } else {
-                    (scheme.outline, 1.0)
+                    (faded(scheme.outline, 0.66), 1.0)
                 };
                 Border {
                     color,
                     width,
-                    radius: shape::EXTRA_SMALL.into(),
+                    radius: shape::MEDIUM.into(),
                 }
             }
         };
         let container = match self.look {
-            Look::Quiet if lit => scheme.secondary_container,
-            _ => Color::TRANSPARENT,
+            Look::Quiet if lit => super::glass::face(scheme.secondary_container, false),
+            Look::Quiet => Background::Color(Color::TRANSPARENT),
+            Look::Outlined => super::glass::well(&scheme),
         };
         renderer.fill_quad(
             Quad {
@@ -895,7 +918,7 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer>
                 border,
                 ..Quad::default()
             },
-            Background::Color(container),
+            container,
         );
         if self.look == Look::Quiet && state.hovered {
             renderer.fill_quad(

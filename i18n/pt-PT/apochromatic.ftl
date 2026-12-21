@@ -48,6 +48,13 @@ markup-tool-select = Selecionar
 markup-tool-area = Seleção retangular
 markup-tool-sketch = Esboço
 markup-tool-draw = Desenhar
+markup-tool-notation = Marcas à mão livre
+markup-notation-help = Selecione primeiro o texto ou arraste o ponteiro sobre a página.
+markup-notation-drag = Arraste o ponteiro sobre a imagem para adicionar uma marca.
+markup-notation-bracket = Parênteses retos
+markup-notation-crossed-off = Riscar com um X
+markup-notation-circle = Círculo
+markup-notation-box = Moldura
 markup-tool-shapes = Formas
 markup-tool-text-box = Caixa de texto
 markup-tool-highlight = Realçar
@@ -326,7 +333,9 @@ pages-export-stopped = a exportação foi interrompida
 ## Start window
 
 app-start-hint = Abra ou largue aqui um ficheiro PDF, de imagem, SVG ou Markdown.
-app-start-open = Abrir…
+app-start-open = Abrir ficheiro
+app-start-practice = Testar marcações
+app-start-practice-tip = Pratique num PDF de exemplo
 app-title-dev = { $title } (desenvolvimento)
 app-viewer-missing = { $kind }: este visualizador ainda não está feito.
 app-cannot-open = O Apochromatic não consegue abrir este tipo de ficheiro.

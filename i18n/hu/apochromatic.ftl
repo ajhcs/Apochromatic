@@ -47,6 +47,13 @@ markup-tool-select = Kijelölés
 markup-tool-area = Téglalap alakú kijelölés
 markup-tool-sketch = Vázlat
 markup-tool-draw = Rajzolás
+markup-tool-notation = Kézi jelölések
+markup-notation-help = Előbb jelöljön ki szöveget, vagy húzza a mutatót az oldalon.
+markup-notation-drag = Jelölés hozzáadásához húzza a mutatót a képen.
+markup-notation-bracket = Szögletes zárójelek
+markup-notation-crossed-off = Áthúzás X-szel
+markup-notation-circle = Kör
+markup-notation-box = Keret
 markup-tool-shapes = Alakzatok
 markup-tool-text-box = Szövegdoboz
 markup-tool-highlight = Kiemelés
@@ -322,7 +329,9 @@ pages-export-stopped = az exportálás leállt
 ## Start window
 
 app-start-hint = Nyisson meg vagy húzzon ide egy PDF-, kép-, SVG- vagy Markdown-fájlt.
-app-start-open = Megnyitás…
+app-start-open = Fájl megnyitása
+app-start-practice = Jelölés kipróbálása
+app-start-practice-tip = Gyakoroljon egy minta PDF-fájlon
 app-title-dev = { $title } (fejlesztői)
 app-viewer-missing = { $kind }: ez a megjelenítő még nem készült el.
 app-cannot-open = A Apochromatic nem tudja megnyitni ezt a fájltípust.

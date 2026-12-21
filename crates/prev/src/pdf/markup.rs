@@ -80,6 +80,7 @@ pub enum Tool {
     Sketch,
     Draw,
     Shape(Shape),
+    Notation(super::notation::Notation),
     TextBox,
     Highlight(TextMarkup),
     Note,

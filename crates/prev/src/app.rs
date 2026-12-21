@@ -17,8 +17,7 @@ use prev::pdf::window::{self as pdf_window, Effect, PdfWindow};
 use prev::shortcuts::{self, Action};
 use prev::ui::button::{self, Kind};
 use prev::ui::component::Backdrop;
-use prev::ui::dir::row;
-use prev::ui::{Icon, Type, component, icon, style};
+use prev::ui::{Icon, Type, component, style};
 use prev::{column, row};
 use prev::{dialog, omarchy, portal, ui};
 use prev_store::settings::{self, Appearance, SYSTEM_LANGUAGE, Settings};
@@ -26,7 +25,9 @@ use raw_window_handle::RawWindowHandle;
 
 use crate::External;
 
+mod lens;
 mod settings_view;
+mod welcome;
 
 /// The app id desktops match windows and launchers by: prev.run
 /// reversed. Inside the Flatpak it is the Flatpak's own, which takes three
@@ -302,6 +303,8 @@ pub enum Message {
     StorageChosen(Storage, Result<Option<PathBuf>, String>),
     AutoHideToolbarToggled(bool),
     Perform(window::Id, Action),
+    OpenFormat(window::Id, dialog::Format),
+    Practice(window::Id),
     DialogFinished(window::Id, Result<Vec<PathBuf>, String>),
     AppearanceSelected(Appearance),
     /// A language tag, or `system`.
@@ -622,11 +625,12 @@ impl Prev {
 
     fn open_window_with_id(&mut self, content: Content) -> (window::Id, Task<Message>) {
         let size = match content {
-            Content::Start => Size::new(640.0, 480.0),
-            Content::Document(_) => Size::new(900.0, 700.0),
+            Content::Start => Size::new(1024.0, 592.0),
+            Content::Document(_) => Size::new(1060.0, 760.0),
         };
         let (id, opened) = window::open(window::Settings {
             size,
+            min_size: matches!(content, Content::Start).then_some(Size::new(420., 410.)),
             platform_specific: platform_settings(),
             // Windows with markup that would be lost ask first.
             exit_on_close_request: false,
@@ -1151,6 +1155,36 @@ impl Prev {
                 _ => Task::none(),
             },
             Message::Perform(id, action) => self.perform(id, action),
+            Message::OpenFormat(id, format) => {
+                Task::perform(dialog::open_format(format), move |result| {
+                    Message::DialogFinished(id, result)
+                })
+            }
+            Message::Practice(id) => match welcome::practice_file() {
+                Ok(path) => {
+                    let path = prev_store::paths::canonical(&path);
+                    let opened = self.open_paths(vec![path.clone()]);
+                    let Some(target) = self.window_showing(&path) else {
+                        return opened;
+                    };
+                    let markup = self.with_pdf(target, |pdf| {
+                        pdf.prepare_practice();
+                        if pdf.markup_bar_shown() {
+                            Task::none()
+                        } else {
+                            pdf.update(pdf_window::Message::ToggleMarkupBar)
+                        }
+                    });
+                    Task::batch([opened, markup])
+                }
+                Err(error) => {
+                    if let Some(window) = self.windows.get_mut(&id) {
+                        window.notice =
+                            Some(prev::fl!("app-cannot-read", error = error.to_string()));
+                    }
+                    Task::none()
+                }
+            },
             Message::DialogFinished(id, result) => match result {
                 Ok(paths) => self.open_paths_if_any(paths),
                 Err(error) => {
@@ -1580,7 +1614,7 @@ impl Prev {
             return text("").into();
         };
         let body = match &window.content {
-            Content::Start => start_view(id),
+            Content::Start => welcome::view(id, window.size, ui::Scheme::of(&self.theme).dark),
             Content::Document(Document { pdf: Some(pdf), .. }) => {
                 pdf.view().map(move |message| Message::Pdf(id, message))
             }
@@ -2039,7 +2073,7 @@ fn quit<T>() -> Task<T> {
 }
 
 /// Colors offered for the scheme when the system accent is not used,
-/// prev's blue first.
+/// Apochromatic's periwinkle first.
 const ACCENT_SWATCHES: [Color; 11] = [
     ui::scheme::DEFAULT_SEED,
     Color::from_rgb8(0x00, 0x89, 0x7b),
@@ -2054,7 +2088,7 @@ const ACCENT_SWATCHES: [Color; 11] = [
     Color::from_rgb8(0x75, 0x75, 0x75),
 ];
 
-/// The color picked in the settings, or prev's blue.
+/// The color picked in the settings, or Apochromatic's periwinkle.
 fn chosen_accent(settings: &Settings) -> Color {
     settings
         .accent_color
@@ -2130,44 +2164,6 @@ fn with_close<'a>(id: window::Id, content: Element<'a, Message>) -> Element<'a, 
         Some(close) => stack![content, container(close).align_right(Fill).padding(8)].into(),
         None => content,
     }
-}
-
-fn start_view(id: window::Id) -> Element<'static, Message> {
-    let hints = [Action::Open, Action::Settings]
-        .into_iter()
-        .filter_map(|action| Some((action, shortcuts::label(action)?)))
-        .map(|(action, label)| {
-            row![
-                ui::styled(action_name(action), Type::BodyMedium).style(style::on_surface_variant),
-                ui::styled(label, Type::LabelLarge),
-            ]
-            .spacing(8)
-            .into()
-        });
-    let content = container(
-        column![
-            icon::filled(Icon::Draft, 64).style(style::primary_text),
-            ui::styled("Apochromatic", Type::DisplaySmall),
-            ui::styled(prev::fl!("app-start-hint"), Type::BodyLarge)
-                .style(style::on_surface_variant),
-            ui::with_icon(Kind::Filled, Icon::FolderOpen, prev::fl!("app-start-open"))
-                .size(button::Size::Medium)
-                .on_press(Message::Perform(id, Action::Open)),
-            row(hints).spacing(24),
-        ]
-        .spacing(16)
-        .align_x(Center),
-    )
-    .center(Fill)
-    .style(style::surface);
-    let settings = component::tool(
-        Icon::Settings,
-        action_name(Action::Settings),
-        Some(Message::Perform(id, Action::Settings)),
-    );
-    let corner =
-        std::iter::once(settings).chain(prev::ui::close_window(Message::CloseRequested(id)));
-    stack![content, container(row(corner)).align_right(Fill).padding(8)].into()
 }
 
 fn document_view(document: &Document) -> Element<'_, Message> {
@@ -2247,14 +2243,6 @@ fn wayland_surface(window: &dyn window::Window) -> Option<usize> {
         RawWindowHandle::Win32(handle) => Some(handle.hwnd.get() as usize),
         RawWindowHandle::AppKit(handle) => Some(handle.ns_view.as_ptr() as usize),
         _ => None,
-    }
-}
-
-fn action_name(action: Action) -> String {
-    match action {
-        Action::Open => prev::fl!("action-open"),
-        Action::Settings => prev::fl!("action-settings"),
-        _ => String::new(),
     }
 }
 

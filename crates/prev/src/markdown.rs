@@ -42,7 +42,6 @@ const MAX_WIDTH: f32 = 860.0;
 /// Text sizes to step through; `NORMAL_SIZE` is 100%.
 const SIZES: &[f32] = &[10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 24.0, 28.0, 32.0, 40.0];
 const NORMAL_SIZE: usize = 3;
-const SEARCH_WIDTH: f32 = 240.0;
 /// Sizes a document exports at, as (choice id, pixels per point).
 const PICTURE_SIZES: &[(&str, f32)] = &[("1", 1.0), ("2", 2.0)];
 /// The longest side a picture may have; WebP allows no more.
@@ -3440,111 +3439,62 @@ impl MarkdownWindow {
             )
         };
         let has_matches = found > 0;
-        let search = component::search_bar(
+        use ui::toolbar::{Priority, Toolbar};
+        let mut bar = Toolbar::new(
+            width,
+            self.fullscreen,
+            Message::ToggleFullscreen,
+            Message::CloseWindow,
+        );
+        bar.group([ui::open_file(Message::Open)], Priority::Open);
+        bar.zoom(
+            (
+                crate::fl!("markdown-smaller-text"),
+                (self.size > 0).then_some(Message::ZoomOut),
+            ),
+            crate::fl!(
+                "markdown-zoom",
+                percent = ((self.zoom() * 100.0).round() as i64)
+            ),
+            (crate::fl!("markdown-actual-size"), Message::ActualSize),
+            (
+                crate::fl!("markdown-larger-text"),
+                (self.size + 1 < SIZES.len()).then_some(Message::ZoomIn),
+            ),
+        );
+        if self.kind == Kind::Markdown {
+            // The filled icon shows a column with margins. The outline
+            // would look like three columns.
+            bar.tool(
+                component::tip(
+                    ui::icon_button(Icon::WidthNormal)
+                        .always_filled()
+                        .selected(!self.full_width)
+                        .on_press(Message::ToggleFullWidth),
+                    crate::fl!("markdown-limit-width"),
+                ),
+                Priority::Fit,
+            );
+        }
+
+        bar.actions();
+        bar.search(
             text_input(&crate::fl!("markdown-search"), &self.query)
                 .align_x(crate::ui::dir::input_align(&self.query))
                 .id(self.search_id.clone())
                 .on_input(Message::SearchChanged)
                 .on_submit(Message::NextMatch),
-            vec![
-                ui::styled(matches, Type::LabelMedium)
-                    .style(style::on_surface_variant)
-                    .wrapping(text::Wrapping::None)
-                    .into(),
-                ui::icon_button(Icon::KeyboardArrowUp)
-                    .size(button::Size::ExtraSmall)
-                    .on_press_maybe(has_matches.then_some(Message::PreviousMatch))
-                    .into(),
-                ui::icon_button(Icon::KeyboardArrowDown)
-                    .size(button::Size::ExtraSmall)
-                    .on_press_maybe(has_matches.then_some(Message::NextMatch))
-                    .into(),
-            ],
-            SEARCH_WIDTH,
+            matches,
+            has_matches.then_some((Message::PreviousMatch, Message::NextMatch)),
+            &self.search_in_more,
         );
-        use component::{DIVIDER_WIDTH, TOOL_WIDTH};
-        let tools = |count: f32| count * TOOL_WIDTH + (count - 1.0) * 4.0;
-        let zoom = self.zoom();
-        // Each slot: its content, its width, and when it moves into "More", lowest first.
-        let mut slots: Vec<(Element<'_, Message>, f32, Option<u8>)> = vec![
-            // Open, with room for the divider after it.
-            (
-                ui::open_file(Message::Open),
-                TOOL_WIDTH + DIVIDER_WIDTH + 8.0,
-                Some(6),
-            ),
-            (
-                component::group([
-                    component::tool(
-                        Icon::ZoomOut,
-                        crate::fl!("markdown-smaller-text"),
-                        (self.size > 0).then_some(Message::ZoomOut),
-                    ),
-                    ui::styled(
-                        crate::fl!("markdown-zoom", percent = ((zoom * 100.0).round() as i64)),
-                        Type::LabelLarge,
-                    )
-                    .width(48)
-                    .align_x(Center)
-                    .into(),
-                    component::tool(
-                        Icon::ZoomIn,
-                        crate::fl!("markdown-larger-text"),
-                        (self.size + 1 < SIZES.len()).then_some(Message::ZoomIn),
-                    ),
-                ]),
-                TOOL_WIDTH * 2.0 + 48.0 + 8.0,
-                Some(0),
-            ),
-        ];
-        let actual_size = component::toggle_tool(
-            Icon::OneToOne,
-            crate::fl!("markdown-actual-size"),
-            self.size == NORMAL_SIZE,
-            Message::ActualSize,
-        );
-        slots.push(match self.kind {
-            Kind::Markdown => (
-                component::group([
-                    // Lit while the text keeps to its reading width, as it
-                    // does at first. The icon stays filled, a column with
-                    // margins; its outline reads as three columns.
-                    component::tip(
-                        ui::icon_button(Icon::WidthNormal)
-                            .always_filled()
-                            .selected(!self.full_width)
-                            .on_press(Message::ToggleFullWidth),
-                        crate::fl!("markdown-limit-width"),
-                    ),
-                    actual_size,
-                    component::toggle_tool(
-                        Icon::EditDocument,
-                        crate::fl!("markdown-edit-source"),
-                        self.source_shown,
-                        Message::ToggleSource,
-                    ),
-                ]),
-                tools(3.0),
-                Some(2),
-            ),
-            Kind::Text => (actual_size, TOOL_WIDTH, Some(2)),
-        });
-        // Search and what follows sit on the right.
-        let right = slots.len();
-        slots.push((search, SEARCH_WIDTH, Some(1)));
-        let panels = slots.len();
-        slots.push((
-            component::group([component::toggle_tool(
-                Icon::Info,
-                crate::fl!("markdown-inspector"),
-                self.inspector,
-                Message::ToggleInspector,
-            )]),
-            DIVIDER_WIDTH + tools(1.0) + 8.0,
-            Some(3),
-        ));
         if self.kind == Kind::Markdown {
-            slots.push((
+            bar.edit(
+                crate::fl!("markdown-edit-source"),
+                self.source_shown,
+                Some(Message::ToggleSource),
+            );
+            bar.tool(
                 ui::export::menu(
                     crate::fl!("markdown-export"),
                     (!self.items.is_empty()).then_some(Message::Export),
@@ -3552,70 +3502,27 @@ impl MarkdownWindow {
                     self.export_menu,
                     Message::ExportMenu,
                 ),
-                TOOL_WIDTH,
-                Some(4),
-            ));
+                Priority::Export,
+            );
         }
-        slots.push((
-            component::group([
-                component::floating_bars_toggle(Message::ToggleFloatingBars),
-                component::tool(
-                    Icon::Settings,
-                    crate::fl!("markdown-settings"),
-                    Some(Message::OpenSettings),
-                ),
-            ]),
-            tools(2.0),
-            Some(5),
-        ));
-        // The window's own buttons end the bar, after More.
-        let window_buttons = ui::window_buttons(
-            self.fullscreen,
-            Message::ToggleFullscreen,
-            Message::CloseWindow,
+        bar.tool(
+            component::toggle_tool(
+                Icon::Info,
+                crate::fl!("markdown-inspector"),
+                self.inspector,
+                Message::ToggleInspector,
+            ),
+            Priority::Inspect,
         );
-        let width = width
-            - window_buttons
-                .as_ref()
-                .map_or(0.0, |_| ui::WINDOW_BUTTONS_WIDTH + component::TOOLBAR_GAP);
-        let widths: Vec<(f32, Option<u8>)> = slots
-            .iter()
-            .map(|(_, width, order)| (*width, *order))
-            .collect();
-        let shown = component::fitting_slots(width, &widths);
-        self.search_in_more.set(!shown[right]);
-        // A divider sets the panels apart from the search bar beside them.
-        let divided = shown[panels] && shown[right];
-        let mut bar = crate::line![].spacing(8).align_y(Center);
-        let mut hidden = Vec::new();
-        for (index, ((element, _, _), shown)) in slots.into_iter().zip(shown).enumerate() {
-            if index == right {
-                bar = bar.push(iced::widget::space::horizontal());
-            }
-            if !shown {
-                hidden.push(element);
-                continue;
-            }
-            if index == panels && divided {
-                bar = bar.push(component::toolbar_divider());
-            }
-            bar = bar.push(element);
-            if index == 0 {
-                bar = bar.push(component::toolbar_divider());
-            }
-        }
-        if !hidden.is_empty() {
-            bar = bar.push(component::overflow(
-                hidden,
-                self.overflow_open,
-                Message::Overflow(!self.overflow_open),
-                Message::Overflow(false),
-            ));
-        }
-        if let Some(buttons) = window_buttons {
-            bar = bar.push(buttons);
-        }
-        container(bar).height(Fill).align_y(Center).into()
+        bar.options(
+            Message::ToggleFloatingBars,
+            (crate::fl!("markdown-settings"), Message::OpenSettings),
+        );
+        bar.finish(
+            self.overflow_open,
+            Message::Overflow(!self.overflow_open),
+            Message::Overflow(false),
+        )
     }
 
     fn inspector_view(&self) -> Element<'_, Message> {

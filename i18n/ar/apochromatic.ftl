@@ -48,6 +48,13 @@ markup-tool-select = تحديد
 markup-tool-area = تحديد مستطيل
 markup-tool-sketch = تخطيط
 markup-tool-draw = رسم
+markup-tool-notation = علامات يدوية
+markup-notation-help = حدّد النص أولًا أو اسحب على الصفحة.
+markup-notation-drag = اسحب على الصورة لإضافة علامة.
+markup-notation-bracket = أقواس مربعة
+markup-notation-crossed-off = شطب بعلامة ×
+markup-notation-circle = دائرة
+markup-notation-box = إطار
 markup-tool-shapes = الأشكال
 markup-tool-text-box = مربع نص
 # The button that opens the menu of highlight, underline and strikethrough.
@@ -425,7 +432,9 @@ pages-export-stopped = توقف التصدير
 
 # Under the app name in a window with no file open.
 app-start-hint = افتح ملف PDF أو صورة أو SVG أو Markdown، أو أفلته هنا.
-app-start-open = فتح…
+app-start-open = فتح ملف
+app-start-practice = جرّب التوصيف
+app-start-practice-tip = تدرّب على ملف PDF نموذجي
 # A window title in a development build; $title is the usual title.
 app-title-dev = { $title } (إصدار التطوير)
 # $kind is one of the app-kind- names below.

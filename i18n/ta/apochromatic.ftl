@@ -49,6 +49,13 @@ markup-tool-select = தேர்ந்தெடு
 markup-tool-area = செவ்வகத் தேர்வு
 markup-tool-sketch = ஸ்கெட்ச்
 markup-tool-draw = வரை
+markup-tool-notation = கையால் வரைந்த குறிகள்
+markup-notation-help = முதலில் உரையைத் தேர்ந்தெடுக்கவும் அல்லது பக்கத்தில் இழுக்கவும்.
+markup-notation-drag = குறியிடப் படத்தின் மீது இழுக்கவும்.
+markup-notation-bracket = சதுர அடைப்புக்குறிகள்
+markup-notation-crossed-off = பெருக்கல் குறியிடு
+markup-notation-circle = வட்டம்
+markup-notation-box = பெட்டி
 markup-tool-shapes = வடிவங்கள்
 markup-tool-text-box = உரைப் பெட்டி
 markup-tool-highlight = தனிப்படுத்து
@@ -324,7 +331,9 @@ pages-export-stopped = ஏற்றுமதி நின்றுவிட்�
 ## Start window
 
 app-start-hint = PDF, படம், SVG அல்லது Markdown கோப்பைத் திறக்கவும் அல்லது இங்கே விடவும்.
-app-start-open = திற…
+app-start-open = கோப்பைத் திற
+app-start-practice = மார்க்அப்பை முயல்க
+app-start-practice-tip = மாதிரி PDF கோப்பில் பயிற்சி செய்யவும்
 app-title-dev = { $title } (மேம்பாடு)
 app-viewer-missing = { $kind }: இந்தக் காட்டி இன்னும் உருவாக்கப்படவில்லை.
 app-cannot-open = Apochromatic-ஆல் இந்த வகைக் கோப்பைத் திறக்க முடியாது.

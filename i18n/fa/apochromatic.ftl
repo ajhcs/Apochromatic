@@ -48,6 +48,13 @@ markup-tool-select = انتخاب
 markup-tool-area = انتخاب مستطیلی
 markup-tool-sketch = طراحی آزاد
 markup-tool-draw = ترسیم
+markup-tool-notation = نشانه‌های دست‌کشیده
+markup-notation-help = ابتدا متن را انتخاب کنید یا نشانگر را روی صفحه بکشید.
+markup-notation-drag = برای افزودن نشانه، نشانگر را روی تصویر بکشید.
+markup-notation-bracket = کروشه
+markup-notation-crossed-off = ضربدر زدن
+markup-notation-circle = دایره
+markup-notation-box = کادر
 markup-tool-shapes = شکل‌ها
 markup-tool-text-box = کادر متن
 # The button that opens the menu of highlight, underline and strikethrough.
@@ -389,7 +396,9 @@ pages-export-stopped = صادر کردن متوقف شد
 
 # Under the app name in a window with no file open.
 app-start-hint = یک پروندهٔ PDF، تصویر، SVG یا Markdown را باز کنید یا اینجا رها کنید.
-app-start-open = باز کردن…
+app-start-open = باز کردن پرونده
+app-start-practice = تمرین حاشیه‌نویسی
+app-start-practice-tip = روی یک PDF نمونه تمرین کنید
 # A window title in a development build; $title is the usual title.
 app-title-dev = { $title } (نسخهٔ توسعه)
 # $kind is one of the app-kind- names below.

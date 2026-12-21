@@ -18,7 +18,7 @@ use iced::{
 use super::font::Type;
 use super::icon::{self, Icon};
 use super::motion::{Motion, Spring};
-use super::{Scheme, elevation, state_layer};
+use super::{Scheme, glass, state_layer};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -318,6 +318,13 @@ impl Look {
         }
         let full = height / 2.0;
         let selected = self.selected == Some(true);
+        if self.kind == Kind::Standard
+            && self.shape == Shape::Round
+            && self.position == Position::Alone
+        {
+            // Keep the ends of a toolbar lens tucked into their pill.
+            return [if pressed { full * 0.72 } else { full }; 4];
+        }
         let outer = if pressed {
             self.size.pressed()
         } else {
@@ -402,11 +409,8 @@ fn colors(scheme: &Scheme, kind: Kind, selected: Option<bool>, enabled: bool) ->
         },
         (Kind::Elevated, Some(true)) => plain(Some(scheme.primary), scheme.on_primary),
         (Kind::Standard, None | Some(false)) => plain(None, scheme.on_surface_variant),
-        // Selected toolbar tools get a tonal container, as in M3 toolbars.
-        (Kind::Standard, Some(true)) => plain(
-            Some(scheme.secondary_container),
-            scheme.on_secondary_container,
-        ),
+        // Selected controls remain distinct from the low-contrast hover tint.
+        (Kind::Standard, Some(true)) => plain(Some(scheme.primary), scheme.on_primary),
         (Kind::Tab, None | Some(false)) => plain(None, scheme.on_surface_variant),
         (Kind::Tab, Some(true)) => plain(None, scheme.primary),
         (Kind::Row, None | Some(false)) => plain(None, scheme.on_surface_variant),
@@ -682,7 +686,21 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer> for Built<'
         let state = tree.state.downcast_ref::<State>();
         let scheme = Scheme::of(theme);
         let bounds = layout.bounds();
-        let colors = colors(&scheme, self.look.kind, self.look.selected, self.enabled());
+        let Some(clip) = bounds.intersection(viewport) else {
+            return;
+        };
+        let kind = self.look.kind;
+        // Inset just the reflection and fill. Hit targets and focus order
+        // still use the entire button, including the spaces between tools.
+        let bounds = if kind == Kind::Standard
+            && self.look.position == Position::Alone
+            && bounds.width.min(bounds.height) > 12.0
+        {
+            bounds.shrink(2.0)
+        } else {
+            bounds
+        };
+        let colors = colors(&scheme, kind, self.look.selected, self.enabled());
         let [top_left, top_right, bottom_right, bottom_left] = state
             .corners
             .map(|spring| spring.value.clamp(0.0, bounds.height / 2.0));
@@ -697,7 +715,18 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer> for Built<'
             width: if colors.outline.is_some() { 1.0 } else { 0.0 },
             radius,
         };
-        let shadow = elevation::shadow(&scheme, colors.level);
+        let raised = self.enabled()
+            && colors.container.is_some()
+            && matches!(
+                kind,
+                Kind::Filled | Kind::Tonal | Kind::Standard | Kind::Elevated
+            );
+        let strength = (state.layer.value / state_layer::HOVERED).clamp(0.0, 1.0);
+        let shadow = if raised && !state.pressed && self.look.position == Position::Alone {
+            glass::depth(&scheme, 1.0 + f32::from(colors.level) + strength)
+        } else {
+            Shadow::default()
+        };
         if colors.container.is_some() || colors.outline.is_some() || colors.level > 0 {
             renderer.fill_quad(
                 Quad {
@@ -706,7 +735,10 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer> for Built<'
                     shadow,
                     snap: true,
                 },
-                Background::Color(colors.container.unwrap_or(Color::TRANSPARENT)),
+                match colors.container {
+                    Some(color) if raised => glass::face(color, state.pressed),
+                    _ => Background::Color(colors.container.unwrap_or(Color::TRANSPARENT)),
+                },
             );
         }
         if state.layer.value > 0.001 {
@@ -720,11 +752,26 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer> for Built<'
                     shadow: Shadow::default(),
                     snap: true,
                 },
-                Background::Color(Color {
-                    a: state.layer.value,
-                    ..colors.content
-                }),
+                if kind == Kind::Standard && colors.container.is_none() {
+                    glass::face(scheme.primary_container, state.pressed)
+                        .scale_alpha(0.62 * strength)
+                } else {
+                    Background::Color(Color {
+                        a: state.layer.value,
+                        ..colors.content
+                    })
+                },
             );
+        }
+        // A connected group has asymmetric ends. Its shared gradient
+        // carries the highlight without drawing a separate rim per segment.
+        if self.look.position == Position::Alone && (raised || kind == Kind::Standard) {
+            let light = if raised {
+                0.62 + 0.25 * strength
+            } else {
+                0.7 * strength
+            };
+            glass::draw_rim(renderer, bounds, clip, top_left, light);
         }
         if state.focused && state.focus_visible {
             renderer.fill_quad(
@@ -743,9 +790,6 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer> for Built<'
         }
         // Content too wide for the button, such as a long label in a
         // narrow sidebar, is cut off at the button's edge.
-        let Some(clip) = bounds.intersection(viewport) else {
-            return;
-        };
         self.content.as_widget().draw(
             &tree.children[0],
             renderer,
@@ -768,7 +812,7 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer> for Built<'
         _renderer: &iced::Renderer,
     ) -> mouse::Interaction {
         if self.enabled() && cursor.is_over(layout.bounds()) {
-            mouse::Interaction::Idle
+            mouse::Interaction::Pointer
         } else {
             mouse::Interaction::default()
         }

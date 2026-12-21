@@ -47,6 +47,13 @@ markup-tool-select = Επιλογή
 markup-tool-area = Ορθογώνια επιλογή
 markup-tool-sketch = Σκίτσο
 markup-tool-draw = Σχεδίαση
+markup-tool-notation = Χειρόγραφη σήμανση
+markup-notation-help = Επιλέξτε πρώτα κείμενο ή σύρετε τον δείκτη στη σελίδα.
+markup-notation-drag = Σύρετε τον δείκτη στην εικόνα για να προσθέσετε ένα σημάδι.
+markup-notation-bracket = Αγκύλες
+markup-notation-crossed-off = Διαγραφή με Χ
+markup-notation-circle = Κύκλος
+markup-notation-box = Πλαίσιο
 markup-tool-shapes = Σχήματα
 markup-tool-text-box = Πλαίσιο κειμένου
 markup-tool-highlight = Επισήμανση
@@ -322,7 +329,9 @@ pages-export-stopped = η εξαγωγή διακόπηκε
 ## Start window
 
 app-start-hint = Ανοίξτε ή αφήστε εδώ ένα αρχείο PDF, εικόνας, SVG ή Markdown.
-app-start-open = Άνοιγμα…
+app-start-open = Άνοιγμα αρχείου
+app-start-practice = Δοκιμή σήμανσης
+app-start-practice-tip = Εξασκηθείτε σε ένα δείγμα PDF
 app-title-dev = { $title } (ανάπτυξη)
 app-viewer-missing = { $kind }: αυτό το πρόγραμμα προβολής δεν έχει υλοποιηθεί ακόμη.
 app-cannot-open = Το Apochromatic δεν μπορεί να ανοίξει αυτό το είδος αρχείου.

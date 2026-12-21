@@ -127,7 +127,7 @@ dependencies = [
 
 [[package]]
 name = "apochromatic"
-version = "2.5.0"
+version = "2.5.1"
 dependencies = [
  "ashpd",
  "bytes",
@@ -139,6 +139,7 @@ dependencies = [
  "iced_runtime",
  "image",
  "interprocess",
+ "liquid-rust",
  "muda",
  "objc2 0.6.4",
  "objc2-app-kit 0.3.2",
@@ -1639,6 +1640,9 @@ name = "glam"
 version = "0.25.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "151665d9be52f9bb40fc7966565d39666f2d1e69233571b71b87791c7e0528b3"
+dependencies = [
+ "bytemuck",
+]
 
 [[package]]
 name = "glob"
@@ -2636,6 +2640,16 @@ name = "linux-raw-sys"
 version = "0.12.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
+
+[[package]]
+name = "liquid-rust"
+version = "0.2.6"
+dependencies = [
+ "bytemuck",
+ "glam",
+ "slotmap",
+ "wgpu",
+]
 
 [[package]]
 name = "litrs"
@@ -3733,7 +3747,7 @@ checksum = "e8cf8e6a8aa66ce33f63993ffc4ea4271eb5b0530a9002db8455ea6050c77bfa"
 
 [[package]]
 name = "prev-image"
-version = "2.5.0"
+version = "2.5.1"
 dependencies = [
  "bytes",
  "flate2",
@@ -3751,7 +3765,7 @@ dependencies = [
 
 [[package]]
 name = "prev-pdf"
-version = "2.5.0"
+version = "2.5.1"
 dependencies = [
  "futures",
  "futures-channel",
@@ -3763,7 +3777,7 @@ dependencies = [
 
 [[package]]
 name = "prev-store"
-version = "2.5.0"
+version = "2.5.1"
 dependencies = [
  "serde",
  "tempfile",

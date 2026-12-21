@@ -21,6 +21,7 @@ workspace = true
 winresource = "0.1"
 
 [dependencies]
+liquid-rust = { path = "../../vendor/liquid-rust" }
 bytes = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 iced = { version = "0.14", features = ["advanced", "canvas", "highlighter", "image-without-codecs", "markdown"] }

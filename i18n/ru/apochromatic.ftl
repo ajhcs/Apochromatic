@@ -48,6 +48,13 @@ markup-tool-select = Выделение
 markup-tool-area = Прямоугольное выделение
 markup-tool-sketch = Набросок
 markup-tool-draw = Рисование
+markup-tool-notation = Пометки от руки
+markup-notation-help = Сначала выделите текст или проведите указателем по странице.
+markup-notation-drag = Проведите указателем по изображению, чтобы добавить пометку.
+markup-notation-bracket = Квадратные скобки
+markup-notation-crossed-off = Зачеркнуть крестом
+markup-notation-circle = Круг
+markup-notation-box = Рамка
 markup-tool-shapes = Фигуры
 markup-tool-text-box = Текстовое поле
 # The button that opens the menu of highlight, underline and strikethrough.
@@ -412,7 +419,9 @@ pages-export-stopped = экспорт прерван
 
 # Under the app name in a window with no file open.
 app-start-hint = Откройте или перетащите сюда документ PDF, изображение, рисунок SVG или файл Markdown.
-app-start-open = Открыть…
+app-start-open = Открыть файл
+app-start-practice = Проба разметки
+app-start-practice-tip = Потренируйтесь на пробном PDF
 # A window title in a development build; $title is the usual title.
 app-title-dev = { $title } (разработка)
 # $kind is one of the app-kind- names below.

@@ -2,7 +2,10 @@
 //! annotations, the select tool moves and resizes them, and every change
 //! goes to the document thread and into the undo history.
 
+mod rough;
+
 use std::sync::Arc;
+use std::time::Instant;
 
 use iced::Task;
 use iced::advanced::image::Allocation;
@@ -20,6 +23,7 @@ use crate::i18n::Describe;
 use crate::pdf::history::{Change, History, Stack, Step};
 use crate::pdf::layout;
 use crate::pdf::markup::{self, Handle, Shape, Tool};
+use crate::pdf::notation::Notation;
 
 /// Preview's default markup colors.
 pub const RED: Rgb = Rgb::new(0.93, 0.16, 0.14);
@@ -100,6 +104,7 @@ pub enum Outgoing {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Creation {
     Shape(Shape),
+    Notation(Notation, u32, Instant),
     TextBox,
     Note,
     Area,
@@ -347,6 +352,7 @@ pub enum EditMessage {
     SetTool(Tool),
     Style(StyleChange),
     MarkupColor(Rgb),
+    NotationColor(Rgb),
     Delete,
     Deselect,
     Undo,
@@ -471,6 +477,21 @@ impl PdfViewer {
                 let mut annotation = markup::stroke_annotation(points, false, self.edit.style)?;
                 if *sketch {
                     annotation.style.dashed = false;
+                }
+                Some((*page, annotation))
+            }
+            Drag::Create {
+                page,
+                creation: Creation::Notation(kind, seed, _),
+                start,
+                current,
+            } => {
+                let mut annotation =
+                    kind.annotation(rough::drag_rect(*start, *current), self.edit.style, *seed);
+                if let Some(progress) = self.edit.notation_progress()
+                    && let Kind::Ink(strokes) = &mut annotation.kind
+                {
+                    rough::reveal(strokes, progress);
                 }
                 Some((*page, annotation))
             }
@@ -636,6 +657,12 @@ impl PdfViewer {
                     points: vec![point],
                     sketch: self.edit.tool == Tool::Sketch,
                 });
+                return Some(Task::batch(tasks));
+            }
+            Tool::Notation(kind) => {
+                self.edit.selected = None;
+                self.edit.drag =
+                    create(Creation::Notation(kind, rough::next_seed(), Instant::now()));
                 return Some(Task::batch(tasks));
             }
             Tool::Shape(shape) => {
@@ -1342,6 +1369,11 @@ impl PdfViewer {
     ) -> Task<PdfMessage> {
         let dragged = (current.x - start.x).hypot(current.y - start.y) >= CLICK_DISTANCE;
         match creation {
+            Creation::Notation(kind, seed, _) => {
+                // Always commit the entire mark, even during the draw-on preview.
+                let mark = kind.annotation(rough::drag_rect(start, current), self.edit.style, seed);
+                self.add(page, mark, None, false)
+            }
             Creation::Shape(shape) => {
                 let (start, end) = if dragged {
                     self.constrained(shape, start, current)
@@ -1955,6 +1987,13 @@ impl PdfViewer {
                 self.edit.drag = None;
                 let commit = self.commit_text();
                 self.edit.tool = tool;
+                if let Tool::Notation(kind) = tool
+                    && (self.selection.is_some() || self.edit.area.is_some())
+                {
+                    self.edit.tool = Tool::Select;
+                    self.edit.selected = None;
+                    return Task::batch([commit, self.notate_selection(kind)]);
+                }
                 if let Tool::Highlight(style) = tool
                     && self.selection.is_some()
                 {
@@ -1973,6 +2012,12 @@ impl PdfViewer {
                     self.edit.area = None;
                 }
                 commit
+            }
+            EditMessage::NotationColor(color) => {
+                // Choosing ink before applying a mark must never recolor a
+                // previously selected annotation.
+                self.edit.style.color = Some(color);
+                Task::none()
             }
             EditMessage::Style(change) => {
                 if change.is_text() {

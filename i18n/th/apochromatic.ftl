@@ -47,6 +47,13 @@ markup-tool-select = เลือก
 markup-tool-area = การเลือกแบบสี่เหลี่ยม
 markup-tool-sketch = ร่างภาพ
 markup-tool-draw = วาด
+markup-tool-notation = เครื่องหมายลายมือ
+markup-notation-help = เลือกข้อความก่อนหรือลากบนหน้าเอกสาร
+markup-notation-drag = ลากบนภาพเพื่อใส่เครื่องหมาย
+markup-notation-bracket = วงเล็บเหลี่ยม
+markup-notation-crossed-off = กากบาท
+markup-notation-circle = วงกลม
+markup-notation-box = กรอบ
 markup-tool-shapes = รูปทรง
 markup-tool-text-box = กล่องข้อความ
 markup-tool-highlight = ไฮไลท์
@@ -311,7 +318,9 @@ pages-export-stopped = การส่งออกหยุดลง
 ## Start window
 
 app-start-hint = เปิดหรือวางไฟล์ PDF รูปภาพ SVG หรือ Markdown
-app-start-open = เปิด…
+app-start-open = เปิดไฟล์
+app-start-practice = ลองใช้มาร์กอัป
+app-start-practice-tip = ฝึกใช้มาร์กอัปกับไฟล์ PDF ตัวอย่าง
 app-title-dev = { $title } (รุ่นพัฒนา)
 app-viewer-missing = { $kind }: ยังไม่มีตัวแสดงผลนี้
 app-cannot-open = Apochromatic เปิดไฟล์ประเภทนี้ไม่ได้

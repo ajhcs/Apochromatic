@@ -9,7 +9,7 @@ use iced::advanced::{Clipboard, Shell};
 use iced::mouse::{self, Cursor};
 use iced::{Element, Event, Length, Point, Rectangle, Size, Theme, Vector, keyboard};
 
-use super::{Scheme, elevation, shape};
+use super::{Scheme, glass, shape};
 
 const GAP: f32 = 4.0;
 
@@ -55,13 +55,7 @@ pub fn surface<'a, Message: 'a>(content: impl Into<Element<'a, Message>>) -> Ele
         .padding([8, 0])
         .style(|theme: &Theme| {
             let scheme = Scheme::of(theme);
-            iced::widget::container::Style {
-                background: Some(scheme.chrome.into()),
-                border: iced::border::rounded(shape::LARGE),
-                shadow: elevation::shadow(&scheme, 2),
-                text_color: Some(scheme.on_surface),
-                ..Default::default()
-            }
+            glass::surface(&scheme, shape::LARGE, 0.98)
         })
         .into()
 }

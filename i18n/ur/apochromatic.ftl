@@ -47,6 +47,13 @@ markup-tool-select = منتخب کریں
 markup-tool-area = مستطیل انتخاب
 markup-tool-sketch = خاکہ
 markup-tool-draw = ڈرا کریں
+markup-tool-notation = ہاتھ سے بنے نشان
+markup-notation-help = پہلے متن منتخب کریں یا صفحے پر ڈریگ کریں۔
+markup-notation-drag = نشان لگانے کے لیے تصویر پر ڈریگ کریں۔
+markup-notation-bracket = مربع قوسین
+markup-notation-crossed-off = کراس لگائیں
+markup-notation-circle = دائرہ
+markup-notation-box = خانہ
 markup-tool-shapes = اشکال
 markup-tool-text-box = ٹیکسٹ باکس
 markup-tool-highlight = نمایاں کریں
@@ -325,7 +332,9 @@ pages-export-stopped = برآمد کرنا رک گیا
 ## Start window
 
 app-start-hint = کوئی PDF، تصویر، SVG یا Markdown فائل کھولیں یا یہاں ڈراپ کریں۔
-app-start-open = کھولیں…
+app-start-open = فائل کھولیں
+app-start-practice = مارک اپ آزمائیں
+app-start-practice-tip = نمونہ PDF پر مشق کریں
 app-title-dev = { $title } (ڈیولپمنٹ)
 app-viewer-missing = { $kind }: یہ ویوئر ابھی تیار نہیں ہوا۔
 app-cannot-open = Apochromatic اس قسم کی فائل نہیں کھول سکتا۔

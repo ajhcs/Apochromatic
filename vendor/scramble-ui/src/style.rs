@@ -7,7 +7,7 @@ use iced::widget::{
 };
 use iced::{Background, Border, Color, Theme, border};
 
-use super::{Scheme, blend, elevation, faded, shape, state_layer};
+use super::{Scheme, blend, faded, glass, shape, state_layer};
 
 // Containers.
 
@@ -37,7 +37,11 @@ pub fn surface_container(theme: &Theme) -> container::Style {
 /// The window's chrome: toolbars, side panels and the like.
 pub fn chrome(theme: &Theme) -> container::Style {
     let scheme = Scheme::of(theme);
-    filled(scheme.chrome, scheme.on_surface)
+    container::Style {
+        background: Some(glass::chrome(&scheme, 1.0)),
+        text_color: Some(scheme.on_surface),
+        ..Default::default()
+    }
 }
 
 /// A Markdown code block: a rounded panel a step above the page.
@@ -52,11 +56,7 @@ pub fn code_block(theme: &Theme) -> container::Style {
 /// A modal dialog.
 pub fn dialog(theme: &Theme) -> container::Style {
     let scheme = Scheme::of(theme);
-    container::Style {
-        border: border::rounded(shape::surface()),
-        shadow: elevation::shadow(&scheme, 3),
-        ..filled(scheme.chrome, scheme.on_surface)
-    }
+    glass::surface(&scheme, shape::surface(), 0.97)
 }
 
 /// Dims the window behind a dialog.
@@ -71,8 +71,12 @@ pub fn scrim(theme: &Theme) -> container::Style {
 pub fn tooltip(theme: &Theme) -> container::Style {
     let scheme = Scheme::of(theme);
     container::Style {
-        border: border::rounded(shape::EXTRA_SMALL),
-        ..filled(scheme.inverse_surface, scheme.inverse_on_surface)
+        border: border::rounded(shape::SMALL),
+        shadow: glass::depth(&scheme, 2.0),
+        ..filled(
+            faded(scheme.inverse_surface, 0.97),
+            scheme.inverse_on_surface,
+        )
     }
 }
 
@@ -80,11 +84,7 @@ pub fn tooltip(theme: &Theme) -> container::Style {
 /// dialogs are, rather than inverted.
 pub fn snackbar(theme: &Theme) -> container::Style {
     let scheme = Scheme::of(theme);
-    container::Style {
-        border: border::rounded(shape::EXTRA_SMALL),
-        shadow: elevation::shadow(&scheme, 3),
-        ..filled(scheme.surface_container_highest, scheme.on_surface)
-    }
+    glass::surface(&scheme, shape::LARGE, 0.97)
 }
 
 /// Corner radius of sidebar thumbnails, which are clipped to it.
@@ -153,18 +153,18 @@ pub fn error_text(theme: &Theme) -> iced::widget::text::Style {
 pub fn outlined_field(theme: &Theme, status: text_input::Status) -> text_input::Style {
     let scheme = Scheme::of(theme);
     let (color, width) = match status {
-        text_input::Status::Active => (scheme.outline, 1.0),
-        text_input::Status::Hovered => (scheme.on_surface, 1.0),
+        text_input::Status::Active => (faded(scheme.outline, 0.66), 1.0),
+        text_input::Status::Hovered => (scheme.primary, 1.0),
         text_input::Status::Focused { .. } => (scheme.primary, 2.0),
         text_input::Status::Disabled => (faded(scheme.on_surface, 0.12), 1.0),
     };
     let disabled = matches!(status, text_input::Status::Disabled);
     text_input::Style {
-        background: Background::Color(Color::TRANSPARENT),
+        background: glass::well(&scheme),
         border: Border {
             color,
             width,
-            radius: shape::EXTRA_SMALL.into(),
+            radius: shape::MEDIUM.into(),
         },
         icon: scheme.on_surface_variant,
         placeholder: scheme.on_surface_variant,
@@ -181,19 +181,19 @@ pub fn outlined_field(theme: &Theme, status: text_input::Status) -> text_input::
 pub fn outlined_select(theme: &Theme, status: pick_list::Status) -> pick_list::Style {
     let scheme = Scheme::of(theme);
     let (color, width) = match status {
-        pick_list::Status::Active => (scheme.outline, 1.0),
-        pick_list::Status::Hovered => (scheme.on_surface, 1.0),
+        pick_list::Status::Active => (faded(scheme.outline, 0.66), 1.0),
+        pick_list::Status::Hovered => (scheme.primary, 1.0),
         pick_list::Status::Opened { .. } => (scheme.primary, 2.0),
     };
     pick_list::Style {
         text_color: scheme.on_surface,
         placeholder_color: scheme.on_surface_variant,
         handle_color: scheme.on_surface_variant,
-        background: Background::Color(Color::TRANSPARENT),
+        background: glass::well(&scheme),
         border: Border {
             color,
             width,
-            radius: shape::EXTRA_SMALL.into(),
+            radius: shape::MEDIUM.into(),
         },
     }
 }
@@ -202,12 +202,12 @@ pub fn outlined_select(theme: &Theme, status: pick_list::Status) -> pick_list::S
 pub fn select_menu(theme: &Theme) -> menu::Style {
     let scheme = Scheme::of(theme);
     menu::Style {
-        background: Background::Color(scheme.chrome),
-        border: border::rounded(shape::EXTRA_SMALL),
+        background: glass::chrome(&scheme, 0.98),
+        border: glass::rim(&scheme, shape::MEDIUM),
         text_color: scheme.on_surface,
         selected_text_color: scheme.on_surface,
         selected_background: Background::Color(faded(scheme.on_surface, 0.08)),
-        shadow: elevation::shadow(&scheme, 2),
+        shadow: glass::depth(&scheme, 3.0),
     }
 }
 
@@ -225,31 +225,30 @@ pub fn bare_field(theme: &Theme, _status: text_input::Status) -> text_input::Sty
     }
 }
 
-/// The M3 Expressive slider: a thick track and a narrow handle with a gap
-/// on each side. The gap is drawn as a border in `backdrop`, the color
-/// behind the slider.
+/// A rounded thumb on a narrow rail. Keep the original 44-point hit target.
 pub fn slider(backdrop: Color) -> impl Fn(&Theme, slider_widget::Status) -> slider_widget::Style {
     move |theme, status| {
         let scheme = Scheme::of(theme);
-        let handle_width = match status {
-            slider_widget::Status::Dragged => 2,
-            _ => 4,
+        let radius = match status {
+            slider_widget::Status::Hovered => 10.0,
+            slider_widget::Status::Dragged => 8.0,
+            _ => 9.0,
         };
         slider_widget::Style {
             rail: slider_widget::Rail {
                 backgrounds: (
-                    Background::Color(scheme.primary),
-                    Background::Color(scheme.secondary_container),
+                    glass::face(scheme.primary, false),
+                    Background::Color(faded(scheme.on_surface_variant, 0.18)),
                 ),
                 width: SLIDER_TRACK,
-                border: border::rounded(shape::SMALL),
+                border: border::rounded(shape::FULL),
             },
             handle: slider_widget::Handle {
-                shape: slider_widget::HandleShape::Rectangle {
-                    width: handle_width + 2 * SLIDER_GAP as u16,
-                    border_radius: (f32::from(handle_width) / 2.0 + SLIDER_GAP).into(),
-                },
-                background: Background::Color(scheme.primary),
+                shape: slider_widget::HandleShape::Circle { radius },
+                background: glass::face(
+                    scheme.primary,
+                    matches!(status, slider_widget::Status::Dragged),
+                ),
                 border_width: SLIDER_GAP,
                 border_color: backdrop,
             },
@@ -257,11 +256,9 @@ pub fn slider(backdrop: Color) -> impl Fn(&Theme, slider_widget::Status) -> slid
     }
 }
 
-pub const SLIDER_TRACK: f32 = 16.0;
-pub const SLIDER_GAP: f32 = 6.0;
-/// Handle height plus the gap drawn above and below it. M3 uses a 44 px
-/// handle; panels full of sliders use a shorter one at desktop density.
-pub const SLIDER_HEIGHT: f32 = 32.0 + 2.0 * SLIDER_GAP;
+pub const SLIDER_TRACK: f32 = 6.0;
+pub const SLIDER_GAP: f32 = 1.5;
+pub const SLIDER_HEIGHT: f32 = 44.0;
 
 /// The M3 switch.
 pub fn switch(theme: &Theme, status: toggler::Status) -> toggler::Style {
@@ -285,18 +282,16 @@ pub fn switch(theme: &Theme, status: toggler::Status) -> toggler::Style {
     } else {
         track
     };
-    let fade = |color: Color| if disabled { faded(color, 0.38) } else { color };
     toggler::Style {
-        background: Background::Color(fade(track)),
-        background_border_width: 2.0,
-        background_border_color: fade(outline),
-        foreground: Background::Color(fade(handle)),
+        background: glass::face(track, !toggled).scale_alpha(if disabled { 0.38 } else { 1.0 }),
+        background_border_width: 1.0,
+        background_border_color: faded(outline, if disabled { 0.28 } else { 0.72 }),
+        foreground: glass::face(handle, false).scale_alpha(if disabled { 0.38 } else { 1.0 }),
         foreground_border_width: 0.0,
         foreground_border_color: Color::TRANSPARENT,
         text_color: Some(scheme.on_surface),
         border_radius: None,
-        // A bigger handle when on, as in M3.
-        padding_ratio: if toggled { 0.125 } else { 0.25 },
+        padding_ratio: if toggled { 0.108 } else { 0.16 },
     }
 }
 
@@ -317,7 +312,11 @@ pub fn checkbox(theme: &Theme, status: checkbox_widget::Status) -> checkbox_widg
         Color::TRANSPARENT
     };
     checkbox_widget::Style {
-        background: Background::Color(fade(fill)),
+        background: if checked {
+            glass::face(fill, false).scale_alpha(if disabled { 0.38 } else { 1.0 })
+        } else {
+            Background::Color(fade(fill))
+        },
         icon_color: fade(scheme.on_primary),
         border: Border {
             color: fade(if checked {
@@ -325,8 +324,8 @@ pub fn checkbox(theme: &Theme, status: checkbox_widget::Status) -> checkbox_widg
             } else {
                 scheme.on_surface_variant
             }),
-            width: 2.0,
-            radius: 2.0.into(),
+            width: 1.5,
+            radius: 5.0.into(),
         },
         text_color: Some(fade(scheme.on_surface)),
     }

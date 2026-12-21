@@ -45,6 +45,13 @@ markup-tool-select = בחירה
 markup-tool-area = בחירה מלבנית
 markup-tool-sketch = סקיצה
 markup-tool-draw = ציור
+markup-tool-notation = סימונים ביד חופשית
+markup-notation-help = יש לבחור תחילה טקסט או לגרור את הסמן על הדף.
+markup-notation-drag = כדי להוסיף סימון יש לגרור את הסמן על התמונה.
+markup-notation-bracket = סוגריים מרובעים
+markup-notation-crossed-off = סימון ב־X
+markup-notation-circle = עיגול
+markup-notation-box = מסגרת
 markup-tool-shapes = צורות
 markup-tool-text-box = תיבת טקסט
 markup-tool-highlight = הדגשה
@@ -326,7 +333,9 @@ pages-export-stopped = הייצוא הופסק
 ## Start window
 
 app-start-hint = אפשר לפתוח או לשחרר כאן קובץ PDF, תמונה, SVG או Markdown.
-app-start-open = פתיחה…
+app-start-open = פתיחת קובץ
+app-start-practice = התנסות בסימון
+app-start-practice-tip = תרגול על קובץ PDF לדוגמה
 app-title-dev = { $title } (פיתוח)
 app-viewer-missing = { $kind }: המציג הזה עדיין לא קיים.
 app-cannot-open = Apochromatic לא יכול לפתוח קבצים מהסוג הזה.

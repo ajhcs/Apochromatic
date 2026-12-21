@@ -5,6 +5,7 @@
 pub use scramble_ui::*;
 
 pub mod export;
+pub mod toolbar;
 
 use iced::Element;
 

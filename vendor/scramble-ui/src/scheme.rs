@@ -7,9 +7,10 @@ use iced::theme::palette::{self, Extended, Pair};
 use iced::{Color, Theme};
 use material_colors::color::Argb;
 use material_colors::dynamic_color::{DynamicScheme, Variant};
+use material_colors::palette::TonalPalette;
 
-/// A neutral blue, for apps without a seed of their own.
-pub const DEFAULT_SEED: Color = Color::from_rgb8(0x2f, 0x6f, 0xde);
+/// Periwinkle from the glass A, used when no accent has been selected.
+pub const DEFAULT_SEED: Color = Color::from_rgb8(0x56, 0x62, 0xe8);
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Scheme {
@@ -49,31 +50,8 @@ pub struct Scheme {
     pub inverse_on_surface: Color,
     pub scrim: Color,
     pub shadow: Color,
-    /// The window's own chrome: its toolbars, side panels, menus and
-    /// dialogs. On Windows and macOS, the system's title bar color, so
-    /// the app's bars run on from it; elsewhere the container tone.
+    /// The glass behind window controls, panels and menus.
     pub chrome: Color,
-}
-
-/// The system's title bar color, in light or dark: Windows 11's, and the
-/// window background macOS draws its title bar from. `None` where the
-/// theme has the say.
-fn system_chrome(dark: bool) -> Option<Color> {
-    if cfg!(windows) {
-        Some(if dark {
-            Color::from_rgb8(0x20, 0x20, 0x20)
-        } else {
-            Color::from_rgb8(0xf3, 0xf3, 0xf3)
-        })
-    } else if cfg!(target_os = "macos") {
-        Some(if dark {
-            Color::from_rgb8(0x1e, 0x1e, 0x1e)
-        } else {
-            Color::from_rgb8(0xec, 0xec, 0xec)
-        })
-    } else {
-        None
-    }
 }
 
 fn color(argb: Argb) -> Color {
@@ -101,7 +79,15 @@ impl Scheme {
         } else {
             Variant::TonalSpot
         };
-        let scheme = DynamicScheme::by_variant(argb(seed), &variant, dark, None);
+        let mut scheme = DynamicScheme::by_variant(argb(seed), &variant, dark, None);
+        // TonalSpot normally desaturates every accent to a fixed chroma.
+        // Carry richer accents through to active tools while keeping the
+        // generated light/dark contrast and the quieter neutral surfaces.
+        let accent = &scheme.source_color_hct;
+        if !grey && accent.get_chroma() > 36.0 {
+            scheme.primary_palette =
+                TonalPalette::of(accent.get_hue(), accent.get_chroma().min(64.0));
+        }
         Self {
             seed,
             dark,
@@ -138,7 +124,12 @@ impl Scheme {
             inverse_on_surface: color(scheme.inverse_on_surface()),
             scrim: color(scheme.scrim()),
             shadow: color(scheme.shadow()),
-            chrome: system_chrome(dark).unwrap_or_else(|| color(scheme.surface_container())),
+            // Keep the tint out of user content, including the page white.
+            chrome: crate::blend(
+                color(scheme.surface_container_low()),
+                color(scheme.primary()),
+                if dark { 0.075 } else { 0.06 },
+            ),
         }
     }
 
@@ -260,6 +251,31 @@ mod tests {
 
     fn luminance(color: Color) -> f32 {
         0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b
+    }
+
+    #[test]
+    fn glass_text_and_selected_tools_have_contrast() {
+        let relative = |c: Color| {
+            let [r, g, b, _] = c.into_linear();
+            0.2126 * r + 0.7152 * g + 0.0722 * b
+        };
+        let contrast = |a, b| {
+            let (x, y) = (relative(a), relative(b));
+            (x.max(y) + 0.05) / (x.min(y) + 0.05)
+        };
+        for dark in [false, true] {
+            for seed in [
+                DEFAULT_SEED,
+                Color::from_rgb8(0, 120, 212),
+                Color::from_rgb8(117, 117, 117),
+                Color::from_rgb8(255, 170, 0),
+            ] {
+                let s = Scheme::new(seed, dark);
+                assert!(contrast(s.on_surface, s.chrome) >= 4.5);
+                assert!(contrast(s.on_surface_variant, s.chrome) >= 4.5);
+                assert!(contrast(s.on_primary, s.primary) >= 4.5);
+            }
+        }
     }
 
     #[test]

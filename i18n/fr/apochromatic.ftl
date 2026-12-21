@@ -48,6 +48,13 @@ markup-tool-select = Sélectionner
 markup-tool-area = Sélection rectangulaire
 markup-tool-sketch = Esquisser
 markup-tool-draw = Dessiner
+markup-tool-notation = Marques à main levée
+markup-notation-help = Sélectionnez d’abord du texte ou faites glisser le pointeur sur la page.
+markup-notation-drag = Faites glisser le pointeur sur l’image pour ajouter une marque.
+markup-notation-bracket = Crochets
+markup-notation-crossed-off = Barrer en croix
+markup-notation-circle = Cercle
+markup-notation-box = Cadre
 markup-tool-shapes = Formes
 markup-tool-text-box = Zone de texte
 # The button that opens the menu of highlight, underline and strikethrough.
@@ -389,7 +396,9 @@ pages-export-stopped = l’exportation s’est interrompue
 
 # Under the app name in a window with no file open.
 app-start-hint = Ouvrez ou déposez un fichier PDF, image, SVG ou Markdown.
-app-start-open = Ouvrir…
+app-start-open = Ouvrir un fichier
+app-start-practice = Essayer d’annoter
+app-start-practice-tip = Exercez-vous sur un PDF d’exemple
 # A window title in a development build; $title is the usual title.
 app-title-dev = { $title } (dev)
 # $kind is one of the app-kind- names below.

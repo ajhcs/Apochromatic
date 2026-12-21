@@ -48,6 +48,13 @@ markup-tool-select = Seç
 markup-tool-area = Dikdörtgen seçim
 markup-tool-sketch = Karalama
 markup-tool-draw = Çiz
+markup-tool-notation = Elle çizilmiş işaretler
+markup-notation-help = Önce metni seçin veya sayfada sürükleyin.
+markup-notation-drag = İşaret eklemek için resmin üzerinde sürükleyin.
+markup-notation-bracket = Köşeli ayraçlar
+markup-notation-crossed-off = Çarpı koy
+markup-notation-circle = Daire
+markup-notation-box = Çerçeve
 markup-tool-shapes = Şekiller
 markup-tool-text-box = Metin kutusu
 # The button that opens the menu of highlight, underline and strikethrough.
@@ -389,7 +396,9 @@ pages-export-stopped = dışa aktarma durdu
 
 # Under the app name in a window with no file open.
 app-start-hint = Bir PDF, resim, SVG veya Markdown dosyası açın ya da buraya bırakın.
-app-start-open = Aç…
+app-start-open = Dosya aç
+app-start-practice = İşaretlemeyi dene
+app-start-practice-tip = Örnek bir PDF üzerinde alıştırma yapın
 # A window title in a development build; $title is the usual title.
 app-title-dev = { $title } (geliştirme)
 # $kind is one of the app-kind- names below.

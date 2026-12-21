@@ -48,6 +48,13 @@ markup-tool-select = Selecteren
 markup-tool-area = Rechthoekige selectie
 markup-tool-sketch = Schetsen
 markup-tool-draw = Tekenen
+markup-tool-notation = Handgetekende markeringen
+markup-notation-help = Selecteer eerst tekst of sleep over de pagina.
+markup-notation-drag = Sleep over de afbeelding om een markering toe te voegen.
+markup-notation-bracket = Vierkante haken
+markup-notation-crossed-off = Doorkruisen
+markup-notation-circle = Cirkel
+markup-notation-box = Kader
 markup-tool-shapes = Vormen
 markup-tool-text-box = Tekstvak
 # The button that opens the menu of highlight, underline and strikethrough.
@@ -389,7 +396,9 @@ pages-export-stopped = exporteren is gestopt
 
 # Under the app name in a window with no file open.
 app-start-hint = Open of sleep een PDF, afbeelding, SVG- of Markdown-bestand hierheen.
-app-start-open = Openen…
+app-start-open = Bestand openen
+app-start-practice = Annoteren oefenen
+app-start-practice-tip = Oefen met een voorbeeld-pdf
 # A window title in a development build; $title is the usual title.
 app-title-dev = { $title } (dev)
 # $kind is one of the app-kind- names below.

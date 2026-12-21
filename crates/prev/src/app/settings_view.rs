@@ -107,13 +107,17 @@ impl Prev {
         // scroll.
         let header = column![
             row![
+                iced::widget::image(super::welcome::BRAND.clone())
+                    .width(38)
+                    .height(38),
                 ui::aligned(ui::styled(prev::fl!("settings-title"), Type::HeadlineSmall)),
                 component::tip(
                     ui::icon_button(Icon::Close).on_press(Message::CloseSettings(id)),
                     prev::fl!("common-close")
                 ),
             ]
-            .align_y(Center),
+            .align_y(Center)
+            .spacing(12),
             tabs,
         ]
         .spacing(12);
@@ -159,7 +163,7 @@ impl Prev {
         let height = (window_height - 48.0).clamp(240.0, DIALOG_HEIGHT);
         let card = container(column![
             container(header).padding(iced::Padding {
-                top: 24.0,
+                top: 16.0,
                 right: 24.0,
                 bottom: 0.0,
                 left: 24.0,
@@ -175,7 +179,7 @@ impl Prev {
             .height(Fill),
             footer,
         ])
-        .width(Length::Fixed(520.0))
+        .width(Length::Fixed(576.0))
         .height(Length::Fixed(height))
         .style(style::dialog);
         // A click on the dimmed window around the dialog closes it. The

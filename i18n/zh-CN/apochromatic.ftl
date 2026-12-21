@@ -48,6 +48,13 @@ markup-tool-select = 选择
 markup-tool-area = 矩形选择
 markup-tool-sketch = 草绘
 markup-tool-draw = 绘制
+markup-tool-notation = 手绘标记
+markup-notation-help = 请先选择文本，或在页面上拖动。
+markup-notation-drag = 在图像上拖动以添加标记。
+markup-notation-bracket = 方括号
+markup-notation-crossed-off = 打叉
+markup-notation-circle = 圆圈
+markup-notation-box = 方框
 markup-tool-shapes = 形状
 markup-tool-text-box = 文本框
 # The button that opens the menu of highlight, underline and strikethrough.
@@ -362,7 +369,9 @@ pages-export-stopped = 导出已中断
 
 # Under the app name in a window with no file open.
 app-start-hint = 打开或拖入 PDF、图像、SVG 或 Markdown 文件。
-app-start-open = 打开…
+app-start-open = 打开文件
+app-start-practice = 试用标记
+app-start-practice-tip = 在示例 PDF 上练习
 # A window title in a development build; $title is the usual title.
 app-title-dev = { $title }（开发版）
 # $kind is one of the app-kind- names below.

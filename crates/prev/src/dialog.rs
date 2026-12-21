@@ -9,6 +9,40 @@ pub use portal::*;
 #[cfg(not(target_os = "linux"))]
 pub use native::*;
 
+/// The illustrated file shortcuts on the welcome screen. The regular Open
+/// action always includes every supported format.
+#[derive(Debug, Clone, Copy)]
+pub enum Format {
+    Pdf,
+    Png,
+    Jpeg,
+    Svg,
+    Text,
+}
+
+impl Format {
+    pub fn label(self) -> String {
+        match self {
+            Self::Pdf => crate::fl!("dialog-filter-pdf"),
+            Self::Png => "PNG".into(),
+            Self::Jpeg => "JPEG".into(),
+            Self::Svg => crate::fl!("dialog-filter-svg"),
+            Self::Text => crate::fl!("dialog-filter-text"),
+        }
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    fn extensions(self) -> &'static [&'static str] {
+        match self {
+            Self::Pdf => &["pdf"],
+            Self::Png => &["png"],
+            Self::Jpeg => &["jpeg", "jpg"],
+            Self::Svg => &["svg", "svgz"],
+            Self::Text => crate::filetype::TEXT_EXTENSIONS,
+        }
+    }
+}
+
 /// A drop-down menu in a file dialog: id, label, initial option id, and
 /// (option id, option label) pairs.
 pub struct Menu {
@@ -38,16 +72,32 @@ mod portal {
 
     /// Asks the user for files to open. Cancelling yields an empty list.
     pub async fn open_files() -> Result<Vec<PathBuf>, String> {
+        pick(None).await
+    }
+
+    pub async fn open_format(format: super::Format) -> Result<Vec<PathBuf>, String> {
+        pick(Some(format)).await
+    }
+
+    async fn pick(format: Option<super::Format>) -> Result<Vec<PathBuf>, String> {
         let all = filter(
             &crate::fl!("dialog-filter-all"),
             filetype::supported_mime_types().chain(filetype::TEXT_MIME_TYPES.iter().copied()),
         );
         let title = crate::fl!("dialog-open");
-        let request = SelectedFiles::open_file()
-            .title(title.as_str())
-            .multiple(true)
-            .filters([
-                all.clone(),
+        let filters = if let Some(format) = format {
+            use super::Format;
+            let types: &[&'static str] = match format {
+                Format::Pdf => filetype::PDF_MIME_TYPES,
+                Format::Png => &["image/png"],
+                Format::Jpeg => &["image/jpeg"],
+                Format::Svg => filetype::SVG_MIME_TYPES,
+                Format::Text => filetype::TEXT_MIME_TYPES,
+            };
+            vec![filter(&format.label(), types.iter().copied()), all]
+        } else {
+            vec![
+                all,
                 filter(
                     &crate::fl!("dialog-filter-pdf"),
                     filetype::PDF_MIME_TYPES.iter().copied(),
@@ -68,8 +118,14 @@ mod portal {
                     &crate::fl!("dialog-filter-text"),
                     filetype::TEXT_MIME_TYPES.iter().copied(),
                 ),
-            ])
-            .current_filter(all)
+            ]
+        };
+        let current = filters[0].clone();
+        let request = SelectedFiles::open_file()
+            .title(title.as_str())
+            .multiple(true)
+            .filters(filters)
+            .current_filter(current)
             .send()
             .await
             .map_err(|error| error.to_string())?;
@@ -243,6 +299,14 @@ mod native {
 
     /// Asks the user for files to open. Cancelling yields an empty list.
     pub async fn open_files() -> Result<Vec<PathBuf>, String> {
+        pick(None).await
+    }
+
+    pub async fn open_format(format: super::Format) -> Result<Vec<PathBuf>, String> {
+        pick(Some(format)).await
+    }
+
+    async fn pick(format: Option<super::Format>) -> Result<Vec<PathBuf>, String> {
         let all: Vec<&str> = [
             PDF,
             IMAGES,
@@ -251,19 +315,24 @@ mod native {
             filetype::TEXT_EXTENSIONS,
         ]
         .concat();
-        let files = starting(AsyncFileDialog::new())
-            .set_title(crate::fl!("dialog-open"))
-            .add_filter(crate::fl!("dialog-filter-all"), &all)
-            .add_filter(crate::fl!("dialog-filter-pdf"), PDF)
-            .add_filter(crate::fl!("dialog-filter-images"), IMAGES)
-            .add_filter(crate::fl!("dialog-filter-svg"), SVG)
-            .add_filter(
-                crate::fl!("dialog-filter-markdown"),
-                filetype::MARKDOWN_EXTENSIONS,
-            )
-            .add_filter(crate::fl!("dialog-filter-text"), filetype::TEXT_EXTENSIONS)
-            .pick_files()
-            .await;
+        let dialog = starting(AsyncFileDialog::new()).set_title(crate::fl!("dialog-open"));
+        let dialog = if let Some(format) = format {
+            dialog
+                .add_filter(format.label(), format.extensions())
+                .add_filter(crate::fl!("dialog-filter-all"), &all)
+        } else {
+            dialog
+                .add_filter(crate::fl!("dialog-filter-all"), &all)
+                .add_filter(crate::fl!("dialog-filter-pdf"), PDF)
+                .add_filter(crate::fl!("dialog-filter-images"), IMAGES)
+                .add_filter(crate::fl!("dialog-filter-svg"), SVG)
+                .add_filter(
+                    crate::fl!("dialog-filter-markdown"),
+                    filetype::MARKDOWN_EXTENSIONS,
+                )
+                .add_filter(crate::fl!("dialog-filter-text"), filetype::TEXT_EXTENSIONS)
+        };
+        let files = dialog.pick_files().await;
         let files: Vec<PathBuf> = files
             .unwrap_or_default()
             .iter()

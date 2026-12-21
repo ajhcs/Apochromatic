@@ -47,6 +47,13 @@ markup-tool-select = Vybrat
 markup-tool-area = Obdélníkový výběr
 markup-tool-sketch = Skica
 markup-tool-draw = Kreslit
+markup-tool-notation = Ruční značky
+markup-notation-help = Nejprve vyberte text nebo táhněte po stránce.
+markup-notation-drag = Tažením po obrázku přidejte značku.
+markup-notation-bracket = Hranaté závorky
+markup-notation-crossed-off = Přeškrtnout křížem
+markup-notation-circle = Kruh
+markup-notation-box = Rámeček
 markup-tool-shapes = Tvary
 markup-tool-text-box = Textové pole
 markup-tool-highlight = Zvýraznit
@@ -340,7 +347,9 @@ pages-export-stopped = export byl přerušen
 ## Start window
 
 app-start-hint = Otevřete nebo sem přetáhněte soubor PDF, obrázek, SVG nebo Markdown.
-app-start-open = Otevřít…
+app-start-open = Otevřít soubor
+app-start-practice = Zkusit anotace
+app-start-practice-tip = Vyzkoušejte si anotace na ukázkovém PDF
 app-title-dev = { $title } (vývoj)
 app-viewer-missing = { $kind }: tento prohlížeč zatím není hotový.
 app-cannot-open = Apochromatic tento typ souboru neumí otevřít.

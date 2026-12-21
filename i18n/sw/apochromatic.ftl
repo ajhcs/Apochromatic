@@ -49,6 +49,13 @@ markup-tool-select = Chagua
 markup-tool-area = Uteuzi wa mstatili
 markup-tool-sketch = Mchoro huru
 markup-tool-draw = Chora
+markup-tool-notation = Alama za mkono
+markup-notation-help = Chagua maandishi kwanza au buruta kwenye ukurasa.
+markup-notation-drag = Buruta kwenye picha ili kuweka alama.
+markup-notation-bracket = Mabano mraba
+markup-notation-crossed-off = Weka alama ya X
+markup-notation-circle = Duara
+markup-notation-box = Kisanduku
 markup-tool-shapes = Maumbo
 markup-tool-text-box = Kisanduku cha maandishi
 markup-tool-highlight = Angazia
@@ -327,7 +334,9 @@ pages-export-stopped = kuhamisha kumesimama
 ## Start window
 
 app-start-hint = Fungua au dondosha faili ya PDF, picha, SVG au Markdown.
-app-start-open = Fungua…
+app-start-open = Fungua faili
+app-start-practice = Jaribu alama
+app-start-practice-tip = Fanya mazoezi kwenye sampuli ya PDF
 app-title-dev = { $title } (usanidi)
 app-viewer-missing = { $kind }: kitazamaji hiki bado hakijatengenezwa.
 app-cannot-open = Apochromatic haiwezi kufungua aina hii ya faili.

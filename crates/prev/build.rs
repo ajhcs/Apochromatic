@@ -65,7 +65,8 @@ fn main() {
     ] {
         println!("cargo:rerun-if-changed={path}");
     }
-    println!("cargo:rerun-if-changed=../../packaging/windows/prev.ico");
+    let app_icon = "../../packaging/windows/ICO/Apochromatic.ico";
+    println!("cargo:rerun-if-changed={app_icon}");
     // The translations are embedded when prev compiles; a new or changed
     // language file must rebuild it.
     println!("cargo:rerun-if-changed=../../i18n");
@@ -76,7 +77,7 @@ fn main() {
     }
     let mut resource = winresource::WindowsResource::new();
     resource
-        .set_icon("../../packaging/windows/prev.ico")
+        .set_icon(app_icon)
         .set("ProductName", "Apochromatic")
         .set(
             "FileDescription",
@@ -89,6 +90,6 @@ fn main() {
         )
         .set("OriginalFilename", "Apochromatic.exe");
     if let Err(error) = resource.compile() {
-        panic!("could not embed prev's icon: {error}");
+        panic!("could not embed Apochromatic's icon: {error}");
     }
 }

@@ -47,6 +47,13 @@ markup-tool-select = Selectează
 markup-tool-area = Selecție dreptunghiulară
 markup-tool-sketch = Schiță
 markup-tool-draw = Desenează
+markup-tool-notation = Marcaje de mână
+markup-notation-help = Selectează mai întâi textul sau trage cursorul pe pagină.
+markup-notation-drag = Trage cursorul pe imagine pentru a adăuga un marcaj.
+markup-notation-bracket = Paranteze drepte
+markup-notation-crossed-off = Taie cu un X
+markup-notation-circle = Cerc
+markup-notation-box = Chenar
 markup-tool-shapes = Forme
 markup-tool-text-box = Casetă de text
 markup-tool-highlight = Evidențiază
@@ -333,7 +340,9 @@ pages-export-stopped = exportul s-a oprit
 ## Start window
 
 app-start-hint = Deschide sau trage aici un fișier PDF, o imagine, un desen SVG sau un fișier Markdown.
-app-start-open = Deschide…
+app-start-open = Deschide fișierul
+app-start-practice = Încearcă marcajele
+app-start-practice-tip = Exersează pe un PDF de exemplu
 app-title-dev = { $title } (dezvoltare)
 app-viewer-missing = { $kind }: acest vizualizator nu este încă gata.
 app-cannot-open = Apochromatic nu poate deschide acest tip de fișier.

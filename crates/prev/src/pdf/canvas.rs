@@ -293,7 +293,11 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
                 }
                 shell.capture_event();
             }
-            Event::Window(window::Event::RedrawRequested(_)) => {}
+            Event::Window(window::Event::RedrawRequested(_))
+                if self.viewer.edit.notation_progress().is_some() =>
+            {
+                shell.request_redraw();
+            }
             _ => {}
         }
     }

@@ -45,6 +45,13 @@ markup-tool-select = Valitse
 markup-tool-area = Suorakulmainen valinta
 markup-tool-sketch = Luonnos
 markup-tool-draw = Piirrä
+markup-tool-notation = Käsin piirretyt merkit
+markup-notation-help = Valitse ensin tekstiä tai vedä sivulla.
+markup-notation-drag = Lisää merkki vetämällä kuvassa.
+markup-notation-bracket = Hakasulkeet
+markup-notation-crossed-off = Rastita
+markup-notation-circle = Ympyrä
+markup-notation-box = Kehys
 markup-tool-shapes = Muodot
 markup-tool-text-box = Tekstiruutu
 markup-tool-highlight = Korosta
@@ -320,7 +327,9 @@ pages-export-stopped = vieminen keskeytyi
 ## Start window
 
 app-start-hint = Avaa tai pudota tähän PDF-, kuva-, SVG- tai Markdown-tiedosto.
-app-start-open = Avaa…
+app-start-open = Avaa tiedosto
+app-start-practice = Kokeile merkintöjä
+app-start-practice-tip = Harjoittele PDF-esimerkillä
 app-title-dev = { $title } (kehitys)
 app-viewer-missing = { $kind }: tätä katseluohjelmaa ei ole vielä tehty.
 app-cannot-open = Apochromatic ei voi avata tämäntyyppistä tiedostoa.

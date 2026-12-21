@@ -128,6 +128,9 @@ fn main() -> iced::Result {
     .settings(iced::Settings {
         fonts: ui::font::files()
             .chain([std::borrow::Cow::Borrowed(prev::pdf::signature::FONT_FILE)])
+            .chain([std::borrow::Cow::Borrowed(
+                include_bytes!("../assets/DMSerifDisplay-Regular.ttf").as_slice(),
+            )])
             .collect(),
         default_font: ui::font::TEXT,
         default_text_size: ui::font::DEFAULT_SIZE.into(),

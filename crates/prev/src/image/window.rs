@@ -594,7 +594,11 @@ impl ImageWindow {
         let (width, height) = self.items.get(self.current)?.size?;
         let image = (width as f32, height as f32);
         let viewport = (self.view.2, self.view.3);
-        let zoom = view::resolve_zoom(self.fit, image, viewport);
+        // Fit within the same mat as a PDF page. Keep the full viewport
+        // for placement so that zoom anchors and selections stay aligned.
+        let inset = 2.0 * crate::pdf::layout::MARGIN;
+        let frame = ((viewport.0 - inset).max(1.0), (viewport.1 - inset).max(1.0));
+        let zoom = view::resolve_zoom(self.fit, image, frame);
         Some(view::place(image, zoom, viewport))
     }
 
@@ -2022,7 +2026,7 @@ impl ImageWindow {
         let page = container(window)
             .width(Fill)
             .height(Fill)
-            .style(style::surface);
+            .style(style::surface_container);
         let page: Element<'_, Message> = match &self.notice {
             Some(notice) => {
                 component::snackbar_above_bar(page, notice, Message::DismissNotice, bottom)
@@ -2195,11 +2199,13 @@ impl ImageWindow {
             }
         };
         let is_svg = matches!(self.items[self.current].source, Source::Svg);
-        use component::{DIVIDER_WIDTH, TOOL_WIDTH};
-        let tools = |count: f32| count * TOOL_WIDTH + (count - 1.0) * 4.0;
-        // Each slot: its content, its width, when it goes into "More", lowest first, and a divider before it.
-        let mut slots: Vec<(Element<'_, Message>, f32, Option<u8>, bool)> = Vec::new();
-        // Open, and the sidebar's button when there are images to list.
+        use ui::toolbar::{Priority, Toolbar};
+        let mut bar = Toolbar::new(
+            width,
+            self.fullscreen,
+            Message::ToggleFullscreen,
+            Message::CloseWindow,
+        );
         let mut start = vec![ui::open_file(Message::Open)];
         if self.items.len() > 1 {
             start.push(component::toggle_tool(
@@ -2213,109 +2219,42 @@ impl ImageWindow {
                 Message::ToggleSidebar,
             ));
         }
-        let start_width = tools(start.len() as f32);
-        slots.push((
-            component::group(start),
-            start_width + DIVIDER_WIDTH + 8.0,
-            Some(9),
-            false,
-        ));
-        // As in the PDF toolbar: what is shown and the view on the left,
-        // editing, panels and export on the right.
-        let details_width = ui::font::measure(&details, Type::BodyMedium).ceil() + 8.0;
-        slots.push((
-            ui::styled(details, Type::BodyMedium)
-                .style(style::on_surface_variant)
-                .wrapping(text::Wrapping::None)
-                .into(),
-            details_width + DIVIDER_WIDTH + 8.0,
-            Some(0),
-            false,
-        ));
+        bar.group(start, Priority::Open);
         let zoom = self.markup_zoom().unwrap_or(self.zoom());
-        slots.push((
-            component::group([
-                component::tool(
-                    Icon::ZoomOut,
-                    crate::fl!("image-zoom-out"),
-                    Some(Message::ZoomOut),
-                ),
-                ui::styled(
-                    crate::fl!("image-zoom", percent = ((zoom * 100.0).round() as i64)),
-                    Type::LabelLarge,
-                )
-                .width(48)
-                .align_x(Center)
-                .into(),
-                component::tool(
-                    Icon::ZoomIn,
-                    crate::fl!("image-zoom-in"),
-                    Some(Message::ZoomIn),
-                ),
-            ]),
-            TOOL_WIDTH * 2.0 + 48.0 + 8.0,
-            Some(4),
-            false,
-        ));
+        bar.zoom(
+            (crate::fl!("image-zoom-out"), Some(Message::ZoomOut)),
+            crate::fl!("image-zoom", percent = ((zoom * 100.0).round() as i64)),
+            (crate::fl!("image-actual-size"), Message::ActualSize),
+            (crate::fl!("image-zoom-in"), Some(Message::ZoomIn)),
+        );
         let fitted = match self.markup() {
             Some(markup) => markup.window.fits_page(),
             None => self.fit == Fit::Fit,
         };
-        slots.push((
-            component::group([
-                component::toggle_tool(
-                    Icon::FitPage,
-                    crate::fl!("image-fit"),
-                    fitted,
-                    Message::FitToWindow,
-                ),
-                component::toggle_tool(
-                    Icon::OneToOne,
-                    crate::fl!("image-actual-size"),
-                    !fitted && (zoom - 1.0).abs() < 0.005,
-                    Message::ActualSize,
-                ),
-            ]),
-            tools(2.0),
-            Some(1),
-            false,
-        ));
-        let right = slots.len();
-        // Undo and redo act on the markup while there is some, and give
-        // way to the markup bar's own.
-        let markup_bar = self
-            .markup()
-            .is_some_and(|markup| markup.window.markup_bar_shown());
-        // Their room stays, so the bar does not shift as the markup bar
-        // comes and goes; they sit between Export and the bar's own
-        // buttons, as in a PDF window.
-        let undo: Element<'a, Message> = if markup_bar {
-            space().width(tools(2.0)).into()
-        } else {
-            let (can_undo, can_redo) = match self.markup() {
-                Some(markup) => markup.window.can_undo(),
-                None => (
-                    editor.is_some_and(|editor| editor.stack.can_undo()),
-                    editor.is_some_and(|editor| editor.stack.can_redo()),
-                ),
-            };
-            component::group([
-                when(
-                    Icon::Undo,
-                    crate::fl!("image-undo"),
-                    can_undo,
-                    Message::Undo,
-                ),
-                when(
-                    Icon::Redo,
-                    crate::fl!("image-redo"),
-                    can_redo,
-                    Message::Redo,
-                ),
-            ])
-        };
-        slots.push((
-            component::group([
+        bar.tool(
+            component::toggle_tool(
+                Icon::FitPage,
+                crate::fl!("image-fit"),
+                fitted,
+                Message::FitToWindow,
+            ),
+            Priority::Fit,
+        );
+        if !details.is_empty() {
+            let details_width = ui::font::measure(&details, Type::BodyMedium).ceil() + 8.0;
+            bar.push(
+                ui::styled(details, Type::BodyMedium)
+                    .style(style::on_surface_variant)
+                    .wrapping(text::Wrapping::None)
+                    .into(),
+                details_width,
+                Priority::Details,
+            );
+        }
+
+        bar.actions();
+        bar.group(
+            [
                 when(
                     Icon::RotateLeft,
                     crate::fl!("image-rotate-left"),
@@ -2328,6 +2267,11 @@ impl ImageWindow {
                     editable,
                     Message::Edit(Edit::RotateRight),
                 ),
+            ],
+            Priority::Rotate,
+        );
+        bar.group(
+            [
                 when(
                     Icon::Flip,
                     crate::fl!("image-flip-horizontal"),
@@ -2340,13 +2284,11 @@ impl ImageWindow {
                     editable,
                     Message::Edit(Edit::FlipVertical),
                 ),
-            ]),
-            tools(4.0),
-            Some(2),
-            false,
-        ));
-        slots.push((
-            component::group([
+            ],
+            Priority::Flip,
+        );
+        bar.group(
+            [
                 if markable {
                     component::toggle_tool(
                         Icon::HighlightAlt,
@@ -2363,13 +2305,11 @@ impl ImageWindow {
                     editable && self.selection.is_some(),
                     Message::Edit(Edit::Crop),
                 ),
-            ]),
-            tools(2.0),
-            Some(3),
-            false,
-        ));
-        slots.push((
-            component::group([
+            ],
+            Priority::Select,
+        );
+        bar.group(
+            [
                 edit_panel(
                     Icon::Resize,
                     crate::fl!("image-adjust-size-tool"),
@@ -2380,24 +2320,30 @@ impl ImageWindow {
                     crate::fl!("image-adjust-color-tool"),
                     Panel::AdjustColor,
                 ),
-                panel(Icon::Info, crate::fl!("image-inspector"), Panel::Inspector),
-                if markable {
-                    component::toggle_tool(
-                        Icon::EditDocument,
-                        crate::fl!("image-markup"),
-                        self.markup()
-                            .is_some_and(|markup| markup.window.markup_bar_shown()),
-                        Message::ToggleMarkup,
-                    )
-                } else {
-                    component::tool(Icon::EditDocument, crate::fl!("image-markup"), None)
-                },
-            ]),
-            DIVIDER_WIDTH + tools(4.0) + 8.0,
-            Some(5),
-            true,
-        ));
-        slots.push((
+            ],
+            Priority::Adjust,
+        );
+        let markup_bar = self
+            .markup()
+            .is_some_and(|markup| markup.window.markup_bar_shown());
+        let (can_undo, can_redo) = match self.markup() {
+            Some(markup) => markup.window.can_undo(),
+            None => (
+                editor.is_some_and(|editor| editor.stack.can_undo()),
+                editor.is_some_and(|editor| editor.stack.can_redo()),
+            ),
+        };
+        bar.history(
+            markup_bar,
+            (crate::fl!("image-undo"), can_undo.then_some(Message::Undo)),
+            (crate::fl!("image-redo"), can_redo.then_some(Message::Redo)),
+        );
+        bar.edit(
+            crate::fl!("image-markup"),
+            markup_bar,
+            markable.then_some(Message::ToggleMarkup),
+        );
+        bar.tool(
             ui::export::menu(
                 crate::fl!("image-export"),
                 (markable || is_svg).then_some(Message::Export),
@@ -2405,78 +2351,21 @@ impl ImageWindow {
                 self.export_menu,
                 Message::ExportMenu,
             ),
-            component::TOOL_WIDTH,
-            Some(6),
-            false,
-        ));
-        let undo_slot = slots.len();
-        slots.push((undo, tools(2.0), Some(7), false));
-        slots.push((
-            component::group([
-                component::floating_bars_toggle(Message::ToggleFloatingBars),
-                component::tool(
-                    Icon::Settings,
-                    crate::fl!("image-settings"),
-                    Some(Message::OpenSettings),
-                ),
-            ]),
-            TOOL_WIDTH * 2.0 + 4.0,
-            Some(8),
-            false,
-        ));
-        // The window's own buttons end the bar, after More.
-        let window_buttons = ui::window_buttons(
-            self.fullscreen,
-            Message::ToggleFullscreen,
-            Message::CloseWindow,
+            Priority::Export,
         );
-        let width = width
-            - window_buttons
-                .as_ref()
-                .map_or(0.0, |_| ui::WINDOW_BUTTONS_WIDTH + component::TOOLBAR_GAP);
-        let widths: Vec<(f32, Option<u8>)> = slots
-            .iter()
-            .map(|(_, width, order, _)| (*width, *order))
-            .collect();
-        let shown = component::fitting_slots(width, &widths);
-        let mut bar = crate::line![].spacing(8).align_y(Center);
-        let mut hidden = Vec::new();
-        let mut right_shown = false;
-        for (index, ((element, _, _, divider), shown)) in slots.into_iter().zip(shown).enumerate() {
-            if index == right {
-                bar = bar.push(space::horizontal());
-            }
-            if !shown {
-                // The room kept for undo while the markup bar has its own is not a button.
-                if !(index == undo_slot && markup_bar) {
-                    hidden.push(element);
-                }
-                continue;
-            }
-            // A divider sets a slot apart from shown tools on its side.
-            if divider && right_shown {
-                bar = bar.push(component::toolbar_divider());
-            }
-            right_shown |= index >= right;
-            bar = bar.push(element);
-            // Open and the details end with a divider.
-            if index < 2 {
-                bar = bar.push(component::toolbar_divider());
-            }
-        }
-        if !hidden.is_empty() {
-            bar = bar.push(component::overflow(
-                hidden,
-                self.overflow_open,
-                Message::ToggleOverflow,
-                Message::CloseOverflow,
-            ));
-        }
-        if let Some(buttons) = window_buttons {
-            bar = bar.push(buttons);
-        }
-        // The bar fills the toolbar's height; keep the buttons in its middle.
-        container(bar).height(Fill).align_y(Center).into()
+        bar.tool(
+            panel(Icon::Info, crate::fl!("image-inspector"), Panel::Inspector),
+            Priority::Inspect,
+        );
+        bar.options(
+            Message::ToggleFloatingBars,
+            (crate::fl!("image-settings"), Message::OpenSettings),
+        );
+        bar.finish(
+            self.overflow_open,
+            Message::ToggleOverflow,
+            Message::CloseOverflow,
+        )
     }
 
     fn panel_view(&self, panel: Panel) -> Element<'_, Message> {

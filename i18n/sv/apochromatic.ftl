@@ -44,6 +44,13 @@ markup-tool-select = Välj
 markup-tool-area = Rektangulär markering
 markup-tool-sketch = Skiss
 markup-tool-draw = Rita
+markup-tool-notation = Handritade markeringar
+markup-notation-help = Markera text först eller dra på sidan.
+markup-notation-drag = Dra på bilden för att lägga till en markering.
+markup-notation-bracket = Hakparenteser
+markup-notation-crossed-off = Kryssa över
+markup-notation-circle = Cirkel
+markup-notation-box = Ram
 markup-tool-shapes = Former
 markup-tool-text-box = Textruta
 markup-tool-highlight = Överstrykning
@@ -319,7 +326,9 @@ pages-export-stopped = exporten avbröts
 ## Start window
 
 app-start-hint = Öppna eller släpp en PDF-, bild-, SVG- eller Markdown-fil.
-app-start-open = Öppna…
+app-start-open = Öppna fil
+app-start-practice = Prova märkning
+app-start-practice-tip = Öva på ett PDF-exempel
 app-title-dev = { $title } (utveckling)
 app-viewer-missing = { $kind }: den här visaren är inte byggd ännu.
 app-cannot-open = Apochromatic kan inte öppna den här typen av fil.

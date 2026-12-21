@@ -9,9 +9,7 @@ use crate::ui::dir::column;
 use crate::{column, row};
 use iced::keyboard::{Key, Modifiers, key::Named};
 use iced::widget::scrollable::{Direction, Scrollbar, Viewport};
-use iced::widget::{
-    Id, container, image, mouse_area, operation, scrollable, space, text, text_input,
-};
+use iced::widget::{Id, container, image, mouse_area, operation, scrollable, space, text_input};
 use iced::{Center, Color, Element, Fill, Length, Task};
 use prev_pdf::engine::{Engine, LinkTarget, OutlineItem};
 use prev_pdf::mupdf_engine::MupdfEngine;
@@ -64,13 +62,6 @@ fn render_pool() -> Arc<RenderPool> {
     static POOL: OnceLock<Arc<RenderPool>> = OnceLock::new();
     Arc::clone(POOL.get_or_init(|| RenderPool::new(RenderPool::default_threads())))
 }
-
-/// The search field in the toolbar, and how much wider it grows when
-/// there is room.
-const SEARCH_WIDTH: f32 = 200.0;
-const SEARCH_GROWTH: f32 = 160.0;
-/// When the search field moves into "More", among the toolbar's slots.
-const SEARCH_SLOT_ORDER: u8 = 4;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Bar {
@@ -285,6 +276,8 @@ pub struct PdfWindow {
     /// Marking up an image: the document is a page made from the image,
     /// never saved, shown inside the image window with the markup bar.
     image_mode: bool,
+    /// Show the entire practice sheet on its first layout.
+    fit_page_on_open: bool,
     /// For image markup: the zoom and point to show first, handed to the
     /// viewer once the document is open.
     start_view: Option<(f32, (f32, f32))>,
@@ -367,6 +360,7 @@ impl PdfWindow {
             inspector_width: component::SIDE_SHEET_RESIZE,
             fullscreen: false,
             image_mode: false,
+            fit_page_on_open: false,
             start_view: None,
             canvas_bounds: std::cell::Cell::default(),
             thumbnails_bounds: std::cell::Cell::default(),
@@ -379,6 +373,11 @@ impl PdfWindow {
             Message::Opened(flatten(result).map_err(|error| error.describe()))
         });
         (window, task)
+    }
+
+    /// Request a full-page view before the practice document has loaded.
+    pub fn prepare_practice(&mut self) {
+        self.fit_page_on_open = true;
     }
 
     /// A window for marking up an image, from `path`, a PDF made of it
@@ -1029,7 +1028,7 @@ impl PdfWindow {
             }
             None => Task::none(),
         };
-        let image = if self.image_mode {
+        let initial_view = if self.image_mode {
             let task = Task::batch([
                 self.viewer_update(PdfMessage::SetMode(ViewMode::SinglePage)),
                 self.viewer_update(PdfMessage::Zoom(Zoom::FitPage)),
@@ -1038,6 +1037,8 @@ impl PdfWindow {
                 viewer.pending_view = self.start_view.take();
             }
             task
+        } else if std::mem::take(&mut self.fit_page_on_open) {
+            self.viewer_update(PdfMessage::Zoom(Zoom::FitPage))
         } else {
             Task::none()
         };
@@ -1046,7 +1047,7 @@ impl PdfWindow {
             self.thumbnails_for(0.0, 1000.0),
             outline,
             bench,
-            image,
+            initial_view,
         ])
     }
 
@@ -1414,7 +1415,7 @@ impl PdfWindow {
         let body = container(body)
             .width(Fill)
             .height(Fill)
-            .style(style::surface);
+            .style(style::surface_container);
         // Stacks take their size from the first layer.
         let full = || Element::from(space().width(Fill).height(Fill));
         // Layers over the document are always in the tree, empty when not
@@ -1547,18 +1548,6 @@ impl PdfWindow {
         let pages_label = crate::fl!("pdf-page-of", count = viewer.page_count());
         let pages_width = ui::font::measure(&pages_label, Type::BodyMedium).ceil();
         let pages = ui::styled(pages_label, Type::BodyMedium).style(style::on_surface_variant);
-        let zoom = |glyph: Icon, label: String, zoom: Zoom| {
-            component::tool(glyph, label, Some(Message::Viewer(PdfMessage::Zoom(zoom))))
-        };
-        let percent = ui::styled(
-            crate::fl!(
-                "pdf-zoom-percent",
-                percent = ((viewer.layout.zoom * 100.0).round() as i64)
-            ),
-            Type::LabelLarge,
-        )
-        .width(48)
-        .align_x(Center);
         let fit = |glyph: Icon, label: String, selected: bool, zoom: Zoom| {
             component::tip(
                 ui::icon_button(glyph)
@@ -1567,7 +1556,6 @@ impl PdfWindow {
                 label,
             )
         };
-        let actual_size = matches!(viewer.fit, Fit::Zoom(zoom) if (zoom - 1.0).abs() < 1e-3);
         let modes = component::connected_with_tips(
             MODES
                 .iter()
@@ -1601,259 +1589,133 @@ impl PdfWindow {
             }
         };
         let has_matches = !search.matches.is_empty();
-        let search_bar = |width: f32| {
-            component::search_bar(
-                text_input(
-                    crate::i18n::lasting(crate::fl!("pdf-search")),
-                    &search.query,
-                )
-                .align_x(crate::ui::dir::input_align(&search.query))
-                .id(self.search_id.clone())
-                .on_input(|query| Message::Viewer(PdfMessage::SearchChanged(query)))
-                .on_submit(Message::Viewer(PdfMessage::NextMatch)),
-                vec![
-                    ui::styled(matches, Type::LabelMedium)
-                        .style(style::on_surface_variant)
-                        .wrapping(text::Wrapping::None)
-                        .into(),
-                    ui::icon_button(Icon::KeyboardArrowUp)
-                        .size(button::Size::ExtraSmall)
-                        .on_press_maybe(
-                            has_matches.then_some(Message::Viewer(PdfMessage::PreviousMatch)),
-                        )
-                        .into(),
-                    ui::icon_button(Icon::KeyboardArrowDown)
-                        .size(button::Size::ExtraSmall)
-                        .on_press_maybe(
-                            has_matches.then_some(Message::Viewer(PdfMessage::NextMatch)),
-                        )
-                        .into(),
-                ],
-                width,
-            )
-        };
-
-        use component::{DIVIDER_WIDTH, TOOL_WIDTH};
-        // Each slot: its content, its width, and when it moves into "More", lowest first.
-        let mut slots: Vec<(Element<'a, Message>, f32, Option<u8>)> = vec![
-            (
-                component::group([ui::open_file(Message::Open), sidebar_toggle]),
-                TOOL_WIDTH * 2.0 + 4.0 + DIVIDER_WIDTH + 8.0,
-                Some(10),
-            ),
-            (
-                {
-                    // "Page 1 of 9" reads in the interface's direction:
-                    // the page box is on the right in right to left
-                    // languages.
-                    let _reading = ui::dir::reading();
-                    row![page_box, pages].spacing(8).align_y(Center).into()
-                },
-                52.0 + pages_width + DIVIDER_WIDTH + 16.0,
-                Some(9),
-            ),
-            (
-                component::group([
-                    zoom(Icon::ZoomOut, crate::fl!("pdf-zoom-out"), Zoom::Out),
-                    percent.into(),
-                    zoom(Icon::ZoomIn, crate::fl!("pdf-zoom-in"), Zoom::In),
-                ]),
-                TOOL_WIDTH * 2.0 + 48.0 + 8.0,
-                Some(3),
-            ),
-            (
-                component::group([
-                    fit(
-                        Icon::FitPage,
-                        crate::fl!("pdf-fit-page"),
-                        viewer.fit == Fit::Page,
-                        Zoom::FitPage,
-                    ),
-                    fit(
-                        Icon::FitWidth,
-                        crate::fl!("pdf-fit-width"),
-                        viewer.fit == Fit::Width,
-                        Zoom::FitWidth,
-                    ),
-                    fit(
-                        Icon::OneToOne,
-                        crate::fl!("pdf-actual-size"),
-                        actual_size,
-                        Zoom::ActualSize,
-                    ),
-                ]),
-                TOOL_WIDTH * 3.0 + 8.0,
-                Some(1),
-            ),
-            (modes, 3.0 * 32.0 + 4.0, Some(0)),
-        ];
-        // Undo and redo, unless the markup bar shows its own; their room
-        // stays, so the bar does not shift as the markup bar comes and goes.
-        let undo: Element<'a, Message> = if self.markup_bar {
-            space().width(TOOL_WIDTH * 2.0 + 4.0).into()
-        } else {
-            let history = &viewer.edit.history;
-            component::group([
-                component::tool(
-                    Icon::Undo,
-                    crate::fl!("pdf-undo"),
-                    history.can_undo().then(|| Message::Edit(EditMessage::Undo)),
-                ),
-                component::tool(
-                    Icon::Redo,
-                    crate::fl!("pdf-redo"),
-                    history.can_redo().then(|| Message::Edit(EditMessage::Redo)),
-                ),
-            ])
-        };
-        slots.extend([
-            (
-                component::group([
-                    component::tool(
-                        Icon::RotateLeft,
-                        crate::fl!("pdf-rotate-left"),
-                        Some(Message::PageAction(PageAction::RotateLeft)),
-                    ),
-                    component::tool(
-                        Icon::RotateRight,
-                        crate::fl!("pdf-rotate-right"),
-                        Some(Message::PageAction(PageAction::RotateRight)),
-                    ),
-                    self.pages_menu(viewer),
-                ]),
-                TOOL_WIDTH * 3.0 + 8.0,
-                Some(2),
-            ),
-            (
-                component::group([
-                    component::toggle_tool(
-                        Icon::Info,
-                        crate::fl!("pdf-inspector"),
-                        self.inspector.is_some(),
-                        Message::ToggleInspector,
-                    ),
-                    component::toggle_tool(
-                        Icon::EditDocument,
-                        crate::fl!("pdf-markup"),
-                        self.markup_bar,
-                        Message::ToggleMarkupBar,
-                    ),
-                ]),
-                DIVIDER_WIDTH + TOOL_WIDTH * 2.0 + 12.0,
-                Some(6),
-            ),
-            // Made once the room left over is known.
-            (space().into(), SEARCH_WIDTH, Some(SEARCH_SLOT_ORDER)),
-            (
-                ui::export::menu(
-                    crate::fl!("pdf-export"),
-                    Some(Message::PageAction(PageAction::Export)),
-                    Some(Message::Print),
-                    self.menu == Some(Menu::Export),
-                    |open| Message::Menu(open.then_some(Menu::Export)),
-                ),
-                component::TOOL_WIDTH,
-                Some(5),
-            ),
-        ]);
-        let undo_slot = slots.len();
-        slots.extend([
-            (undo, TOOL_WIDTH * 2.0 + 4.0, Some(7)),
-            (
-                component::group([
-                    component::floating_bars_toggle(Message::ToggleFloatingBars),
-                    component::tool(
-                        Icon::Settings,
-                        crate::fl!("pdf-settings"),
-                        Some(Message::OpenSettings),
-                    ),
-                ]),
-                TOOL_WIDTH * 2.0 + 4.0,
-                Some(8),
-            ),
-        ]);
-        // The window's own buttons end the bar, after More.
-        let window_buttons = ui::window_buttons(
+        use ui::toolbar::{Priority, Toolbar};
+        let mut bar = Toolbar::new(
+            width,
             self.fullscreen,
             Message::ToggleFullscreen,
             Message::CloseWindow,
         );
-        let width = width
-            - window_buttons
-                .as_ref()
-                .map_or(0.0, |_| ui::WINDOW_BUTTONS_WIDTH + component::TOOLBAR_GAP);
-        let widths: Vec<(f32, Option<u8>)> = slots
-            .iter()
-            .map(|(_, width, order)| (*width, *order))
-            .collect();
-        let shown = component::fitting_slots(width, &widths);
-        let search_slot = widths
-            .iter()
-            .position(|(_, order)| *order == Some(SEARCH_SLOT_ORDER));
-        self.search_in_more
-            .set(search_slot.is_some_and(|slot| !shown[slot]));
-        // The search field takes room the other slots leave, so a query
-        // shows beside its match count.
-        let used: f32 = widths
-            .iter()
-            .zip(&shown)
-            .filter(|(_, shown)| **shown)
-            .map(|((width, _), _)| width + component::TOOLBAR_GAP)
-            .sum();
-        let more = if shown.contains(&false) {
-            TOOL_WIDTH + component::TOOLBAR_GAP
-        } else {
-            0.0
-        };
-        let search_width = SEARCH_WIDTH + (width - used - more).clamp(0.0, SEARCH_GROWTH);
-        if let Some(slot) = slots
-            .iter_mut()
-            .find(|(_, _, order)| *order == Some(SEARCH_SLOT_ORDER))
-        {
-            slot.0 = search_bar(search_width);
-        }
-        // The right side: page tools, then the panels, set apart from the
-        // page tools while both are shown.
-        let right = 5;
-        let page_tools = right;
-        let page_tools_shown = shown[page_tools];
-        let mut bar = crate::line![].spacing(8).align_y(Center);
-        let mut hidden = Vec::new();
-        for (index, ((element, _, _), shown)) in slots.into_iter().zip(shown).enumerate() {
-            // Page tools, the markup button and search bar sit on the right.
-            if index == right {
-                bar = bar.push(space::horizontal());
-            }
-            if !shown {
-                // The room kept for undo while the markup bar has its own is not a button.
-                if !(index == undo_slot && self.markup_bar) {
-                    hidden.push(element);
-                }
-                continue;
-            }
-            if index == page_tools + 1 && page_tools_shown {
-                bar = bar.push(component::toolbar_divider());
-            }
-            bar = bar.push(element);
-            // Open and the page number end with a divider.
-            if index < 2 {
-                bar = bar.push(component::toolbar_divider());
-            }
-        }
-        if !hidden.is_empty() {
-            let open = self.overflow == Some(Bar::Main);
-            bar = bar.push(component::overflow(
-                hidden,
-                open,
-                Message::Overflow((!open).then_some(Bar::Main)),
-                Message::Overflow(None),
-            ));
-        }
-        if let Some(buttons) = window_buttons {
-            bar = bar.push(buttons);
-        }
-        // The bar fills the toolbar's height; keep the buttons in its middle.
-        container(bar).height(Fill).align_y(Center).into()
+        bar.group(
+            [ui::open_file(Message::Open), sidebar_toggle],
+            Priority::Open,
+        );
+        // Keep the page number and count in the interface's reading direction.
+        bar.push(
+            {
+                let _reading = ui::dir::reading();
+                row![page_box, pages].spacing(8).align_y(Center).into()
+            },
+            52.0 + pages_width + 8.0,
+            Priority::Page,
+        );
+        let zoom = |level| Message::Viewer(PdfMessage::Zoom(level));
+        bar.zoom(
+            (crate::fl!("pdf-zoom-out"), Some(zoom(Zoom::Out))),
+            crate::fl!(
+                "pdf-zoom-percent",
+                percent = ((viewer.layout.zoom * 100.0).round() as i64)
+            ),
+            (crate::fl!("pdf-actual-size"), zoom(Zoom::ActualSize)),
+            (crate::fl!("pdf-zoom-in"), Some(zoom(Zoom::In))),
+        );
+        bar.group(
+            [
+                fit(
+                    Icon::FitPage,
+                    crate::fl!("pdf-fit-page"),
+                    viewer.fit == Fit::Page,
+                    Zoom::FitPage,
+                ),
+                fit(
+                    Icon::FitWidth,
+                    crate::fl!("pdf-fit-width"),
+                    viewer.fit == Fit::Width,
+                    Zoom::FitWidth,
+                ),
+            ],
+            Priority::Fit,
+        );
+        bar.push(modes, 3.0 * 32.0 + 4.0, Priority::Display);
+        bar.actions();
+        bar.group(
+            [
+                component::tool(
+                    Icon::RotateLeft,
+                    crate::fl!("pdf-rotate-left"),
+                    Some(Message::PageAction(PageAction::RotateLeft)),
+                ),
+                component::tool(
+                    Icon::RotateRight,
+                    crate::fl!("pdf-rotate-right"),
+                    Some(Message::PageAction(PageAction::RotateRight)),
+                ),
+                self.pages_menu(viewer),
+            ],
+            Priority::Rotate,
+        );
+        bar.search(
+            text_input(
+                crate::i18n::lasting(crate::fl!("pdf-search")),
+                &search.query,
+            )
+            .align_x(crate::ui::dir::input_align(&search.query))
+            .id(self.search_id.clone())
+            .on_input(|query| Message::Viewer(PdfMessage::SearchChanged(query)))
+            .on_submit(Message::Viewer(PdfMessage::NextMatch)),
+            matches,
+            has_matches.then_some((
+                Message::Viewer(PdfMessage::PreviousMatch),
+                Message::Viewer(PdfMessage::NextMatch),
+            )),
+            &self.search_in_more,
+        );
+        let history = &viewer.edit.history;
+        bar.history(
+            self.markup_bar,
+            (
+                crate::fl!("pdf-undo"),
+                history.can_undo().then(|| Message::Edit(EditMessage::Undo)),
+            ),
+            (
+                crate::fl!("pdf-redo"),
+                history.can_redo().then(|| Message::Edit(EditMessage::Redo)),
+            ),
+        );
+        bar.edit(
+            crate::fl!("pdf-markup"),
+            self.markup_bar,
+            Some(Message::ToggleMarkupBar),
+        );
+        bar.tool(
+            ui::export::menu(
+                crate::fl!("pdf-export"),
+                Some(Message::PageAction(PageAction::Export)),
+                Some(Message::Print),
+                self.menu == Some(Menu::Export),
+                |open| Message::Menu(open.then_some(Menu::Export)),
+            ),
+            Priority::Export,
+        );
+        bar.tool(
+            component::toggle_tool(
+                Icon::Info,
+                crate::fl!("pdf-inspector"),
+                self.inspector.is_some(),
+                Message::ToggleInspector,
+            ),
+            Priority::Inspect,
+        );
+        bar.options(
+            Message::ToggleFloatingBars,
+            (crate::fl!("pdf-settings"), Message::OpenSettings),
+        );
+        let open = self.overflow == Some(Bar::Main);
+        bar.finish(
+            open,
+            Message::Overflow((!open).then_some(Bar::Main)),
+            Message::Overflow(None),
+        )
     }
 
     fn toggle_inspector(&mut self) -> Task<Message> {

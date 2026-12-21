@@ -48,6 +48,13 @@ markup-tool-select = Vælg
 markup-tool-area = Rektangulær markering
 markup-tool-sketch = Skitse
 markup-tool-draw = Tegn
+markup-tool-notation = Håndtegnede mærker
+markup-notation-help = Markér først tekst, eller træk på siden.
+markup-notation-drag = Træk på billedet for at tilføje et mærke.
+markup-notation-bracket = Kantede parenteser
+markup-notation-crossed-off = Sæt kryds over
+markup-notation-circle = Cirkel
+markup-notation-box = Ramme
 markup-tool-shapes = Figurer
 markup-tool-text-box = Tekstfelt
 # The button that opens the menu of highlight, underline and strikethrough.
@@ -389,7 +396,9 @@ pages-export-stopped = eksporten stoppede
 
 # Under the app name in a window with no file open.
 app-start-hint = Åbn eller slip en PDF-, billed-, SVG- eller Markdown-fil.
-app-start-open = Åbn…
+app-start-open = Åbn fil
+app-start-practice = Prøv markering
+app-start-practice-tip = Øv dig på en PDF-fil med eksempler
 # A window title in a development build; $title is the usual title.
 app-title-dev = { $title } (udvikling)
 # $kind is one of the app-kind- names below.

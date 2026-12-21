@@ -57,6 +57,13 @@ markup-tool-select = 선택
 markup-tool-area = 사각형 선택
 markup-tool-sketch = 스케치
 markup-tool-draw = 그리기
+markup-tool-notation = 손그림 표시
+markup-notation-help = 먼저 텍스트를 선택하거나 페이지 위에서 드래그하세요.
+markup-notation-drag = 이미지 위에서 드래그하여 표시를 추가하세요.
+markup-notation-bracket = 대괄호
+markup-notation-crossed-off = 가위표
+markup-notation-circle = 원
+markup-notation-box = 사각 테두리
 markup-tool-shapes = 모양
 markup-tool-text-box = 텍스트 상자
 # The button that opens the menu of highlight, underline and strikethrough.
@@ -381,7 +388,9 @@ pages-export-stopped = 내보내기가 중단됨
 
 # Under the app name in a window with no file open.
 app-start-hint = PDF, 이미지, SVG 또는 Markdown 파일을 열거나 여기에 놓으세요.
-app-start-open = 열기…
+app-start-open = 파일 열기
+app-start-practice = 마크업 체험하기
+app-start-practice-tip = 샘플 PDF로 연습하기
 # A window title in a development build; $title is the usual title.
 app-title-dev = { $title } (개발)
 # $kind is one of the app-kind- names below.

@@ -62,26 +62,7 @@ fn bar<'a, Message: 'a>(
         .align_y(Center)
         .style(|theme: &Theme| {
             let scheme = Scheme::of(theme);
-            // Only the bar shows the page through it; its buttons stay
-            // solid.
-            let opacity = 1.0 - floating_transparency();
-            let mut shadow = super::elevation::shadow(&scheme, 3);
-            shadow.color.a *= opacity;
-            container::Style {
-                background: Some(
-                    iced::Color {
-                        a: opacity,
-                        ..scheme.chrome
-                    }
-                    .into(),
-                ),
-                text_color: Some(scheme.on_surface),
-                // A pill at the most, since the radius is at most half the
-                // bar's height.
-                border: iced::border::rounded(shape::surface()),
-                shadow,
-                ..container::Style::default()
-            }
+            super::glass::surface(&scheme, shape::surface(), 1.0 - floating_transparency())
         })
         .into()
 }
@@ -285,6 +266,15 @@ pub fn group<'a, Message: Clone + 'a>(
     buttons: impl IntoIterator<Item = Element<'a, Message>>,
 ) -> Element<'a, Message> {
     row(buttons).spacing(4).align_y(Center).into()
+}
+
+/// A raised glass lens for one group, with the same sizing as [group].
+pub fn glass_group<'a, Message: Clone + 'a>(
+    buttons: impl IntoIterator<Item = Element<'a, Message>>,
+) -> Element<'a, Message> {
+    container(group(buttons))
+        .style(super::glass::cluster)
+        .into()
 }
 
 /// A connected button group, where one choice is selected, as M3
@@ -795,8 +785,10 @@ fn pill_field<'a, Message: Clone + 'a>(
         .style(|theme: &Theme| {
             let scheme = Scheme::of(theme);
             iced::widget::container::Style {
-                background: Some(scheme.surface_container_highest.into()),
-                border: iced::border::rounded(shape::FULL),
+                background: Some(super::glass::well(&scheme)),
+                border: iced::border::rounded(shape::FULL)
+                    .width(1.0)
+                    .color(super::faded(scheme.outline, 0.34)),
                 text_color: Some(scheme.on_surface),
                 ..Default::default()
             }
@@ -850,7 +842,7 @@ pub fn list_row<'a, Message: Clone + 'a>(
     selected: bool,
     on_press: Option<Message>,
 ) -> Button<'a, Message> {
-    list_row_badged(leading, label, None, indent, selected, on_press)
+    list_row_badged(leading, label, None, None, indent, selected, on_press)
 }
 
 /// A [`list_row`] with `badge`, a small icon in the accent color right
@@ -859,12 +851,14 @@ pub(crate) fn list_row_badged<'a, Message: Clone + 'a>(
     leading: Option<Icon>,
     label: impl text::IntoFragment<'a>,
     badge: Option<Icon>,
+    preview: Option<Element<'a, Message>>,
     indent: f32,
     selected: bool,
     on_press: Option<Message>,
 ) -> Button<'a, Message> {
     let label = label.into_fragment();
-    let children = list_row_children(leading, label, badge, indent);
+    let mut children = list_row_children(leading, label, badge, indent);
+    children.extend(preview);
     list_row_button(super::dir::row(children), selected, on_press)
 }
 

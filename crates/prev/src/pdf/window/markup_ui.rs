@@ -19,6 +19,7 @@ use crate::i18n::Describe;
 use crate::image::editor::spawn;
 use crate::pdf::layout;
 use crate::pdf::markup::{Shape, Tool};
+use crate::pdf::notation::Notation;
 use crate::pdf::signature;
 use crate::pdf::signature_pad::signature_pad;
 use crate::pdf::viewer::PdfMessage;
@@ -37,6 +38,7 @@ pub enum Menu {
     Pages,
     Export,
     Shapes,
+    Notation,
     Highlight,
     Signatures,
     LineStyle,
@@ -162,6 +164,120 @@ fn markup_icon(style: TextMarkup) -> Icon {
         TextMarkup::Underline | TextMarkup::Squiggly => Icon::FormatUnderlined,
         TextMarkup::StrikeOut => Icon::FormatStrikethrough,
     }
+}
+
+/// The menu renders the very same page-space paths that will be stored in
+/// the PDF. No raster thumbnails, document edits or animation timer needed.
+struct NotationSample(Notation, Color);
+
+impl iced::widget::canvas::Program<std::convert::Infallible> for NotationSample {
+    type State = ();
+    fn draw(
+        &self,
+        _: &(),
+        renderer: &iced::Renderer,
+        _: &Theme,
+        bounds: iced::Rectangle,
+        _: iced::mouse::Cursor,
+    ) -> Vec<iced::widget::canvas::Geometry> {
+        use iced::widget::canvas::{Frame, LineCap, Path, Stroke};
+        let mut frame = Frame::new(renderer, bounds.size());
+        let highlight = self.0 == Notation::Highlight;
+        let pen = Stroke::default()
+            .with_width(if highlight { 13.0 } else { 1.65 })
+            .with_line_cap(LineCap::Round)
+            .with_color(if highlight {
+                ui::faded(self.1, 0.32)
+            } else {
+                self.1
+            });
+        let rect = prev_pdf::geometry::Rect::new(9., 9., 39., 23.);
+        for line in self.0.strokes(rect, 42) {
+            let path = Path::new(|builder| {
+                let mut points = line.iter().map(|p| iced::Point::new(p.x, p.y));
+                if let Some(start) = points.next() {
+                    builder.move_to(start);
+                    for point in points {
+                        builder.line_to(point);
+                    }
+                }
+            });
+            frame.stroke(&path, pen);
+        }
+        vec![frame.into_geometry()]
+    }
+}
+
+fn sample(kind: Notation, color: Color) -> Element<'static, std::convert::Infallible> {
+    stack![
+        container(
+            text("Aa")
+                .font(iced::Font::with_name("DM Serif Display"))
+                .size(16)
+        )
+        .center_x(48)
+        .center_y(32),
+        iced::widget::canvas(NotationSample(kind, color))
+            .width(48)
+            .height(32),
+    ]
+    .into()
+}
+
+fn notation_menu(viewer: &PdfViewer, image: bool) -> Vec<Entry<Message>> {
+    let mut entries = vec![
+        Entry::heading(crate::fl!("markup-tool-notation")),
+        Entry::note(if image {
+            crate::fl!("markup-notation-drag")
+        } else {
+            crate::fl!("markup-notation-help")
+        }),
+        Entry::swatches(
+            SWATCHES
+                .iter()
+                .skip(3)
+                .map(|(color, _)| {
+                    swatch(
+                        Some(*color),
+                        viewer.edit.style.color == Some(*color),
+                        edit(EditMessage::NotationColor(*color)),
+                    )
+                })
+                .collect(),
+            7,
+        )
+        .keep_open(),
+        Entry::divider(),
+    ];
+    let color = to_color(
+        viewer
+            .edit
+            .style
+            .color
+            .unwrap_or(viewer.edit.style.text_color),
+    );
+    for kind in Notation::ALL {
+        let (label, glyph) = match kind {
+            Notation::Underline => markup_label(TextMarkup::Underline),
+            Notation::Highlight => markup_label(TextMarkup::Highlight),
+            Notation::Circle => (
+                crate::fl!("markup-notation-circle"),
+                Icon::RadioButtonUnchecked,
+            ),
+            Notation::Box => (crate::fl!("markup-notation-box"), Icon::Rectangle),
+            Notation::StrikeThrough => markup_label(TextMarkup::StrikeOut),
+            Notation::CrossedOff => (crate::fl!("markup-notation-crossed-off"), Icon::Close),
+            Notation::Bracket => (crate::fl!("markup-notation-bracket"), Icon::Code),
+        };
+        let tool = Tool::Notation(kind);
+        entries.push(
+            Entry::item(label, edit(EditMessage::SetTool(tool)))
+                .icon(glyph)
+                .preview(48., sample(kind, color))
+                .checked(viewer.edit.tool == tool),
+        );
+    }
+    entries
 }
 
 /// A menu's color swatch; `None` stands for no color.
@@ -797,6 +913,13 @@ impl PdfWindow {
                 Tool::Sketch,
             ),
             tool_button(Icon::Draw, crate::fl!("markup-tool-draw"), Tool::Draw),
+            menu_button(
+                Icon::Flare,
+                crate::fl!("markup-tool-notation"),
+                Menu::Notation,
+                matches!(tool, Tool::Notation(_)),
+                notation_menu(viewer, self.image_mode),
+            ),
             menu_button(
                 shape_tool.map_or(Icon::Shapes, shape_icon),
                 crate::fl!("markup-tool-shapes"),

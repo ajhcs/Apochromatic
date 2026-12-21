@@ -47,6 +47,13 @@ markup-tool-select = Selecciona
 markup-tool-area = Selecció rectangular
 markup-tool-sketch = Esbós
 markup-tool-draw = Dibuixa
+markup-tool-notation = Marques a mà
+markup-notation-help = Selecciona primer el text o arrossega el cursor per la pàgina.
+markup-notation-drag = Arrossega el cursor per la imatge per afegir-hi una marca.
+markup-notation-bracket = Claudàtors
+markup-notation-crossed-off = Tatxa en creu
+markup-notation-circle = Cercle
+markup-notation-box = Marc
 markup-tool-shapes = Formes
 markup-tool-text-box = Quadre de text
 markup-tool-highlight = Ressalta
@@ -325,7 +332,9 @@ pages-export-stopped = l'exportació s'ha aturat
 ## Start window
 
 app-start-hint = Obre o deixa anar aquí un fitxer PDF, una imatge, un dibuix SVG o un fitxer Markdown.
-app-start-open = Obre…
+app-start-open = Obre un fitxer
+app-start-practice = Prova les marques
+app-start-practice-tip = Practica amb un PDF de mostra
 app-title-dev = { $title } (desenvolupament)
 app-viewer-missing = { $kind }: aquest visualitzador encara no està fet.
 app-cannot-open = El Apochromatic no pot obrir aquest tipus de fitxer.

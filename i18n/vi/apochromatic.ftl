@@ -48,6 +48,13 @@ markup-tool-select = Chọn
 markup-tool-area = Vùng chọn chữ nhật
 markup-tool-sketch = Phác thảo
 markup-tool-draw = Vẽ
+markup-tool-notation = Dấu vẽ tay
+markup-notation-help = Chọn văn bản trước hoặc kéo trên trang.
+markup-notation-drag = Kéo trên ảnh để thêm dấu.
+markup-notation-bracket = Ngoặc vuông
+markup-notation-crossed-off = Gạch chéo
+markup-notation-circle = Hình tròn
+markup-notation-box = Khung
 markup-tool-shapes = Hình dạng
 markup-tool-text-box = Hộp văn bản
 markup-tool-highlight = Tô sáng
@@ -312,7 +319,9 @@ pages-export-stopped = việc xuất đã dừng
 ## Start window
 
 app-start-hint = Mở hoặc thả tệp PDF, hình ảnh, SVG hoặc Markdown.
-app-start-open = Mở…
+app-start-open = Mở tệp
+app-start-practice = Thử đánh dấu
+app-start-practice-tip = Thực hành trên tệp PDF mẫu
 app-title-dev = { $title } (phát triển)
 app-viewer-missing = { $kind }: trình xem này chưa được xây dựng.
 app-cannot-open = Apochromatic không thể mở loại tệp này.

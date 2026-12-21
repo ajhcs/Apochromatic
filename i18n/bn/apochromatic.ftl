@@ -48,6 +48,13 @@ markup-tool-select = নির্বাচন করুন
 markup-tool-area = আয়তাকার নির্বাচন
 markup-tool-sketch = স্কেচ
 markup-tool-draw = আঁকুন
+markup-tool-notation = হাতে আঁকা চিহ্ন
+markup-notation-help = আগে লেখা নির্বাচন করুন অথবা পৃষ্ঠায় টানুন।
+markup-notation-drag = চিহ্ন দিতে ছবির ওপর টানুন।
+markup-notation-bracket = বর্গ বন্ধনী
+markup-notation-crossed-off = ক্রস দিন
+markup-notation-circle = বৃত্ত
+markup-notation-box = বাক্স
 markup-tool-shapes = আকৃতি
 markup-tool-text-box = টেক্সট বক্স
 markup-tool-highlight = হাইলাইট করুন
@@ -323,7 +330,9 @@ pages-export-stopped = রপ্তানি থেমে গেছে
 ## Start window
 
 app-start-hint = একটি PDF, ছবি, SVG বা Markdown ফাইল খুলুন অথবা এখানে ছেড়ে দিন।
-app-start-open = খুলুন…
+app-start-open = ফাইল খুলুন
+app-start-practice = মার্কআপ করে দেখুন
+app-start-practice-tip = নমুনা PDF-এ অনুশীলন করুন
 app-title-dev = { $title } (ডেভেলপমেন্ট)
 app-viewer-missing = { $kind }: এই ভিউয়ার এখনও তৈরি হয়নি।
 app-cannot-open = Apochromatic এই ধরনের ফাইল খুলতে পারে না।

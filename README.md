@@ -10,6 +10,16 @@ Build from source using the [Windows instructions](#building) below. Run **Apoch
 
 PDF and photo edits can save in place. Work on copies when you want to keep the originals separate.
 
+## Try the glass interface
+
+Choose **Open file**, press **Ctrl+O**, or drop files into the window. The five illustrated shortcuts open the file picker with a PDF, PNG, JPEG, SVG or text filter. The sun or moon switches themes. Settings also lets you follow the system theme.
+
+**Try markup** opens a local practice PDF with markup enabled. On Windows the sample lives at %APPDATA%\Apochromatic\Markup playground.pdf. Your edits stay there between sessions.
+
+To make a hand-drawn mark, choose **Markup** and then the sparkle icon for **Rough Notation**. Pick a color and style, then drag across the page or image. You can also select PDF text first. Try a circle, underline, box, highlight, strike-through, cross-out or brackets. Each mark is editable PDF ink. The image editor uses the same paths for its markup layer.
+
+The welcome screen uses [liquid-rust](https://github.com/al1h3n/liquid-rust) with a software fallback. The drawing tools adapt [Rough Notation](https://github.com/rough-stuff/rough-notation) to native Rust. See [third-party notices](docs/THIRD-PARTY.md) for the source revisions and licenses.
+
 ## Features
 
 ### Available now

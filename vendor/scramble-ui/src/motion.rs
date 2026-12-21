@@ -1,4 +1,6 @@
-//! M3 Expressive spring motion.
+//! Expressive springs with the closed-form solver from al1h3n/liquid-rust,
+//! src/motion.rs at e5558cea. See ../LICENSE-liquid-rust (MIT).
+//! Our motion tokens specify stiffness and damping ratio directly.
 
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::Instant;
@@ -11,6 +13,32 @@ pub struct Motion {
 }
 
 impl Motion {
+    /// Advances displacement `x0` and velocity `v0` by `t` seconds, returning the new
+    /// displacement and velocity.
+    fn solve(self, x0: f32, v0: f32, t: f32) -> (f32, f32) {
+        let w0 = self.stiffness.sqrt();
+        let zeta = self.damping;
+        if zeta < 1.0 {
+            let a = zeta * w0;
+            let wd = w0 * (1.0 - zeta * zeta).sqrt();
+            let (s, c) = (wd * t).sin_cos();
+            let e = (-a * t).exp();
+            let b = (v0 + a * x0) / wd;
+            (e * (x0 * c + b * s), e * (v0 * c - (x0 * wd + a * b) * s))
+        } else if zeta == 1.0 {
+            let e = (-w0 * t).exp();
+            let b = v0 + w0 * x0;
+            (e * (x0 + b * t), e * (v0 - w0 * b * t))
+        } else {
+            let q = (zeta * zeta - 1.0).sqrt();
+            let (r1, r2) = (-w0 * (zeta - q), -w0 * (zeta + q));
+            let c2 = (v0 - r1 * x0) / (r2 - r1);
+            let c1 = x0 - c2;
+            let (e1, e2) = ((r1 * t).exp(), (r2 * t).exp());
+            (c1 * e1 + c2 * e2, c1 * r1 * e1 + c2 * r2 * e2)
+        }
+    }
+
     /// Expressive spatial springs overshoot a little; use them for
     /// position, size and shape.
     pub const FAST_SPATIAL: Motion = Motion {
@@ -66,8 +94,6 @@ pub fn snap(offset: f32) -> f32 {
     (offset * scale).round() / scale
 }
 
-/// Largest integration step, for stability with stiff springs.
-const STEP: f32 = 1.0 / 480.0;
 /// Frames longer than this (a stall or a hidden window) are cut short.
 const LONGEST_FRAME: f32 = 0.1;
 
@@ -125,7 +151,7 @@ impl Spring {
 
     /// Advances to `now`. Returns whether the spring still moves.
     pub fn advance(&mut self, now: Instant) -> bool {
-        if self.is_settled() {
+        if reduced() || self.is_settled() {
             self.value = self.target;
             self.velocity = 0.0;
             self.last = None;
@@ -135,19 +161,15 @@ impl Spring {
             // The first frame only starts the clock.
             return true;
         };
-        let mut remaining = now
+        let elapsed = now
             .saturating_duration_since(last)
             .as_secs_f32()
             .min(LONGEST_FRAME);
-        let stiffness = self.motion.stiffness;
-        let friction = 2.0 * self.motion.damping * stiffness.sqrt();
-        while remaining > 0.0 {
-            let step = remaining.min(STEP);
-            let acceleration = -stiffness * (self.value - self.target) - friction * self.velocity;
-            self.velocity += acceleration * step;
-            self.value += self.velocity * step;
-            remaining -= step;
-        }
+        let (offset, velocity) =
+            self.motion
+                .solve(self.value - self.target, self.velocity, elapsed);
+        self.value = self.target + offset;
+        self.velocity = velocity;
         if self.is_settled() {
             self.value = self.target;
             self.velocity = 0.0;
@@ -175,6 +197,23 @@ mod tests {
             peak = peak.max(spring.value);
         }
         peak
+    }
+
+    #[test]
+    fn springs_follow_the_same_path_at_different_refresh_rates() {
+        for damping in [0.6, 1.0, 1.2] {
+            let motion = Motion {
+                damping,
+                stiffness: 800.0,
+            };
+            let single = motion.solve(1.0, -2.0, 1.0 / 30.0);
+            let mut split = (1.0, -2.0);
+            for _ in 0..4 {
+                split = motion.solve(split.0, split.1, 1.0 / 120.0);
+            }
+            assert!((single.0 - split.0).abs() < 1e-5);
+            assert!((single.1 - split.1).abs() < 1e-4);
+        }
     }
 
     #[test]

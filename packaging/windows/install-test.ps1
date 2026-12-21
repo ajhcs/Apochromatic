@@ -52,6 +52,26 @@ $exe = Join-Path $env:LOCALAPPDATA 'Programs\Apochromatic\Apochromatic.exe'
 if (-not (Test-Path $exe)) { throw "The MSI did not install $exe" }
 Test-Starts $exe
 
+# The user's default is never changed. Check what Explorer will read if
+# they pick Apochromatic, including extension aliases and the fallback.
+$installed = Split-Path -Parent $exe
+$associations = Get-Item -LiteralPath 'HKCU:\Software\ajhcs\Apochromatic\Capabilities\FileAssociations'
+$expected = @{
+    pdf='PDF'; png='PNG'; jpg='JPG'; jpeg='JPG'; jfif='JPG'; jpe='JPG'
+    gif='GIF'; webp='WEBP'; heic='HEIC'; heif='HEIC'; bmp='BMP'
+    tif='TIFF'; tiff='TIFF'; svg='SVG'; svgz='SVG'; md='Document'
+}
+foreach ($extension in $expected.Keys) {
+    $type = $expected[$extension]
+    $class = $associations.GetValue(".$extension")
+    if ($class -ne "Apochromatic.$type") { throw "Unexpected ProgID for .$extension" }
+    $icon = if ($type -eq 'Document') { $exe } else { Join-Path $installed "ICO\Apochromatic-$type.ico" }
+    $actual = (Get-Item -LiteralPath "HKCU:\Software\Classes\$class\DefaultIcon").GetValue('')
+    if ($actual -ne "`"$icon`",0" -or !(Test-Path -LiteralPath $icon)) {
+        throw "Missing or incorrect icon for $class"
+    }
+}
+
 $uninstall = Start-Process msiexec.exe -ArgumentList '/x', "`"$($msi.FullName)`"", '/qn', '/norestart' -Wait -PassThru
 if ($uninstall.ExitCode -ne 0) { throw "Uninstalling exited with $($uninstall.ExitCode)" }
 if (Test-Path (Split-Path $exe)) { throw "Uninstalling left $(Split-Path $exe) behind" }

@@ -48,6 +48,13 @@ markup-tool-select = 選択
 markup-tool-area = 長方形で選択
 markup-tool-sketch = スケッチ
 markup-tool-draw = 描画
+markup-tool-notation = 手描き風の注釈
+markup-notation-help = 先にテキストを選択するか、ページ上でドラッグしてください。
+markup-notation-drag = 画像上でドラッグして印を付けます。
+markup-notation-bracket = 角かっこ
+markup-notation-crossed-off = バツ印
+markup-notation-circle = 円
+markup-notation-box = 枠
 markup-tool-shapes = 図形
 markup-tool-text-box = テキストボックス
 # The button that opens the menu of highlight, underline and strikethrough.
@@ -362,7 +369,9 @@ pages-export-stopped = 書き出しが中断されました
 
 # Under the app name in a window with no file open.
 app-start-hint = PDF、画像、SVG、Markdownファイルを開くか、ドロップしてください。
-app-start-open = 開く…
+app-start-open = ファイルを開く
+app-start-practice = マークアップを試す
+app-start-practice-tip = サンプルPDFで練習する
 # A window title in a development build; $title is the usual title.
 app-title-dev = { $title }（開発版）
 # $kind is one of the app-kind- names below.

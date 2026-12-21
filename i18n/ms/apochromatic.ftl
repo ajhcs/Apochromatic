@@ -48,6 +48,13 @@ markup-tool-select = Pilih
 markup-tool-area = Pilihan segi empat
 markup-tool-sketch = Lakar
 markup-tool-draw = Lukis
+markup-tool-notation = Tanda lukisan tangan
+markup-notation-help = Pilih teks dahulu atau seret penuding pada halaman.
+markup-notation-drag = Seret penuding pada imej untuk menambah tanda.
+markup-notation-bracket = Kurungan siku
+markup-notation-crossed-off = Pangkah
+markup-notation-circle = Bulatan
+markup-notation-box = Kotak
 markup-tool-shapes = Bentuk
 markup-tool-text-box = Kotak teks
 markup-tool-highlight = Serlah
@@ -312,7 +319,9 @@ pages-export-stopped = pengeksportan terhenti
 ## Start window
 
 app-start-hint = Buka atau lepaskan fail PDF, imej, SVG atau Markdown.
-app-start-open = Buka…
+app-start-open = Buka fail
+app-start-practice = Cuba penandaan
+app-start-practice-tip = Berlatih dengan PDF contoh
 app-title-dev = { $title } (pembangunan)
 app-viewer-missing = { $kind }: pemapar ini belum dibina.
 app-cannot-open = Apochromatic tidak dapat membuka jenis fail ini.

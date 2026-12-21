@@ -1,5 +1,9 @@
 # Vendored dependencies
 
+## liquid-rust 0.2.6
+
+Vendored from [al1h3n/liquid-rust](https://github.com/al1h3n/liquid-rust/tree/e5558cea5c52d5c73ab4a3e01056868ab4a0d1f4) under MIT or Apache-2.0. The renderer and WGSL shaders use iced’s wgpu 27 device and the workspace’s glam 0.25. The local copy omits the standalone examples and their development dependencies. The welcome screen caches a composite until its geometry or theme changes. The UI library uses native iced drawing and adapts the same lighting and spring math to document controls.
+
 ## smithay-clipboard 0.7.3
 
 Copied from crates.io and wired in with `[patch.crates-io]` in the root

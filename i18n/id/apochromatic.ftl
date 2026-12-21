@@ -48,6 +48,13 @@ markup-tool-select = Pilih
 markup-tool-area = Seleksi persegi panjang
 markup-tool-sketch = Sketsa
 markup-tool-draw = Gambar
+markup-tool-notation = Markah tangan
+markup-notation-help = Pilih teks terlebih dahulu atau seret penunjuk di halaman.
+markup-notation-drag = Seret penunjuk di gambar untuk menambahkan tanda.
+markup-notation-bracket = Kurung siku
+markup-notation-crossed-off = Silang
+markup-notation-circle = Lingkaran
+markup-notation-box = Kotak
 markup-tool-shapes = Bentuk
 markup-tool-text-box = Kotak teks
 markup-tool-highlight = Sorot
@@ -312,7 +319,9 @@ pages-export-stopped = ekspor terhenti
 ## Start window
 
 app-start-hint = Buka atau letakkan berkas PDF, gambar, SVG, atau Markdown.
-app-start-open = Buka…
+app-start-open = Buka berkas
+app-start-practice = Coba markah
+app-start-practice-tip = Berlatih dengan contoh PDF
 app-title-dev = { $title } (pengembangan)
 app-viewer-missing = { $kind }: penampil ini belum dibuat.
 app-cannot-open = Apochromatic tidak dapat membuka jenis berkas ini.
