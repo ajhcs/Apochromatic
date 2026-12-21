@@ -9,7 +9,7 @@ use flate2::Compression;
 use flate2::write::ZlibEncoder;
 use prev_fonts::{Face, Glyph, Subset};
 
-use crate::image::{self, Embedded, push_int};
+use crate::image::{self, Pictures, Source, push_int};
 use crate::types::{
     Affine, Cap, Color, Gradient, GradientKind, Join, Paint, Path, Point, Rect, Segment, Stroke,
 };
@@ -31,6 +31,9 @@ pub struct Pdf {
     next: u32,
     pictures: HashMap<String, Option<Picture>>,
     images: Vec<StoredImage>,
+    /// The largest size, in points, each picture is drawn at.
+    usage: HashMap<u32, [f32; 2]>,
+    store: Arc<Pictures>,
     pages: Vec<PageData>,
     forms: Vec<FormData>,
     fonts: BTreeMap<u64, FontEntry>,
@@ -47,8 +50,10 @@ pub struct Picture {
 
 struct StoredImage {
     object: u32,
-    alpha_object: Option<u32>,
-    picture: Embedded,
+    key: String,
+    width: u32,
+    height: u32,
+    source: Source,
 }
 
 /// A page being drawn. Coordinates are points from its top left.
@@ -68,6 +73,8 @@ pub struct Canvas {
     patterns: Vec<Vec<u8>>,
     masks: Vec<Mask>,
     images: Vec<u32>,
+    /// The largest size in points each picture was placed at.
+    uses: HashMap<u32, [f32; 2]>,
     fonts: BTreeMap<u64, FontUse>,
 }
 
@@ -137,6 +144,15 @@ impl Pdf {
         }
     }
 
+    /// A PDF that keeps its decoded pictures in `store`, which lives as long
+    /// as the deck, so a picture on every slide is decoded once.
+    pub(crate) fn with_pictures(store: Arc<Pictures>) -> Self {
+        Self {
+            store,
+            ..Self::new()
+        }
+    }
+
     fn allocate(&mut self, count: u32) -> u32 {
         let first = self.next.max(3);
         self.next = first + count;
@@ -150,8 +166,8 @@ impl Pdf {
         if let Some(known) = self.pictures.get(key) {
             return *known;
         }
-        let made = match image::decode(bytes) {
-            Some(embedded) => Some(self.add_image(embedded)),
+        let made = match image::open(bytes) {
+            Some(opened) => Some(self.add_image(key, opened)),
             None => self.vector(key, bytes),
         };
         self.pictures.insert(key.to_owned(), made);
@@ -177,6 +193,8 @@ impl Pdf {
         while canvas.saved.pop().is_some() {
             canvas.ops.extend_from_slice(b"Q\n");
         }
+        // A form can be placed at any size, so what it holds is not reduced.
+        self.merge_usage(&canvas.uses, f32::INFINITY);
         let object = self.allocate(1);
         let mut extras = Vec::new();
         for mask in &canvas.masks {
@@ -200,20 +218,29 @@ impl Pdf {
         picture
     }
 
-    fn add_image(&mut self, embedded: Embedded) -> Picture {
+    fn merge_usage(&mut self, uses: &HashMap<u32, [f32; 2]>, factor: f32) {
+        for (object, size) in uses {
+            let size = [size[0] * factor, size[1] * factor];
+            let known = self.usage.entry(*object).or_insert([0.0; 2]);
+            known[0] = known[0].max(size[0]);
+            known[1] = known[1].max(size[1]);
+        }
+    }
+
+    fn add_image(&mut self, key: &str, opened: image::Opened) -> Picture {
         let object = self.allocate(1);
-        let alpha_object = embedded.alpha.is_some().then(|| self.allocate(1));
-        let picture = Picture {
-            width: embedded.width,
-            height: embedded.height,
-            object,
-        };
         self.images.push(StoredImage {
             object,
-            alpha_object,
-            picture: embedded,
+            key: key.to_owned(),
+            width: opened.width,
+            height: opened.height,
+            source: opened.source,
         });
-        picture
+        Picture {
+            width: opened.width,
+            height: opened.height,
+            object,
+        }
     }
 
     pub fn page(&mut self, width: f32, height: f32) -> Canvas {
@@ -232,6 +259,7 @@ impl Pdf {
         while canvas.saved.pop().is_some() {
             canvas.ops.extend_from_slice(b"Q\n");
         }
+        self.merge_usage(&canvas.uses, 1.0);
         let object = self.allocate(2);
         let mut extras = Vec::new();
         for mask in &canvas.masks {
@@ -265,17 +293,83 @@ impl Pdf {
         });
     }
 
+    /// Writes the pictures that were drawn, each at the size it needs.
+    fn write_images(&mut self, out: &mut Out, compress: bool) {
+        let mut next = self.next.max(3);
+        for stored in std::mem::take(&mut self.images) {
+            let Some(&[across, down]) = self.usage.get(&stored.object) else {
+                continue;
+            };
+            let enlarged = across.is_finite()
+                && (stored.width as f32) < across
+                && (stored.height as f32) < down;
+            let native = (stored.width, stored.height);
+            let (picture, mask) = match stored.source {
+                Source::Ready(picture) => (
+                    Arc::new(image::Prepared {
+                        color: picture,
+                        mask: None,
+                    }),
+                    None,
+                ),
+                source => {
+                    // A file that is kept is written whole; a slide is cut to
+                    // what a screen can show.
+                    let target = if compress {
+                        native
+                    } else {
+                        (reduced(stored.width, across), reduced(stored.height, down))
+                    };
+                    let Some(prepared) = self.prepared(&stored.key, source, target, compress)
+                    else {
+                        continue;
+                    };
+                    let mask = prepared.mask.is_some().then(|| {
+                        next += 1;
+                        next - 1
+                    });
+                    (prepared, mask)
+                }
+            };
+            let dictionary = picture.color.dictionary(mask, enlarged);
+            out.raw_stream(stored.object, &dictionary, b"", picture.color.payload());
+            if let (Some(object), Some(alpha)) = (mask, &picture.mask) {
+                out.raw_stream(
+                    object,
+                    &alpha.dictionary(None, enlarged),
+                    b"",
+                    alpha.payload(),
+                );
+            }
+        }
+    }
+
+    fn prepared(
+        &self,
+        key: &str,
+        source: Source,
+        target: (u32, u32),
+        compress: bool,
+    ) -> Option<Arc<image::Prepared>> {
+        if !compress && let Some(known) = self.store.get(key, target) {
+            return Some(known);
+        }
+        let made = Arc::new(image::prepare(source, target)?);
+        if !compress {
+            self.store.put(key, target, &made);
+        }
+        Some(made)
+    }
+
     /// The file. `compress` deflates it, for one that is kept.
-    pub fn finish(self, compress: bool) -> Vec<u8> {
+    pub fn finish(mut self, compress: bool) -> Vec<u8> {
         let mut out = Out::new(self.next.max(3));
         out.buffer
             .extend_from_slice(b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n");
         for (id, entry) in &self.fonts {
             write_font(&mut out, *id, entry, compress);
         }
-        for stored in &self.images {
-            write_image(&mut out, stored, compress);
-        }
+        self.write_images(&mut out, compress);
         for form in &self.forms {
             write_form(&mut out, form, compress);
         }
@@ -437,27 +531,17 @@ fn write_form(out: &mut Out, form: &FormData, compress: bool) {
     out.stream(form.object, &dictionary, &form.content, compress);
 }
 
-fn write_image(out: &mut Out, stored: &StoredImage, compress: bool) {
-    let picture = &stored.picture;
-    let dictionary = picture.dictionary(stored.alpha_object);
-    write_picture_stream(out, stored.object, &dictionary, picture, compress);
-    if let (Some(object), Some(mask)) = (stored.alpha_object, picture.alpha_picture()) {
-        write_picture_stream(out, object, &mask.dictionary(None), &mask, compress);
+/// Pixels a picture needs along one side when it is drawn `points` long:
+/// about 330 to the inch, and left alone unless that would save a fifth.
+fn reduced(native: u32, points: f32) -> u32 {
+    if !points.is_finite() || points <= 0.0 {
+        return native;
     }
-}
-
-fn write_picture_stream(
-    out: &mut Out,
-    object: u32,
-    dictionary: &[u8],
-    picture: &Embedded,
-    compress: bool,
-) {
-    if picture.is_raw() {
-        out.stream(object, dictionary, picture.payload(), compress);
+    let wanted = (points * 330.0 / 72.0).ceil();
+    if native as f32 > wanted * 1.25 {
+        wanted.max(1.0) as u32
     } else {
-        // Already in a filter's format; the dictionary names it.
-        out.raw_stream(object, dictionary, b"", picture.payload());
+        native
     }
 }
 
@@ -814,6 +898,7 @@ impl Canvas {
             patterns: Vec::new(),
             masks: Vec::new(),
             images: Vec::new(),
+            uses: HashMap::new(),
             fonts: BTreeMap::new(),
         }
     }
@@ -1102,6 +1187,11 @@ impl Canvas {
             return;
         }
         self.drawn = true;
+        let [a, b, c, d, ..] = self.ctm.0;
+        let size = [into.width * a.hypot(b), into.height * c.hypot(d)];
+        let used = self.uses.entry(picture.object).or_insert([0.0; 2]);
+        used[0] = used[0].max(size[0]);
+        used[1] = used[1].max(size[1]);
         if !self.images.contains(&picture.object) {
             self.images.push(picture.object);
         }
@@ -1835,5 +1925,96 @@ mod tests {
         assert_eq!(stops.first().unwrap().0, 0.0);
         assert_eq!(stops.last().unwrap().0, 1.0);
         assert!(stops.windows(2).all(|pair| pair[0].0 < pair[1].0));
+    }
+
+    fn png_with_alpha(width: u32, height: u32, alpha: u8) -> Vec<u8> {
+        use ::image::ImageEncoder;
+        let pixels: Vec<u8> = (0..width * height)
+            .flat_map(|at| [(at % 251) as u8, 40, 200, alpha])
+            .collect();
+        let mut out = Vec::new();
+        ::image::codecs::png::PngEncoder::new(&mut out)
+            .write_image(&pixels, width, height, ::image::ExtendedColorType::Rgba8)
+            .expect("encodes");
+        out
+    }
+
+    /// A page with `file` drawn `points` wide on it.
+    fn slide_with(store: &Arc<Pictures>, file: &[u8], points: f32) -> String {
+        let mut pdf = Pdf::with_pictures(Arc::clone(store));
+        let picture = pdf.picture("/ppt/media/x.png", file).expect("picture");
+        let mut canvas = pdf.page(400.0, 300.0);
+        let area = Rect {
+            x: 0.0,
+            y: 0.0,
+            width: points,
+            height: points / 2.0,
+        };
+        canvas.picture(picture, area, 1.0);
+        pdf.finish_page(canvas, &[]);
+        text(&pdf.finish(false))
+    }
+
+    #[test]
+    fn decoded_pictures_are_packed_kept_and_reused() {
+        let store = Arc::new(Pictures::default());
+        let file = png_with_alpha(64, 32, 128);
+        let first = slide_with(&store, &file, 64.0);
+        assert!(first.contains("/Predictor 15 /Colors 3"));
+        assert!(first.contains("/SMask"));
+        assert!(!first.contains("/Interpolate"), "drawn at its own size");
+        assert!(store.bytes() > 0);
+        // The second slide takes the packed picture from the store: it needs
+        // no decoding, so even a damaged file is not looked at again.
+        let kept = store.bytes();
+        let mut pdf = Pdf::with_pictures(Arc::clone(&store));
+        let picture = pdf.picture("/ppt/media/x.png", &file[..40]);
+        assert!(picture.is_none(), "a cut file has no readable size");
+        assert_eq!(store.bytes(), kept);
+    }
+
+    #[test]
+    fn an_opaque_picture_gets_no_mask_and_a_small_one_is_smoothed_when_enlarged() {
+        let store = Arc::new(Pictures::default());
+        let file = png_with_alpha(16, 8, 255);
+        let big = slide_with(&store, &file, 300.0);
+        assert!(!big.contains("/SMask"));
+        assert!(big.contains("/Interpolate true"));
+    }
+
+    #[test]
+    fn a_picture_far_denser_than_a_screen_needs_is_cut_down() {
+        let store = Arc::new(Pictures::default());
+        let file = png_with_alpha(2000, 1000, 255);
+        // 100 points is 458 pixels at 330 to the inch.
+        let text = slide_with(&store, &file, 100.0);
+        assert!(text.contains("/Width 459 /Height 230") || text.contains("/Width 459 /Height 229"));
+        assert!(store.get("/ppt/media/x.png", (459, 230)).is_some());
+        // Drawn so that 2000 pixels are under 25% more than needed, it is
+        // kept whole, and the cut one stays for the slides that want it.
+        let again = slide_with(&store, &file, 400.0);
+        assert!(again.contains("/Width 2000 /Height 1000"));
+        assert!(store.get("/ppt/media/x.png", (459, 230)).is_some());
+    }
+
+    #[test]
+    fn the_store_forgets_the_oldest_when_it_is_over_budget() {
+        let store = Pictures::new(100);
+        let packed = |size: usize| {
+            let mut color = image::decode(&png_with_alpha(4, 4, 255)).expect("png");
+            color.data = image::Data::Dct(vec![0; size]);
+            Arc::new(image::Prepared { color, mask: None })
+        };
+        store.put("a", (1, 1), &packed(40));
+        store.put("b", (1, 1), &packed(40));
+        assert!(store.get("a", (1, 1)).is_some());
+        store.put("c", (1, 1), &packed(40));
+        assert!(
+            store.get("b", (1, 1)).is_none(),
+            "b was used least recently"
+        );
+        assert!(store.get("a", (1, 1)).is_some() && store.get("c", (1, 1)).is_some());
+        store.put("huge", (1, 1), &packed(80));
+        assert!(store.get("huge", (1, 1)).is_none(), "too large to keep");
     }
 }
