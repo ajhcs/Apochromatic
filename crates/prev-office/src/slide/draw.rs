@@ -4,6 +4,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use super::duotone;
 use super::paint::{self, Fill, LineBuilder, StyleRef};
 use super::shadow;
 use super::{Fonts, Link, Render, Target};
@@ -128,6 +129,7 @@ pub fn slide(job: Job<'_>) {
         background: background.clone(),
         labels: RefCell::new(None),
         shadows: RefCell::new(HashMap::new()),
+        theme_relations: theme_part.as_deref().map(|part| package.relations(part)),
     };
 
     let mut render = Render {
@@ -215,6 +217,8 @@ struct Scene<'a> {
     /// While a diagram is drawn: the text color its data gives each shape.
     labels: RefCell<Option<HashMap<String, Color>>>,
     shadows: RefCell<shadow::Made>,
+    /// The relationships of the theme part.
+    theme_relations: Option<Arc<Relations>>,
 }
 
 struct Placeholder<'a> {
@@ -727,7 +731,7 @@ fn draw_shape<'a>(
                     .fill(&part.path, &paint::shade(paint, shift), false);
             }
             (Fill::Blip(blip), Some(_)) => {
-                draw_blip(render, *blip, placed.local(), Some(&part.path));
+                draw_blip(render, *blip, placed.local(), Some(&part.path), None);
             }
             _ => {}
         }
@@ -1064,7 +1068,7 @@ fn draw_picture<'a>(
         );
     }
     if let Some(part) = outline.parts.first() {
-        draw_blip(render, blip_fill, placed.local(), Some(&part.path));
+        draw_blip(render, blip_fill, placed.local(), Some(&part.path), None);
     }
     if let Some(line) = &line {
         for part in outline.parts.iter().filter(|part| part.stroked) {
@@ -1093,7 +1097,13 @@ fn blip_parts(render: &Render<'_>, blip: Node<'_>) -> Vec<String> {
         .collect()
 }
 
-fn draw_blip(render: &mut Render<'_>, fill: Node<'_>, area: Rect, clip: Option<&Path>) {
+fn draw_blip(
+    render: &mut Render<'_>,
+    fill: Node<'_>,
+    area: Rect,
+    clip: Option<&Path>,
+    placeholder: Option<Color>,
+) {
     let Some(blip) = child(fill, "blip") else {
         return;
     };
@@ -1104,7 +1114,17 @@ fn draw_blip(render: &mut Render<'_>, fill: Node<'_>, area: Rect, clip: Option<&
         let Some(bytes) = render.package.bytes(&part) else {
             continue;
         };
-        if let Some(picture) = render.pdf.picture(&part, &bytes) {
+        let two_tone = child(blip, "duotone").and_then(|effect| {
+            duotone::recolored(
+                &mut render.pdf,
+                &render.palette,
+                effect,
+                placeholder,
+                &part,
+                &bytes,
+            )
+        });
+        if let Some(picture) = two_tone.or_else(|| render.pdf.picture(&part, &bytes)) {
             found = Some(picture);
             break;
         }
@@ -1251,15 +1271,21 @@ fn draw_background<'a>(scene: &Scene<'a>, render: &mut Render<'_>, bg: Node<'a>)
         width,
         height,
     };
+    let mut themed = false;
+    let mut colored = None;
     let fill = if let Some(properties) = child(bg, "bgPr") {
         paint::fill_element(properties).map_or(Fill::None, |element| {
             paint::resolve_fill(&palette, element, None, width, height)
         })
     } else if let Some(reference) = child(bg, "bgRef") {
+        themed = true;
         match StyleRef::of(&palette, reference)
             .and_then(|reference| Some((reference.fill(&scene.theme)?, reference.color)))
         {
-            Some((element, color)) => paint::resolve_fill(&palette, element, color, width, height),
+            Some((element, color)) => {
+                colored = color;
+                paint::resolve_fill(&palette, element, color, width, height)
+            }
             None => Fill::None,
         }
     } else {
@@ -1267,7 +1293,18 @@ fn draw_background<'a>(scene: &Scene<'a>, render: &mut Render<'_>, bg: Node<'a>)
     };
     match fill {
         Fill::Paint(paint) => render.canvas.fill(&Path::rect(area), &paint, false),
-        Fill::Blip(blip) => draw_blip(render, blip, area, None),
+        Fill::Blip(blip) => {
+            // A picture in the theme's background styles is named by the
+            // theme part's own relationships.
+            let saved = themed
+                .then(|| scene.theme_relations.clone())
+                .flatten()
+                .map(|relations| std::mem::replace(&mut render.relations, relations));
+            draw_blip(render, blip, area, None, colored);
+            if let Some(saved) = saved {
+                render.relations = saved;
+            }
+        }
         _ => {}
     }
 }

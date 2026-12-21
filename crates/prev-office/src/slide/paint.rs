@@ -86,7 +86,10 @@ fn gradient(
         y: height / 2.0,
     };
     let kind = if let Some(path) = child(node, "path") {
-        let rect = child(path, "fillToRect");
+        // An empty `a:tileRect` makes PowerPoint ignore the focus and centre
+        // the ramp (measured in Oxi's PowerPoint experiments).
+        let centred = child(node, "tileRect").is_some_and(|rect| rect.attributes().len() == 0);
+        let rect = child(path, "fillToRect").filter(|_| !centred);
         let share =
             |name: &str| rect.and_then(|rect| number(rect, name)).unwrap_or(50_000.0) / 100_000.0;
         let cx = width * (share("l") + (1.0 - share("r"))) / 2.0;

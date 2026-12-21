@@ -2,6 +2,7 @@
 //! and what a placeholder takes from its layout and master.
 
 mod draw;
+mod duotone;
 pub(crate) mod paint;
 mod shadow;
 
@@ -287,6 +288,7 @@ pub struct Render<'d> {
     pub slides: &'d HashMap<String, usize>,
     /// The relationships of the layout and master, for pictures that text
     /// inherits from them (picture bullets).
+    #[allow(dead_code)]
     pub inherited: Vec<Arc<Relations>>,
 }
 
@@ -295,6 +297,7 @@ impl Render<'_> {
     /// in the part being drawn, then in its layout and master. Where the ids
     /// say an ordinary picture and an SVG, the ordinary one that can be
     /// drawn comes first.
+    #[allow(dead_code)]
     pub fn picture_by_id(&mut self, id: &str) -> Option<Picture> {
         let part = std::iter::once(&self.relations)
             .chain(self.inherited.iter())
@@ -571,6 +574,23 @@ mod tests {
         assert!(text.contains(" Do"));
         let without = drawn(slide, &[]);
         assert!(!without.contains(" Do"));
+    }
+
+    #[test]
+    fn duotone_recolors_a_picture_fill() {
+        let slide = r#"<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:sp><p:nvSpPr><p:cNvPr id="2" name="s"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="635000" cy="635000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:blipFill><a:blip r:embed="rId1"><a:duotone><a:srgbClr val="000000"/><a:srgbClr val="00FF00"/></a:duotone></a:blip><a:stretch><a:fillRect/></a:stretch></a:blipFill></p:spPr></p:sp></p:spTree></p:cSld>"#;
+        let rels = format!(
+            r#"{RELS}<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/a.png"/></Relationships>"#
+        );
+        let text = drawn_full(
+            slide,
+            &[("ppt/slides/_rels/slide1.xml.rels", &rels)],
+            &[("ppt/media/a.png", tiny_png())],
+            "",
+        );
+        assert!(text.contains(" Do"));
+        // The recolored copy is its own picture, 2x2 pixels, kept apart from the source.
+        assert!(text.contains("/Width 2"));
     }
 
     #[test]
