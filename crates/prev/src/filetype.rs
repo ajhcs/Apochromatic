@@ -15,6 +15,8 @@ pub enum FileKind {
     Svg,
     Mermaid,
     Comic,
+    /// A PowerPoint deck, shown slide by slide, view only.
+    Presentation,
     Markdown,
     /// Any other text: UTF-8 without NUL bytes, opened in the text editor.
     Text,
@@ -80,6 +82,19 @@ pub const SVG_MIME_TYPES: &[&str] = &["image/svg+xml", "image/svg+xml-compressed
 
 pub const MARKDOWN_MIME_TYPES: &[&str] = &["text/markdown"];
 
+pub const PRESENTATION_MIME_TYPES: &[&str] = &[
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "application/vnd.openxmlformats-officedocument.presentationml.slideshow",
+    "application/vnd.openxmlformats-officedocument.presentationml.template",
+    "application/vnd.ms-powerpoint.presentation.macroEnabled.12",
+    "application/vnd.ms-powerpoint.slideshow.macroEnabled.12",
+    "application/vnd.ms-powerpoint.template.macroEnabled.12",
+];
+
+/// Presentations, slideshows and templates, with or without macros, which
+/// are never run.
+pub const PRESENTATION_EXTENSIONS: &[&str] = &["pptx", "pptm", "ppsx", "ppsm", "potx", "potm"];
+
 /// Every MIME type prev opens, in the order listed in the desktop file.
 pub fn supported_mime_types() -> impl Iterator<Item = &'static str> {
     [
@@ -87,10 +102,27 @@ pub fn supported_mime_types() -> impl Iterator<Item = &'static str> {
         IMAGE_MIME_TYPES,
         SVG_MIME_TYPES,
         MARKDOWN_MIME_TYPES,
+        PRESENTATION_MIME_TYPES,
     ]
     .into_iter()
     .flatten()
     .copied()
+}
+
+/// The MIME types the "make default" button claims. Decks are left out:
+/// prev only shows them, so it is offered for them (the desktop file) but
+/// never made their default.
+pub fn default_mime_types() -> impl Iterator<Item = &'static str> {
+    supported_mime_types().filter(|mime| !PRESENTATION_MIME_TYPES.contains(mime))
+}
+
+/// The extensions the "make default" button counts; see
+/// [`default_mime_types`].
+pub fn default_extensions() -> impl Iterator<Item = &'static str> {
+    EXTENSIONS
+        .iter()
+        .copied()
+        .filter(|extension| !PRESENTATION_EXTENSIONS.contains(extension))
 }
 
 pub const MARKDOWN_EXTENSIONS: &[&str] = &["md", "markdown", "mdown", "mkd", "mkdn"];
@@ -110,9 +142,10 @@ pub const TEXT_EXTENSIONS: &[&str] = &[
 pub const EXTENSIONS: &[&str] = &[
     "pdf", "png", "jpg", "jpeg", "jpe", "jfif", "gif", "webp", "avif", "heic", "heif", "bmp",
     "ico", "tif", "tiff", "tga", "pnm", "pbm", "pgm", "ppm", "qoi", "hdr", "exr", "jp2", "dcm",
-    "dicom", "jxl", "psd", "ff", "cbz", "mmd", "mermaid", "svg", "svgz", "md", "markdown", "3fr",
-    "arw", "cr2", "cr3", "crw", "dcr", "dng", "erf", "iiq", "kdc", "mef", "mos", "mrw", "nef",
-    "nrw", "orf", "pef", "raf", "rw2", "rwl", "sr2", "srf", "srw", "x3f",
+    "dicom", "jxl", "psd", "ff", "cbz", "mmd", "mermaid", "svg", "svgz", "md", "markdown", "pptx",
+    "pptm", "ppsx", "ppsm", "potx", "potm", "3fr", "arw", "cr2", "cr3", "crw", "dcr", "dng", "erf",
+    "iiq", "kdc", "mef", "mos", "mrw", "nef", "nrw", "orf", "pef", "raf", "rw2", "rwl", "sr2",
+    "srf", "srw", "x3f",
 ];
 
 pub fn detect_path(path: &Path) -> io::Result<Option<FileKind>> {
@@ -145,6 +178,11 @@ pub fn detect(header: &[u8], extension: Option<&str>) -> Option<FileKind> {
 
     match extension {
         Some("cbz") if header.starts_with(b"PK\x03\x04") => Some(FileKind::Comic),
+        Some(ext)
+            if PRESENTATION_EXTENSIONS.contains(&ext) && header.starts_with(b"PK\x03\x04") =>
+        {
+            Some(FileKind::Presentation)
+        }
         Some("mmd" | "mermaid") if is_text(header) => Some(FileKind::Mermaid),
         Some(ext) if MARKDOWN_EXTENSIONS.contains(&ext) => Some(FileKind::Markdown),
         Some("tga") => Some(FileKind::Image(ImageFormat::Tga)),
@@ -366,6 +404,15 @@ mod tests {
         assert_eq!(detect(b"flowchart TB", Some("mermaid")), Some(Mermaid));
         assert_eq!(detect(b"PK\x03\x04\0", Some("CBZ")), Some(Comic));
         assert_eq!(detect(b"PK\x03\x04\0", Some("zip")), None);
+        for extension in PRESENTATION_EXTENSIONS {
+            let shouted = extension.to_uppercase();
+            assert_eq!(detect(b"PK\x03\x04\0", Some(&shouted)), Some(Presentation));
+        }
+        // Only a ZIP is a deck, whatever it is named.
+        assert_eq!(detect(b"%PDF-1.7", Some("pptx")), Some(Pdf));
+        assert_eq!(detect(b"not a deck", Some("pptx")), Some(Text));
+        assert_eq!(detect(&[0xd0, 0xcf, 0x11, 0xe0], Some("ppt")), None);
+        assert_eq!(detect(b"", Some("pptx")), None);
         assert_eq!(detect(b"8BPS\0\x02", Some("psb")), None);
         assert_eq!(detect(b"# Title\n", Some("md")), Some(Markdown));
         assert_eq!(detect(b"# Title\n", Some("MARKDOWN")), Some(Markdown));
@@ -419,6 +466,14 @@ mod tests {
             .expect("Extensions line");
         let listed: Vec<&str> = listed.split(';').collect();
         assert_eq!(listed, EXTENSIONS);
+    }
+
+    #[test]
+    fn make_default_leaves_decks_alone() {
+        assert!(default_mime_types().all(|mime| !PRESENTATION_MIME_TYPES.contains(&mime)));
+        assert!(default_mime_types().any(|mime| mime == "application/pdf"));
+        assert!(default_extensions().all(|ext| !PRESENTATION_EXTENSIONS.contains(&ext)));
+        assert!(default_extensions().any(|ext| ext == "pdf"));
     }
 
     #[test]

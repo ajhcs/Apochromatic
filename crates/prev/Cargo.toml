@@ -45,6 +45,7 @@ toml = "1"
 # Caret steps by whole characters and words in a paragraph being edited.
 unicode-segmentation = "1.13"
 usvg = "0.46"
+prev-fonts.workspace = true
 prev-image.workspace = true
 prev-pdf.workspace = true
 prev-store.workspace = true

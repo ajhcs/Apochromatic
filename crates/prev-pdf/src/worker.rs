@@ -21,6 +21,8 @@ use crate::geometry::{PixelRect, Quad, Rect, Size};
 use crate::text::TextLayout;
 
 const DISPLAY_CACHE_PAGES: usize = 48;
+/// How long a slow request waits for a page request to overtake it.
+const SLOW_GRACE: Duration = Duration::from_millis(2);
 
 /// Marks work as no longer wanted. Cancelled jobs are skipped and their
 /// futures resolve to `Err(Canceled)`.
@@ -177,6 +179,8 @@ pub struct DocumentInfo {
     pub page_sizes: Vec<Size>,
     pub page_labels: Vec<Option<String>>,
     pub title: Option<String>,
+    /// The document can only be looked at; every edit fails.
+    pub read_only: bool,
     /// Empty until loaded with `DocumentHandle::outline`, which can be slow
     /// for large documents.
     pub outline: Vec<OutlineItem>,
@@ -496,6 +500,9 @@ struct DocumentThread {
     displays: HashMap<usize, Arc<dyn PageDisplay>>,
     recent: VecDeque<usize>,
     search: Option<ActiveSearch>,
+    /// A page to prepare once nothing else waits: the one after the last
+    /// page shown.
+    prefetch: Option<usize>,
 }
 
 impl DocumentThread {
@@ -508,6 +515,7 @@ impl DocumentThread {
             displays: HashMap::new(),
             recent: VecDeque::new(),
             search: None,
+            prefetch: None,
         }
     }
 
@@ -520,6 +528,7 @@ impl DocumentThread {
                 .map(|index| self.document.page_label(index))
                 .collect(),
             title: self.document.title(),
+            read_only: self.document.read_only(),
             outline: Vec::new(),
         })
     }
@@ -601,6 +610,7 @@ impl DocumentThread {
 
     fn page_edit(&mut self, edit: PageEdit) -> Result<Restructured> {
         // Page numbers change, so nothing cached by number holds.
+        self.prefetch = None;
         self.displays.clear();
         self.recent.clear();
         if let Some(search) = self.search.take() {
@@ -682,25 +692,58 @@ impl DocumentThread {
     }
 
     fn run(&mut self, requests: mpsc::Receiver<Request>) {
+        let mut waiting = VecDeque::new();
+        let mut closed = false;
         loop {
-            // Serve requests first; search one page whenever the queue is idle.
-            let request = if self.search.is_some() {
-                match requests.recv_timeout(Duration::ZERO) {
-                    Ok(request) => Some(request),
-                    Err(RecvTimeoutError::Timeout) => None,
-                    Err(RecvTimeoutError::Disconnected) => return,
+            // Everything that has arrived, so what to serve first can be
+            // chosen.
+            loop {
+                match requests.try_recv() {
+                    Ok(request) => waiting.push_back(request),
+                    Err(mpsc::TryRecvError::Empty) => break,
+                    Err(mpsc::TryRecvError::Disconnected) => {
+                        closed = true;
+                        break;
+                    }
                 }
+            }
+            // A slow request on its own gets a moment for the page the reader
+            // is about to ask for to arrive behind it.
+            if waiting.front().is_some_and(Request::is_slow)
+                && !waiting.iter().any(Request::is_page_read)
+            {
+                match requests.recv_timeout(SLOW_GRACE) {
+                    Ok(request) => {
+                        waiting.push_back(request);
+                        continue;
+                    }
+                    Err(RecvTimeoutError::Timeout) => {}
+                    Err(RecvTimeoutError::Disconnected) => closed = true,
+                }
+            }
+            if let Some(request) = next_request(&mut waiting) {
+                self.handle(request);
+            } else if closed {
+                return;
+            } else if self.search.is_some() {
+                self.search_next_page();
+            } else if let Some(page) = self.prefetch.take() {
+                self.prepare(page);
             } else {
                 match requests.recv() {
-                    Ok(request) => Some(request),
-                    Err(_) => return,
+                    Ok(request) => waiting.push_back(request),
+                    Err(_) => closed = true,
                 }
-            };
-            match request {
-                Some(request) => self.handle(request),
-                None => self.search_next_page(),
             }
         }
+    }
+
+    /// Gets a slide ready ahead of being asked for, unless it is cached.
+    fn prepare(&mut self, page: usize) {
+        if self.displays.contains_key(&page) || !self.document.prefetches() {
+            return;
+        }
+        self.document.prepare(page);
     }
 
     fn handle(&mut self, request: Request) {
@@ -715,7 +758,11 @@ impl DocumentThread {
                 let _ = reply.send(result);
             }
             Request::Display(page, reply) => {
-                let _ = reply.send(self.display(page));
+                let display = self.display(page);
+                if display.is_ok() && self.document.prefetches() {
+                    self.prefetch = Some(page + 1);
+                }
+                let _ = reply.send(display);
             }
             Request::Links(page, reply) => {
                 let _ = reply.send(self.document.links(page));
@@ -813,6 +860,41 @@ impl DocumentThread {
             total: search.total,
         });
         self.search = Some(search);
+    }
+}
+
+/// Takes the request to serve next from those waiting. Requests keep their
+/// order, except that a page's display, links or markup may go ahead of the
+/// slow, read only ones before it (outline, every annotation, metadata): they
+/// change nothing, so nothing can tell, and the reader is not kept waiting
+/// for a table of contents.
+fn next_request(waiting: &mut VecDeque<Request>) -> Option<Request> {
+    let first = waiting.front()?;
+    if !first.is_slow() {
+        return waiting.pop_front();
+    }
+    let urgent = waiting
+        .iter()
+        .take_while(|request| request.is_slow() || request.is_page_read())
+        .position(Request::is_page_read);
+    match urgent {
+        Some(position) => waiting.remove(position),
+        None => waiting.pop_front(),
+    }
+}
+
+impl Request {
+    /// Reads the whole document and changes nothing.
+    fn is_slow(&self) -> bool {
+        matches!(
+            self,
+            Self::Outline(_) | Self::AllAnnotations(_) | Self::Metadata(_)
+        )
+    }
+
+    /// What the reader waits for when a page comes on screen.
+    fn is_page_read(&self) -> bool {
+        matches!(self, Self::Display(..) | Self::Links(..) | Self::Markup(..))
     }
 }
 

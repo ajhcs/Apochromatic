@@ -19,6 +19,7 @@ Open a file with **Ctrl+O** (**⌘O** on Mac) or drop it into the window. The sh
 | JPEG XL (`.jxl`) | Still images, including grayscale and transparency. Animation is unsupported. |
 | Photoshop (`.psd`) | The saved 8-bit RGB or grayscale composite with raw or RLE compression. The viewer skips the layer stack. |
 | Farbfeld (`.ff`) | 16-bit channels converted to 8-bit display pixels. |
+| PowerPoint (`.pptx`, `.pptm`, `.ppsx`, `.ppsm`, `.potx`, `.potm`) | View only: the file is never written. Each slide is drawn when you first show it, so a large deck opens at once, and you can page through, search, copy text, follow links, print, and export the slides as a PDF or images. Fonts the deck carries are used, then installed ones, then the closest match. Animations, transitions, audio and video are not shown. SmartArt appears as PowerPoint saved it, and charts are drawn from the values saved in the file. Macros are never run. Password-protected decks and the older `.ppt` format do not open. |
 | Comics (`.cbz`) | Stored or deflated ZIP archives containing PNG, JPEG, WebP, GIF, or BMP pages. Use the arrow keys or sidebar to turn pages. Export saves the current page. |
 | Mermaid (`.mmd`, `.mermaid`) | Standalone UTF-8 diagrams in the scalable SVG viewer. Syntax coverage varies. External images are disabled. |
 | DICOM (`.dcm`, `.dicom`) | Single-frame Part 10 images with supported compression. Multi-frame studies are unsupported. |

@@ -59,6 +59,20 @@ pub trait Engine: Send + Sync + 'static {
 /// An open document. Not `Send`: it lives on its document thread.
 pub trait Document {
     fn needs_password(&self) -> bool;
+    /// Whether the document can only be looked at: every edit fails and
+    /// nothing is ever written back to its file.
+    fn read_only(&self) -> bool {
+        false
+    }
+    /// Whether `prepare` saves the reader time, because a page costs
+    /// noticeable work to make the first time it is shown.
+    fn prefetches(&self) -> bool {
+        false
+    }
+    /// Gets a page ready to be shown, so asking for it later is quick.
+    /// Called only when nothing else waits; it must take about as long as
+    /// making one page.
+    fn prepare(&mut self, _page: usize) {}
     /// Returns whether the password was accepted.
     fn authenticate(&mut self, password: &str) -> bool;
     fn page_count(&self) -> Result<usize>;
