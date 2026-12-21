@@ -221,6 +221,13 @@ impl Admission {
     }
 }
 
+/// Runs `work`, turning a panic in it into an export error: a page that
+/// cannot be drawn must stop the export, not leave the others waiting.
+fn caught<T>(work: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(work))
+        .unwrap_or_else(|_| Err(crate::fl!("pages-export-stopped")))
+}
+
 /// Runs `job` on every page with `workers` threads, results in page order.
 /// After a failure no page is started; the failure of the lowest page is
 /// the one returned.
@@ -238,7 +245,7 @@ fn run_pages<T: Send>(
         for _ in 0..workers {
             scope.spawn(|| {
                 while let Some(page) = admission.claim() {
-                    let result = job(page);
+                    let result = caught(|| job(page));
                     admission.release(page);
                     if result.is_err() {
                         admission.stop();
@@ -280,7 +287,7 @@ fn write_tiff(
         for _ in 0..workers {
             scope.spawn(|| {
                 while let Some(page) = admission.claim() {
-                    let result = render(&pages[page], dpi);
+                    let result = caught(|| render(&pages[page], dpi));
                     if result.is_err() {
                         admission.stop();
                     }
@@ -290,7 +297,7 @@ fn write_tiff(
                 }
             });
         }
-        let outcome = (|| {
+        let outcome = caught(|| {
             let mut encoder = TiffEncoder::new(&mut bytes)
                 .map_err(error)?
                 .with_compression(Compression::Lzw);
@@ -321,7 +328,7 @@ fn write_tiff(
                 admission.release(page);
             }
             Ok::<(), String>(())
-        })();
+        });
         // However it ended, workers waiting for room must not wait on.
         admission.stop();
         outcome
@@ -399,6 +406,7 @@ mod tests {
         seed: u8,
         size: Size,
         fails: bool,
+        panics: bool,
     }
 
     impl PageDisplay for Pattern {
@@ -407,6 +415,9 @@ mod tests {
         }
 
         fn render(&self, scale: f32, area: PixelRect) -> prev_pdf::engine::Result<Bitmap> {
+            if self.panics {
+                panic!("a bug in page {}", self.seed);
+            }
             if self.fails {
                 return Err(Error::Engine(format!("page {} failed", self.seed)));
             }
@@ -444,6 +455,7 @@ mod tests {
                         60.0 - f32::from(seed % 4) * 7.0,
                     ),
                     fails: failing.contains(&seed),
+                    panics: false,
                 }) as Arc<dyn PageDisplay>
             })
             .collect()
@@ -593,6 +605,33 @@ mod tests {
                 }
             } else {
                 assert!(!target.exists(), "a partial TIFF was written");
+            }
+        }
+    }
+
+    #[test]
+    fn a_panic_in_a_page_is_an_export_error_and_nothing_waits() {
+        let panicking = |at: u8| -> Vec<Arc<dyn PageDisplay>> {
+            (0..12u8)
+                .map(|seed| {
+                    Arc::new(Pattern {
+                        seed,
+                        size: Size::new(50.0, 50.0),
+                        fails: false,
+                        panics: seed == at,
+                    }) as Arc<dyn PageDisplay>
+                })
+                .collect()
+        };
+        for format in [Format::Png, Format::Tiff] {
+            // Room for one page at a time is where a lost release hangs.
+            for (workers, limit) in [(1, u64::MAX), (4, 1), (4, u64::MAX)] {
+                let dir = tempfile::tempdir().unwrap();
+                let target = dir.path().join(format!("out.{}", format.extension()));
+                let pages = panicking(5);
+                let error =
+                    write_pages(&target, &pages, (format, 72.0, 90), workers, limit).unwrap_err();
+                assert_eq!(error, crate::fl!("pages-export-stopped"), "{format:?}");
             }
         }
     }
