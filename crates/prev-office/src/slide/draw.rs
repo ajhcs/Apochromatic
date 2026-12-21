@@ -1554,7 +1554,11 @@ fn draw_frame<'a>(
 /// slide's legacy drawing. The VML is searched as text, since it is often
 /// not well formed XML.
 fn vml_picture(render: &Render<'_>, spid: &str) -> Option<String> {
-    let drawing = render.relations.of_kind("vmlDrawing")?.to_string();
+    let drawing = render
+        .relations
+        .of_kind("vmlDrawing")
+        .or_else(|| render.relations.of_kind("legacyDrawing"))?
+        .to_string();
     let text = render.package.text(&drawing)?;
     let relation = vml_relation(&text, spid)?;
     render
