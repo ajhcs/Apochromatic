@@ -612,6 +612,12 @@ pub fn shadow(palette: &Palette, effects: Node<'_>, placeholder: Option<Color>) 
     })
 }
 
+/// How far in `a:softEdge` fades a shape's edge, in points.
+pub fn soft_edge(effects: Node<'_>) -> Option<f32> {
+    let radius = number(child(effects, "softEdge")?, "rad")? / EMU;
+    (radius.is_finite() && radius > 0.0).then_some(radius)
+}
+
 /// The `a:glow` of an `a:effectLst`: a halo, which is a shadow with no
 /// offset, and how far out it reaches.
 pub fn glow(palette: &Palette, effects: Node<'_>) -> Option<(Shadow, f32)> {

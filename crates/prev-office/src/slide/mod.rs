@@ -665,6 +665,55 @@ mod tests {
     }
 
     #[test]
+    fn a_flat_camera_turn_rotates_the_shape() {
+        let slide = |scene: &str| {
+            format!(
+                r#"<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:sp><p:nvSpPr><p:cNvPr id="2" name="s"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="381000" y="381000"/><a:ext cx="508000" cy="254000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="0000FF"/></a:solidFill>{scene}</p:spPr></p:sp></p:spTree></p:cSld>"#
+            )
+        };
+        let turned = |lat: u32| {
+            format!(
+                r#"<a:scene3d><a:camera prst="orthographicFront"><a:rot lat="{lat}" lon="0" rev="5400000"/></a:camera><a:lightRig rig="threePt" dir="t"/></a:scene3d>"#
+            )
+        };
+        let plain = drawn(&slide(""), &[]);
+        let flat = drawn(&slide(&turned(0)), &[]);
+        let tilted = drawn(&slide(&turned(600000)), &[]);
+        assert_ne!(plain, flat);
+        assert_eq!(plain, tilted);
+    }
+
+    #[test]
+    fn a_gradient_can_stay_put_while_its_shape_turns() {
+        let slide = |with: u8, rot: u32| {
+            format!(
+                r#"<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:sp><p:nvSpPr><p:cNvPr id="2" name="s"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm rot="{rot}"><a:off x="381000" y="381000"/><a:ext cx="508000" cy="254000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:gradFill rotWithShape="{with}"><a:gsLst><a:gs pos="0"><a:srgbClr val="FF0000"/></a:gs><a:gs pos="100000"><a:srgbClr val="0000FF"/></a:gs></a:gsLst><a:lin ang="0" scaled="0"/></a:gradFill></p:spPr></p:sp></p:spTree></p:cSld>"#
+            )
+        };
+        assert_eq!(drawn(&slide(0, 0), &[]), drawn(&slide(1, 0), &[]));
+        assert_ne!(
+            drawn(&slide(0, 5400000), &[]),
+            drawn(&slide(1, 5400000), &[])
+        );
+    }
+
+    #[test]
+    fn soft_edges_draw_a_blurred_copy_of_a_solid_shape() {
+        let slide = |effects: &str| {
+            format!(
+                r#"<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:sp><p:nvSpPr><p:cNvPr id="2" name="s"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="381000" y="381000"/><a:ext cx="508000" cy="508000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="00FF00"/></a:solidFill>{effects}</p:spPr></p:sp></p:spTree></p:cSld>"#
+            )
+        };
+        let plain = drawn(&slide(""), &[]);
+        assert!(plain.contains("0 1 0 rg") && !plain.contains(" Do"));
+        let soft = drawn(
+            &slide(r#"<a:effectLst><a:softEdge rad="63500"/></a:effectLst>"#),
+            &[],
+        );
+        assert!(soft.contains(" Do") && !soft.contains("0 1 0 rg"));
+    }
+
+    #[test]
     fn a_control_shows_its_saved_picture() {
         let slide = r#"<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld><p:controls><mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice Requires="v"><p:control spid="1" r:id="rId9"/></mc:Choice><mc:Fallback><p:control r:id="rId9"><p:pic><p:nvPicPr><p:cNvPr id="5" name="c"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="635000" cy="635000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic></p:control></mc:Fallback></mc:AlternateContent></p:controls>"#;
         let rels = format!(

@@ -5,14 +5,14 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use super::duotone;
-use super::paint::{self, Fill, LineBuilder, StyleRef};
+use super::paint::{self, Fill, LineBuilder, Shadow, StyleRef};
 use super::shadow;
 use super::{Fonts, Link, Render, Target};
 use crate::color::{Palette, Theme};
 use crate::geometry;
 use crate::package::{self, Node, Package, Relations, attr_ns, child, number};
 use crate::pdf::{Canvas, Pdf};
-use crate::types::{Affine, Color, EMU, Paint, Path, Point, Rect};
+use crate::types::{Affine, Color, EMU, GradientKind, Paint, Path, Point, Rect};
 use crate::{chart, table, text};
 
 const MAX_GROUP_DEPTH: u32 = 32;
@@ -655,12 +655,13 @@ fn draw_shape<'a>(
         .iter()
         .filter_map(|node| child(*node, "spPr"))
         .collect();
-    let Some(xfrm) = properties
+    let Some(mut xfrm) = properties
         .iter()
         .find_map(|properties| child(*properties, "xfrm").and_then(Xfrm::read))
     else {
         return;
     };
+    xfrm.rotation += camera_turn(&properties);
     let placed = context.frame.place(&xfrm);
     if !(placed.width.is_finite() && placed.height.is_finite()) {
         return;
@@ -744,11 +745,36 @@ fn draw_shape<'a>(
             &halo,
         );
     }
+    // A solid shape with soft edges is drawn as a shrunken, blurred copy.
+    let feathered = match (&fill, effects.and_then(|effects| paint::soft_edge(effects))) {
+        (Fill::Paint(Paint::Solid(color)), Some(radius)) => {
+            let parts: Vec<&Path> = outline
+                .parts
+                .iter()
+                .filter(|part| part.fill.is_some())
+                .map(|part| &part.path)
+                .collect();
+            let blur = Shadow {
+                color: *color,
+                dx: 0.0,
+                dy: 0.0,
+                blur: radius,
+                sx: ((placed.width - 2.0 * radius) / placed.width.max(0.01)).max(0.05),
+                sy: ((placed.height - 2.0 * radius) / placed.height.max(0.01)).max(0.05),
+                align: (0.5, 0.5),
+            };
+            let mut made = scene.shadows.borrow_mut();
+            shadow::draw(render.canvas, render.pdf, &mut made, &parts, None, &blur);
+            true
+        }
+        _ => false,
+    };
     for part in &outline.parts {
         if use_background && part.fill.is_some() {
             draw_background_in(scene, render, &part.path, placed.transform());
         }
         match (&fill, part.fill) {
+            _ if feathered => {}
             (Fill::Paint(paint), Some(shift)) => {
                 render
                     .canvas
@@ -850,6 +876,33 @@ impl TextBox {
     }
 }
 
+/// A gradient that does not turn with its shape (`rotWithShape` off) is
+/// laid out again against the slide, which is the shape's own frame turned
+/// back by the shape's rotation.
+fn unspun<'a>(fill: Fill<'a>, element: Node<'_>, placed: Placed) -> Fill<'a> {
+    let fixed = matches!(element.attribute("rotWithShape"), Some("0" | "false"));
+    let Fill::Paint(Paint::Gradient(mut gradient)) = fill else {
+        return fill;
+    };
+    if !fixed || placed.rotation.abs() < 0.01 {
+        return Fill::Paint(Paint::Gradient(gradient));
+    }
+    let back = Affine::translate(-placed.width / 2.0, -placed.height / 2.0)
+        .then(Affine::rotate(-placed.rotation))
+        .then(Affine::translate(placed.width / 2.0, placed.height / 2.0));
+    gradient.kind = match gradient.kind {
+        GradientKind::Linear { from, to } => GradientKind::Linear {
+            from: back.apply(from),
+            to: back.apply(to),
+        },
+        GradientKind::Radial { center, radius } => GradientKind::Radial {
+            center: back.apply(center),
+            radius,
+        },
+    };
+    Fill::Paint(Paint::Gradient(gradient))
+}
+
 fn shape_fill<'a>(
     scene: &Scene<'a>,
     palette: &Palette,
@@ -878,7 +931,11 @@ fn shape_fill<'a>(
                 || child(*element, "gsLst").is_some_and(|list| child(list, "gs").is_some())
         });
     let fill = match own {
-        Some(element) => paint::resolve_fill(palette, element, None, w, h),
+        Some(element) => unspun(
+            paint::resolve_fill(palette, element, None, w, h),
+            element,
+            placed,
+        ),
         None => {
             let reference = style
                 .and_then(|style| child(style, "fillRef"))
@@ -1049,6 +1106,26 @@ fn draw_text<'a>(
     render.canvas.restore();
 }
 
+/// A camera that only spins the picture plane (`rev` with no latitude or
+/// longitude) turns the shape about its centre. Real 3-D views are not drawn.
+fn camera_turn(properties: &[Node<'_>]) -> f32 {
+    let rotation = properties
+        .iter()
+        .find_map(|properties| child(*properties, "scene3d"))
+        .and_then(|scene| child(scene, "camera"))
+        .and_then(|camera| child(camera, "rot"));
+    let Some(rotation) = rotation else {
+        return 0.0;
+    };
+    let flat = |name: &str| number(rotation, name).is_none_or(|value| value == 0.0);
+    if !(flat("lat") && flat("lon")) {
+        return 0.0;
+    }
+    number(rotation, "rev")
+        .filter(|value| value.is_finite())
+        .map_or(0.0, |value| value / 60_000.0)
+}
+
 fn draw_picture<'a>(
     scene: &Scene<'a>,
     render: &mut Render<'_>,
@@ -1061,12 +1138,13 @@ fn draw_picture<'a>(
         .iter()
         .filter_map(|node| child(*node, "spPr"))
         .collect();
-    let Some(xfrm) = properties
+    let Some(mut xfrm) = properties
         .iter()
         .find_map(|properties| child(*properties, "xfrm").and_then(Xfrm::read))
     else {
         return;
     };
+    xfrm.rotation += camera_turn(&properties);
     let placed = context.frame.place(&xfrm);
     let palette = render.palette.clone();
     let geometry_node = properties
