@@ -14,6 +14,10 @@ pub enum Kind {
     Number,
     Truth,
     Error,
+    /// The file says there is no value. The text is empty, or the file's own
+    /// code for why, such as Stata's `.a` or a label SPSS marks as missing.
+    /// A cell that holds empty text is `Text`.
+    Missing,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

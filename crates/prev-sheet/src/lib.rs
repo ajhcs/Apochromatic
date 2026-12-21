@@ -100,6 +100,26 @@ pub struct Layout {
     pub grid_lines: bool,
     /// Cells joined into one, by their first cell and their size.
     pub merged: Vec<Merged>,
+    /// What the file says of each column, for datasets, whose names are not a
+    /// row. Empty for text and Excel files. Shown in place of A, B, C.
+    pub fields: Arc<[Field]>,
+}
+
+/// A named column of a dataset.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Field {
+    pub name: String,
+    /// The longer description some files keep beside the name, or empty.
+    pub label: String,
+    /// What the column holds, in a few words, such as `timestamp, UTC`.
+    pub kind: String,
+}
+
+/// A sheet of a file and what the file calls it.
+#[derive(Clone)]
+pub struct NamedSheet {
+    pub name: String,
+    pub sheet: Arc<dyn Sheet>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -272,6 +272,7 @@ fn build_layout(head: &Head, merged: Vec<Merged>) -> Layout {
         right_to_left: head.right_to_left,
         grid_lines: head.grid_lines,
         merged,
+        fields: Arc::default(),
     }
 }
 
