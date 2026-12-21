@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
+use rustybuzz::ttf_parser::cmap::Format;
 use rustybuzz::ttf_parser::name_id;
 use rustybuzz::ttf_parser::{Face, PlatformId, Tag};
 
@@ -28,6 +29,53 @@ pub(crate) struct Entry {
     pub kind: Kind,
     /// Characters are at U+F000 and up.
     pub symbol: bool,
+    /// Which 128 character blocks of Unicode have a character in the font,
+    /// a bit each. Lets a search skip faces without opening them.
+    pub blocks: Vec<u64>,
+}
+
+/// Blocks kept: up to U+2FFFF, which is all of the planes with letters.
+const BLOCK_BITS: usize = 1536;
+
+impl Entry {
+    /// False when the face surely has no `character`; true when it may.
+    pub(crate) fn may_cover(&self, character: char) -> bool {
+        let code = character as u32;
+        let has = |code: u32| {
+            let block = (code >> 7) as usize;
+            self.blocks
+                .get(block / 64)
+                .is_some_and(|word| word >> (block % 64) & 1 == 1)
+        };
+        if self.symbol && matches!(code, 0x20..=0xFF | 0xF020..=0xF0FF) {
+            return has(0xF000 + (code & 0xFF)) || has(code & 0xFF);
+        }
+        has(code)
+    }
+}
+
+fn block_summary(face: &Face<'_>) -> Vec<u64> {
+    let mut words = vec![0u64; BLOCK_BITS / 64];
+    let Some(cmap) = face.tables().cmap else {
+        return Vec::new();
+    };
+    for table in cmap.subtables {
+        let readable = table.is_unicode()
+            || (table.platform_id == PlatformId::Windows && table.encoding_id == 0);
+        if !readable || matches!(table.format, Format::ManyToOneRangeMappings(_)) {
+            continue;
+        }
+        table.codepoints(|code| {
+            let block = (code >> 7) as usize;
+            if let Some(word) = words.get_mut(block / 64) {
+                *word |= 1 << (block % 64);
+            }
+        });
+    }
+    while words.last() == Some(&0) {
+        words.pop();
+    }
+    words
 }
 
 fn decode(name: &rustybuzz::ttf_parser::name::Name<'_>) -> Option<String> {
@@ -164,6 +212,7 @@ pub(crate) fn entry_for(path: &Path, data: &[u8], index: u32) -> Option<Entry> {
         weight: weight_of(&face),
         italic: face.is_italic() || face.is_oblique(),
         symbol,
+        blocks: block_summary(&face),
     })
 }
 

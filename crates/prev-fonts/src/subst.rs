@@ -578,19 +578,41 @@ pub(crate) fn preferred(script: Script, serif: bool) -> Vec<String> {
             "Twemoji Mozilla",
             "Segoe UI Symbol",
         ]),
-        Script::Symbols => add(&[
-            "Segoe UI Symbol",
-            "Cambria Math",
-            "Segoe UI",
-            "Arial Unicode MS",
-            "Apple Symbols",
-            "Noto Sans Symbols",
-            "Noto Sans Symbols 2",
-            "Noto Sans Math",
-            "DejaVu Sans",
-            "Symbola",
-            "Menlo",
-        ]),
+        Script::Symbols => {
+            // Daggers, minus signs and arrows are in most text fonts, which
+            // match the text around them better than a symbol font does.
+            if serif {
+                add(&[
+                    "Times New Roman",
+                    "Georgia",
+                    "Cambria",
+                    "Liberation Serif",
+                    "Noto Serif",
+                ]);
+            } else {
+                add(&[
+                    "Segoe UI",
+                    "Arial",
+                    "Calibri",
+                    "Helvetica Neue",
+                    "Noto Sans",
+                    "DejaVu Sans",
+                ]);
+            }
+            add(&[
+                "Segoe UI Symbol",
+                "Cambria Math",
+                "Segoe UI",
+                "Arial Unicode MS",
+                "Apple Symbols",
+                "Noto Sans Symbols",
+                "Noto Sans Symbols 2",
+                "Noto Sans Math",
+                "DejaVu Sans",
+                "Symbola",
+                "Menlo",
+            ]);
+        }
         Script::Other => add(&[
             "Segoe UI Historic",
             "Segoe UI Symbol",

@@ -11,7 +11,7 @@ use crate::info::{Entry, entries_for};
 use crate::map_file;
 use crate::subst::Kind;
 
-const MAGIC: &str = "prev-fonts index 1";
+const MAGIC: &str = "prev-fonts index 2";
 const MAX_DEPTH: usize = 8;
 const MAX_FILES: usize = 100_000;
 const FONT_EXTENSIONS: &[&str] = &["ttf", "otf", "ttc", "otc"];
@@ -246,9 +246,7 @@ impl Index {
                 .iter()
                 .zip(roots)
                 .all(|((saved, _), now)| saved == now);
-        let unchanged = |(path, saved): &(PathBuf, u128)| mtime(path) == *saved;
-        (same_roots && index.roots.iter().all(unchanged) && index.dirs.iter().all(unchanged))
-            .then_some(index)
+        (same_roots && unchanged(&index.roots) && unchanged(&index.dirs)).then_some(index)
     }
 
     fn parse(text: &str) -> Option<Index> {
@@ -300,12 +298,18 @@ impl Index {
                 continue;
             };
             out.push_str(&format!(
-                "face\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
+                "face\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
                 entry.index,
                 entry.weight,
                 u8::from(entry.italic),
                 entry.kind.code(),
                 u8::from(entry.symbol),
+                entry
+                    .blocks
+                    .iter()
+                    .map(|word| format!("{word:x}"))
+                    .collect::<Vec<_>>()
+                    .join(","),
                 entry.family,
                 entry.postscript,
                 path,
@@ -333,12 +337,38 @@ impl Index {
     }
 }
 
+/// Whether every folder still has the modification time it had. Asking the
+/// disk for forty of them one at a time is slow on Windows, so a few threads
+/// share it.
+fn unchanged(folders: &[(PathBuf, u128)]) -> bool {
+    let same = |(path, saved): &(PathBuf, u128)| mtime(path) == *saved;
+    if folders.len() < 8 {
+        return folders.iter().all(same);
+    }
+    let chunk = folders.len().div_ceil(4);
+    std::thread::scope(|scope| {
+        let workers: Vec<_> = folders
+            .chunks(chunk)
+            .map(|part| scope.spawn(move || part.iter().all(same)))
+            .collect();
+        workers
+            .into_iter()
+            .all(|worker| worker.join().unwrap_or(false))
+    })
+}
+
 fn parse_face<'a>(fields: &mut impl Iterator<Item = &'a str>) -> Option<Entry> {
     let index = fields.next()?.parse().ok()?;
     let weight = fields.next()?.parse().ok()?;
     let italic = fields.next()? == "1";
     let kind = Kind::from_code(fields.next()?.parse().ok()?)?;
     let symbol = fields.next()? == "1";
+    let blocks = fields
+        .next()?
+        .split(',')
+        .filter(|word| !word.is_empty())
+        .map(|word| u64::from_str_radix(word, 16).ok())
+        .collect::<Option<Vec<u64>>>()?;
     let family = fields.next()?.to_string();
     let postscript = fields.next()?.to_string();
     let path = PathBuf::from(fields.next()?);
@@ -353,6 +383,7 @@ fn parse_face<'a>(fields: &mut impl Iterator<Item = &'a str>) -> Option<Entry> {
         italic,
         kind,
         symbol,
+        blocks,
     })
 }
 
