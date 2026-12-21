@@ -1289,7 +1289,7 @@ impl Canvas {
     /// Like [`Canvas::glyphs`], but with an outline `width` points wide in
     /// `line`. `fill` is `None` for a transparent inside; the text can still
     /// be found and copied.
-    #[allow(clippy::too_many_arguments, dead_code)] // until the slide text code draws outlines
+    #[allow(clippy::too_many_arguments)]
     pub fn outlined_glyphs(
         &mut self,
         face: &Arc<Face>,
