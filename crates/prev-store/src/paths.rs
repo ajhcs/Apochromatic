@@ -1,4 +1,4 @@
-//! Where prev keeps its own files: the XDG base directories, on Windows
+//! Where Apochromatic keeps its own files: the XDG base directories, on Windows
 //! `%APPDATA%` and `%LOCALAPPDATA%`, and on macOS `~/Library`.
 
 use std::env;
@@ -10,7 +10,11 @@ use std::sync::RwLock;
 /// socket so it never disturbs the installed copy.
 pub const PRODUCTION: bool = option_env!("PREV_PRODUCTION").is_some();
 
-const APP_DIR: &str = if PRODUCTION { "prev" } else { "prev-dev" };
+const APP_DIR: &str = if PRODUCTION {
+    "Apochromatic"
+} else {
+    "Apochromatic-dev"
+};
 
 #[cfg(not(any(windows, target_os = "macos")))]
 fn xdg_dir(variable: &str, fallback_under_home: &str) -> Option<PathBuf> {
@@ -34,33 +38,33 @@ pub fn home() -> Option<PathBuf> {
     env::var_os(variable).map(PathBuf::from)
 }
 
-/// `$XDG_CONFIG_HOME/prev`, where settings were kept before they moved
+/// `$XDG_CONFIG_HOME/Apochromatic`, where settings were kept before they moved
 /// to `config_file`.
 #[cfg(not(any(windows, target_os = "macos")))]
 pub fn config_dir() -> Option<PathBuf> {
     xdg_dir("XDG_CONFIG_HOME", ".config").map(|dir| dir.join(APP_DIR))
 }
 
-/// `%APPDATA%\prev`, which also holds the settings file.
+/// `%APPDATA%\Apochromatic`, which also holds the settings file.
 #[cfg(windows)]
 pub fn config_dir() -> Option<PathBuf> {
     known_dir("APPDATA").map(|dir| dir.join(APP_DIR))
 }
 
-/// `$XDG_CONFIG_HOME/prev.toml`, the settings file (`prev-dev.toml` for
+/// `$XDG_CONFIG_HOME/Apochromatic.toml`, the settings file (`Apochromatic-dev.toml` for
 /// development builds).
 #[cfg(not(any(windows, target_os = "macos")))]
 pub fn config_file() -> Option<PathBuf> {
     xdg_dir("XDG_CONFIG_HOME", ".config").map(|dir| dir.join(format!("{APP_DIR}.toml")))
 }
 
-/// `%APPDATA%\prev\prev.toml` (`prev-dev` for development builds).
+/// `%APPDATA%\Apochromatic\Apochromatic.toml` (`Apochromatic-dev` for development builds).
 #[cfg(windows)]
 pub fn config_file() -> Option<PathBuf> {
     config_dir().map(|dir| dir.join(format!("{APP_DIR}.toml")))
 }
 
-/// Where prev keeps the user's data, as chosen in the settings.
+/// Where Apochromatic keeps the user's data, as chosen in the settings.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Locations {
     pub signatures: PathBuf,
@@ -69,7 +73,7 @@ pub struct Locations {
 }
 
 impl Locations {
-    /// Under `$XDG_DATA_HOME/prev`: `signatures/`, `versions/` and
+    /// Under `$XDG_DATA_HOME/Apochromatic`: `signatures/`, `versions/` and
     /// `bookmarks.toml`.
     pub fn defaults() -> Option<Self> {
         let data = data_dir()?;
@@ -117,45 +121,45 @@ pub fn abbreviate_home(path: &Path) -> PathBuf {
     }
 }
 
-/// `$XDG_DATA_HOME/prev`, for version history and signatures.
+/// `$XDG_DATA_HOME/Apochromatic`, for version history and signatures.
 #[cfg(not(any(windows, target_os = "macos")))]
 pub fn data_dir() -> Option<PathBuf> {
     xdg_dir("XDG_DATA_HOME", ".local/share").map(|dir| dir.join(APP_DIR))
 }
 
-/// `$XDG_STATE_HOME/prev`, for recent files and window state.
+/// `$XDG_STATE_HOME/Apochromatic`, for recent files and window state.
 #[cfg(not(any(windows, target_os = "macos")))]
 pub fn state_dir() -> Option<PathBuf> {
     xdg_dir("XDG_STATE_HOME", ".local/state").map(|dir| dir.join(APP_DIR))
 }
 
-/// `$XDG_CACHE_HOME/prev`, for files made for other apps, such as pages
+/// `$XDG_CACHE_HOME/Apochromatic`, for files made for other apps, such as pages
 /// dragged out as a PDF.
 #[cfg(not(any(windows, target_os = "macos")))]
 pub fn cache_dir() -> Option<PathBuf> {
     xdg_dir("XDG_CACHE_HOME", ".cache").map(|dir| dir.join(APP_DIR))
 }
 
-/// `%APPDATA%\prev`, roaming with the user, for version history and
+/// `%APPDATA%\Apochromatic`, roaming with the user, for version history and
 /// signatures.
 #[cfg(windows)]
 pub fn data_dir() -> Option<PathBuf> {
     config_dir()
 }
 
-/// `%LOCALAPPDATA%\prev`, kept on this computer.
+/// `%LOCALAPPDATA%\Apochromatic`, kept on this computer.
 #[cfg(windows)]
 pub fn state_dir() -> Option<PathBuf> {
     known_dir("LOCALAPPDATA").map(|dir| dir.join(APP_DIR))
 }
 
-/// `%LOCALAPPDATA%\prev\cache`.
+/// `%LOCALAPPDATA%\Apochromatic\cache`.
 #[cfg(windows)]
 pub fn cache_dir() -> Option<PathBuf> {
     state_dir().map(|dir| dir.join("cache"))
 }
 
-/// `$XDG_RUNTIME_DIR/prev`, for the single instance socket. macOS has
+/// `$XDG_RUNTIME_DIR/Apochromatic`, for the single instance socket. macOS has
 /// no runtime folder; there it is under `$TMPDIR`, which macOS gives each
 /// user.
 pub fn runtime_dir() -> Option<PathBuf> {
@@ -170,7 +174,7 @@ pub fn runtime_dir() -> Option<PathBuf> {
         .map(|dir| dir.join(APP_DIR))
 }
 
-/// `~/Library/Application Support/prev`, which holds the settings file,
+/// `~/Library/Application Support/Apochromatic`, which holds the settings file,
 /// data and state, as Mac apps keep theirs.
 #[cfg(target_os = "macos")]
 fn application_support() -> Option<PathBuf> {
@@ -183,27 +187,27 @@ pub fn config_dir() -> Option<PathBuf> {
     application_support()
 }
 
-/// `~/Library/Application Support/prev/prev.toml`.
+/// `~/Library/Application Support/Apochromatic/Apochromatic.toml`.
 #[cfg(target_os = "macos")]
 pub fn config_file() -> Option<PathBuf> {
     application_support().map(|dir| dir.join(format!("{APP_DIR}.toml")))
 }
 
-/// `~/Library/Application Support/prev`, for version history and
+/// `~/Library/Application Support/Apochromatic`, for version history and
 /// signatures.
 #[cfg(target_os = "macos")]
 pub fn data_dir() -> Option<PathBuf> {
     application_support()
 }
 
-/// `~/Library/Application Support/prev`, for recent files and window
+/// `~/Library/Application Support/Apochromatic`, for recent files and window
 /// state.
 #[cfg(target_os = "macos")]
 pub fn state_dir() -> Option<PathBuf> {
     application_support()
 }
 
-/// `~/Library/Caches/prev`.
+/// `~/Library/Caches/Apochromatic`.
 #[cfg(target_os = "macos")]
 pub fn cache_dir() -> Option<PathBuf> {
     home().map(|home| home.join("Library/Caches").join(APP_DIR))

@@ -74,7 +74,7 @@ mod platform {
     fn desktop_id() -> String {
         match std::env::var("FLATPAK_ID") {
             Ok(id) if !id.is_empty() => format!("{id}.desktop"),
-            _ => "run.prev.desktop".to_owned(),
+            _ => "io.github.ajhcs.Apochromatic.desktop".to_owned(),
         }
     }
     const SECTION: &str = "[Default Applications]";
@@ -400,7 +400,7 @@ mod platform {
     /// The bundle identifier prev's began with before its app ID became
     /// run.prev, and the one it begins with now.
     const OLD_PREFIX: &str = "io.github.scrambletools.prev";
-    const NEW_PREFIX: &str = "run.prev";
+    const NEW_PREFIX: &str = "io.github.ajhcs.Apochromatic";
 
     /// Every role: viewing and editing.
     const ROLES_ALL: u32 = 0xFFFF_FFFF;
@@ -551,7 +551,7 @@ mod platform {
     /// Settings' Default apps page for prev, as the installer registers it
     /// under RegisteredApplications. Windows versions without the
     /// per-app page show the Default apps list.
-    const PAGE: &str = "ms-settings:defaultapps?registeredAppUser=prev";
+    const PAGE: &str = "ms-settings:defaultapps?registeredAppUser=Apochromatic";
 
     /// Windows names the default by prev.exe, which kept its name, so
     /// nothing moves.

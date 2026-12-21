@@ -1,12 +1,9 @@
-# prev: design and plan
+# Apochromatic design notes
 
-prev is a fast, open source document and image viewer for Linux, Windows
+Apochromatic is a fast, open source document and image viewer for Linux, Windows
 and macOS, similar to macOS Preview. It views and edits PDFs (markup, forms,
 signatures, page editing, redaction, export), views and edits images, and
-views SVG and Markdown, with an assistant that works in a file with a
-model you choose. The [README](../README.md) lists what it does
-today and the [guide](https://prev.run/guide.html) shows how; this document covers how it is
-built, what it will not do, and what comes next.
+opens SVG, Markdown and plain text. See the [README](../README.md).
 
 ## Guiding priorities
 
@@ -37,7 +34,6 @@ Material Design 3.
 | Design | Material Design 3 Expressive, drawn with scramble-ui's iced styles and widgets |
 | Colors | M3 dynamic color from a seed: the system's accent color (the desktop theme's on Linux, through the settings portal; Windows' and macOS's own), prev's blue otherwise or when turned off; light or dark and the accent follow the system as they change. On Windows and macOS, toolbars, panels and dialogs take the system's title bar color |
 | Fonts | Roboto Flex (OFL-1.1) and Material Symbols Rounded (Apache-2.0), bundled |
-| Assistant and agents | One tool registry for outside agents over MCP (`prev --mcp`, rmcp) and the assistant panel (rig-core, pinned, in `prev-assist`); no bundled model; API keys in the system keychain ([ASSISTANT.md](ASSISTANT.md)) |
 | Interface languages | Fluent files in `i18n/`, one per language, 38 languages; the layout mirrors inside panels, dialogs and menus for right to left languages ([TRANSLATING.md](TRANSLATING.md)) |
 | Distribution | GitHub releases: .deb, .rpm, AppImage, tarball, Flatpak bundle, PKGBUILD, Windows MSI and zip, macOS disk images; AUR once published; not on Flathub |
 
@@ -92,8 +88,6 @@ crates/
   prev-image/    decoding (including RAW and HEIC), editing, metadata, export
   prev-store/    settings, file locations, atomic writes, version history,
                  signatures, bookmarks
-  prev-assist/   the assistant's side of models: chats, tool calls,
-                 finding models, API keys in the keychain
 ```
 
 SVG and Markdown are small enough to live in `prev`.
@@ -171,7 +165,6 @@ a Windows and a macOS side; the rest of the app is shared.
 | Clipboard images and prev's page marker | `wl-copy`, `wl-paste` | clipboard-win | the general pasteboard |
 | Drag and drop | vendored smithay-clipboard with a drag and drop patch ([PATCHES.md](../vendor/PATCHES.md)) | OLE drop target, data object and drop source (`dnd_windows.rs`) | AppKit dragging, through the vendored winit's drag hook ([PATCHES.md](../vendor/PATCHES.md), `dnd_macos.rs`) |
 | Theme | desktop theme's accent, system light or dark, through the settings portal, watched | accent color (DWM), light or dark, the title bar's color | accent color (NSColor), light or dark, the title bar's color, prev's chrome drawn behind the transparent title bar |
-| Assistant's API keys | Secret Service (keyring) | Credential Manager (keyring) | Keychain (keyring) |
 | Pictures dropped as web addresses | curl | curl, which Windows includes | curl, which macOS includes |
 
 Drag and drop on every system feeds the same drag events, in the types
@@ -223,7 +216,6 @@ statistics.
 | Open a PDF to its first page drawn | < 100 ms | 20 ms (499 pages), 93 ms (7,025 pages) |
 | Scroll and zoom | 60 fps, no dropped frames | 120 fps, no slow frames |
 | Idle memory, one 100-page PDF | < 150 MB | 61 MB heap, 179 MB resident with GPU drivers |
-| Release binary | < 60 MB, self-contained | 58.3 MB (52.4 MB without RAW); 44.2 MB for 1.6.0, before the MCP server (+2.9 MB) and the assistant (+11.2 MB), stripped x86_64 Linux builds |
 
 On the CPU renderer prev manages about 60 fps scrolling and 30 fps zooming,
 at four times the CPU. wgpu's OpenGL backend cannot draw to iced's
@@ -259,10 +251,6 @@ driver mappings.
   machine and on a Mac mini.
 - A test renders every counted string in every language, and one checks
   that no translation uses a key or variable English lacks.
-- The assistant: each provider's streaming format is played back from a
-  local server, so CI covers Anthropic, OpenAI, Gemini and compatible
-  servers without keys; a scripted MCP session tests the agent server
-  end to end.
 
 ## Risks
 
@@ -275,8 +263,6 @@ driver mappings.
 | Drag and drop depends on a vendored smithay-clipboard patch | Re-apply it when iced updates smithay-clipboard; offer it upstream |
 | Autosave damaging files | Atomic writes, the original kept as a version, a test that checks every cross-reference offset after repeated saves |
 | Redaction leaking content | Dedicated tests; whole-file rewrite only |
-| rig-core changes quickly between versions | Pinned to one version, and known to `prev-assist` alone, so an update touches one crate; recorded tests catch a provider's format changing |
-| A model does the wrong thing in a file | Every change is one step of Undo; for outside agents, signing, applying redactions and other steps Undo cannot take back ask first by default; the assistant does them only when asked |
 | Memory under heavy use, mostly MuPDF's store | Add a store size limit to the `mupdf` crate upstream if it becomes a problem, and remeasure |
 | Unsigned Windows downloads trigger SmartScreen warnings | Signed with Azure Artifact Signing since 2.2.1 |
 | A package needs something a clean system lacks, as 2.2.2's Windows files needed the Visual C++ runtime | Every package installed and started on a clean system before a release is drafted (`install-test.yml`); `check-dlls.py` checks every DLL the Windows files load |

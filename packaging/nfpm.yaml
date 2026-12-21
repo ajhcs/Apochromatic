@@ -1,23 +1,23 @@
 # Debian and RPM packages, made with nfpm (https://nfpm.goreleaser.com)
 # from a tree staged by scripts/dist-install.sh:
 #
-#   scripts/dist-install.sh target/release/prev stage /usr
+#   scripts/dist-install.sh target/release/Apochromatic stage /usr
 #   VERSION=1.0.0 ARCH=amd64 nfpm package -f packaging/nfpm.yaml -p deb
 #   VERSION=1.0.0 ARCH=amd64 nfpm package -f packaging/nfpm.yaml -p rpm
-name: prev
+name: apochromatic
 arch: ${ARCH}
 platform: linux
 version: ${VERSION}
 release: 1
 section: graphics
 priority: optional
-maintainer: Scramble Tools <https://github.com/scrambletools>
-vendor: Scramble Tools
-homepage: https://github.com/scrambletools/prev
+maintainer: ajhcs <https://github.com/ajhcs>
+vendor: ajhcs
+homepage: https://github.com/ajhcs/Apochromatic
 license: AGPL-3.0-or-later
 description: |-
   View, mark up and sign PDFs and images
-  prev is a document and image viewer and editor similar to macOS
+  Apochromatic is a document and image viewer and editor similar to macOS
   Preview: PDF reading, markup, forms, signatures, redaction and page
   editing, photo editing with metadata kept, and drag and drop with other
   apps.
@@ -45,7 +45,7 @@ overrides:
       - curl
       - mesa-vulkan-drivers
     # For printing, which only those who print need: suggested, so not
-    # installed with prev.
+    # installed with Apochromatic.
     suggests:
       - cups
       - xdg-desktop-portal-gtk

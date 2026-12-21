@@ -17,7 +17,7 @@ use prev_pdf::worker::{Edit, Edited, PageMarkup, Ticket};
 
 use super::{PdfMessage, PdfViewer, Request};
 use crate::i18n::Describe;
-use crate::pdf::history::{Change, Entry, History, Step};
+use crate::pdf::history::{Change, History, Stack, Step};
 use crate::pdf::layout;
 use crate::pdf::markup::{self, Handle, Shape, Tool};
 
@@ -383,45 +383,6 @@ pub enum EditMessage {
     Drafted(Box<DraftRender>),
     /// That render, now on the GPU.
     DraftUploaded(Box<DraftRender>, Option<Allocation>),
-    /// A change an agent asks for, made as the markup tools make it, so
-    /// it is one step of Undo.
-    Agent(Box<AgentEdit>),
-}
-
-/// A change to an annotation that an agent asks for.
-#[derive(Debug, Clone)]
-pub enum AgentEdit {
-    Add {
-        page: usize,
-        annotation: Annotation,
-    },
-    Change {
-        page: usize,
-        before: Box<Annotation>,
-        after: Box<Annotation>,
-    },
-    Remove {
-        page: usize,
-        annotation: Annotation,
-    },
-    /// An image or drawing over `annotation`'s rect, such as a placed
-    /// picture or signature.
-    AddStamp {
-        page: usize,
-        annotation: Annotation,
-        content: StampContent,
-    },
-    Field {
-        page: usize,
-        field: Box<Field>,
-        value: String,
-    },
-    Pages(crate::pdf::history::PageChange),
-    /// Moves pages to the gap before page `to`.
-    MovePages {
-        moving: Vec<usize>,
-        to: usize,
-    },
 }
 
 /// A loupe's magnified image, ready to add or replace.
@@ -438,7 +399,7 @@ pub struct LoupeRender {
 pub struct Sent {
     page: usize,
     /// Where the change went, for a removal token.
-    entry: Option<Entry>,
+    stack: Option<Stack>,
     select: Option<String>,
     open_text: bool,
 }
@@ -447,7 +408,7 @@ impl Sent {
     fn plain(page: usize) -> Self {
         Self {
             page,
-            entry: None,
+            stack: None,
             select: None,
             open_text: false,
         }
@@ -1658,7 +1619,7 @@ impl PdfViewer {
         content: Option<StampContent>,
         open_text: bool,
     ) -> Task<PdfMessage> {
-        let entry = self.edit.history.record(Change::Added {
+        self.edit.history.record(Change::Added {
             page,
             annotation: annotation.clone(),
             content: content.clone(),
@@ -1666,7 +1627,7 @@ impl PdfViewer {
         });
         let sent = Sent {
             page,
-            entry: Some(entry),
+            stack: Some(Stack::Done),
             select: Some(annotation.id.clone()),
             open_text,
         };
@@ -1700,29 +1661,29 @@ impl PdfViewer {
 
     fn remove(&mut self, page: usize, annotation: Annotation) -> Task<PdfMessage> {
         let id = annotation.id.clone();
-        let entry = self.edit.history.record(Change::Removed {
+        self.edit.history.record(Change::Removed {
             page,
             annotation,
             removed: None,
         });
         let sent = Sent {
-            entry: Some(entry),
+            stack: Some(Stack::Done),
             ..Sent::plain(page)
         };
         self.send(page, Edit::Remove(id), sent)
     }
 
-    /// Sends an undo or redo step for the change `entry`.
-    fn send_step(&mut self, step: Step, entry: Entry) -> Task<PdfMessage> {
+    /// Sends an undo or redo step; `stack` is where its change went.
+    fn send_step(&mut self, step: Step, stack: Stack) -> Task<PdfMessage> {
         match step {
             Step::Annotation(page, edit) => {
                 let sent = Sent {
-                    entry: Some(entry),
+                    stack: Some(stack),
                     ..Sent::plain(page)
                 };
                 self.send(page, *edit, sent)
             }
-            Step::Pages(edit) => self.undo_pages(edit, entry),
+            Step::Pages(edit) => self.undo_pages(edit, stack),
         }
     }
 
@@ -1764,8 +1725,8 @@ impl PdfViewer {
                 fields: edited.fields,
             },
         );
-        if let (Some(token), Some(entry)) = (edited.removed, sent.entry) {
-            self.edit.history.removed(entry, token);
+        if let (Some(token), Some(stack)) = (edited.removed, sent.stack) {
+            self.edit.history.removed(stack, token);
         }
         if let Some(id) = sent.select {
             self.edit.selected = Some((page, id.clone()));
@@ -1990,23 +1951,6 @@ impl PdfViewer {
 
     pub(super) fn editing(&mut self, message: EditMessage) -> Task<PdfMessage> {
         match message {
-            EditMessage::Agent(edit) => match *edit {
-                AgentEdit::Add { page, annotation } => self.add(page, annotation, None, false),
-                AgentEdit::Change {
-                    page,
-                    before,
-                    after,
-                } => self.change(page, *before, *after, None, None),
-                AgentEdit::Remove { page, annotation } => self.remove(page, annotation),
-                AgentEdit::AddStamp {
-                    page,
-                    annotation,
-                    content,
-                } => self.add(page, annotation, Some(content), false),
-                AgentEdit::Field { page, field, value } => self.set_field(page, &field, value),
-                AgentEdit::Pages(change) => self.change_pages(change),
-                AgentEdit::MovePages { moving, to } => self.move_pages(&moving, to),
-            },
             EditMessage::SetTool(tool) => {
                 self.edit.drag = None;
                 let commit = self.commit_text();
@@ -2091,7 +2035,7 @@ impl PdfViewer {
                 self.edit.field = None;
                 self.edit.selected = None;
                 match self.edit.history.undo() {
-                    Some((step, entry)) => self.send_step(step, entry),
+                    Some(step) => self.send_step(step, Stack::Undone),
                     None => Task::none(),
                 }
             }
@@ -2100,7 +2044,7 @@ impl PdfViewer {
                 self.edit.field = None;
                 self.edit.selected = None;
                 match self.edit.history.redo() {
-                    Some((step, entry)) => self.send_step(step, entry),
+                    Some(step) => self.send_step(step, Stack::Done),
                     None => Task::none(),
                 }
             }
@@ -2305,7 +2249,7 @@ impl PdfViewer {
 
 impl Editing {
     /// Underlines and strikethroughs read better in a darker color.
-    pub fn markup_color_for_lines(&self) -> Rgb {
+    fn markup_color_for_lines(&self) -> Rgb {
         if self.markup_color == HIGHLIGHT_YELLOW {
             RED
         } else {
@@ -2316,7 +2260,7 @@ impl Editing {
 
 /// A redaction mark over `rect`, in the colors other viewers use for
 /// marks not yet applied.
-pub fn redaction(rect: Rect) -> Annotation {
+fn redaction(rect: Rect) -> Annotation {
     let mut annotation = Annotation::new(new_id(), Kind::Redact, rect);
     annotation.style.color = Some(Rgb::new(0.85, 0.1, 0.1));
     annotation.style.line_width = 1.0;

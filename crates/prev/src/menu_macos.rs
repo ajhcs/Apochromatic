@@ -241,7 +241,7 @@ pub fn install() {
             menu.init_for_nsapp();
             MENU.with(|slot| *slot.borrow_mut() = Some(menu));
         }
-        Err(error) => eprintln!("prev: no menu bar: {error}"),
+        Err(error) => eprintln!("Apochromatic: no menu bar: {error}"),
     }
 }
 
@@ -249,14 +249,14 @@ fn build() -> muda::Result<Menu> {
     use crate::fl;
     let separator = PredefinedMenuItem::separator;
     let about = AboutMetadata {
-        name: Some("prev".into()),
+        name: Some("Apochromatic".into()),
         version: Some(env!("CARGO_PKG_VERSION").into()),
         license: Some("AGPL-3.0-or-later".into()),
-        website: Some("https://prev.run".into()),
+        website: Some("https://github.com/ajhcs/Apochromatic".into()),
         ..AboutMetadata::default()
     };
     let app = Submenu::with_items(
-        "prev",
+        "Apochromatic",
         true,
         &[
             &PredefinedMenuItem::about(Some(&fl!("menu-about")), Some(about)),

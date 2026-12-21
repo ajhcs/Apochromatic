@@ -1,14 +1,14 @@
 # Translating prev
 
-Every word prev shows is in one place: `i18n/<language>/prev.ftl`, one file
+Every word prev shows is in one place: `i18n/<language>/apochromatic.ftl`, one file
 per language, in [Project Fluent](https://projectfluent.org)'s format.
-`i18n/en/prev.ftl` is the source; other languages translate its messages.
+`i18n/en/apochromatic.ftl` is the source; other languages translate its messages.
 
 ## Adding a language
 
 1. Make a folder named for the language's tag, such as `i18n/he` for
    Hebrew or `i18n/pt-BR` for Brazilian Portuguese.
-2. Copy `i18n/en/prev.ftl` into it and translate the text after each `=`.
+2. Copy `i18n/en/apochromatic.ftl` into it and translate the text after each `=`.
    Keep the keys (before `=`) as they are. `language-name` is the
    language's name in itself (such as Deutsch or עברית); the Settings
    language list shows it.
@@ -60,7 +60,7 @@ rest.
 - Show text with `crate::fl!("key")`, or `prev::fl!("key")` in the app's
   binary, and pass values as `fl!("key", count = pages)`. The macro fails
   the build when the key is missing from the English file.
-- Add new keys to `i18n/en/prev.ftl`, in the section for that part of the
+- Add new keys to `i18n/en/apochromatic.ftl`, in the section for that part of the
   interface, with a `#` comment when a translator needs context.
 - Never join translated pieces into a sentence; give the whole sentence
   one message with variables.
@@ -100,7 +100,7 @@ release number as `{v}`, so translations only see the words.
   translation shows as no longer in the English. Remove those once
   translated again.
 - Names of things in the app follow the app's own translation in
-  `i18n/LANG/prev.ftl`, so the tour says what the app shows.
+  `i18n/LANG/apochromatic.ftl`, so the tour says what the app shows.
 - `en-GB.json` holds only the texts spelled differently, as the app's
   British English does; the rest come from the US English.
 - `scripts/build-site.sh` writes English at the root and each language

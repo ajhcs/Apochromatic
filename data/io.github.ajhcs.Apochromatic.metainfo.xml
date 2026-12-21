@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.ajhcs.Apochromatic</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>AGPL-3.0-or-later</project_license>
+
+  <name>Apochromatic</name>
+  <summary>View, mark up and sign PDFs and images</summary>
+
+  <developer id="io.github.ajhcs">
+    <name>ajhcs</name>
+  </developer>
+
+  <description>
+    <p>
+      Apochromatic is a fast document and image viewer and editor, similar to
+      macOS Preview. It opens PDFs, images, camera RAW photos, SVG drawings,
+      Markdown and other text files, and edits them in place.
+    </p>
+    <ul>
+      <li>Read PDFs with continuous, single and two-page layouts, sharp at any zoom, with search, a table of contents, thumbnails and bookmarks</li>
+      <li>Mark up with Preview's tools: highlights, drawing, shapes, text boxes, notes and signatures, saved as standard annotations</li>
+      <li>Fill in forms, sign documents, and redact content for good</li>
+      <li>Reorder, rotate, insert, delete, crop and merge pages, and export to PDF or images</li>
+      <li>Edit photos: rotate, flip, crop, resize and adjust color, keeping their metadata, and mark them up</li>
+      <li>Edit Markdown in the document itself or as source beside it, and any text file, in a fixed width font with optional Vim motions</li>
+      <li>Drag and drop, copy and paste with other apps both ways</li>
+      <li>Autosave with versions kept, Material 3 design, and colors from the system accent color</li>
+    </ul>
+  </description>
+
+  <launchable type="desktop-id">io.github.ajhcs.Apochromatic.desktop</launchable>
+
+  <url type="homepage">https://github.com/ajhcs/Apochromatic</url>
+  <url type="bugtracker">https://github.com/ajhcs/Apochromatic/issues</url>
+  <url type="vcs-browser">https://github.com/ajhcs/Apochromatic</url>
+
+
+  <branding>
+    <color type="primary" scheme_preference="light">#a9c4f5</color>
+    <color type="primary" scheme_preference="dark">#1e4aa8</color>
+  </branding>
+
+  <categories>
+    <category>Graphics</category>
+    <category>Viewer</category>
+  </categories>
+
+  <keywords>
+    <keyword>PDF</keyword>
+    <keyword>image</keyword>
+    <keyword>photo</keyword>
+    <keyword>annotate</keyword>
+    <keyword>sign</keyword>
+    <keyword>redact</keyword>
+  </keywords>
+
+  <provides>
+    <binary>Apochromatic</binary>
+  </provides>
+
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+
+  <requires>
+    <display_length compare="ge">768</display_length>
+  </requires>
+
+  <content_rating type="oars-1.1"/>
+
+</component>

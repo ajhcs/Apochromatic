@@ -7,7 +7,7 @@ mod mupdf_annotations;
 pub mod mupdf_engine;
 mod mupdf_pages;
 
-pub use mupdf_pages::{PictureDocument, image_document, image_page_document, select_pages};
+pub use mupdf_pages::{PictureDocument, image_document, image_page_document};
 pub mod pages;
 pub mod rich;
 pub mod text;

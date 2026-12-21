@@ -1,31 +1,31 @@
 <!--
-  prev's Windows installer, built with WiX 5 by packaging/windows/build.ps1:
+  Apochromatic's Windows installer, built with WiX 5 by packaging/windows/build.ps1:
 
-    wix build packaging\windows\prev.wxs -d Version=1.1.0 -d Source=dist -o prev.msi
+    wix build packaging\windows\prev.wxs -d Version=1.1.0 -d Source=dist -o Apochromatic.msi
 
   It installs for the current user, with no administrator prompt, into
-  %LOCALAPPDATA%\Programs\prev, adds prev to the Start menu, and registers
+  %LOCALAPPDATA%\Programs\Apochromatic, adds Apochromatic to the Start menu, and registers
   it for "Open with" and as a choice in Default apps for the file types it
   opens. Windows lets only the user choose the default app.
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <?define Extensions = pdf;png;jpg;jpeg;jpe;jfif;gif;webp;avif;heic;heif;bmp;ico;tif;tiff;tga;pnm;pbm;pgm;ppm;qoi;hdr;exr;jp2;svg;svgz;md;markdown;3fr;arw;cr2;cr3;crw;dcr;dng;erf;iiq;kdc;mef;mos;mrw;nef;nrw;orf;pef;raf;rw2;rwl;sr2;srf;srw;x3f ?>
-  <?define AppKey = Software\Scramble Tools\prev ?>
+  <?define AppKey = Software\ajhcs\Apochromatic ?>
 
-  <Package Name="prev" Manufacturer="Scramble Tools" Version="$(var.Version)"
-           UpgradeCode="9baaddb0-20ec-4423-810d-6c5bf88f50f4" Scope="perUser"
+  <Package Name="Apochromatic" Manufacturer="ajhcs" Version="$(var.Version)"
+           UpgradeCode="5e20b409-6ef0-4970-872b-b518a3e2a31a" Scope="perUser"
            Language="1033" InstallerVersion="500">
-    <MajorUpgrade DowngradeErrorMessage="A newer version of prev is already installed." />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Apochromatic is already installed." />
     <MediaTemplate EmbedCab="yes" />
 
     <Icon Id="prev.ico" SourceFile="$(sys.SOURCEFILEDIR)prev.ico" />
     <Property Id="ARPPRODUCTICON" Value="prev.ico" />
-    <Property Id="ARPURLINFOABOUT" Value="https://prev.run" />
-    <Property Id="ARPHELPLINK" Value="https://github.com/scrambletools/prev" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/ajhcs/Apochromatic" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/ajhcs/Apochromatic" />
 
     <StandardDirectory Id="LocalAppDataFolder">
       <Directory Id="Programs" Name="Programs">
-        <Directory Id="INSTALLFOLDER" Name="prev" />
+        <Directory Id="INSTALLFOLDER" Name="Apochromatic" />
       </Directory>
     </StandardDirectory>
     <StandardDirectory Id="ProgramMenuFolder" />
@@ -34,20 +34,20 @@
          key rather than by their files, so those with files need GUIDs of
          their own. Keep them: changing one breaks upgrades. -->
     <ComponentGroup Id="Program" Directory="INSTALLFOLDER">
-      <Component Id="Executable" Guid="780c5004-f7a6-427c-ac45-10079c843e00">
-        <File Id="prev.exe" Source="$(var.Source)\prev.exe" />
+      <Component Id="Executable" Guid="756ed497-5fd0-45b3-a928-114c9b065969">
+        <File Id="Apochromatic.exe" Source="$(var.Source)\Apochromatic.exe" />
         <RegistryValue Root="HKCU" Key="$(var.AppKey)" Name="Installed" Type="integer" Value="1" KeyPath="yes" />
         <RemoveFolder Id="RemoveInstallFolder" On="uninstall" />
         <RemoveFolder Id="RemovePrograms" Directory="Programs" On="uninstall" />
       </Component>
-      <Component Id="Heif" Guid="5f25de1f-03d3-43ea-a836-83e4035fed32">
+      <Component Id="Heif" Guid="65a1d291-881b-476f-8d99-5e3729bd48e4">
         <File Source="$(var.Source)\heif.dll" />
         <RegistryValue Root="HKCU" Key="$(var.AppKey)" Name="Heif" Type="integer" Value="1" KeyPath="yes" />
       </Component>
-      <!-- The Visual C++ runtime DLLs prev.exe and heif.dll load, which
+      <!-- The Visual C++ runtime DLLs Apochromatic.exe and heif.dll load, which
            check-dlls.py copies in beside them: a Windows without the Visual
            C++ Redistributable has none. build.ps1 names them in Runtime. -->
-      <Component Id="Runtime" Guid="f805fb7b-988f-44a3-998a-3b3cd281f992">
+      <Component Id="Runtime" Guid="c16124a2-c79a-42c2-92a1-f58aef747e28">
         <?foreach Dll in $(var.Runtime) ?>
         <File Source="$(var.Source)\$(Dll)" />
         <?endforeach ?>
@@ -56,8 +56,8 @@
     </ComponentGroup>
 
     <Component Id="StartMenu" Directory="ProgramMenuFolder">
-      <Shortcut Id="StartMenuShortcut" Name="prev" Description="View and edit PDFs and images"
-                Target="[INSTALLFOLDER]prev.exe" WorkingDirectory="INSTALLFOLDER" Icon="prev.ico" />
+      <Shortcut Id="StartMenuShortcut" Name="Apochromatic" Description="View and edit PDFs and images"
+                Target="[INSTALLFOLDER]Apochromatic.exe" WorkingDirectory="INSTALLFOLDER" Icon="prev.ico" />
       <RegistryValue Root="HKCU" Key="$(var.AppKey)" Name="StartMenu" Type="integer" Value="1" KeyPath="yes" />
     </Component>
 
@@ -65,18 +65,18 @@
          extensions it may open, and the capabilities Settings lists. -->
     <Component Id="FileTypes" Directory="INSTALLFOLDER">
       <RegistryValue Root="HKCU" Key="$(var.AppKey)" Name="FileTypes" Type="integer" Value="1" KeyPath="yes" />
-      <RegistryValue Root="HKCU" Key="Software\Classes\prev.Document" Value="Document (prev)" Type="string" />
-      <RegistryValue Root="HKCU" Key="Software\Classes\prev.Document\DefaultIcon" Value="&quot;[INSTALLFOLDER]prev.exe&quot;,0" Type="string" />
-      <RegistryValue Root="HKCU" Key="Software\Classes\prev.Document\shell\open\command" Value="&quot;[INSTALLFOLDER]prev.exe&quot; &quot;%1&quot;" Type="string" />
-      <RegistryValue Root="HKCU" Key="Software\Classes\Applications\prev.exe" Name="FriendlyAppName" Value="prev" Type="string" />
-      <RegistryValue Root="HKCU" Key="Software\Classes\Applications\prev.exe\shell\open\command" Value="&quot;[INSTALLFOLDER]prev.exe&quot; &quot;%1&quot;" Type="string" />
-      <RegistryValue Root="HKCU" Key="$(var.AppKey)\Capabilities" Name="ApplicationName" Value="prev" Type="string" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Apochromatic.Document" Value="Document (Apochromatic)" Type="string" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Apochromatic.Document\DefaultIcon" Value="&quot;[INSTALLFOLDER]Apochromatic.exe&quot;,0" Type="string" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Apochromatic.Document\shell\open\command" Value="&quot;[INSTALLFOLDER]Apochromatic.exe&quot; &quot;%1&quot;" Type="string" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Applications\Apochromatic.exe" Name="FriendlyAppName" Value="Apochromatic" Type="string" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Applications\Apochromatic.exe\shell\open\command" Value="&quot;[INSTALLFOLDER]Apochromatic.exe&quot; &quot;%1&quot;" Type="string" />
+      <RegistryValue Root="HKCU" Key="$(var.AppKey)\Capabilities" Name="ApplicationName" Value="Apochromatic" Type="string" />
       <RegistryValue Root="HKCU" Key="$(var.AppKey)\Capabilities" Name="ApplicationDescription" Value="A fast document and image viewer and editor" Type="string" />
-      <RegistryValue Root="HKCU" Key="Software\RegisteredApplications" Name="prev" Value="$(var.AppKey)\Capabilities" Type="string" />
+      <RegistryValue Root="HKCU" Key="Software\RegisteredApplications" Name="Apochromatic" Value="$(var.AppKey)\Capabilities" Type="string" />
       <?foreach Ext in $(var.Extensions) ?>
-      <RegistryValue Root="HKCU" Key="Software\Classes\.$(Ext)\OpenWithProgids" Name="prev.Document" Value="" Type="string" />
-      <RegistryValue Root="HKCU" Key="Software\Classes\Applications\prev.exe\SupportedTypes" Name=".$(Ext)" Value="" Type="string" />
-      <RegistryValue Root="HKCU" Key="$(var.AppKey)\Capabilities\FileAssociations" Name=".$(Ext)" Value="prev.Document" Type="string" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\.$(Ext)\OpenWithProgids" Name="Apochromatic.Document" Value="" Type="string" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Applications\Apochromatic.exe\SupportedTypes" Name=".$(Ext)" Value="" Type="string" />
+      <RegistryValue Root="HKCU" Key="$(var.AppKey)\Capabilities\FileAssociations" Name=".$(Ext)" Value="Apochromatic.Document" Type="string" />
       <?endforeach ?>
     </Component>
 

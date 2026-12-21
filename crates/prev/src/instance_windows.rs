@@ -27,9 +27,9 @@ pub struct Listener {
 /// The pipe's name: one per user, and apart for development builds.
 pub fn pipe_name() -> String {
     let app = if prev_store::paths::PRODUCTION {
-        "prev"
+        "Apochromatic"
     } else {
-        "prev-dev"
+        "Apochromatic-dev"
     };
     let user = std::env::var("USERNAME").unwrap_or_default();
     format!("{app}-{user}-instance")
@@ -128,7 +128,7 @@ impl Listener {
     /// Serves requests on a background thread, calling `on_request` for each.
     pub fn spawn(self, on_request: impl Fn(Vec<PathBuf>) + Send + 'static) {
         std::thread::Builder::new()
-            .name("prev-instance".into())
+            .name("Apochromatic-instance".into())
             .spawn(move || {
                 for stream in self.listener.incoming() {
                     let Ok(mut stream) = stream else { continue };
@@ -152,7 +152,7 @@ mod tests {
 
     #[test]
     fn second_launch_forwards_paths() {
-        let name = format!("prev-test-{}", std::process::id());
+        let name = format!("Apochromatic-test-{}", std::process::id());
         let Role::Primary(listener) = claim_or_forward(&name, &[]).unwrap() else {
             panic!("first launch must be primary");
         };

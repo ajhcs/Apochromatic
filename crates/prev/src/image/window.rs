@@ -65,80 +65,6 @@ pub enum Source {
     Svg,
 }
 
-/// The image a window shows, as agents read it.
-pub struct ShownImage {
-    /// Its place among the window's images, from 0.
-    pub index: usize,
-    pub count: usize,
-    pub width: u32,
-    pub height: u32,
-    /// Frames of an animation, 1 for a still image.
-    pub frames: usize,
-    pub pixels: Pixels,
-}
-
-/// An image's pixels, ready to draw at any size.
-#[derive(Clone)]
-pub enum Pixels {
-    /// The first frame, with the window's edits.
-    Raster(Arc<Frame>),
-    /// Edits still being drawn: the work that draws them, once, and the
-    /// size they come out at.
-    Edits(Arc<std::sync::Mutex<Option<DrawEdits>>>, (u32, u32)),
-    Svg(Svg),
-}
-
-/// Draws an image with its edits.
-type DrawEdits = Box<dyn FnOnce() -> Frame + Send>;
-
-impl Pixels {
-    /// The pixels, scaled down to fit `max_side` if they are larger.
-    /// Slow: call it off the interface thread.
-    pub fn draw(&self, max_side: Option<u32>) -> Result<Frame, String> {
-        let fit = |width: f32, height: f32| {
-            max_side.map_or(1.0, |side| (side as f32 / width.max(height)).min(1.0))
-        };
-        match self {
-            Pixels::Svg(svg) => {
-                let (width, height) = svg.size();
-                svg.render(fit(width, height))
-                    .map_err(|error| error.describe())
-            }
-            Pixels::Edits(draw, _) => {
-                let draw = draw
-                    .lock()
-                    .unwrap_or_else(|poisoned| poisoned.into_inner())
-                    .take()
-                    .ok_or("the edits were drawn already")?;
-                Pixels::Raster(Arc::new(draw())).draw(max_side)
-            }
-            Pixels::Raster(frame) => {
-                let scale = fit(frame.width as f32, frame.height as f32);
-                if scale >= 1.0 {
-                    return Ok(Frame::clone(frame));
-                }
-                let image =
-                    ::image::RgbaImage::from_raw(frame.width, frame.height, frame.pixels.clone())
-                        .ok_or("the image's pixels are incomplete")?;
-                let width = ((frame.width as f32 * scale).round() as u32).max(1);
-                let height = ((frame.height as f32 * scale).round() as u32).max(1);
-                let small = ::image::imageops::resize(
-                    &image,
-                    width,
-                    height,
-                    ::image::imageops::FilterType::Triangle,
-                );
-                Ok(Frame {
-                    width,
-                    height,
-                    pixels: small.into_raw(),
-                    delay: Duration::ZERO,
-                })
-            }
-        }
-    }
-}
-
 /// A decoded image, ready to show.
 #[derive(Debug, Clone)]
 pub struct LoadedImage {
@@ -181,8 +107,6 @@ struct Shown {
     frames_pending: HashSet<usize>,
     /// The full-size edited image, for saving and exporting.
     edited: Option<Arc<Frame>>,
-    /// Generation of the edits in `edited`.
-    kept_generation: u64,
 }
 
 impl Shown {
@@ -200,7 +124,6 @@ impl Shown {
             preview_wanted: false,
             shown_generation: 0,
             edited: None,
-            kept_generation: 0,
             frame_allocations: HashMap::new(),
             frames_pending: HashSet::new(),
         }
@@ -293,8 +216,6 @@ pub enum Edit {
     ColorCommitted,
     ResetColor,
     ApplySize,
-    /// An edit an agent asks for, made as the toolbar makes its own.
-    Apply(Operation),
 }
 
 #[derive(Debug, Clone)]
@@ -309,11 +230,6 @@ pub enum Message {
     /// manager draws no title bar; the app handles them.
     ToggleFullscreen,
     CloseWindow,
-    /// Open or close the assistant panel, which the app keeps.
-    ToggleAssistant,
-    /// A message from the app's panel in this window's side, which the
-    /// app takes back.
-    Side(crate::ui::Outside),
     Loaded(usize, Result<LoadedImage, String>),
     LevelReady(usize, u32, Option<Handle>),
     LevelAllocated(usize, u32, Option<Allocation>),
@@ -326,14 +242,6 @@ pub enum Message {
     ZoomOut,
     ActualSize,
     FitToWindow,
-    /// Fill the window's width, as an agent asks; the toolbar has no
-    /// button for it.
-    FitWidth,
-    /// A zoom, where 1.0 is actual size.
-    ZoomTo(f32),
-    /// Export the current image to a file, as an agent asks: the path,
-    /// format, format choice and, for SVG drawings, scale.
-    Exporting(PathBuf, SaveFormat, String, Option<f32>),
     Edit(Edit),
     PreviewRendered(usize, u64, Handle),
     PreviewAllocated(usize, u64, Option<Allocation>),
@@ -447,8 +355,6 @@ pub struct ImageWindow {
     size_input: (String, String),
     keep_proportions: bool,
     inspector: Option<Inspector>,
-    /// Whether the app shows its assistant panel beside this window.
-    assistant_shown: bool,
     /// Whether the window is full screen, for the toolbar's button.
     fullscreen: bool,
     pending_export: Option<PendingExport>,
@@ -629,7 +535,6 @@ impl ImageWindow {
             size_input: (String::new(), String::new()),
             keep_proportions: true,
             inspector: None,
-            assistant_shown: false,
             fullscreen: false,
             pending_export: None,
             export_choice: None,
@@ -648,58 +553,9 @@ impl ImageWindow {
         self.items.iter().map(|item| item.path.as_path())
     }
 
-    /// The image shown, for agents: where it is in the window, its size,
-    /// and its pixels as edited so far; `None` while it loads.
-    pub fn shown_image(&self) -> Option<ShownImage> {
-        let shown = self.shown()?;
-        // Edits not yet drawn in full are drawn from the editor, so a
-        // picture taken right after an edit shows it.
-        let pending = shown
-            .editor
-            .as_ref()
-            .filter(|editor| editor.generation != shown.kept_generation);
-        let pixels = match (&shown.image.svg, pending) {
-            (Some(svg), _) => Pixels::Svg(svg.clone()),
-            (None, Some(editor)) => Pixels::Edits(
-                Arc::new(std::sync::Mutex::new(Some(Box::new(editor.render_full())))),
-                editor.output_size(),
-            ),
-            (None, None) => Pixels::Raster(shown.current_frame()?),
-        };
-        let (width, height) = match &pixels {
-            Pixels::Raster(frame) => (frame.width, frame.height),
-            Pixels::Edits(_, size) => *size,
-            Pixels::Svg(_) => (shown.image.width, shown.image.height),
-        };
-        Some(ShownImage {
-            index: self.current,
-            count: self.items.len(),
-            width,
-            height,
-            frames: shown.image.frames.len().max(1),
-            pixels,
-        })
-    }
-
-    /// Shows the assistant button pressed, or not.
-    pub fn set_assistant_shown(&mut self, shown: bool) {
-        self.assistant_shown = shown;
-        // One panel at a time on the right: the assistant takes the place
-        // of the inspector or Adjust Color.
-        if shown {
-            self.panel = None;
-        }
-    }
-
     /// Shows the full screen button as the window is.
     pub fn set_fullscreen(&mut self, fullscreen: bool) {
         self.fullscreen = fullscreen;
-    }
-
-    /// Whether the window shows a panel of its own on the right, which the
-    /// app's assistant would otherwise share the side with.
-    pub fn has_side_panel(&self) -> bool {
-        self.panel.is_some()
     }
 
     /// The panel shown beside the image, if any.
@@ -709,46 +565,6 @@ impl ImageWindow {
 
     pub fn sidebar_shown(&self) -> bool {
         self.sidebar
-    }
-
-    /// The current image's size with every edit made so far, before the
-    /// edits are drawn.
-    pub fn edited_size(&self) -> Option<(u32, u32)> {
-        let item = self.items.get(self.current)?;
-        item.size
-            .or_else(|| self.shown_image().map(|image| (image.width, image.height)))
-    }
-
-    /// Exports the current image, with its edits and any markup, to
-    /// `path` in `format`; an SVG drawing is drawn at `scale` pixels a
-    /// point. The window answers with [`Message::Exported`].
-    pub fn export_to(
-        &mut self,
-        path: PathBuf,
-        format: SaveFormat,
-        choice: &str,
-        scale: Option<f32>,
-    ) -> Task<Message> {
-        self.run_export(PendingExport {
-            path,
-            format,
-            format_choice: choice.to_owned(),
-            scale,
-        })
-    }
-
-    /// The colour adjustments of the current image, as its sliders show.
-    pub fn color(&self) -> ColorAdjust {
-        self.color
-    }
-
-    /// The format the current image is saved in, when prev can save it
-    /// in place.
-    pub fn save_format(&self) -> Option<SaveFormat> {
-        match self.items.get(self.current)?.source {
-            Source::Raster(format) => SaveFormat::for_saving(format, false),
-            Source::Svg => None,
-        }
     }
 
     pub fn current_path(&self) -> &Path {
@@ -833,9 +649,7 @@ impl ImageWindow {
             | Message::OpenSettings
             | Message::Open
             | Message::ToggleFullscreen
-            | Message::CloseWindow
-            | Message::ToggleAssistant
-            | Message::Side(_) => Task::none(),
+            | Message::CloseWindow => Task::none(),
             Message::Loaded(index, result) => {
                 let near = index.abs_diff(self.current) <= KEEP_AROUND;
                 let Some(item) = self.items.get_mut(index) else {
@@ -896,13 +710,10 @@ impl ImageWindow {
                 self.sidebar = !self.sidebar;
                 Task::none()
             }
-            Message::ZoomIn | Message::ZoomOut | Message::FitToWindow | Message::FitWidth
-                if self.marked() =>
-            {
+            Message::ZoomIn | Message::ZoomOut | Message::FitToWindow if self.marked() => {
                 let zoom = match message {
                     Message::ZoomIn => Zoom::In,
                     Message::ZoomOut => Zoom::Out,
-                    Message::FitWidth => Zoom::FitWidth,
                     _ => Zoom::FitPage,
                 };
                 self.with_markup(|window, _| {
@@ -913,17 +724,9 @@ impl ImageWindow {
             Message::ActualSize if self.marked() => {
                 self.markup_zoom_to(1.0).unwrap_or_else(Task::none)
             }
-            Message::ZoomTo(zoom) if self.marked() => {
-                self.markup_zoom_to(zoom).unwrap_or_else(Task::none)
-            }
             Message::ZoomIn => self.zoom_to(self.zoom() * ZOOM_STEP, None),
             Message::ZoomOut => self.zoom_to(self.zoom() / ZOOM_STEP, None),
             Message::ActualSize => self.zoom_to(1.0, None),
-            Message::ZoomTo(zoom) => self.zoom_to(zoom, None),
-            Message::FitWidth => self.refit(Fit::Width, None),
-            Message::Exporting(path, format, choice, scale) => {
-                self.export_to(path, format, &choice, scale)
-            }
             Message::FitToWindow => {
                 self.fit = Fit::Fit;
                 self.schedule()
@@ -1004,14 +807,10 @@ impl ImageWindow {
                 Task::none()
             }
             Message::FullRendered(index, generation, frame) => {
-                // Kept and saved at once; shown once on the GPU, which a
-                // window out of sight may not get to soon.
-                let saving = self.full_kept(index, generation, &frame);
                 let handle = frame_handle(&frame);
-                let shown = allocate(handle, move |allocation| {
+                allocate(handle, move |allocation| {
                     Message::FullAllocated(index, generation, frame.clone(), allocation)
-                });
-                Task::batch([saving, shown])
+                })
             }
             Message::FullAllocated(index, generation, frame, allocation) => {
                 self.full_rendered(index, generation, frame, allocation)
@@ -1416,21 +1215,13 @@ impl ImageWindow {
     /// Zooms keeping the image point under `anchor` (view coordinates, the
     /// view centre by default) in place.
     fn zoom_to(&mut self, zoom: f32, anchor: Option<(f32, f32)>) -> Task<Message> {
-        self.refit(
-            Fit::Zoom(zoom.clamp(view::MIN_ZOOM, view::MAX_ZOOM)),
-            anchor,
-        )
-    }
-
-    /// Changes the fit as `zoom_to` does, keeping the point under `anchor`.
-    fn refit(&mut self, fit: Fit, anchor: Option<(f32, f32)>) -> Task<Message> {
         let Some(before) = self.placement() else {
             return Task::none();
         };
         let anchor = anchor.unwrap_or((self.view.2 / 2.0, self.view.3 / 2.0));
         let fraction =
             view::image_fraction(&before, self.view.0 + anchor.0, self.view.1 + anchor.1);
-        self.fit = fit;
+        self.fit = Fit::Zoom(zoom.clamp(view::MIN_ZOOM, view::MAX_ZOOM));
         let Some(after) = self.placement() else {
             return Task::none();
         };
@@ -1448,7 +1239,7 @@ impl ImageWindow {
     /// The zoom and the point of the image in the middle of the view, as
     /// fractions of its size, unless the image is fitted to the window.
     fn zoomed_center(&self) -> Option<(f32, (f32, f32))> {
-        if self.fit == Fit::Fit {
+        if !matches!(self.fit, Fit::Zoom(_)) {
             return None;
         }
         let placement = self.placement()?;
@@ -1648,17 +1439,6 @@ impl ImageWindow {
                 };
             }
             Edit::ColorCommitted => true,
-            Edit::Apply(Operation::Color(adjust)) => editor.change(|stack| {
-                if stack.current_color() == adjust {
-                    return false;
-                }
-                stack.set_color(adjust);
-                true
-            }),
-            Edit::Apply(operation) => editor.change(|stack| {
-                stack.push(operation);
-                true
-            }),
             Edit::ResetColor => editor.change(|stack| {
                 if stack.current_color().is_identity() {
                     return false;
@@ -1696,20 +1476,12 @@ impl ImageWindow {
         self.items[index].size = Some(output);
         if matches!(
             edit,
-            Edit::Crop
-                | Edit::RotateLeft
-                | Edit::RotateRight
-                | Edit::Undo
-                | Edit::Redo
-                | Edit::Apply(_)
+            Edit::Crop | Edit::RotateLeft | Edit::RotateRight | Edit::Undo | Edit::Redo
         ) {
             self.selection = None;
             self.selecting = false;
         }
-        if matches!(
-            edit,
-            Edit::Undo | Edit::Redo | Edit::Apply(Operation::Color(_))
-        ) {
+        if matches!(edit, Edit::Undo | Edit::Redo) {
             self.color = self
                 .shown()
                 .and_then(|shown| shown.editor.as_ref())
@@ -1764,26 +1536,6 @@ impl ImageWindow {
         })
     }
 
-    /// Keeps a finished full-size render as the edited image, which the
-    /// autosave writes.
-    fn full_kept(&mut self, index: usize, generation: u64, frame: &Arc<Frame>) -> Task<Message> {
-        let Some(shown) = self.shown_mut(index) else {
-            return Task::none();
-        };
-        let latest = shown.editor.as_ref().map_or(0, |editor| editor.generation);
-        if generation != latest {
-            return Task::none();
-        }
-        shown.edited = Some(Arc::clone(frame));
-        shown.kept_generation = generation;
-        self.items[index].thumbnail = Some(thumbnail_of(frame));
-        self.items[index].size = Some((frame.width, frame.height));
-        Task::perform(
-            spawn(move || std::thread::sleep(AUTOSAVE_DELAY)),
-            move |_| Message::AutosaveDue(index, generation),
-        )
-    }
-
     /// Swaps in a finished full-size render once it is on the GPU, so the
     /// view never shows a frame without an image.
     fn full_rendered(
@@ -1813,7 +1565,14 @@ impl ImageWindow {
         shown.levels.clear();
         shown.levels_pending.clear();
         shown.shown_generation = generation;
-        self.schedule()
+        shown.edited = Some(Arc::clone(&frame));
+        self.items[index].thumbnail = Some(thumbnail_of(&frame));
+        self.items[index].size = Some((frame.width, frame.height));
+        let due = Task::perform(
+            spawn(move || std::thread::sleep(AUTOSAVE_DELAY)),
+            move |_| Message::AutosaveDue(index, generation),
+        );
+        Task::batch([self.schedule(), due])
     }
 
     fn autosave(&mut self, index: usize, generation: u64) -> Task<Message> {
@@ -1994,27 +1753,11 @@ impl ImageWindow {
     /// Prints the image shown as export would write it, with its edits
     /// and any markup; an animation prints the frame shown.
     fn print(&mut self) -> Task<Message> {
-        let Some((page, title)) = self.printed_page() else {
+        let Some(shown) = self.shown() else {
             return Task::none();
         };
-        Task::perform(
-            async move { crate::print::print_page(page.await?, title).await },
-            Message::PrintFinished,
-        )
-    }
-
-    /// The image shown as a printed page, as export would write it, with
-    /// its edits and any markup, and for an animation the frame shown;
-    /// with the name the print queue shows.
-    pub fn printed_page(
-        &self,
-    ) -> Option<(
-        iced::futures::future::BoxFuture<'static, Result<crate::print::Page, String>>,
-        String,
-    )> {
-        use iced::futures::FutureExt;
-        let shown = self.shown()?;
-        let title = self.items[self.current]
+        let item = &self.items[self.current];
+        let title = item
             .path
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
@@ -2025,29 +1768,37 @@ impl ImageWindow {
             let scale =
                 crate::print::DOTS_PER_PIXEL.min(PRINTED_SVG_SIDE / width.max(height).max(1.0));
             let drawn = spawn(move || svg.render(scale).map_err(|error| error.describe()));
-            let page = async move {
-                let frame = drawn
-                    .await
-                    .unwrap_or_else(|_| Err(crate::fl!("print-stopped")))?;
-                Ok(crate::print::picture_page(frame, width, height))
-            };
-            return Some((page.boxed(), title));
+            return Task::perform(
+                async move {
+                    let frame = drawn
+                        .await
+                        .unwrap_or_else(|_| Err(crate::fl!("print-stopped")))?;
+                    let page = crate::print::picture_page(frame, width, height);
+                    crate::print::print_page(page, title).await
+                },
+                Message::PrintFinished,
+            );
         }
-        let frame = self.printed_frame()?;
+        let Some(frame) = self.printed_frame() else {
+            return Task::none();
+        };
         let (width, height) = (frame.width as f32, frame.height as f32);
         let marked = self.marked_frame(
             self.current,
             Arc::clone(&frame),
             crate::fl!("print-stopped"),
         );
-        let page = async move {
-            let frame = match marked {
-                Some(marked) => marked.await?,
-                None => Arc::unwrap_or_clone(frame),
-            };
-            Ok(crate::print::picture_page(frame, width, height))
-        };
-        Some((page.boxed(), title))
+        Task::perform(
+            async move {
+                let frame = match marked {
+                    Some(marked) => marked.await?,
+                    None => Arc::unwrap_or_clone(frame),
+                };
+                let page = crate::print::picture_page(frame, width, height);
+                crate::print::print_page(page, title).await
+            },
+            Message::PrintFinished,
+        )
     }
 
     /// The image shown, with its edits; for an animation, the frame shown.
@@ -2184,22 +1935,11 @@ impl ImageWindow {
     }
 
     pub fn view(&self) -> Element<'_, Message> {
-        self.view_with(None)
-    }
-
-    /// The window, with `side` in the place of a panel on the right: the
-    /// window's whole height, beside the bars, as the inspector is.
-    pub fn view_with<'a>(&'a self, side: Option<Element<'a, Message>>) -> Element<'a, Message> {
         let index = self.current;
         if let Some(parts) = self.markup_parts() {
             let wrap = markup::wrap(index);
             let bar = parts.bar.map(|bar| bar.map(wrap.clone()));
-            return self.frame_view(
-                parts.canvas.map(wrap.clone()),
-                bar,
-                parts.overlay.map(wrap),
-                side,
-            );
+            return self.frame_view(parts.canvas.map(wrap.clone()), bar, parts.overlay.map(wrap));
         }
         let canvas: Element<'_, Message> = match &self.items[self.current].state {
             ItemState::Failed(error) => component::empty_state(
@@ -2233,7 +1973,7 @@ impl ImageWindow {
                 None => component::empty_state(Icon::Image, crate::fl!("image-opening"), ""),
             },
         };
-        self.frame_view(canvas, None, space().into(), side)
+        self.frame_view(canvas, None, space().into())
     }
 
     /// The window around `canvas`: bars, sidebar, panel, notices and
@@ -2243,7 +1983,6 @@ impl ImageWindow {
         canvas: Element<'a, Message>,
         markup_bar: Option<Element<'a, Message>>,
         overlay: Element<'a, Message>,
-        side: Option<Element<'a, Message>>,
     ) -> Element<'a, Message> {
         let bottom = markup_bar.is_some();
         // The panels keep their sides in every language.
@@ -2279,9 +2018,6 @@ impl ImageWindow {
         let mut window = iced::widget::Row::new().push(bars).height(Fill);
         if let Some(panel) = self.panel {
             window = window.push(self.panel_view(panel));
-        }
-        if let Some(side) = side {
-            window = window.push(side);
         }
         let page = container(window)
             .width(Fill)
@@ -2645,12 +2381,6 @@ impl ImageWindow {
                     Panel::AdjustColor,
                 ),
                 panel(Icon::Info, crate::fl!("image-inspector"), Panel::Inspector),
-                component::toggle_tool(
-                    Icon::SmartToy,
-                    crate::fl!("assistant-title"),
-                    self.assistant_shown,
-                    Message::ToggleAssistant,
-                ),
                 if markable {
                     component::toggle_tool(
                         Icon::EditDocument,
@@ -2663,7 +2393,7 @@ impl ImageWindow {
                     component::tool(Icon::EditDocument, crate::fl!("image-markup"), None)
                 },
             ]),
-            DIVIDER_WIDTH + tools(5.0) + 8.0,
+            DIVIDER_WIDTH + tools(4.0) + 8.0,
             Some(5),
             true,
         ));

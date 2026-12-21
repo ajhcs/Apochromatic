@@ -1,11 +1,11 @@
 {
- "ce50bcdb5c27": {
+ "1558c72d3c90": {
   "page": "index.html",
-  "text": "prev: a fast PDF and image viewer for Linux, Windows and macOS"
+  "text": "Apochromatic: a fast PDF and image viewer for Linux, Windows and macOS"
  },
- "f68484cfc038": {
+ "391a41c5b2fb": {
   "page": "index.html",
-  "text": "<img1>prev"
+  "text": "<img1>Apochromatic"
  },
  "fc338f87a058": {
   "page": "index.html",
@@ -27,29 +27,25 @@
   "page": "index.html",
   "text": "Source on GitHub"
  },
- "859d455b8ebd": {
+ "294713447b95": {
   "page": "index.html",
-  "text": "prev"
+  "text": "Apochromatic"
  },
- "f3fd09bff8a7": {
+ "fb42fe68c953": {
   "page": "index.html",
-  "text": "<span1>Fast, easy document and image preview.</span1> <span2>Any PDF, including forms, annotations and encryption. Markdown files, most image formats, including RAW and SVG. Review, annotate, sign and redact by yourself, or using your favorite AI model or agent&nbsp;tools.</span2>"
+  "text": "<span1>Fast, easy document and image preview.</span1> <span2>Any PDF, including forms, annotations and encryption. Markdown files, most image formats, including RAW and SVG. Review, annotate, sign and redact your files.</span2>"
  },
- "3b5261e8800c": {
+ "2864b98fe9ba": {
   "page": "index.html",
-  "text": "<a1>Download prev {v}</a1> <a2>Source on GitHub</a2>"
+  "text": "<a1>GitHub releases</a1> <a2>Source on GitHub</a2>"
  },
  "fac8990ef697": {
   "page": "index.html",
   "text": "Free and open source under AGPL 3 on Linux, Windows and macOS. In 38 languages, including right-to-left."
  },
- "7397a7743c3a": {
+ "b6957caf66a0": {
   "page": "index.html",
-  "text": "This screenshot is in English. prev is also available in many other languages."
- },
- "2da60eb1bb24": {
-  "page": "index.html",
-  "text": "What prev does"
+  "text": "What Apochromatic does"
  },
  "968171945b29": {
   "page": "index.html",
@@ -107,21 +103,9 @@
   "page": "index.html",
   "text": "SVG drawings stay sharp at any zoom. Markdown shows with tables, task lists and highlighted code, reloads as you edit, prints on pages and exports as a picture."
  },
- "e14b1f697a7d": {
+ "9b9cba6b5374": {
   "page": "index.html",
-  "text": "An assistant beside the page"
- },
- "6da872b18755": {
-  "page": "index.html",
-  "text": "Ask about a document in a chat panel, and the assistant reads what it needs, points things out and marks up, edits or fills it in for you, with Undo. Use a local model that stays on your computer, or a cloud model from Anthropic, OpenAI or Google with your own key."
- },
- "2b51b10f6585": {
-  "page": "index.html",
-  "text": "AI agents"
- },
- "766ec1be14af": {
-  "page": "index.html",
-  "text": "Agents such as Claude Code can control the prev you're using over MCP, in your own windows. They need your permission first, and they ask before the steps you choose, such as printing."
+  "text": "This screenshot is in English. Apochromatic is also available in many other languages."
  },
  "39e54d916f69": {
   "page": "index.html",
@@ -151,9 +135,9 @@
   "page": "index.html",
   "text": "Drag pictures, text and files in from other apps, such as a photo from a web page, and pages and pictures out"
  },
- "45125edb09d4": {
+ "3c6d5af5a204": {
   "page": "index.html",
-  "text": "prev in your language"
+  "text": "Apochromatic in your language"
  },
  "d6c29acb480c": {
   "page": "index.html",
@@ -207,187 +191,13 @@
   "page": "index.html",
   "text": "The same photo on macOS"
  },
- "8355af4e379e": {
+ "b5672d56559a": {
   "page": "index.html",
-  "text": "prev {v} for Linux and Windows on x86_64 and ARM64, Linux on RISC-V, and macOS on Apple Silicon and Intel. Every file is on the <a1>release page</a1>, with checksums."
+  "text": "Apochromatic is free software under the <a1>GNU AGPL-3.0</a1>. Forked from <a2>Scramble Tools</a2>."
  },
- "bc0792d8dc81": {
+ "898023c15567": {
   "page": "index.html",
-  "text": "System"
- },
- "fd6c3ebf7bef": {
-  "page": "index.html",
-  "text": "Install"
- },
- "de89bebd80f9": {
-  "page": "index.html",
-  "text": "Windows 10 and 11"
- },
- "6c17be6fc87e": {
-  "page": "index.html",
-  "text": "Installer (.msi): <span1></span1>"
- },
- "266dca3640a2": {
-  "page": "index.html",
-  "text": "Open it: it installs for you alone, with no administrator prompt"
- },
- "5ab7761535e2": {
-  "page": "index.html",
-  "text": "Windows, portable"
- },
- "ac9e045e513d": {
-  "page": "index.html",
-  "text": ".zip: <span1></span1>"
- },
- "15ed64ecaf37": {
-  "page": "index.html",
-  "text": "Unpack it anywhere and run <code>prev.exe</code>"
- },
- "403e41c81f60": {
-  "page": "index.html",
-  "text": "macOS 11 and later"
- },
- "83e56629d8e6": {
-  "page": "index.html",
-  "text": "Disk image (.dmg): <span1></span1>"
- },
- "ad7a6715d26d": {
-  "page": "index.html",
-  "text": "Open it and drag prev to Applications"
- },
- "909520594dc6": {
-  "page": "index.html",
-  "text": "With Homebrew"
- },
- "5bb76604c5a6": {
-  "page": "index.html",
-  "text": "<code>brew install --cask scrambletools/tap/prev</code>"
- },
- "2d9dceb94637": {
-  "page": "index.html",
-  "text": "Debian, Ubuntu"
- },
- "5c2ceb011c6e": {
-  "page": "index.html",
-  "text": ".deb: <span1></span1>"
- },
- "8d302eb83a9f": {
-  "page": "index.html",
-  "text": "<code>sudo apt install ./prev_{v}-1_*.deb</code>"
- },
- "bc5fc74a0c92": {
-  "page": "index.html",
-  "text": "Fedora"
- },
- "cce5a375a053": {
-  "page": "index.html",
-  "text": ".rpm: <span1></span1>"
- },
- "244e2efe390a": {
-  "page": "index.html",
-  "text": "<code>sudo dnf install ./prev-{v}-1.*.rpm</code>"
- },
- "f96ddf323d80": {
-  "page": "index.html",
-  "text": "Arch"
- },
- "aab9a27d1857": {
-  "page": "index.html",
-  "text": "<a1>PKGBUILD</a1> and <a2>prev.install</a2>, to build from source on <span1></span1>"
- },
- "70a4bfafdc84": {
-  "page": "index.html",
-  "text": "<code>makepkg -si</code> in a folder with both"
- },
- "89e71efde082": {
-  "page": "index.html",
-  "text": "Flatpak"
- },
- "5e0fdc04c86e": {
-  "page": "index.html",
-  "text": "<code>flatpak install --user prev-*.flatpak</code>"
- },
- "edce668491b6": {
-  "page": "index.html",
-  "text": "Any distribution"
- },
- "4bd01e61d268": {
-  "page": "index.html",
-  "text": "AppImage: <span1></span1>"
- },
- "c9e7912d2b61": {
-  "page": "index.html",
-  "text": "Make it executable, then run it"
- },
- "899270b24cbc": {
-  "page": "index.html",
-  "text": ".tar.gz: <span1></span1>"
- },
- "4eb39eb63bd1": {
-  "page": "index.html",
-  "text": "Unpack under <code>/usr</code> or <code>~/.local</code>"
- },
- "5ab57da97fa9": {
-  "page": "index.html",
-  "text": "With mise"
- },
- "5e0714ad90ed": {
-  "page": "index.html",
-  "text": "<code>mise use -g github:scrambletools/prev</code>"
- },
- "480b7f1f3bf9": {
-  "page": "index.html",
-  "text": "The Windows installer and <code>prev.exe</code> are signed by Scramble Tools LLC. See the <a1>install notes</a1> for what differs between packages."
- },
- "321062598d1b": {
-  "page": "index.html",
-  "text": "Code signing policy"
- },
- "3b3cbe19be5a": {
-  "page": "index.html",
-  "text": "Windows releases of prev, since {v}, are signed by Scramble Tools LLC with <a1>Microsoft Azure Artifact Signing</a1>."
- },
- "85c947a86f3a": {
-  "page": "index.html",
-  "text": "<strong>What is signed:</strong> only programs built from this project's own <a1>source code</a1> by its GitHub Actions release workflow: <code>prev.exe</code> and the prev installer. Open source components prev bundles unchanged, such as libheif, libde265 and aom, are not signed with this certificate."
- },
- "adb4574276e8": {
-  "page": "index.html",
-  "text": "<strong>Committers and reviewers:</strong> the members of the <a1>scrambletools</a1> GitHub organization, who review every outside contribution before it is merged."
- },
- "b97ec7cbefdc": {
-  "page": "index.html",
-  "text": "<strong>Approvers:</strong> the owner of the <a1>scrambletools</a1> GitHub organization, who alone can publish a release, and with it a signing."
- },
- "2d89c53bf0a2": {
-  "page": "index.html",
-  "text": "Signing runs only in the release workflow, which signs in to Azure without a stored secret. Everyone on the team signs in to GitHub and Azure with two-factor authentication."
- },
- "cf01481f626d": {
-  "page": "index.html",
-  "text": "Privacy"
- },
- "d52ab9d1eb0e": {
-  "page": "index.html",
-  "text": "This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. prev goes online only to fetch a picture you drop onto it as a web address, to open links you click, to update itself when you ask, and, when you use the assistant with a model you added, to send that model your messages and what it asks to read from the file you are working on: to the provider you chose for a cloud model, or to the server you gave for a local model. API keys stay in your system's keychain. Check for Updates in Settings asks GitHub for prev's latest release, sending nothing about you or your computer, and Update and Restart downloads it from there. prev has no accounts and sends no telemetry. This website sets no cookies and loads nothing from other sites."
- },
- "fa65e35be3b4": {
-  "page": "index.html",
-  "text": "prev is free software under the <a1>GNU AGPL-3.0</a1>. Made by <a2>Scramble Tools</a2>. <a3>Code signing policy</a3> · <a4>Privacy</a4>"
- },
- "8eda4a08f9a8": {
-  "page": "index.html",
-  "text": "prev is a free, open source viewer and editor for PDFs, images, SVG drawings and Markdown, similar to macOS Preview, with a built-in AI assistant and an MCP server for agents such as Claude Code.",
-  "attribute": true
- },
- "ee36725d3d0b": {
-  "page": "index.html",
-  "text": "The prev icon: a signed document with a beach photo on it",
-  "attribute": true
- },
- "da4170bef8a9": {
-  "page": "index.html",
-  "text": "prev in dark mode with a bank statement open and the assistant on the right: asked to redact all mentions of the account number, a local model found three and redacted them",
+  "text": "The Apochromatic icon: a signed document with a beach photo on it",
   "attribute": true
  },
  "2bc878bcb07b": {
@@ -420,64 +230,64 @@
   "text": "Signing Jordan Example in blue ink in the Create Signature dialog, then typing the description",
   "attribute": true
  },
- "54bd7bfc6546": {
+ "36955d3abfdd": {
   "page": "index.html",
-  "text": "Dragging a photo of Saturn from a Wikimedia Commons page in a browser into the empty photo space of a newsletter PDF open in prev, where it lands as a picture above its caption",
+  "text": "Dragging a photo of Saturn from a Wikimedia Commons page in a browser into the empty photo space of a newsletter PDF open in Apochromatic, where it lands as a picture above its caption",
   "attribute": true
  },
- "26b45b33e2d9": {
+ "76423b6ad76f": {
   "page": "index.html",
-  "text": "prev in English, showing the annual report of a community garden with its table of contents",
+  "text": "Apochromatic in English, showing the annual report of a community garden with its table of contents",
   "attribute": true
  },
- "c9d7948b8b48": {
+ "6221826d9486": {
   "page": "index.html",
-  "text": "prev in Simplified Chinese, showing the annual report in Chinese",
+  "text": "Apochromatic in Simplified Chinese, showing the annual report in Chinese",
   "attribute": true
  },
- "238a04a34fb0": {
+ "0861d9f3f4aa": {
   "page": "index.html",
-  "text": "prev in Japanese, showing the annual report in Japanese",
+  "text": "Apochromatic in Japanese, showing the annual report in Japanese",
   "attribute": true
  },
- "b6d00b71aed4": {
+ "89c3a8ca6942": {
   "page": "index.html",
-  "text": "prev in Arabic, laid out right to left, showing the annual report in Arabic",
+  "text": "Apochromatic in Arabic, laid out right to left, showing the annual report in Arabic",
   "attribute": true
  },
- "9ee4b1290dad": {
+ "67e0ab10d509": {
   "page": "index.html",
-  "text": "prev in Hebrew, laid out right to left, showing the annual report in Hebrew",
+  "text": "Apochromatic in Hebrew, laid out right to left, showing the annual report in Hebrew",
   "attribute": true
  },
- "88bfc226ddc3": {
+ "b1fdedecf46c": {
   "page": "index.html",
-  "text": "prev in Russian, showing the annual report in Russian",
+  "text": "Apochromatic in Russian, showing the annual report in Russian",
   "attribute": true
  },
- "b7077d065d41": {
+ "9ff316572074": {
   "page": "index.html",
-  "text": "prev on Windows 11 with a garden plot application filled in, highlighted, circled, noted and signed",
+  "text": "Apochromatic on Windows 11 with a garden plot application filled in, highlighted, circled, noted and signed",
   "attribute": true
  },
- "01df83d43dd9": {
+ "9f34c1bb360d": {
   "page": "index.html",
-  "text": "prev on Windows 11 with a landscape photo marked up with an oval, an arrow and the word Moonrise",
+  "text": "Apochromatic on Windows 11 with a landscape photo marked up with an oval, an arrow and the word Moonrise",
   "attribute": true
  },
- "66105ec7d639": {
+ "77bf6680363f": {
   "page": "index.html",
-  "text": "prev on macOS, below its menu bar, with the garden plot application filled in and signed",
+  "text": "Apochromatic on macOS, below its menu bar, with the garden plot application filled in and signed",
   "attribute": true
  },
- "211cd5461a2b": {
+ "4b6d62825d2f": {
   "page": "index.html",
-  "text": "prev on macOS, below its menu bar, with the landscape photo marked up",
+  "text": "Apochromatic on macOS, below its menu bar, with the landscape photo marked up",
   "attribute": true
  },
- "bd2e910ba59c": {
+ "7c617a0eeff6": {
   "page": "guide.html",
-  "text": "A tour of prev"
+  "text": "A tour of Apochromatic"
  },
  "9b25d5aa5c89": {
   "page": "guide.html",
@@ -527,14 +337,6 @@
   "page": "guide.html",
   "text": "<a1>Drag and drop</a1>"
  },
- "f45e0a5be3ce": {
-  "page": "guide.html",
-  "text": "<a1>The assistant</a1>"
- },
- "53b1a59d6794": {
-  "page": "guide.html",
-  "text": "<a1>Working with AI agents</a1>"
- },
  "d0725a140a45": {
   "page": "guide.html",
   "text": "<a1>Saving and versions</a1>"
@@ -547,21 +349,21 @@
   "page": "guide.html",
   "text": "<a1>Looks</a1>"
  },
- "13b62aca9f12": {
+ "0dd5c3e0d1a8": {
   "page": "guide.html",
-  "text": "This guide walks through what prev does, in the order you are likely to meet it. Keyboard shortcuts are listed in the <a1>README</a1>; on macOS, use ⌘ where this guide says Ctrl and ⌥ (Option) where it says Alt, and the menu bar lists each shortcut. Shortcuts can be changed; see <a2>Settings</a2>."
+  "text": "This guide walks through what Apochromatic does, in the order you are likely to meet it. Keyboard shortcuts are listed in the <a1>README</a1>; on macOS, use ⌘ where this guide says Ctrl and ⌥ (Option) where it says Alt, and the menu bar lists each shortcut. Shortcuts can be changed; see <a2>Settings</a2>."
  },
- "0a4e38530fa5": {
+ "bf4a7bc2019c": {
   "page": "guide.html",
-  "text": "Documents shown: a sample form, a sample annual report, a sample account statement, a newsletter, a landscape image, a planting plan and a drip timer's settings, all fictional and made for prev."
+  "text": "Documents shown: a sample form, a sample annual report, a sample account statement, a newsletter, a landscape image, a planting plan and a drip timer's settings, all fictional and made for Apochromatic."
  },
  "a535bff5bb48": {
   "page": "guide.html",
   "text": "Opening files"
  },
- "b1d551c31eb4": {
+ "0d0aaea7d4e2": {
   "page": "guide.html",
-  "text": "Open files with Ctrl+O, from the file manager's \"Open With\", from the command line (<code>prev report.pdf photo.jpg</code>), or by dropping them on a prev window (see <a1>Drag and drop</a1> for drops that do more than open files). Each document gets its own window; images opened together share one window with a thumbnail strip. prev keeps a single running instance, so opening another file from the launcher adds a window instead of starting over. On macOS, files opened from Finder or dropped on prev's icon in the Dock go to the running prev the same way."
+  "text": "Open files with Ctrl+O, from the file manager's \"Open With\", from the command line (<code>Apochromatic report.pdf photo.jpg</code>), or by dropping them on a Apochromatic window (see <a1>Drag and drop</a1> for drops that do more than open files). Each document gets its own window; images opened together share one window with a thumbnail strip. Apochromatic keeps a single running instance, so opening another file from the launcher adds a window instead of starting over. On macOS, files opened from Finder or dropped on Apochromatic's icon in the Dock go to the running Apochromatic the same way."
  },
  "12dd4abb5640": {
   "page": "guide.html",
@@ -623,9 +425,9 @@
   "page": "guide.html",
   "text": "Border color, fill color, line width and dashes for shapes."
  },
- "db1a7e11649d": {
+ "9a857257a67e": {
   "page": "guide.html",
-  "text": "Paste (Ctrl+V) puts an image or text from the clipboard on the current page, whatever tool is chosen: an image at its own size (smaller if it doesn't fit), text as a text box. An image file copied in the file manager (or Finder) pastes as the image; on Linux, pasting images needs wl-clipboard. Pages copied in prev paste as pages instead, after the selected one, when they are the latest thing copied."
+  "text": "Paste (Ctrl+V) puts an image or text from the clipboard on the current page, whatever tool is chosen: an image at its own size (smaller if it doesn't fit), text as a text box. An image file copied in the file manager (or Finder) pastes as the image; on Linux, pasting images needs wl-clipboard. Pages copied in Apochromatic paste as pages instead, after the selected one, when they are the latest thing copied."
  },
  "35d048f43e33": {
   "page": "guide.html",
@@ -691,9 +493,9 @@
   "page": "guide.html",
   "text": "Drop PDF files on the thumbnails to insert their pages where you let go."
  },
- "308d29031925": {
+ "4dad6846269d": {
   "page": "guide.html",
-  "text": "Drag thumbnails out of the window to copy the pages into another prev window, where they go where you drop them, or into the file manager as a PDF. Hold Shift while dropping to move them instead. See <a1>Drag and drop</a1>."
+  "text": "Drag thumbnails out of the window to copy the pages into another Apochromatic window, where they go where you drop them, or into the file manager as a PDF. Hold Shift while dropping to move them instead. See <a1>Drag and drop</a1>."
  },
  "a8ca4b1c08b5": {
   "page": "guide.html",
@@ -703,9 +505,9 @@
   "page": "guide.html",
   "text": "Redacting"
  },
- "9430f20f8b6a": {
+ "e2ebac4a9011": {
   "page": "guide.html",
-  "text": "The Redact tool marks what should go: drag a box over it, or select text first and then pick the tool. Marks are ordinary annotations until you press <strong>Apply</strong> and confirm. Applying removes the text, image pixels and drawings under each mark from the file and draws black boxes in their place. The next save rewrites the whole file, so no earlier revision keeps the content, and prev deletes the earlier versions of the file it kept. This cannot be undone."
+  "text": "The Redact tool marks what should go: drag a box over it, or select text first and then pick the tool. Marks are ordinary annotations until you press <strong>Apply</strong> and confirm. Applying removes the text, image pixels and drawings under each mark from the file and draws black boxes in their place. The next save rewrites the whole file, so no earlier revision keeps the content, and Apochromatic deletes the earlier versions of the file it kept. This cannot be undone."
  },
  "c37343fbc2a7": {
   "page": "guide.html",
@@ -743,9 +545,9 @@
   "page": "guide.html",
   "text": "Printing"
  },
- "492dba75f810": {
+ "673322bde6c5": {
   "page": "guide.html",
-  "text": "The export button opens a menu with Export… and Print…, in document, image and Markdown windows alike. Print… (Ctrl+P) opens the system's print dialog: the desktop's on Linux, through its portal; Windows' print dialog; and on macOS the print panel, whose preview shows the pages as prev draws them."
+  "text": "The export button opens a menu with Export… and Print…, in document, image and Markdown windows alike. Print… (Ctrl+P) opens the system's print dialog: the desktop's on Linux, through its portal; Windows' print dialog; and on macOS the print panel, whose preview shows the pages as Apochromatic draws them."
  },
  "8cdc627a0c47": {
   "page": "guide.html",
@@ -759,21 +561,17 @@
   "page": "guide.html",
   "text": "<strong>Markdown</strong> prints light, whatever the look, on Letter or A4 pages as your region has it. Each page ends between lines, and a picture that fits on a page is kept whole."
  },
- "8e1f7868f6fd": {
+ "18f206d803e8": {
   "page": "guide.html",
-  "text": "On Linux, printing needs CUPS and a print dialog portal, such as xdg-desktop-portal-gtk; the packages suggest both without installing them. prev checks nothing until you print. When a print doesn't go through, prev says what's missing: the print dialog, CUPS, or a printer that's set up, and names any printer it found on the network that isn't set up yet. A printer the dialog only found on the network can stop at \"Getting printer information\" until it is added in the desktop's printer settings or at <code>localhost:631</code>."
- },
- "88d0397be83c": {
-  "page": "guide.html",
-  "text": "<a1>Agents</a1> and the <a2>assistant</a2> can print too, straight to a printer without the dialog, after asking you."
+  "text": "On Linux, printing needs CUPS and a print dialog portal, such as xdg-desktop-portal-gtk; the packages suggest both without installing them. Apochromatic checks nothing until you print. When a print doesn't go through, Apochromatic says what's missing: the print dialog, CUPS, or a printer that's set up, and names any printer it found on the network that isn't set up yet. A printer the dialog only found on the network can stop at \"Getting printer information\" until it is added in the desktop's printer settings or at <code>localhost:631</code>."
  },
  "09e871c98fef": {
   "page": "guide.html",
   "text": "Images"
  },
- "1e256b9d0946": {
+ "534209416769": {
   "page": "guide.html",
-  "text": "prev opens PNG, JPEG, GIF (animated too), WebP, AVIF, HEIC, TIFF, BMP, ICO, TGA, PNM, QOI, JPEG 2000, OpenEXR, Radiance HDR and camera RAW. RAW photos open looking like the JPEG the camera would have made: prev compares the RAW with the small JPEG preview the camera stores in the file and gives it the same brightness, contrast and color balance. The toolbar rotates, flips, crops and resizes (Adjust Size). Adjust Color (Ctrl+Shift+C) has exposure, contrast, saturation, temperature, tint, sepia, sharpness and levels. Undo and redo are on the toolbar. The <a1>inspector</a1> (Ctrl+I) shows the file and camera details and can remove location info and edit keywords and a description. Export asks for the format (PNG, JPEG, WebP, TIFF, BMP, TGA, QOI, PPM or OpenEXR) and, for JPEG, the quality, then where to save; the choices are kept for the next export from the window. Print… in the same menu, or Ctrl+P, <a2>prints</a2> the image. Drop more image files on the window to add them to its thumbnail sidebar."
+  "text": "Apochromatic opens PNG, JPEG, GIF (animated too), WebP, AVIF, HEIC, TIFF, BMP, ICO, TGA, PNM, QOI, JPEG 2000, OpenEXR, Radiance HDR and camera RAW. RAW photos open looking like the JPEG the camera would have made: Apochromatic compares the RAW with the small JPEG preview the camera stores in the file and gives it the same brightness, contrast and color balance. The toolbar rotates, flips, crops and resizes (Adjust Size). Adjust Color (Ctrl+Shift+C) has exposure, contrast, saturation, temperature, tint, sepia, sharpness and levels. Undo and redo are on the toolbar. The <a1>inspector</a1> (Ctrl+I) shows the file and camera details and can remove location info and edit keywords and a description. Export asks for the format (PNG, JPEG, WebP, TIFF, BMP, TGA, QOI, PPM or OpenEXR) and, for JPEG, the quality, then where to save; the choices are kept for the next export from the window. Print… in the same menu, or Ctrl+P, <a2>prints</a2> the image. Drop more image files on the window to add them to its thumbnail sidebar."
  },
  "7f0b4404f7cb": {
   "page": "guide.html",
@@ -831,17 +629,17 @@
   "page": "guide.html",
   "text": "Inspector"
  },
- "47098c3dc3bf": {
+ "3de2b77ec9b4": {
   "page": "guide.html",
-  "text": "The inspector (the info button on the toolbar, or Ctrl+I) opens a panel on the right with what prev knows about the file. Close it with its close button or Ctrl+I again. Every inspector starts with the file itself: its name, the folder it is in, its size and when it was last changed."
+  "text": "The inspector (the info button on the toolbar, or Ctrl+I) opens a panel on the right with what Apochromatic knows about the file. Close it with its close button or Ctrl+I again. Every inspector starts with the file itself: its name, the folder it is in, its size and when it was last changed."
  },
  "762332927e28": {
   "page": "guide.html",
   "text": "<strong>PDFs</strong> add the document's own details, where the file has them: title, author, subject, keywords, when it was created and last changed, the application that made it and the PDF producer, the PDF version and whether it is encrypted, and with what. Under Pages come the number of pages and the current page's size, in millimeters and inches."
  },
- "5df5bd747f61": {
+ "6e2dc1b5f896": {
   "page": "guide.html",
-  "text": "<strong>Images</strong> add the format and size in pixels, then what the camera recorded: make, model and lens, exposure time, f-number, ISO and focal length, and when the photo was taken. Where the photo says where it was taken, Location shows the coordinates, and Remove Location Info takes them out of the file. Keywords and a description can be added and saved into JPEG, PNG and WebP files. Revert To lists the earlier versions prev kept, with their dates and sizes, and puts one back."
+  "text": "<strong>Images</strong> add the format and size in pixels, then what the camera recorded: make, model and lens, exposure time, f-number, ISO and focal length, and when the photo was taken. Where the photo says where it was taken, Location shows the coordinates, and Remove Location Info takes them out of the file. Keywords and a description can be added and saved into JPEG, PNG and WebP files. Revert To lists the earlier versions Apochromatic kept, with their dates and sizes, and puts one back."
  },
  "9069f462b541": {
   "page": "guide.html",
@@ -851,13 +649,13 @@
   "page": "guide.html",
   "text": "Drag and drop"
  },
- "4c5a0abfd961": {
+ "59115894c0ae": {
   "page": "guide.html",
-  "text": "Saturn: NASA/JPL/Space Science Institute, public domain, shown on Wikimedia Commons. The newsletter is a sample made for prev."
+  "text": "Saturn: NASA/JPL/Space Science Institute, public domain, shown on Wikimedia Commons. The newsletter is a sample made for Apochromatic."
  },
- "7a4b28b97cfd": {
+ "579297d12ce3": {
   "page": "guide.html",
-  "text": "Drag and drop works both ways: things dragged into prev land where you let go, and pages, text, areas and images drag out of prev to other prev windows, the file manager and other apps. While a drag that prev can take is over a window, the window is highlighted; over the page thumbnails, a line shows where the pages would go."
+  "text": "Drag and drop works both ways: things dragged into Apochromatic land where you let go, and pages, text, areas and images drag out of Apochromatic to other Apochromatic windows, the file manager and other apps. While a drag that Apochromatic can take is over a window, the window is highlighted; over the page thumbnails, a line shows where the pages would go."
  },
  "9bb7d65ed8d2": {
   "page": "guide.html",
@@ -891,9 +689,9 @@
   "page": "guide.html",
   "text": "A new page at the line, the size of the page before it, with the image as large as fits, centered"
  },
- "e94440d24772": {
+ "8695e2113749": {
   "page": "guide.html",
-  "text": "An image from another app (a web page, a screenshot tool, an area dragged from prev)"
+  "text": "An image from another app (a web page, a screenshot tool, an area dragged from Apochromatic)"
  },
  "8fd8dab6e0a5": {
   "page": "guide.html",
@@ -907,17 +705,17 @@
   "page": "guide.html",
   "text": "A PDF file from the file manager"
  },
- "b4952185ff7c": {
+ "77117b11602d": {
   "page": "guide.html",
-  "text": "prev asks whether to add it to the end of the document or open it in its own window"
+  "text": "Apochromatic asks whether to add it to the end of the document or open it in its own window"
  },
  "6729a512e79a": {
   "page": "guide.html",
   "text": "Its pages are inserted at the line; with Ctrl over the page view, at the end"
  },
- "674a6e4182b0": {
+ "849fb8f50315": {
   "page": "guide.html",
-  "text": "Pages dragged from another prev window, or a PDF dragged from a web page"
+  "text": "Pages dragged from another Apochromatic window, or a PDF dragged from a web page"
  },
  "71ef4073f467": {
   "page": "guide.html",
@@ -927,9 +725,9 @@
   "page": "guide.html",
   "text": "Inserted at the line; with Ctrl over the page view, at the end"
  },
- "dafa9ec8b8f8": {
+ "df08e8b2a63a": {
   "page": "guide.html",
-  "text": "Text (from another app, or selected text dragged from prev)"
+  "text": "Text (from another app, or selected text dragged from Apochromatic)"
  },
  "8fc67b601a96": {
   "page": "guide.html",
@@ -1003,17 +801,17 @@
   "page": "guide.html",
   "text": "Pages"
  },
- "e85ec6f712d9": {
+ "676f9edf81a6": {
   "page": "guide.html",
-  "text": "Nothing: prev says to drop them on a document"
+  "text": "Nothing: Apochromatic says to drop them on a document"
  },
  "6a32438b5a34": {
   "page": "guide.html",
   "text": "An image annotation dragged from the markup onto the sidebar is saved to Downloads as <code>Image.png</code> and joins the window; Shift (or Command on macOS) also takes it off the markup."
  },
- "f4f81290b915": {
+ "f0467f86d1ab": {
   "page": "guide.html",
-  "text": "Dragging out of prev"
+  "text": "Dragging out of Apochromatic"
  },
  "97211a888812": {
   "page": "guide.html",
@@ -1055,9 +853,9 @@
   "page": "guide.html",
   "text": "Drag thumbnails out of the window (inside the window, dragging reorders them)"
  },
- "21541deb82d9": {
+ "467fa7607497": {
   "page": "guide.html",
-  "text": "The pages: another prev window inserts them; the file manager saves them as a PDF named after the document and pages, such as <code>Report (pages 2–4).pdf</code>"
+  "text": "The pages: another Apochromatic window inserts them; the file manager saves them as a PDF named after the document and pages, such as <code>Report (pages 2–4).pdf</code>"
  },
  "533a057a2e0c": {
   "page": "guide.html",
@@ -1075,9 +873,9 @@
   "page": "guide.html",
   "text": "On Linux and macOS, a small picture of the pages, area or image follows the pointer while it is dragged; Windows shows its own drag cursor. Dragged images and text are copied. Pages are copied unless you hold Shift (or Command on macOS) when you let go, which moves them: they are removed from the document they came from. A page dragged out and dropped back on the same window moves there with Shift, or is copied there without it. An image dragged out of the sidebar and dropped back on its own window is left alone."
  },
- "4e8fe5af79ea": {
+ "6e85920f9a63": {
   "page": "guide.html",
-  "text": "For pages going to the file manager, prev writes the PDF to a <code>drag</code> folder in its cache (<code>~/.cache/prev</code>, <code>~/Library/Caches/prev</code> on macOS, or <code>%LOCALAPPDATA%\\prev\\cache</code> on Windows); it is removed when the next drag starts and when prev quits."
+  "text": "For pages going to the file manager, Apochromatic writes the PDF to a <code>drag</code> folder in its cache (<code>~/.cache/Apochromatic</code>, <code>~/Library/Caches/Apochromatic</code> on macOS, or <code>%LOCALAPPDATA%\\Apochromatic\\cache</code> on Windows); it is removed when the next drag starts and when Apochromatic quits."
  },
  "67d0abcd3d30": {
   "page": "guide.html",
@@ -1087,9 +885,9 @@
   "page": "guide.html",
   "text": "Chromium hands over the picture itself, so it arrives at full size. Browsers that give only the picture's web address have it downloaded (with curl, within 20 seconds and 64 MB); on Linux without curl installed, the address arrives as text instead. Windows includes curl."
  },
- "5e7f8e6702d9": {
+ "1b81e0d1e361": {
   "page": "guide.html",
-  "text": "Links to anything other than a picture or a PDF arrive as their address, as text; prev does not fetch them."
+  "text": "Links to anything other than a picture or a PDF arrive as their address, as text; Apochromatic does not fetch them."
  },
  "c10ff988b054": {
   "page": "guide.html",
@@ -1099,9 +897,9 @@
   "page": "guide.html",
   "text": "On Windows and macOS, these keys work for drags from any app."
  },
- "86dc858b646e": {
+ "1b38d8ca1511": {
   "page": "guide.html",
-  "text": "Wayland tells the window under a drag nothing about the keys held. prev sees Shift and Ctrl during drags from other apps because Hyprland moves the keyboard focus with the pointer; under compositors that do not, they work only for drags that start in prev. Hyprland also never reports whether a drop copied or moved, so prev goes by Shift at both ends."
+  "text": "Wayland tells the window under a drag nothing about the keys held. Apochromatic sees Shift and Ctrl during drags from other apps because Hyprland moves the keyboard focus with the pointer; under compositors that do not, they work only for drags that start in Apochromatic. Hyprland also never reports whether a drop copied or moved, so Apochromatic goes by Shift at both ends."
  },
  "8de95fd5b412": {
   "page": "guide.html",
@@ -1123,133 +921,29 @@
   "page": "guide.html",
   "text": "The page thumbnails do not scroll by themselves while dragging near their top or bottom; the scroll wheel scrolls them during a drag."
  },
- "882f80e586dd": {
-  "page": "guide.html",
-  "text": "The assistant"
- },
- "ca87760a51b1": {
-  "page": "guide.html",
-  "text": "The assistant is a chat beside your document: ask about the file and it reads what it needs, shows you where things are, and works in the file for you with the same tools as an <a1>AI agent</a1>. The robot head on the toolbar, before the markup button, opens it on the right. Each window has its own chat, kept while the panel is closed; New Chat starts over, and Stop ends an answer under way. When a chat grows longer than a local model can read at once, its earlier part is summarized so the chat can go on, and the panel says so."
- },
- "c52aa23e60f2": {
-  "page": "guide.html",
-  "text": "The model gets only what it asks for through the tools, never the whole file up front. With a local model nothing leaves your computer; with a cloud model, what it reads goes to the provider, so use one you trust with those files."
- },
- "a24634e6e042": {
-  "page": "guide.html",
-  "text": "Adding a model"
- },
- "ed654e3b7891": {
-  "page": "guide.html",
-  "text": "Open Settings, the Assistant tab, and pick a provider under Add a model:"
- },
- "7172634fb50e": {
-  "page": "guide.html",
-  "text": "<strong>Ollama</strong>, or another server on your computer that speaks OpenAI's API, such as LM Studio or llama.cpp's: prev finds the running server and lists its models, with whether each can use tools, which the assistant needs, and whether it sees pictures. For Ollama, Context sets how much the model reads at once: more lets it take in more of a file, but takes more memory and can answer more slowly. Use another address reaches a server on another computer. With no server running, prev says so and links to its download."
- },
- "43395983c664": {
-  "page": "guide.html",
-  "text": "<strong>Anthropic, OpenAI or Google Gemini</strong>: a cloud model needs an API key from the provider; Get an API key opens the page that makes one. Paste it and Continue, and prev lists the provider's chat models, the recommended one first. The key is kept in the system's keychain (the Keychain on macOS, the Credential Manager on Windows, the Secret Service on Linux), never in prev's settings file, and once for all that provider's models; Change key replaces it. A new OpenAI or Anthropic account needs some credit bought before its key works."
- },
- "a6e3ab01a168": {
-  "page": "guide.html",
-  "text": "Add sends the model one short message, and adds it once it answers; if it does not, the reason shows under it, with a link to the page that fixes it where there is one, such as billing. A model the list leaves out can be added by its name. The Assistant tab lists the models added, with the one in use; the panel's menu under the field switches model at any time, even mid-chat, grouped by provider."
- },
- "c39dc2a94b80": {
-  "page": "guide.html",
-  "text": "Chatting"
- },
- "7a246cdf4b3a": {
-  "page": "guide.html",
-  "text": "Type in the field and press Enter. The answer streams in as Markdown, with each tool the model uses as a line of its own, and a small picture for the tools that look at a page. Models that think before they answer show their reasoning faintly as it comes, folded under Thoughts once they answer. The assistant does what you ask it without asking again: the switches that make prev ask before an agent acts are for outside agents, except the one for printing, which asks before the assistant prints too. A change it makes is one step of Undo, as yours are; signing and applying redactions cannot be undone, so it does them only when asked. A model that cannot see pictures gets the page's text instead."
- },
- "cc297c508457": {
-  "page": "guide.html",
-  "text": "Working with AI agents"
- },
- "b817f2742382": {
-  "page": "guide.html",
-  "text": "An AI agent, such as Claude Code or a local model in an MCP client, can work in prev for you: read a document, show you something in it, mark it up, fill a form, sign, redact, rearrange pages, edit an image, export and print. prev runs an MCP server, <code>prev --mcp</code>, which the agent starts and talks to over standard input and output. It passes the agent's requests to the prev you are using, starting prev if it is not running, so you can watch the agent work in your own windows. Nothing listens on the network, and prev bundles no model: what the agent reads goes to the model the agent uses, so use one you trust with those files."
- },
- "a056fd9ccb94": {
-  "page": "guide.html",
-  "text": "Setting up an agent"
- },
- "bfde825dfd67": {
-  "page": "guide.html",
-  "text": "There is nothing to set up in prev. Add it to the agent as an MCP server that runs <code>prev --mcp</code>. For Claude Code:"
- },
- "87316ca9abf1": {
-  "page": "guide.html",
-  "text": "Where <code>prev</code> is not on the path, give the whole path: <code>/Applications/prev.app/Contents/MacOS/prev</code> on macOS, <code>%LOCALAPPDATA%\\Programs\\prev\\prev.exe</code> on Windows, and <code>flatpak run run.prev.Prev</code> for the Flatpak. For a local model, use an MCP client that works with it and add prev the same way; most take a file like this:"
- },
- "b627d8959511": {
-  "page": "guide.html",
-  "text": "The first time an agent connects, prev asks whether to let it control prev, in the window in front. Allow is remembered; Don't Allow lasts until prev quits. Settings lists the agents you allowed, with Forget to be asked again, and <strong>Allow outside control</strong> turns all of it off."
- },
- "3ff3a4bdbdcb": {
-  "page": "guide.html",
-  "text": "Asking before an agent acts"
- },
- "550c7779ceae": {
-  "page": "guide.html",
-  "text": "Settings has a switch for each kind of thing an agent can do: read a file, change the view or a window, mark up, edit, sign, apply redactions, export and print. With a switch on, prev shows what the agent asks to do in the window it acts on, with Allow and Don't Allow, and the agent waits for your answer. Signing and applying redactions start on, since Undo can't take them back, and so does printing, since it uses paper; the others start off. The agent is told which tools ask, so it can tell you to look at prev. The switches are for outside agents; prev's own assistant acts on what you ask it without asking again, except before it prints."
- },
- "b91c43fae1d8": {
-  "page": "guide.html",
-  "text": "What agents can do"
- },
- "91975e61f87e": {
-  "page": "guide.html",
-  "text": "<strong>Read</strong>: the windows open, a document's pages, text with its positions, search, annotations, form fields, saved signatures, pictures of pages and images, Markdown files, and the printers set up."
- },
- "4ca77485ebbb": {
-  "page": "guide.html",
-  "text": "<strong>Show you</strong>: go to a page or a place on it, zoom, change the view mode, outline an area or some text for a few seconds, open and close the sidebar, inspector and other panels, and size, place, focus and close windows. On Wayland a window cannot place itself, so there only its size changes."
- },
- "8bde6f209e42": {
-  "page": "guide.html",
-  "text": "<strong>Mark up</strong>: highlights, notes, text boxes, shapes, arrows and redaction marks, on PDFs and on images."
- },
- "915e861e0332": {
-  "page": "guide.html",
-  "text": "<strong>Edit</strong>: rotate, delete, move, insert and crop pages, fill form fields, place pictures, and crop, rotate, resize and adjust the color of images. A model that changes an image, such as to remove its background, takes it from prev and hands back the changed one, and prev keeps the image as it was among its versions."
- },
- "3e27a5e17d69": {
-  "page": "guide.html",
-  "text": "<strong>Sign, redact, export and print</strong>: place one of your saved signatures, apply redaction marks, export to a new file, and print without the dialog, on the default printer or another, some pages or copies if asked. In Flatpak, the print dialog shows for you to finish."
- },
- "5946181c36e9": {
-  "page": "guide.html",
-  "text": "An agent showing you the largest expense as it tells you about it."
- },
- "5ef0d2792040": {
-  "page": "guide.html",
-  "text": "Agents work as you do: each change saves by itself and is one step of Undo, so you can take back what an agent did."
- },
  "5e67cc484f29": {
   "page": "guide.html",
   "text": "Saving and versions"
  },
- "118b45b90fe2": {
+ "73b6b289d6d1": {
   "page": "guide.html",
-  "text": "There is no Save command: edits to PDFs, images, Markdown and text files are written in place a moment after you stop, and when a window closes. Before the first write, prev keeps the original as a version in the version history folder (<code>~/.local/share/prev/versions</code>; <code>%APPDATA%\\prev\\versions</code> on Windows; <code>~/Library/Application Support/prev/versions</code> on macOS), unless the settings say otherwise. For images, Markdown and text files, the inspector's Revert To list puts an earlier version back; Revert To for PDFs is still to come."
+  "text": "There is no Save command: edits to PDFs, images, Markdown and text files are written in place a moment after you stop, and when a window closes. Before the first write, Apochromatic keeps the original as a version in the version history folder (<code>~/.local/share/Apochromatic/versions</code>; <code>%APPDATA%\\Apochromatic\\versions</code> on Windows; <code>~/Library/Application Support/Apochromatic/versions</code> on macOS), unless the settings say otherwise. For images, Markdown and text files, the inspector's Revert To list puts an earlier version back; Revert To for PDFs is still to come."
  },
  "c7f73bb54d92": {
   "page": "guide.html",
   "text": "Settings"
  },
- "e5ed4659d00a": {
+ "659a8404b8f7": {
   "page": "guide.html",
-  "text": "Settings opens over the current window, from the gear button at the end of the toolbar or Ctrl+,. Close it with its close button, Escape or a click outside it. Changes apply to every window at once. Its five tabs are General, with the languages, the default app, Vim motions and Check for Updates; Appearance, with light or dark, colors, fonts and how windows look; Assistant, with the models for <a1>the assistant</a1>; Agents, for <a2>AI agents</a2>; and Storage, with where prev keeps your files:"
+  "text": "Settings opens over the current window, from the gear button at the end of the toolbar or Ctrl+,. Close it with its close button, Escape or a click outside it. Changes apply to every window at once. Its three tabs are General, Appearance and Storage."
  },
  "04846aae4f2e": {
   "page": "guide.html",
   "text": "<strong>Appearance</strong>: follow the system's light or dark setting, or choose one."
  },
- "883465c007ac": {
+ "659c12cc307b": {
   "page": "guide.html",
-  "text": "<strong>Language</strong>: follow the system's language (the default), or choose one of the languages prev has been translated into, each listed by its own name."
+  "text": "<strong>Language</strong>: follow the system's language (the default), or choose one of the languages Apochromatic has been translated into, each listed by its own name."
  },
  "348d00693e12": {
   "page": "guide.html",
@@ -1263,17 +957,17 @@
   "page": "guide.html",
   "text": "<strong>Input language</strong>: the language you type in, which sets the side an empty text field starts on: the right for Arabic, Hebrew, Persian, Urdu and the other right to left languages. By default it follows the keyboard layout in use (on Windows, the input language; on macOS, the input source in the menu bar), so switching layouts moves the cursor of an empty field. Text you type keeps its own direction whichever you choose."
  },
- "20d3b64ec5ff": {
+ "370c832c961a": {
   "page": "guide.html",
-  "text": "<strong>Use the system accent color</strong>: colors are built from the system's accent color: the desktop theme's on Linux, and the one set in Windows' or macOS's settings. Off, or where the system has none, a row of colors below it picks the color instead; prev's blue is the first."
+  "text": "<strong>Use the system accent color</strong>: colors are built from the system's accent color: the desktop theme's on Linux, and the one set in Windows' or macOS's settings. Off, or where the system has none, a row of colors below it picks the color instead; Apochromatic's blue is the first."
  },
  "b38ed57e89ca": {
   "page": "guide.html",
   "text": "<strong>Hide the toolbar when the pointer leaves</strong>: see below."
  },
- "0c2d8dd9bea5": {
+ "8478ef987bbe": {
   "page": "guide.html",
-  "text": "<strong>Animations</strong>: off at first, so bars, panels and dialogs appear at once; on, they move into place. prev also stops moving things when the system asks for reduced motion."
+  "text": "<strong>Animations</strong>: off at first, so bars, panels and dialogs appear at once; on, they move into place. Apochromatic also stops moving things when the system asks for reduced motion."
  },
  "192e3a42905f": {
   "page": "guide.html",
@@ -1283,41 +977,29 @@
   "page": "guide.html",
   "text": "<strong>Corner radius</strong>: rounds dialogs and the floating toolbar, from square corners at 0 to a full pill at 32; 20 at first."
  },
- "22aa4835e89b": {
+ "f4a53a8c641a": {
   "page": "guide.html",
-  "text": "On Linux it sets prev for all 41 types in <code>~/.config/mimeapps.list</code>. That needs prev's desktop entry, which the packages and <code>scripts/install.sh</code> install."
+  "text": "On Linux it sets Apochromatic for all 41 types in <code>~/.config/mimeapps.list</code>. That needs Apochromatic's desktop entry, which the packages and <code>scripts/install.sh</code> install."
  },
- "59176b31c8ed": {
+ "e65c6732af3b": {
   "page": "guide.html",
-  "text": "On macOS it asks for PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP and AVIF, and macOS asks you to confirm each. For other types, such as camera RAW, use Get Info on a file in Finder, then Open with and Change All. prev must run from prev.app."
+  "text": "On macOS it asks for PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP and AVIF, and macOS asks you to confirm each. For other types, such as camera RAW, use Get Info on a file in Finder, then Open with and Change All. Apochromatic must run from Apochromatic.app."
  },
- "e268401005fa": {
+ "c00e31c5418b": {
   "page": "guide.html",
-  "text": "Windows lets only you choose default apps, so there the button opens prev's page in Settings, Apps, Default apps."
+  "text": "Windows lets only you choose default apps, so there the button opens Apochromatic's page in Settings, Apps, Default apps."
  },
- "9216ebe0fa76": {
+ "55a4d89914a0": {
   "page": "guide.html",
-  "text": "<strong>Check for Updates</strong>: asks GitHub for prev's latest release, only when you click it. If a newer one is out, Release Notes opens its page, and Update and Restart downloads it, installs it over the copy you're running and opens prev again. That works for a copy from the Windows installer or zip, the macOS app, or a Linux AppImage, tarball, .deb or .rpm. A .deb or .rpm asks for your password. Each release's list of files is signed with prev's own key, and prev installs nothing that doesn't match it. While a window has markup that hasn't been exported, Update and Restart waits. A copy from Homebrew, an Arch package or the Flatpak shows the command that updates it instead, with a button that copies it."
+  "text": "<strong>Storage</strong>: where Apochromatic keeps signatures, version history and bookmarks."
  },
- "c57d4c742553": {
+ "9601a66820d2": {
   "page": "guide.html",
-  "text": "<strong>Assistant</strong>: the models the assistant can talk to, and adding one; see <a1>Adding a model</a1>."
+  "text": "None, some and all of Apochromatic's file types opening with Apochromatic."
  },
- "6326232cbc22": {
+ "59aeec384449": {
   "page": "guide.html",
-  "text": "<strong>Outside control</strong>: whether AI agents may control prev, the agents you allowed, and what prev asks you about before an agent acts; see <a1>Working with AI agents</a1>."
- },
- "29fcd7cf8c67": {
-  "page": "guide.html",
-  "text": "<strong>Storage</strong>: where prev keeps signatures, version history and bookmarks."
- },
- "17ae090c70f1": {
-  "page": "guide.html",
-  "text": "None, some and all of prev's file types opening with prev."
- },
- "15160fdb0506": {
-  "page": "guide.html",
-  "text": "Keyboard shortcuts can be changed in the <code>[keys]</code> table of the settings file, <code>prev.toml</code>; the Settings dialog has no place for them. The <a1>README</a1> lists the actions and how to write a shortcut. Menus on macOS and the hints prev shows name the shortcuts in effect."
+  "text": "Keyboard shortcuts can be changed in the <code>[keys]</code> table of the settings file, <code>Apochromatic.toml</code>; the Settings dialog has no place for them. The <a1>README</a1> lists the actions and how to write a shortcut. Menus on macOS and the hints Apochromatic shows name the shortcuts in effect."
  },
  "cef4dfdd1a38": {
   "page": "guide.html",
@@ -1331,9 +1013,13 @@
   "page": "guide.html",
   "text": "Where files go"
  },
- "f7f2d3b3348a": {
+ "a7aeae28731a": {
   "page": "guide.html",
-  "text": "Settings are kept in <code>prev.toml</code>, which lists every setting, including where prev keeps your files:"
+  "text": "Settings are kept in <code>Apochromatic.toml</code>, which lists every setting, including where Apochromatic keeps your files:"
+ },
+ "bc0792d8dc81": {
+  "page": "guide.html",
+  "text": "System"
  },
  "81fef7ff25d7": {
   "page": "guide.html",
@@ -1343,66 +1029,61 @@
   "page": "guide.html",
   "text": "Linux"
  },
- "bcedda3e5b5b": {
+ "c75322109f89": {
   "page": "guide.html",
-  "text": "<code>~/.config/prev.toml</code>"
+  "text": "<code>~/.config/Apochromatic.toml</code>"
  },
- "0721a5f82e04": {
+ "7e74f82e0ee2": {
   "page": "guide.html",
-  "text": "<code>~/.local/share/prev</code>"
+  "text": "<code>~/.local/share/Apochromatic</code>"
  },
  "26d9c28d789c": {
   "page": "guide.html",
   "text": "Windows"
  },
- "e45310a3687f": {
+ "c02d8db182cf": {
   "page": "guide.html",
-  "text": "<code>%APPDATA%\\prev\\prev.toml</code>"
+  "text": "<code>%APPDATA%\\Apochromatic\\Apochromatic.toml</code>"
  },
- "6524ee88a55d": {
+ "72aae780aba7": {
   "page": "guide.html",
-  "text": "<code>%APPDATA%\\prev</code>"
+  "text": "<code>%APPDATA%\\Apochromatic</code>"
  },
  "cd6fdcbf5a86": {
   "page": "guide.html",
   "text": "macOS"
  },
- "7c68c0779bfa": {
+ "35a84d0bf84e": {
   "page": "guide.html",
-  "text": "<code>~/Library/Application Support/prev/prev.toml</code>"
+  "text": "<code>~/Library/Application Support/Apochromatic/Apochromatic.toml</code>"
  },
- "d24d91916ad7": {
+ "6f922c8a9e58": {
   "page": "guide.html",
-  "text": "<code>~/Library/Application Support/prev</code>"
+  "text": "<code>~/Library/Application Support/Apochromatic</code>"
  },
  "754c537851a0": {
   "page": "guide.html",
   "text": "On Linux, for example:"
  },
- "dc0c9f9ef2ce": {
+ "16dedcb01b47": {
   "page": "guide.html",
-  "text": "The Flatpak keeps its own under <code>~/.var/app/run.prev.Prev</code>."
+  "text": "The Flatpak keeps its own under <code>~/.var/app/io.github.ajhcs.Apochromatic</code>."
  },
- "a3efa8fd56ff": {
+ "418d76b06a04": {
   "page": "guide.html",
-  "text": "Change them in the Storage section: type a path (<code>~</code> works) and press Enter or Apply, or pick a folder with Choose. prev checks that the folder exists and can be written, uses the new place at once and saves it to the file. Files already at the old place stay there; move them over to keep using them. The paths are filled in when the file is first made and then stay as they are."
+  "text": "Change them in the Storage section: type a path (<code>~</code> works) and press Enter or Apply, or pick a folder with Choose. Apochromatic checks that the folder exists and can be written, uses the new place at once and saves it to the file. Files already at the old place stay there; move them over to keep using them. The paths are filled in when the file is first made and then stay as they are."
  },
  "cd941cc66ca0": {
   "page": "guide.html",
   "text": "Looks"
  },
- "acbdb47af4de": {
+ "429496819e46": {
   "page": "guide.html",
-  "text": "prev follows the system's light or dark setting and reduced motion setting, and its accent color. It looks the same on Windows and macOS, in each system's own window; on the Mac its menus are in the menu bar, and its shortcuts use ⌘ instead of Ctrl. In narrow windows, toolbar groups that don't fit move into a More menu, which closes as soon as you choose something from it (a button that opens its own menu, such as Pages, keeps it open under that menu). The search field grows into whatever room the toolbar has left."
+  "text": "Apochromatic follows the system's light or dark setting and reduced motion setting, and its accent color. It looks the same on Windows and macOS, in each system's own window; on the Mac its menus are in the menu bar, and its shortcuts use ⌘ instead of Ctrl. In narrow windows, toolbar groups that don't fit move into a More menu, which closes as soon as you choose something from it (a button that opens its own menu, such as Pages, keeps it open under that menu). The search field grows into whatever room the toolbar has left."
  },
  "5710c4e352d8": {
   "page": "guide.html",
   "text": "On Linux desktops that draw no title bar above a window, such as Hyprland, niri and river, the toolbar ends with a button that closes the window, and a window with no file open has one in its corner."
- },
- "26d9ac842665": {
-  "page": "guide.html",
-  "text": "A walkthrough of everything prev does: reading and marking up PDFs, forms and signatures, page editing, redaction, exporting and printing, images, drag and drop, AI agents and settings.",
-  "attribute": true
  },
  "f5cbdf6bfb51": {
   "page": "guide.html",
@@ -1484,34 +1165,9 @@
   "text": "A landscape photo with the inspector open, showing the file, the camera make, model and lens, the exposure time, f-number, ISO and focal length, the date taken, the camera's software and the location's coordinates",
   "attribute": true
  },
- "17f6a881a60c": {
+ "73429827e981": {
   "page": "guide.html",
-  "text": "Dragging a photo of Saturn from a Wikimedia Commons page in a browser into the empty photo space of a newsletter PDF open in prev, where it lands as a picture, selected, above its caption",
-  "attribute": true
- },
- "0199da1c8c4a": {
-  "page": "guide.html",
-  "text": "The Assistant tab of Settings, listing a cloud model and a local model, with Ollama found running and its models ready to add",
-  "attribute": true
- },
- "b06ac2524eb0": {
-  "page": "guide.html",
-  "text": "prev asking: Allow Claude Code to control prev?, with Don't allow and Allow, over the annual report",
-  "attribute": true
- },
- "e6144a460f77": {
-  "page": "guide.html",
-  "text": "prev asking: Let Claude Code sign this file?, adding that Undo cannot take this back, over a filled-in membership form",
-  "attribute": true
- },
- "5ca073ac3d2f": {
-  "page": "guide.html",
-  "text": "The Agents tab of Settings: Allow outside control on, Claude Code allowed, and the Ask before an agent switches, with signing, applying redactions and printing on",
-  "attribute": true
- },
- "e33a7cf2935c": {
-  "page": "guide.html",
-  "text": "An agent pointing out the largest expense: the drip irrigation row of the budget's expenses table, outlined in the accent color",
+  "text": "Dragging a photo of Saturn from a Wikimedia Commons page in a browser into the empty photo space of a newsletter PDF open in Apochromatic, where it lands as a picture, selected, above its caption",
   "attribute": true
  },
  "80e5b3da05ba": {
@@ -1519,19 +1175,19 @@
   "text": "The Appearance tab of Settings: light or dark, the accent color, and how windows look",
   "attribute": true
  },
- "1a5d7cd7b1e7": {
+ "faa83a8bb76d": {
   "page": "guide.html",
-  "text": "prev in Hebrew, laid out right to left",
+  "text": "Apochromatic in Hebrew, laid out right to left",
   "attribute": true
  },
- "13abaf8b5b34": {
+ "fe41492f88b4": {
   "page": "guide.html",
-  "text": "prev in Japanese",
+  "text": "Apochromatic in Japanese",
   "attribute": true
  },
- "19082e3a931d": {
+ "d410b00072a7": {
   "page": "guide.html",
-  "text": "The General tab of Settings, with the languages and Default app: a green dot beside Make Default and the line 41 of 41 file types open with prev",
+  "text": "The General tab of Settings, with the languages and Default app: a green dot beside Make Default and the line 41 of 41 file types open with Apochromatic",
   "attribute": true
  },
  "9350b9c5b839": {
@@ -1539,37 +1195,32 @@
   "text": "The Default app row three times: a red dot with 0 of 41 file types, an amber dot with 3 of 41, and a green dot with 41 of 41",
   "attribute": true
  },
- "6026e17ba0bc": {
-  "page": "guide.html",
-  "text": "The General tab of Settings, where Updates says prev {v} is available, with Release Notes and Update and Restart beside it",
-  "attribute": true
- },
  "ccc645e1c69b": {
   "page": "guide.html",
   "text": "The toolbar and markup bar floating over the document",
   "attribute": true
  },
- "d8048382b949": {
+ "4a308d4d346e": {
   "page": "guide.html",
-  "text": "prev on Windows 11 with the garden plot application filled in and signed",
+  "text": "Apochromatic on Windows 11 with the garden plot application filled in and signed",
   "attribute": true
  },
- "132c8e59c5d7": {
+ "642a71393365": {
   "page": "guide.html",
-  "text": "prev on macOS, below its menu bar, with a landscape photo marked up",
+  "text": "Apochromatic on macOS, below its menu bar, with a landscape photo marked up",
   "attribute": true
  },
- "e06644976107": {
+ "10507dfdfcd6": {
   "page": "specs.html",
-  "text": "prev specifications"
+  "text": "Apochromatic specifications"
  },
  "0c709f9886c3": {
   "page": "specs.html",
   "text": "Specifications"
  },
- "d91c8c987153": {
+ "0de1a4465b91": {
   "page": "specs.html",
-  "text": "prev {v}, a document and image viewer and editor. For what each feature does, see the <a1>tour</a1>."
+  "text": "Apochromatic {v}, a document and image viewer and editor. For what each feature does, see the <a1>tour</a1>."
  },
  "77df58244ee6": {
   "page": "specs.html",
@@ -1590,10 +1241,6 @@
  "cb800d221665": {
   "page": "specs.html",
   "text": "<a1>Input</a1>"
- },
- "bed4d4462465": {
-  "page": "specs.html",
-  "text": "<a1>Assistant and agents</a1>"
  },
  "0e3d994d9865": {
   "page": "specs.html",
@@ -1639,6 +1286,10 @@
   "page": "specs.html",
   "text": ".deb, .rpm, AppImage, Flatpak, tarball, PKGBUILD for Arch; mise. No AppImage or Flatpak on RISC-V"
  },
+ "de89bebd80f9": {
+  "page": "specs.html",
+  "text": "Windows 10 and 11"
+ },
  "0346c8a43cf8": {
   "page": "specs.html",
   "text": "x64, ARM64"
@@ -1671,9 +1322,9 @@
   "page": "specs.html",
   "text": "Instances"
  },
- "717e957495a8": {
+ "47390f825155": {
   "page": "specs.html",
-  "text": "One running prev per user; opening more files adds windows to it"
+  "text": "One running Apochromatic per user; opening more files adds windows to it"
  },
  "b8db515e7ae6": {
   "page": "specs.html",
@@ -1883,9 +1534,9 @@
   "page": "specs.html",
   "text": "Clipboard"
  },
- "b3aa3acae7b3": {
+ "295897ccfd39": {
   "page": "specs.html",
-  "text": "Text, images, files copied in the file manager, and pages between prev windows; wl-clipboard on Linux"
+  "text": "Text, images, files copied in the file manager, and pages between Apochromatic windows; wl-clipboard on Linux"
  },
  "d660049bc1f2": {
   "page": "specs.html",
@@ -1894,106 +1545,6 @@
  "05955717738e": {
   "page": "specs.html",
   "text": "Keyboard focus with Tab and Shift+Tab; follows the system's reduced motion setting"
- },
- "cf069c1a2735": {
-  "page": "specs.html",
-  "text": "Assistant and agents"
- },
- "6c9a071cd8f7": {
-  "page": "specs.html",
-  "text": "Cloud models"
- },
- "93b2a20dd8f7": {
-  "page": "specs.html",
-  "text": "Anthropic, OpenAI and Google Gemini, with your own API key; prev lists the provider's chat models and suggests Claude Sonnet 5.5, GPT-5.6 or Gemini 3.8 Flash. Keys are kept in the system keychain, once per provider"
- },
- "91ab74644c8d": {
-  "page": "specs.html",
-  "text": "Local models"
- },
- "8474702aab6e": {
-  "page": "specs.html",
-  "text": "Ollama, found at <code>localhost:11434</code>, with each model's tools, vision and context shown, and qwen3.8 suggested; OpenAI-compatible servers, found at LM Studio's <code>localhost:1234</code>, llama.cpp's <code>localhost:8080</code> or vLLM's <code>localhost:8000</code>; or a server at any address, on this computer or another"
- },
- "6ad6a7848cd7": {
-  "page": "specs.html",
-  "text": "What a model needs"
- },
- "82fa5c6ace9b": {
-  "page": "specs.html",
-  "text": "Tool calling. Seeing pictures is optional: a model without it gets the page's text instead of a picture of it. For Ollama, the context is set per model"
- },
- "1fb0690f2fe6": {
-  "page": "specs.html",
-  "text": "What it can do"
- },
- "df4033db642e": {
-  "page": "specs.html",
-  "text": "The same 46 tools agents use, listed below. It uses them without asking again, except before printing, and each change it makes is one step of Undo"
- },
- "94cbffb24efc": {
-  "page": "specs.html",
-  "text": "MCP server"
- },
- "a0efe24362cf": {
-  "page": "specs.html",
-  "text": "<code>prev --mcp</code>, over standard input and output, for Claude Code (<code>claude mcp add prev -- prev --mcp</code>) or any MCP client. It drives the prev you are using, starting it if needed; nothing listens on the network"
- },
- "2f81a22de0af": {
-  "page": "specs.html",
-  "text": "Access"
- },
- "313ccb2e8823": {
-  "page": "specs.html",
-  "text": "prev asks before letting a new agent in, and remembers Allow; Settings lists allowed agents, and Allow outside control turns agents off"
- },
- "65e1294e71a1": {
-  "page": "specs.html",
-  "text": "Read (12)"
- },
- "cfd8b6d7a103": {
-  "page": "specs.html",
-  "text": "<code>list_windows</code>, <code>document_info</code>, <code>page_text</code>, <code>search</code>, <code>current_view</code>, <code>list_annotations</code>, <code>form_fields</code>, <code>list_signatures</code>, <code>render_page</code>, <code>render_image</code>, <code>get_image</code>, <code>list_printers</code>"
- },
- "64bd682b0d7f": {
-  "page": "specs.html",
-  "text": "View (11)"
- },
- "bb02923e46b9": {
-  "page": "specs.html",
-  "text": "<code>open_file</code>, <code>focus_window</code>, <code>go_to_page</code>, <code>scroll_to</code>, <code>set_zoom</code>, <code>set_view_mode</code>, <code>point_at</code>, <code>show_panel</code>, <code>hide_panel</code>, <code>set_window</code>, <code>close_window</code>"
- },
- "9559cb461ec9": {
-  "page": "specs.html",
-  "text": "Markup (7)"
- },
- "1446179adf95": {
-  "page": "specs.html",
-  "text": "<code>highlight</code>, <code>add_note</code>, <code>add_text_box</code>, <code>add_shape</code>, <code>edit_annotation</code>, <code>delete_annotation</code>, <code>add_redaction</code>"
- },
- "5e403f8869a1": {
-  "page": "specs.html",
-  "text": "Edit (12)"
- },
- "410ea4b345f0": {
-  "page": "specs.html",
-  "text": "<code>rotate_pages</code>, <code>delete_pages</code>, <code>move_pages</code>, <code>insert_blank_page</code>, <code>crop_pages</code>, <code>fill_field</code>, <code>place_image</code>, <code>crop</code>, <code>rotate</code>, <code>resize</code>, <code>adjust_color</code>, <code>replace_image</code>"
- },
- "3684949676d7": {
-  "page": "specs.html",
-  "text": "Sign, redact, export, print (4)"
- },
- "4f606d5cfb0a": {
-  "page": "specs.html",
-  "text": "<code>place_signature</code>, <code>apply_redactions</code>, <code>export</code>, <code>print</code>, which prints without the dialog, some pages or copies if asked"
- },
- "97fa19250695": {
-  "page": "specs.html",
-  "text": "Asking first"
- },
- "3bf8f81b2d82": {
-  "page": "specs.html",
-  "text": "A switch for each kind above. By default, signing and applying redactions ask first, since Undo can't reverse them, and so does printing, since it uses paper; printing asks for the assistant too"
  },
  "d018b082e8a3": {
   "page": "specs.html",
@@ -2030,18 +1581,6 @@
  "4bd9be830185": {
   "page": "specs.html",
   "text": "Project Fluent"
- },
- "f1f80a2760cd": {
-  "page": "specs.html",
-  "text": "An MCP server, <code>prev --mcp</code>, on standard input and output, through rmcp; it relays to the running prev over a private local socket (a named pipe on Windows), with JSON-RPC 2.0"
- },
- "8010d1f4d069": {
-  "page": "specs.html",
-  "text": "Assistant"
- },
- "728e6397c5dc": {
-  "page": "specs.html",
-  "text": "rig-core, pinned and kept to one crate (<code>prev-assist</code>), for Anthropic, OpenAI, Google Gemini, Ollama and OpenAI-compatible servers; API keys in the system keychain through keyring (the Secret Service on Linux, the Credential Manager on Windows, the Keychain on macOS)"
  },
  "ffe688a50143": {
   "page": "specs.html",
@@ -2147,9 +1686,9 @@
   "page": "specs.html",
   "text": "58.3 MB, 52.4 MB without camera RAW"
  },
- "97106460283e": {
+ "17c7c8c2667e": {
   "page": "specs.html",
-  "text": "Pages render in tiles on background threads, with a 128 MB tile cache. On the CPU renderer prev scrolls at about 60 fps and zooms at about 30 fps."
+  "text": "Pages render in tiles on background threads, with a 128 MB tile cache. On the CPU renderer Apochromatic scrolls at about 60 fps and zooms at about 30 fps."
  },
  "8906c977181f": {
   "page": "specs.html",
@@ -2171,41 +1710,13 @@
   "page": "specs.html",
   "text": "Source"
  },
- "7389ffd5b177": {
+ "9937360f1ade": {
   "page": "specs.html",
-  "text": "<a1>github.com/scrambletools/prev</a1>"
+  "text": "<a1>github.com/ajhcs/Apochromatic</a1>"
  },
- "53ebc572b4a4": {
+ "b8235ff714d8": {
   "page": "specs.html",
-  "text": "Network"
- },
- "3584757747e4": {
-  "page": "specs.html",
-  "text": "None of its own: prev goes online only to fetch a picture dropped onto it as a web address, to open links you click, to check GitHub for updates when you ask, and, when you use the assistant, to talk to the model you added. No accounts, no telemetry"
- },
- "cc61ce11f724": {
-  "page": "specs.html",
-  "text": "Only those you allow, through <code>prev --mcp</code>; no bundled model. What an agent reads goes to the model it uses"
- },
- "e345dae42deb": {
-  "page": "specs.html",
-  "text": "Talks only to the model you add: a local model stays on your computer, and a cloud model gets what it asks to read, never the whole file up front. API keys stay in the system keychain"
- },
- "445973854213": {
-  "page": "specs.html",
-  "text": "Code signing"
- },
- "83b2d78cfeae": {
-  "page": "specs.html",
-  "text": "Windows releases are signed by Scramble Tools LLC since {v}, and macOS releases since {v}, notarized by Apple; see the <a1>code signing policy</a1>"
- },
- "248440b65b16": {
-  "page": "specs.html",
-  "text": "prev's specifications: the systems and processors it runs on, the file formats it opens and exports, its languages and input, the software it is built on, and its performance.",
+  "text": "Apochromatic's specifications: the systems and processors it runs on, the file formats it opens and exports, its languages and input, the software it is built on, and its performance.",
   "attribute": true
- },
- "extra:policy-note": {
-  "page": "index.html",
-  "text": "This translation is given for convenience; the English version of this policy is the one that applies."
  }
 }

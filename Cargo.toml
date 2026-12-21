@@ -8,15 +8,14 @@ version = "2.5.0"
 edition = "2024"
 rust-version = "1.95"
 license = "AGPL-3.0-or-later"
-repository = "https://github.com/scrambletools/prev"
+repository = "https://github.com/ajhcs/Apochromatic"
 
 [workspace.dependencies]
 prev-image = { path = "crates/prev-image", version = "2.2.2" }
 prev-pdf = { path = "crates/prev-pdf", version = "2.2.2" }
 prev-store = { path = "crates/prev-store", version = "2.2.2" }
-prev-assist = { path = "crates/prev-assist", version = "2.2.2" }
 # Material Design 3 for iced, shared by Scramble Tools apps.
-scramble-ui = { git = "https://github.com/scrambletools/scramble-ui", rev = "aee5b74ac65bf184c61c0eaa8975b11df521d432", version = "0.1.0" }
+scramble-ui = { path = "vendor/scramble-ui" }
 
 [workspace.lints.rust]
 unsafe_code = "deny"

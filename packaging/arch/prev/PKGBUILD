@@ -1,10 +1,10 @@
-# Maintainer: Scramble Tools <https://github.com/scrambletools>
-pkgname=prev
+# Maintainer: ajhcs <https://github.com/ajhcs>
+pkgname=apochromatic
 pkgver=2.5.0
 pkgrel=1
 pkgdesc='View, mark up and sign PDFs and images'
 arch=('x86_64' 'aarch64' 'riscv64')
-url='https://github.com/scrambletools/prev'
+url='https://github.com/ajhcs/Apochromatic'
 license=('AGPL-3.0-or-later')
 depends=('fontconfig' 'gcc-libs' 'glibc' 'hicolor-icon-theme' 'libxkbcommon'
          'vulkan-icd-loader' 'wayland')
@@ -25,28 +25,28 @@ source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('SKIP')
 
 prepare() {
-    cd "$pkgname-$pkgver"
+    cd "Apochromatic-$pkgver"
     export RUSTUP_TOOLCHAIN=stable
     cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
 }
 
 build() {
-    cd "$pkgname-$pkgver"
+    cd "Apochromatic-$pkgver"
     export RUSTUP_TOOLCHAIN=stable
     export CARGO_TARGET_DIR=target
     # The installed copy, with its own settings and data, not a dev build.
     export PREV_PRODUCTION=1
-    cargo build --frozen --release -p prev
+    cargo build --frozen --release -p apochromatic
 }
 
 check() {
-    cd "$pkgname-$pkgver"
+    cd "Apochromatic-$pkgver"
     export RUSTUP_TOOLCHAIN=stable
     export CARGO_TARGET_DIR=target
     cargo test --frozen --workspace
 }
 
 package() {
-    cd "$pkgname-$pkgver"
-    scripts/dist-install.sh target/release/prev "$pkgdir" /usr
+    cd "Apochromatic-$pkgver"
+    scripts/dist-install.sh target/release/Apochromatic "$pkgdir" /usr
 }

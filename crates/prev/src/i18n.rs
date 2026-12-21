@@ -1,6 +1,6 @@
 //! The interface's text in the user's language.
 //!
-//! Every string prev shows lives in `i18n/<language>/prev.ftl` at the top
+//! Every string prev shows lives in `i18n/<language>/apochromatic.ftl` at the top
 //! of the repository, in Project Fluent's format. `i18n/en` is the source:
 //! the `fl!` macro checks each key against it when prev is compiled, and
 //! other languages fall back to it for keys they lack. Adding a language
@@ -38,7 +38,6 @@ fn select(loader: &FluentLanguageLoader) {
     let right_to_left = direction_of(&loader.current_language()) == CharacterDirection::RTL;
     loader.set_use_isolating(right_to_left);
     crate::ui::dir::set_right_to_left(right_to_left);
-    crate::ui::update::set_language(&loader.current_language().to_string());
 }
 
 /// The languages the user asks for, most wanted first: `PREV_LANG` (a
@@ -262,7 +261,7 @@ impl Describe for prev_store::settings::LoadError {
     }
 }
 
-/// Text for `key` from `i18n/<language>/prev.ftl`, with Fluent arguments:
+/// Text for `key` from `i18n/<language>/apochromatic.ftl`, with Fluent arguments:
 /// `fl!("page-count", count = pages)`. Checked against the English file at
 /// compile time.
 #[macro_export]
@@ -290,7 +289,7 @@ mod tests {
     /// start a line; attributes (`.name =`) and continuation lines belong
     /// to the message above.
     fn messages(language: &str) -> BTreeMap<String, BTreeSet<String>> {
-        let path = root().join(language).join("prev.ftl");
+        let path = root().join(language).join("apochromatic.ftl");
         let text = std::fs::read_to_string(&path).unwrap_or_else(|_| panic!("reading {path:?}"));
         let mut messages: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
         let mut current: Option<String> = None;
@@ -333,7 +332,7 @@ mod tests {
         let mut languages: Vec<String> = std::fs::read_dir(root())
             .unwrap()
             .filter_map(|entry| entry.ok())
-            .filter(|entry| entry.path().join("prev.ftl").is_file())
+            .filter(|entry| entry.path().join("apochromatic.ftl").is_file())
             .map(|entry| entry.file_name().to_string_lossy().into_owned())
             .collect();
         languages.sort();

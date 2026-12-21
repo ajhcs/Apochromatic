@@ -1,60 +1,14 @@
-name: Site
-
-# Publishes prev's website, prev.run, from site/ to GitHub Pages whenever
-# it or what it shows changes on main, and when a release is published,
-# whose files fill in the download table.
-on:
-  release:
-    types: [published]
-  push:
-    branches: [main]
-    paths:
-      - site/**
-      - site/.well-known/**
-      - scripts/build-site.sh
-      - scripts/site-i18n.py
-      # The language names and the menu's label come from the app's.
-      - i18n/*/prev.ftl
-      - docs/screenshots/**
-      - data/icons/**
-      - .github/workflows/site.yml
-  workflow_dispatch:
-
+name: Build site
+on: workflow_dispatch
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
 jobs:
-  # Pages takes deployments from main alone, so a published release starts
-  # this workflow again on main.
-  release:
-    if: github.event_name == 'release'
+  build:
     runs-on: ubuntu-24.04
-    permissions:
-      actions: write
-    steps:
-      - run: gh workflow run site.yml --repo "$GITHUB_REPOSITORY" --ref main
-        env:
-          GH_TOKEN: ${{ github.token }}
-
-  deploy:
-    if: github.event_name != 'release'
-    runs-on: ubuntu-24.04
-    concurrency:
-      group: pages
-      cancel-in-progress: true
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - run: scripts/build-site.sh "$RUNNER_TEMP/site"
-        env:
-          GH_TOKEN: ${{ github.token }}
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-artifact@v4
         with:
+          name: Apochromatic-site
           path: ${{ runner.temp }}/site
-      - id: deployment
-        uses: actions/deploy-pages@v4

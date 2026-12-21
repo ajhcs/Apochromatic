@@ -1,6 +1,6 @@
 # libheif for Windows
 
-prev.exe opens HEIC and AVIF through a `heif.dll` beside it, built by
+Apochromatic.exe opens HEIC and AVIF through a `heif.dll` beside it, built by
 vcpkg from this folder:
 
 ```powershell

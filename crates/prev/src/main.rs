@@ -4,7 +4,7 @@
 mod app;
 
 use std::path::PathBuf;
-use std::sync::{Mutex, OnceLock};
+use std::sync::Mutex;
 
 use iced::futures::channel::mpsc::{self, UnboundedReceiver, UnboundedSender};
 #[cfg(any(unix, windows))]
@@ -20,27 +20,11 @@ pub(crate) enum External {
     Menu(prev::shortcuts::Action),
     OmarchyThemeChanged,
     Drag(prev::dnd::DragEvent),
-    /// A request on the control channel, for `prev --mcp` and other
-    /// clients.
-    Control(prev::control::Call),
-    /// What a window's assistant chat or one of its tool calls said.
-    Assistant(iced::window::Id, app::assistant::Heard),
 }
 
 static EXTERNAL_EVENTS: Mutex<Option<UnboundedReceiver<External>>> = Mutex::new(None);
-static EXTERNAL_SENDER: OnceLock<UnboundedSender<External>> = OnceLock::new();
-
-/// Sends `event` to the app from any thread.
-pub(crate) fn post(event: External) {
-    if let Some(sender) = EXTERNAL_SENDER.get() {
-        send(sender, event);
-    }
-}
 
 fn main() -> iced::Result {
-    if let Some(code) = ui::update::run_helper(&prev::update::APP) {
-        std::process::exit(code);
-    }
     #[cfg(windows)]
     attach_console();
     // The input language Windows keeps for this thread, where iced runs.
@@ -67,14 +51,7 @@ fn main() -> iced::Result {
                             " UTC)"
                         )
                     };
-                    println!("prev {}{build}", env!("CARGO_PKG_VERSION"));
-                    return Ok(());
-                }
-                Some("--mcp") => {
-                    if let Err(error) = prev::mcp::run() {
-                        eprintln!("prev: {error}");
-                        std::process::exit(1);
-                    }
+                    println!("Apochromatic {}{build}", env!("CARGO_PKG_VERSION"));
                     return Ok(());
                 }
                 Some("--") => {
@@ -83,7 +60,7 @@ fn main() -> iced::Result {
                 }
                 Some(option) if option.starts_with('-') && option.len() > 1 => {
                     eprintln!(
-                        "prev: unknown option {option}\n\n{}\n",
+                        "Apochromatic: unknown option {option}\n\n{}\n",
                         prev::fl!("usage-help")
                     );
                     std::process::exit(2);
@@ -94,7 +71,6 @@ fn main() -> iced::Result {
         paths.push(PathBuf::from(argument));
     }
     let (sender, receiver) = mpsc::unbounded();
-    let _ = EXTERNAL_SENDER.set(sender.clone());
 
     #[cfg(unix)]
     if let Some(socket) =
@@ -105,9 +81,8 @@ fn main() -> iced::Result {
             Ok(Role::Primary(listener)) => {
                 let files = sender.clone();
                 listener.spawn(move |paths| send(&files, External::OpenPaths(paths)));
-                serve_control(&sender);
             }
-            Err(error) => eprintln!("prev: running without single instance: {error}"),
+            Err(error) => eprintln!("Apochromatic: running without single instance: {error}"),
         }
     }
 
@@ -117,9 +92,8 @@ fn main() -> iced::Result {
         Ok(Role::Primary(listener)) => {
             let files = sender.clone();
             listener.spawn(move |paths| send(&files, External::OpenPaths(paths)));
-            serve_control(&sender);
         }
-        Err(error) => eprintln!("prev: running without single instance: {error}"),
+        Err(error) => eprintln!("Apochromatic: running without single instance: {error}"),
     }
 
     // Files Finder and the Dock hand the app, which macOS sends to the
@@ -181,21 +155,6 @@ fn attach_console() {
 
 fn send(sender: &UnboundedSender<External>, event: External) {
     let _ = sender.unbounded_send(event);
-}
-
-/// Opens the control channel, whose calls the app answers. prev runs
-/// without it if it cannot be opened.
-fn serve_control(sender: &UnboundedSender<External>) {
-    let sender = sender.clone();
-    let opened = prev::control::address()
-        // A call the app can no longer take is dropped, which answers it
-        // with an error.
-        .and_then(|address| {
-            prev::control::serve(address, move |call| send(&sender, External::Control(call)))
-        });
-    if let Err(error) = opened {
-        eprintln!("prev: running without the control channel: {error}");
-    }
 }
 
 /// Hands the receiver to the subscription once.

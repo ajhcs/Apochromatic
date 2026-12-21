@@ -1,6 +1,6 @@
 #!/bin/sh
-# Installs one of prev's Linux packages on the clean system it runs on, a
-# container of the distribution the package is for, and checks that prev
+# Installs one of Apochromatic's Linux packages on the clean system it runs on, a
+# container of the distribution the package is for, and checks that Apochromatic
 # starts, that its files are in place and that it uninstalls. Run as root
 # by .github/workflows/install-test.yml:
 #
@@ -13,9 +13,9 @@ set -eu
 kind=$1
 dir=$2
 arch=$(uname -m)
-id=run.prev
+id=io.github.ajhcs.Apochromatic
 # Flatpak ids take three parts.
-flatpak_id=run.prev.Prev
+flatpak_id=io.github.ajhcs.Apochromatic
 
 one() {
     # The one file in DIR matching a pattern.
@@ -27,12 +27,12 @@ one() {
 starts() {
     version=$("$@" --version)
     case $version in
-        "prev "[0-9]*) echo "prev starts: $version" ;;
-        *) echo "prev did not start: $version" >&2; exit 1 ;;
+        "Apochromatic "[0-9]*) echo "Apochromatic starts: $version" ;;
+        *) echo "Apochromatic did not start: $version" >&2; exit 1 ;;
     esac
 }
 
-# prev loads the Wayland, keyboard and Vulkan libraries as it opens a
+# Apochromatic loads the Wayland, keyboard and Vulkan libraries as it opens a
 # window, so --version does not; the package's dependencies must bring them.
 loads() {
     for lib in libwayland-client.so.0 libxkbcommon.so.0 libvulkan.so.1; do
@@ -48,7 +48,7 @@ linked() {
 }
 
 installed() {
-    test -x /usr/bin/prev
+    test -x /usr/bin/Apochromatic
     test -f /usr/share/applications/$id.desktop
     test -f /usr/share/icons/hicolor/scalable/apps/$id.svg
     test -f /usr/share/metainfo/$id.metainfo.xml
@@ -60,28 +60,28 @@ deb)
     apt-get update -qq
     apt-get install -y -qq --no-install-recommends "$(one "prev_*_$(dpkg --print-architecture).deb")"
     installed
-    linked /usr/bin/prev
+    linked /usr/bin/Apochromatic
     loads
-    starts prev
-    apt-get remove -y -qq prev
-    test ! -e /usr/bin/prev
+    starts Apochromatic
+    apt-get remove -y -qq apochromatic
+    test ! -e /usr/bin/Apochromatic
     ;;
 rpm)
-    dnf install -y -q --setopt=install_weak_deps=False "$(one "prev-*.$arch.rpm")"
+    dnf install -y -q --setopt=install_weak_deps=False "$(one "apochromatic-*.$arch.rpm")"
     installed
-    linked /usr/bin/prev
+    linked /usr/bin/Apochromatic
     loads
-    starts prev
-    dnf remove -y -q prev
-    test ! -e /usr/bin/prev
+    starts Apochromatic
+    dnf remove -y -q apochromatic
+    test ! -e /usr/bin/Apochromatic
     ;;
 appimage)
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -qq
     apt-get install -y -qq --no-install-recommends libfontconfig1
     # Out of the read-only folder it came in, to be made executable.
-    image=/tmp/$(basename "$(one "prev-*-$arch.AppImage")")
-    cp "$(one "prev-*-$arch.AppImage")" "$image"
+    image=/tmp/$(basename "$(one "Apochromatic-*-$arch.AppImage")")
+    cp "$(one "Apochromatic-*-$arch.AppImage")" "$image"
     chmod +x "$image"
     # No FUSE in a container: the AppImage unpacks itself instead.
     export APPIMAGE_EXTRACT_AND_RUN=1
@@ -91,10 +91,10 @@ tarball)
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -qq
     apt-get install -y -qq --no-install-recommends libfontconfig1
-    tar -C / -xzf "$(one "prev-*-$arch-linux.tar.gz")"
+    tar -C / -xzf "$(one "Apochromatic-*-$arch-linux.tar.gz")"
     installed
-    linked /usr/bin/prev
-    starts prev
+    linked /usr/bin/Apochromatic
+    starts Apochromatic
     ;;
 flatpak)
     export DEBIAN_FRONTEND=noninteractive
@@ -113,11 +113,11 @@ flatpak)
         flatpak install --user -y --noninteractive "$1"
         version=$(flatpak run '$flatpak_id' --version)
         case $version in
-            "prev "[0-9]*) echo "prev starts: $version" ;;
-            *) echo "prev did not start: $version" >&2; exit 1 ;;
+            "Apochromatic "[0-9]*) echo "Apochromatic starts: $version" ;;
+            *) echo "Apochromatic did not start: $version" >&2; exit 1 ;;
         esac
         flatpak uninstall --user -y --noninteractive '$flatpak_id'
-    ' sh "$(one "prev-$arch.flatpak")"
+    ' sh "$(one "Apochromatic-$arch.flatpak")"
     ;;
 *)
     echo "No install test for $kind" >&2

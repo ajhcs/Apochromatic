@@ -1,32 +1,14 @@
-<img src="data/icons/hicolor/scalable/apps/run.prev.svg" width="128" alt="The prev icon: a signed document with a beach photo on it">
+# Apochromatic
 
-# prev
+Apochromatic is a desktop app for reading, annotating, signing and rearranging PDFs, editing images, and working with Markdown and text. It is an independent fork of [prev](https://github.com/scrambletools/prev) by Scramble Tools, based on commit [5538135](https://github.com/scrambletools/prev/commit/5538135).
 
-A fast, open source document and image viewer for Linux, Windows and
-macOS, similar to macOS Preview. Built in Rust with [iced](https://iced.rs) and
-[MuPDF](https://mupdf.com), at home on Wayland desktops such as Hyprland.
+This fork removes the assistant, model and API key setup, and external agent control. It keeps its own settings, bookmarks, signatures and version history. The GitHub link in Settings opens [this fork's releases](https://github.com/ajhcs/Apochromatic/releases). It does not install upstream updates.
 
-Website and downloads: **[prev.run](https://prev.run)**
+## Windows
 
-> **Status:** [released](https://github.com/scrambletools/prev/releases/latest)
-> for Linux and Windows on x86_64 and ARM64, Linux on RISC-V, and
-> macOS on Apple Silicon and Intel, with the interface in 38 languages. PDF, image, SVG and Markdown viewing, image, Markdown and text
-> editing, PDF markup, form filling, signatures, page editing, redaction and printing
-> all work, and an assistant and outside AI agents can do them for you.
-> See the [development plan](docs/PLAN.md) for what comes next.
+Build from source using the [Windows instructions](#building) below. Run **Apochromatic.exe** in the build output folder. If using a portable zip, extract the folder first and keep its DLLs beside the executable. Production builds use %APPDATA%\Apochromatic. Development builds use %APPDATA%\Apochromatic-dev.
 
-![A PDF with its table of contents in the sidebar](docs/screenshots/table-of-contents.png)
-
-![Searching a PDF, with matches highlighted and page thumbnails in the sidebar](docs/screenshots/search.png)
-
-![A form filled in, marked up with a highlight, shapes, a text box and a note, and signed](docs/screenshots/markup.png)
-
-![The Sign menu open over a garden plot application, listing a drawn and a typed signature](docs/screenshots/signatures.png)
-
-<sub>Documents shown: a sample annual report and form made for prev.</sub>
-
-For a walkthrough of every feature with more screenshots, see
-[A tour of prev](https://prev.run/guide.html) on the website.
+PDF and photo edits can save in place. Work on copies when you want to keep the originals separate.
 
 ## Features
 
@@ -56,7 +38,7 @@ For a walkthrough of every feature with more screenshots, see
   - Everything is saved as standard PDF annotations that other viewers
     show and edit.
 - **Drag and drop** both ways, on Linux, Windows and macOS
-  ([details](https://prev.run/guide.html#drag-and-drop)):
+:
   - Drop images, text, files and pages from other windows and apps
     where they should go: images and text onto pages or an image's
     markup, pages, PDFs and images (as new pages) among the thumbnails,
@@ -69,12 +51,12 @@ For a walkthrough of every feature with more screenshots, see
     onto an image window's sidebar to save it as an image there.
   - Drag selected text, areas (as images), pages (to another document,
     or to the file manager as a PDF) and sidebar images (as their files)
-    out of prev.
+    out of Apochromatic.
   - Shift (or Command on macOS) moves pages instead of copying them.
   - Pictures from web pages that join an image window are saved to
     Downloads first.
   - Pictures dragged from a browser arrive at full size; where a browser
-    gives only their address, prev downloads them with curl if it is
+    gives only their address, Apochromatic downloads them with curl if it is
     installed.
 - **Forms:** fill in text fields, checkboxes, radio buttons and drop-down
   menus.
@@ -100,7 +82,7 @@ For a walkthrough of every feature with more screenshots, see
   downsampling images, or as PNG, JPEG, multi-page TIFF, WebP or OpenEXR at 72 to
   600 dpi.
 - **Highlights and notes** sidebar listing every annotation with its text.
-- **Inspector** (Ctrl+I, [details](https://prev.run/guide.html#inspector)) with the file, the document information (title,
+- **Inspector** (Ctrl+I) with the file, the document information (title,
   author, dates, producer, PDF version, encryption) and page size.
 - **Autosave:** edits are written in place a moment after you stop, with
   the original kept for Revert To.
@@ -112,7 +94,7 @@ For a walkthrough of every feature with more screenshots, see
 - **Images:** PNG, JPEG, GIF and animated GIF, WebP, AVIF, HEIC, TIFF, BMP,
   ICO, TGA, PNM, QOI, JPEG 2000, OpenEXR, Radiance HDR and camera RAW
   from the cameras [rawler](https://github.com/dnglab/dnglab) supports.
-  RAW photos open looking like the camera's own JPEG: prev matches its
+  RAW photos open looking like the camera's own JPEG: Apochromatic matches its
   tone curves to the preview the camera stores in the file.
   - Images opened together share one window with a thumbnail sidebar;
     drop more image files on the window to add them.
@@ -152,7 +134,7 @@ For a walkthrough of every feature with more screenshots, see
   [M3 Expressive](https://m3.material.io) look with Roboto Flex, Material
   Symbols icons, spring motion and keyboard focus (Tab and Shift+Tab).
   - Colors are generated from the system's accent color (the desktop
-    theme's on Linux, Windows' and macOS's own), or from prev's own blue,
+    theme's on Linux, Windows' and macOS's own), or from Apochromatic's own blue,
     in light or dark.
   - Documents and images share one toolbar layout: what is shown and the
     view on the left, editing, panels and export on the right.
@@ -163,240 +145,27 @@ For a walkthrough of every feature with more screenshots, see
     pointer is outside the window.
 - **Settings** (the gear button or Ctrl+,), in tabs: appearance, the
   system accent color, the floating toolbar and its transparency,
-  animations, corner radius, the interface and input languages, the
-  assistant's models, the agents allowed to control prev, and where
-  signatures, version history and bookmarks are kept. They are saved in `~/.config/prev.toml`
-  (`%APPDATA%\prev\prev.toml` on Windows,
-  `~/Library/Application Support/prev/prev.toml` on macOS).
-- **Assistant**: a chat panel beside the document (the robot head on
-  the toolbar) that answers about the file and works in it with the
-  same tools as an outside agent: finding and pointing at things,
-  marking up, editing, signing, redacting, exporting and printing, as
-  you ask it, without asking again, except before it prints. It talks
-  to a model you add in Settings: a local model, such as Ollama's, that
-  stays on your
-  computer, or a cloud model from Anthropic, OpenAI or Google with your
-  API key,
-  kept in the system's keychain. Each window has its own chat, and the
-  model can be changed mid-chat. See
-  [Using the assistant](#using-the-assistant).
-- **AI agents**: `prev --mcp` serves prev's tools over MCP, so Claude
-  Code or a local model in an MCP client can read, show, mark up, edit,
-  sign, redact and export in the prev you are using, asking you first
-  where Settings says to. prev bundles no model and listens on no
-  network. See [Using prev with AI agents](#using-prev-with-ai-agents).
+  animations, corner radius, the interface and input languages, and where
+  signatures, version history and bookmarks are kept. They are saved in `~/.config/Apochromatic.toml`
+  (`%APPDATA%\Apochromatic\Apochromatic.toml` on Windows,
+  `~/Library/Application Support/Apochromatic/Apochromatic.toml` on macOS).
 - **Desktop integration**
   - One window per document, with a single running instance.
   - Open files from the file dialog or by dragging them onto a window.
   - Drag and drop with other apps both ways, on Wayland, Windows and
     macOS.
   - On macOS, a menu bar laid out like Preview's, ⌘ shortcuts, and files
-    opened from Finder and the Dock go to the running prev.
+    opened from Finder and the Dock go to Apochromatic.
   - Follows the system light or dark setting, accent color and reduced
     motion setting as they change.
   - On Windows and macOS, the toolbars, panels and dialogs take the
-    system's title bar color, which runs on into prev's toolbar.
+    system's title bar color, which runs on into Apochromatic's toolbar.
   - On Linux desktops that draw no title bars, such as Hyprland, niri
     and river, the toolbar ends with a button that closes the window.
 
-### Planned
-
-- Revert To for PDFs, as images have it.
-- Dragging annotations between documents.
-- prev on winget and the AUR.
-
-The [development plan](docs/PLAN.md#not-built-yet) lists more.
-
-## Install
-
-prev runs on Linux under Wayland (X11 works too) and on Windows 10 and 11,
-on 64-bit x86 and ARM, on Linux also RISC-V, and on macOS 11 or later on
-Apple Silicon and Intel. On ARM, that includes the Raspberry Pi 5 with
-Raspberry Pi OS. It draws with the GPU through Vulkan, DirectX 12 on
-Windows or Metal on macOS, and falls back to drawing on the CPU when
-none is available.
-Each [release](https://github.com/scrambletools/prev/releases) has these
-packages:
-
-| System | How |
-|---|---|
-| Arch | Until prev is on the AUR, build it from the release's PKGBUILD (below) |
-| Debian and Ubuntu | `sudo apt install ./prev_*_amd64.deb` |
-| Fedora | `sudo dnf install ./prev-*.x86_64.rpm` |
-| Flatpak | `flatpak install --user prev-x86_64.flatpak` (or `prev-aarch64.flatpak`) |
-| Any distribution | the AppImage: `chmod +x prev-*-x86_64.AppImage`, then run it |
-| Any distribution | `prev-*-x86_64-linux.tar.gz`, a plain binary and data files to unpack under `/usr` or `~/.local` |
-| Any distribution, with [mise](https://mise.jdx.dev) | `mise use -g github:scrambletools/prev` |
-| Windows 10 and 11 | the `.msi` installer: open it; it installs for you alone, with no administrator prompt |
-| Windows, portable | the `-windows.zip`: unpack it anywhere and run `prev.exe` |
-| macOS 11 or later | `prev-*-arm64.dmg` for Apple Silicon or `prev-*-x86_64.dmg` for Intel: open it and drag prev to Applications |
-| macOS, with [Homebrew](https://brew.sh) | `brew install --cask scrambletools/tap/prev` |
-
-Each file is named for the machine it runs on: `x86_64` (`amd64` in
-Debian's names, `x64` on Windows), `aarch64` (`arm64` in Debian's and
-Windows' names) or `riscv64`. The commands above are for x86_64.
-
-On Arch, until the AUR packages are published:
-
-```sh
-mkdir prev && cd prev
-curl -LO https://github.com/scrambletools/prev/releases/latest/download/PKGBUILD
-curl -LO https://github.com/scrambletools/prev/releases/latest/download/prev.install
-makepkg -si
-```
-
-This builds prev from the release's source, which takes a few minutes
-(MuPDF is compiled too).
-
-The packages suggest wl-clipboard, libheif and curl, which prev uses
-when they are installed (see [Building](#building)); the Flatpak has them
-built in. prev is not on Flathub, but its Flatpak takes the Freedesktop
-runtime from there and offers to add the Flathub remote when it is
-missing. The Flatpak keeps its settings and data under
-`~/.var/app/run.prev.Prev`.
-
-### What differs between packages
-
-Every package has every feature. Some depend on where prev runs:
-
-- **Wayland or X11:** drag and drop, pasting images and copying an area
-  as an image need Wayland. Under X11, text still copies and pastes.
-- **HEIC and AVIF** need libheif with its decoders: on Debian and Ubuntu
-  the `libheif-plugin-*` packages, on Fedora `libheif-freeworld` from RPM
-  Fusion (Fedora's own libheif leaves out HEIC).
-- **Printing on Linux** goes through the desktop's print dialog, an XDG
-  desktop portal such as xdg-desktop-portal-gtk, and CUPS; the packages
-  suggest both without installing them. A printer the dialog only found
-  on the network can stop at "Getting printer information" until it is
-  added as a printer: in the desktop's printer settings, at
-  localhost:631, or, for one that prints driverless, with
-  `sudo lpadmin -p NAME -E -v URI -m everywhere`, where `driverless`
-  lists its URI. When a print does not go through, prev says what is
-  missing.
-- **Flatpak:** prev reaches the home folder; files elsewhere (other
-  drives, `/tmp`) open through the file dialog, but dropping them from
-  the file manager does not work. Its settings, signatures and versions
-  are its own, apart from a non-Flatpak install's.
-- **AppImage:** not wired into the desktop by itself, so there is no
-  launcher entry or "Open With" unless a tool such as AppImageLauncher
-  adds one. It needs glibc 2.35 or newer (Ubuntu 22.04, Debian 12,
-  Fedora 36 and later), as do the .deb and .rpm.
-- **mise:** installs the release's plain binary and puts only `prev` on
-  your PATH, so there is no launcher entry, icon or "Open With"; start
-  it from a terminal. It updates with `mise up`; mise waits a day after
-  a release before offering it. Like the tarball, it does not install
-  wl-clipboard, libheif or curl.
-- **Homebrew:** installs the same disk image's prev into Applications.
-  `brew upgrade` brings each release within a day, when the tap's
-  daily check moves to it.
-- **Windows:**
-  - Installed from the MSI, prev is in the Start menu and under "Open
-    with". To make it the default app for a file type, choose it in
-    Settings, Apps, Default apps: Windows lets only you choose.
-  - Settings are in `%APPDATA%\prev\prev.toml`, with signatures, version
-    history and bookmarks beside it.
-  - HEIC and AVIF work out of the box, as libheif comes with prev.
-  - Colors follow the accent color set in Settings, Personalization,
-    Colors.
-- **macOS:**
-  - From 2.3.0, prev is signed with Scramble Tools' Developer ID and
-    notarized by Apple, so it opens without a warning; 2.2.3 and
-    earlier are blocked the first time: open it once, then choose Open
-    Anyway in System Settings, Privacy & Security.
-  - Settings are in `~/Library/Application Support/prev/prev.toml`, with
-    signatures, version history and bookmarks beside it.
-  - Shortcuts use ⌘ where Linux and Windows use Ctrl, and the menus are
-    in the menu bar.
-  - Command, as well as Shift, moves pages dragged out, as in Finder.
-  - HEIC and AVIF work out of the box, as a decode-only libheif comes
-    with prev.
-  - Printing uses the system print panel, with pages drawn as prev shows
-    them.
-- **Holding Shift or Ctrl** during a drop from another app is seen only
-  under compositors that move keyboard focus with the pointer, such as
-  Hyprland.
-- **RISC-V** has the .deb, .rpm and tarball, but no AppImage or Flatpak:
-  appimagetool and the Flatpak runtime are not built for it.
-
-Some Hyprland setups make every window slightly see-through, which dims
-photos and pages. `scripts/install.sh` adds a Hyprland rule keeping prev
-opaque; with a package, add it to `~/.config/hypr/hyprland.lua`:
-
-```lua
-o.window("^run\\.prev(\\.Prev)?$", { tag = "-default-opacity", opacity = "1 1" })
-```
-
-## Using the assistant
-
-Open Settings, Assistant, and pick a provider:
-
-- **Ollama** (or another server on your computer, such as LM Studio or
-  llama.cpp's): prev finds the running server and lists its models, with
-  whether each can use tools, which the assistant needs, and see
-  pictures. Add one, and choose how much it reads at once (more takes
-  more memory). Use another address reaches a server on another
-  computer.
-- **Anthropic, OpenAI or Google Gemini**: make an API key on the
-  provider's site (Get an API key opens the page) and paste it; prev
-  lists the provider's chat models, the recommended one first. The key
-  is kept once for all that provider's models. A new OpenAI or Anthropic
-  account needs some credit bought before its key works; prev says so.
-
-The models and their keys are shared with the other Scramble Tools apps,
-such as [plaa](https://github.com/scrambletools/plaa): set up in one,
-they are there in the others, and a change in one reaches the others
-while they run. They are kept in `~/.config/scramble/assistant.toml`
-(`%APPDATA%\scramble\` on Windows, `~/Library/Application Support/scramble/`
-on macOS), the keys in the system's keychain; each app chooses which
-model it uses.
-
-Adding a model sends it one short message first, and adds it once it
-answers. Then the robot head on the toolbar opens the panel. The model
-gets only what it asks for through the tools, never the whole file up
-front; with a cloud model, that goes to the provider. Thinking models
-show their reasoning as they work, folded away once they answer. When a
-chat grows longer than a local model can read at once, its earlier part
-is summarized so the chat can go on, and the panel says so.
-
-## Using prev with AI agents
-
-Add prev to an agent as an MCP server that runs `prev --mcp`. For Claude
-Code:
-
-```sh
-claude mcp add prev -- prev --mcp
-```
-
-Where `prev` is not on the path, give its whole path:
-`/Applications/prev.app/Contents/MacOS/prev` on macOS,
-`%LOCALAPPDATA%\Programs\prev\prev.exe` on Windows, or
-`flatpak run run.prev.Prev` for the Flatpak. MCP clients
-for local models take the same command, often as
-`{ "mcpServers": { "prev": { "command": "prev", "args": ["--mcp"] } } }`.
-
-The first time an agent connects, prev asks whether to let it in. Settings
-turns outside control off, lists the agents allowed, and has a switch for
-each kind of tool (reading, the view, markup, edits, signing, redacting,
-exporting and printing) that makes prev ask before an agent's call runs;
-signing, redacting and printing ask at first. Printing goes to a printer
-without the dialog, except in Flatpak, where the dialog shows. What the agent reads goes to its model. The
-[guide](https://prev.run/guide.html#ai-agents) has more.
-
-### Assistant and agents at a glance
-
-| | Supported |
-|---|---|
-| Cloud models | Anthropic, OpenAI, Google Gemini, with your own key; suggests Claude Sonnet 5.5, GPT-5.6, Gemini 3.8 Flash |
-| Local models | Ollama (`localhost:11434`), LM Studio (`:1234`), llama.cpp (`:8080`), vLLM (`:8000`), or any address |
-| A model needs | Tool calling; pictures are optional |
-| MCP server | `prev --mcp` over standard input and output; no network port |
-| Tools (44) | 11 to read, 11 for the view, 7 for markup, 12 to edit, and one each to sign, redact and export |
-
-Every tool by name is in the [specifications](https://prev.run/specs.html#ai).
-
 ## Building
 
-prev builds with Rust 1.95 or newer. On Linux it needs these build
+Apochromatic builds with Rust 1.95 or newer. On Linux it needs these build
 dependencies:
 
 ```sh
@@ -410,7 +179,7 @@ Then build and run:
 
 ```sh
 cargo build --release
-./target/release/prev document.pdf
+./target/release/Apochromatic document.pdf
 ```
 
 MuPDF is compiled from source as part of the build.
@@ -420,18 +189,18 @@ On Windows, install the Visual Studio C++ build tools and LLVM, set
 `-isystem "<LLVM>\lib\clang\<version>\include"` (see
 `packaging/windows/bindgen-headers.ps1`), then run the same
 `cargo build`.
-For HEIC and AVIF, put `heif.dll` beside `prev.exe`; vcpkg builds it from
+For HEIC and AVIF, put `heif.dll` beside `Apochromatic.exe`; vcpkg builds it from
 `packaging/windows/vcpkg` (see the README there). `packaging/windows/build.ps1`
 makes the MSI and zip with WiX.
 
 On macOS, install the Xcode Command Line Tools (`xcode-select
 --install`), then run the same `cargo build`. `packaging/macos/bundle.sh`
-makes `prev.app` (and with `--dmg` the disk image). For HEIC and AVIF,
+makes `Apochromatic.app` (and with `--dmg` the disk image). For HEIC and AVIF,
 `packaging/macos/build-libheif.sh` first builds a decode-only libheif for
 it to include (it needs cmake and ninja); without one, `bundle.sh` copies
 Homebrew's libheif for use on that Mac.
 
-On Linux, prev runs without these, but uses them when they are
+On Linux, Apochromatic runs without these, but uses them when they are
 installed:
 
 - **wl-clipboard** (`wl-copy`, `wl-paste`): pasting images, and copying
@@ -440,7 +209,7 @@ installed:
 - **curl**: fetching a picture dropped from a browser that gives only
   its web address; without it the address arrives as text.
 
-To install prev for your user, with a desktop entry so it shows up in the
+To install Apochromatic for your user, with a desktop entry so it shows up in the
 launcher and "Open With":
 
 ```sh
@@ -448,12 +217,12 @@ launcher and "Open With":
 ```
 
 On Linux, this puts the binary in `~/.local/bin` and the desktop entry, icons and
-man page under `~/.local/share`, and on Hyprland setups that make windows see-through adds the opacity
-rule above (set `PREV_NO_HYPRLAND=1` to skip it). Settings are in
-`~/.config/prev.toml`, which also says where signatures, version history
+man page under `~/.local/share`, and on Hyprland setups that make windows see-through adds an opacity
+rule (set `PREV_NO_HYPRLAND=1` to skip it). Settings are in
+`~/.config/Apochromatic.toml`, which also says where signatures, version history
 and bookmarks are kept. Builds made with plain `cargo build` or
 `cargo run` are development builds: they keep their own settings
-(`~/.config/prev-dev.toml`) and data under `prev-dev`, show "(dev)" in
+(`~/.config/Apochromatic-dev.toml`) and data under `Apochromatic-dev`, show "(dev)" in
 window titles, and run alongside the installed copy without handing files
 to it. Packages are built with `PREV_PRODUCTION=1`; see
 [docs/RELEASING.md](docs/RELEASING.md).
@@ -490,14 +259,14 @@ lists each shortcut too.
 ### Changing shortcuts
 
 Shortcuts can be changed in the `[keys]` table of the settings file:
-`~/.config/prev.toml`, `%APPDATA%\prev\prev.toml` on Windows, or
-`~/Library/Application Support/prev/prev.toml` on macOS. There is no
+`~/.config/Apochromatic.toml`, `%APPDATA%\Apochromatic\Apochromatic.toml` on Windows, or
+`~/Library/Application Support/Apochromatic/Apochromatic.toml` on macOS. There is no
 place for them in the Settings dialog. Each entry
 names an action and gives it one shortcut, a list of them, or an empty
 list for none; the action's default shortcuts no longer apply, and a
 shortcut given to one action is taken from any other. Entries in a
 `linux`, `windows` or `macos` table apply only on that system and win
-over the shared ones. Restart prev after editing the file.
+over the shared ones. Restart Apochromatic after editing the file.
 
 ```toml
 [keys]
@@ -522,13 +291,13 @@ notes, bookmarks, markup, bookmark, go-to-page, rotate-left,
 rotate-right, crop, undo, redo, adjust-color, inspector, export,
 next-page, previous-page, first-page, last-page.
 
-Menus on macOS and the hints prev shows name the shortcuts in effect.
-Entries prev cannot read are listed in the Settings dialog, and the rest
+Menus on macOS and the hints Apochromatic shows name the shortcuts in effect.
+Entries Apochromatic cannot read are listed in the Settings dialog, and the rest
 still apply. Escape always closes and cancels.
 
 ## Translations
 
-prev's interface is in 38 languages: Arabic, Bengali, Catalan, Chinese
+Apochromatic's interface is in 38 languages: Arabic, Bengali, Catalan, Chinese
 (Simplified and Traditional), Czech, Danish, Dutch, English (US and UK),
 Finnish, French, German, Greek, Hebrew, Hindi, Hungarian, Indonesian,
 Italian, Japanese, Korean, Malay, Norwegian (Bokmål), Persian, Polish,
@@ -536,20 +305,14 @@ Portuguese (Brazil and Portugal), Romanian, Russian, Spanish, Swahili,
 Swedish, Tamil, Thai, Turkish, Ukrainian, Urdu and Vietnamese, laid out
 right to left for Arabic, Hebrew, Persian and Urdu. It follows the
 system's language, or the one chosen under Language in Settings. The
-translations other than English are first drafts open to further review;
-corrections are welcome.
+translations other than English are first drafts open to further review.
 
-| | | |
-|:-:|:-:|:-:|
-| ![prev in English](docs/screenshots/languages/en.png) English | ![prev in Simplified Chinese](docs/screenshots/languages/zh-CN.png) Chinese | ![prev in Japanese](docs/screenshots/languages/ja.png) Japanese |
-| ![prev in Arabic, laid out right to left](docs/screenshots/languages/ar.png) Arabic | ![prev in Hebrew, laid out right to left](docs/screenshots/languages/he.png) Hebrew | ![prev in Russian](docs/screenshots/languages/ru.png) Russian |
-
-All of prev's text is in `i18n/<language>/prev.ftl`, one file per
+All of Apochromatic's text is in `i18n/<language>/apochromatic.ftl`, one file per
 language; see [docs/TRANSLATING.md](docs/TRANSLATING.md) to add one.
 
 ## License
 
-prev is licensed under the [GNU Affero General Public License v3.0 or
+Apochromatic is licensed under the [GNU Affero General Public License v3.0 or
 later](LICENSE), as required by MuPDF.
 
 The bundled fonts keep their own licenses: Roboto Flex and Dancing Script

@@ -74,11 +74,11 @@ jobs:
         id: build
         run: |
           if [ -n "$TARGET" ]; then
-            cargo build --release --locked -p prev --target "$TARGET"
-            echo "binary=target/$TARGET/release/prev" >>"$GITHUB_OUTPUT"
+            cargo build --release --locked -p apochromatic --target "$TARGET"
+            echo "binary=target/$TARGET/release/Apochromatic" >>"$GITHUB_OUTPUT"
           else
-            cargo build --release --locked -p prev
-            echo "binary=target/release/prev" >>"$GITHUB_OUTPUT"
+            cargo build --release --locked -p apochromatic
+            echo "binary=target/release/Apochromatic" >>"$GITHUB_OUTPUT"
           fi
         env:
           PREV_PRODUCTION: '1'
@@ -117,7 +117,7 @@ jobs:
         run: scripts/check-page-size.sh ${{ steps.build.outputs.binary }} dist/*.AppImage
       - name: Plain binary
         run: |
-          tar -C stage -czf dist/prev-${{ steps.version.outputs.version }}-${{ matrix.arch }}-linux.tar.gz usr
+          tar -C stage -czf dist/Apochromatic-${{ steps.version.outputs.version }}-${{ matrix.arch }}-linux.tar.gz usr
       - uses: actions/upload-artifact@v4
         with:
           name: packages-${{ matrix.arch }}
@@ -141,19 +141,19 @@ jobs:
       - uses: actions/checkout@v4
       - uses: flathub-infra/flatpak-github-actions/flatpak-builder@master
         with:
-          bundle: prev-${{ matrix.arch }}.flatpak
-          manifest-path: packaging/flatpak/run.prev.Prev.yml
+          bundle: Apochromatic-${{ matrix.arch }}.flatpak
+          manifest-path: packaging/flatpak/io.github.ajhcs.Apochromatic.yml
           arch: ${{ matrix.arch }}
           cache-key: flatpak-builder-${{ matrix.arch }}-${{ github.sha }}
           upload-artifact: false
       - uses: actions/upload-artifact@v4
         with:
           name: flatpak-${{ matrix.arch }}
-          path: prev-${{ matrix.arch }}.flatpak
+          path: Apochromatic-${{ matrix.arch }}.flatpak
 
   windows:
-    # prev.exe with its HEIC and AVIF DLLs, the MSI installer and a zip.
-    # Microsoft's Azure Artifact Signing signs prev.exe and the MSI once
+    # Apochromatic.exe with its HEIC and AVIF DLLs, the MSI installer and a zip.
+    # Microsoft's Azure Artifact Signing signs Apochromatic.exe and the MSI once
     # the repository variable AZURE_SIGNING_ACCOUNT is set (see
     # docs/RELEASING.md); until then the files are unsigned. The job signs
     # in to Azure with GitHub's OpenID Connect token, so no secret is
@@ -193,18 +193,18 @@ jobs:
           cargo fetch --locked
           packaging\windows\mupdf-sys-arm64.ps1
       - name: Build
-        run: cargo build --release --locked -p prev
+        run: cargo build --release --locked -p apochromatic
         env:
           PREV_PRODUCTION: '1'
-      # prev.exe is a Windows GUI program, which PowerShell would not wait
+      # Apochromatic.exe is a Windows GUI program, which PowerShell would not wait
       # for.
       - name: Check that it runs
         shell: pwsh
         run: |
-          $run = Start-Process target\release\prev.exe -ArgumentList --version -Wait -PassThru -NoNewWindow -RedirectStandardOutput version.txt
+          $run = Start-Process target\release\Apochromatic.exe -ArgumentList --version -Wait -PassThru -NoNewWindow -RedirectStandardOutput version.txt
           $version = Get-Content -Raw version.txt
           Write-Host $version
-          if ($run.ExitCode -ne 0 -or $version -notmatch '^prev \d') { throw "prev.exe --version failed" }
+          if ($run.ExitCode -ne 0 -or $version -notmatch '^Apochromatic \d') { throw "Apochromatic.exe --version failed" }
       # One heif.dll, decoding only, from pinned vcpkg ports.
       - uses: actions/cache@v4
         with:
@@ -215,11 +215,11 @@ jobs:
       # With the Visual C++ runtime they load, which a Windows without its
       # Redistributable lacks; the check fails if they load any other DLL
       # that neither ships nor comes with Windows.
-      - name: Collect prev.exe and its DLLs
+      - name: Collect Apochromatic.exe and its DLLs
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
-          Copy-Item target\release\prev.exe dist\
+          Copy-Item target\release\Apochromatic.exe dist\
           Copy-Item vcpkg_installed\${{ matrix.arch }}-windows-prev\bin\heif.dll dist\
           python -m pip install --quiet pefile
           python packaging\windows\check-dlls.py dist --bundle-crt ${{ matrix.arch }}
@@ -231,7 +231,7 @@ jobs:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-      # Signs prev.exe itself, before the installer and zip take it; the
+      # Signs Apochromatic.exe itself, before the installer and zip take it; the
       # bundled DLLs stay as their projects ship them.
       - if: env.SIGNING == 'true'
         uses: azure/artifact-signing-action@v2
@@ -239,9 +239,9 @@ jobs:
           endpoint: ${{ vars.AZURE_SIGNING_ENDPOINT }}
           signing-account-name: ${{ vars.AZURE_SIGNING_ACCOUNT }}
           certificate-profile-name: ${{ vars.AZURE_CERTIFICATE_PROFILE }}
-          files: ${{ github.workspace }}\dist\prev.exe
-          description: prev
-          description-url: https://prev.run
+          files: ${{ github.workspace }}\dist\Apochromatic.exe
+          description: Apochromatic
+          description-url: https://github.com/ajhcs/Apochromatic
           exclude-environment-credential: true
           exclude-workload-identity-credential: true
           exclude-managed-identity-credential: true
@@ -262,8 +262,8 @@ jobs:
           certificate-profile-name: ${{ vars.AZURE_CERTIFICATE_PROFILE }}
           files-folder: ${{ github.workspace }}\packages
           files-folder-filter: msi
-          description: prev
-          description-url: https://prev.run
+          description: Apochromatic
+          description-url: https://github.com/ajhcs/Apochromatic
           exclude-environment-credential: true
           exclude-workload-identity-credential: true
           exclude-managed-identity-credential: true
@@ -276,7 +276,7 @@ jobs:
         name: Check the signatures
         shell: pwsh
         run: |
-          foreach ($file in @(Get-Item dist\prev.exe) + @(Get-ChildItem packages\*.msi)) {
+          foreach ($file in @(Get-Item dist\Apochromatic.exe) + @(Get-ChildItem packages\*.msi)) {
             $signature = Get-AuthenticodeSignature $file.FullName
             Write-Host "$($file.Name): $($signature.Status) $($signature.SignerCertificate.Subject)"
             if ($signature.Status -ne 'Valid') { throw "$($file.Name) is not signed" }
@@ -287,9 +287,9 @@ jobs:
           path: packages/*
 
   macos:
-    # prev.app in a disk image, for Apple Silicon and for Intel Macs, the
+    # Apochromatic.app in a disk image, for Apple Silicon and for Intel Macs, the
     # Intel one cross-compiled on Apple Silicon and started under Rosetta.
-    # Once the repository variable MACOS_APP_IDENTITY is set (see
+    # Once the repository variable MACOSprevIDENTITY is set (see
     # docs/RELEASING.md), the app and the disk image carry Scramble Tools'
     # Developer ID signature and are notarized; until then the app is
     # signed ad hoc. The certificate and the App Store Connect API key are
@@ -306,7 +306,7 @@ jobs:
             target: x86_64-apple-darwin
     runs-on: macos-15
     env:
-      SIGNING: ${{ vars.MACOS_APP_IDENTITY != '' }}
+      SIGNING: ${{ vars.MACOSprevIDENTITY != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -334,10 +334,10 @@ jobs:
       - if: env.SIGNING == 'true'
         name: Signing keychain
         env:
-          APP_P12: ${{ secrets.MACOS_APP_P12 }}
+          APP_P12: ${{ secrets.MACOSprevP12 }}
           P12_PASSWORD: ${{ secrets.MACOS_P12_PASSWORD }}
           NOTARY_KEY: ${{ secrets.APPLE_API_KEY }}
-          APP_IDENTITY: ${{ vars.MACOS_APP_IDENTITY }}
+          APP_IDENTITY: ${{ vars.MACOSprevIDENTITY }}
           NOTARY_KEY_ID: ${{ vars.APPLE_API_KEY_ID }}
           NOTARY_ISSUER: ${{ vars.APPLE_API_ISSUER }}
         run: |
@@ -369,34 +369,34 @@ jobs:
           PREV_PRODUCTION: '1'
       - name: Check that it runs
         run: |
-          version=$(dist/prev.app/Contents/MacOS/prev --version)
+          version=$(dist/Apochromatic.app/Contents/MacOS/Apochromatic --version)
           echo "$version"
-          [[ $version == prev\ [0-9]* ]]
-          for file in dist/prev.app/Contents/MacOS/prev dist/prev.app/Contents/Frameworks/*.dylib; do
+          [[ $version == Apochromatic\ [0-9]* ]]
+          for file in dist/Apochromatic.app/Contents/MacOS/Apochromatic dist/Apochromatic.app/Contents/Frameworks/*.dylib; do
             [ "$(lipo -archs "$file")" = ${{ matrix.arch }} ]
           done
-          otool -L dist/prev.app/Contents/Frameworks/libheif.1.dylib
+          otool -L dist/Apochromatic.app/Contents/Frameworks/libheif.1.dylib
       # The signatures, checked against the identity named: an app signed
       # by anyone else, or not notarized, must not go out.
       - if: env.SIGNING == 'true'
         name: Check the signatures
         run: |
-          codesign --verify --strict --deep --verbose=2 dist/prev.app
-          codesign -dvv dist/prev.app 2>&1 | grep -Fx "Authority=$PREV_SIGN_IDENTITY"
-          for library in dist/prev.app/Contents/Frameworks/*.dylib; do
+          codesign --verify --strict --deep --verbose=2 dist/Apochromatic.app
+          codesign -dvv dist/Apochromatic.app 2>&1 | grep -Fx "Authority=$PREV_SIGN_IDENTITY"
+          for library in dist/Apochromatic.app/Contents/Frameworks/*.dylib; do
             codesign -dvv "$library" 2>&1 | grep -Fqx "Authority=$PREV_SIGN_IDENTITY"
           done
           codesign -dvv dist/*.dmg 2>&1 | grep -Fx "Authority=$PREV_SIGN_IDENTITY"
           # Apple's ticket servers sometimes drop the connection, so a
           # ticket is checked again before failing.
-          for target in dist/prev.app dist/*.dmg; do
+          for target in dist/Apochromatic.app dist/*.dmg; do
             for attempt in 1 2 3 4 5; do
               xcrun stapler validate "$target" && break
               [ "$attempt" = 5 ] && exit 1
               sleep 30
             done
           done
-          spctl --assess --type execute --verbose=2 dist/prev.app
+          spctl --assess --type execute --verbose=2 dist/Apochromatic.app
           spctl --assess --type open --context context:primary-signature --verbose=2 dist/*.dmg
       - if: always() && env.SIGNING == 'true'
         name: Remove the signing keychain
@@ -462,22 +462,9 @@ jobs:
           awk -v version="$version" '
             /^## / { found = index($0, "[" version "]") > 0; next }
             found' CHANGELOG.md >notes.md
-      - name: Sign the update manifest
-        run: |
-          [ -n "$UPDATE_SIGNING_KEY" ] || { echo "UPDATE_SIGNING_KEY is not set" >&2; exit 1; }
-          # The manifest script from scramble-ui at the commit prev is built with.
-          rev=$(sed -n 's/^scramble-ui = .*rev = "\([0-9a-f]*\)".*/\1/p' Cargo.toml)
-          curl -fsSL "https://raw.githubusercontent.com/scrambletools/scramble-ui/$rev/scripts/update-manifest.py" \
-            -o "$RUNNER_TEMP/update-manifest.py"
-          key="$RUNNER_TEMP/update-key.pem"
-          trap 'rm -f "$key"' EXIT
-          (umask 077 && printf '%s\n' "$UPDATE_SIGNING_KEY" >"$key")
-          packaging/update-manifest.sh "$RUNNER_TEMP/update-manifest.py" upload "${GITHUB_REF_NAME#v}" "$key"
-        env:
-          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
       - name: Draft the release
         run: |
           gh release create "$GITHUB_REF_NAME" upload/* \
-            --draft --title "prev ${GITHUB_REF_NAME#v}" --notes-file notes.md
+            --draft --title "Apochromatic ${GITHUB_REF_NAME#v}" --notes-file notes.md
         env:
           GH_TOKEN: ${{ github.token }}

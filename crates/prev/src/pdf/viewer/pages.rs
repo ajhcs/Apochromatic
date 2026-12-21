@@ -12,7 +12,7 @@ use prev_pdf::worker::{PageEdit, PageOutcome, Restructured};
 
 use super::{PdfMessage, PdfViewer, Request, TileKey};
 use crate::i18n::Describe;
-use crate::pdf::history::{Change, Entry, Insertion, PageChange};
+use crate::pdf::history::{Change, Insertion, PageChange, Stack};
 
 /// How a click on a thumbnail changes the page selection.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -31,7 +31,7 @@ pub struct PagesSent {
     edit: PageEdit,
     /// Where the change went in the history; `None` for edits that are not
     /// undone, such as applying redactions.
-    entry: Option<Entry>,
+    stack: Option<Stack>,
     /// Pages to select afterwards, in the new numbering.
     select: Option<Vec<usize>>,
 }
@@ -123,8 +123,8 @@ impl PdfViewer {
             _ => None,
         };
         let edit = change.forward();
-        let entry = self.edit.history.record(Change::Pages(change));
-        self.send_pages(edit, Some(entry), select)
+        self.edit.history.record(Change::Pages(change));
+        self.send_pages(edit, Some(Stack::Done), select)
     }
 
     pub fn rotate_pages(&mut self, quarter_turns: i32) -> Task<PdfMessage> {
@@ -162,11 +162,10 @@ impl PdfViewer {
             .copied()
             .collect();
         select.sort_unstable();
-        let entry = self
-            .edit
+        self.edit
             .history
             .record(Change::Pages(PageChange::Reordered(order.clone())));
-        self.send_pages(PageEdit::Reorder(order), Some(entry), Some(select))
+        self.send_pages(PageEdit::Reorder(order), Some(Stack::Done), Some(select))
     }
 
     /// Where new pages go: after the selected or current page.
@@ -229,20 +228,20 @@ impl PdfViewer {
         self.send_pages(PageEdit::ApplyRedactions, None, None)
     }
 
-    pub(super) fn undo_pages(&mut self, edit: PageEdit, entry: Entry) -> Task<PdfMessage> {
-        self.send_pages(edit, Some(entry), None)
+    pub(super) fn undo_pages(&mut self, edit: PageEdit, stack: Stack) -> Task<PdfMessage> {
+        self.send_pages(edit, Some(stack), None)
     }
 
     fn send_pages(
         &mut self,
         edit: PageEdit,
-        entry: Option<Entry>,
+        stack: Option<Stack>,
         select: Option<Vec<usize>>,
     ) -> Task<PdfMessage> {
         let receiver = self.handle.pages(edit.clone());
         let sent = PagesSent {
             edit,
-            entry,
+            stack,
             select,
         };
         Task::perform(receiver, move |result| {
@@ -263,8 +262,8 @@ impl PdfViewer {
         let restructured = match result {
             Ok(restructured) => restructured,
             Err(error) => {
-                if let Some(entry) = sent.entry {
-                    self.edit.history.discard(entry);
+                if let Some(stack) = sent.stack {
+                    self.edit.history.discard(stack);
                 }
                 self.requests.push(Request::Notice(crate::fl!(
                     "pages-change-failed",
@@ -273,8 +272,8 @@ impl PdfViewer {
                 return Task::none();
             }
         };
-        if let Some(entry) = sent.entry {
-            self.edit.history.page_outcome(entry, &restructured.outcome);
+        if let Some(stack) = sent.stack {
+            self.edit.history.page_outcome(stack, &restructured.outcome);
         }
         if let PageOutcome::Redacted(count) = restructured.outcome {
             self.requests.push(Request::Notice(match count {

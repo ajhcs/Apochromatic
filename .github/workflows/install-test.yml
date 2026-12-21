@@ -1,6 +1,6 @@
 name: Install test
 
-# Installs prev's packages on clean systems and checks that prev starts:
+# Installs Apochromatic's packages on clean systems and checks that Apochromatic starts:
 # the Windows installer and zip in a Windows container without the Visual
 # C++ Redistributable, each Linux package in containers of the
 # distributions it is for, and the macOS disk images. The release workflow
@@ -34,14 +34,14 @@ jobs:
           name: windows-x64
           path: packages
       - if: ${{ inputs.release }}
-        run: gh release download "${{ inputs.release }}" -p "prev-*-x64.msi" -p "prev-*-x64-windows.zip" -D packages
+        run: gh release download "${{ inputs.release }}" -p "Apochromatic-*-x64.msi" -p "Apochromatic-*-x64-windows.zip" -D packages
         env:
           GH_TOKEN: ${{ github.token }}
-      # The Windows DLLs prev loads, for the test to name one it misses.
-      - name: What prev loads
+      # The Windows DLLs Apochromatic loads, for the test to name one it misses.
+      - name: What Apochromatic loads
         shell: pwsh
         run: |
-          Expand-Archive (Get-ChildItem packages\prev-*-x64-windows.zip)[0].FullName -DestinationPath files
+          Expand-Archive (Get-ChildItem packages\Apochromatic-*-x64-windows.zip)[0].FullName -DestinationPath files
           python -m pip install --quiet pefile
           python packaging\windows\check-dlls.py files --system-list packages\system-dlls.txt
           Write-Host "check-dlls.py: exit $LASTEXITCODE (the clean install below decides)"
@@ -125,7 +125,7 @@ jobs:
             ${{ matrix.image }} sh /scripts/install-test.sh ${{ matrix.kind }} /packages
 
   macos:
-    # GitHub's macOS runners come with Homebrew, so the check is that prev
+    # GitHub's macOS runners come with Homebrew, so the check is that Apochromatic
     # links nothing outside the app and the system, rather than a clean
     # Mac. The Intel app starts under Rosetta.
     if: ${{ inputs.release || inputs.only == 'all' || inputs.only == 'macos' }}
@@ -150,7 +150,7 @@ jobs:
       - name: Install from the disk image and start
         env:
           # The disk image this run built, once releases are signed.
-          EXPECT_SIGNED: ${{ vars.MACOS_APP_IDENTITY != '' && !inputs.release }}
+          EXPECT_SIGNED: ${{ vars.MACOSprevIDENTITY != '' && !inputs.release }}
         run: |
           set -eu
           dmg=$(ls packages/*.dmg | head -1)
@@ -160,19 +160,19 @@ jobs:
           fi
           hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/dmg" "$dmg"
           mkdir -p "$RUNNER_TEMP/Applications"
-          cp -R "$RUNNER_TEMP/dmg/prev.app" "$RUNNER_TEMP/Applications/"
+          cp -R "$RUNNER_TEMP/dmg/Apochromatic.app" "$RUNNER_TEMP/Applications/"
           hdiutil detach "$RUNNER_TEMP/dmg"
-          app="$RUNNER_TEMP/Applications/prev.app"
+          app="$RUNNER_TEMP/Applications/Apochromatic.app"
           codesign --verify --deep --strict "$app"
           # Gatekeeper reads the ticket stapled to it, which the release
           # job validated with Apple's servers.
           if [ "$EXPECT_SIGNED" = true ]; then
             spctl --assess --type execute --verbose=2 "$app"
           fi
-          [ "$(lipo -archs "$app/Contents/MacOS/prev")" = ${{ matrix.arch }} ]
-          version=$("$app/Contents/MacOS/prev" --version)
+          [ "$(lipo -archs "$app/Contents/MacOS/Apochromatic")" = ${{ matrix.arch }} ]
+          version=$("$app/Contents/MacOS/Apochromatic" --version)
           echo "$version"
-          [[ $version == prev\ [0-9]* ]]
+          [[ $version == Apochromatic\ [0-9]* ]]
           # Every library it links is in the app or the system.
           bad=0
           while IFS= read -r file; do

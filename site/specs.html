@@ -3,27 +3,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>prev specifications</title>
-<meta name="description" content="prev's specifications: the systems and processors it runs on, the file formats it opens and exports, its languages and input, the software it is built on, and its performance.">
+<title>Apochromatic specifications</title>
+<meta name="description" content="Apochromatic's specifications: the systems and processors it runs on, the file formats it opens and exports, its languages and input, the software it is built on, and its performance.">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
 <header class="top">
-  <a class="brand" href="./"><img src="icon.svg" alt="" width="32" height="32">prev</a>
+  <a class="brand" href="./"><img src="icon.svg" alt="" width="32" height="32">Apochromatic</a>
   <nav>
     <a href="./#features">Features</a>
-    <a href="./#download">Download</a>
+    <a href="https://github.com/ajhcs/Apochromatic/releases">Download</a>
     <a href="guide.html">Tour</a>
     <a href="specs.html" aria-current="page">Specs</a>
-    <a href="https://github.com/scrambletools/prev">Source on GitHub</a>
+    <a href="https://github.com/ajhcs/Apochromatic">Source on GitHub</a>
   </nav>
 </header>
 
 <main class="guide specs">
   <h1>Specifications</h1>
-  <p class="lede-left">prev 2.4.2, a document and image viewer and editor. For what each feature does, see the <a href="guide.html">tour</a>.</p>
+  <p class="lede-left">Apochromatic 2.4.2, a document and image viewer and editor. For what each feature does, see the <a href="guide.html">tour</a>.</p>
   <nav class="contents" aria-label="Contents">
 <ul>
 <li><a href="#systems">Systems</a></li>
@@ -31,7 +31,6 @@
 <li><a href="#documents">PDF features</a></li>
 <li><a href="#languages">Languages</a></li>
 <li><a href="#input">Input</a></li>
-<li><a href="#ai">Assistant and agents</a></li>
 <li><a href="#technology">Technology</a></li>
 <li><a href="#performance">Performance</a></li>
 <li><a href="#files">Settings and data</a></li>
@@ -50,7 +49,7 @@
 </table></div>
 <table class="spec"><tbody>
 <tr><th>Graphics</th><td>The GPU through Vulkan on Linux, DirectX 12 or Vulkan on Windows, and Metal on macOS; the CPU when no GPU backend starts</td></tr>
-<tr><th>Instances</th><td>One running prev per user; opening more files adds windows to it</td></tr>
+<tr><th>Instances</th><td>One running Apochromatic per user; opening more files adds windows to it</td></tr>
 <tr><th>Look</th><td>Material Design 3, light or dark and the accent color from the system</td></tr>
 </tbody></table>
 
@@ -95,24 +94,8 @@
 <tr><th>Pointer</th><td>Mouse and touchpad: smooth scrolling, Ctrl+scroll (⌘+scroll on macOS) to zoom around the pointer, dragging to pan, select and draw</td></tr>
 <tr><th>Signing</th><td>Mouse, touchpad, pen or touch in the signature pad</td></tr>
 <tr><th>Drag and drop</th><td>Both ways on Linux (Wayland), Windows and macOS: pictures, text, files and pages in, with Ctrl (Control on macOS) sending a drop to the sidebar; text, areas, pages and images out, with Shift (or Command) to move pages</td></tr>
-<tr><th>Clipboard</th><td>Text, images, files copied in the file manager, and pages between prev windows; wl-clipboard on Linux</td></tr>
+<tr><th>Clipboard</th><td>Text, images, files copied in the file manager, and pages between Apochromatic windows; wl-clipboard on Linux</td></tr>
 <tr><th>Accessibility</th><td>Keyboard focus with Tab and Shift+Tab; follows the system's reduced motion setting</td></tr>
-</tbody></table>
-
-<h2 id="ai">Assistant and agents</h2>
-<table class="spec"><tbody>
-<tr><th>Cloud models</th><td>Anthropic, OpenAI and Google Gemini, with your own API key; prev lists the provider's chat models and suggests Claude Sonnet 5.5, GPT-5.6 or Gemini 3.8 Flash. Keys are kept in the system keychain, once per provider</td></tr>
-<tr><th>Local models</th><td>Ollama, found at <code>localhost:11434</code>, with each model's tools, vision and context shown, and qwen3.8 suggested; OpenAI-compatible servers, found at LM Studio's <code>localhost:1234</code>, llama.cpp's <code>localhost:8080</code> or vLLM's <code>localhost:8000</code>; or a server at any address, on this computer or another</td></tr>
-<tr><th>What a model needs</th><td>Tool calling. Seeing pictures is optional: a model without it gets the page's text instead of a picture of it. For Ollama, the context is set per model</td></tr>
-<tr><th>What it can do</th><td>The same 46 tools agents use, listed below. It uses them without asking again, except before printing, and each change it makes is one step of Undo</td></tr>
-<tr><th>MCP server</th><td><code>prev --mcp</code>, over standard input and output, for Claude Code (<code>claude mcp add prev -- prev --mcp</code>) or any MCP client. It drives the prev you are using, starting it if needed; nothing listens on the network</td></tr>
-<tr><th>Access</th><td>prev asks before letting a new agent in, and remembers Allow; Settings lists allowed agents, and Allow outside control turns agents off</td></tr>
-<tr><th>Read (12)</th><td><code>list_windows</code>, <code>document_info</code>, <code>page_text</code>, <code>search</code>, <code>current_view</code>, <code>list_annotations</code>, <code>form_fields</code>, <code>list_signatures</code>, <code>render_page</code>, <code>render_image</code>, <code>get_image</code>, <code>list_printers</code></td></tr>
-<tr><th>View (11)</th><td><code>open_file</code>, <code>focus_window</code>, <code>go_to_page</code>, <code>scroll_to</code>, <code>set_zoom</code>, <code>set_view_mode</code>, <code>point_at</code>, <code>show_panel</code>, <code>hide_panel</code>, <code>set_window</code>, <code>close_window</code></td></tr>
-<tr><th>Markup (7)</th><td><code>highlight</code>, <code>add_note</code>, <code>add_text_box</code>, <code>add_shape</code>, <code>edit_annotation</code>, <code>delete_annotation</code>, <code>add_redaction</code></td></tr>
-<tr><th>Edit (12)</th><td><code>rotate_pages</code>, <code>delete_pages</code>, <code>move_pages</code>, <code>insert_blank_page</code>, <code>crop_pages</code>, <code>fill_field</code>, <code>place_image</code>, <code>crop</code>, <code>rotate</code>, <code>resize</code>, <code>adjust_color</code>, <code>replace_image</code></td></tr>
-<tr><th>Sign, redact, export, print (4)</th><td><code>place_signature</code>, <code>apply_redactions</code>, <code>export</code>, <code>print</code>, which prints without the dialog, some pages or copies if asked</td></tr>
-<tr><th>Asking first</th><td>A switch for each kind above. By default, signing and applying redactions ask first, since Undo can't reverse them, and so does printing, since it uses paper; printing asks for the assistant too</td></tr>
 </tbody></table>
 
 <h2 id="technology">Technology</h2>
@@ -123,8 +106,6 @@
 <tr><th>Images</th><td>The image crate; rawler for camera RAW; libheif with libde265 and aom's AV1 decoder for HEIC and AVIF</td></tr>
 <tr><th>SVG and Markdown</th><td>resvg; pulldown-cmark with syntect for highlighting</td></tr>
 <tr><th>Translations</th><td>Project Fluent</td></tr>
-<tr><th>AI agents</th><td>An MCP server, <code>prev --mcp</code>, on standard input and output, through rmcp; it relays to the running prev over a private local socket (a named pipe on Windows), with JSON-RPC 2.0</td></tr>
-<tr><th>Assistant</th><td>rig-core, pinned and kept to one crate (<code>prev-assist</code>), for Anthropic, OpenAI, Google Gemini, Ollama and OpenAI-compatible servers; API keys in the system keychain through keyring (the Secret Service on Linux, the Credential Manager on Windows, the Keychain on macOS)</td></tr>
 <tr><th>Fonts</th><td>Roboto Flex, Material Symbols Rounded and Dancing Script, bundled</td></tr>
 <tr><th>System integration</th><td>XDG desktop portals on Linux; Win32 and OLE on Windows; AppKit and Launch Services on macOS, with a menu bar through muda</td></tr>
 <tr><th>Dependencies</th><td>All open source, with licenses checked by cargo-deny in CI; GPL-2.0-only is refused</td></tr>
@@ -142,34 +123,29 @@
 <tr><td>Program size</td><td>under 60 MB, with everything it needs inside</td><td>58.3 MB, 52.4 MB without camera RAW</td></tr>
 </tbody>
 </table></div>
-<p>Pages render in tiles on background threads, with a 128 MB tile cache. On the CPU renderer prev scrolls at about 60 fps and zooms at about 30 fps.</p>
+<p>Pages render in tiles on background threads, with a 128 MB tile cache. On the CPU renderer Apochromatic scrolls at about 60 fps and zooms at about 30 fps.</p>
 
 <h2 id="files">Settings and data</h2>
 <div class="table"><table>
 <thead><tr><th>System</th><th>Settings</th><th>Signatures, versions and bookmarks</th></tr></thead>
 <tbody>
-<tr><td>Linux</td><td><code>~/.config/prev.toml</code></td><td><code>~/.local/share/prev</code></td></tr>
-<tr><td>Windows</td><td><code>%APPDATA%\prev\prev.toml</code></td><td><code>%APPDATA%\prev</code></td></tr>
-<tr><td>macOS</td><td><code>~/Library/Application Support/prev/prev.toml</code></td><td><code>~/Library/Application Support/prev</code></td></tr>
+<tr><td>Linux</td><td><code>~/.config/Apochromatic.toml</code></td><td><code>~/.local/share/Apochromatic</code></td></tr>
+<tr><td>Windows</td><td><code>%APPDATA%\Apochromatic\Apochromatic.toml</code></td><td><code>%APPDATA%\Apochromatic</code></td></tr>
+<tr><td>macOS</td><td><code>~/Library/Application Support/Apochromatic/Apochromatic.toml</code></td><td><code>~/Library/Application Support/Apochromatic</code></td></tr>
 </tbody>
 </table></div>
-<p>The Flatpak keeps its own under <code>~/.var/app/run.prev.Prev</code>.</p>
+<p>The Flatpak keeps its own under <code>~/.var/app/io.github.ajhcs.Apochromatic</code>.</p>
 
 <h2 id="license">License and privacy</h2>
 <table class="spec"><tbody>
 <tr><th>License</th><td>GNU AGPL-3.0 or later, as MuPDF requires; the bundled fonts keep their own licenses (SIL Open Font License 1.1, Apache 2.0)</td></tr>
-<tr><th>Source</th><td><a href="https://github.com/scrambletools/prev">github.com/scrambletools/prev</a></td></tr>
-<tr><th>Network</th><td>None of its own: prev goes online only to fetch a picture dropped onto it as a web address, to open links you click, to check GitHub for updates when you ask, and, when you use the assistant, to talk to the model you added. No accounts, no telemetry</td></tr>
-<tr><th>AI agents</th><td>Only those you allow, through <code>prev --mcp</code>; no bundled model. What an agent reads goes to the model it uses</td></tr>
-<tr><th>Assistant</th><td>Talks only to the model you add: a local model stays on your computer, and a cloud model gets what it asks to read, never the whole file up front. API keys stay in the system keychain</td></tr>
-<tr><th>Code signing</th><td>Windows releases are signed by Scramble Tools LLC since 2.2.1, and macOS releases since 2.3.0, notarized by Apple; see the <a href="./#code-signing">code signing policy</a></td></tr>
+<tr><th>Source</th><td><a href="https://github.com/ajhcs/Apochromatic">github.com/ajhcs/Apochromatic</a></td></tr>
 </tbody></table>
 </main>
 
 <footer>
-  <p>prev is free software under the <a href="https://github.com/scrambletools/prev/blob/main/LICENSE">GNU AGPL-3.0</a>.
-    Made by <a href="https://github.com/scrambletools">Scramble Tools</a>.
-    <a href="./#code-signing">Code signing policy</a> · <a href="./#privacy">Privacy</a></p>
+  <p>Apochromatic is free software under the <a href="https://github.com/ajhcs/Apochromatic/blob/main/LICENSE">GNU AGPL-3.0</a>.
+    Forked from <a href="https://github.com/scrambletools">Scramble Tools</a>.</p>
 </footer>
 
 </body>

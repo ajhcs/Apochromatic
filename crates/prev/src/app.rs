@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use iced::keyboard::{self, Key, Modifiers};
-use iced::widget::{container, space, stack, text, toggler};
+use iced::widget::{container, space, stack, text};
 use iced::window::{self, settings::PlatformSpecific};
 use iced::{Center, Color, Element, Event, Fill, Size, Subscription, Task, Theme, event};
 use prev::default_app;
@@ -26,10 +26,7 @@ use raw_window_handle::RawWindowHandle;
 
 use crate::External;
 
-mod agents;
-pub(crate) mod assistant;
 mod settings_view;
-mod tools;
 
 /// The app id desktops match windows and launchers by: prev.run
 /// reversed. Inside the Flatpak it is the Flatpak's own, which takes three
@@ -38,8 +35,8 @@ mod tools;
 fn app_id() -> String {
     match std::env::var("FLATPAK_ID") {
         Ok(id) if !id.is_empty() => id,
-        _ if prev_store::paths::PRODUCTION => "run.prev".to_owned(),
-        _ => "run.prev.Devel".to_owned(),
+        _ if prev_store::paths::PRODUCTION => "io.github.ajhcs.Apochromatic".to_owned(),
+        _ => "io.github.ajhcs.Apochromatic.Devel".to_owned(),
     }
 }
 
@@ -57,9 +54,6 @@ pub struct Prev {
     settings: Settings,
     settings_path: Option<PathBuf>,
     settings_error: Option<String>,
-    /// The assistant's models, as the file the apps share has them.
-    assistant_models: Vec<assistant::AssistantModel>,
-    models_path: Option<PathBuf>,
     omarchy_dir: Option<PathBuf>,
     omarchy: Option<omarchy::Palette>,
     /// The desktop's, Windows' or macOS's accent color, when it has one.
@@ -75,21 +69,12 @@ pub struct Prev {
     keyboard_rtl: Option<bool>,
     /// The window that last had the focus, which menu bar items act on.
     focused: Option<window::Id>,
-    /// Agents waiting to be allowed to control prev, and the ones turned
-    /// away.
-    agents: agents::Agents,
     /// The Settings tab shown, kept for the next time Settings opens.
     settings_tab: settings_view::SettingsTab,
     /// The fixed width fonts installed, listed as Settings opens.
     editor_fonts: Vec<String>,
     /// The fonts installed that draw text, listed as Settings opens.
     document_fonts: Vec<String>,
-    /// Settings' Updates row and the check, download or install it runs.
-    updater: ui::update::Updater,
-    /// Whether Update and Restart waits for markup, as last told to the updater.
-    updates_held: bool,
-    /// The model being added in Settings' Assistant tab.
-    model_form: assistant::ModelForm,
     /// The notices each window showed after the last update, so new ones
     /// get their timer.
     notices_seen: BTreeMap<window::Id, Vec<String>>,
@@ -191,7 +176,8 @@ fn check_storage(storage: Storage, path: &std::path::Path) -> Result<(), String>
 /// The app icon for window systems that take it from the window (X11);
 /// Wayland compositors use the desktop entry's.
 fn window_icon() -> Option<window::Icon> {
-    let png = include_bytes!("../../../data/icons/hicolor/64x64/apps/run.prev.png");
+    let png =
+        include_bytes!("../../../data/icons/hicolor/64x64/apps/io.github.ajhcs.Apochromatic.png");
     let image = image::load_from_memory(png).ok()?.into_rgba8();
     let (width, height) = image.dimensions();
     window::icon::from_rgba(image.into_raw(), width, height).ok()
@@ -216,8 +202,6 @@ struct Window {
     settings_open: bool,
     /// The window's size, for telling when the pointer leaves it.
     size: Size,
-    /// The assistant panel, when open, with the window's chat.
-    assistant: Option<assistant::Panel>,
     /// The height of the system title bar over the window's content, which
     /// prev leaves room for in its chrome color: on macOS, where the bar is
     /// transparent; zero elsewhere and in full screen.
@@ -329,64 +313,13 @@ pub enum Message {
     /// The Markdown font's family, or empty for prev's own.
     DocumentFontSelected(String),
     VimModeToggled(bool),
-    /// The Updates row's buttons and the work they started.
-    Update(ui::update::Event),
+    OpenReleases,
     /// The keyboard layout changed direction.
     KeyboardDirection(Option<bool>),
     SystemAccentToggled(bool),
-    OutsideControlToggled(bool),
     SettingsTab(settings_view::SettingsTab),
-    ModelSettings(assistant::ModelMessage),
-    /// Open or close a window's assistant panel.
-    ToggleAssistant(window::Id),
-    Assistant(window::Id, assistant::PanelMessage),
-    /// The assistant's models, saved again by prev or another app.
-    Models(Result<Vec<assistant::AssistantModel>, String>),
     /// A task finished with nothing to do.
     Nothing,
-    /// Forget the agents allowed to control prev, so they are asked about
-    /// again.
-    ForgetAgents,
-    /// The user allowed the agent asking to control prev, or not.
-    AgentAnswered(bool),
-    /// A new prompt's buttons now take clicks.
-    AgentPromptReady,
-    /// The user allowed the tool call waiting on a window, or not.
-    RunAnswered(window::Id, bool),
-    /// Settings: ask before a tool of this kind runs, or not.
-    AskBeforeToggled(tools::Kind, bool),
-    /// A tool that waited on something answers.
-    ToolAnswer(tools::Answer, Result<tools::Output, prev::control::Error>),
-    /// point_at found the text to outline on a page, or not.
-    ToolPoint(
-        window::Id,
-        tools::Answer,
-        usize,
-        f32,
-        Result<prev_pdf::geometry::Rect, prev::control::Error>,
-    ),
-    /// A tool waiting for an image's markup to open looks again.
-    ToolDeferred(tools::Answer, &'static str, serde_json::Value, u32),
-    /// apply_redactions counted the marks to apply, or found none.
-    ToolRedact(
-        window::Id,
-        tools::Answer,
-        Result<usize, prev::control::Error>,
-    ),
-    /// replace_image saved the new image, or could not.
-    ToolReplaced(
-        window::Id,
-        tools::Answer,
-        Result<(u32, u32), prev::control::Error>,
-    ),
-    /// A markup tool found the edits to make in a window, then answers.
-    ToolMarkup(
-        window::Id,
-        tools::Route,
-        tools::Answer,
-        Vec<prev::pdf::viewer::editing::AgentEdit>,
-        tools::Output,
-    ),
     /// A color picked for the scheme, as "#RRGGBB".
     AccentPicked(String),
     DismissNotice(window::Id),
@@ -418,7 +351,7 @@ impl Prev {
         // Shortcuts the settings change, before the menu bar shows them.
         let key_problems = shortcuts::configure(&settings.keys);
         for problem in &key_problems {
-            eprintln!("prev: {problem}");
+            eprintln!("Apochromatic: {problem}");
         }
         let settings_error =
             settings_error.or_else(|| (!key_problems.is_empty()).then(|| key_problems.join("\n")));
@@ -432,8 +365,6 @@ impl Prev {
             settings,
             settings_path,
             settings_error,
-            assistant_models: Vec::new(),
-            models_path: ui::assistant::file(prev_store::paths::PRODUCTION),
             omarchy_dir,
             system_accent: None,
             omarchy: None,
@@ -447,16 +378,11 @@ impl Prev {
             system_animations: true,
             keyboard_rtl: None,
             focused: None,
-            agents: agents::Agents::default(),
             settings_tab: settings_view::SettingsTab::default(),
             editor_fonts: Vec::new(),
             document_fonts: Vec::new(),
-            updater: prev::update::updater(),
-            updates_held: false,
-            model_form: assistant::ModelForm::default(),
             notices_seen: BTreeMap::new(),
         };
-        let models = prev.load_models();
         ui::component::set_floating_bars(prev.settings.auto_hide_toolbar);
         ui::shape::set_surface(prev.settings.corner_radius);
         ui::component::set_floating_transparency(prev.settings.overlay_transparency);
@@ -477,10 +403,9 @@ impl Prev {
             }),
         ]);
         let motion = Task::perform(portal::animations_enabled(), Message::AnimationsEnabled);
-        let defaults = Task::perform(default_app::move_old_defaults(), |()| Message::Nothing);
         (
             prev,
-            Task::batch([task, system, motion, read_system_accent(), models, defaults]),
+            Task::batch([task, system, motion, read_system_accent()]),
         )
     }
 
@@ -499,8 +424,8 @@ impl Prev {
             self.system_mode == iced::theme::Mode::Dark,
         );
         let name = match (&self.omarchy, self.settings.system_accent) {
-            (Some(palette), true) => format!("prev ({})", palette.name),
-            _ => "prev".to_owned(),
+            (Some(palette), true) => format!("Apochromatic ({})", palette.name),
+            _ => "Apochromatic".to_owned(),
         };
         self.theme = ui::scheme::theme(name, seed, dark);
     }
@@ -521,7 +446,7 @@ impl Prev {
         for path in paths {
             let path = prev_store::paths::canonical(&path);
             if let Some(id) = self.window_showing(&path) {
-                tasks.push(tools::bring_forward(id));
+                tasks.push(bring_forward(id));
                 continue;
             }
             match filetype::detect_path(&path) {
@@ -718,7 +643,6 @@ impl Prev {
                 drag_hover: false,
                 settings_open: false,
                 size,
-                assistant: None,
                 title_bar: 0.0,
             },
         );
@@ -727,22 +651,7 @@ impl Prev {
 
     pub fn update(&mut self, message: Message) -> Task<Message> {
         let task = self.update_inner(message);
-        self.one_side_panel();
-        self.hold_updates();
         Task::batch([task, self.time_notices()])
-    }
-
-    /// Keeps Update and Restart from quitting prev while a window has markup that would be lost.
-    fn hold_updates(&mut self) {
-        let held = self.windows.values().any(|window| {
-            matches!(&window.content, Content::Document(Document { images: Some(images), .. })
-                if images.unexported())
-        });
-        if held != self.updates_held {
-            self.updates_held = held;
-            self.updater
-                .hold(held.then(|| prev::fl!("settings-update-held")));
-        }
     }
 
     /// Writes the text edits not saved yet and lets prev go.
@@ -758,44 +667,6 @@ impl Prev {
         }
         prev::drag::clean_up();
         quit()
-    }
-
-    /// A window shows one panel on its right at a time: one of its own,
-    /// such as the inspector, opened while the assistant was open, closes
-    /// the assistant. Opening the assistant closes the window's own.
-    fn one_side_panel(&mut self) {
-        for window in self.windows.values_mut() {
-            let Content::Document(document) = &mut window.content else {
-                continue;
-            };
-            let Some(panel) = window.assistant.as_mut().filter(|panel| panel.open) else {
-                continue;
-            };
-            let own = document
-                .pdf
-                .as_ref()
-                .is_some_and(|pdf| pdf.has_side_panel())
-                || document
-                    .images
-                    .as_ref()
-                    .is_some_and(|images| images.has_side_panel())
-                || document
-                    .markdown
-                    .as_ref()
-                    .is_some_and(|markdown| markdown.has_side_panel());
-            if own {
-                panel.open = false;
-                if let Some(pdf) = document.pdf.as_mut() {
-                    pdf.set_assistant_shown(false);
-                }
-                if let Some(images) = document.images.as_mut() {
-                    images.set_assistant_shown(false);
-                }
-                if let Some(markdown) = document.markdown.as_mut() {
-                    markdown.set_assistant_shown(false);
-                }
-            }
-        }
     }
 
     /// Every window's notices, as they show now.
@@ -878,8 +749,6 @@ impl Prev {
                 Task::none()
             }
             Message::External(External::OpenPaths(paths)) => self.open_paths(paths),
-            Message::External(External::Control(call)) => self.control(call),
-            Message::External(External::Assistant(id, heard)) => self.panel_heard(id, heard),
             #[cfg(target_os = "macos")]
             Message::External(External::Menu(action)) => {
                 let target = self
@@ -977,35 +846,9 @@ impl Prev {
             | Message::Markdown(id, markdown::Message::CloseWindow) => {
                 self.update(Message::CloseRequested(id))
             }
-            Message::Pdf(id, pdf_window::Message::ToggleAssistant)
-            | Message::Image(id, image_window::Message::ToggleAssistant)
-            | Message::Markdown(id, markdown::Message::ToggleAssistant)
-            | Message::ToggleAssistant(id) => self.toggle_assistant(id),
-            Message::Assistant(id, message) => self.panel_update(id, message),
-            Message::Models(models) => {
-                self.models_loaded(models);
-                Task::none()
-            }
             Message::Nothing => Task::none(),
-            // The assistant's messages, back from the window's side.
-            Message::Pdf(_, pdf_window::Message::Side(outside))
-            | Message::Image(_, image_window::Message::Side(outside))
-            | Message::Markdown(_, markdown::Message::Side(outside)) => {
-                match outside.take::<Message>() {
-                    Some(message) => self.update_inner(message),
-                    None => Task::none(),
-                }
-            }
             Message::Pdf(id, message) => self.with_pdf(id, |pdf| pdf.update(message)),
-            Message::Image(id, message) => {
-                // An export with markup finishes as MarkupExported.
-                if let image_window::Message::Exported(result)
-                | image_window::Message::MarkupExported(_, _, result) = &message
-                {
-                    self.image_exported(id, result);
-                }
-                self.with_images(id, |images| images.update(message))
-            }
+            Message::Image(id, message) => self.with_images(id, |images| images.update(message)),
             Message::Markdown(id, message) => {
                 let Some(document) = self.markdown_mut(id) else {
                     return Task::none();
@@ -1069,7 +912,6 @@ impl Prev {
                 Task::none()
             }
             Message::WindowClosed(id) => {
-                self.window_gone(id);
                 let flush = self
                     .windows
                     .remove(&id)
@@ -1352,10 +1194,10 @@ impl Prev {
                 self.save_settings();
                 Task::none()
             }
-            Message::Update(event) => match self.updater.update(event) {
-                ui::update::Effect::Task(task) => task.map(Message::Update),
-                ui::update::Effect::Quit => self.quit_now(),
-            },
+            Message::OpenReleases => Task::perform(
+                portal::open_uri("https://github.com/ajhcs/Apochromatic/releases".to_owned()),
+                |_| Message::Nothing,
+            ),
             Message::VimModeToggled(on) => {
                 self.settings.vim_mode = on;
                 self.apply_editing();
@@ -1390,47 +1232,9 @@ impl Prev {
                 self.refresh_theme();
                 Task::none()
             }
-            Message::ModelSettings(message) => self.model_settings(message),
             Message::SettingsTab(tab) => {
                 self.settings_tab = tab;
-                self.assistant_tab_shown()
-            }
-            Message::OutsideControlToggled(enabled) => {
-                self.settings.outside_control = enabled;
-                if !enabled {
-                    self.outside_control_off();
-                }
-                self.save_settings();
                 Task::none()
-            }
-            Message::ForgetAgents => {
-                self.settings.allowed_agents.clear();
-                self.save_settings();
-                Task::none()
-            }
-            Message::AgentAnswered(allow) => self.agent_answered(allow),
-            Message::AgentPromptReady => Task::none(),
-            Message::RunAnswered(id, allow) => self.run_answered(id, allow),
-            Message::AskBeforeToggled(kind, asks) => {
-                kind.set_asks(&mut self.settings.ask_before, asks);
-                self.save_settings();
-                Task::none()
-            }
-            Message::ToolAnswer(answer, result) => {
-                answer.send(result);
-                Task::none()
-            }
-            Message::ToolReplaced(id, answer, result) => self.image_replaced(id, &answer, result),
-            Message::ToolRedact(id, answer, marks) => self.redact(id, &answer, marks),
-            Message::ToolPoint(id, answer, page, seconds, rect) => {
-                self.point(id, &answer, page, seconds, rect)
-            }
-            Message::ToolDeferred(answer, name, arguments, tries) => match tools::find(name) {
-                Some(tool) => tool.start_after(self, arguments, answer, tries),
-                None => Task::none(),
-            },
-            Message::ToolMarkup(id, route, answer, edits, output) => {
-                self.agent_markup(id, route, &answer, edits, output)
             }
         }
     }
@@ -1576,8 +1380,6 @@ impl Prev {
         Task::batch([task, after, self.open_paths_if_any(files)])
     }
 
-    /// Answers a call on the control channel. The tools come in later;
-    /// `ping` says which prev answers.
     fn open_paths_if_any(&mut self, paths: Vec<PathBuf>) -> Task<Message> {
         if paths.is_empty() {
             Task::none()
@@ -1589,11 +1391,6 @@ impl Prev {
     /// Runs `action` in window `id`, from its shortcut or a menu item: the
     /// window's document takes it first, then the app.
     fn shortcut(&mut self, id: window::Id, action: Action) -> Task<Message> {
-        if action == Action::Escape
-            && let Some(task) = self.answer_prompt(id, false)
-        {
-            return task;
-        }
         if action == Action::Escape
             && self
                 .windows
@@ -1649,7 +1446,7 @@ impl Prev {
                 if let Some(window) = self.windows.get_mut(&id) {
                     window.settings_open = true;
                 }
-                Task::batch([refresh_default_app_status(), self.assistant_tab_shown()])
+                refresh_default_app_status()
             }
             Action::ToggleFullscreen => self.set_fullscreen(id, None),
             Action::Escape => self.set_fullscreen(id, Some(false)),
@@ -1708,7 +1505,7 @@ impl Prev {
                     |name| name.to_string_lossy().into_owned(),
                 )
             }
-            _ => "prev".to_owned(),
+            _ => "Apochromatic".to_owned(),
         }
     }
 
@@ -1731,13 +1528,6 @@ impl Prev {
             Subscription::run(portal::accent_changes).map(Message::SystemAccent),
             Subscription::run(crate::external_events).map(Message::External),
             Subscription::run(prev::input::keyboard_changes).map(Message::KeyboardDirection),
-            match &self.models_path {
-                Some(path) => Subscription::run_with(path.clone(), |path| {
-                    ui::assistant::changes(path.clone())
-                })
-                .map(Message::Models),
-                None => Subscription::none(),
-            },
             window::close_events().map(Message::WindowClosed),
             window::close_requests().map(Message::CloseRequested),
             event::listen_with(|event, status, id| match (event, status) {
@@ -1789,36 +1579,22 @@ impl Prev {
         let Some(window) = self.windows.get(&id) else {
             return text("").into();
         };
-        // The assistant goes in the window's side, its whole height beside
-        // the bars, where the inspector goes; the window carries its
-        // messages back.
-        let side = || {
-            self.panel_view(id)
-                .map(|panel| panel.map(prev::ui::Outside::new))
-        };
-        let mut beside = None;
         let body = match &window.content {
-            Content::Start => {
-                beside = self.panel_view(id);
-                start_view(id)
+            Content::Start => start_view(id),
+            Content::Document(Document { pdf: Some(pdf), .. }) => {
+                pdf.view().map(move |message| Message::Pdf(id, message))
             }
-            Content::Document(Document { pdf: Some(pdf), .. }) => pdf
-                .view_with(side().map(|panel| panel.map(pdf_window::Message::Side)))
-                .map(move |message| Message::Pdf(id, message)),
             Content::Document(Document {
                 images: Some(images),
                 ..
             }) => images
-                .view_with(side().map(|panel| panel.map(image_window::Message::Side)))
+                .view()
                 .map(move |message| Message::Image(id, message)),
             Content::Document(Document {
                 markdown: Some(document),
                 ..
             }) => document
-                .view_with(
-                    &self.theme,
-                    side().map(|panel| panel.map(markdown::Message::Side)),
-                )
+                .view(&self.theme)
                 .map(move |message| Message::Markdown(id, message)),
             Content::Document(document) => with_close(id, document_view(document)),
         };
@@ -1840,11 +1616,6 @@ impl Prev {
         } else {
             full()
         };
-        // The panel keeps its side in every language, as the inspector does.
-        let body = match beside {
-            Some(panel) => iced::widget::row![body, panel].into(),
-            None => body,
-        };
         // Room for a transparent system title bar, in the chrome color, so
         // the bar shows prev's toolbar color behind its buttons and title.
         let body = if window.title_bar > 0.0 {
@@ -1862,8 +1633,7 @@ impl Prev {
         } else {
             body
         };
-        let prompt = self.agent_prompt(id).unwrap_or_else(full);
-        ui::smooth::smooth(stack![body, notice, drop, settings, prompt])
+        ui::smooth::smooth(stack![body, notice, drop, settings])
     }
 
     /// Motion is on only when both the settings and the system allow it.
@@ -2140,65 +1910,6 @@ impl Prev {
         }
         rows.into()
     }
-
-    /// The switches that make prev ask before an agent's tool of each
-    /// kind runs.
-    fn ask_before_view(&self) -> Element<'_, Message> {
-        let mut rows = column![ui::aligned(
-            ui::styled(prev::fl!("settings-ask-before-note"), Type::BodyMedium)
-                .style(style::on_surface_variant)
-        )]
-        .spacing(4);
-        for kind in tools::Kind::ALL {
-            let label = match kind {
-                tools::Kind::Read => prev::fl!("settings-ask-reading"),
-                tools::Kind::View => prev::fl!("settings-ask-viewing"),
-                tools::Kind::Markup => prev::fl!("settings-ask-marking-up"),
-                tools::Kind::Edit => prev::fl!("settings-ask-editing"),
-                tools::Kind::Sign => prev::fl!("settings-ask-signing"),
-                tools::Kind::Redact => prev::fl!("settings-ask-redacting"),
-                tools::Kind::Export => prev::fl!("settings-ask-exporting"),
-                tools::Kind::Print => prev::fl!("settings-ask-printing"),
-            };
-            rows = rows.push(
-                row![
-                    container(ui::styled(label, Type::BodyLarge)).width(Fill),
-                    toggler(kind.asks(&self.settings.ask_before))
-                        .on_toggle(move |asks| Message::AskBeforeToggled(kind, asks))
-                        .size(28)
-                        .style(style::switch),
-                ]
-                .spacing(16)
-                .align_y(Center),
-            );
-        }
-        rows.into()
-    }
-
-    /// The agents allowed to control prev, which Forget asks about again.
-    fn allowed_agents_view(&self) -> Element<'_, Message> {
-        if self.settings.allowed_agents.is_empty() {
-            return space().into();
-        }
-        row![
-            container(ui::aligned(
-                ui::styled(
-                    prev::fl!(
-                        "settings-allowed-agents",
-                        agents = self.settings.allowed_agents.join(", ")
-                    ),
-                    Type::BodyMedium
-                )
-                .style(style::on_surface_variant)
-            ))
-            .width(Fill),
-            ui::button(Kind::Text, prev::fl!("settings-forget-agents"))
-                .on_press(Message::ForgetAgents),
-        ]
-        .spacing(16)
-        .align_y(Center)
-        .into()
-    }
 }
 
 /// A list of font families, with `default` first for no choice.
@@ -2306,6 +2017,18 @@ struct LanguageChoice {
 impl std::fmt::Display for LanguageChoice {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter.write_str(&self.label)
+    }
+}
+
+fn bring_forward(id: window::Id) -> Task<Message> {
+    let focus = window::gain_focus(id);
+    if cfg!(target_os = "linux") {
+        Task::batch([
+            focus,
+            window::request_user_attention(id, Some(window::UserAttention::Informational)),
+        ])
+    } else {
+        focus
     }
 }
 
@@ -2424,7 +2147,7 @@ fn start_view(id: window::Id) -> Element<'static, Message> {
     let content = container(
         column![
             icon::filled(Icon::Draft, 64).style(style::primary_text),
-            ui::styled("prev", Type::DisplaySmall),
+            ui::styled("Apochromatic", Type::DisplaySmall),
             ui::styled(prev::fl!("app-start-hint"), Type::BodyLarge)
                 .style(style::on_surface_variant),
             ui::with_icon(Kind::Filled, Icon::FolderOpen, prev::fl!("app-start-open"))

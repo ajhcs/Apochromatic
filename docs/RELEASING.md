@@ -1,149 +1,36 @@
-# Releasing prev
+# Packaging Apochromatic
 
-Everything a release ships is built from this repository:
+Apochromatic uses its own app ID, installer upgrade code and GitHub repository. The application opens the fork's releases in a browser. It has no in-app installer or update signing key.
+
+The build recipes below come from upstream. The previous publisher's code signing and notarization accounts, domains and distribution channels do not apply to this fork. Configure your own before using the signing workflow. For local Windows builds, follow the README and the Windows CI packaging steps.
 
 | Path | What |
 |---|---|
-| `data/run.prev.desktop` | Desktop entry |
-| `data/run.prev.metainfo.xml` | AppStream metadata, with the release history |
+| `data/io.github.ajhcs.Apochromatic.desktop` | Desktop entry |
+| `data/io.github.ajhcs.Apochromatic.metainfo.xml` | AppStream metadata |
 | `data/icons/hicolor/` | App icon: the SVG and PNGs made from it |
-| `docs/prev.1` | Man page |
+| `docs/Apochromatic.1` | Man page |
 | `docs/THIRD-PARTY.md` | Bundled components and their licenses, from `scripts/third-party.py` |
 | `scripts/dist-install.sh` | Installs a build and the files above into a system layout; every package uses it |
-| `packaging/arch/` | AUR packages `prev` (release tarball) and `prev-git` |
+| `packaging/arch/` | AUR packages `Apochromatic` (release tarball) and `Apochromatic-git` |
 | `packaging/nfpm.yaml` | Debian and RPM packages, made with nfpm |
 | `packaging/appimage/build.sh` | The AppImage |
 | `packaging/flatpak/` | Flatpak manifest and the crate sources it builds from |
-| `packaging/windows/` | Windows MSI (WiX 5) and zip, made by `build.ps1`; `check-dlls.py`, which copies in the Visual C++ runtime prev.exe and heif.dll load and fails if they load any other DLL that neither ships nor comes with Windows; `install-test.ps1`; the ARM64 patch for mupdf-sys; `msvc-toolset.ps1`, which builds MuPDF with the installed Visual Studio's toolset; `bindgen-headers.ps1`, which has MuPDF's bindings read clang's own headers; `vcpkg/`, the pinned, decode-only `heif.dll` (move its baseline to update libheif, libde265 and aom) |
-| `packaging/macos/bundle.sh` | prev.app and its disk image, with an Info.plist for the file types it opens, for Apple Silicon or, with `--arch x86_64`, Intel Macs |
-| `packaging/macos/build-libheif.sh` | The decode-only libheif prev.app carries, from pinned, checksummed sources, for either kind of Mac (the Intel one needs nasm); update its versions and checksums for new libheif, libde265 and aom releases |
+| `packaging/windows/` | Windows MSI (WiX 5) and zip, made by `build.ps1`; `check-dlls.py`, which copies in the Visual C++ runtime Apochromatic.exe and heif.dll load and fails if they load any other DLL that neither ships nor comes with Windows; `install-test.ps1`; the ARM64 patch for mupdf-sys; `msvc-toolset.ps1`, which builds MuPDF with the installed Visual Studio's toolset; `bindgen-headers.ps1`, which has MuPDF's bindings read clang's own headers; `vcpkg/`, the pinned, decode-only `heif.dll` (move its baseline to update libheif, libde265 and aom) |
+| `packaging/macos/bundle.sh` | Apochromatic.app and its disk image, with an Info.plist for the file types it opens, for Apple Silicon or, with `--arch x86_64`, Intel Macs |
+| `packaging/macos/build-libheif.sh` | The decode-only libheif Apochromatic.app carries, from pinned, checksummed sources, for either kind of Mac (the Intel one needs nasm); update its versions and checksums for new libheif, libde265 and aom releases |
 | `scripts/cross-setup.sh` | Prepares Ubuntu to cross-compile for RISC-V |
 | `.github/workflows/release.yml` | Builds all of them for a tag and drafts the GitHub release |
-| `.github/workflows/install-test.yml`, `scripts/install-test.sh` | Installs each package on a clean system and starts prev: the MSI and zip in a Windows Server container without the Visual C++ Redistributable, the .deb, .rpm, AppImage, tarball and Flatpak in containers of the distributions they are for (RISC-V emulated), the disk images on macOS, the Intel one under Rosetta, checking that they link nothing outside the app and the system |
+| `.github/workflows/install-test.yml`, `scripts/install-test.sh` | Installs each package on a clean system and starts Apochromatic: the MSI and zip in a Windows Server container without the Visual C++ Redistributable, the .deb, .rpm, AppImage, tarball and Flatpak in containers of the distributions they are for (RISC-V emulated), the disk images on macOS, the Intel one under Rosetta, checking that they link nothing outside the app and the system |
 
 Each package is built for x86_64 and ARM64 on GitHub's runners of that
 architecture; the Linux .deb, .rpm and tarball are also cross-compiled
 for RISC-V, which has no runners. Both macOS disk images are built on
-Apple Silicon: `prev-X.Y.Z-arm64.dmg`, and `prev-X.Y.Z-x86_64.dmg` for
+Apple Silicon: `Apochromatic-X.Y.Z-arm64.dmg`, and `Apochromatic-X.Y.Z-x86_64.dmg` for
 Intel Macs, cross-compiled and started under Rosetta.
 
 Packages are built with `PREV_PRODUCTION=1`, which makes the installed
-copy: settings in `prev.toml` (`~/.config` on Linux, `%APPDATA%\prev` on
-Windows, `~/Library/Application Support/prev` on macOS), data under
-`prev`, app id `run.prev`, prev.run reversed (`run.prev.Prev` for the
-Flatpak, whose ids take three parts).
+copy: settings in `Apochromatic.toml` (`~/.config` on Linux, `%APPDATA%\Apochromatic` on
+Windows, `~/Library/Application Support/Apochromatic` on macOS), data under
+`Apochromatic`, app id `io.github.ajhcs.Apochromatic`.
 Builds without it are development builds.
-
-## Steps
-
-1. Update the version in `Cargo.toml` (the workspace version) and run
-   `cargo check` so `Cargo.lock` follows; update `pkgver` in
-   `packaging/arch/prev/PKGBUILD`, the version and date in `docs/prev.1`,
-   and add a `<release>` to the metainfo.
-2. Write the version's section in `CHANGELOG.md`; the release notes are
-   taken from it.
-3. After dependency changes, regenerate `docs/THIRD-PARTY.md` with
-   `python3 scripts/third-party.py` and `packaging/flatpak/cargo-sources.json`
-   with flatpak-builder-tools' `flatpak-cargo-generator.py Cargo.lock`.
-   `scripts/check-cargo-sources.py`, also run in CI, fails when the
-   Flatpak's list is missing a crate.
-4. Try the packaging without releasing: run the Release workflow by hand
-   (Actions, Release, Run workflow), which builds every package as an
-   artifact and runs the install test on them, or with "Packages to
-   build" only one system's, such as `gh workflow run release.yml -f
-   only=macos`. The install test runs again before a tag's release is
-   drafted, and a package that does not install and start on a clean
-   system stops it; to test a published release's files, run
-   `gh workflow run install-test.yml -f release=vX.Y.Z`.
-5. Tag and push: `git tag vX.Y.Z && git push origin vX.Y.Z`. The workflow
-   checks that the tag matches `Cargo.toml`, builds the packages and
-   drafts a release with them, `SHA256SUMS`, and a `PKGBUILD` with the
-   source checksum filled in, beside its `prev.install`. Check the draft
-   and publish it with `gh release edit vX.Y.Z --draft=false --latest`,
-   as yourself rather than from a workflow, whose publishing starts no
-   other workflow. Publishing rebuilds prev.run, whose pages show the
-   latest release's number and whose download table lists its files: a
-   row for each kind of package it has, and a row with none left out.
-   The pages and the README need a change only for what the files' names
-   don't say, such as a new macOS minimum or a new kind of package.
-6. AUR: in a clone of `ssh://aur@aur.archlinux.org/prev.git`, replace
-   `PKGBUILD` with the one from the release and copy
-   `packaging/arch/prev/prev.install`, run `makepkg --printsrcinfo >.SRCINFO`,
-   build it once with `makepkg`, commit and push. `prev-git` needs this
-   only when its PKGBUILD changes.
-7. The Flatpak is offered only as `prev-x86_64.flatpak` and
-   `prev-aarch64.flatpak` on the release; prev is not published on
-   Flathub.
-
-## Windows code signing
-
-Since 2.2.1 the MSI and `prev.exe` are signed with Microsoft's Azure
-Artifact Signing (formerly Trusted Signing), under the Scramble Tools
-LLC organization, which Windows shows as the publisher. The release
-workflow signs while the variables below are set, signing in to Azure
-with GitHub's OpenID Connect token, so no secret is stored. To set it
-up again, such as in a new account:
-
-1. In the Azure portal, with a subscription, register the resource
-   provider `Microsoft.CodeSigning` and create an Artifact Signing
-   account (the Basic plan is enough). Note its region's endpoint, such
-   as `https://eus.codesigning.azure.net`.
-2. In the account, give your own user the role "Artifact Signing
-   Identity Verifier", then make an identity validation of type
-   Organization for Scramble Tools. Microsoft checks the business's
-   registration and may ask for documents; this takes days.
-3. Once validated, create a certificate profile of type Public Trust,
-   program type None, from that validation; ours is
-   `Scramble-Tools-Authority` in the account `Scramble-Tools`.
-4. In Microsoft Entra ID, register an app, such as `prev`, and add a
-   federated credential for GitHub Actions: organization
-   `scrambletools`, repository `prev`, entity type Environment, name
-   `release`. GitHub names the run by its ids, so the subject is
-   `repo:scrambletools@339924107/prev@1388495165:environment:release`.
-   Give the app the role "Artifact Signing Certificate Profile Signer"
-   on the account (Access control (IAM), Add role assignment, then
-   search for the app by name).
-5. Set the repository variables (Settings, Secrets and variables,
-   Actions, Variables): `AZURE_CLIENT_ID` (the app's client ID),
-   `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `AZURE_SIGNING_ENDPOINT`,
-   `AZURE_SIGNING_ACCOUNT` and `AZURE_CERTIFICATE_PROFILE`. The signing
-   steps run once `AZURE_SIGNING_ACCOUNT` is set, and the job fails rather
-   than ship an unsigned file as signed.
-6. Try it without releasing: run the Release workflow by hand with
-   Windows only, and check the signature of `prev.exe` in the artifact.
-7. After each release, update prev on winget: manifests for
-   `ScrambleTools.prev` pointing at the release's MSIs, submitted as a
-   pull request to `microsoft/winget-pkgs`.
-
-## macOS signing
-
-As for triib and plaa: releases carry Scramble Tools' Developer ID
-signature and are notarized, so Gatekeeper opens a downloaded copy
-without asking. `bundle.sh` signs the libraries the app carries, then
-the app, with the hardened runtime and a secure timestamp, with the
-identity in `PREV_SIGN_IDENTITY` where it is set, else ad hoc, from the
-keychain in `PREV_SIGN_KEYCHAIN`, unlocked with
-`PREV_SIGN_KEYCHAIN_PASSWORD`. Given `PREV_NOTARY_KEY`,
-`PREV_NOTARY_KEY_ID` and `PREV_NOTARY_ISSUER`, it has the app notarized
-and staples its ticket, so it opens without asking Apple's servers once
-out of the disk image, then signs the disk image, has it notarized and
-staples it too.
-
-The release workflow's macOS job runs in the environment `release` and
-reads the same variables and secrets as triib's and plaa's: the
-repository variables `MACOS_APP_IDENTITY`, `APPLE_API_KEY_ID` and
-`APPLE_API_ISSUER`, and the environment's secrets `MACOS_APP_P12`, the
-Developer ID Application certificate with its key, `MACOS_P12_PASSWORD`
-and `APPLE_API_KEY`, the API key's .p8 file, both base64 encoded. Until
-`MACOS_APP_IDENTITY` is set the app is signed ad hoc; once it is, the
-job checks that the app, every library and the disk image are signed by
-it, that the app and the disk image are notarized with their tickets
-stapled, and that Gatekeeper accepts both, and the install test asks
-Gatekeeper again. A Homebrew cask can follow.
-
-## The Hyprland rule
-
-Some Hyprland setups make every window slightly see-through. `scripts/install.sh`
-adds a rule keeping prev opaque; packages cannot change a user's
-configuration, so the AUR package prints the rule after installing and
-the README shows it.

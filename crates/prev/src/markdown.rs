@@ -94,11 +94,6 @@ pub enum Message {
     /// manager draws no title bar; the app handles them.
     ToggleFullscreen,
     CloseWindow,
-    /// Open or close the assistant panel, which the app keeps.
-    ToggleAssistant,
-    /// A message from the app's panel in this window's side, which the
-    /// app takes back.
-    Side(crate::ui::Outside),
     /// Exporting the document as a picture: the dialog and its choices,
     /// the save dialog, and the result.
     Export,
@@ -392,8 +387,6 @@ pub struct MarkdownWindow {
     source_share: f32,
     /// The text fills the window rather than keeping to `MAX_WIDTH`.
     full_width: bool,
-    /// Whether the app shows its assistant panel beside this window.
-    assistant_shown: bool,
     /// Whether the window is full screen, for the toolbar's button.
     fullscreen: bool,
     pointer_inside: bool,
@@ -460,7 +453,7 @@ fn file_signature(path: &Path) -> Option<(std::time::SystemTime, u64)> {
 fn watch(path: PathBuf, watching: Arc<AtomicBool>) -> mpsc::UnboundedReceiver<()> {
     let (sender, receiver) = mpsc::unbounded();
     std::thread::Builder::new()
-        .name("prev-markdown-watch".into())
+        .name("Apochromatic-markdown-watch".into())
         .spawn(move || {
             let mut last = file_signature(&path);
             while watching.load(Ordering::Relaxed) {
@@ -626,22 +619,6 @@ impl MarkdownWindow {
         }
     }
 
-    /// Shows the assistant button pressed, or not.
-    /// Whether the window shows a panel of its own on the right, which the
-    /// app's assistant would otherwise share the side with.
-    pub fn has_side_panel(&self) -> bool {
-        self.inspector
-    }
-
-    pub fn set_assistant_shown(&mut self, shown: bool) {
-        self.assistant_shown = shown;
-        // One panel at a time on the right: the assistant takes the
-        // inspector's place.
-        if shown {
-            self.inspector = false;
-        }
-    }
-
     /// Shows the full screen button as the window is.
     pub fn set_fullscreen(&mut self, fullscreen: bool) {
         self.fullscreen = fullscreen;
@@ -693,7 +670,6 @@ impl MarkdownWindow {
             inspector_width: component::SIDE_SHEET_RESIZE,
             source_share,
             full_width: false,
-            assistant_shown: false,
             fullscreen: false,
             pointer_inside: true,
             scroll_id: Id::unique(),
@@ -1035,9 +1011,7 @@ impl MarkdownWindow {
             | Message::OpenSettings
             | Message::Open
             | Message::ToggleFullscreen
-            | Message::CloseWindow
-            | Message::ToggleAssistant
-            | Message::Side(_) => Task::none(),
+            | Message::CloseWindow => Task::none(),
             Message::Export => {
                 if self.items.is_empty() {
                     return Task::none();
@@ -2951,16 +2925,6 @@ impl MarkdownWindow {
     }
 
     pub fn view(&self, theme: &Theme) -> Element<'_, Message> {
-        self.view_with(theme, None)
-    }
-
-    /// The window, with `side` in the place of a panel on the right: the
-    /// window's whole height, beside the bars, as the inspector is.
-    pub fn view_with<'a>(
-        &'a self,
-        theme: &Theme,
-        side: Option<Element<'a, Message>>,
-    ) -> Element<'a, Message> {
         let body: Element<'_, Message> = match &self.error {
             Some(error) => container(component::empty_state(
                 Icon::Error,
@@ -3000,9 +2964,6 @@ impl MarkdownWindow {
                 self.inspector_width.value,
                 Message::InspectorResized,
             ));
-        }
-        if let Some(side) = side {
-            window = window.push(side);
         }
         let page = container(window)
             .width(Fill)
@@ -3088,24 +3049,18 @@ impl MarkdownWindow {
         if self.items.is_empty() {
             return Task::none();
         }
-        match self.printout() {
-            Ok((printout, title)) => Task::perform(printout.print(title), Message::PrintFinished),
-            Err(error) => {
-                self.notice = Some(error);
-                Task::none()
-            }
-        }
-    }
-
-    /// The document drawn on pages of paper, with the name the print
-    /// queue shows.
-    pub fn printout(&self) -> Result<(print::Printout, String), String> {
         let title = self
             .path
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_default();
-        Ok((self.draw_printout()?, title))
+        match self.draw_printout() {
+            Ok(printout) => Task::perform(printout.print(title), Message::PrintFinished),
+            Err(error) => {
+                self.notice = Some(error);
+                Task::none()
+            }
+        }
     }
 
     /// The document as printed: `width` pixels wide on the paper's white,
@@ -3126,7 +3081,7 @@ impl MarkdownWindow {
         let theme = self.theme.borrow().clone().ok_or_else(failed)?;
         let scheme = ui::Scheme::of(&theme);
         let theme = if scheme.dark {
-            ui::scheme::theme("prev".to_owned(), scheme.seed, false)
+            ui::scheme::theme("Apochromatic".to_owned(), scheme.seed, false)
         } else {
             theme
         };
@@ -3579,23 +3534,13 @@ impl MarkdownWindow {
         slots.push((search, SEARCH_WIDTH, Some(1)));
         let panels = slots.len();
         slots.push((
-            // The assistant sits beside the inspector, as in PDF and image
-            // windows, where it comes before the markup button.
-            component::group([
-                component::toggle_tool(
-                    Icon::Info,
-                    crate::fl!("markdown-inspector"),
-                    self.inspector,
-                    Message::ToggleInspector,
-                ),
-                component::toggle_tool(
-                    Icon::SmartToy,
-                    crate::fl!("assistant-title"),
-                    self.assistant_shown,
-                    Message::ToggleAssistant,
-                ),
-            ]),
-            DIVIDER_WIDTH + tools(2.0) + 8.0,
+            component::group([component::toggle_tool(
+                Icon::Info,
+                crate::fl!("markdown-inspector"),
+                self.inspector,
+                Message::ToggleInspector,
+            )]),
+            DIVIDER_WIDTH + tools(1.0) + 8.0,
             Some(3),
         ));
         if self.kind == Kind::Markdown {

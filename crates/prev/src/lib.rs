@@ -1,6 +1,5 @@
 //! Shared pieces of the prev application.
 
-pub mod control;
 pub mod default_app;
 pub mod dialog;
 pub mod dnd;
@@ -20,7 +19,6 @@ pub mod instance;
 #[path = "instance_windows.rs"]
 pub mod instance;
 pub mod markdown;
-pub mod mcp;
 #[cfg(target_os = "macos")]
 pub mod menu_macos;
 pub mod omarchy;
@@ -36,7 +34,6 @@ pub mod shortcuts;
 #[cfg(target_os = "macos")]
 pub mod title_bar_macos;
 pub mod ui;
-pub mod update;
 // scramble-ui's layout macros, which follow the interface's direction,
 // where prev's own were.
 pub use scramble_ui::{column, line, row};

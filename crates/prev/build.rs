@@ -1,6 +1,6 @@
 //! Rebuilds prev when its translations change, and records the commit
 //! and time it is built from for its version line. On Windows, also puts
-//! prev's icon and version details into prev.exe, for Explorer, the
+//! Apochromatic's icon and version details into Apochromatic.exe, for Explorer, the
 //! taskbar and Alt+Tab; other systems take their icons from the desktop
 //! entry.
 
@@ -77,14 +77,17 @@ fn main() {
     let mut resource = winresource::WindowsResource::new();
     resource
         .set_icon("../../packaging/windows/prev.ico")
-        .set("ProductName", "prev")
-        .set("FileDescription", "prev, a document and image viewer")
-        .set("CompanyName", "Scramble Tools")
+        .set("ProductName", "Apochromatic")
+        .set(
+            "FileDescription",
+            "Apochromatic, a document and image viewer",
+        )
+        .set("CompanyName", "ajhcs")
         .set(
             "LegalCopyright",
             "Scramble Tools. Free software under the GNU AGPL-3.0",
         )
-        .set("OriginalFilename", "prev.exe");
+        .set("OriginalFilename", "Apochromatic.exe");
     if let Err(error) = resource.compile() {
         panic!("could not embed prev's icon: {error}");
     }

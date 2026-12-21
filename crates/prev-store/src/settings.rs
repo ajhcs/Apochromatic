@@ -1,6 +1,6 @@
-//! User settings, stored as TOML in `$XDG_CONFIG_HOME/prev.toml`
-//! (`prev-dev.toml` for development builds). Settings kept in the older
-//! `$XDG_CONFIG_HOME/prev/settings.toml` are read when the new file does
+//! User settings, stored as TOML in `$XDG_CONFIG_HOME/Apochromatic.toml`
+//! (`Apochromatic-dev.toml` for development builds). Settings kept in the older
+//! `$XDG_CONFIG_HOME/Apochromatic/settings.toml` are read when the new file does
 //! not exist yet.
 
 use std::io;
@@ -33,7 +33,7 @@ pub struct Settings {
     #[serde(alias = "omarchy-palette")]
     pub system_accent: bool,
     /// The color picked for the scheme, as "#RRGGBB", used when the system
-    /// accent is off or the system has none; prev's blue when unset.
+    /// accent is off or the system has none; Apochromatic's blue when unset.
     pub accent_color: Option<String>,
     /// Float the toolbar over the document and hide it while the pointer
     /// is outside the window.
@@ -48,19 +48,13 @@ pub struct Settings {
     /// Family name of the font for raw text: code, text files and Markdown's source; the system's monospace font
     /// when unset or not installed.
     pub editor_font: Option<String>,
-    /// Family name of the font Markdown documents are shown in; prev's own font when unset or not installed.
+    /// Family name of the font Markdown documents are shown in; Apochromatic's own font when unset or not installed.
     pub document_font: Option<String>,
     /// Edit text with vim's keys.
     pub vim_mode: bool,
     /// The share of a Markdown window's width the source takes beside the document, where the line between them was
     /// last left.
     pub source_share: f32,
-    /// Let programs such as AI agents control prev over its control
-    /// channel, through `prev --mcp`.
-    pub outside_control: bool,
-    /// The agents, by the names they give, that the user allowed to
-    /// control prev. Others are asked about on their first connection.
-    pub allowed_agents: Vec<String>,
     /// Folder of the signature library.
     #[serde(with = "home_path")]
     pub signatures: PathBuf,
@@ -73,19 +67,9 @@ pub struct Settings {
     /// Keyboard shortcuts replacing the defaults: an action's name, such
     /// as `export`, set to a shortcut such as "Ctrl+E", a list of them, or
     /// an empty list for none; and the same in `linux`, `windows` and
-    /// `macos` tables, which apply only on that system. prev reads it; the
+    /// `macos` tables, which apply only on that system. Apochromatic reads it; the
     /// Settings dialog does not show it.
     pub keys: toml::Table,
-    /// The kinds of tool prev asks the user about before an agent's call
-    /// runs.
-    pub ask_before: AskBefore,
-    /// Models set up before the apps shared them, which prev moves to the
-    /// shared file as it starts; kept here only until they are there.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub assistant_models: Vec<toml::Table>,
-    /// The id of the model the panel uses, of those in the file the
-    /// apps share.
-    pub assistant_model: Option<String>,
 }
 
 impl Default for Settings {
@@ -109,63 +93,10 @@ impl Default for Settings {
             document_font: None,
             vim_mode: false,
             source_share: 0.5,
-            outside_control: true,
-            allowed_agents: Vec::new(),
             signatures: locations.signatures,
             versions: locations.versions,
             bookmarks: locations.bookmarks,
             keys: toml::Table::new(),
-            ask_before: AskBefore::default(),
-            assistant_models: Vec::new(),
-            assistant_model: None,
-        }
-    }
-}
-
-/// Whether prev asks before an agent's tool of each kind runs. Signing,
-/// applying redactions and printing ask at first, as Undo cannot take
-/// them back; printing asks for the assistant too, as paper is spent.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default, rename_all = "kebab-case")]
-pub struct AskBefore {
-    pub reading: bool,
-    pub viewing: bool,
-    pub marking_up: bool,
-    pub editing: bool,
-    pub signing: bool,
-    pub redacting: bool,
-    pub exporting: bool,
-    pub printing: bool,
-}
-
-impl AskBefore {
-    /// Asking before nothing: for the assistant, which acts on what the
-    /// user asks it.
-    pub fn never() -> Self {
-        Self {
-            reading: false,
-            viewing: false,
-            marking_up: false,
-            editing: false,
-            signing: false,
-            redacting: false,
-            exporting: false,
-            printing: false,
-        }
-    }
-}
-
-impl Default for AskBefore {
-    fn default() -> Self {
-        Self {
-            reading: false,
-            viewing: false,
-            marking_up: false,
-            editing: false,
-            signing: true,
-            redacting: true,
-            exporting: false,
-            printing: true,
         }
     }
 }
@@ -306,26 +237,6 @@ mod tests {
     }
 
     #[test]
-    fn models_from_before_sharing_are_read_until_moved() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("prev.toml");
-        let text = "assistant-model = \"ollama-a\"\n\n[[assistant-models]]\nid = \"ollama-a\"\nprovider = \"ollama\"\nmodel = \"a\"\n";
-        std::fs::write(&path, text).unwrap();
-        let mut loaded = Settings::load_or_create(&path, None).unwrap();
-        assert_eq!(loaded.assistant_models.len(), 1);
-        assert!(
-            std::fs::read_to_string(&path)
-                .unwrap()
-                .contains("[[assistant-models]]")
-        );
-        loaded.assistant_models.clear();
-        loaded.save_to(&path).unwrap();
-        let saved = std::fs::read_to_string(&path).unwrap();
-        assert!(!saved.contains("assistant-models"));
-        assert!(saved.contains("assistant-model = \"ollama-a\""));
-    }
-
-    #[test]
     fn round_trip() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("nested").join("settings.toml");
@@ -334,8 +245,6 @@ mod tests {
             system_accent: false,
             auto_hide_toolbar: true,
             signatures: PathBuf::from("/srv/signatures"),
-            allowed_agents: vec!["claude-code".to_owned()],
-            assistant_model: Some("ollama-qwen3.8".to_owned()),
             ..Settings::default()
         };
         settings.save_to(&path).unwrap();
@@ -345,15 +254,7 @@ mod tests {
         assert!(text.contains("auto-hide-toolbar = true"), "{text}");
         assert!(text.contains("corner-radius = 20"), "{text}");
         assert!(text.contains("animations = false"), "{text}");
-        assert!(text.contains("outside-control = true"), "{text}");
-        assert!(text.contains("[ask-before]"), "{text}");
-        assert!(text.contains("signing = true"), "{text}");
-        assert!(!text.contains("[[assistant-models]]"), "{text}");
         assert_eq!(Settings::load_from(&path).unwrap(), settings);
-        assert!(
-            text.contains("allowed-agents = [\"claude-code\"]"),
-            "{text}"
-        );
         assert!(text.contains("overlay-transparency = 25"), "{text}");
         assert!(text.contains("signatures = \"/srv/signatures\""), "{text}");
         assert!(text.contains("versions = "), "{text}");
@@ -362,18 +263,23 @@ mod tests {
     }
 
     #[test]
-    fn printing_asks_in_settings_saved_before_it_could() {
+    fn legacy_automation_keys_are_ignored_and_not_saved() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("prev.toml");
-        std::fs::write(&path, "[ask-before]\nsigning = false\nexporting = true\n").unwrap();
-        let ask = Settings::load_from(&path).unwrap().ask_before;
-        assert!(!ask.signing && ask.exporting && ask.printing);
+        let path = dir.path().join("Apochromatic.toml");
+        std::fs::write(&path, "auto-hide-toolbar = true\noutside-control = true\nassistant-model = 'old'\n[ask-before]\nsigning = true\n").unwrap();
+        let settings = Settings::load_from(&path).unwrap();
+        assert!(settings.auto_hide_toolbar);
+        settings.save_to(&path).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        for key in ["outside-control", "assistant-model", "ask-before"] {
+            assert!(!text.contains(key));
+        }
     }
 
     #[test]
     fn keys_are_kept_when_saving() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("prev.toml");
+        let path = dir.path().join("Apochromatic.toml");
         std::fs::write(
             &path,
             "animations = false\n\n[keys]\nexport = \"Ctrl+E\"\nfind-next = [\"Ctrl+G\", \"F3\"]\n\n[keys.macos]\nexport = \"Cmd+Shift+E\"\n",
@@ -392,7 +298,7 @@ mod tests {
     fn paths_under_home_use_a_tilde() {
         let home = crate::paths::home().unwrap();
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("prev.toml");
+        let path = dir.path().join("Apochromatic.toml");
         let versions = home.join("Archive").join("versions");
         let settings = Settings {
             versions: versions.clone(),
@@ -410,10 +316,10 @@ mod tests {
     #[test]
     fn a_new_file_takes_over_the_legacy_one_and_lists_everything() {
         let dir = tempfile::tempdir().unwrap();
-        let legacy = dir.path().join("prev").join("settings.toml");
+        let legacy = dir.path().join("Apochromatic").join("settings.toml");
         std::fs::create_dir_all(legacy.parent().unwrap()).unwrap();
         std::fs::write(&legacy, "appearance = \"dark\"\n").unwrap();
-        let path = dir.path().join("prev.toml");
+        let path = dir.path().join("Apochromatic.toml");
         let loaded = Settings::load_or_create(&path, Some(&legacy)).unwrap();
         assert_eq!(loaded.appearance, Appearance::Dark);
         let text = std::fs::read_to_string(&path).unwrap();

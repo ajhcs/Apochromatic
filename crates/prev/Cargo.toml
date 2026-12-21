@@ -1,17 +1,20 @@
 [package]
-name = "prev"
+name = "apochromatic"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[lib]
+name = "prev"
+
+[[bin]]
+name = "Apochromatic"
+path = "src/main.rs"
+
 [lints]
 workspace = true
-
-[features]
-# Settings shows an update to the next release that does nothing, for the website's pictures.
-example-update = []
 
 # Embeds the icon and version details on Windows; see build.rs.
 [build-dependencies]
@@ -24,8 +27,8 @@ iced = { version = "0.14", features = ["advanced", "canvas", "highlighter", "ima
 iced_runtime = "0.14"
 # Where a code block starts and ends, with the options iced's Markdown parses with.
 pulldown-cmark = "0.12"
-scramble-ui = { workspace = true, features = ["update"] }
-# The interface's text, from i18n/<language>/prev.ftl (Project Fluent).
+scramble-ui.workspace = true
+# The interface's text, from i18n/<language>/apochromatic.ftl (Project Fluent).
 i18n-embed = { version = "0.16", features = ["desktop-requester", "fluent-system"] }
 i18n-embed-fl = "0.10"
 rust-embed = { version = "8", features = ["debug-embed"] }
@@ -33,7 +36,6 @@ image = { version = "0.25", default-features = false, features = ["png"] }
 raw-window-handle = "0.6"
 resvg = "0.46"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
 interprocess = "2"
 tempfile = "3"
 tiff = { version = "0.11", default-features = false, features = ["lzw"] }
@@ -45,11 +47,6 @@ usvg = "0.46"
 prev-image.workspace = true
 prev-pdf.workspace = true
 prev-store.workspace = true
-prev-assist.workspace = true
-rmcp = { version = "3", default-features = false, features = ["server", "transport-io"] }
-tokio = { version = "1", features = ["rt", "sync"] }
-schemars = "1"
-base64 = "0.22"
 
 
 # The desktop portal and Wayland drag and drop; Windows has its own side

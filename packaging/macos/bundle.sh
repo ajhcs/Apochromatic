@@ -1,6 +1,6 @@
 #!/bin/bash
-# Builds prev.app on macOS: the release binary, its icon, and an
-# Info.plist that declares the files prev opens, so Finder offers it in
+# Builds Apochromatic.app on macOS: the release binary, its icon, and an
+# Info.plist that declares the files Apochromatic opens, so Finder offers it in
 # Open With and hands it files through the app delegate. The app is
 # signed ad hoc, which Apple Silicon needs to run it at all, unless
 # given a Developer ID (docs/RELEASING.md).
@@ -44,9 +44,9 @@ esac
 
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' "$root/Cargo.toml" | head -1)
 if [ -n "${PREV_PRODUCTION:-}" ]; then
-    name=prev; id=run.prev
+    name=Apochromatic; id=io.github.ajhcs.Apochromatic
 else
-    name=prev-dev; id=run.prev.dev
+    name=Apochromatic-dev; id=io.github.ajhcs.Apochromatic.dev
 fi
 
 # bindgen, for MuPDF's bindings, needs libclang: the Command Line Tools'
@@ -61,33 +61,33 @@ if [ -z "${LIBCLANG_PATH:-}" ]; then
     done
 fi
 if [ "$arch" = "$(uname -m)" ]; then
-    cargo build --release --locked -p prev --manifest-path "$root/Cargo.toml"
-    binary="$root/target/release/prev"
+    cargo build --release --locked -p apochromatic --manifest-path "$root/Cargo.toml"
+    binary="$root/target/release/Apochromatic"
 else
-    cargo build --release --locked -p prev --manifest-path "$root/Cargo.toml" --target "$triple"
-    binary="$root/target/$triple/release/prev"
+    cargo build --release --locked -p apochromatic --manifest-path "$root/Cargo.toml" --target "$triple"
+    binary="$root/target/$triple/release/Apochromatic"
 fi
 
 app="$out/$name.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$app/Contents/Frameworks"
-cp "$binary" "$app/Contents/MacOS/prev"
+cp "$binary" "$app/Contents/MacOS/Apochromatic"
 
 # The icon: each size an .iconset asks for, from the PNGs the Linux
 # packages use; 1024 is scaled up from 512.
 icons="$root/data/icons/hicolor"
-iconset=$(mktemp -d)/prev.iconset
+iconset=$(mktemp -d)/Apochromatic.iconset
 mkdir -p "$iconset"
 for size in 16 32 128 256 512; do
-    cp "$icons/${size}x${size}/apps/run.prev.png" "$iconset/icon_${size}x${size}.png"
+    cp "$icons/${size}x${size}/apps/io.github.ajhcs.Apochromatic.png" "$iconset/icon_${size}x${size}.png"
 done
-cp "$icons/32x32/apps/run.prev.png" "$iconset/icon_16x16@2x.png"
-cp "$icons/64x64/apps/run.prev.png" "$iconset/icon_32x32@2x.png"
-cp "$icons/256x256/apps/run.prev.png" "$iconset/icon_128x128@2x.png"
-cp "$icons/512x512/apps/run.prev.png" "$iconset/icon_256x256@2x.png"
-sips -z 1024 1024 "$icons/512x512/apps/run.prev.png" \
+cp "$icons/32x32/apps/io.github.ajhcs.Apochromatic.png" "$iconset/icon_16x16@2x.png"
+cp "$icons/64x64/apps/io.github.ajhcs.Apochromatic.png" "$iconset/icon_32x32@2x.png"
+cp "$icons/256x256/apps/io.github.ajhcs.Apochromatic.png" "$iconset/icon_128x128@2x.png"
+cp "$icons/512x512/apps/io.github.ajhcs.Apochromatic.png" "$iconset/icon_256x256@2x.png"
+sips -z 1024 1024 "$icons/512x512/apps/io.github.ajhcs.Apochromatic.png" \
     --out "$iconset/icon_512x512@2x.png" >/dev/null
-iconutil -c icns "$iconset" -o "$app/Contents/Resources/prev.icns"
+iconutil -c icns "$iconset" -o "$app/Contents/Resources/Apochromatic.icns"
 
 cat > "$app/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -97,8 +97,8 @@ cat > "$app/Contents/Info.plist" <<EOF
     <key>CFBundleName</key><string>$name</string>
     <key>CFBundleDisplayName</key><string>$name</string>
     <key>CFBundleIdentifier</key><string>$id</string>
-    <key>CFBundleExecutable</key><string>prev</string>
-    <key>CFBundleIconFile</key><string>prev</string>
+    <key>CFBundleExecutable</key><string>Apochromatic</string>
+    <key>CFBundleIconFile</key><string>Apochromatic</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>$version</string>
     <key>CFBundleVersion</key><string>$version</string>
@@ -106,7 +106,7 @@ cat > "$app/Contents/Info.plist" <<EOF
     <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSHumanReadableCopyright</key><string>AGPL-3.0-or-later</string>
-    <key>NSLocalNetworkUsageDescription</key><string>The print panel looks for printers on your network. prev itself does not use the network.</string>
+    <key>NSLocalNetworkUsageDescription</key><string>The print panel looks for printers on your network. Apochromatic itself does not use the network.</string>
     <key>CFBundleDocumentTypes</key>
     <array>
         <dict>
@@ -230,7 +230,7 @@ if [ -n "${PREV_NOTARY_KEY:-}" ]; then
         --issuer "${PREV_NOTARY_ISSUER:?}")
     # The app on its own first, so its ticket goes with it out of the
     # disk image and it opens without asking Apple's servers.
-    archive=$(mktemp -d)/prev.zip
+    archive=$(mktemp -d)/Apochromatic.zip
     ditto -c -k --keepParent "$app" "$archive"
     notarize "$archive" "$app"
 fi

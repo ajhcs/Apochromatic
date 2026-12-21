@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""prev's website in every language the app speaks.
+"""Apochromatic's website in every language the app speaks.
 
 The English pages in site/ are the source. Their text is found block by
 block, a paragraph, heading, list item, table cell, caption or link with
@@ -11,7 +11,7 @@ for search engines, and right to left where the language reads so.
 
   site-i18n.py extract           writes site/i18n/en.json, the source
   site-i18n.py check [LANG...]   says what each language lacks or breaks
-  site-i18n.py build OUT RELEASE writes the pages into OUT
+  site-i18n.py build OUT writes the pages into OUT
 
 In the catalog, a tag with attributes stands as a short name, such as
 <a1>...</a1> for the block's first link, which the build puts back from
@@ -19,10 +19,6 @@ the English, and release numbers such as 2.2.2 stand as {v}: so a
 translator sees only the words, and a new release or link does not make
 the translations of a block stale.
 
-The build fills in the download table from RELEASE, the latest release
-as GitHub's API describes it: the release number the pages show, and
-each row's links from the files the release has. A row whose files the
-release lacks is left out, and the build says so.
 """
 
 import hashlib
@@ -38,7 +34,7 @@ SITE = ROOT / "site"
 CATALOGS = SITE / "i18n"
 APP_I18N = ROOT / "i18n"
 PAGES = ["index.html", "guide.html", "specs.html"]
-ORIGIN = "https://prev.run"
+ORIGIN = "https://ajhcs.github.io/Apochromatic"
 # Languages that read right to left.
 RIGHT_TO_LEFT = {"ar", "fa", "he", "ur"}
 # A language that holds only what it spells differently, and takes the
@@ -62,10 +58,7 @@ ATTRIBUTES = {"alt", "title", "aria-label", "placeholder"}
 # Not \b, which an underscore defeats, as in prev_2.2.2-1_amd64.deb.
 VERSION = re.compile(r"(?<![\d.])\d+\.\d+\.\d+(?![\d.])")
 # Extra text the build adds to translated pages, not in the English.
-EXTRAS = {
-    "extra:policy-note": "This translation is given for convenience; the "
-    "English version of this policy is the one that applies.",
-}
+EXTRAS = {}
 
 
 def key_of(text):
@@ -246,7 +239,7 @@ def languages():
     """The app's languages, with their names in themselves."""
     found = {}
     for folder in sorted(APP_I18N.iterdir()):
-        ftl = folder / "prev.ftl"
+        ftl = folder / "apochromatic.ftl"
         if not ftl.is_file():
             continue
         values = dict(
@@ -389,109 +382,7 @@ def redirect_script(names):
     return REDIRECT % json.dumps(table, sort_keys=True)
 
 
-# The download table's rows, by the files that fill them in: each
-# pattern takes the release number and names the processor.
-RELEASE_FILES = {
-    "msi": r"prev-{v}-(?P<arch>[^-]+)\.msi",
-    "zip": r"prev-{v}-(?P<arch>[^-]+)-windows\.zip",
-    "dmg": r"prev-{v}-(?P<arch>[^-]+)\.dmg",
-    "deb": r"prev_{v}-1_(?P<arch>[^.]+)\.deb",
-    "rpm": r"prev-{v}-1\.(?P<arch>[^.]+)\.rpm",
-    "flatpak": r"prev-(?P<arch>[^-.]+)\.flatpak",
-    "appimage": r"prev-{v}-(?P<arch>[^-]+)\.AppImage",
-    "tar": r"prev-{v}-(?P<arch>[^-]+)-linux\.tar\.gz",
-}
-# What each processor is called, and in what order, in a row of each kind.
-PROCESSORS = {"x64": "x64", "x86_64": "x86_64", "amd64": "x86_64",
-              "arm64": "ARM64", "aarch64": "ARM64", "riscv64": "RISC-V"}
-MAC_PROCESSORS = {"arm64": "Apple Silicon", "x86_64": "Intel"}
-PROCESSOR_ORDER = ["x64", "x86_64", "amd64", "arm64", "aarch64", "riscv64"]
-MAC_ORDER = ["arm64", "x86_64"]
-
-
-def page_version():
-    """The release the English pages show as the current one, on the home
-    page's download button, which the build replaces with the latest
-    release's wherever it shows. Older releases they name, such as the
-    one Windows signing began with, stay as they are."""
-    shown = re.search(r">Download prev (\S+)</a>", (SITE / "index.html").read_text())
-    if not shown or not VERSION.fullmatch(shown.group(1)):
-        sys.exit("site/index.html should have a Download prev X.Y.Z button")
-    return shown.group(1)
-
-
-def pkgbuild_processors():
-    """The processors the Arch PKGBUILD builds for, from its arch=(), as
-    the download table names them. Each release's PKGBUILD is this one,
-    with the source's checksum filled in."""
-    pkgbuild = (ROOT / "packaging/arch/prev/PKGBUILD").read_text()
-    found = re.search(r"^arch=\(([^)]*)\)", pkgbuild, re.M)
-    if not found:
-        sys.exit("packaging/arch/prev/PKGBUILD should have an arch=() line")
-    arches = re.findall(r"'([^']+)'", found.group(1))
-    arches.sort(key=lambda arch: PROCESSOR_ORDER.index(arch)
-                if arch in PROCESSOR_ORDER else len(PROCESSOR_ORDER))
-    return " · ".join(PROCESSORS.get(arch, arch) for arch in arches)
-
-
-def fill_release(out, release, shown, warn):
-    """A built page with its download table filled in from the release,
-    and the release number SHOWN in its text made the release's. WARN is
-    called with each row left out."""
-    version = release["tag_name"].removeprefix("v")
-    files = {asset["name"]: asset["browser_download_url"] for asset in release["assets"]}
-
-    def links(kind):
-        pattern = re.compile(RELEASE_FILES[kind].replace("{v}", re.escape(version)))
-        matches = [(match, files[name]) for name in files if (match := pattern.fullmatch(name))]
-        names, order = (MAC_PROCESSORS, MAC_ORDER) if kind == "dmg" else (PROCESSORS, PROCESSOR_ORDER)
-
-        def rank(entry):
-            arch = entry[0]["arch"]
-            return (order.index(arch) if arch in order else len(order), arch)
-
-        return " · ".join(
-            f'<a href="{url}">{names.get(match["arch"], match["arch"])}</a>'
-            for match, url in sorted(matches, key=rank)
-        )
-
-    def row(match):
-        kind, body = match.group(1), match.group(2)
-        if kind == "arch":
-            if "PKGBUILD" in files:
-                # Built from source, so the processors are the PKGBUILD's.
-                found = pkgbuild_processors()
-                return "<tr>" + body.replace("<span data-release-links></span>", found) + "</tr>"
-            warn(f"no PKGBUILD in {release['tag_name']}, so no Arch row")
-            return ""
-        if kind not in RELEASE_FILES:
-            sys.exit(f"no files fill in a {kind} row")
-        found = links(kind)
-        if not found:
-            warn(f"no {kind} files in {release['tag_name']}, so no {kind} row")
-            return ""
-        return "<tr>" + body.replace("<span data-release-links></span>", found) + "</tr>"
-
-    out = re.sub(r'<tr data-release="([a-z]+)">(.*?)</tr>', row, out, flags=re.S)
-
-    def asset_link(match):
-        name = match.group(1)
-        if name not in files:
-            sys.exit(f"the latest release, {release['tag_name']}, has no {name}")
-        return f'href="{files[name]}"'
-
-    out = re.sub(r'href="[^"]*" data-asset="([^"]+)"', asset_link, out)
-    # The release number in the text, not in links or attributes.
-    return re.sub(
-        r">([^<]*)<",
-        lambda m: ">" + VERSION.sub(
-            lambda n: version if n.group(0) == shown else n.group(0), m.group(1)
-        ) + "<",
-        out,
-    )
-
-
-def build_page(page, language, names, source_texts, release, shown, warn):
+def build_page(page, language, names):
     source, found = segments(page)
     found_translations = {} if language == "en" else translations(language)
     replacements = []
@@ -529,16 +420,7 @@ def build_page(page, language, names, source_texts, release, shown, warn):
         count=1,
         flags=re.S,
     )
-    note = found_translations.get("extra:policy-note")
-    if note and page == "index.html":
-        out = re.sub(
-            r'(<section id="code-signing" class="policy">\s*<h2>.*?</h2>)',
-            lambda m: m.group(1) + f'\n    <p class="small">{note}</p>',
-            out,
-            count=1,
-            flags=re.S,
-        )
-    return fill_release(out, release, shown, warn)
+    return out
 
 
 def main(argv):
@@ -564,28 +446,17 @@ def main(argv):
             else:
                 print(f"{language}: ok")
         sys.exit(1 if failed else 0)
-    elif command == "build" and len(argv) == 4:
+    elif command == "build" and len(argv) == 3:
         out = Path(argv[2])
-        release = json.loads(Path(argv[3]).read_text())
-        shown = page_version()
         names = languages()
-        texts = catalog()
-        # Each row left out, said once rather than once per language.
-        warned = set()
-
-        def warn(message):
-            if message not in warned:
-                warned.add(message)
-                print(f"warning: {message}", file=sys.stderr)
-
         for language in names:
             folder = out if language == "en" else out / language
             folder.mkdir(parents=True, exist_ok=True)
             for page in PAGES:
                 (folder / page).write_text(
-                    build_page(page, language, names, texts, release, shown, warn)
+                    build_page(page, language, names)
                 )
-        print(f"Built {len(PAGES)} pages in {len(names)} languages, for {release['tag_name']}")
+        print(f"Built {len(PAGES)} pages in {len(names)} languages")
     else:
         sys.exit(__doc__)
 

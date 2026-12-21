@@ -1,4 +1,4 @@
-"""Makes sure prev's Windows files run on a Windows with nothing else
+"""Makes sure Apochromatic's Windows files run on a Windows with nothing else
 installed: every DLL that a program or DLL in DIR loads must be in DIR,
 or be part of Windows itself.
 
@@ -7,7 +7,7 @@ or be part of Windows itself.
 --bundle-crt first copies in the Visual C++ runtime DLLs that the files
 load (MSVCP140.dll, VCRUNTIME140.dll and their kin), from the installed
 Visual Studio's redistributable files, which Microsoft lets apps ship
-beside them; without them prev does not start on a Windows that lacks the
+beside them; without them Apochromatic does not start on a Windows that lacks the
 Visual C++ Redistributable. --system-list writes the Windows DLLs the
 files load, one a line, for the install test to look for on a clean
 Windows. Needs pefile (pip install pefile).
@@ -22,7 +22,7 @@ import sys
 
 import pefile
 
-# DLLs that every Windows 10 and 11 has, which prev's files may load. A
+# DLLs that every Windows 10 and 11 has, which Apochromatic's files may load. A
 # DLL missing here and from DIR fails the check: add it only once it is
 # known to come with Windows, never for one of a redistributable.
 SYSTEM = {
