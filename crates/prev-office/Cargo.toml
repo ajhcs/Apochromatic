@@ -16,4 +16,5 @@ prev-fonts.workspace = true
 roxmltree = "0.20"
 unicode-bidi = "0.3"
 unicode-linebreak = "0.1"
+usvg = "0.46"
 zip = { version = "9.10", default-features = false, features = ["deflate-flate2-zlib-rs"] }

@@ -3926,6 +3926,7 @@ dependencies = [
  "roxmltree 0.20.0",
  "unicode-bidi",
  "unicode-linebreak",
+ "usvg",
  "zip",
 ]
 
