@@ -1386,10 +1386,7 @@ impl PdfWindow {
                         None => (space().into(), space().into()),
                     };
                 let markup = self.markup_bar.then(|| self.markup_toolbar(viewer));
-                let (top, bottom) = (
-                    component::floating_room(true),
-                    component::floating_room(self.markup_bar),
-                );
+                let (top, bottom) = component::bar_insets(self.markup_bar);
                 // The panels keep their sides in every language.
                 let content = iced::widget::row![
                     component::between_bars(sidebar, top, bottom),
@@ -1485,7 +1482,17 @@ impl PdfWindow {
         viewer: &'a PdfViewer,
         backdrop: Option<Color>,
     ) -> Element<'a, Message> {
-        let mut canvas = PageCanvas::new(viewer, Message::Viewer);
+        let (top, bottom) = if backdrop.is_some() {
+            (0.0, 0.0)
+        } else {
+            component::bar_insets(self.markup_bar)
+        };
+        let padding = iced::Padding {
+            top,
+            bottom,
+            ..iced::Padding::ZERO
+        };
+        let mut canvas = PageCanvas::new(viewer, (top, bottom), Message::Viewer);
         if let Some(color) = backdrop {
             canvas = canvas.backdrop(color);
         }
@@ -1494,7 +1501,9 @@ impl PdfWindow {
         } else {
             component::thin_scrollbar()
         };
-        let scroll = scrollable(canvas)
+        // Padding scrolls with the pages. The first and last page can rest
+        // clear of the controls and the scrollable still paints edge to edge.
+        let scroll = scrollable(container(canvas).padding(padding))
             .id(self.canvas_id.clone())
             .direction(Direction::Both {
                 vertical: scrollbar,
@@ -1506,8 +1515,12 @@ impl PdfWindow {
         if backdrop.is_some() {
             return scroll.into();
         }
-        let scroll = ui::probe::probe(scroll, &self.canvas_bounds);
-        let editors = self.page_editors(viewer).unwrap_or_else(|| space().into());
+        // Pin editors and the drop target to the same logical origin used
+        // by the viewer, even when no editor is active.
+        let editors = self
+            .page_editors(viewer)
+            .unwrap_or_else(|| space().width(Fill).height(Fill).into());
+        let editors = container(ui::probe::probe(editors, &self.canvas_bounds)).padding(padding);
         iced::widget::stack![scroll, editors].into()
     }
 
@@ -1515,7 +1528,7 @@ impl PdfWindow {
     /// "More" menu at its end.
     fn toolbar<'a>(&'a self, viewer: &'a PdfViewer) -> Element<'a, Message> {
         component::toolbar(iced::widget::responsive(move |size| {
-            self.toolbar_at(viewer, size.width)
+            component::with_toolbar_tips(self.markup_bar, || self.toolbar_at(viewer, size.width))
         }))
     }
 
@@ -1535,16 +1548,28 @@ impl PdfWindow {
             }),
         );
         let page_label = viewer.page_label(viewer.current);
-        let page_box = container(
-            text_input("", self.page_input.as_deref().unwrap_or(&page_label))
-                .id(self.page_input_id.clone())
-                .on_input(Message::PageInputChanged)
-                .on_submit(Message::PageInputSubmitted)
-                .style(style::outlined_field)
-                .align_x(Center)
-                .padding([6, 4])
-                .width(52),
-        );
+        let page_box = text_input("", self.page_input.as_deref().unwrap_or(&page_label))
+            .id(self.page_input_id.clone())
+            .on_input(Message::PageInputChanged)
+            .on_submit(Message::PageInputSubmitted)
+            .style(|theme, status| {
+                let mut field = style::bare_field(theme, status);
+                let focused = matches!(status, text_input::Status::Focused { .. });
+                let hovered = matches!(status, text_input::Status::Hovered);
+                if focused || hovered {
+                    field.background = ui::faded(Color::WHITE, 0.13).into();
+                    field.border = iced::Border {
+                        radius: 16.0.into(),
+                        width: 1.0,
+                        color: ui::faded(field.value, if focused { 0.44 } else { 0.16 }),
+                    };
+                }
+                field
+            })
+            .align_x(Center)
+            .size(14)
+            .padding([5, 4])
+            .width(48);
         let pages_label = crate::fl!("pdf-page-of", count = viewer.page_count());
         let pages_width = ui::font::measure(&pages_label, Type::BodyMedium).ceil();
         let pages = ui::styled(pages_label, Type::BodyMedium).style(style::on_surface_variant);
@@ -1556,21 +1581,14 @@ impl PdfWindow {
                 label,
             )
         };
-        let modes = component::connected_with_tips(
-            MODES
-                .iter()
-                .map(|mode| {
-                    (
-                        ui::icon_button(mode.icon())
-                            .kind(Kind::Tonal)
-                            .size(button::Size::ExtraSmall)
-                            .selected(viewer.mode == mode.0)
-                            .on_press(Message::ModeSelected(*mode)),
-                        Some(mode.label().into()),
-                    )
-                })
-                .collect(),
-        );
+        let modes = MODES.iter().map(|mode| {
+            component::tip(
+                ui::icon_button(mode.icon())
+                    .selected(viewer.mode == mode.0)
+                    .on_press(Message::ModeSelected(*mode)),
+                mode.label(),
+            )
+        });
 
         let search = &viewer.search;
         let matches = if search.query.trim().is_empty() {
@@ -1604,9 +1622,14 @@ impl PdfWindow {
         bar.push(
             {
                 let _reading = ui::dir::reading();
-                row![page_box, pages].spacing(8).align_y(Center).into()
+                component::glass_tool(
+                    container(row![page_box, pages].spacing(2).align_y(Center))
+                        .padding([0, 8])
+                        .height(component::TOOL_WIDTH)
+                        .align_y(Center),
+                )
             },
-            52.0 + pages_width + 8.0,
+            48.0 + pages_width + 2.0 + 16.0,
             Priority::Page,
         );
         let zoom = |level| Message::Viewer(PdfMessage::Zoom(level));
@@ -1636,7 +1659,7 @@ impl PdfWindow {
             ],
             Priority::Fit,
         );
-        bar.push(modes, 3.0 * 32.0 + 4.0, Priority::Display);
+        bar.group(modes, Priority::Display);
         bar.actions();
         bar.group(
             [
@@ -1780,13 +1803,11 @@ impl PdfWindow {
             ]);
         }
         let count = viewer.page_count();
-        let mut pages = vec![fact(
-            crate::fl!("pdf-inspector-pages"),
-            crate::fl!("pdf-inspector-page-count", count = count),
-        )];
+        let page_count = crate::fl!("pdf-inspector-page-count", count = count);
+        let mut dimensions = Vec::new();
         if let Some(size) = viewer.info.page_sizes.get(viewer.current) {
             let millimetres = |points: f32| points / 72.0 * 25.4;
-            pages.push(fact(
+            dimensions.push(fact(
                 crate::fl!("pdf-inspector-page-size"),
                 crate::fl!(
                     "pdf-inspector-page-size-value",
@@ -1797,31 +1818,30 @@ impl PdfWindow {
                 ),
             ));
         }
-        let content: Element<'a, Message> = if metadata.is_none() {
+        let width = self.inspector_width.value;
+        let details: Element<'a, Message> = if metadata.is_none() {
             ui::styled(crate::fl!("pdf-loading"), Type::BodyMedium)
                 .style(style::on_surface_variant)
                 .into()
         } else {
-            info::sections_view(vec![
-                (
-                    crate::i18n::lasting(crate::fl!("pdf-inspector-file")),
-                    info::file_facts(&self.path),
-                ),
-                (
-                    crate::i18n::lasting(crate::fl!("pdf-inspector-document")),
-                    document,
-                ),
-                (
-                    crate::i18n::lasting(crate::fl!("pdf-inspector-pages")),
-                    pages,
-                ),
-            ])
+            info::section(crate::fl!("pdf-inspector-document"), document, width)
         };
-        component::side_sheet_resizable(
-            crate::i18n::lasting(crate::fl!("pdf-inspector")),
+        let content = crate::column![
+            info::file_view(
+                &self.path,
+                crate::fl!("pdf-inspector-file"),
+                width,
+                Some(page_count),
+                dimensions
+            ),
+            details,
+        ]
+        .spacing(8);
+        info::inspector(
+            crate::fl!("pdf-inspector"),
             Message::ToggleInspector,
-            content,
-            self.inspector_width.value,
+            content.into(),
+            width,
             Message::InspectorResized,
         )
     }

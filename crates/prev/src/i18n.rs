@@ -215,6 +215,9 @@ impl Describe for prev_image::decode::DecodeError {
             DecodeError::MissingLibrary(library) => {
                 crate::fl!("error-image-missing-library", library = library.as_str())
             }
+            DecodeError::MultiFrameDicom => crate::fl!("error-dicom-frames"),
+            DecodeError::AnimatedJpegXl => crate::fl!("error-animated-jxl"),
+            DecodeError::DicomCompression => crate::fl!("error-dicom-compression"),
             DecodeError::Unsupported(format) => {
                 crate::fl!("error-image-unsupported", format = format_name(*format))
             }

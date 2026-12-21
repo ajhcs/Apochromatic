@@ -62,12 +62,18 @@ pub enum DecodeError {
     Invalid(String),
     /// Decoding needs a system library that is not installed.
     MissingLibrary(String),
+    MultiFrameDicom,
+    AnimatedJpegXl,
+    DicomCompression,
     Unsupported(ImageFormat),
 }
 
 impl std::fmt::Display for DecodeError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::AnimatedJpegXl => {
+                formatter.write_str("animated JPEG XL images are not supported")
+            }
             Self::Io(message) => write!(formatter, "cannot read the file: {message}"),
             Self::Invalid(message) => {
                 write!(formatter, "the image is damaged or invalid: {message}")
@@ -76,6 +82,12 @@ impl std::fmt::Display for DecodeError {
                 formatter,
                 "opening this format needs {library}, which is not installed"
             ),
+            Self::MultiFrameDicom => {
+                formatter.write_str("only single-frame DICOM images are supported")
+            }
+            Self::DicomCompression => {
+                formatter.write_str("unsupported compression or incomplete DICOM pixels")
+            }
             Self::Unsupported(format) => {
                 write!(formatter, "{format:?} images are not supported yet")
             }
@@ -97,6 +109,31 @@ impl From<image::ImageError> for DecodeError {
 pub type Result<T> = std::result::Result<T, DecodeError>;
 
 pub fn decode_file(path: &Path, format: ImageFormat) -> Result<Decoded> {
+    if format == ImageFormat::Psd {
+        return crate::psd::decode_file(path);
+    }
+    if matches!(format, ImageFormat::Farbfeld | ImageFormat::JpegXl) {
+        let file = std::fs::File::open(path).map_err(|error| DecodeError::Io(error.to_string()))?;
+        if format == ImageFormat::Farbfeld {
+            return farbfeld(BufReader::new(file));
+        }
+        use std::io::Read;
+        const MAX_ENCODED: u64 = 256 * 1024 * 1024;
+        let size = file
+            .metadata()
+            .map_err(|e| DecodeError::Io(e.to_string()))?
+            .len();
+        if size > MAX_ENCODED {
+            return Err(DecodeError::Invalid(
+                "JPEG XL file exceeds the preview size limit".into(),
+            ));
+        }
+        return crate::jxl::decode_reader(BufReader::new(file.take(MAX_ENCODED)));
+    }
+    if format == ImageFormat::Dicom {
+        let file = std::fs::File::open(path).map_err(|error| DecodeError::Io(error.to_string()))?;
+        return crate::dicom::decode(file);
+    }
     let bytes = std::fs::read(path).map_err(|error| DecodeError::Io(error.to_string()))?;
     decode(&bytes, format)
 }
@@ -104,6 +141,10 @@ pub fn decode_file(path: &Path, format: ImageFormat) -> Result<Decoded> {
 pub fn decode(bytes: &[u8], format: ImageFormat) -> Result<Decoded> {
     use ImageFormat::*;
     match format {
+        Dicom => crate::dicom::decode(Cursor::new(bytes)),
+        JpegXl => crate::jxl::decode(bytes),
+        Psd => crate::psd::decode(bytes),
+        Farbfeld => farbfeld(Cursor::new(bytes)),
         Gif => animation(GifDecoder::new(Cursor::new(bytes))?),
         Png if is_animated_png(bytes)? => animation(PngDecoder::new(Cursor::new(bytes))?.apng()?),
         WebP if WebPDecoder::new(Cursor::new(bytes))?.has_animation() => {
@@ -140,7 +181,44 @@ fn image_crate_format(format: ImageFormat) -> Option<image::ImageFormat> {
         Qoi => image::ImageFormat::Qoi,
         Hdr => image::ImageFormat::Hdr,
         OpenExr => image::ImageFormat::OpenExr,
-        Avif | Heif | Jpeg2000 | Raw => return None,
+        Avif | Heif | Jpeg2000 | Dicom | JpegXl | Psd | Farbfeld | Raw => return None,
+    })
+}
+
+/// Convert one block of big-endian samples at a time. A full-size 16-bit
+/// buffer would cost twice as much as the entire display surface.
+fn farbfeld(mut input: impl std::io::Read) -> Result<Decoded> {
+    let mut header = [0; 16];
+    let invalid = |_| DecodeError::Invalid("truncated farbfeld image".into());
+    input.read_exact(&mut header).map_err(invalid)?;
+    let width = u32::from_be_bytes(header[8..12].try_into().unwrap());
+    let height = u32::from_be_bytes(header[12..16].try_into().unwrap());
+    let count = u64::from(width) * u64::from(height);
+    if &header[..8] != b"farbfeld" || !(1..=64 * 1024 * 1024).contains(&count) {
+        return Err(DecodeError::Invalid(
+            "invalid or oversized farbfeld image".into(),
+        ));
+    }
+    let mut pixels = Vec::with_capacity(count as usize * 4);
+    let mut block = [0u8; 8192];
+    while pixels.len() < count as usize * 4 {
+        let n = block.len().min((count as usize * 4 - pixels.len()) * 2);
+        input.read_exact(&mut block[..n]).map_err(invalid)?;
+        pixels.extend(
+            block[..n]
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|&bytes| ((u32::from(u16::from_be_bytes(bytes)) + 128) / 257) as u8),
+        );
+    }
+    Ok(Decoded {
+        frames: vec![Frame {
+            width,
+            height,
+            pixels,
+            delay: Duration::ZERO,
+        }],
     })
 }
 
@@ -231,6 +309,17 @@ fn animation<'a>(decoder: impl AnimationDecoder<'a>) -> Result<Decoded> {
 mod tests {
     use super::*;
     use image::{ImageEncoder, RgbaImage};
+
+    #[test]
+    fn farbfeld_rounds_16_bit_channels_and_rejects_bad_lengths() {
+        let mut bytes = b"farbfeld\0\0\0\x01\0\0\0\x01\xff\xff\x80\x00\x00\x80\x00\x81".to_vec();
+        let result = decode(&bytes, ImageFormat::Farbfeld).unwrap();
+        assert_eq!(result.frames[0].pixels, [255, 128, 0, 1]);
+        bytes.pop();
+        assert!(decode(&bytes, ImageFormat::Farbfeld).is_err());
+        bytes[8..16].fill(255);
+        assert!(decode(&bytes, ImageFormat::Farbfeld).is_err());
+    }
 
     fn encode(image: &RgbaImage, format: image::ImageFormat) -> Vec<u8> {
         let mut bytes = Vec::new();

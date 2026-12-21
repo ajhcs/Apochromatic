@@ -30,7 +30,7 @@ impl Rect {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Placement {
     pub zoom: f32,
-    /// Size of the scrollable content: the image, or the view if larger.
+    /// Size of the scrollable content, including any space for overlay bars.
     pub content: (f32, f32),
     pub image: Rect,
 }
@@ -59,6 +59,26 @@ pub fn place(image: (f32, f32), zoom: f32, view: (f32, f32)) -> Placement {
             height,
         },
     }
+}
+
+/// Fit and centre inside the unobscured area. The space for the bars is
+/// part of the scrollable canvas, so zoomed pixels can travel behind them.
+pub(super) fn place_in_view(
+    image: (f32, f32),
+    fit: Fit,
+    viewport: (f32, f32),
+    (top, bottom): (f32, f32),
+    margin: f32,
+) -> Placement {
+    let height = (viewport.1 - top - bottom).max(0.0);
+    let frame = (
+        (viewport.0 - 2.0 * margin).max(1.0),
+        (height - 2.0 * margin).max(1.0),
+    );
+    let mut placement = place(image, resolve_zoom(fit, image, frame), (viewport.0, height));
+    placement.image.y += top;
+    placement.content.1 += top + bottom;
+    placement
 }
 
 /// The point of the image under `(x, y)` in content space, as fractions of
@@ -121,6 +141,30 @@ mod tests {
         let large = place((1000.0, 500.0), 2.0, (800.0, 600.0));
         assert_eq!(large.content, (2000.0, 1000.0));
         assert_eq!((large.image.x, large.image.y), (0.0, 0.0));
+    }
+
+    #[test]
+    fn fit_centres_in_the_uncovered_canvas() {
+        let viewport = (800.0, 600.0);
+        let fit = place_in_view((600.0, 1024.0), Fit::Fit, viewport, (56.0, 0.0), 16.0);
+        assert_eq!(fit.content, viewport);
+        assert_eq!(fit.zoom, 0.5);
+        assert_eq!(fit.image.y, 72.0);
+        assert_eq!(image_fraction(&fit, 400.0, 328.0), (0.5, 0.5));
+    }
+
+    #[test]
+    fn zoomed_image_scrolls_between_bars_and_keeps_its_anchor() {
+        let viewport = (800.0, 600.0);
+        let zoom = place_in_view((600.0, 800.0), Fit::Zoom(2.0), viewport, (64.0, 48.0), 16.0);
+        assert_eq!(zoom.image.y, 64.0);
+        let max_scroll = zoom.content.1 - viewport.1;
+        assert_eq!(
+            zoom.image.y + zoom.image.height - max_scroll,
+            viewport.1 - 48.0
+        );
+        assert_eq!(image_fraction(&zoom, 300.0, 464.0), (0.25, 0.25));
+        assert_eq!(fraction_to_content(&zoom, (0.25, 0.25)), (300.0, 464.0));
     }
 
     #[test]

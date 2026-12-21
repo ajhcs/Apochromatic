@@ -25,9 +25,35 @@ use crate::pdf::layout;
 use crate::pdf::markup::{self, Handle, Shape, Tool};
 use crate::pdf::notation::Notation;
 
-/// Preview's default markup colors.
-pub const RED: Rgb = Rgb::new(0.93, 0.16, 0.14);
-pub const HIGHLIGHT_YELLOW: Rgb = Rgb::new(1.0, 0.86, 0.2);
+/// Page colors stay the same in both themes, including in exported images.
+/// Four neutrals followed by the seven inks in the quick palette.
+pub const SWATCHES: [(Rgb, &str); 11] = [
+    (Rgb::BLACK, "Black"),
+    (Rgb::MIDNIGHT, "Midnight"),
+    (Rgb::from_rgb8(97, 109, 139), "Slate"),
+    (Rgb::WHITE, "White"),
+    (Rgb::IRIS, "Iris"),
+    (Rgb::from_rgb8(30, 123, 212), "Lagoon"),
+    (Rgb::from_rgb8(0, 151, 134), "Aquamarine"),
+    (Rgb::from_rgb8(228, 162, 32), "Marigold"),
+    (Rgb::from_rgb8(237, 112, 62), "Tangerine"),
+    (Rgb::from_rgb8(211, 57, 132), "Berry"),
+    (Rgb::from_rgb8(153, 83, 210), "Orchid"),
+];
+
+/// The highlight and fine-line versions of each semantic text mark.
+pub const HIGHLIGHT_COLORS: [(Rgb, Rgb); 5] = [
+    (Rgb::from_rgb8(255, 232, 134), Rgb::IRIS),
+    (Rgb::from_rgb8(143, 235, 205), SWATCHES[6].0),
+    (Rgb::from_rgb8(153, 213, 255), SWATCHES[5].0),
+    (Rgb::from_rgb8(255, 172, 205), SWATCHES[9].0),
+    (Rgb::from_rgb8(201, 183, 255), SWATCHES[10].0),
+];
+
+pub const LINE_WIDTHS: [f32; 7] = [0.5, 1.0, 1.5, 2.0, 3.0, 5.0, 8.0];
+pub const FONT_SIZES: [f32; 7] = [10.0, 12.0, 14.0, 16.0, 20.0, 24.0, 36.0];
+pub const NOTE_APRICOT: Rgb = Rgb::from_rgb8(255, 200, 122);
+
 /// A loupe magnifies its area this many times.
 const LOUPE_ZOOM: f32 = 2.0;
 /// Device pixels per point in a loupe's image.
@@ -286,16 +312,13 @@ impl Default for Editing {
     fn default() -> Self {
         Self {
             tool: Tool::Select,
-            style: Style {
-                color: Some(RED),
-                ..Style::default()
-            },
+            style: Style::default(),
             text_style: Style {
                 color: None,
                 line_width: 1.0,
                 ..Style::default()
             },
-            markup_color: HIGHLIGHT_YELLOW,
+            markup_color: HIGHLIGHT_COLORS[0].0,
             selected: None,
             drag: None,
             history: History::default(),
@@ -437,6 +460,14 @@ impl PdfViewer {
 
     pub fn selected_annotation(&self) -> Option<(usize, &Annotation)> {
         let (page, id) = self.edit.selected.as_ref()?;
+        if let Some(edit) = &self.edit.text
+            && edit.page == *page
+            && edit.annotation.id == *id
+        {
+            // A second style change can arrive before the document worker
+            // has reported the first one. Keep the editor as the source.
+            return Some((*page, &edit.annotation));
+        }
         Some((*page, self.annotation(*page, id)?))
     }
 
@@ -1433,7 +1464,7 @@ impl PdfViewer {
                 let size = markup::NOTE_SIZE;
                 let rect = Rect::new(start.x, start.y - size, start.x + size, start.y);
                 let mut annotation = Annotation::new(new_id(), Kind::Note, rect);
-                annotation.style.color = Some(HIGHLIGHT_YELLOW);
+                annotation.style.color = Some(NOTE_APRICOT);
                 annotation.subject = Some("Note".into());
                 self.add(page, annotation, None, true)
             }
@@ -1485,10 +1516,7 @@ impl PdfViewer {
                 .reduce(|a, b| a.union(&b))
                 .unwrap_or_default();
             let mut annotation = Annotation::new(new_id(), Kind::Markup { style, quads }, rect);
-            annotation.style.color = Some(match style {
-                TextMarkup::Highlight => self.edit.markup_color,
-                _ => self.edit.markup_color_for_lines(),
-            });
+            annotation.style.color = Some(self.edit.markup_ink(style));
             annotation.contents = text.text(range);
             annotation.subject = Some(
                 match style {
@@ -2031,13 +2059,22 @@ impl PdfViewer {
                 else {
                     return Task::none();
                 };
-                if before.kind == Kind::Stamp {
+                if before.kind == Kind::Stamp || (change.is_text() && before.kind != Kind::FreeText)
+                {
                     return Task::none();
                 }
                 let mut after = before.clone();
                 change.apply(&mut after.style);
                 if after.kind == Kind::FreeText {
                     after.rect = fit_text(&after);
+                }
+                if let Some(edit) = self.edit.text.as_mut()
+                    && edit.page == page
+                    && edit.annotation.id == after.id
+                {
+                    // Keep typing and rich runs in place while the editor
+                    // changes face or ink. Committing must not undo the style.
+                    edit.annotation = after.clone();
                 }
                 self.change(page, before, after, None, None)
             }
@@ -2051,7 +2088,9 @@ impl PdfViewer {
                     return Task::none();
                 };
                 let mut after = before.clone();
-                after.style.color = Some(color);
+                if let Kind::Markup { style, .. } = before.kind {
+                    after.style.color = Some(self.edit.markup_ink(style));
+                }
                 self.change(page, before, after, None, None)
             }
             EditMessage::Delete => {
@@ -2293,13 +2332,16 @@ impl PdfViewer {
 }
 
 impl Editing {
-    /// Underlines and strikethroughs read better in a darker color.
-    fn markup_color_for_lines(&self) -> Rgb {
-        if self.markup_color == HIGHLIGHT_YELLOW {
-            RED
-        } else {
-            self.markup_color
+    /// Use a legible companion ink for a fine line instead of the light
+    /// highlighter tint. Lemon pairs with the default iris pen.
+    fn markup_ink(&self, style: TextMarkup) -> Rgb {
+        if style == TextMarkup::Highlight {
+            return self.markup_color;
         }
+        HIGHLIGHT_COLORS
+            .into_iter()
+            .find(|(tint, _)| *tint == self.markup_color)
+            .map_or(self.markup_color, |(_, ink)| ink)
     }
 }
 
@@ -2317,23 +2359,96 @@ fn copy_png(bitmap: &Bitmap) -> Result<(), String> {
     crate::paste::copy_image(bitmap)
 }
 
+/// Measure the same faces as the editor, including shaping and line breaks.
+/// A character count especially misjudges a handwritten face or wide capitals.
+fn text_width(annotation: &Annotation) -> f32 {
+    use iced::advanced::graphics::text::Paragraph;
+    use iced::advanced::text::{self, Paragraph as _};
+    let size = annotation.style.font_size;
+    let family = annotation.style.font;
+    let Some(font) = markup::bundled_font(family) else {
+        // Standard PDF families vary by platform. Keep their existing
+        // estimate, with Courier's fixed width for monospaced text.
+        let em = if family == Font::Courier { 0.6 } else { 0.56 };
+        return annotation
+            .contents
+            .lines()
+            .map(|line| line.chars().count())
+            .max()
+            .unwrap_or(0) as f32
+            * size
+            * em;
+    };
+    let spans: Vec<text::Span<'_>> = if annotation.runs.is_empty() {
+        vec![text::Span::new(annotation.contents.as_str())]
+    } else {
+        annotation
+            .runs
+            .iter()
+            .map(|run| {
+                let mut face = font;
+                if run.bold {
+                    face.weight = iced::font::Weight::Bold;
+                }
+                if run.italic {
+                    face.style = iced::font::Style::Italic;
+                }
+                text::Span::new(run.text.as_str()).font(face)
+            })
+            .collect()
+    };
+    Paragraph::with_spans(text::Text {
+        content: spans.as_slice(),
+        bounds: iced::Size::INFINITE,
+        size: iced::Pixels(size),
+        line_height: text::LineHeight::Relative(1.2),
+        font,
+        align_x: text::Alignment::Default,
+        align_y: iced::alignment::Vertical::Top,
+        shaping: text::Shaping::Advanced,
+        wrapping: text::Wrapping::None,
+    })
+    .min_width()
+}
+
 /// A text box rect that fits its text, growing to the right and down.
 pub fn fit_text(annotation: &Annotation) -> Rect {
     let size = annotation.style.font_size;
-    let lines: Vec<&str> = annotation.contents.lines().collect();
-    let count = lines.len().max(1) as f32;
-    // Helvetica averages a little over half an em per character.
-    let widest = lines
-        .iter()
-        .map(|line| line.chars().count())
-        .max()
-        .unwrap_or(0) as f32;
-    let width = (widest * size * 0.56 + 10.0).max(annotation.rect.width());
-    let height = (count * size * 1.2 + 8.0).max(size * 1.4 + 8.0);
+    let count = annotation.contents.lines().count().max(1) as f32;
+    let border = if annotation.style.color.is_some() {
+        annotation.style.line_width * 4.
+    } else {
+        0.
+    };
+    let width = (text_width(annotation) + 10.0 + border).max(annotation.rect.width());
+    let height = (count * size * 1.2 + 8.0).max(size * 1.4 + 8.0) + border;
     Rect::new(
         annotation.rect.x0,
         annotation.rect.y0,
         annotation.rect.x0 + width,
         annotation.rect.y0 + height,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn new_marks_use_the_palette_and_keep_redaction_distinct() {
+        let mut edit = Editing::default();
+        assert_eq!(edit.style.color, Some(Rgb::IRIS));
+        assert_eq!(edit.text_style.text_color, Rgb::MIDNIGHT);
+        assert_eq!(edit.text_style.font, Font::RobotoFlex);
+        assert!(FONT_SIZES.contains(&edit.text_style.font_size));
+        assert!(LINE_WIDTHS.contains(&edit.style.line_width));
+        assert_ne!(edit.style.color, redaction(Rect::default()).style.color);
+        for (tint, ink) in HIGHLIGHT_COLORS {
+            edit.markup_color = tint;
+            assert_eq!(edit.markup_ink(TextMarkup::Highlight), tint);
+            assert_eq!(edit.markup_ink(TextMarkup::Underline), ink);
+            assert_eq!(edit.markup_ink(TextMarkup::StrikeOut), ink);
+            assert!(SWATCHES.iter().any(|&(color, _)| color == ink));
+        }
+    }
 }

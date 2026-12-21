@@ -1,6 +1,7 @@
 //! SVG documents, parsed once and rendered at whatever scale the view needs.
 //! Scripts and animation are not supported.
 
+use std::io::Read;
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
@@ -10,12 +11,33 @@ use crate::decode::{DecodeError, Frame};
 /// Renders are capped at this many pixels; larger zooms are scaled up.
 const MAX_RENDER_PIXELS: f64 = 64.0 * 1024.0 * 1024.0;
 
+// Bound the source before parsing, then the expanded graph before layout.
+const MAX_MERMAID_BYTES: usize = 64 * 1024;
+const MAX_MERMAID_NODES: usize = 256;
+
 /// System fonts, loaded once for text in SVGs.
 fn fonts() -> Arc<usvg::fontdb::Database> {
     static FONTS: OnceLock<Arc<usvg::fontdb::Database>> = OnceLock::new();
     Arc::clone(FONTS.get_or_init(|| {
         let mut database = usvg::fontdb::Database::new();
         database.load_system_fonts();
+        Arc::new(database)
+    }))
+}
+
+/// Plain diagrams can use the same bundled fonts as the toolbar. This avoids
+/// scanning the system font directories in both the layout and SVG libraries.
+fn diagram_fonts() -> Arc<usvg::fontdb::Database> {
+    static FONTS: OnceLock<Arc<usvg::fontdb::Database>> = OnceLock::new();
+    Arc::clone(FONTS.get_or_init(|| {
+        let mut database = usvg::fontdb::Database::new();
+        database.load_font_data(
+            include_bytes!("../../../vendor/scramble-ui/assets/fonts/RobotoFlex.ttf").to_vec(),
+        );
+        database.load_font_data(
+            include_bytes!("../../../vendor/scramble-ui/assets/fonts/RobotoFlexBold.ttf").to_vec(),
+        );
+        database.set_sans_serif_family("Roboto Flex");
         Arc::new(database)
     }))
 }
@@ -40,7 +62,11 @@ impl Svg {
             fontdb: fonts(),
             ..usvg::Options::default()
         };
-        let tree = usvg::Tree::from_data(bytes, &options)
+        Self::parse_with_options(bytes, &options)
+    }
+
+    fn parse_with_options(bytes: &[u8], options: &usvg::Options<'_>) -> Result<Self, DecodeError> {
+        let tree = usvg::Tree::from_data(bytes, options)
             .map_err(|error| DecodeError::Invalid(error.to_string()))?;
         Ok(Self {
             tree: Arc::new(tree),
@@ -50,6 +76,86 @@ impl Svg {
     pub fn parse_file(path: &Path) -> Result<Self, DecodeError> {
         let bytes = std::fs::read(path).map_err(|error| DecodeError::Io(error.to_string()))?;
         Self::parse(&bytes, path.parent())
+    }
+
+    /// Lay out a standalone Mermaid diagram once. Zoom, printing and export
+    /// all reuse the same vector tree as the initial preview.
+    pub fn parse_mermaid_file(path: &Path) -> Result<Self, DecodeError> {
+        let io = |error: std::io::Error| DecodeError::Io(error.to_string());
+        let mut source = Vec::new();
+        std::fs::File::open(path)
+            .map_err(io)?
+            .take((MAX_MERMAID_BYTES + 1) as u64)
+            .read_to_end(&mut source)
+            .map_err(io)?;
+        Self::parse_mermaid(&source)
+    }
+
+    fn parse_mermaid(source: &[u8]) -> Result<Self, DecodeError> {
+        use mermaid_rs_renderer::{
+            RenderOptions, compute_layout, parse_mermaid_strict, render_svg,
+        };
+
+        let too_large = || DecodeError::Invalid("Mermaid diagram exceeds preview limits".into());
+        if source.len() > MAX_MERMAID_BYTES {
+            return Err(too_large());
+        }
+        let input = std::str::from_utf8(source)
+            .map_err(|_| DecodeError::Invalid("Mermaid diagrams must use UTF-8".into()))?
+            .trim_start_matches('\u{feff}');
+        // A & B --> C & D expands into four edges during parsing, before the
+        // graph limits below can run. Bound that expansion for compact inputs.
+        if input.lines().count() > 1024
+            || input.lines().any(|line| line.len() > 4096)
+            || input.matches('&').count() > 128
+        {
+            return Err(too_large());
+        }
+        let graph = parse_mermaid_strict(input)
+            .map_err(|error| DecodeError::Invalid(format!("Mermaid: {error}")))?
+            .graph;
+        // Block diagrams allocate arrays from the specified number of columns,
+        // even if the file contains only a single node.
+        if graph.nodes.len() > MAX_MERMAID_NODES
+            || graph.edges.len() > 512
+            || graph.subgraphs.len() > 64
+            || graph.block.as_ref().is_some_and(|block| {
+                block.columns.unwrap_or(0) > MAX_MERMAID_NODES
+                    || block.nodes.iter().any(|node| node.span > MAX_MERMAID_NODES)
+            })
+        {
+            return Err(too_large());
+        }
+        // Keep the viewer's layout defaults independent of init directives.
+        let mut options = RenderOptions::default();
+        if input.is_ascii() {
+            options.layout.fast_text_metrics = true;
+            options.theme.font_family = "Roboto Flex, sans-serif".into();
+        }
+        let layout = compute_layout(&graph, &options.theme, &options.layout);
+        let svg = render_svg(&layout, &options.theme, &options.layout);
+        if svg.len() > 4 * 1024 * 1024 {
+            return Err(too_large());
+        }
+        Self::parse_diagram_svg(svg.as_bytes())
+    }
+
+    fn parse_diagram_svg(bytes: &[u8]) -> Result<Self, DecodeError> {
+        // Setting only resources_dir to None still lets usvg open absolute paths.
+        let options = usvg::Options {
+            image_href_resolver: usvg::ImageHrefResolver {
+                resolve_data: Box::new(|_, _, _| None),
+                resolve_string: Box::new(|_, _| None),
+            },
+            fontdb: if bytes.is_ascii() {
+                diagram_fonts()
+            } else {
+                fonts()
+            },
+            font_family: "Roboto Flex".into(),
+            ..usvg::Options::default()
+        };
+        Self::parse_with_options(bytes, &options)
     }
 
     /// Intrinsic size in CSS pixels.
@@ -82,14 +188,21 @@ impl Svg {
             tiny_skia::Transform::from_scale(scale, scale),
             &mut pixmap.as_mut(),
         );
-        let pixels = pixmap.pixels().iter().flat_map(|pixel| {
-            let color = pixel.demultiply();
-            [color.red(), color.green(), color.blue(), color.alpha()]
-        });
+        // Reuse the render buffer. Only translucent pixels need conversion
+        // from tiny-skia's premultiplied colors to the viewer's straight RGBA.
+        let mut pixels = pixmap.take();
+        for [r, g, b, a] in pixels.as_chunks_mut::<4>().0 {
+            if *a != 0 && *a != 255 {
+                let alpha = f64::from(*a) / 255.0;
+                for channel in [r, g, b] {
+                    *channel = (f64::from(*channel) / alpha + 0.5) as u8;
+                }
+            }
+        }
         Ok(Frame {
             width: pixel_width,
             height: pixel_height,
-            pixels: pixels.collect(),
+            pixels,
             delay: Duration::ZERO,
         })
     }
@@ -107,6 +220,74 @@ mod tests {
     fn pixel(frame: &Frame, x: u32, y: u32) -> [u8; 4] {
         let offset = ((y * frame.width + x) * 4) as usize;
         frame.pixels[offset..offset + 4].try_into().unwrap()
+    }
+
+    #[test]
+    fn translucent_edges_match_tiny_skia() {
+        let svg = Svg::parse(DRAWING, None).unwrap();
+        let actual = svg.render(1.0).unwrap();
+        let mut reference = tiny_skia::Pixmap::new(40, 20).unwrap();
+        resvg::render(
+            &svg.tree,
+            tiny_skia::Transform::identity(),
+            &mut reference.as_mut(),
+        );
+        let mut edges = 0;
+        for (rgba, premultiplied) in actual
+            .pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .copied()
+            .zip(reference.pixels())
+        {
+            let color = premultiplied.demultiply();
+            if (1..125).contains(&color.alpha()) {
+                edges += 1;
+            }
+            assert_eq!(
+                rgba,
+                [color.red(), color.green(), color.blue(), color.alpha()]
+            );
+        }
+        assert!(edges > 0);
+    }
+
+    #[test]
+    fn mermaid_labels_have_glyphs_and_scale() {
+        fn has_label(group: &usvg::Group, label: &str) -> bool {
+            group.children().iter().any(|node| match node {
+                usvg::Node::Group(g) => has_label(g, label),
+                usvg::Node::Text(t) => {
+                    !t.flattened().children().is_empty()
+                        && t.chunks().iter().any(|chunk| chunk.text().contains(label))
+                }
+                _ => false,
+            })
+        }
+        let svg = Svg::parse_mermaid(b"\xef\xbb\xbfflowchart LR\n A[Input] --> B[Output]").unwrap();
+        for word in ["Input", "Output"] {
+            assert!(has_label(svg.tree.root(), word), "{word}");
+        }
+        let preview = svg.render(1.0).unwrap();
+        assert!(preview.pixels.as_chunks::<4>().0.iter().any(|p| p[3] != 0));
+        assert!(svg.render(2.0).unwrap().width > preview.width);
+    }
+
+    #[test]
+    fn mermaid_rejects_bad_or_oversized_diagrams() {
+        assert!(Svg::parse_mermaid(b"not a diagram").is_err());
+        assert!(Svg::parse_mermaid(b"flowchart LR\n subgraph X\n A --> B").is_err());
+        assert!(Svg::parse_mermaid(&vec![b'a'; MAX_MERMAID_BYTES + 1]).is_err());
+        assert!(Svg::parse_mermaid(b"block-beta\n columns 10000\n A").is_err());
+    }
+
+    #[test]
+    fn diagram_images_are_inert() {
+        let svg = Svg::parse_diagram_svg(br#"<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4">
+          <image width="4" height="4" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='4'%20height='4'%3E%3Crect%20width='4'%20height='4'/%3E%3C/svg%3E"/>
+        </svg>"#).unwrap();
+        assert!(svg.render(1.0).unwrap().pixels.iter().all(|&v| v == 0));
     }
 
     #[test]

@@ -131,6 +131,9 @@ fn main() -> iced::Result {
             .chain([std::borrow::Cow::Borrowed(
                 include_bytes!("../assets/DMSerifDisplay-Regular.ttf").as_slice(),
             )])
+            .chain([std::borrow::Cow::Borrowed(
+                include_bytes!("../assets/fonts/PatrickHand-Regular.ttf").as_slice(),
+            )])
             .collect(),
         default_font: ui::font::TEXT,
         default_text_size: ui::font::DEFAULT_SIZE.into(),

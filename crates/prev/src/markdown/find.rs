@@ -274,14 +274,16 @@ impl<'a, Message: 'a> Widget<Message, Theme, iced::Renderer> for Current<'a, Mes
 /// third of the way down, when it is not already in view.
 pub struct Reveal {
     id: Id,
+    covered: f32,
     scroll: Option<(Rectangle, Rectangle, Vector)>,
     target: Option<Rectangle>,
 }
 
 impl Reveal {
-    pub fn new(id: Id) -> Self {
+    pub fn new(id: Id, covered: f32) -> Self {
         Self {
             id,
+            covered,
             scroll: None,
             target: None,
         }
@@ -319,17 +321,38 @@ impl Operation<Option<f32>> for Reveal {
         };
         // The match's place in the content, and the part now in view.
         let top = target.y - content.y;
-        let shown = translation.y..translation.y + bounds.height;
+        let shown = translation.y + self.covered..translation.y + bounds.height;
         if top >= shown.start && top + target.height <= shown.end {
             return Outcome::Some(None);
         }
-        Outcome::Some(Some((top - bounds.height / 3.0).max(0.0)))
+        let anchor = self.covered + (bounds.height - self.covered).max(0.0) / 3.0;
+        Outcome::Some(Some((top - anchor).max(0.0)))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn search_reveals_a_match_behind_the_toolbar() {
+        let mut reveal = Reveal::new(Id::unique(), 56.0);
+        let bounds = Rectangle {
+            height: 356.0,
+            ..Rectangle::default()
+        };
+        reveal.scroll = Some((bounds, bounds, Vector::new(0.0, 200.0)));
+        let mut target = Rectangle {
+            y: 244.0,
+            height: 18.0,
+            ..Rectangle::default()
+        };
+        reveal.target = Some(target);
+        assert!(matches!(reveal.finish(), Outcome::Some(Some(y)) if y == 88.0));
+        target.y = 256.0;
+        reveal.target = Some(target);
+        assert!(matches!(reveal.finish(), Outcome::Some(None)));
+    }
 
     #[test]
     fn finds_every_match_ignoring_case() {

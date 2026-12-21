@@ -263,6 +263,9 @@ impl shader::Primitive for Backdrop {
                 ..Material::clear()
             }));
         }
+        // The welcome scene is cached immediately, after materialization.
+        scene.physics = false;
+        scene.update(0.0);
         let frame = Frame {
             content: &content,
             target: &composite,

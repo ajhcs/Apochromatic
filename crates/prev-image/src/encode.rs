@@ -1,11 +1,13 @@
 //! Encoding edited images, and carrying the original's metadata over.
 
+use std::borrow::Cow;
 use std::io::Cursor;
 
 use bytes::Bytes;
 use image::codecs::jpeg::JpegEncoder;
+use image::codecs::png::{CompressionType, FilterType, PngEncoder};
 use image::codecs::webp::WebPEncoder;
-use image::{DynamicImage, ExtendedColorType, ImageEncoder, RgbaImage};
+use image::{DynamicImage, ExtendedColorType, ImageBuffer, ImageEncoder, Rgba};
 use img_parts::{DynImage, ImageEXIF, ImageICC};
 
 use crate::ImageFormat;
@@ -69,6 +71,10 @@ impl SaveFormat {
             | ImageFormat::Ico
             | ImageFormat::Hdr
             | ImageFormat::Jpeg2000
+            | ImageFormat::Dicom
+            | ImageFormat::JpegXl
+            | ImageFormat::Psd
+            | ImageFormat::Farbfeld
             | ImageFormat::Raw => return None,
         })
     }
@@ -91,8 +97,21 @@ impl From<image::ImageError> for EncodeError {
     }
 }
 
+type RgbaView<'a> = ImageBuffer<Rgba<u8>, &'a [u8]>;
+
+fn validate_rgba(width: u32, height: u32, rgba: &[u8]) -> Result<(), EncodeError> {
+    let (pixels, remainder) = rgba.as_chunks::<4>();
+    if pixels.is_empty()
+        || !remainder.is_empty()
+        || pixels.len() as u64 != u64::from(width) * u64::from(height)
+    {
+        return Err(EncodeError("frame pixels do not match its size".into()));
+    }
+    Ok(())
+}
+
 /// Composites onto white, for formats without transparency.
-fn flatten(image: &RgbaImage) -> image::RgbImage {
+fn flatten(image: &RgbaView<'_>) -> image::RgbImage {
     image::RgbImage::from_fn(image.width(), image.height(), |x, y| {
         let [red, green, blue, alpha] = image.get_pixel(x, y).0;
         let over_white = |channel: u8| {
@@ -112,8 +131,38 @@ fn srgb_to_linear(value: u8) -> f32 {
     }
 }
 
+/// Export display pixels without any source metadata. A grayscale
+/// scan needs one byte per pixel for PNG. Preserve color edits and alpha.
+pub fn display_png(width: u32, height: u32, rgba: &[u8]) -> Result<Vec<u8>, EncodeError> {
+    validate_rgba(width, height, rgba)?;
+    let pixels = rgba.as_chunks::<4>().0;
+    let mut out = Vec::new();
+    let encoder = PngEncoder::new_with_quality(&mut out, CompressionType::Fast, FilterType::Sub);
+    if pixels
+        .iter()
+        .all(|&[r, g, b, a]| r == g && g == b && a == 255)
+    {
+        let gray: Vec<_> = pixels.iter().map(|p| p[0]).collect();
+        encoder.write_image(&gray, width, height, ExtendedColorType::L8)?;
+    } else {
+        encoder.write_image(rgba, width, height, ExtendedColorType::Rgba8)?;
+    }
+    Ok(out)
+}
+
 pub fn encode(frame: &Frame, format: SaveFormat) -> Result<Vec<u8>, EncodeError> {
-    let image = RgbaImage::from_raw(frame.width, frame.height, frame.pixels.clone())
+    encode_rgba(frame.width, frame.height, &frame.pixels, format)
+}
+
+/// Encode straight RGBA8 directly from a display buffer or an edited frame.
+pub fn encode_rgba(
+    width: u32,
+    height: u32,
+    pixels: &[u8],
+    format: SaveFormat,
+) -> Result<Vec<u8>, EncodeError> {
+    validate_rgba(width, height, pixels)?;
+    let image = RgbaView::from_raw(width, height, pixels)
         .ok_or_else(|| EncodeError("frame pixels do not match its size".into()))?;
     let mut out = Vec::new();
     match format {
@@ -127,21 +176,23 @@ pub fn encode(frame: &Frame, format: SaveFormat) -> Result<Vec<u8>, EncodeError>
             )?;
         }
         SaveFormat::WebP => WebPEncoder::new_lossless(&mut out).write_image(
-            image.as_raw(),
-            image.width(),
-            image.height(),
+            pixels,
+            width,
+            height,
             ExtendedColorType::Rgba8,
         )?,
         SaveFormat::Pnm => DynamicImage::ImageRgb8(flatten(&image))
             .write_to(&mut Cursor::new(&mut out), image::ImageFormat::Pnm)?,
         SaveFormat::OpenExr => {
-            // EXR holds linear light.
+            // EXR holds linear light. Evaluate the transfer curve once per
+            // possible channel value and reuse the result for every pixel.
+            let levels: [f32; 256] = std::array::from_fn(|i| srgb_to_linear(i as u8));
             let linear = image::Rgba32FImage::from_fn(image.width(), image.height(), |x, y| {
                 let [red, green, blue, alpha] = image.get_pixel(x, y).0;
                 image::Rgba([
-                    srgb_to_linear(red),
-                    srgb_to_linear(green),
-                    srgb_to_linear(blue),
+                    levels[red as usize],
+                    levels[green as usize],
+                    levels[blue as usize],
                     f32::from(alpha) / 255.0,
                 ])
             });
@@ -160,7 +211,7 @@ pub fn encode(frame: &Frame, format: SaveFormat) -> Result<Vec<u8>, EncodeError>
                 SaveFormat::Tga => image::ImageFormat::Tga,
                 _ => image::ImageFormat::Qoi,
             };
-            DynamicImage::ImageRgba8(image).write_to(&mut Cursor::new(&mut out), target)?;
+            image.write_to(&mut Cursor::new(&mut out), target)?;
         }
     }
     Ok(out)
@@ -170,35 +221,52 @@ pub fn encode(frame: &Frame, format: SaveFormat) -> Result<Vec<u8>, EncodeError>
 /// `encoded`, and resets the EXIF orientation because edits apply to the
 /// upright image. JPEG, PNG, WebP and TIFF; other formats keep none.
 pub fn carry_metadata(original: &[u8], encoded: Vec<u8>) -> Vec<u8> {
-    if crate::tiff_meta::is_tiff(original) && crate::tiff_meta::is_tiff(&encoded) {
-        return crate::tiff_meta::carry(original, &encoded).unwrap_or(encoded);
+    carry_metadata_bytes(Cow::Borrowed(original), encoded)
+}
+
+/// Reuse a source file already read into memory when parsing metadata.
+pub fn carry_metadata_owned(original: Vec<u8>, encoded: Vec<u8>) -> Vec<u8> {
+    carry_metadata_bytes(Cow::Owned(original), encoded)
+}
+
+fn carry_metadata_bytes(original: Cow<'_, [u8]>, encoded: Vec<u8>) -> Vec<u8> {
+    if crate::tiff_meta::is_tiff(&original) && crate::tiff_meta::is_tiff(&encoded) {
+        return crate::tiff_meta::carry(&original, &encoded).unwrap_or(encoded);
     }
-    let Some(source) = DynImage::from_bytes(Bytes::copy_from_slice(original))
-        .ok()
-        .flatten()
-    else {
+    let original = Bytes::from(original.into_owned());
+    let Ok(Some(source)) = DynImage::from_bytes(original) else {
         return encoded;
     };
-    let Ok(Some(mut target)) = DynImage::from_bytes(Bytes::from(encoded.clone())) else {
-        return encoded;
+    let encoded = Bytes::from(encoded);
+    let Ok(Some(mut target)) = DynImage::from_bytes(encoded.clone()) else {
+        return encoded.into();
     };
+    drop(encoded);
+    let jpeg = matches!(target, DynImage::Jpeg(_));
     target.set_icc_profile(source.icc_profile());
     target.set_exif(source.exif().map(|exif| {
         let mut exif = exif.to_vec();
         crate::exif_edit::reset_orientation(&mut exif);
         Bytes::from(exif)
     }));
-    let mut out = target.encoder().bytes().to_vec();
-    if let Some(packet) = crate::xmp::extract(original) {
+    let packet = crate::xmp::extract_image(&source);
+    drop(source);
+    let mut out = target.encoder().bytes().into();
+    if let Some(packet) = packet {
         out = crate::xmp::embed(out, &packet);
     }
-    crate::xmp::normalize_jpeg(out)
+    if jpeg {
+        crate::xmp::normalize_jpeg(out)
+    } else {
+        out
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::decode::decode;
+    use image::RgbaImage;
     use std::time::Duration;
 
     fn frame() -> Frame {
@@ -236,6 +304,38 @@ mod tests {
                 .map(|(a, b)| a.abs_diff(*b))
                 .max();
             assert!(worst <= Some(1), "{format:?} differs by {worst:?}");
+        }
+    }
+
+    #[test]
+    fn borrowed_rgba_preserves_transparent_and_translucent_pixels() {
+        let pixels = [20, 30, 40, 0, 50, 60, 70, 127, 80, 90, 100, 255];
+        for (format, source) in [
+            (SaveFormat::Png, ImageFormat::Png),
+            (SaveFormat::Tiff, ImageFormat::Tiff),
+            (SaveFormat::Tga, ImageFormat::Tga),
+            (SaveFormat::Bmp, ImageFormat::Bmp),
+            (SaveFormat::Qoi, ImageFormat::Qoi),
+        ] {
+            let bytes = encode_rgba(3, 1, &pixels, format).unwrap();
+            assert_eq!(
+                decode(&bytes, source).unwrap().frames[0].pixels,
+                pixels,
+                "{format:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn borrowed_rgba_checks_dimensions_before_encoding() {
+        for (w, h, len) in [
+            (0, 0, 0),
+            (1, 1, 3),
+            (1, 1, 5),
+            (1, 1, 8),
+            (u32::MAX, u32::MAX, 4),
+        ] {
+            assert!(encode_rgba(w, h, &[0; 8][..len], SaveFormat::WebP).is_err());
         }
     }
 
@@ -288,7 +388,7 @@ mod tests {
     fn metadata_is_carried_and_orientation_reset() {
         let original = original_jpeg();
         let edited = encode(&frame(), SaveFormat::Jpeg { quality: 90 }).unwrap();
-        let saved = carry_metadata(&original, edited);
+        let saved = carry_metadata_owned(original, edited);
 
         let exif = exif::Reader::new()
             .read_from_container(&mut Cursor::new(&saved))
@@ -335,6 +435,24 @@ mod tests {
             Some(&b"<x:xmpmeta/>"[..])
         );
         assert!(decode(&saved, ImageFormat::Jpeg).is_ok());
+    }
+
+    #[test]
+    fn xmp_survives_owned_exports_between_containers() {
+        let packet = b"<x:xmpmeta/>";
+        for (source, target) in [
+            (SaveFormat::Png, SaveFormat::WebP),
+            (SaveFormat::WebP, SaveFormat::Png),
+        ] {
+            let original = crate::xmp::embed(encode(&frame(), source).unwrap(), packet);
+            let edited = encode(&frame(), target).unwrap();
+            let saved = carry_metadata_owned(original, edited);
+            assert_eq!(crate::xmp::extract(&saved).as_deref(), Some(&packet[..]));
+            assert_eq!(
+                image::load_from_memory(&saved).unwrap().to_rgba8().as_raw(),
+                &frame().pixels
+            );
+        }
     }
 
     #[test]

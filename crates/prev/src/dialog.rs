@@ -260,7 +260,8 @@ mod native {
     const IMAGES: &[&str] = &[
         "png", "jpg", "jpeg", "gif", "webp", "avif", "heic", "heif", "bmp", "ico", "tif", "tiff",
         "tga", "pnm", "pbm", "pgm", "ppm", "qoi", "hdr", "exr", "jp2", "dng", "cr2", "cr3", "crw",
-        "raf", "nef", "nrw", "orf", "rw2", "pef", "arw", "sr2", "srf", "srw", "x3f",
+        "raf", "nef", "nrw", "orf", "rw2", "pef", "arw", "sr2", "srf", "srw", "x3f", "dcm",
+        "dicom", "jxl", "psd", "ff", "cbz", "mmd", "mermaid",
     ];
     const SVG: &[&str] = &["svg", "svgz"];
 

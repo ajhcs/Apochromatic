@@ -1,5 +1,4 @@
-//! M3 Expressive buttons and icon buttons: state layers, keyboard focus,
-//! and corners that spring to a new shape when pressed or selected.
+//! Buttons with fixed hit rectangles and inset hover and focus feedback.
 
 use std::time::Instant;
 
@@ -187,16 +186,17 @@ impl<'a, Message: Clone + 'a> Button<'a, Message> {
         let icon_size = self.size.icon();
         let content = match self.content {
             Content::Icon(glyph) => {
-                if self.selected == Some(true) || self.always_filled {
+                if self.always_filled {
                     icon::filled(glyph, icon_size).into()
                 } else {
-                    icon::icon(glyph, icon_size).into()
+                    super::symbol::tool(glyph, icon_size)
                 }
             }
             Content::Label(glyph, label) => {
-                let label = super::font::styled(label, self.size.label());
+                let label = super::font::styled(label, self.size.label())
+                    .wrapping(iced::widget::text::Wrapping::None);
                 match glyph {
-                    Some(glyph) => crate::row![icon::icon(glyph, icon_size), label]
+                    Some(glyph) => crate::row![super::symbol::tool(glyph, icon_size), label]
                         .spacing(8)
                         .align_y(iced::Center)
                         .into(),
@@ -318,22 +318,19 @@ impl Look {
         }
         let full = height / 2.0;
         let selected = self.selected == Some(true);
-        if self.kind == Kind::Standard
-            && self.shape == Shape::Round
-            && self.position == Position::Alone
-        {
-            // Keep the ends of a toolbar lens tucked into their pill.
-            return [if pressed { full * 0.72 } else { full }; 4];
+        if self.position == Position::Alone {
+            return [if self.shape == Shape::Round {
+                full
+            } else {
+                self.size.square().min(full)
+            }; 4];
         }
         let outer = if pressed {
             self.size.pressed()
+        } else if selected || self.shape == Shape::Round {
+            full
         } else {
-            match (self.shape, selected, self.position) {
-                // Toggle buttons trade shapes when selected.
-                (Shape::Round, true, Position::Alone) => self.size.square(),
-                (_, true, _) | (Shape::Round, false, _) => full,
-                (_, false, _) => self.size.square(),
-            }
+            self.size.square()
         };
         let inner = if pressed {
             INNER_CORNER_PRESSED
@@ -384,11 +381,14 @@ fn colors(scheme: &Scheme, kind: Kind, selected: Option<bool>, enabled: bool) ->
         (Kind::Filled, Some(false)) => {
             plain(Some(scheme.surface_container), scheme.on_surface_variant)
         }
-        (Kind::Tonal, None | Some(false)) => plain(
+        (Kind::Tonal, None) => plain(
             Some(scheme.secondary_container),
             scheme.on_secondary_container,
         ),
-        (Kind::Tonal, Some(true)) => plain(Some(scheme.secondary), scheme.on_secondary),
+        (Kind::Tonal, Some(false)) => plain(
+            Some(super::faded(scheme.surface_container_highest, 0.38)),
+            scheme.on_surface,
+        ),
         (Kind::Outlined, None | Some(false)) => Colors {
             container: None,
             content: if selected.is_some() {
@@ -408,9 +408,11 @@ fn colors(scheme: &Scheme, kind: Kind, selected: Option<bool>, enabled: bool) ->
             ..plain(Some(scheme.surface_container_low), scheme.primary)
         },
         (Kind::Elevated, Some(true)) => plain(Some(scheme.primary), scheme.on_primary),
-        (Kind::Standard, None | Some(false)) => plain(None, scheme.on_surface_variant),
+        (Kind::Standard, None | Some(false)) => plain(None, scheme.on_surface),
         // Selected controls remain distinct from the low-contrast hover tint.
-        (Kind::Standard, Some(true)) => plain(Some(scheme.primary), scheme.on_primary),
+        (Kind::Standard | Kind::Tonal, Some(true)) => {
+            plain(Some(glass::selection(scheme)), scheme.on_primary_container)
+        }
         (Kind::Tab, None | Some(false)) => plain(None, scheme.on_surface_variant),
         (Kind::Tab, Some(true)) => plain(None, scheme.primary),
         (Kind::Row, None | Some(false)) => plain(None, scheme.on_surface_variant),
@@ -461,6 +463,7 @@ impl Focusable for State {
     fn unfocus(&mut self) {
         self.focused = false;
         self.focus_visible = false;
+        self.pressed = false;
     }
 }
 
@@ -499,7 +502,10 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer> for Built<'
         } else {
             self.look.size.padding()
         };
+        // Reserve explicit widths before laying out icons and text. Otherwise
+        // a long label may paint into a neighbour at narrow breakpoints.
         let content_limits = limits
+            .width(self.look.width)
             .height(height)
             .shrink(Padding::from([0.0, padding]))
             .loose();
@@ -523,7 +529,10 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer> for Built<'
         } else {
             ((size.width - content_size.width) / 2.0).max(0.0)
         };
-        let offset = Vector::new(x, ((size.height - content_size.height) / 2.0).max(0.0));
+        let offset = Vector::new(
+            super::motion::snap(x),
+            super::motion::snap(((size.height - content_size.height) / 2.0).max(0.0)),
+        );
         layout::Node::with_children(size, vec![content.translate(offset)])
     }
 
@@ -573,6 +582,9 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer> for Built<'
         let bounds = layout.bounds();
         let enabled = self.enabled();
         let state = tree.state.downcast_mut::<State>();
+        if !enabled || matches!(event, Event::Window(window::Event::Unfocused)) {
+            state.pressed = false;
+        }
         if !shell.is_event_captured() {
             match event {
                 Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left))
@@ -692,18 +704,17 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer> for Built<'
         let kind = self.look.kind;
         // Inset just the reflection and fill. Hit targets and focus order
         // still use the entire button, including the spaces between tools.
-        let bounds = if kind == Kind::Standard
+        let inset = (kind == Kind::Standard
+            || (kind == Kind::Tonal && self.look.selected.is_some()))
             && self.look.position == Position::Alone
-            && bounds.width.min(bounds.height) > 12.0
-        {
-            bounds.shrink(2.0)
-        } else {
-            bounds
-        };
+            && bounds.width.min(bounds.height) > 12.0;
+        let bounds = if inset { glass::inset(bounds) } else { bounds };
         let colors = colors(&scheme, kind, self.look.selected, self.enabled());
-        let [top_left, top_right, bottom_right, bottom_left] = state
-            .corners
-            .map(|spring| spring.value.clamp(0.0, bounds.height / 2.0));
+        let [top_left, top_right, bottom_right, bottom_left] = state.corners.map(|spring| {
+            spring
+                .value
+                .clamp(0.0, bounds.width.min(bounds.height) / 2.0)
+        });
         let radius = border::Radius {
             top_left,
             top_right,
@@ -722,65 +733,85 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer> for Built<'
                 Kind::Filled | Kind::Tonal | Kind::Standard | Kind::Elevated
             );
         let strength = (state.layer.value / state_layer::HOVERED).clamp(0.0, 1.0);
-        let shadow = if raised && !state.pressed && self.look.position == Position::Alone {
-            glass::depth(&scheme, 1.0 + f32::from(colors.level) + strength)
-        } else {
-            Shadow::default()
-        };
-        if colors.container.is_some() || colors.outline.is_some() || colors.level > 0 {
-            renderer.fill_quad(
-                Quad {
-                    bounds,
-                    border,
-                    shadow,
-                    snap: true,
-                },
-                match colors.container {
-                    Some(color) if raised => glass::face(color, state.pressed),
-                    _ => Background::Color(colors.container.unwrap_or(Color::TRANSPARENT)),
-                },
-            );
-        }
-        if state.layer.value > 0.001 {
-            renderer.fill_quad(
-                Quad {
-                    bounds,
-                    border: Border {
-                        width: 0.0,
-                        ..border
-                    },
-                    shadow: Shadow::default(),
-                    snap: true,
-                },
-                if kind == Kind::Standard && colors.container.is_none() {
-                    glass::face(scheme.primary_container, state.pressed)
-                        .scale_alpha(0.62 * strength)
+        let toolbar = super::refract::in_bar();
+        if toolbar {
+            if self.enabled() {
+                let selected = self.look.selected == Some(true);
+                let intensity = if selected || state.pressed {
+                    1.0
                 } else {
-                    Background::Color(Color {
-                        a: state.layer.value,
-                        ..colors.content
-                    })
-                },
-            );
+                    strength
+                };
+                let lift = if state.pressed {
+                    0.16
+                } else if selected {
+                    1.0
+                } else {
+                    0.68
+                };
+                super::refract::highlight(renderer, layout.bounds(), intensity, lift, scheme.dark);
+            }
+        } else {
+            let shadow =
+                if raised && !inset && !state.pressed && self.look.position == Position::Alone {
+                    glass::depth(&scheme, 0.75 + f32::from(colors.level))
+                } else {
+                    Shadow::default()
+                };
+            if colors.container.is_some() || colors.outline.is_some() || colors.level > 0 {
+                renderer.fill_quad(
+                    Quad {
+                        bounds,
+                        border,
+                        shadow,
+                        snap: true,
+                    },
+                    match colors.container {
+                        Some(color) if raised => glass::face(color, state.pressed),
+                        _ => Background::Color(colors.container.unwrap_or(Color::TRANSPARENT)),
+                    },
+                );
+            }
+            if state.layer.value > 0.001 {
+                renderer.fill_quad(
+                    Quad {
+                        bounds,
+                        border: Border {
+                            width: 0.0,
+                            ..border
+                        },
+                        shadow: Shadow::default(),
+                        snap: true,
+                    },
+                    if kind == Kind::Standard && colors.container.is_none() {
+                        glass::hover(&scheme, strength + if state.pressed { 0.5 } else { 0.0 })
+                    } else {
+                        Background::Color(Color {
+                            a: state.layer.value,
+                            ..colors.content
+                        })
+                    },
+                );
+            }
+            // A connected group has asymmetric ends. Its shared gradient
+            // carries the highlight without drawing a separate rim per segment.
+            if self.look.position == Position::Alone && (raised || kind == Kind::Standard) {
+                let light = if raised {
+                    0.34 + 0.20 * strength
+                } else {
+                    0.42 * strength
+                };
+                glass::draw_rim(renderer, bounds, clip, top_left, light);
+            }
         }
-        // A connected group has asymmetric ends. Its shared gradient
-        // carries the highlight without drawing a separate rim per segment.
-        if self.look.position == Position::Alone && (raised || kind == Kind::Standard) {
-            let light = if raised {
-                0.62 + 0.25 * strength
-            } else {
-                0.7 * strength
-            };
-            glass::draw_rim(renderer, bounds, clip, top_left, light);
-        }
-        if state.focused && state.focus_visible {
+        if self.enabled() && state.focused && state.focus_visible {
             renderer.fill_quad(
                 Quad {
-                    bounds: bounds.expand(2.0 + FOCUS_RING / 2.0),
+                    bounds,
                     border: Border {
-                        color: scheme.secondary,
+                        color: scheme.primary,
                         width: FOCUS_RING,
-                        radius: grow(radius, 2.0 + FOCUS_RING / 2.0),
+                        radius,
                     },
                     shadow: Shadow::default(),
                     snap: true,
@@ -795,7 +826,11 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer> for Built<'
             renderer,
             theme,
             &renderer::Style {
-                text_color: colors.content,
+                text_color: if toolbar && self.enabled() {
+                    scheme.on_surface
+                } else {
+                    colors.content
+                },
             },
             layout.children().next().unwrap(),
             cursor,
@@ -836,17 +871,8 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer> for Built<'
     }
 }
 
-/// M3 focus indicator thickness.
-const FOCUS_RING: f32 = 3.0;
-
-fn grow(radius: border::Radius, amount: f32) -> border::Radius {
-    border::Radius {
-        top_left: radius.top_left + amount,
-        top_right: radius.top_right + amount,
-        bottom_right: radius.bottom_right + amount,
-        bottom_left: radius.bottom_left + amount,
-    }
-}
+/// Inset so keyboard navigation never draws over an adjacent hit target.
+const FOCUS_RING: f32 = 2.0;
 
 impl<'a, Message: Clone + 'a> From<Button<'a, Message>> for Element<'a, Message> {
     fn from(button: Button<'a, Message>) -> Self {

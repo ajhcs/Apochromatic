@@ -1,0 +1,121 @@
+# Using Apochromatic
+
+Open a file with **Ctrl+O** (**⌘O** on Mac) or drop it into the window. The shortcuts on the welcome screen filter the picker by file type. **Try markup** opens a local practice PDF. In the Windows production build it lives at `%APPDATA%\Apochromatic\Markup playground.pdf`. Your changes stay there between sessions.
+
+**Keep a copy of important originals.** PDF and image edits can save directly to the file you opened.
+
+## Read and edit
+
+- **PDFs.** Use the sidebar for thumbnails, bookmarks, and the table of contents. Search a document, fill out a form, sign it, or drag thumbnails to rearrange pages. Select several pages to copy, rotate, or export them together. Applying a redaction permanently removes the selected content.
+- **Markup.** Choose **Markup** and open **Mark** to underline, circle, box, highlight, strike through, cross out, or bracket a passage. Drag over the page or start with a text selection. Hand-drawn marks are editable PDF ink. Image markup is drawn into the exported pixels.
+- **Images.** Open several photos together to browse them in the sidebar. Crop, resize, adjust color, and export to another format. HEIC and AVIF need libheif. Camera RAW support depends on the camera models supported by [rawler](https://github.com/dnglab/dnglab).
+- **Text and Markdown.** Find text, edit source files, or work in a formatted Markdown view. Choose the editor font and enable Vim motions in Settings.
+- **Inspector.** Press **Ctrl+I** outside a text box to see file details. Drag the panel’s left edge to resize it. Long paths and descriptions wrap below their labels.
+
+## Preview formats
+
+| Files | What you see |
+| --- | --- |
+| JPEG XL (`.jxl`) | Still images, including grayscale and transparency. Animation is unsupported. |
+| Photoshop (`.psd`) | The saved 8-bit RGB or grayscale composite with raw or RLE compression. The viewer skips the layer stack. |
+| Farbfeld (`.ff`) | 16-bit channels converted to 8-bit display pixels. |
+| Comics (`.cbz`) | Stored or deflated ZIP archives containing PNG, JPEG, WebP, GIF, or BMP pages. Use the arrow keys or sidebar to turn pages. Export saves the current page. |
+| Mermaid (`.mmd`, `.mermaid`) | Standalone UTF-8 diagrams in the scalable SVG viewer. Syntax coverage varies. External images are disabled. |
+| DICOM (`.dcm`, `.dicom`) | Single-frame Part 10 images with supported compression. Multi-frame studies are unsupported. |
+
+**DICOM previews have no diagnostic validation.** PNG export preserves the displayed 8-bit pixels. It omits DICOM tags, but identifying text embedded in the image remains visible. Treat exported images as sensitive.
+
+[Preview performance and limits](PREVIEW-PERFORMANCE.md) covers file sizes, pixel limits, and sample measurements.
+
+## Appearance
+
+Use the sun or moon on the welcome screen to switch themes, or choose **System** in Settings. You can dock or float the toolbar, adjust transparency, and turn off animations. On supported GPUs, the toolbar blurs the content behind it. Hovering or selecting a tool magnifies its icon and softens only the rim.
+
+## Keyboard shortcuts
+
+On macOS, use ⌘ in place of Ctrl, and ⌥ in place of Alt. The menu bar
+lists each shortcut too.
+
+| Action | Shortcut |
+|---|---|
+| Open | Ctrl+O |
+| Find, next, previous | Ctrl+F, Ctrl+G, Ctrl+Shift+G |
+| Zoom in, out, actual size, fit | Ctrl+=, Ctrl+-, Ctrl+0, Ctrl+9 |
+| Go to page | Ctrl+Alt+G |
+| Bookmark page | Ctrl+D |
+| Sidebar controls for hide, thumbnails, contents, highlights and notes, bookmarks | Ctrl+Alt+1, 2, 3, 4, 5 |
+| Show markup toolbar (PDFs and images) | Ctrl+Shift+A |
+| Delete the selected annotation or pages | Delete |
+| Paste an image or text from the clipboard | Ctrl+V |
+| Copy, paste pages (after clicking a thumbnail) | Ctrl+C, Ctrl+V |
+| Select all pages (after clicking a thumbnail) | Ctrl+A |
+| Slideshow | Ctrl+Shift+F |
+| Full screen | F11 |
+| Rotate left, right | Ctrl+L, Ctrl+R |
+| Crop to selection | Ctrl+K |
+| Undo, redo | Ctrl+Z, Ctrl+Shift+Z |
+| Adjust Color (images), Inspector | Ctrl+Shift+C, Ctrl+I |
+| Bold, italic, while typing in a text box | Ctrl+B, Ctrl+I |
+| Export | Ctrl+Shift+S |
+| Print | Ctrl+P |
+| Settings | Ctrl+, |
+
+### Changing shortcuts
+
+Shortcuts can be changed in the `[keys]` table of the settings file. Use
+`~/.config/Apochromatic.toml`, `%APPDATA%\Apochromatic\Apochromatic.toml` on Windows, or
+`~/Library/Application Support/Apochromatic/Apochromatic.toml` on macOS. There is no
+place for them in the Settings dialog. Each entry
+names an action and gives it one shortcut, a list of them, or an empty
+list for none. The action's default shortcuts no longer apply, and a
+shortcut given to one action is taken from any other. Entries in a
+`linux`, `windows` or `macos` table apply only on that system and win
+over the shared ones. Restart Apochromatic after editing the file.
+
+```toml
+[keys]
+export = "Ctrl+E"
+find-next = ["Ctrl+G", "F3"]
+crop = []
+
+[keys.macos]
+export = "Cmd+Shift+E"
+```
+
+A shortcut is modifiers and a key joined by `+`. `Ctrl` and `Cmd` both
+mean the command key (⌘ on macOS, where Control is left to the system),
+`Alt` and `Option` are the same key, and `Shift`. The key is a single
+character or one of `Esc`, `Enter`, `Tab`, `Space`, `Backspace`,
+`Delete`, `Insert`, `Home`, `End`, `PageUp`, `PageDown`, `Up`, `Down`,
+`Left`, `Right` and `F1` to `F12`. The available actions include
+open, close-window, quit, settings, print, full-screen, slideshow,
+copy, paste, select-all, find, find-next, find-previous, zoom-in,
+zoom-out, actual-size, zoom-to-fit, hide-sidebar, thumbnails, contents,
+notes, bookmarks, markup, bookmark, go-to-page, rotate-left,
+rotate-right, crop, undo, redo, adjust-color, inspector, export,
+next-page, previous-page, first-page, last-page.
+
+Menus on macOS and the hints Apochromatic shows name the shortcuts in effect.
+Entries Apochromatic cannot read are listed in the Settings dialog, and the rest
+still apply. Escape always closes and cancels.
+
+## Translations
+
+Apochromatic's interface is in 38 languages: Arabic, Bengali, Catalan, Chinese
+(Simplified and Traditional), Czech, Danish, Dutch, English (US and UK),
+Finnish, French, German, Greek, Hebrew, Hindi, Hungarian, Indonesian,
+Italian, Japanese, Korean, Malay, Norwegian (Bokmål), Persian, Polish,
+Portuguese (Brazil and Portugal), Romanian, Russian, Spanish, Swahili,
+Swedish, Tamil, Thai, Turkish, Ukrainian, Urdu and Vietnamese, laid out
+right to left for Arabic, Hebrew, Persian and Urdu. It follows the
+system's language, or the one chosen under Language in Settings. The
+translations other than English are first drafts open to further review.
+
+All of Apochromatic's text is in `i18n/<language>/apochromatic.ftl`, one file per
+language. See [docs/TRANSLATING.md](TRANSLATING.md) to add one.
+
+## About the project
+
+Apochromatic builds on [prev by Scramble Tools](https://github.com/scrambletools/prev/commit/5538135). It keeps its own settings, bookmarks, signatures, and version history. The fork removes the assistant, model services, API key setup, and external agent control.
+
+The glass renderer adapts [liquid-rust](https://github.com/al1h3n/liquid-rust) with a software fallback. The markup tools adapt [Rough Notation](https://github.com/rough-stuff/rough-notation) to native Rust. See [third-party notices](THIRD-PARTY.md) for sources and licenses.

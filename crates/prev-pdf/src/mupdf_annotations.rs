@@ -223,12 +223,17 @@ fn read_annotation(
         other => Kind::Other(format!("{other:?}")),
     };
     let rect = space.rect(annot.rect().map_err(engine_error)?);
+    let object = annot.object();
     let mut style = Style {
         color: rgb(annot.color().ok().flatten()),
         fill: rgb(annot.interior_color().ok().flatten()),
         line_width: annot.border_width().unwrap_or(1.0),
         dashed: annot.border_style().ok() == Some(AnnotationBorderStyle::Dashed),
         opacity: annot.opacity().unwrap_or(1.0),
+        // Retain the legacy fallback for existing boxes missing /DA.
+        font: Font::Helvetica,
+        font_size: 14.0,
+        text_color: Rgb::BLACK,
         ..Style::default()
     };
     if kind == Kind::FreeText {
@@ -237,13 +242,18 @@ fn read_annotation(
             style.font_size = appearance.size;
             style.text_color = rgb(appearance.color).unwrap_or(Rgb::BLACK);
         }
+        if let Some(font) = string_entry(&object, "DS")
+            .as_deref()
+            .and_then(rich::bundled_font)
+        {
+            style.font = font;
+        }
         style.align = match annot.quadding() {
             Ok(AnnotationTextAlign::Center) => Align::Center,
             Ok(AnnotationTextAlign::Right) => Align::Right,
             _ => Align::Left,
         };
     }
-    let object = annot.object();
     let contents = annot
         .contents()
         .ok()
@@ -342,17 +352,17 @@ pub(crate) fn add_annotation(
         .map_err(engine_error)?;
     if let Kind::Note = annotation.kind {
         annot.set_icon_name("Comment").map_err(engine_error)?;
+        // Keep /Name standard for readers that supply their own note icons.
+        // Only redraw notes that opted in here, never imported comments.
+        object
+            .dict_put(
+                "ApochromaticNote",
+                PdfObject::new_string("Spark").map_err(engine_error)?,
+            )
+            .map_err(engine_error)?;
     }
     write_properties(page, &mut annot, annotation, space)?;
-    annot.update().map_err(engine_error)?;
-    // Last, so MuPDF's own update does not replace it with a standard stamp.
-    if let Some(content) = content {
-        set_stamp_appearance(document, page, &mut annot, annotation.rect, content)?;
-    }
-    if annotation.kind == Kind::Redact {
-        set_redaction_appearance(document, page, &mut annot, annotation.rect)?;
-    }
-    Ok(())
+    update_appearance(document, page, &mut annot, annotation, content)
 }
 
 pub(crate) fn update_annotation(
@@ -414,12 +424,28 @@ pub(crate) fn update_annotation(
             None => object.dict_delete("Subj").map_err(engine_error)?,
         }
     }
+    update_appearance(document, page, &mut annot, annotation, content)
+}
+
+/// Apply the custom artwork last so that MuPDF's update cannot replace it.
+fn update_appearance(
+    document: &mut PdfDocument,
+    page: &PdfPage,
+    annot: &mut PdfAnnotation,
+    annotation: &Annotation,
+    content: Option<&StampContent>,
+) -> Result<()> {
     annot.update().map_err(engine_error)?;
     if let Some(content) = content {
-        set_stamp_appearance(document, page, &mut annot, annotation.rect, content)?;
+        set_stamp_appearance(document, page, annot, annotation.rect, content)?;
     }
     if annotation.kind == Kind::Redact {
-        set_redaction_appearance(document, page, &mut annot, annotation.rect)?;
+        set_redaction_appearance(document, page, annot, annotation.rect)?;
+    } else if annotation.kind == Kind::Note
+        && let Some(color) = annotation.style.color
+        && string_entry(&annot.object(), "ApochromaticNote").as_deref() == Some("Spark")
+    {
+        set_note_appearance(document, page, annot, annotation, color)?;
     }
     Ok(())
 }
@@ -529,13 +555,18 @@ fn write_properties(
 /// setting the contents or the default appearance drops both.
 fn write_rich_text(annot: &mut PdfAnnotation, annotation: &Annotation) -> Result<()> {
     let mut object = annot.object();
-    if rich::is_styled(&annotation.runs) {
+    let styled = rich::is_styled(&annotation.runs);
+    if styled {
         object
             .dict_put(
                 "RC",
                 PdfObject::new_string(&rich::to_xhtml(&annotation.runs)).map_err(engine_error)?,
             )
             .map_err(engine_error)?;
+    }
+    // A bundled typeface needs /DS even for plain text so MuPDF uses the
+    // same shaping and embedding path when the last styled run is removed.
+    if styled || annotation.style.font.bundled_name().is_some() {
         object
             .dict_put(
                 "DS",
@@ -692,6 +723,65 @@ fn set_stamp_appearance(
             format!("q /Mask gs 0 g 0 0 {width} {height} re {hole_path}f* Q")
         }
     };
+    set_appearance(document, page, annot, rect, &stream, resources)
+}
+
+/// The note editor's folded corner and glint, drawn on a 24 point grid.
+/// PDF coordinates rise from the bottom so the curl is at lower right.
+fn set_note_appearance(
+    document: &mut PdfDocument,
+    page: &PdfPage,
+    annot: &mut PdfAnnotation,
+    annotation: &Annotation,
+    tint: Rgb,
+) -> Result<()> {
+    let mut resources = document.new_dict().map_err(engine_error)?;
+    let rect = annotation.rect;
+    let (sx, sy) = (rect.width().max(1.) / 24., rect.height().max(1.) / 24.);
+    let mut stream = format!("q {sx} 0 0 {sy} 0 0 cm ");
+    if annotation.style.opacity < 1.0 {
+        let mut state = document.new_dict().map_err(engine_error)?;
+        for key in ["ca", "CA"] {
+            state
+                .dict_put(
+                    key,
+                    document
+                        .new_real(annotation.style.opacity)
+                        .map_err(engine_error)?,
+                )
+                .map_err(engine_error)?;
+        }
+        let mut states = document.new_dict().map_err(engine_error)?;
+        states.dict_put("Note", state).map_err(engine_error)?;
+        resources
+            .dict_put("ExtGState", states)
+            .map_err(engine_error)?;
+        stream.push_str("/Note gs ");
+    }
+    let Rgb {
+        red: r,
+        green: g,
+        blue: b,
+    } = tint;
+    let light = 0.21 * r + 0.72 * g + 0.07 * b > 0.55;
+    let paper = |c: f32| if light { 0.52 + 0.48 * c } else { c };
+    let edge = |c: f32| if light { 0.79 * c } else { 0.36 + 0.64 * c };
+    let star = if light { "0.424 0.306 0.765 rg" } else { "1 g" };
+    stream.push_str(&format!(
+        "1 j 0.95 w {} {} {} RG {} {} {} rg \
+         5 1 m 1 1 1 3 1 5 c 1 19 l 1 22 2 23 5 23 c \
+         19 23 l 22 23 23 22 23 19 c 23 8 l 16 1 l h B \
+         {r} {g} {b} rg 23 8 m 17 9 15 7 16 1 c h B \
+         {star} 10.5 20 m 11.4 15.2 12.2 14.4 17 13.5 c \
+         12.2 12.6 11.4 11.8 10.5 7 c 9.6 11.8 8.8 12.6 4 13.5 c \
+         8.8 14.4 9.6 15.2 10.5 20 c f Q",
+        edge(r),
+        edge(g),
+        edge(b),
+        paper(r),
+        paper(g),
+        paper(b)
+    ));
     set_appearance(document, page, annot, rect, &stream, resources)
 }
 

@@ -293,13 +293,24 @@ impl ImageWindow {
         let marked = self.marked_frame(index, frame, crate::fl!("export-stopped"))?;
         let edits = self.items[index].markup.as_ref()?.window.edits();
         let original = self.items[index].path.clone();
+        let source = self.items[index].source;
         let PendingExport { path, format, .. } = pending;
         Some(Task::perform(
             async move {
                 let burned = marked.await?;
-                spawn(move || editor::export(&original, &burned, &path, format).map(|()| path))
-                    .await
-                    .unwrap_or_else(|_| Err(crate::fl!("export-stopped")))
+                spawn(move || {
+                    editor::export(
+                        &original,
+                        source.has_photo_metadata(),
+                        &path,
+                        format,
+                        (burned.width, burned.height),
+                        &burned.pixels,
+                    )?;
+                    Ok(path)
+                })
+                .await
+                .unwrap_or_else(|_| Err(crate::fl!("export-stopped")))
             },
             move |result| Message::MarkupExported(index, edits, result),
         ))

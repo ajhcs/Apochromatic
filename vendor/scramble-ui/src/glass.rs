@@ -1,7 +1,6 @@
-//! Apochromatic's shared glass. The broad face of a control is an iced
-//! gradient. A small, cached RGBA image supplies the curved edge, so the
-//! same optics work with both the GPU and software renderers. It contains
-//! only lighting, never pixels from the user's document.
+//! Apochromatic's shared glass styling. The refractive surface behind a group
+//! samples the backdrop. Within it, cached edge lights trace each active
+//! control, sharing the same silhouette on GPU and software renderers.
 //!
 //! The distance, bevel, refraction and directional light calculations below
 //! are adapted from al1h3n/liquid-rust, src/shaders/glass.wgsl, revision
@@ -13,6 +12,7 @@ use iced::advanced::image::{Handle, Image, Renderer as _};
 use iced::widget::container;
 use iced::{Background, Border, Color, Element, Rectangle, Shadow, Theme, Vector, gradient};
 
+pub use super::refract::{controls, on_hover, sheet, thumb};
 use crate::{Scheme, blend, faded, shape};
 
 /// A raised translucent surface. The child supplies padding and dimensions.
@@ -26,8 +26,8 @@ pub fn panel<'a, Message: 'a>(content: impl Into<Element<'a, Message>>) -> Eleme
 pub(crate) fn depth(s: &Scheme, lift: f32) -> Shadow {
     Shadow {
         color: faded(
-            blend(s.shadow, s.primary, if s.dark { 0.04 } else { 0.42 }),
-            if s.dark { 0.32 } else { 0.16 },
+            blend(s.shadow, s.primary, if s.dark { 0.04 } else { 0.22 }),
+            if s.dark { 0.22 } else { 0.10 },
         ),
         offset: Vector::new(0.0, lift),
         blur_radius: 2.0 + 3.25 * lift,
@@ -37,27 +37,25 @@ pub(crate) fn depth(s: &Scheme, lift: f32) -> Shadow {
 pub(crate) fn rim(s: &Scheme, radius: f32) -> Border {
     Border {
         radius: radius.into(),
-        color: faded(Color::WHITE, if s.dark { 0.18 } else { 0.86 }),
+        color: faded(Color::WHITE, if s.dark { 0.14 } else { 0.64 }),
         width: 1.0,
     }
 }
 
-/// Tint follows the current accent (including grayscale themes). The top
-/// specular line is narrow to leave text over a steady, high-contrast face.
+/// Quiet neutral surfaces for side sheets and menus.
 pub(crate) fn chrome(s: &Scheme, opacity: f32) -> Background {
-    let face = s.chrome;
-    let crest = blend(face, Color::WHITE, if s.dark { 0.13 } else { 0.82 });
-    gradient::Linear::new(PI)
-        .add_stop(0.0, crest)
-        .add_stop(
-            0.036,
-            blend(face, Color::WHITE, if s.dark { 0.026 } else { 0.38 }),
-        )
-        .add_stop(0.55, face)
-        .add_stop(0.976, blend(face, s.primary, 0.035))
-        .add_stop(1.0, blend(face, s.primary, 0.09))
-        .scale_alpha(opacity)
-        .into()
+    faded(s.chrome, opacity).into()
+}
+
+/// Only a wash here. The backdrop pass supplies the actual optical edges.
+pub(crate) fn bar(theme: &Theme, opacity: f32, radius: f32) -> container::Style {
+    let s = Scheme::of(theme);
+    container::Style {
+        background: Some(chrome(&s, opacity)),
+        text_color: Some(s.on_surface),
+        border: Border::default().rounded(radius),
+        ..Default::default()
+    }
 }
 
 pub(crate) fn surface(s: &Scheme, radius: f32, opacity: f32) -> container::Style {
@@ -74,46 +72,44 @@ pub(crate) fn surface(s: &Scheme, radius: f32, opacity: f32) -> container::Style
     }
 }
 
-/// Raised glass behind a related set of toolbar tools.
-pub(crate) fn cluster(theme: &Theme) -> container::Style {
-    let s = Scheme::of(theme);
-    let body = if s.dark {
-        s.surface_container_highest
-    } else {
-        Color::WHITE
-    };
-    container::Style {
-        background: Some(face(body, false).scale_alpha(if s.dark { 0.7 } else { 0.6 })),
-        border: rim(&s, shape::FULL),
-        shadow: depth(&s, 1.0),
-        text_color: Some(s.on_surface),
-        ..Default::default()
-    }
+/// A control's visible lens is always inside its hit rectangle, including
+/// while pressed. This clears the parent rim on either end of a group.
+pub(crate) fn inset(bounds: Rectangle) -> Rectangle {
+    bounds.shrink((bounds.width.min(bounds.height) * 0.085).clamp(0.0, 3.5))
 }
 
-/// Recessed text wells have a hairline of shade at the top.
+pub(crate) fn selection(s: &Scheme) -> Color {
+    // Keep the background light visible through the selected lens. The
+    // deep ink tone carries the accent even over a tinted backdrop.
+    faded(
+        blend(s.primary_container, s.primary, 0.08),
+        if s.dark { 0.80 } else { 0.76 },
+    )
+}
+
+pub(crate) fn hover(s: &Scheme, strength: f32) -> Background {
+    faded(s.on_surface, if s.dark { 0.13 } else { 0.09 } * strength).into()
+}
+
+/// A field should recede without a bevel through the label.
 pub(crate) fn well(s: &Scheme) -> Background {
-    let body = s.surface_container_lowest;
-    gradient::Linear::new(PI)
-        .add_stop(0.0, blend(body, s.on_surface, 0.11))
-        .add_stop(0.15, blend(body, s.on_surface, 0.025))
-        .add_stop(1.0, body)
-        .scale_alpha(0.87)
-        .into()
+    faded(s.surface_container_lowest, 0.66).into()
 }
 
-/// The convex face flattens and catches the light below when pressed.
+/// A soft tint for non-refracting controls. Directional edge lighting lives
+/// in the rim, so there is no bright horizontal band behind the glyph.
 pub(crate) fn face(color: Color, pressed: bool) -> Background {
     let opacity = color.a;
     let color = faded(color, 1.0);
-    let light = |amount| blend(color, Color::WHITE, amount);
-    let shade = |amount| blend(color, Color::BLACK, amount);
-    gradient::Linear::new(if pressed { 0.0 } else { PI })
-        .add_stop(0.0, light(0.33))
-        .add_stop(0.12, light(0.095))
-        .add_stop(0.48, color)
-        .add_stop(0.9, shade(if pressed { 0.14 } else { 0.055 }))
-        .add_stop(1.0, light(0.06))
+    gradient::Linear::new(PI * 0.82)
+        .add_stop(
+            0.0,
+            blend(color, Color::WHITE, if pressed { 0.015 } else { 0.055 }),
+        )
+        .add_stop(
+            1.0,
+            blend(color, Color::BLACK, if pressed { 0.07 } else { 0.018 }),
+        )
         .scale_alpha(opacity)
         .into()
 }

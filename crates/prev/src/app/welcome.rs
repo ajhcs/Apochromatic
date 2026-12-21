@@ -18,31 +18,8 @@ use super::{Message, lens};
 const PAPER: Color = Color::from_rgb8(249, 250, 255);
 const INK: Color = Color::from_rgb8(13, 21, 66);
 
-fn texture(bytes: &'static [u8]) -> image::Handle {
-    let pixels = ::image::load_from_memory(bytes)
-        .expect("embedded file icon")
-        .into_rgba8();
-    image::Handle::from_rgba(pixels.width(), pixels.height(), pixels.into_raw())
-}
-
-static FILES: LazyLock<[(Format, image::Handle); 5]> = LazyLock::new(|| {
-    [
-        (Format::Pdf, texture(include_bytes!("../../assets/PDF.png"))),
-        (Format::Png, texture(include_bytes!("../../assets/PNG.png"))),
-        (
-            Format::Jpeg,
-            texture(include_bytes!("../../assets/JPG.png")),
-        ),
-        (Format::Svg, texture(include_bytes!("../../assets/SVG.png"))),
-        (
-            Format::Text,
-            texture(include_bytes!("../../assets/TXT.png")),
-        ),
-    ]
-});
-
 pub(super) static BRAND: LazyLock<image::Handle> = LazyLock::new(|| {
-    texture(include_bytes!(
+    ui::file_icons::texture(include_bytes!(
         "../../../../data/icons/hicolor/128x128/apps/io.github.ajhcs.Apochromatic.png"
     ))
 });
@@ -137,30 +114,36 @@ fn place(
 
 fn tool(glyph: Icon, hint: String, event: Message, dark: bool) -> Element<'static, Message> {
     component::tip(
-        button(container(ui::icon(glyph, 21)).center(38))
-            .padding(0)
-            .on_press(event)
-            .style(move |_, s| face(dark, false, s)),
+        ui::glass::on_hover(
+            button(container(ui::icon::symbol(glyph, 21.)).center(38))
+                .padding(0)
+                .on_press(event)
+                .style(move |_, s| face(dark, false, s)),
+        ),
         hint,
     )
 }
 
 fn dock(id: window::Id, dark: bool, unit: f32) -> Element<'static, Message> {
-    let items = FILES.iter().map(move |(format, icon)| {
-        let tile =
-            button(container(image(icon.clone()).width(unit - 6.).height(unit - 6.)).center(unit))
-                .padding(0)
-                .style(|_, s| button::Style {
-                    background: match s {
-                        button::Status::Pressed => Some(ui::faded(INK, 0.15).into()),
-                        button::Status::Hovered => Some(ui::faded(Color::WHITE, 0.44).into()),
-                        _ => None,
-                    },
-                    border: Border::default().rounded(14),
-                    ..Default::default()
-                })
-                .on_press(Message::OpenFormat(id, *format));
-        component::tip_above(tile, format.label())
+    let items = [
+        Format::Pdf,
+        Format::Png,
+        Format::Jpeg,
+        Format::Svg,
+        Format::Text,
+    ]
+    .into_iter()
+    .map(move |format| {
+        let icon = ui::file_icons::icon(format);
+        let tile = button(container(image(icon).width(unit - 6.).height(unit - 6.)).center(unit))
+            .padding(0)
+            .style(|_, s| button::Style {
+                background: (s == button::Status::Pressed).then(|| ui::faded(INK, 0.08).into()),
+                border: Border::default().rounded(14),
+                ..Default::default()
+            })
+            .on_press(Message::OpenFormat(id, format));
+        component::tip_above(ui::glass::on_hover(tile), format.label())
     });
     container(row(items).spacing(3))
         .padding([5, 11])
@@ -236,7 +219,7 @@ pub(super) fn view(id: window::Id, size: Size, dark: bool) -> Element<'static, M
         height: control_h,
     };
     let mut label = row![
-        ui::icon(Icon::FolderOpen, 22),
+        ui::icon::symbol(Icon::FolderOpen, 22.),
         ui::styled(open, Type::TitleMedium)
     ]
     .spacing(9)
@@ -261,7 +244,7 @@ pub(super) fn view(id: window::Id, size: Size, dark: bool) -> Element<'static, M
             .into(),
     );
     let try_label = row![
-        ui::icon(Icon::Draw, 22),
+        ui::icon::symbol(Icon::Draw, 22.),
         ui::styled(practice, Type::TitleMedium)
     ]
     .align_y(Center)

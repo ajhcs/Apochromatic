@@ -1,6 +1,7 @@
 //! Finding and embedding XMP packets in JPEG, PNG and WebP files.
 
 use bytes::Bytes;
+use img_parts::DynImage;
 use img_parts::jpeg::{Jpeg, JpegSegment, markers};
 use img_parts::png::{Png, PngChunk};
 use img_parts::riff::{RiffChunk, RiffContent};
@@ -21,8 +22,9 @@ fn is_jpeg_xmp(segment: &JpegSegment) -> bool {
 /// ignored by libjpeg), JFIF first, then EXIF, then XMP. The order of
 /// everything else is kept. Non-JPEG files are returned unchanged.
 pub fn normalize_jpeg(file: Vec<u8>) -> Vec<u8> {
-    let Ok(mut jpeg) = Jpeg::from_bytes(Bytes::from(file.clone())) else {
-        return file;
+    let bytes = Bytes::from(file);
+    let Ok(mut jpeg) = Jpeg::from_bytes(bytes.clone()) else {
+        return bytes.into();
     };
     let segments = std::mem::take(jpeg.segments_mut());
     let is_app =
@@ -37,7 +39,7 @@ pub fn normalize_jpeg(file: Vec<u8>) -> Vec<u8> {
     // A stable sort keeps the original order within each rank.
     apps.sort_by_key(rank);
     jpeg.segments_mut().extend(apps.into_iter().chain(rest));
-    jpeg.encoder().bytes().to_vec()
+    jpeg.encoder().bytes().into()
 }
 
 pub(crate) fn is_jpeg_exif(segment: &JpegSegment) -> bool {
@@ -68,25 +70,29 @@ pub fn extract(file: &[u8]) -> Option<Vec<u8>> {
     if crate::tiff_meta::is_tiff(file) {
         return crate::tiff_meta::xmp(file);
     }
-    let bytes = Bytes::copy_from_slice(file);
-    if let Ok(jpeg) = Jpeg::from_bytes(bytes.clone()) {
-        let segment = jpeg
-            .segments()
-            .iter()
-            .find(|segment| is_jpeg_xmp(segment))?;
-        return Some(segment.contents()[JPEG_XMP_PREFIX.len()..].to_vec());
-    }
-    if let Ok(png) = Png::from_bytes(bytes.clone()) {
-        let chunk = png.chunks().iter().find(|chunk| is_png_xmp(chunk))?;
-        return png_itxt_text(chunk.contents());
-    }
-    if let Ok(webp) = WebP::from_bytes(bytes) {
-        return match webp.chunk_by_id(WEBP_XMP_CHUNK)?.content() {
+    let image = DynImage::from_bytes(Bytes::copy_from_slice(file)).ok()??;
+    extract_image(&image)
+}
+
+/// Reuse the source already parsed for EXIF and ICC during export.
+pub(crate) fn extract_image(image: &DynImage) -> Option<Vec<u8>> {
+    match image {
+        DynImage::Jpeg(jpeg) => {
+            let segment = jpeg
+                .segments()
+                .iter()
+                .find(|segment| is_jpeg_xmp(segment))?;
+            Some(segment.contents()[JPEG_XMP_PREFIX.len()..].to_vec())
+        }
+        DynImage::Png(png) => {
+            let chunk = png.chunks().iter().find(|chunk| is_png_xmp(chunk))?;
+            png_itxt_text(chunk.contents())
+        }
+        DynImage::WebP(webp) => match webp.chunk_by_id(WEBP_XMP_CHUNK)?.content() {
             RiffContent::Data(data) => Some(data.to_vec()),
             RiffContent::List { .. } => None,
-        };
+        },
     }
-    None
 }
 
 /// Replaces or adds the XMP packet. Other formats are returned unchanged.
@@ -106,7 +112,7 @@ pub fn embed(file: Vec<u8>, packet: &[u8]) -> Vec<u8> {
             position,
             JpegSegment::new_with_contents(markers::APP1, contents.into()),
         );
-        return jpeg.encoder().bytes().to_vec();
+        return jpeg.encoder().bytes().into();
     }
     if let Ok(mut png) = Png::from_bytes(bytes.clone()) {
         let chunks = png.chunks_mut();
@@ -117,7 +123,7 @@ pub fn embed(file: Vec<u8>, packet: &[u8]) -> Vec<u8> {
             1.min(chunks.len()),
             PngChunk::new(*b"iTXt", contents.into()),
         );
-        return png.encoder().bytes().to_vec();
+        return png.encoder().bytes().into();
     }
     if let Ok(mut webp) = WebP::from_bytes(bytes.clone()) {
         webp.remove_chunks_by_id(WEBP_XMP_CHUNK);
@@ -125,9 +131,9 @@ pub fn embed(file: Vec<u8>, packet: &[u8]) -> Vec<u8> {
             WEBP_XMP_CHUNK,
             RiffContent::Data(Bytes::copy_from_slice(packet)),
         ));
-        return webp.encoder().bytes().to_vec();
+        return webp.encoder().bytes().into();
     }
-    bytes.to_vec()
+    bytes.into()
 }
 
 #[cfg(test)]

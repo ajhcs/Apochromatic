@@ -18,6 +18,7 @@ OUTPUT = ROOT / "docs" / "THIRD-PARTY.md"
 BUNDLED = [
     ("Rough Notation", "MIT", "mark layout and animation adapted to native Rust and PDF ink", "https://github.com/rough-stuff/rough-notation/tree/668ba82ac89c903d6f59c9351b9b85855da9882c"),
     ("liquid-rust", "MIT OR Apache-2.0", "glass renderer adapted for iced and wgpu 27", "https://github.com/al1h3n/liquid-rust/tree/e5558cea5c52d5c73ab4a3e01056868ab4a0d1f4"),
+    ("Patrick Hand", "OFL-1.1", "handwritten notes", "https://github.com/google/fonts/tree/main/ofl/patrickhand"),
     ("DM Serif Display", "OFL-1.1", "display typeface", "https://github.com/google/fonts/tree/main/ofl/dmserifdisplay"),
     ("MuPDF", "AGPL-3.0-or-later", "PDF engine, built from source through the mupdf crate", "https://mupdf.com"),
     ("libheif", "LGPL-3.0-or-later", "HEIC and AVIF decoding; bundled on Windows, macOS and in the Flatpak, the system's elsewhere", "https://github.com/strukturag/libheif"),
@@ -31,16 +32,21 @@ BUNDLED = [
     ("smithay-clipboard", "MIT", "vendored with a drag and drop patch, see vendor/PATCHES.md", "https://github.com/Smithay/smithay-clipboard"),
     ("scramble-ui", "MIT OR Apache-2.0", "the Material Design 3 interface shared by Scramble Tools apps", "https://github.com/scrambletools/scramble-ui"),
     ("iced_graphics, iced_widget", "MIT", "with right to left text input patches, from scramble-ui's vendor/", "https://github.com/iced-rs/iced"),
-    ("iced_wgpu", "MIT", "with a fallback to drawing on the CPU when the GPU's window surface cannot be set up, textures as large as the GPU allows, and mailbox presenting on Wayland, from scramble-ui's vendor/", "https://github.com/iced-rs/iced"),
+    ("iced_wgpu", "MIT", "local copy with Scramble UI changes and optional GPU surface copies for the toolbar", "https://github.com/iced-rs/iced"),
     ("winit", "Apache-2.0", "vendored with patches for the keyboard layout in use, the files macOS opens, drag and drop, cursors, the standard arrow where a hand is asked for, and sizes a window takes at once on Wayland, see vendor/PATCHES.md", "https://github.com/rust-windowing/winit"),
 ]
 
 # Keep the full notices in this file so the portable ZIP and installer
 # carry the same text as the source distribution.
 NOTICES = [
+    ("jpeg-encoder 0.7.1", "docs/licenses/jpeg-encoder-MIT.txt"),
+    ("jpeg-encoder 0.7.1, IJG portions", "docs/licenses/jpeg-encoder-IJG.txt"),
     ("Rough Notation", "crates/prev/src/pdf/LICENSE-rough-notation.txt"),
     ("liquid-rust (MIT)", "vendor/liquid-rust/LICENSE-MIT"),
     ("liquid-rust (Apache-2.0)", "vendor/liquid-rust/LICENSE-APACHE"),
+    ("iced_wgpu", "vendor/iced_wgpu/LICENSE"),
+    ("iced_wgpu modifications", "vendor/iced_wgpu/LICENSE-SCRAMBLE-MIT"),
+    ("Patrick Hand", "crates/prev/assets/fonts/OFL-PatrickHand.txt"),
     ("DM Serif Display", "crates/prev/assets/OFL-DMSerifDisplay.txt"),
     ("Roboto Flex", "crates/prev/assets/fonts/OFL.txt"),
     ("Dancing Script", "crates/prev/assets/fonts/OFL-DancingScript.txt"),
@@ -109,7 +115,12 @@ def main():
         lines.append("")
         lines.append(", ".join(by_license[license]))
         lines.append("")
-    lines += ["## Bundled notices", ""]
+    lines += [
+        "## Bundled notices",
+        "",
+        "This software is based in part on the work of the Independent JPEG Group.",
+        "",
+    ]
     for component, source in NOTICES:
         notice = (ROOT / source).read_text(encoding="utf-8").rstrip()
         lines += [f"### {component}", "", "```text"]

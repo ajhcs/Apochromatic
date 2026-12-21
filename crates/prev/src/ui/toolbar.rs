@@ -107,6 +107,16 @@ impl<'a, Message: Clone + 'a> Toolbar<'a, Message> {
         }
     }
 
+    pub(crate) fn secondary(width: f32) -> Self {
+        Self {
+            width,
+            slots: Vec::new(),
+            actions_start: 0,
+            search: None,
+            window_buttons: None,
+        }
+    }
+
     pub fn push(&mut self, content: Element<'a, Message>, width: f32, priority: Priority) {
         self.slots.push(Slot {
             content: Some(content),
@@ -126,7 +136,7 @@ impl<'a, Message: Clone + 'a> Toolbar<'a, Message> {
     }
 
     pub fn tool(&mut self, content: Element<'a, Message>, priority: Priority) {
-        self.push(content, TOOL_WIDTH, priority);
+        self.push(component::glass_tool(content), TOOL_WIDTH, priority);
     }
 
     /// Start the actions aligned with the trailing edge.
@@ -192,10 +202,11 @@ impl<'a, Message: Clone + 'a> Toolbar<'a, Message> {
         let width = font::measure(&label, Type::LabelLarge).ceil() + 32.0 + 20.0 + 8.0;
         if width <= self.width * 0.17 {
             self.push(
-                button::with_icon(Kind::Tonal, Icon::EditDocument, label)
-                    .selected(active)
-                    .on_press_maybe(toggle)
-                    .into(),
+                component::glass_tool(
+                    button::with_icon(Kind::Tonal, Icon::EditDocument, label)
+                        .selected(active)
+                        .on_press_maybe(toggle),
+                ),
                 width,
                 Priority::Edit,
             );

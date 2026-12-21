@@ -1,5 +1,5 @@
 //! Where pages go on screen: document space is logical pixels at the current
-//! zoom, origin at the top-left of the scrollable content.
+//! zoom, origin at the top-left of the page canvas, inside any bar padding.
 
 use prev_pdf::geometry::{PixelRect, Point, Size};
 
@@ -40,6 +40,16 @@ pub struct Area {
 }
 
 impl Area {
+    /// Convert the full painted area to the reading area. Negative insets
+    /// restore the pixels behind the bars for tile rendering.
+    pub fn inset_vertical(self, top: f32, bottom: f32) -> Self {
+        Self {
+            y: self.y + top,
+            height: (self.height - top - bottom).max(0.0),
+            ..self
+        }
+    }
+
     pub fn right(&self) -> f32 {
         self.x + self.width
     }
@@ -337,6 +347,32 @@ mod tests {
 
     const LETTER: Size = Size::new(612.0, 792.0);
     const LANDSCAPE: Size = Size::new(792.0, 612.0);
+
+    #[test]
+    fn bars_leave_page_fit_and_scroll_coordinates_intact() {
+        for (top, bottom) in [(0.0, 0.0), (56.0, 0.0), (104.0, 0.0), (72.0, 72.0)] {
+            let painted = Area {
+                x: 0.0,
+                y: -top,
+                width: 900.0,
+                height: 700.0,
+            };
+            let view = painted.inset_vertical(top, bottom);
+            assert_eq!(view.y, 0.0);
+            let viewport = Size::new(view.width, view.height);
+            let mode = ViewMode::SinglePage;
+            let zoom = resolve_zoom(Fit::Page, mode, &[LETTER], 0, viewport);
+            let fitted = layout(mode, &[LETTER], 0, zoom, viewport);
+            let page = fitted.page_area(0).unwrap();
+            assert!(page.y >= MARGIN - 0.001 && page.bottom() <= view.height - MARGIN + 0.001);
+            assert!((fitted.content.height + top + bottom - painted.height).abs() < 0.001);
+            let scrolled = Area { y: 240.0, ..view };
+            let underlay = scrolled.inset_vertical(-top, -bottom);
+            assert_eq!(underlay.height, painted.height);
+            assert_eq!(underlay.y + top, 240.0);
+            assert_eq!(underlay.inset_vertical(top, bottom), scrolled);
+        }
+    }
 
     #[test]
     fn continuous_stacks_and_centres_pages() {

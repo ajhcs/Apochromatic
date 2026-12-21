@@ -165,7 +165,8 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Framed<'_, Message> {
         };
         let table = layout.bounds() + translation;
         // Over the part of the table in view, so a long table scrolled down keeps its bar in sight.
-        let shown = table.intersection(viewport);
+        let viewport = super::overlay_area(viewport);
+        let shown = table.intersection(&viewport);
         let bar = overlay::Element::new(Box::new(Bar {
             content: bar,
             tree: bar_tree,

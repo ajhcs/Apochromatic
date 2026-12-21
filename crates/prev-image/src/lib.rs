@@ -1,13 +1,17 @@
 //! Image decoding, editing, metadata and export.
 
+pub mod cbz;
 pub mod decode;
+mod dicom;
 pub mod edit;
 pub mod encode;
 pub mod exif_edit;
 pub mod format;
 pub mod heif;
+mod jxl;
 pub mod metadata;
 mod mupdf_image;
+mod psd;
 #[cfg(feature = "raw")]
 mod raw;
 pub mod svg;
