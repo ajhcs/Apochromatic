@@ -115,6 +115,10 @@ mod portal {
                     filetype::PRESENTATION_MIME_TYPES.iter().copied(),
                 ),
                 filter(
+                    &crate::fl!("dialog-filter-sheets"),
+                    filetype::SHEET_MIME_TYPES.iter().copied(),
+                ),
+                filter(
                     &crate::fl!("dialog-filter-markdown"),
                     filetype::MARKDOWN_MIME_TYPES.iter().copied(),
                 ),
@@ -320,6 +324,7 @@ mod native {
             IMAGES,
             SVG,
             filetype::PRESENTATION_EXTENSIONS,
+            filetype::SHEET_EXTENSIONS,
             filetype::MARKDOWN_EXTENSIONS,
             filetype::TEXT_EXTENSIONS,
         ]
@@ -336,6 +341,7 @@ mod native {
                 .add_filter(crate::fl!("dialog-filter-images"), IMAGES)
                 .add_filter(crate::fl!("dialog-filter-svg"), SVG)
                 .add_filter(POWERPOINT, filetype::PRESENTATION_EXTENSIONS)
+                .add_filter(crate::fl!("dialog-filter-sheets"), filetype::SHEET_EXTENSIONS)
                 .add_filter(
                     crate::fl!("dialog-filter-markdown"),
                     filetype::MARKDOWN_EXTENSIONS,

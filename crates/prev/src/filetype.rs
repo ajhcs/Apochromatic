@@ -17,6 +17,8 @@ pub enum FileKind {
     Comic,
     /// A PowerPoint deck, shown slide by slide, view only.
     Presentation,
+    /// A spreadsheet, or comma or tab separated text, shown as a grid, view only.
+    Sheet,
     Markdown,
     /// Any other text: UTF-8 without NUL bytes, opened in the text editor.
     Text,
@@ -95,6 +97,22 @@ pub const PRESENTATION_MIME_TYPES: &[&str] = &[
 /// are never run.
 pub const PRESENTATION_EXTENSIONS: &[&str] = &["pptx", "pptm", "ppsx", "ppsm", "potx", "potm"];
 
+pub const SHEET_MIME_TYPES: &[&str] = &[
+    "text/csv",
+    "text/tab-separated-values",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.template",
+    "application/vnd.ms-excel.sheet.macroEnabled.12",
+    "application/vnd.ms-excel.template.macroEnabled.12",
+];
+
+/// Delimited text and Excel workbooks, with or without macros, which are
+/// never run.
+pub const SHEET_EXTENSIONS: &[&str] = &["csv", "tsv", "xlsx", "xlsm", "xltx", "xltm"];
+
+/// The ones that are ZIP packages; the rest are text.
+const SHEET_PACKAGE_EXTENSIONS: &[&str] = &["xlsx", "xlsm", "xltx", "xltm"];
+
 /// Every MIME type prev opens, in the order listed in the desktop file.
 pub fn supported_mime_types() -> impl Iterator<Item = &'static str> {
     [
@@ -103,6 +121,7 @@ pub fn supported_mime_types() -> impl Iterator<Item = &'static str> {
         SVG_MIME_TYPES,
         MARKDOWN_MIME_TYPES,
         PRESENTATION_MIME_TYPES,
+        SHEET_MIME_TYPES,
     ]
     .into_iter()
     .flatten()
@@ -113,7 +132,9 @@ pub fn supported_mime_types() -> impl Iterator<Item = &'static str> {
 /// prev only shows them, so it is offered for them (the desktop file) but
 /// never made their default.
 pub fn default_mime_types() -> impl Iterator<Item = &'static str> {
-    supported_mime_types().filter(|mime| !PRESENTATION_MIME_TYPES.contains(mime))
+    supported_mime_types().filter(|mime| {
+        !PRESENTATION_MIME_TYPES.contains(mime) && !SHEET_MIME_TYPES.contains(mime)
+    })
 }
 
 /// The extensions the "make default" button counts; see
@@ -122,7 +143,9 @@ pub fn default_extensions() -> impl Iterator<Item = &'static str> {
     EXTENSIONS
         .iter()
         .copied()
-        .filter(|extension| !PRESENTATION_EXTENSIONS.contains(extension))
+        .filter(|extension| {
+            !PRESENTATION_EXTENSIONS.contains(extension) && !SHEET_EXTENSIONS.contains(extension)
+        })
 }
 
 pub const MARKDOWN_EXTENSIONS: &[&str] = &["md", "markdown", "mdown", "mkd", "mkdn"];
@@ -132,7 +155,7 @@ pub const TEXT_MIME_TYPES: &[&str] = &["text/plain"];
 
 /// Text files the Open dialog shows, where it filters by extension.
 pub const TEXT_EXTENSIONS: &[&str] = &[
-    "txt", "text", "log", "csv", "tsv", "conf", "cfg", "ini", "toml", "yaml", "yml", "json", "xml",
+    "txt", "text", "log", "conf", "cfg", "ini", "toml", "yaml", "yml", "json", "xml",
     "html", "css", "js", "ts", "rs", "py", "rb", "go", "c", "h", "cpp", "hpp", "java", "kt",
     "swift", "sh", "bash", "zsh", "fish", "ps1", "bat", "sql", "lua", "tex", "rst", "org", "adoc",
 ];
@@ -143,7 +166,7 @@ pub const EXTENSIONS: &[&str] = &[
     "pdf", "png", "jpg", "jpeg", "jpe", "jfif", "gif", "webp", "avif", "heic", "heif", "bmp",
     "ico", "tif", "tiff", "tga", "pnm", "pbm", "pgm", "ppm", "qoi", "hdr", "exr", "jp2", "dcm",
     "dicom", "jxl", "psd", "ff", "cbz", "mmd", "mermaid", "svg", "svgz", "md", "markdown", "pptx",
-    "pptm", "ppsx", "ppsm", "potx", "potm", "3fr", "arw", "cr2", "cr3", "crw", "dcr", "dng", "erf",
+    "pptm", "ppsx", "ppsm", "potx", "potm", "csv", "tsv", "xlsx", "xlsm", "xltx", "xltm", "3fr", "arw", "cr2", "cr3", "crw", "dcr", "dng", "erf",
     "iiq", "kdc", "mef", "mos", "mrw", "nef", "nrw", "orf", "pef", "raf", "rw2", "rwl", "sr2",
     "srf", "srw", "x3f",
 ];
@@ -183,13 +206,24 @@ pub fn detect(header: &[u8], extension: Option<&str>) -> Option<FileKind> {
         {
             Some(FileKind::Presentation)
         }
+        Some(ext) if SHEET_PACKAGE_EXTENSIONS.contains(&ext) && header.starts_with(b"PK\x03\x04") => {
+            Some(FileKind::Sheet)
+        }
+        // Delimited text is a grid only while there are engines to read it,
+        // else the text editor shows it.
+        Some("csv" | "tsv") if crate::sheet::available() && (header.is_empty() || is_text(header)) => {
+            Some(FileKind::Sheet)
+        }
         Some("mmd" | "mermaid") if is_text(header) => Some(FileKind::Mermaid),
         Some(ext) if MARKDOWN_EXTENSIONS.contains(&ext) => Some(FileKind::Markdown),
         Some("tga") => Some(FileKind::Image(ImageFormat::Tga)),
         Some(_) if has_raw_extension => Some(FileKind::Image(ImageFormat::Raw)),
         // An empty file is text, unless it is named as one of the others.
         _ if header.is_empty() => {
-            (!extension.is_some_and(|ext| EXTENSIONS.contains(&ext))).then_some(FileKind::Text)
+            (!extension.is_some_and(|ext| {
+                EXTENSIONS.contains(&ext) && !matches!(ext, "csv" | "tsv")
+            }))
+            .then_some(FileKind::Text)
         }
         _ if is_text(header) => Some(FileKind::Text),
         _ => None,

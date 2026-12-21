@@ -153,6 +153,7 @@ dependencies = [
  "prev-fonts",
  "prev-image",
  "prev-pdf",
+ "prev-sheet",
  "prev-store",
  "pulldown-cmark",
  "raw-window-handle",
