@@ -89,7 +89,7 @@ mod platform {
         if !flatpak && !entry_installed(&desktop_id()) {
             return Err(Failure::NoDesktopEntry);
         }
-        let types: Vec<&str> = crate::filetype::supported_mime_types().collect();
+        let types: Vec<&str> = crate::filetype::default_mime_types().collect();
         for list in lists(flatpak) {
             let text = match std::fs::read_to_string(&list) {
                 Ok(text) => text,
@@ -116,7 +116,7 @@ mod platform {
             .iter()
             .filter_map(|path| std::fs::read_to_string(path).ok())
             .collect();
-        let types: Vec<&str> = crate::filetype::supported_mime_types().collect();
+        let types: Vec<&str> = crate::filetype::default_mime_types().collect();
         let ours = desktop_id();
         let set = types
             .iter()
@@ -569,8 +569,7 @@ mod platform {
         let exe = std::env::current_exe().ok()?;
         let name = exe.file_name()?.to_string_lossy().to_lowercase();
         let open = HSTRING::from("open");
-        let set = crate::filetype::EXTENSIONS
-            .iter()
+        let set = crate::filetype::default_extensions()
             .filter(|extension| {
                 let extension = HSTRING::from(format!(".{extension}"));
                 let mut buffer = [0u16; 1024];
@@ -599,7 +598,7 @@ mod platform {
             .count();
         Some(Status {
             set,
-            total: crate::filetype::EXTENSIONS.len(),
+            total: crate::filetype::default_extensions().count(),
         })
     }
 }

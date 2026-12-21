@@ -528,7 +528,7 @@ impl Prev {
             return window::gain_focus(id);
         }
         let kind = filetype::detect_path(&path).map_err(|error| error.to_string());
-        if matches!(kind, Ok(Some(FileKind::Pdf))) {
+        if matches!(kind, Ok(Some(FileKind::Pdf | FileKind::Presentation))) {
             let (pdf, opening) = PdfWindow::open(path.clone());
             let (id, opened) = self.open_window_with_id(Content::Document(Document {
                 path,
@@ -795,12 +795,15 @@ impl Prev {
                 Task::none()
             }
             Message::External(External::Drag(event)) => self.handle_drag(event),
-            Message::WindowOpened(id) => Task::batch([
-                window::run(id, wayland_surface)
-                    .map(move |surface| Message::SurfaceKnown(id, surface)),
-                window::scale_factor(id).map(move |scale| Message::ScaleFactor(id, scale)),
-                fit_to_monitor(id),
-            ]),
+            Message::WindowOpened(id) => {
+                prev::font_index::warm();
+                Task::batch([
+                    window::run(id, wayland_surface)
+                        .map(move |surface| Message::SurfaceKnown(id, surface)),
+                    window::scale_factor(id).map(move |scale| Message::ScaleFactor(id, scale)),
+                    fit_to_monitor(id),
+                ])
+            }
             Message::MonitorSize(id, Some(monitor)) => {
                 // Room for the taskbar and window borders.
                 let room = Size::new(monitor.width * 0.9, monitor.height * 0.85);
@@ -2071,6 +2074,7 @@ fn kind_name(kind: FileKind) -> String {
         FileKind::Svg => prev::fl!("app-kind-svg"),
         FileKind::Mermaid => "Mermaid".into(),
         FileKind::Comic => "CBZ".into(),
+        FileKind::Presentation => "PowerPoint".into(),
         FileKind::Markdown => prev::fl!("app-kind-markdown"),
         FileKind::Text => prev::fl!("app-kind-text"),
     }

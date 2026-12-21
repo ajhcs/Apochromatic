@@ -180,6 +180,27 @@ pub enum Message {
     DroppedImage(Option<prev_pdf::engine::Bitmap>, Option<(f32, f32)>),
 }
 
+/// Messages that would change the document, which a read only one ignores,
+/// whatever sent them.
+fn edits(message: &Message) -> bool {
+    match message {
+        Message::ToggleMarkupBar
+        | Message::Edit(_)
+        | Message::InsertChosen(_)
+        | Message::InsertRead(_)
+        | Message::Pasted(_)
+        | Message::PastedText(_)
+        | Message::DroppedImage(..)
+        | Message::DroppedPdfs(_)
+        | Message::AnnotationRendered(..)
+        | Message::ConfirmRedactions(_)
+        | Message::ApplyRedactions
+        | Message::AutosaveDue(_) => true,
+        Message::PageAction(action) => action.edits(),
+        _ => false,
+    }
+}
+
 /// Changes the app applies to the window itself, files it opens, or, for
 /// an image's markup, a picture for the image window's sidebar.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -276,6 +297,9 @@ pub struct PdfWindow {
     /// Marking up an image: the document is a page made from the image,
     /// never saved, shown inside the image window with the markup bar.
     image_mode: bool,
+    /// The document can only be looked at, as a presentation: every edit
+    /// is hidden or ignored, and the file is never written.
+    read_only: bool,
     /// Show the entire practice sheet on its first layout.
     fit_page_on_open: bool,
     /// For image markup: the zoom and point to show first, handed to the
@@ -360,6 +384,7 @@ impl PdfWindow {
             inspector_width: component::SIDE_SHEET_RESIZE,
             fullscreen: false,
             image_mode: false,
+            read_only: false,
             fit_page_on_open: false,
             start_view: None,
             canvas_bounds: std::cell::Cell::default(),
@@ -686,7 +711,7 @@ impl PdfWindow {
                 },
             ),
             Request::OpenUri(uri) => Task::perform(portal::open_uri(uri), Message::OpenUriFinished),
-            Request::Changed if self.image_mode => {
+            Request::Changed if !self.may_write() => {
                 self.save_generation += 1;
                 self.load_notes()
             }
@@ -724,9 +749,15 @@ impl PdfWindow {
         }
     }
 
+    /// Whether the file may be written. A presentation's never is, and an
+    /// image's markup lives in a copy that is not kept.
+    fn may_write(&self) -> bool {
+        !self.image_mode && !self.read_only
+    }
+
     /// Saves edits the autosave has not written yet, for a closing window.
     pub fn flush(&mut self) -> Option<Task<Message>> {
-        (!self.image_mode && self.save_generation > self.saved_generation).then(|| {
+        (self.may_write() && self.save_generation > self.saved_generation).then(|| {
             let generation = self.save_generation;
             self.autosave(generation)
         })
@@ -735,7 +766,7 @@ impl PdfWindow {
     /// Writes the document with its edits in place, keeping the original
     /// as a version the first time.
     fn autosave(&mut self, generation: u64) -> Task<Message> {
-        if generation != self.save_generation {
+        if !self.may_write() || generation != self.save_generation {
             return Task::none();
         }
         let State::Ready(viewer) = &self.state else {
@@ -758,6 +789,9 @@ impl PdfWindow {
     }
 
     pub fn update(&mut self, message: Message) -> Task<Message> {
+        if self.read_only && edits(&message) {
+            return Task::none();
+        }
         match message {
             Message::Opened(Ok(Opened::Ready(info))) => self.ready(info),
             Message::Opened(Ok(Opened::NeedsPassword)) => {
@@ -854,7 +888,7 @@ impl PdfWindow {
             Message::OutlineLoaded(outline) => {
                 self.outline_loaded = true;
                 if let State::Ready(viewer) = &mut self.state {
-                    if !outline.is_empty() && self.sidebar.is_none() {
+                    if !outline.is_empty() && self.sidebar.is_none() && !self.read_only {
                         self.sidebar = Some(Sidebar::Contents);
                     }
                     viewer.info.outline = outline;
@@ -865,6 +899,7 @@ impl PdfWindow {
                 self.toggle_bookmark(page);
                 Task::none()
             }
+            Message::Print if self.read_only => self.print_deck(),
             Message::Print => {
                 let path = self.path.clone();
                 let title = self
@@ -1010,6 +1045,12 @@ impl PdfWindow {
             self.state = State::Failed(crate::fl!("pdf-no-pages"));
             return Task::none();
         }
+        if info.read_only {
+            // A deck shows its slides, one at a time, not a table of
+            // contents.
+            self.read_only = true;
+            self.sidebar = Some(Sidebar::Thumbnails);
+        }
         if let Some(store) = bookmarks::default_path() {
             self.bookmarks = BookmarkStore::load_from(&store).get(&self.path).to_vec();
         }
@@ -1037,6 +1078,11 @@ impl PdfWindow {
                 viewer.pending_view = self.start_view.take();
             }
             task
+        } else if self.read_only {
+            Task::batch([
+                self.viewer_update(PdfMessage::SetMode(ViewMode::SinglePage)),
+                self.viewer_update(PdfMessage::Zoom(Zoom::FitPage)),
+            ])
         } else if std::mem::take(&mut self.fit_page_on_open) {
             self.viewer_update(PdfMessage::Zoom(Zoom::FitPage))
         } else {
@@ -1049,6 +1095,47 @@ impl PdfWindow {
             bench,
             initial_view,
         ])
+    }
+
+    /// Prints a presentation: its slides go to a private PDF the print
+    /// dialog reads, which is removed once the dialog is done.
+    fn print_deck(&mut self) -> Task<Message> {
+        let State::Ready(viewer) = &self.state else {
+            return Task::none();
+        };
+        let title = self
+            .path
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let file = tempfile::Builder::new()
+            .prefix("prev-print-")
+            .suffix(".pdf")
+            .tempfile();
+        let file = match file {
+            Ok(file) => file,
+            Err(error) => {
+                self.notice = Some(crate::fl!("print-failed", error = error.to_string()));
+                return Task::none();
+            }
+        };
+        let target = file.path().to_owned();
+        let written = viewer.handle.export(
+            prev_pdf::engine::ExportOptions::default(),
+            Box::new(move |bytes| {
+                std::fs::write(&target, bytes).map_err(|error| error.to_string())
+            }),
+        );
+        Task::perform(
+            async move {
+                flatten(written.await)
+                    .map_err(|error| crate::fl!("print-failed", error = error.describe()))?;
+                let result = portal::print(file.path().to_owned(), title).await;
+                drop(file);
+                result
+            },
+            Message::PrintFinished,
+        )
     }
 
     fn thumbnails_for(&mut self, offset: f32, height: f32) -> Task<Message> {
@@ -1075,6 +1162,20 @@ impl PdfWindow {
     /// Handles a shortcut meant for this window. Returns `None` for actions
     /// that it does not handle.
     pub fn shortcut(&mut self, action: Action) -> Option<Task<Message>> {
+        if self.read_only
+            && matches!(
+                action,
+                Action::RotateLeft
+                    | Action::RotateRight
+                    | Action::Crop
+                    | Action::Paste
+                    | Action::ShowMarkup
+                    | Action::Undo
+                    | Action::Redo
+            )
+        {
+            return None;
+        }
         // Marking up an image, the image window handles everything but
         // editing the markup.
         if self.image_mode
@@ -1290,6 +1391,9 @@ impl PdfWindow {
         let deletes = matches!(key.as_ref(), Key::Named(Named::Delete | Named::Backspace));
         if deletes && viewer.edit.selected.is_some() && viewer.edit.text.is_none() {
             return Some(self.update(Message::Edit(EditMessage::Delete)));
+        }
+        if self.read_only && deletes {
+            return None;
         }
         if deletes && self.pages_focus && self.sidebar == Some(Sidebar::Thumbnails) {
             return Some(self.page_action(PageAction::Delete));
@@ -1661,22 +1765,21 @@ impl PdfWindow {
         );
         bar.group(modes, Priority::Display);
         bar.actions();
-        bar.group(
-            [
-                component::tool(
-                    Icon::RotateLeft,
-                    crate::fl!("pdf-rotate-left"),
-                    Some(Message::PageAction(PageAction::RotateLeft)),
-                ),
-                component::tool(
-                    Icon::RotateRight,
-                    crate::fl!("pdf-rotate-right"),
-                    Some(Message::PageAction(PageAction::RotateRight)),
-                ),
-                self.pages_menu(viewer),
-            ],
-            Priority::Rotate,
-        );
+        let mut page_tools = Vec::new();
+        if !self.read_only {
+            page_tools.push(component::tool(
+                Icon::RotateLeft,
+                crate::fl!("pdf-rotate-left"),
+                Some(Message::PageAction(PageAction::RotateLeft)),
+            ));
+            page_tools.push(component::tool(
+                Icon::RotateRight,
+                crate::fl!("pdf-rotate-right"),
+                Some(Message::PageAction(PageAction::RotateRight)),
+            ));
+        }
+        page_tools.push(self.pages_menu(viewer));
+        bar.group(page_tools, Priority::Rotate);
         bar.search(
             text_input(
                 crate::i18n::lasting(crate::fl!("pdf-search")),
@@ -1693,23 +1796,25 @@ impl PdfWindow {
             )),
             &self.search_in_more,
         );
-        let history = &viewer.edit.history;
-        bar.history(
-            self.markup_bar,
-            (
-                crate::fl!("pdf-undo"),
-                history.can_undo().then(|| Message::Edit(EditMessage::Undo)),
-            ),
-            (
-                crate::fl!("pdf-redo"),
-                history.can_redo().then(|| Message::Edit(EditMessage::Redo)),
-            ),
-        );
-        bar.edit(
-            crate::fl!("pdf-markup"),
-            self.markup_bar,
-            Some(Message::ToggleMarkupBar),
-        );
+        if !self.read_only {
+            let history = &viewer.edit.history;
+            bar.history(
+                self.markup_bar,
+                (
+                    crate::fl!("pdf-undo"),
+                    history.can_undo().then(|| Message::Edit(EditMessage::Undo)),
+                ),
+                (
+                    crate::fl!("pdf-redo"),
+                    history.can_redo().then(|| Message::Edit(EditMessage::Redo)),
+                ),
+            );
+            bar.edit(
+                crate::fl!("pdf-markup"),
+                self.markup_bar,
+                Some(Message::ToggleMarkupBar),
+            );
+        }
         bar.tool(
             ui::export::menu(
                 crate::fl!("pdf-export"),
@@ -1853,7 +1958,7 @@ impl PdfWindow {
             selected: sidebar == which,
             on_press: Message::ShowSidebar(Some(which)),
         };
-        let tabs = component::tabs(vec![
+        let mut tabs = vec![
             tab(
                 crate::i18n::lasting(crate::fl!("pdf-tab-pages")),
                 Icon::GridView,
@@ -1865,16 +1970,23 @@ impl PdfWindow {
                 Sidebar::Contents,
             ),
             tab(
-                crate::i18n::lasting(crate::fl!("pdf-tab-notes")),
-                Icon::StickyNote,
-                Sidebar::Notes,
-            ),
-            tab(
                 crate::i18n::lasting(crate::fl!("pdf-tab-bookmarks")),
                 Icon::Bookmarks,
                 Sidebar::Bookmarks,
             ),
-        ]);
+        ];
+        // A deck has no notes to list.
+        if !self.read_only {
+            tabs.insert(
+                2,
+                tab(
+                    crate::i18n::lasting(crate::fl!("pdf-tab-notes")),
+                    Icon::StickyNote,
+                    Sidebar::Notes,
+                ),
+            );
+        }
+        let tabs = component::tabs(tabs);
         let list: Element<'a, Message> = match sidebar {
             Sidebar::Thumbnails => {
                 let gap = self.dragging_gap();
@@ -2098,4 +2210,64 @@ fn resolve_page(input: &str, viewer: &PdfViewer) -> Option<usize> {
     (1..=viewer.page_count())
         .contains(&number)
         .then(|| number - 1)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn deck_window() -> PdfWindow {
+        let (mut window, _opening) = PdfWindow::open(PathBuf::from("missing.pptx"));
+        window.read_only = true;
+        window
+    }
+
+    #[test]
+    fn a_read_only_window_never_saves() {
+        let mut window = deck_window();
+        window.save_generation = 3;
+        assert!(!window.may_write());
+        assert!(window.flush().is_none());
+        let mut editable = PdfWindow::open(PathBuf::from("missing.pdf")).0;
+        editable.save_generation = 3;
+        assert!(editable.flush().is_some());
+    }
+
+    #[test]
+    fn a_read_only_window_ignores_edits_and_keeps_copying() {
+        use super::super::viewer::editing::EditMessage;
+        for action in [
+            PageAction::RotateLeft,
+            PageAction::RotateRight,
+            PageAction::Delete,
+            PageAction::InsertBlank,
+            PageAction::InsertFile,
+            PageAction::Paste,
+            PageAction::Crop,
+            PageAction::Redact,
+        ] {
+            assert!(edits(&Message::PageAction(action)), "{action:?}");
+        }
+        for action in [PageAction::Copy, PageAction::SelectAll, PageAction::Export] {
+            assert!(!edits(&Message::PageAction(action)), "{action:?}");
+        }
+        assert!(edits(&Message::ToggleMarkupBar));
+        assert!(edits(&Message::Edit(EditMessage::Undo)));
+        assert!(edits(&Message::InsertRead(Ok(Vec::new()))));
+        assert!(!edits(&Message::Print));
+
+        let mut window = deck_window();
+        for action in [
+            Action::RotateLeft,
+            Action::RotateRight,
+            Action::Crop,
+            Action::Paste,
+            Action::ShowMarkup,
+            Action::Undo,
+            Action::Redo,
+        ] {
+            assert!(window.shortcut(action).is_none(), "{action:?}");
+        }
+        assert!(window.insert_files(vec![PathBuf::from("a.pdf")]).units() == 0);
+    }
 }

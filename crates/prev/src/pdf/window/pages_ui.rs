@@ -56,6 +56,13 @@ pub enum PageAction {
     Redact,
 }
 
+impl PageAction {
+    /// Whether it changes the document, which presentations refuse.
+    pub(super) fn edits(self) -> bool {
+        !matches!(self, Self::Copy | Self::SelectAll | Self::Export)
+    }
+}
+
 /// A press on a thumbnail, which may turn into a drag.
 #[derive(Debug, Clone)]
 pub struct ThumbnailDrag {
@@ -139,6 +146,9 @@ impl PdfWindow {
     pub(super) fn page_action(&mut self, action: PageAction) -> Task<Message> {
         self.menu = None;
         self.overflow = None;
+        if self.read_only && action.edits() {
+            return Task::none();
+        }
         let Some(viewer) = self.viewer_mut() else {
             return Task::none();
         };
@@ -222,6 +232,9 @@ impl PdfWindow {
     /// Reads chosen or dropped PDFs, and images as pages of their own, to
     /// insert at `insert_at`, else after the selected pages.
     pub fn insert_files(&mut self, paths: Vec<PathBuf>) -> Task<Message> {
+        if self.read_only {
+            return Task::none();
+        }
         let paths: Vec<(PathBuf, Option<prev_image::ImageFormat>)> = paths
             .into_iter()
             .filter_map(|path| match crate::filetype::detect_path(&path) {
@@ -261,6 +274,9 @@ impl PdfWindow {
 
     /// Inserts `images` as pages of their own at `insert_at`.
     pub fn insert_images(&mut self, images: Vec<prev_pdf::engine::Bitmap>) -> Task<Message> {
+        if self.read_only {
+            return Task::none();
+        }
         let size = self.image_page_size();
         Task::perform(
             spawn(move || {
@@ -378,7 +394,11 @@ impl PdfWindow {
         let Some(drag) = self.thumbnail_drag.take() else {
             return Task::none();
         };
-        let gap = drag.dragging.then(|| self.drop_gap(drag.current)).flatten();
+        let gap = drag
+            .dragging
+            .then(|| self.drop_gap(drag.current))
+            .flatten()
+            .filter(|_| !self.read_only);
         let Some(viewer) = self.viewer_mut() else {
             return Task::none();
         };
@@ -436,6 +456,22 @@ impl PdfWindow {
         let item = |glyph: Icon, label: String, action: PageAction| {
             Entry::item(label, Message::PageAction(action)).icon(glyph)
         };
+        if self.read_only {
+            // A deck's pages can be copied, not changed.
+            let items = vec![
+                item(
+                    Icon::ContentCopy,
+                    crate::fl!("pages-copy", count = count),
+                    PageAction::Copy,
+                ),
+                item(
+                    Icon::SelectAll,
+                    crate::fl!("pages-select-all"),
+                    PageAction::SelectAll,
+                ),
+            ];
+            return self.pages_dropdown(items);
+        }
         // Rotating is on the toolbar beside this menu.
         let mut items = vec![
             item(
@@ -481,6 +517,10 @@ impl PdfWindow {
                 PageAction::Redact,
             ));
         }
+        self.pages_dropdown(items)
+    }
+
+    fn pages_dropdown<'a>(&'a self, items: Vec<Entry<Message>>) -> Element<'a, Message> {
         dropdown::icon_menu(Icon::Stacks, items)
             .size(button::Size::Small)
             .tip(crate::fl!("pages-menu"))
@@ -580,14 +620,15 @@ impl PdfWindow {
                     .file_stem()
                     .map(|stem| stem.to_string_lossy().into_owned())
                     .unwrap_or_else(|| crate::fl!("pages-export-untitled"));
-                let stem = if export.format == Format::Pdf && !export.selected_only {
-                    // Without the direction marks right to left languages
-                    // place around values, which would end up in the name.
-                    crate::fl!("pages-export-file-name", name = stem)
-                        .replace(['\u{2068}', '\u{2069}'], "")
-                } else {
-                    stem
-                };
+                let stem =
+                    if export.format == Format::Pdf && !export.selected_only && !self.read_only {
+                        // Without the direction marks right to left languages
+                        // place around values, which would end up in the name.
+                        crate::fl!("pages-export-file-name", name = stem)
+                            .replace(['\u{2068}', '\u{2069}'], "")
+                    } else {
+                        stem
+                    };
                 let name = format!("{stem}.{}", export.format.extension());
                 return Task::perform(
                     dialog::save_file(crate::fl!("pages-export-title"), name),

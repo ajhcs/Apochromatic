@@ -354,3 +354,315 @@ fn removals_undo_after_a_save() {
     save(&handle);
     assert_xref_chain_intact(&std::fs::read(&path).unwrap());
 }
+
+mod scheduling {
+    //! The order the document thread serves requests in, with a document
+    //! that only keeps a log.
+
+    use std::sync::{Arc, Condvar, Mutex};
+    use std::time::{Duration, Instant};
+
+    use futures::executor::block_on;
+    use prev_pdf::annotation::{Annotation, Field, Removed, StampContent};
+    use prev_pdf::engine::{
+        CropBox, Document, Engine, Error, ExportOptions, Lifted, Link, Metadata, OutlineItem,
+        PageDisplay, RemovedPage, Result,
+    };
+    use prev_pdf::geometry::{PixelRect, Quad, Rect, Size};
+    use prev_pdf::text::TextLayout;
+    use prev_pdf::worker::{DocumentHandle, Edit, Opened, flatten};
+
+    type Log = Arc<Mutex<Vec<String>>>;
+
+    /// Blocks `display(0)` and the first `prepare` until opened.
+    #[derive(Clone, Default)]
+    struct Gate(Arc<(Mutex<bool>, Condvar)>);
+
+    impl Gate {
+        fn wait(&self) {
+            let (open, changed) = &*self.0;
+            let mut open = open.lock().unwrap();
+            while !*open {
+                open = changed.wait(open).unwrap();
+            }
+        }
+
+        fn open(&self) {
+            *self.0.0.lock().unwrap() = true;
+            self.0.1.notify_all();
+        }
+    }
+
+    struct Page;
+
+    impl PageDisplay for Page {
+        fn size(&self) -> Size {
+            Size::new(1.0, 1.0)
+        }
+
+        fn render(&self, _: f32, _: PixelRect) -> Result<prev_pdf::engine::Bitmap> {
+            Err(Error::Engine("not drawn".into()))
+        }
+
+        fn text(&self) -> Result<TextLayout> {
+            Ok(TextLayout::default())
+        }
+
+        fn search(&self, _: &str) -> Result<Vec<Quad>> {
+            Ok(Vec::new())
+        }
+    }
+
+    struct Scripted {
+        log: Log,
+        gate: Gate,
+        prefetches: bool,
+    }
+
+    impl Engine for Scripted {
+        fn open(&self, _: &std::path::Path) -> Result<Box<dyn Document>> {
+            Ok(Box::new(Scripted {
+                log: Arc::clone(&self.log),
+                gate: self.gate.clone(),
+                prefetches: self.prefetches,
+            }))
+        }
+    }
+
+    fn refused<T>() -> Result<T> {
+        Err(Error::Engine("not scripted".into()))
+    }
+
+    impl Scripted {
+        fn note(&self, entry: impl Into<String>) {
+            self.log.lock().unwrap().push(entry.into());
+        }
+    }
+
+    impl Document for Scripted {
+        fn needs_password(&self) -> bool {
+            false
+        }
+        fn authenticate(&mut self, _: &str) -> bool {
+            false
+        }
+        fn prefetches(&self) -> bool {
+            self.prefetches
+        }
+        fn prepare(&mut self, page: usize) {
+            self.note(format!("prepare {page}"));
+        }
+        fn page_count(&self) -> Result<usize> {
+            Ok(8)
+        }
+        fn page_size(&self, _: usize) -> Result<Size> {
+            Ok(Size::new(1.0, 1.0))
+        }
+        fn page_label(&self, _: usize) -> Option<String> {
+            None
+        }
+        fn title(&self) -> Option<String> {
+            None
+        }
+        fn metadata(&self) -> Metadata {
+            self.note("metadata");
+            Metadata::default()
+        }
+        fn outline(&self) -> Result<Vec<OutlineItem>> {
+            self.note("outline");
+            Ok(Vec::new())
+        }
+        fn links(&self, _: usize) -> Result<Vec<Link>> {
+            Ok(Vec::new())
+        }
+        fn display(&self, index: usize) -> Result<Arc<dyn PageDisplay>> {
+            self.note(format!("display {index}"));
+            if index == 0 {
+                self.gate.wait();
+            }
+            Ok(Arc::new(Page))
+        }
+        fn annotations(&self, _: usize) -> Result<Vec<Annotation>> {
+            Ok(Vec::new())
+        }
+        fn add_annotation(
+            &mut self,
+            _: usize,
+            _: &Annotation,
+            _: Option<&StampContent>,
+        ) -> Result<()> {
+            refused()
+        }
+        fn update_annotation(
+            &mut self,
+            _: usize,
+            _: &Annotation,
+            _: Option<&StampContent>,
+        ) -> Result<()> {
+            refused()
+        }
+        fn remove_annotation(&mut self, _: usize, _: &str) -> Result<Removed> {
+            refused()
+        }
+        fn restore_annotation(&mut self, _: usize, _: &Removed) -> Result<()> {
+            refused()
+        }
+        fn fields(&self, _: usize) -> Result<Vec<Field>> {
+            Ok(Vec::new())
+        }
+        fn set_field(&mut self, page: usize, _: i32, _: &str) -> Result<()> {
+            self.note(format!("edit {page}"));
+            Ok(())
+        }
+        fn has_changes(&self) -> bool {
+            false
+        }
+        fn save(&mut self) -> Result<Vec<u8>> {
+            refused()
+        }
+        fn rotate_page(&mut self, _: usize, _: i32) -> Result<()> {
+            refused()
+        }
+        fn remove_page(&mut self, _: usize) -> Result<RemovedPage> {
+            refused()
+        }
+        fn restore_page(&mut self, _: usize, _: &RemovedPage) -> Result<()> {
+            refused()
+        }
+        fn move_page(&mut self, _: usize, _: usize) -> Result<()> {
+            refused()
+        }
+        fn insert_blank_page(&mut self, _: usize, _: Size) -> Result<()> {
+            refused()
+        }
+        fn insert_document(&mut self, _: usize, _: &[u8]) -> Result<usize> {
+            refused()
+        }
+        fn extract_pages(&self, _: &[usize]) -> Result<Vec<u8>> {
+            refused()
+        }
+        fn crop_page(&mut self, _: usize, _: Rect) -> Result<CropBox> {
+            refused()
+        }
+        fn set_crop_box(&mut self, _: usize, _: &CropBox) -> Result<CropBox> {
+            refused()
+        }
+        fn apply_redactions(&mut self) -> Result<usize> {
+            refused()
+        }
+        fn lift_annotation(&self, _: usize, _: &str) -> Result<Lifted> {
+            refused()
+        }
+        fn draft_annotation(
+            &mut self,
+            _: usize,
+            _: &Annotation,
+            _: bool,
+        ) -> Result<Arc<dyn PageDisplay>> {
+            refused()
+        }
+        fn annotation_layer(&self, _: usize) -> Result<Arc<dyn PageDisplay>> {
+            refused()
+        }
+        fn export(&mut self, _: &ExportOptions) -> Result<Vec<u8>> {
+            refused()
+        }
+    }
+
+    fn open(prefetches: bool) -> (DocumentHandle, Log, Gate) {
+        let log = Log::default();
+        let gate = Gate::default();
+        let engine = Arc::new(Scripted {
+            log: Arc::clone(&log),
+            gate: gate.clone(),
+            prefetches,
+        });
+        let (handle, opened) = DocumentHandle::open(engine, "deck".into());
+        assert!(matches!(flatten(block_on(opened)), Ok(Opened::Ready(_))));
+        (handle, log, gate)
+    }
+
+    fn wait_for(log: &Log, entry: &str) {
+        let start = Instant::now();
+        while !log.lock().unwrap().iter().any(|logged| logged == entry) {
+            assert!(start.elapsed() < Duration::from_secs(10), "no {entry:?}");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+
+    fn entries(log: &Log) -> Vec<String> {
+        log.lock().unwrap().clone()
+    }
+
+    #[test]
+    fn a_page_goes_ahead_of_the_outline() {
+        let (handle, log, gate) = open(false);
+        let first = handle.display(0);
+        wait_for(&log, "display 0");
+        // Both wait behind the first, outline asked for first.
+        let outline = handle.outline();
+        let metadata = handle.metadata();
+        let page = handle.display(1);
+        std::thread::sleep(Duration::from_millis(20));
+        gate.open();
+        flatten(block_on(first)).unwrap();
+        flatten(block_on(page)).unwrap();
+        flatten(block_on(outline)).unwrap();
+        block_on(metadata).unwrap();
+        assert_eq!(
+            entries(&log),
+            ["display 0", "display 1", "outline", "metadata"]
+        );
+    }
+
+    #[test]
+    fn a_slow_request_does_not_let_pages_pass_an_edit() {
+        let (handle, log, gate) = open(false);
+        let first = handle.display(0);
+        wait_for(&log, "display 0");
+        let outline = handle.outline();
+        let edit = handle.edit(
+            3,
+            Edit::SetField {
+                id: 1,
+                value: "x".into(),
+            },
+        );
+        let page = handle.display(1);
+        std::thread::sleep(Duration::from_millis(20));
+        gate.open();
+        flatten(block_on(first)).unwrap();
+        flatten(block_on(outline)).unwrap();
+        flatten(block_on(edit)).unwrap();
+        flatten(block_on(page)).unwrap();
+        assert_eq!(
+            entries(&log),
+            ["display 0", "outline", "edit 3", "display 3", "display 1"]
+        );
+    }
+
+    #[test]
+    fn the_next_slide_is_prepared_only_when_nothing_waits() {
+        let (handle, log, gate) = open(true);
+        let first = handle.display(0);
+        wait_for(&log, "display 0");
+        let second = handle.display(1);
+        std::thread::sleep(Duration::from_millis(20));
+        gate.open();
+        flatten(block_on(first)).unwrap();
+        flatten(block_on(second)).unwrap();
+        // Page 1 was asked for, so it is not made ahead; 2 is.
+        wait_for(&log, "prepare 2");
+        assert_eq!(entries(&log), ["display 0", "display 1", "prepare 2"]);
+    }
+
+    #[test]
+    fn documents_that_do_not_prefetch_are_left_alone() {
+        let (handle, log, gate) = open(false);
+        gate.open();
+        flatten(block_on(handle.display(0))).unwrap();
+        flatten(block_on(handle.display(1))).unwrap();
+        std::thread::sleep(Duration::from_millis(30));
+        assert_eq!(entries(&log), ["display 0", "display 1"]);
+    }
+}

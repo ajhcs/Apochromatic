@@ -20,7 +20,7 @@ use crate::{mupdf_annotations, mupdf_pages};
 
 const MAX_SEARCH_HITS: u32 = 10_000;
 
-fn engine_error(error: mupdf::Error) -> Error {
+pub(crate) fn engine_error(error: mupdf::Error) -> Error {
     Error::Engine(error.to_string())
 }
 
@@ -58,6 +58,9 @@ impl Engine for MupdfEngine {
     fn open(&self, path: &Path) -> Result<Box<dyn Document>> {
         static FONTS: std::sync::Once = std::sync::Once::new();
         FONTS.call_once(|| mupdf::set_font_loader(MarkupFonts));
+        if let Some(deck) = crate::office_engine::open_presentation(path)? {
+            return Ok(deck);
+        }
         // Saving replaces the file, which Windows refuses while it is open,
         // so there MuPDF gets the file's contents rather than the file.
         #[cfg(windows)]
@@ -409,7 +412,10 @@ fn first_page_display(document: PdfDocument, transparent: bool) -> Result<Arc<dy
 }
 
 /// The first page of `document`, to render.
-fn page_display(document: &PdfDocument, transparent: bool) -> Result<Arc<dyn PageDisplay>> {
+pub(crate) fn page_display(
+    document: &PdfDocument,
+    transparent: bool,
+) -> Result<Arc<dyn PageDisplay>> {
     let page = document.load_page(0).map_err(engine_error)?;
     let bounds = page.bounds().map_err(engine_error)?;
     let list = page.to_display_list(true).map_err(engine_error)?;

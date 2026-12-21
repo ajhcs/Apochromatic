@@ -111,6 +111,10 @@ mod portal {
                     filetype::SVG_MIME_TYPES.iter().copied(),
                 ),
                 filter(
+                    "PowerPoint",
+                    filetype::PRESENTATION_MIME_TYPES.iter().copied(),
+                ),
+                filter(
                     &crate::fl!("dialog-filter-markdown"),
                     filetype::MARKDOWN_MIME_TYPES.iter().copied(),
                 ),
@@ -265,6 +269,9 @@ mod native {
     ];
     const SVG: &[&str] = &["svg", "svgz"];
 
+    /// A brand name, so not translated.
+    const POWERPOINT: &str = "PowerPoint";
+
     /// The folder the last dialog ended in, where the next one starts;
     /// Documents until then, rather than wherever prev was started from.
     static LAST_FOLDER: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);
@@ -312,6 +319,7 @@ mod native {
             PDF,
             IMAGES,
             SVG,
+            filetype::PRESENTATION_EXTENSIONS,
             filetype::MARKDOWN_EXTENSIONS,
             filetype::TEXT_EXTENSIONS,
         ]
@@ -327,6 +335,7 @@ mod native {
                 .add_filter(crate::fl!("dialog-filter-pdf"), PDF)
                 .add_filter(crate::fl!("dialog-filter-images"), IMAGES)
                 .add_filter(crate::fl!("dialog-filter-svg"), SVG)
+                .add_filter(POWERPOINT, filetype::PRESENTATION_EXTENSIONS)
                 .add_filter(
                     crate::fl!("dialog-filter-markdown"),
                     filetype::MARKDOWN_EXTENSIONS,

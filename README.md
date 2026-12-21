@@ -20,6 +20,7 @@ That’s our vision for Apochromatic, a native Rust viewer for **Windows, Linux,
 | Kind | Formats |
 | --- | --- |
 | Documents | PDF, Markdown, UTF-8 text |
+| Presentations | PowerPoint (`.pptx`, `.pptm`, `.ppsx`, `.ppsm`, `.potx`, `.potm`), view only |
 | Images | JPEG, PNG, GIF, WebP, HEIC, AVIF, TIFF, BMP, SVG, ICO, TGA, PNM, QOI, JPEG 2000, JPEG XL, Farbfeld |
 | Photography and design | Camera RAW, OpenEXR, Radiance HDR, Photoshop PSD |
 | Comics and diagrams | CBZ, Mermaid |

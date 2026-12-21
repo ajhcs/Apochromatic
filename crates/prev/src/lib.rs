@@ -9,6 +9,7 @@ mod dnd_macos;
 mod dnd_windows;
 pub mod drag;
 pub mod filetype;
+pub mod font_index;
 pub mod i18n;
 pub mod image;
 pub mod info;

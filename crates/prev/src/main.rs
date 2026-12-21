@@ -70,6 +70,7 @@ fn main() -> iced::Result {
         }
         paths.push(PathBuf::from(argument));
     }
+    prev::font_index::keep();
     let (sender, receiver) = mpsc::unbounded();
 
     #[cfg(unix)]

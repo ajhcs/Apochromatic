@@ -51,7 +51,7 @@ impl PdfWindow {
     /// (`None`): over the thumbnails, a line shows where it would go.
     pub fn drag_over(&mut self, at: Option<(f32, f32)>) {
         self.drop_hover = at
-            .filter(|(x, _)| self.drops_on_pages(*x) && !self.image_mode)
+            .filter(|(x, _)| self.drops_on_pages(*x) && !self.image_mode && !self.read_only)
             .and_then(|(_, y)| self.thumbnail_gap(y));
     }
 
@@ -68,7 +68,8 @@ impl PdfWindow {
         to_panel: bool,
     ) -> (Task<Message>, Vec<PathBuf>) {
         self.drop_hover = None;
-        if !matches!(self.state, State::Ready(_)) {
+        if !matches!(self.state, State::Ready(_)) || self.read_only {
+            // Nothing joins a presentation; dropped files open on their own.
             return (Task::none(), dropped_files(dropped));
         }
         let on_pages = self.drops_on_pages(x) && !self.image_mode;
@@ -399,7 +400,8 @@ impl PdfWindow {
             .first()
             .and_then(|page| viewer.previews.get(page))
             .and_then(drag::icon_from_handle);
-        if self.start_drag(data, icon, true) {
+        // Pages of a presentation can be copied out, never moved.
+        if self.start_drag(data, icon, !self.read_only) {
             self.outgoing_pages = Some(OutgoingPages {
                 pages,
                 handled: false,
@@ -435,7 +437,7 @@ impl PdfWindow {
         let Some(outgoing) = self.outgoing_pages.take() else {
             return Task::none();
         };
-        if action != Some(Action::Move) || outgoing.handled {
+        if action != Some(Action::Move) || outgoing.handled || self.read_only {
             return Task::none();
         }
         let State::Ready(viewer) = &mut self.state else {
