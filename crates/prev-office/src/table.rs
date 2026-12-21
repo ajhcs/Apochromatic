@@ -2,10 +2,10 @@
 
 use std::collections::HashMap;
 
-use crate::color::{Palette, tinted};
+use crate::color::{Palette, Theme, tinted};
 use crate::package::{self, Node, child, children, flag, number};
 use crate::slide::Render;
-use crate::slide::paint::{self, Fill, LineBuilder};
+use crate::slide::paint::{self, Fill, LineBuilder, StyleRef};
 use crate::text::{self, Anchor};
 use crate::types::{Affine, Cap, Color, EMU, Join, Paint, Path, Point, Rect, Segment, Stroke};
 
@@ -37,6 +37,8 @@ const LIGHT_STYLE_1: [(&str, &str); 7] = [
     ("{5FD0F851-EC5A-4D38-B0AD-8093EC10F338}", "accent5"),
     ("{68D230F3-CF80-4859-8CE7-A43EE81993B5}", "accent6"),
 ];
+/// The most a turned cell makes its row grow, in points.
+const LONGEST_TURNED_LINE: f32 = 150.0;
 const TABLE_GRID: &str = "{5940675A-B579-460E-94D1-54222C63F5DA}";
 
 /// What a border is: not stated, none, or a line.
@@ -70,7 +72,13 @@ const PARTS: [&str; 13] = [
 /// Draws the `a:tbl` in `area`. Rows grow to fit their text. `defaults` is the
 /// presentation's default text style, which cell text takes after the
 /// table style.
-pub fn draw<'a>(render: &mut Render<'_>, table: Node<'a>, area: Rect, defaults: Option<Node<'a>>) {
+pub fn draw<'a>(
+    render: &mut Render<'_>,
+    table: Node<'a>,
+    area: Rect,
+    defaults: Option<Node<'a>>,
+    theme: &Theme<'_>,
+) {
     let palette = render.palette.clone();
     let widths = column_widths(table);
     let rows: Vec<Node<'_>> = child(table, "tbl")
@@ -155,11 +163,15 @@ pub fn draw<'a>(render: &mut Render<'_>, table: Node<'a>, area: Rect, defaults: 
             let turned = child(*node, "tcPr")
                 .and_then(|properties| properties.attribute("vert"))
                 .is_some_and(|vert| turn_of(vert) != 0.0);
+            let body = text_body(text_body_node, style, defaults);
             if turned {
+                // The line runs down the cell, so the row grows to the
+                // length of the text on one line, up to a limit.
+                tall.push((r, *rs, line_length(render, &body)));
                 continue;
             }
             let width: f32 = widths[c..(c + cs).min(widths.len())].iter().sum();
-            let needed = text::height(render, &text_body(text_body_node, style, defaults), width);
+            let needed = text::height(render, &body, width);
             tall.push((r, *rs, needed));
         }
     }
@@ -184,7 +196,7 @@ pub fn draw<'a>(render: &mut Render<'_>, table: Node<'a>, area: Rect, defaults: 
     let background = match own {
         Some(Fill::Paint(paint)) => Some(paint),
         Some(_) => None,
-        None => style.get("tblBg").and_then(|part| part.fill.clone()),
+        None => style_id.and_then(|id| style_background(render, &palette, theme, id, area)),
     };
     if let Some(paint) = background {
         let width = xs.last().copied().unwrap_or(area.x) - area.x;
@@ -649,26 +661,60 @@ fn load_style(render: &Render<'_>, palette: &Palette, id: &str) -> StyleDef {
     builtin(palette, id)
 }
 
+/// The fill a table style puts under the whole table: the theme fill its
+/// `tblBg` names, painted over `area`.
+/// How long the text runs on one line, found by narrowing the width until a
+/// line has to break. Longer than `LONGEST_TURNED_LINE` counts as that.
+fn line_length(render: &Render<'_>, body: &text::Body<'_>) -> f32 {
+    let one_line = text::height(render, body, 10_000.0);
+    if !one_line.is_finite() || text::height(render, body, LONGEST_TURNED_LINE) <= one_line + 0.01 {
+        return one_line_width(render, body, one_line);
+    }
+    LONGEST_TURNED_LINE
+}
+
+fn one_line_width(render: &Render<'_>, body: &text::Body<'_>, one_line: f32) -> f32 {
+    let (mut low, mut high) = (1.0_f32, LONGEST_TURNED_LINE);
+    for _ in 0..10 {
+        let middle = (low + high) / 2.0;
+        if text::height(render, body, middle) <= one_line + 0.01 {
+            high = middle;
+        } else {
+            low = middle;
+        }
+    }
+    high
+}
+
+fn style_background(
+    render: &Render<'_>,
+    palette: &Palette,
+    theme: &Theme<'_>,
+    id: &str,
+    area: Rect,
+) -> Option<Paint> {
+    let text = render.package.text("ppt/tableStyles.xml")?;
+    let document = package::parse(&text)?;
+    let style = children(document.root_element(), "tblStyle").find(|style| {
+        style
+            .attribute("styleId")
+            .is_some_and(|found| found.eq_ignore_ascii_case(id))
+    })?;
+    let reference = child(child(style, "tblBg")?, "fillRef")?;
+    let reference = StyleRef::of(palette, reference)?;
+    let element = reference.fill(theme)?;
+    match paint::resolve_fill(palette, element, reference.color, area.width, area.height) {
+        Fill::Paint(paint) => Some(paint),
+        _ => None,
+    }
+}
+
 fn read_style(palette: &Palette, style: Node<'_>) -> StyleDef {
     let mut parts = StyleDef::new();
     for name in PARTS {
         if let Some(element) = child(style, name) {
             parts.insert(name, read_part(palette, element));
         }
-    }
-    // The table's own background names a theme fill; its color is close
-    // enough to stand for it.
-    if let Some(background) = child(style, "tblBg") {
-        let fill = child(background, "fillRef")
-            .or_else(|| child(background, "fill").and_then(paint::fill_element))
-            .and_then(|node| palette.color(node, None));
-        parts.insert(
-            "tblBg",
-            Part {
-                fill: fill.map(Paint::Solid),
-                ..Part::default()
-            },
-        );
     }
     parts
 }

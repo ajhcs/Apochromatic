@@ -1374,7 +1374,13 @@ fn draw_frame<'a>(
     if let Some(table) = find("tbl") {
         render.canvas.save();
         render.canvas.transform(placed.transform());
-        table::draw(render, table, placed.local(), scene.default_text);
+        table::draw(
+            render,
+            table,
+            placed.local(),
+            scene.default_text,
+            &scene.theme,
+        );
         render.canvas.restore();
     } else if let Some(chart_node) = find("chart") {
         let Some(part) = attr_ns(chart_node, "id").and_then(|id| render.relations.part(id)) else {
