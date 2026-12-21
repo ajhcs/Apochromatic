@@ -1,6 +1,6 @@
 //! Walks a slide, its layout and its master and draws what they hold.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -8,7 +8,7 @@ use super::paint::{self, Fill, LineBuilder, StyleRef};
 use super::{Fonts, Link, Render, Target};
 use crate::color::{Palette, Theme};
 use crate::geometry;
-use crate::package::{self, Node, Package, attr_ns, child, number};
+use crate::package::{self, Node, Package, Relations, attr_ns, child, number};
 use crate::pdf::{Canvas, Pdf};
 use crate::types::{Affine, Color, EMU, Paint, Path, Point, Rect};
 use crate::{chart, table, text};
@@ -97,8 +97,20 @@ pub fn slide(job: Job<'_>) {
         return;
     };
 
+    let slide_root = slide_doc.root_element();
     let master_root = master_doc.as_ref().map(|document| document.root_element());
     let layout_root = layout_doc.as_ref().map(|document| document.root_element());
+    // The background comes from the nearest of the three that states one.
+    let background = [
+        (Some(slide_root), Some(slide_relations.clone())),
+        (layout_root, layout_relations.clone()),
+        (master_root, master_relations.clone()),
+    ]
+    .into_iter()
+    .find_map(|(root, relations)| {
+        let bg = child(child(root?, "cSld")?, "bg")?;
+        Some((bg, relations?))
+    });
     let scene = Scene {
         theme: theme_doc
             .as_ref()
@@ -112,6 +124,8 @@ pub fn slide(job: Job<'_>) {
         master_ph: tree_of(master_root).map(placeholders).unwrap_or_default(),
         budget: Cell::new(MAX_SHAPES),
         size,
+        background: background.clone(),
+        labels: RefCell::new(None),
     };
 
     let mut render = Render {
@@ -126,22 +140,10 @@ pub fn slide(job: Job<'_>) {
         slides,
     };
 
-    let slide_root = slide_doc.root_element();
     let show = |root: Node<'_>| root.attribute("showMasterSp") != Some("0");
     let slide_shows = show(slide_root);
     let layout_shows = layout_root.is_none_or(show);
 
-    // The background comes from the nearest of the three that states one.
-    let background = [
-        (Some(slide_root), Some(slide_relations.clone())),
-        (layout_root, layout_relations.clone()),
-        (master_root, master_relations.clone()),
-    ]
-    .into_iter()
-    .find_map(|(root, relations)| {
-        let bg = child(child(root?, "cSld")?, "bg")?;
-        Some((bg, relations?))
-    });
     if let Some((bg, relations)) = background {
         render.relations = relations;
         draw_background(&scene, &mut render, bg);
@@ -190,6 +192,11 @@ struct Scene<'a> {
     master_ph: Vec<Placeholder<'a>>,
     budget: Cell<usize>,
     size: (f32, f32),
+    /// The slide's own background and the relations it is read through, for
+    /// shapes that ask to be filled with it.
+    background: Option<(Node<'a>, Arc<Relations>)>,
+    /// While a diagram is drawn: the text color its data gives each shape.
+    labels: RefCell<Option<HashMap<String, Color>>>,
 }
 
 struct Placeholder<'a> {
@@ -641,7 +648,13 @@ fn draw_shape<'a>(
         .find(|node| child(*node, "prstGeom").is_some() || child(*node, "custGeom").is_some());
     let outline = geometry::outline(geometry_node, placed.width, placed.height);
 
-    let fill = shape_fill(scene, &palette, &properties, style, context, placed);
+    let use_background =
+        matches!(node.attribute("useBgFill"), Some("1" | "true")) && scene.background.is_some();
+    let fill = if use_background {
+        Fill::None
+    } else {
+        shape_fill(scene, &palette, &properties, style, context, placed)
+    };
     let line = shape_line(scene, &palette, &properties, style, placed);
     let effects = properties
         .iter()
@@ -655,7 +668,7 @@ fn draw_shape<'a>(
 
     render.canvas.save();
     render.canvas.transform(placed.transform());
-    let painted = !matches!(fill, Fill::None);
+    let painted = use_background || !matches!(fill, Fill::None);
     if let (Some(shadow), true) = (&shadow, painted) {
         let paths: Vec<&Path> = outline
             .parts
@@ -666,6 +679,9 @@ fn draw_shape<'a>(
         paint::draw_shadow(render.canvas, &paths, shadow);
     }
     for part in &outline.parts {
+        if use_background && part.fill.is_some() {
+            draw_background_in(scene, render, &part.path, placed.transform());
+        }
         match (&fill, part.fill) {
             (Fill::Paint(paint), Some(shift)) => {
                 render
@@ -688,15 +704,17 @@ fn draw_shape<'a>(
     render.canvas.restore();
 
     add_link(render, node, placed.bounds());
+    let color = diagram_text_color(scene.labels.borrow().as_ref(), &palette, node, style, &fill);
     draw_text(
         scene,
         render,
         &inherited,
         node,
+        color,
         style,
         &placed,
         outline.text,
-        text_rect_override(node, &xfrm),
+        text_box(node, &xfrm, &placed),
     );
 }
 
@@ -715,15 +733,55 @@ fn trimmed_if_open(path: &Path, line: &paint::Line) -> Path {
     }
 }
 
-/// A diagram's text box, which `dsp:txXfrm` places apart from the shape.
-fn text_rect_override(node: Node<'_>, shape: &Xfrm) -> Option<Rect> {
+/// A diagram shape's own text box, as `dsp:txXfrm` states it: placed in the
+/// diagram's space, not the shape's, and turned by `turn` on top of the
+/// shape's own turn. The two add: a shape set upside down carries a half
+/// turn back in its text box, so the words stand upright.
+struct TextBox {
+    /// The box's middle from the shape's middle, on the slide.
+    dx: f32,
+    dy: f32,
+    width: f32,
+    height: f32,
+    turn: f32,
+}
+
+fn text_box(node: Node<'_>, shape: &Xfrm, placed: &Placed) -> Option<TextBox> {
     let xfrm = Xfrm::read(child(node, "txXfrm")?)?;
-    Some(Rect {
-        x: xfrm.x - shape.x,
-        y: xfrm.y - shape.y,
-        width: xfrm.w,
-        height: xfrm.h,
+    let scale = if shape.w > 0.0 {
+        placed.width / shape.w
+    } else {
+        1.0
+    };
+    let (dx, dy) = (
+        (xfrm.x + xfrm.w / 2.0) - (shape.x + shape.w / 2.0),
+        (xfrm.y + xfrm.h / 2.0) - (shape.y + shape.h / 2.0),
+    );
+    let finite = |value: f32| if value.is_finite() { value } else { 0.0 };
+    Some(TextBox {
+        dx: finite(dx * scale),
+        dy: finite(dy * scale),
+        width: xfrm.w * scale,
+        height: xfrm.h * scale,
+        turn: finite(xfrm.rotation),
     })
+}
+
+impl TextBox {
+    /// Where its text goes: the area, and the way from it to the slide.
+    fn frame(&self, placed: &Placed) -> (Rect, Affine) {
+        let flipped = if placed.flip_v { 180.0 } else { 0.0 };
+        let area = Rect {
+            x: 0.0,
+            y: 0.0,
+            width: self.width,
+            height: self.height,
+        };
+        let to_slide = Affine::translate(-self.width / 2.0, -self.height / 2.0)
+            .then(Affine::rotate(placed.rotation + self.turn + flipped))
+            .then(Affine::translate(placed.x + self.dx, placed.y + self.dy));
+        (area, to_slide)
+    }
 }
 
 fn shape_fill<'a>(
@@ -788,16 +846,50 @@ fn shape_line<'a>(
     builder.build()
 }
 
+/// The default text color of a shape: its style's font color, except in a
+/// diagram where the colors part decides, or where the font color would be
+/// the fill's own and the text would vanish; then it is the dark one.
+fn diagram_text_color(
+    labels: Option<&HashMap<String, Color>>,
+    palette: &Palette,
+    node: Node<'_>,
+    style: Option<Node<'_>>,
+    fill: &Fill<'_>,
+) -> Option<Color> {
+    let font = style
+        .and_then(|style| child(style, "fontRef"))
+        .and_then(|font| palette.color(font, None));
+    let Some(labels) = labels else {
+        return font;
+    };
+    if let Some(found) = node.attribute("modelId").and_then(|id| labels.get(id)) {
+        return Some(*found);
+    }
+    match (font, fill) {
+        (Some(font), Fill::Paint(Paint::Solid(solid))) if same_color(font, *solid) => {
+            palette.named("dk1").or(Some(Color::BLACK))
+        }
+        _ => font,
+    }
+}
+
+fn same_color(a: Color, b: Color) -> bool {
+    (a.red - b.red).abs() < 0.004
+        && (a.green - b.green).abs() < 0.004
+        && (a.blue - b.blue).abs() < 0.004
+}
+
 #[allow(clippy::too_many_arguments)]
 fn draw_text<'a>(
     scene: &Scene<'a>,
     render: &mut Render<'_>,
     inherited: &Inherit<'_, 'a>,
     node: Node<'a>,
+    color: Option<Color>,
     style: Option<Node<'a>>,
     placed: &Placed,
     area: Rect,
-    area_override: Option<Rect>,
+    own_box: Option<TextBox>,
 ) {
     let Some(text_body) = child(node, "txBody") else {
         return;
@@ -808,7 +900,6 @@ fn draw_text<'a>(
     {
         return;
     }
-    let palette = render.palette.clone();
     let body_of = |placeholder: Option<&Placeholder<'a>>, name: &str| {
         placeholder
             .and_then(|found| child(found.node, "txBody"))
@@ -836,7 +927,7 @@ fn draw_text<'a>(
         node: text_body,
         properties,
         lists,
-        color: font.and_then(|font| palette.color(font, None)),
+        color,
         typeface: font.and_then(|font| match font.attribute("idx") {
             Some("minor") => Some("+mn-lt".to_string()),
             Some("major") => Some("+mj-lt".to_string()),
@@ -849,8 +940,18 @@ fn draw_text<'a>(
         anchor: None,
     };
     render.canvas.save();
-    render.canvas.transform(placed.text_transform());
-    text::draw(render, &body, area_override.unwrap_or(area));
+    let area = match own_box {
+        Some(found) => {
+            let (area, to_slide) = found.frame(placed);
+            render.canvas.transform(to_slide);
+            area
+        }
+        None => {
+            render.canvas.transform(placed.text_transform());
+            area
+        }
+    };
+    text::draw(render, &body, area);
     render.canvas.restore();
 }
 
@@ -907,18 +1008,39 @@ fn draw_picture<'a>(
 
 /// Draws a picture fill into `area` (the box's own coordinates), cropped,
 /// stretched or tiled as the fill says, and cut to `clip`.
+/// The parts a `a:blip` names: its own picture, then the SVG in its
+/// extension list.
+fn blip_parts(render: &Render<'_>, blip: Node<'_>) -> Vec<String> {
+    let embedded = attr_ns(blip, "embed");
+    let vector = blip
+        .descendants()
+        .find(|node| node.is_element() && node.tag_name().name() == "svgBlip")
+        .and_then(|node| attr_ns(node, "embed"));
+    [embedded, vector]
+        .into_iter()
+        .flatten()
+        .filter_map(|id| render.relations.part(id))
+        .map(str::to_string)
+        .collect()
+}
+
 fn draw_blip(render: &mut Render<'_>, fill: Node<'_>, area: Rect, clip: Option<&Path>) {
     let Some(blip) = child(fill, "blip") else {
         return;
     };
-    let Some(part) = attr_ns(blip, "embed").and_then(|id| render.relations.part(id)) else {
-        return;
-    };
-    let part = part.to_string();
-    let Some(bytes) = render.package.bytes(&part) else {
-        return;
-    };
-    let Some(picture) = render.pdf.picture(&part, &bytes) else {
+    // The ordinary picture first; a vector one that PowerPoint adds beside
+    // it, or alone, when that cannot be drawn.
+    let mut found = None;
+    for part in blip_parts(render, blip) {
+        let Some(bytes) = render.package.bytes(&part) else {
+            continue;
+        };
+        if let Some(picture) = render.pdf.picture(&part, &bytes) {
+            found = Some(picture);
+            break;
+        }
+    }
+    let Some(picture) = found else {
         return;
     };
     let opacity = child(blip, "alphaModFix")
@@ -983,8 +1105,72 @@ fn draw_blip(render: &mut Render<'_>, fill: Node<'_>, area: Rect, clip: Option<&
             height: dest.height / kept_y,
         };
         canvas.picture(picture, full, opacity);
+        brighten(canvas, blip, dest);
     }
     canvas.restore();
+}
+
+/// `a:lum` brightness as a translucent white or black layer over the picture.
+/// That is close to what PowerPoint does for brightness and ignores contrast;
+/// grayscale and duotone are not applied.
+fn brighten(canvas: &mut Canvas, blip: Node<'_>, area: Rect) {
+    let Some(amount) = child(blip, "lum")
+        .and_then(|node| number(node, "bright"))
+        .map(|value| (value / 100_000.0).clamp(-1.0, 1.0))
+        .filter(|value| value.is_finite() && *value != 0.0)
+    else {
+        return;
+    };
+    let layer = if amount > 0.0 {
+        Color::WHITE
+    } else {
+        Color::BLACK
+    };
+    let layer = Color {
+        alpha: amount.abs(),
+        ..layer
+    };
+    canvas.fill(&Path::rect(area), &Paint::Solid(layer), false);
+}
+
+/// The slide's background inside a shape: the fill is laid out on the slide,
+/// so pictures and gradients line up with what is behind the shape.
+fn draw_background_in(scene: &Scene<'_>, render: &mut Render<'_>, shape: &Path, to_slide: Affine) {
+    let Some((bg, relations)) = &scene.background else {
+        return;
+    };
+    let Some(back) = invert(to_slide) else {
+        return;
+    };
+    render.canvas.save();
+    render.canvas.clip(shape);
+    render.canvas.transform(back);
+    let saved = std::mem::replace(&mut render.relations, relations.clone());
+    draw_background(scene, render, *bg);
+    render.relations = saved;
+    render.canvas.restore();
+}
+
+fn invert(transform: Affine) -> Option<Affine> {
+    let [a, b, c, d, e, f] = transform.0;
+    let determinant = a * d - b * c;
+    if !determinant.is_finite() || determinant.abs() < 1e-9 {
+        return None;
+    }
+    let (ia, ib, ic, id) = (
+        d / determinant,
+        -b / determinant,
+        -c / determinant,
+        a / determinant,
+    );
+    Some(Affine([
+        ia,
+        ib,
+        ic,
+        id,
+        -(e * ia + f * ic),
+        -(e * ib + f * id),
+    ]))
 }
 
 fn draw_background<'a>(scene: &Scene<'a>, render: &mut Render<'_>, bg: Node<'a>) {
@@ -1144,7 +1330,140 @@ fn draw_diagram<'a>(
         group_fill: None,
         role: Role::Slide,
     };
+    let labels = diagram_text_colors(render, ids);
     let saved = std::mem::replace(&mut render.relations, render.package.relations(&part));
+    let outer = scene.labels.replace(Some(labels));
     draw_children(scene, render, &inner, tree);
+    scene.labels.replace(outer);
     render.relations = saved;
+}
+
+/// The text color of each diagram shape, by the shape's model id. The
+/// drawing part states a font color from the style that is often the fill's
+/// own color; the one that was meant is the style label's `txFillClrLst` in
+/// the colors part, reached through the data model's point for the shape.
+fn diagram_text_colors(render: &Render<'_>, ids: Node<'_>) -> HashMap<String, Color> {
+    let load = |name: &str| {
+        let part = render.relations.part(attr_ns(ids, name)?)?;
+        render.package.text(part)
+    };
+    let (Some(data), Some(colors)) = (load("dm"), load("cs")) else {
+        return HashMap::new();
+    };
+    let (Some(data), Some(colors)) = (package::parse(&data), package::parse(&colors)) else {
+        return HashMap::new();
+    };
+    label_colors(&render.palette, &data, &colors)
+}
+
+fn label_colors(
+    palette: &Palette,
+    data: &roxmltree::Document<'_>,
+    colors: &roxmltree::Document<'_>,
+) -> HashMap<String, Color> {
+    let named = |document: &'_ roxmltree::Document<'_>, name: &str| {
+        document
+            .descendants()
+            .filter(|node| node.is_element() && node.tag_name().name() == name)
+            .count()
+    };
+    if named(data, "pt") > MAX_SHAPES || named(colors, "styleLbl") > 1000 {
+        return HashMap::new();
+    }
+    let by_label: HashMap<&str, Color> = colors
+        .descendants()
+        .filter(|node| node.is_element() && node.tag_name().name() == "styleLbl")
+        .filter_map(|label| {
+            let list = child(label, "txFillClrLst")?;
+            Some((label.attribute("name")?, palette.color(list, None)?))
+        })
+        .collect();
+    data.descendants()
+        .filter(|node| node.is_element() && node.tag_name().name() == "pt")
+        .filter_map(|point| {
+            let label = child(point, "prSet")?.attribute("presStyleLbl")?;
+            Some((
+                point.attribute("modelId")?.to_string(),
+                *by_label.get(label)?,
+            ))
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parsed(xml: &str) -> roxmltree::Document<'_> {
+        roxmltree::Document::parse(xml).unwrap()
+    }
+
+    #[test]
+    fn inverting_undoes_a_transform() {
+        let transform = Affine::scale(2.0, 3.0)
+            .then(Affine::rotate(30.0))
+            .then(Affine::translate(5.0, -7.0));
+        let back = invert(transform).unwrap();
+        let point = back.apply(transform.apply(Point { x: 4.0, y: 9.0 }));
+        assert!((point.x - 4.0).abs() < 1e-3 && (point.y - 9.0).abs() < 1e-3);
+        assert!(invert(Affine::scale(0.0, 1.0)).is_none());
+    }
+
+    #[test]
+    fn a_text_box_turn_adds_to_the_shapes() {
+        // A shape turned half way round, whose text box turns back.
+        let xml = r#"<s xmlns:a="a"><a:xfrm rot="10800000"><a:off x="0" y="0"/><a:ext cx="254000" cy="254000"/></a:xfrm><txXfrm rot="-10800000"><a:off x="0" y="0"/><a:ext cx="254000" cy="127000"/></txXfrm></s>"#;
+        let document = parsed(xml);
+        let shape = Xfrm::read(child(document.root_element(), "xfrm").unwrap()).unwrap();
+        let placed = Frame::ROOT.place(&shape);
+        let text = text_box(document.root_element(), &shape, &placed).unwrap();
+        // The box sits in the top half of the diagram's space, whatever the
+        // shape's turn does to its own parts.
+        assert!((text.dy + 5.0).abs() < 1e-3 && text.dx.abs() < 1e-3);
+        let (area, to_slide) = text.frame(&placed);
+        assert_eq!((area.width, area.height), (20.0, 10.0));
+        let middle = to_slide.apply(Point { x: 10.0, y: 5.0 });
+        assert!((middle.x - 10.0).abs() < 1e-3 && (middle.y - 5.0).abs() < 1e-3);
+        // The right-hand end of a line of text still points right.
+        let along = to_slide.apply(Point { x: 11.0, y: 5.0 });
+        assert!((along.x - middle.x - 1.0).abs() < 1e-3 && (along.y - middle.y).abs() < 1e-3);
+    }
+
+    const DATA: &str = r#"<d xmlns:dgm="d"><dgm:pt modelId="A"><dgm:prSet presStyleLbl="node1"/></dgm:pt><dgm:pt modelId="B"><dgm:prSet presStyleLbl="other"/></dgm:pt></d>"#;
+    const COLORS: &str = r#"<c xmlns:dgm="d" xmlns:a="a"><dgm:styleLbl name="node1"><dgm:txFillClrLst meth="repeat"><a:srgbClr val="102030"/></dgm:txFillClrLst></dgm:styleLbl></c>"#;
+
+    #[test]
+    fn diagram_text_takes_the_colors_part_style_label() {
+        let (data, colors) = (parsed(DATA), parsed(COLORS));
+        let found = label_colors(&Palette::default(), &data, &colors);
+        let color = found["A"];
+        assert!(
+            (color.red - 16.0 / 255.0).abs() < 0.01 && (color.blue - 48.0 / 255.0).abs() < 0.01
+        );
+        assert!(!found.contains_key("B"));
+    }
+
+    #[test]
+    fn text_matching_its_fill_falls_back_to_the_dark_color() {
+        let xml = r#"<s xmlns:a="a" modelId="Z"><style><a:fontRef idx="minor"><a:srgbClr val="FFFFFF"/></a:fontRef></style></s>"#;
+        let document = parsed(xml);
+        let node = document.root_element();
+        let style = child(node, "style");
+        let white = Paint::Solid(Color::WHITE);
+        let none = HashMap::new();
+        let palette = Palette::default();
+        let dark =
+            diagram_text_color(Some(&none), &palette, node, style, &Fill::Paint(white)).unwrap();
+        assert!(dark.red < 0.5);
+        // Outside a diagram the style's own color stands.
+        let kept = diagram_text_color(
+            None,
+            &palette,
+            node,
+            style,
+            &Fill::Paint(Paint::Solid(Color::WHITE)),
+        )
+        .unwrap();
+        assert!(kept.red > 0.99);
+    }
 }

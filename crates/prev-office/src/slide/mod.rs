@@ -381,6 +381,47 @@ mod tests {
         file
     }
 
+    const NS: &str = r#"xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main""#;
+
+    /// A one slide deck, 100 by 100 points, with these extra parts, and
+    /// the text of the page it draws.
+    pub(crate) fn drawn(slide: &str, extra: &[(&str, &str)]) -> String {
+        use std::io::Write;
+        let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        let options = zip::write::SimpleFileOptions::default();
+        let mut parts: Vec<(String, String)> = vec![
+            ("_rels/.rels".into(), r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/></Relationships>"#.into()),
+            ("ppt/presentation.xml".into(), format!(r#"<p:presentation {NS}><p:sldIdLst><p:sldId id="256" r:id="r2"/></p:sldIdLst><p:sldSz cx="1270000" cy="1270000"/></p:presentation>"#)),
+            ("ppt/_rels/presentation.xml.rels".into(), r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/></Relationships>"#.into()),
+            ("ppt/slides/slide1.xml".into(), format!(r#"<p:sld {NS}>{slide}</p:sld>"#)),
+        ];
+        parts.extend(extra.iter().map(|(n, t)| (n.to_string(), t.to_string())));
+        for (name, text) in parts {
+            zip.start_file(name, options).unwrap();
+            zip.write_all(text.as_bytes()).unwrap();
+        }
+        let bytes = zip.finish().unwrap().into_inner();
+        let book = prev_fonts::FontBook::system(None);
+        let deck = Presentation::open(bytes, book).unwrap();
+        String::from_utf8_lossy(&deck.slide(0).unwrap().pdf).into_owned()
+    }
+
+    #[test]
+    fn use_bg_fill_paints_the_slide_background_in_the_shape() {
+        let slide = |attribute: &str| {
+            format!(
+                r#"<p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill></p:bgPr></p:bg><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:sp{attribute}><p:nvSpPr><p:cNvPr id="2" name="s"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="127000" y="127000"/><a:ext cx="254000" cy="254000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="00FF00"/></a:solidFill></p:spPr></p:sp></p:spTree></p:cSld>"#
+            )
+        };
+        let red = |text: &str| text.matches("1 0 0 rg").count();
+        let green = |text: &str| text.matches("0 1 0 rg").count();
+        let plain = drawn(&slide(""), &[]);
+        assert_eq!((red(&plain), green(&plain)), (1, 1));
+        // Asked to use the background, the shape drops its own fill.
+        let marked = drawn(&slide(r#" useBgFill="1""#), &[]);
+        assert_eq!((red(&marked), green(&marked)), (2, 0));
+    }
+
     #[test]
     fn embedded_fonts_are_unwrapped() {
         let font = [0, 1, 0, 0, 9, 9, 9, 9];
