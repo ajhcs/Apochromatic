@@ -338,7 +338,9 @@ fn snapped_size(size: f32, scale: f32) -> f32 {
     if scale >= 1.0 {
         return size;
     }
-    ((size * scale * 1000.0).round() / 1000.0 + 0.5).floor().max(1.0)
+    ((size * scale * 1000.0).round() / 1000.0 + 0.5)
+        .floor()
+        .max(1.0)
 }
 
 fn spacing(node: Node<'_>) -> Option<Spacing> {
@@ -672,8 +674,10 @@ mod tests {
         assert_eq!(snapped_size(15.0, 0.5), 8.0);
         assert_eq!(snapped_size(31.0, 0.5), 16.0);
         assert_eq!(snapped_size(14.0, 1.0), 14.0);
-        let mut para = ParaProps::default();
-        para.line = Some(Spacing::Percent(1.00015));
+        let mut para = ParaProps {
+            line: Some(Spacing::Percent(1.00015)),
+            ..ParaProps::default()
+        };
         assert_eq!(para.resolve(0.0).line, Spacing::Percent(1.0));
         para.line = Some(Spacing::Percent(1.005));
         assert!(matches!(para.resolve(0.0).line, Spacing::Percent(p) if (p - 1.01).abs() < 1e-4));

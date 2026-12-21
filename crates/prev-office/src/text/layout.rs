@@ -640,7 +640,11 @@ fn line_box(size: f32, share: f32, spacing: Spacing) -> (f32, f32) {
 /// The share of its line height a face keeps above the baseline.
 fn ascent_share(face: &Face) -> f32 {
     let total = face.ascent + face.descent;
-    if total > 0.0 { face.ascent / total } else { 0.8 }
+    if total > 0.0 {
+        face.ascent / total
+    } else {
+        0.8
+    }
 }
 
 impl Layouter<'_, '_> {
@@ -792,8 +796,8 @@ impl Layouter<'_, '_> {
         let glyphs = face.shape(&text, false);
         let mut width = glyphs.iter().map(|glyph| glyph.advance).sum::<f32>() * size;
         if picture.is_some() {
-            // Picture bullets are as wide as tall until the picture is known.
-            width = size;
+            // A picture bullet is a square a little smaller than the letters.
+            width = size * 0.7;
         }
         Some(Bullet {
             face,
@@ -1183,7 +1187,14 @@ impl Layouter<'_, '_> {
                 y: baseline,
                 glyphs,
                 text: segment.text.get(from..to).unwrap_or_default().to_string(),
-                color: style.color,
+                color: if style.visible {
+                    style.color
+                } else {
+                    Color {
+                        alpha: 0.0,
+                        ..style.color
+                    }
+                },
                 outline: style.outline,
             });
         }
@@ -1221,9 +1232,9 @@ fn emit_bullet(bullet: &Bullet, frame: &Frame, x: f32, marks: &mut Vec<Mark>) {
     if let Some(id) = &bullet.picture {
         let rect = Rect {
             x,
-            y: frame.baseline - bullet.size * 0.85,
+            y: frame.baseline - bullet.size * 0.35 - bullet.width / 2.0,
             width: bullet.width,
-            height: bullet.size,
+            height: bullet.width,
         };
         marks.push(Mark::Picture {
             rect,
@@ -1377,7 +1388,7 @@ mod tests {
     fn advances_sit_on_an_eighth_of_a_point() {
         let wide = on_grid(0.5237, 10.0);
         assert!((wide * 10.0 * 8.0 - (wide * 10.0 * 8.0).round()).abs() < 1e-3);
-        assert_eq!(on_grid(f32::NAN, 10.0).is_nan(), true);
+        assert!(on_grid(f32::NAN, 10.0).is_nan());
         assert_eq!(on_grid(0.5, 0.0), 0.5);
     }
 

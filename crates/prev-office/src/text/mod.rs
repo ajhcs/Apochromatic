@@ -321,21 +321,43 @@ fn draw_glyphs(
     color: Color,
     outline: Option<(Color, f32)>,
 ) {
-    // Outlined letters need `Canvas::outlined_glyphs`, which is on the pdf
-    // branch; until it is here the letters are drawn with their fill only.
-    let _ = outline;
-    if color.alpha > 0.0 {
-        render
-            .canvas
-            .glyphs(face, size, at.0, at.1, glyphs, text, color);
+    match outline {
+        Some((line, width)) => {
+            let fill = (color.alpha > 0.0).then_some(color);
+            render
+                .canvas
+                .outlined_glyphs(face, size, at.0, at.1, glyphs, text, fill, line, width);
+        }
+        None if color.alpha > 0.0 => {
+            render
+                .canvas
+                .glyphs(face, size, at.0, at.1, glyphs, text, color);
+        }
+        None => {}
     }
 }
 
 /// Draws a picture bullet, or a dot where the picture cannot be found.
 fn draw_bullet_picture(render: &mut Render<'_>, id: &str, rect: Rect, color: Color) {
-    // `Render::picture_by_id` is on the slides branch; until it is here
-    // every picture bullet is a dot.
-    let _ = id;
+    if let Some(picture) = render.picture_by_id(id)
+        && picture.width > 0
+        && picture.height > 0
+    {
+        let ratio = picture.width as f32 / picture.height as f32;
+        let (width, height) = if ratio >= 1.0 {
+            (rect.width, rect.width / ratio)
+        } else {
+            (rect.height * ratio, rect.height)
+        };
+        let into = Rect {
+            x: rect.x,
+            y: rect.y + (rect.height - height) / 2.0,
+            width,
+            height,
+        };
+        render.canvas.picture(picture, into, 1.0);
+        return;
+    }
     let radius = rect.width.min(rect.height) * 0.2;
     let (cx, cy) = (rect.x + rect.width / 2.0, rect.y + rect.height * 0.55);
     render
