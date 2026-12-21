@@ -5,8 +5,7 @@ use crate::color::{Palette, Theme};
 use crate::package::{Node, child, children, number};
 use crate::pdf::Canvas;
 use crate::types::{
-    Affine, Cap, Color, EMU, Gradient, GradientKind, Join, Paint, Path, Point, Rect, Segment,
-    Stroke,
+    Cap, Color, EMU, Gradient, GradientKind, Join, Paint, Path, Point, Rect, Segment, Stroke,
 };
 
 pub const FILLS: [&str; 6] = [

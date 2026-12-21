@@ -54,7 +54,10 @@ pub fn draw(
     let sigma = shadow.blur / 2.0;
     canvas.save();
     canvas.transform(Affine::translate(shadow.dx, shadow.dy));
-    if !(sigma >= SHARP) || !place_image(canvas, pdf, made, &mapped, outline, shadow, sigma) {
+    if sigma.is_nan()
+        || sigma < SHARP
+        || !place_image(canvas, pdf, made, &mapped, outline, shadow, sigma)
+    {
         vector(canvas, &mapped, outline, shadow.color);
     }
     canvas.restore();
