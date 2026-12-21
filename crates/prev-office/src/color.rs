@@ -84,6 +84,15 @@ impl Palette {
                         list[slot] = face.to_string();
                     }
                 }
+                // Text in a complex script with no `a:cs` takes the theme's
+                // entry for Arabic, the commonest such script.
+                if list[2].is_empty()
+                    && let Some(face) = children(font, "font")
+                        .find(|node| node.attribute("script") == Some("Arab"))
+                        .and_then(|node| node.attribute("typeface"))
+                {
+                    list[2] = face.to_string();
+                }
             }
         }
         palette

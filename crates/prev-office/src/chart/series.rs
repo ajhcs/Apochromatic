@@ -215,7 +215,7 @@ pub fn bars(
                 plain.clone()
             };
             if let Some(color) = look.fill {
-                sheet.rect(rect, color);
+                sheet.fill_look(Path::rect(rect), &look, color);
             }
             if let Some(line) = &look.line {
                 sheet.stroke(polygon(&crate::chart::layout::rect_points(rect)), line);
@@ -474,7 +474,7 @@ pub fn areas(env: &Env<'_>, sheet: &mut Sheet, plot: &Plot, data: &Data<'_>, ord
         floor.reverse();
         outline.extend(floor);
         if let Some(color) = look.fill {
-            sheet.fill(polygon(&outline), color);
+            sheet.fill_look(polygon(&outline), &look, color);
         }
         if let Some(line) = &look.line {
             sheet.stroke(polyline(&edge), line);

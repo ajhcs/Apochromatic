@@ -91,7 +91,7 @@ fn fit(units: &[Unit], start: usize, span: Span, tabs: &Tabs, wrapped: bool) -> 
         } else {
             unit.width
         };
-        if !unit.hang && !unit.tab && x + width > span.end + 0.01 && index > start {
+        if !unit.hang && !unit.tab && x + width > span.end + 0.001 && index > start {
             return candidate.unwrap_or(index);
         }
         x += width;
