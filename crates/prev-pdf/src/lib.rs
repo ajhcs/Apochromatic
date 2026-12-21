@@ -2,6 +2,7 @@
 
 pub mod annotation;
 pub mod engine;
+pub mod fonts;
 pub mod geometry;
 mod mupdf_annotations;
 pub mod mupdf_engine;

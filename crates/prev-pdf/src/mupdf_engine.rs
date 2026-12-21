@@ -26,38 +26,9 @@ fn engine_error(error: mupdf::Error) -> Error {
 
 pub struct MupdfEngine;
 
-/// MuPDF lays out /DS and /RC through its rich text engine. Supplying the
-/// actual TTF here lets it embed fonts in the annotation appearance even
-/// when these families aren't installed on the machine.
-struct MarkupFonts;
-
-impl mupdf::FontLoader for MarkupFonts {
-    fn load_font(&self, name: &str, hints: mupdf::FontHints) -> Option<mupdf::Font> {
-        use crate::annotation::Font;
-        let face = Font::from_bundled_name(name)?;
-        if hints.needs_exact_metrics && (hints.italic || (hints.bold && face != Font::RobotoFlex)) {
-            return None;
-        }
-        let data: &[u8] = match face {
-            Font::RobotoFlex if hints.bold => {
-                include_bytes!("../../../vendor/scramble-ui/assets/fonts/RobotoFlexBold.ttf")
-            }
-            Font::RobotoFlex => {
-                include_bytes!("../../../vendor/scramble-ui/assets/fonts/RobotoFlex.ttf")
-            }
-            Font::DmSerif => include_bytes!("../../prev/assets/DMSerifDisplay-Regular.ttf"),
-            Font::PatrickHand => include_bytes!("../../prev/assets/fonts/PatrickHand-Regular.ttf"),
-            Font::DancingScript => include_bytes!("../../prev/assets/fonts/DancingScript.ttf"),
-            _ => return None,
-        };
-        mupdf::Font::from_bytes(name, data).ok()
-    }
-}
-
 impl Engine for MupdfEngine {
     fn open(&self, path: &Path) -> Result<Box<dyn Document>> {
-        static FONTS: std::sync::Once = std::sync::Once::new();
-        FONTS.call_once(|| mupdf::set_font_loader(MarkupFonts));
+        crate::fonts::install();
         // Saving replaces the file, which Windows refuses while it is open,
         // so there MuPDF gets the file's contents rather than the file.
         #[cfg(windows)]
