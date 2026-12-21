@@ -6,6 +6,7 @@ use std::rc::Rc;
 
 use prev_fonts::Style;
 
+use crate::effects::Effects;
 use crate::image::{self, Data, Embedded, Opened, Source, Space};
 use crate::pdf::{Canvas, Pdf};
 use crate::types::{Affine, Cap, Color, Join, Paint, Path, Point, Rect, Segment, Stroke};
@@ -316,6 +317,8 @@ struct Batch {
 struct Player<'a> {
     pdf: &'a mut Pdf,
     key: &'a str,
+    /// What the picture's blip does to its colors.
+    effects: &'a Effects,
     bitmaps: usize,
     texts: usize,
     canvas: Canvas,
@@ -384,7 +387,7 @@ fn point(x: f64, y: f64) -> Point {
 
 /// Draws a metafile of lines, curves, filled shapes, text and bitmaps as a
 /// picture. `None` when nothing is drawn.
-pub(crate) fn draw(pdf: &mut Pdf, key: &str, bytes: &[u8]) -> Option<Canvas> {
+pub(crate) fn draw(pdf: &mut Pdf, key: &str, bytes: &[u8], effects: &Effects) -> Option<Canvas> {
     let header = bytes.get(..88)?;
     let bounds = [8, 12, 16, 20].map(|at| le32i(header, at));
     let frame = [24, 28, 32, 36].map(|at| le32i(header, at));
@@ -427,6 +430,7 @@ pub(crate) fn draw(pdf: &mut Pdf, key: &str, bytes: &[u8]) -> Option<Canvas> {
     let mut player = Player {
         pdf,
         key,
+        effects,
         bitmaps: 0,
         texts: 0,
         canvas: Canvas::form(width as f32, height as f32),
@@ -1158,6 +1162,7 @@ impl Player<'_> {
             8 => -f64::from(face.descent * size),
             _ => f64::from(face.ascent * size),
         };
+        let color = self.shade(self.state.text_color);
         let [a, b, ..] = m;
         let angle = b.atan2(a) - (spec.escapement / 10.0).to_radians();
         let origin = (
@@ -1177,15 +1182,8 @@ impl Player<'_> {
         self.canvas.transform(place);
         for ((glyphs, offset), (piece, _)) in shaped.iter().zip(&runs) {
             let x = shift + offset * along;
-            self.canvas.glyphs(
-                &face,
-                size,
-                x as f32,
-                lift as f32,
-                glyphs,
-                piece,
-                self.state.text_color,
-            );
+            self.canvas
+                .glyphs(&face, size, x as f32, lift as f32, glyphs, piece, color);
         }
         for (wanted, from_baseline) in [(spec.underline, 0.1), (spec.strike_out, -0.28)] {
             if wanted && width > 0.0 {
@@ -1196,11 +1194,8 @@ impl Player<'_> {
                     width: width as f32,
                     height: thickness,
                 };
-                self.canvas.fill(
-                    &Path::rect(line),
-                    &Paint::Solid(self.state.text_color),
-                    false,
-                );
+                self.canvas
+                    .fill(&Path::rect(line), &Paint::Solid(color), false);
             }
         }
         self.canvas.restore();
@@ -1257,6 +1252,10 @@ impl Player<'_> {
 
     /// Fills a box of the picture with one color.
     fn rectangle_fill(&mut self, rect: (f64, f64, f64, f64), color: Color) {
+        let color = self.shade(color);
+        if color.alpha <= 0.0 {
+            return;
+        }
         let (l, t, r, b) = rect;
         let m = self.transform();
         let corner = |x, y| self.at(m, x, y);
@@ -1271,10 +1270,11 @@ impl Player<'_> {
     }
 
     /// Draws a bitmap into the box `x`, `y`, width, height of the metafile.
-    fn place(&mut self, embedded: Embedded, (x, y, w, h): (f64, f64, f64, f64)) {
+    fn place(&mut self, mut embedded: Embedded, (x, y, w, h): (f64, f64, f64, f64)) {
         if self.bitmaps >= MAX_BITMAPS {
             return;
         }
+        self.effects.apply(&mut embedded);
         let m = self.transform();
         let map = |px: f64, py: f64| (m[0] * px + m[2] * py + m[4], m[1] * px + m[3] * py + m[5]);
         let (p, q) = (map(x, y), map(x + w, y + h));
@@ -1315,8 +1315,22 @@ impl Player<'_> {
         self.paint(Path(segments), fill && !open, stroke);
     }
 
+    /// A color of the metafile as the picture's effects change it.
+    fn shade(&self, color: Color) -> Color {
+        if self.effects.is_plain() {
+            color
+        } else {
+            self.effects.color(color)
+        }
+    }
+
     fn paint(&mut self, path: Path, fill: bool, stroke: bool) {
-        let brush = self.state.brush.filter(|_| fill);
+        let brush = self
+            .state
+            .brush
+            .filter(|_| fill)
+            .map(|color| self.shade(color))
+            .filter(|color| color.alpha > 0.0);
         let line = if stroke { self.stroke() } else { None };
         if let (Some(color), None) = (brush, &line) {
             return self.add_fill(path, color);
@@ -1513,6 +1527,9 @@ impl Player<'_> {
         else {
             return None;
         };
+        if self.shade(*color).alpha <= 0.0 {
+            return None;
+        }
         let m = self.transform();
         let scale = (m[0] * m[3] - m[1] * m[2]).abs().sqrt();
         let pixel = self.device[0].abs();
@@ -1525,7 +1542,7 @@ impl Player<'_> {
         };
         Some(Stroke {
             width: points as f32,
-            paint: Paint::Solid(*color),
+            paint: Paint::Solid(self.shade(*color)),
             cap: *cap,
             join: *join,
             dash,
@@ -1601,7 +1618,7 @@ mod tests {
     use super::*;
 
     fn show(bytes: &[u8]) -> Option<Canvas> {
-        draw(&mut Pdf::new(), "test", bytes)
+        draw(&mut Pdf::new(), "test", bytes, &Effects::default())
     }
 
     fn record(kind: u32, body: &[u8]) -> Vec<u8> {

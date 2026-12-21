@@ -132,21 +132,52 @@ impl Effects {
         format!("{:?}", self.0)
     }
 
-    /// Changes the colors of `picture`. Pictures that are not plain samples
-    /// (palettes are opened up first) are left alone.
+    /// What one color of a drawing becomes, opacity included.
+    pub(crate) fn color(&self, color: Color) -> Color {
+        let mut rgb = [color.red, color.green, color.blue];
+        let mut alpha = color.alpha;
+        for effect in &self.0 {
+            rgb = step(effect, rgb, &mut alpha);
+        }
+        Color {
+            red: rgb[0],
+            green: rgb[1],
+            blue: rgb[2],
+            alpha,
+        }
+    }
+
+    /// Changes the colors of `picture`. Pictures that are not plain 8 bit
+    /// samples are left alone; palette and gray ones are opened up first.
     pub(crate) fn apply(&self, picture: &mut Embedded) {
         if self.is_plain() || !matches!(picture.data, Data::Samples(_)) || picture.bits != 8 {
             return;
         }
-        for effect in &self.0 {
-            match effect {
-                Effect::Gray | Effect::BiLevel(_) => gray_effect(picture, effect),
-                _ => {
-                    to_rgb(picture);
-                    rgb_effect(picture, effect);
-                }
+        to_rgb(picture);
+        let Data::Samples(samples) = &mut picture.data else {
+            return;
+        };
+        if picture.space != Space::Rgb {
+            return;
+        }
+        let pixels = samples.len() / 3;
+        let mut opacity = picture.alpha.take();
+        let mut clear = false;
+        for (at, pixel) in samples.as_chunks_mut::<3>().0.iter_mut().enumerate() {
+            let before = opacity.as_ref().and_then(|m| m.get(at)).copied();
+            let mut alpha = f32::from(before.unwrap_or(255)) / 255.0;
+            let mut rgb = pixel.map(|v| f32::from(v) / 255.0);
+            for effect in &self.0 {
+                rgb = step(effect, rgb, &mut alpha);
+            }
+            *pixel = rgb.map(byte);
+            let out = byte(alpha);
+            if out < 255 {
+                clear = true;
+                opacity.get_or_insert_with(|| vec![255; pixels])[at] = out;
             }
         }
+        picture.alpha = opacity.filter(|_| clear);
     }
 }
 
@@ -155,40 +186,45 @@ fn luma([r, g, b]: [f32; 3]) -> f32 {
     0.299 * r + 0.587 * g + 0.114 * b
 }
 
-/// Effects of the brightness alone, which keep gray pictures gray.
-fn gray_effect(picture: &mut Embedded, effect: &Effect) {
-    to_samples_rgb_or_gray(picture);
-    let Data::Samples(samples) = &mut picture.data else {
-        return;
-    };
-    let step = if picture.space == Space::Rgb { 3 } else { 1 };
-    for pixel in samples.chunks_exact_mut(step) {
-        let value = if step == 3 {
-            luma([
-                f32::from(pixel[0]) / 255.0,
-                f32::from(pixel[1]) / 255.0,
-                f32::from(pixel[2]) / 255.0,
-            ])
-        } else {
-            f32::from(pixel[0]) / 255.0
-        };
-        let out = match effect {
-            Effect::BiLevel(threshold) => {
-                if value >= *threshold {
-                    255
-                } else {
-                    0
-                }
+/// One effect on one color.
+fn step(effect: &Effect, rgb: [f32; 3], alpha: &mut f32) -> [f32; 3] {
+    match effect {
+        Effect::Gray => [luma(rgb); 3],
+        Effect::BiLevel(threshold) => [if luma(rgb) >= *threshold { 1.0 } else { 0.0 }; 3],
+        Effect::Duotone(dark, light) => {
+            let v = luma(rgb);
+            [0, 1, 2].map(|k| dark[k] + (light[k] - dark[k]) * v)
+        }
+        Effect::Change(from, to, opacity) => {
+            if rgb.map(byte) == *from {
+                *alpha *= f32::from(*opacity) / 255.0;
+                to.map(|v| f32::from(v) / 255.0)
+            } else {
+                rgb
             }
-            _ => byte(value),
-        };
-        pixel.fill(out);
-    }
-}
-
-fn to_samples_rgb_or_gray(picture: &mut Embedded) {
-    if matches!(picture.space, Space::Indexed(_)) {
-        to_rgb(picture);
+        }
+        Effect::Brightness { bright, contrast } => {
+            // Contrast pivots on mid gray; the steepest it gets is 1 over
+            // what is left of the range.
+            let slope = if *contrast >= 0.0 {
+                1.0 / (1.0 - contrast.min(0.99))
+            } else {
+                1.0 + contrast.max(-1.0)
+            };
+            rgb.map(|v| ((v - 0.5) * slope + 0.5 + bright).clamp(0.0, 1.0))
+        }
+        Effect::Hsl {
+            hue,
+            saturation,
+            luminance,
+        } => {
+            let (h, s, l) = to_hsl(rgb);
+            from_hsl(
+                (h + hue).rem_euclid(360.0),
+                (s * (1.0 + saturation)).clamp(0.0, 1.0),
+                (l + luminance).clamp(0.0, 1.0),
+            )
+        }
     }
 }
 
@@ -198,7 +234,7 @@ fn to_rgb(picture: &mut Embedded) {
         return;
     };
     match &picture.space {
-        Space::Rgb => {}
+        Space::Rgb | Space::Cmyk => {}
         Space::Gray => {
             *samples = samples.iter().flat_map(|&v| [v, v, v]).collect();
             picture.space = Space::Rgb;
@@ -215,82 +251,6 @@ fn to_rgb(picture: &mut Embedded) {
             *samples = out;
             picture.space = Space::Rgb;
         }
-        Space::Cmyk => {}
-    }
-}
-
-fn rgb_effect(picture: &mut Embedded, effect: &Effect) {
-    if picture.space != Space::Rgb {
-        return;
-    }
-    let pixels = picture.width as usize * picture.height as usize;
-    let Data::Samples(samples) = &mut picture.data else {
-        return;
-    };
-    match effect {
-        Effect::Change(from, to, alpha) => {
-            let clear = *alpha < 255;
-            let mut opacity = picture.alpha.take();
-            for (at, pixel) in samples.as_chunks_mut::<3>().0.iter_mut().enumerate() {
-                if pixel != from {
-                    continue;
-                }
-                pixel.copy_from_slice(to);
-                if clear {
-                    let mask = opacity.get_or_insert_with(|| vec![255; pixels]);
-                    if let Some(slot) = mask.get_mut(at) {
-                        *slot = *alpha;
-                    }
-                }
-            }
-            picture.alpha = opacity;
-        }
-        Effect::Duotone(dark, light) => {
-            for pixel in samples.as_chunks_mut::<3>().0.iter_mut() {
-                let v = luma([
-                    f32::from(pixel[0]) / 255.0,
-                    f32::from(pixel[1]) / 255.0,
-                    f32::from(pixel[2]) / 255.0,
-                ]);
-                for k in 0..3 {
-                    pixel[k] = byte(dark[k] + (light[k] - dark[k]) * v);
-                }
-            }
-        }
-        Effect::Brightness { bright, contrast } => {
-            // Contrast pivots on mid gray; the steepest it gets is 1 over
-            // what is left of the range.
-            let slope = if *contrast >= 0.0 {
-                1.0 / (1.0 - contrast.min(0.99))
-            } else {
-                1.0 + contrast.max(-1.0)
-            };
-            let table: Vec<u8> = (0..=255u16)
-                .map(|v| byte((f32::from(v) / 255.0 - 0.5) * slope + 0.5 + bright))
-                .collect();
-            for value in samples.iter_mut() {
-                *value = table[usize::from(*value)];
-            }
-        }
-        Effect::Hsl {
-            hue,
-            saturation,
-            luminance,
-        } => {
-            for pixel in samples.as_chunks_mut::<3>().0.iter_mut() {
-                let rgb = [pixel[0], pixel[1], pixel[2]].map(|v| f32::from(v) / 255.0);
-                let (h, s, l) = to_hsl(rgb);
-                let out = from_hsl(
-                    (h + hue).rem_euclid(360.0),
-                    (s * (1.0 + saturation)).clamp(0.0, 1.0),
-                    (l + luminance).clamp(0.0, 1.0),
-                );
-                for k in 0..3 {
-                    pixel[k] = byte(out[k]);
-                }
-            }
-        }
-        Effect::Gray | Effect::BiLevel(_) => {}
     }
 }
 
@@ -414,6 +374,21 @@ mod tests {
         list.apply(&mut pic);
         assert_eq!(pic.alpha, Some(vec![0, 255, 0]));
         assert_eq!(&samples(&pic)[3..6], &[10, 20, 30]);
+    }
+
+    #[test]
+    fn the_color_of_a_drawing_changes_the_same_way() {
+        let list = effects(
+            "<a:duotone><a:srgbClr val=\"000000\"/><a:srgbClr val=\"FF0000\"/></a:duotone>",
+        );
+        let out = list.color(Color::rgb(1.0, 1.0, 1.0));
+        assert_eq!((out.red, out.green, out.blue), (1.0, 0.0, 0.0));
+        let clear = effects(
+            "<a:clrChange><a:clrFrom><a:srgbClr val=\"FFFFFF\"/></a:clrFrom>\
+             <a:clrTo><a:srgbClr val=\"FFFFFF\"><a:alpha val=\"0\"/></a:srgbClr></a:clrTo></a:clrChange>",
+        );
+        assert_eq!(clear.color(Color::rgb(1.0, 1.0, 1.0)).alpha, 0.0);
+        assert_eq!(clear.color(Color::rgb(0.5, 1.0, 1.0)).alpha, 1.0);
     }
 
     #[test]

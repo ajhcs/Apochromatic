@@ -201,7 +201,7 @@ impl Pdf {
         }
         let made = match image::open(bytes) {
             Some(opened) => Some(self.add_image(key, opened)),
-            None => self.vector(key, bytes),
+            None => self.vector(key, bytes, &Effects::default()),
         };
         self.pictures.insert(key.to_owned(), made);
         made
@@ -234,21 +234,21 @@ impl Pdf {
                 };
                 Some(self.add_image(&changed, opened))
             }
-            None => self.picture(key, bytes),
+            None => self.vector(&changed, bytes, effects),
         };
         self.pictures.insert(changed, made);
         made
     }
 
     /// SVG and drawn metafiles, as forms.
-    fn vector(&mut self, key: &str, bytes: &[u8]) -> Option<Picture> {
+    fn vector(&mut self, key: &str, bytes: &[u8], effects: &Effects) -> Option<Picture> {
         let unpacked = image::gunzip_if_packed(bytes)?;
         let data = unpacked.as_deref().unwrap_or(bytes);
         let canvas = if crate::emf::is_emf(data) {
-            crate::emf::draw(self, key, data)?
+            crate::emf::draw(self, key, data, effects)?
         } else if crate::wmf::is_wmf(data) {
             let converted = crate::wmf::to_emf(data)?;
-            crate::emf::draw(self, key, &converted)?
+            crate::emf::draw(self, key, &converted, effects)?
         } else if crate::svg::looks_like_svg(data) {
             crate::svg::draw(self, key, data)?
         } else {
@@ -2226,6 +2226,119 @@ mod tests {
         assert!(asker.join().expect("ran"));
         store.settle();
         assert!(store.get("x", (1000, 400)).is_some());
+    }
+
+    /// A 4 by 2 picture, red on the left and blue on the right, as `format`.
+    fn small_picture(format: ::image::ImageFormat) -> Vec<u8> {
+        let mut pixels = ::image::RgbaImage::new(4, 2);
+        for (x, _, pixel) in pixels.enumerate_pixels_mut() {
+            *pixel = if x < 2 {
+                ::image::Rgba([255, 0, 0, 255])
+            } else {
+                ::image::Rgba([0, 0, 255, 255])
+            };
+        }
+        let mut out = std::io::Cursor::new(Vec::new());
+        ::image::DynamicImage::ImageRgba8(pixels)
+            .write_to(&mut out, format)
+            .expect("encodes");
+        out.into_inner()
+    }
+
+    fn picture_text(file: &[u8]) -> Option<String> {
+        let mut pdf = Pdf::new();
+        let picture = pdf.picture("/ppt/media/x", file)?;
+        let mut canvas = pdf.page(100.0, 100.0);
+        canvas.picture(
+            picture,
+            Rect {
+                x: 0.0,
+                y: 0.0,
+                width: 40.0,
+                height: 20.0,
+            },
+            1.0,
+        );
+        pdf.finish_page(canvas, &[]);
+        Some(text(&pdf.finish(false)))
+    }
+
+    #[test]
+    fn tiff_and_webp_pictures_are_read() {
+        for format in [::image::ImageFormat::Tiff, ::image::ImageFormat::WebP] {
+            let out = picture_text(&small_picture(format)).expect("read");
+            assert!(out.contains("/Width 4 /Height 2"), "{format:?}");
+        }
+    }
+
+    #[test]
+    fn an_animated_gif_shows_its_first_frame() {
+        use ::image::codecs::gif::GifEncoder;
+        let frame = |color: [u8; 4]| {
+            ::image::Frame::new(::image::RgbaImage::from_pixel(4, 2, ::image::Rgba(color)))
+        };
+        let mut file = Vec::new();
+        {
+            let mut encoder = GifEncoder::new(&mut file);
+            encoder
+                .encode_frames([frame([255, 0, 0, 255]), frame([0, 0, 255, 255])])
+                .expect("encodes");
+        }
+        let mut pdf = Pdf::new();
+        let opened = image::open(&file).expect("opens");
+        assert_eq!((opened.width, opened.height), (4, 2));
+        let source = opened.source;
+        let image::Source::Encoded(bytes) = source else {
+            panic!("a gif is decoded on use");
+        };
+        let samples = image::pixels(&bytes).expect("decodes");
+        let image::Data::Samples(samples) = samples.data else {
+            panic!("samples");
+        };
+        assert_eq!(&samples[..3], &[255, 0, 0], "the first frame, not the last");
+        assert!(pdf.picture("/ppt/media/a.gif", &file).is_some());
+    }
+
+    #[test]
+    fn an_svg_picture_with_a_png_beside_it_gives_either() {
+        let svg = br##"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="#f00"/></svg>"##;
+        let mut pdf = Pdf::new();
+        assert!(pdf.picture("/ppt/media/a.svg", svg).is_some());
+        assert!(
+            pdf.picture("/ppt/media/a.png", &png_with_alpha(8, 4, 255))
+                .is_some()
+        );
+    }
+
+    #[test]
+    fn effects_change_the_pixels_once_and_not_the_plain_picture() {
+        let file = png_with_alpha(8, 4, 255);
+        let xml = "<a:blip xmlns:a=\"x\"><a:grayscl/></a:blip>";
+        let document = roxmltree::Document::parse(xml).expect("xml");
+        let effects = Effects::from_blip(document.root_element(), &|_| None);
+        let mut pdf = Pdf::new();
+        let plain = pdf
+            .picture_with("a", &file, &Effects::default())
+            .expect("plain");
+        let gray = pdf.picture_with("a", &file, &effects).expect("gray");
+        assert_ne!(plain.object, gray.object);
+        assert_eq!(
+            pdf.picture_with("a", &file, &effects)
+                .expect("again")
+                .object,
+            gray.object
+        );
+        let mut canvas = pdf.page(50.0, 50.0);
+        let area = Rect {
+            x: 0.0,
+            y: 0.0,
+            width: 8.0,
+            height: 4.0,
+        };
+        canvas.picture(gray, area, 1.0);
+        pdf.finish_page(canvas, &[]);
+        let out = text(&pdf.finish(false));
+        assert!(out.contains("/Width 8 /Height 4"));
     }
 
     #[test]

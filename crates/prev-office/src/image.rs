@@ -68,7 +68,22 @@ fn decode_depth(bytes: &[u8], depth: u8) -> Option<Embedded> {
             decode_depth(&unpacked, 1)
         }
         _ if emf::is_emf(bytes) => emf::decode(bytes),
-        [b'G', b'I', b'F', ..]
+        [
+            b'R',
+            b'I',
+            b'F',
+            b'F',
+            _,
+            _,
+            _,
+            _,
+            b'W',
+            b'E',
+            b'B',
+            b'P',
+            ..,
+        ]
+        | [b'G', b'I', b'F', ..]
         | [b'B', b'M', ..]
         | [b'I', b'I', 42, 0, ..]
         | [b'M', b'M', 0, 42, ..] => raster(bytes),
@@ -354,7 +369,22 @@ fn open_depth(bytes: &[u8], depth: u8) -> Option<Opened> {
             height: embedded.height,
             source: Source::Decoded(embedded),
         }),
-        [b'G', b'I', b'F', ..]
+        [
+            b'R',
+            b'I',
+            b'F',
+            b'F',
+            _,
+            _,
+            _,
+            _,
+            b'W',
+            b'E',
+            b'B',
+            b'P',
+            ..,
+        ]
+        | [b'G', b'I', b'F', ..]
         | [b'B', b'M', ..]
         | [b'I', b'I', 42, 0, ..]
         | [b'M', b'M', 0, 42, ..] => encoded(bytes),

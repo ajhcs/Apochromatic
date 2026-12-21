@@ -654,7 +654,8 @@ mod tests {
         let emf = to_emf(&wmf).expect("converts");
         assert!(crate::emf::is_emf(&emf));
         let mut pdf = crate::pdf::Pdf::new();
-        let canvas = crate::emf::draw(&mut pdf, "x", &emf).expect("draws");
+        let canvas = crate::emf::draw(&mut pdf, "x", &emf, &crate::effects::Effects::default())
+            .expect("draws");
         let ops = String::from_utf8_lossy(canvas.content()).to_string();
         assert!(ops.contains("1 0 0 rg"), "{ops}");
         assert!(ops.contains(" re") || ops.contains(" l"), "{ops}");
@@ -691,7 +692,7 @@ mod tests {
             }
             if let Some(emf) = to_emf(&copy) {
                 let mut pdf = crate::pdf::Pdf::new();
-                let _ = crate::emf::draw(&mut pdf, "x", &emf);
+                let _ = crate::emf::draw(&mut pdf, "x", &emf, &crate::effects::Effects::default());
             }
         }
     }
@@ -728,7 +729,8 @@ mod tests {
         let emf = to_emf(&wmf).expect("converts");
         let book = prev_fonts::FontBook::system(None);
         let mut pdf = crate::pdf::Pdf::new().with_fonts(book);
-        let canvas = crate::emf::draw(&mut pdf, "x", &emf).expect("draws");
+        let canvas = crate::emf::draw(&mut pdf, "x", &emf, &crate::effects::Effects::default())
+            .expect("draws");
         let ops = String::from_utf8_lossy(canvas.content()).to_string();
         assert!(ops.contains(" Tf") && ops.contains("TJ"), "{ops}");
     }
@@ -745,7 +747,8 @@ mod tests {
         ]);
         let emf = to_emf(&wmf).expect("converts");
         let mut pdf = crate::pdf::Pdf::new();
-        let canvas = crate::emf::draw(&mut pdf, "x", &emf).expect("draws");
+        let canvas = crate::emf::draw(&mut pdf, "x", &emf, &crate::effects::Effects::default())
+            .expect("draws");
         let ops = String::from_utf8_lossy(canvas.content()).to_string();
         assert!(ops.contains(" c\n"), "{ops}");
         let fills = ops.lines().filter(|l| l.starts_with('f')).count();
@@ -770,7 +773,9 @@ mod tests {
         let wmf = file(&[record(0x020C, &[500, 1000]), record(0x0B41, &params)]);
         let emf = to_emf(&wmf).expect("converts");
         let mut pdf = crate::pdf::Pdf::new();
-        assert!(crate::emf::draw(&mut pdf, "x", &emf).is_some());
+        assert!(
+            crate::emf::draw(&mut pdf, "x", &emf, &crate::effects::Effects::default()).is_some()
+        );
     }
 
     #[test]
@@ -805,7 +810,7 @@ mod tests {
                     emf[at] ^= 1 << (seed % 8);
                 }
                 let mut pdf = crate::pdf::Pdf::new().with_fonts(book.clone());
-                let _ = crate::emf::draw(&mut pdf, "x", &emf);
+                let _ = crate::emf::draw(&mut pdf, "x", &emf, &crate::effects::Effects::default());
             }
         }
         assert!(started.elapsed().as_secs() < 20);
