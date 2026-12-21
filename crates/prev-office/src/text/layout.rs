@@ -605,19 +605,34 @@ fn style_at(para: &ParaIn, position: usize) -> usize {
 }
 
 /// How tall a line is and where its baseline sits in it.
-fn line_box(ascent: f32, descent: f32, gap: f32, spacing: Spacing) -> (f32, f32) {
-    let natural = ascent + descent + gap;
-    let (height, baseline) = match spacing {
-        Spacing::Percent(share) => {
-            let height = natural * share;
-            (height, height - descent)
-        }
-        Spacing::Points(points) if natural > 0.0 => {
-            (points, points * (natural - descent) / natural)
-        }
-        Spacing::Points(points) => (points, points),
+///
+/// PowerPoint sets a line 1.2 times its size tall whatever the font, times
+/// the spacing, and uses the font only to place the baseline: the share
+/// `ascent / (ascent + descent)` of the 1.2 box lies above it, except that
+/// the descent below the baseline is at least a quarter of the box and, when
+/// spacing opens the line, a quarter more for each extra line. The rules were
+/// measured by the Oxi project, https://github.com/Ryujiyasu/oxi.
+fn line_box(size: f32, share: f32, spacing: Spacing) -> (f32, f32) {
+    let pitch = size * 1.2;
+    let (height, multiple) = match spacing {
+        Spacing::Percent(share) => (pitch * share, share),
+        Spacing::Points(points) if pitch > 0.0 => (points, points / pitch),
+        Spacing::Points(points) => (points, 1.0),
     };
-    (height.max(0.0), baseline.max(0.0))
+    let natural = pitch * (1.0 - share);
+    let quarter = 0.25 * pitch;
+    let descent = if multiple <= 1.0 {
+        (natural + quarter * (multiple - 1.0)).max(natural.min(quarter * multiple))
+    } else {
+        natural.max(quarter) + quarter * (multiple - 1.0)
+    };
+    (height.max(0.0), (height - descent).max(0.0))
+}
+
+/// The share of its line height a face keeps above the baseline.
+fn ascent_share(face: &Face) -> f32 {
+    let total = face.ascent + face.descent;
+    if total > 0.0 { face.ascent / total } else { 0.8 }
 }
 
 impl Layouter<'_, '_> {
@@ -910,29 +925,32 @@ impl Layouter<'_, '_> {
             }
         }
         let pieces = self.pieces(segment, &line.range, &widths);
-        let (mut ascent, mut descent, mut gap) = (0.0f32, 0.0f32, 0.0f32);
+        // The tallest letters set the line, and their face places the baseline.
+        let mut tallest: Option<(f32, f32)> = None;
+        let mut consider = |size: f32, face: &Face| {
+            if tallest.is_none_or(|(best, _)| size > best) {
+                tallest = Some((size, ascent_share(face)));
+            }
+        };
         for piece in &pieces {
             let item = &segment.items[piece.item];
             if let Some(face) = &item.face {
-                ascent = ascent.max(face.ascent * item.size);
-                descent = descent.max(face.descent * item.size);
-                gap = gap.max(face.line_gap * item.size);
+                consider(item.size, face);
             }
         }
         if let (Some(bullet), true) = (&bullet, line.first) {
-            ascent = ascent.max(bullet.face.ascent * bullet.size);
-            descent = descent.max(bullet.face.descent * bullet.size);
-            gap = gap.max(bullet.face.line_gap * bullet.size);
+            consider(bullet.size, &bullet.face);
         }
-        if pieces.iter().all(|p| segment.items[p.item].face.is_none()) && bullet.is_none() {
+        if tallest.is_none() {
             let position = segment
                 .infos
                 .get(line.range.start)
                 .map_or(0, |info| info.start);
-            let (a, d, g) = self.empty_metrics(para, position, context.faces);
-            (ascent, descent, gap) = (a, d, g);
+            let (size, share) = self.empty_metrics(para, position, context.faces);
+            tallest = Some((size, share));
         }
-        let (height, baseline) = line_box(ascent, descent, gap, style.line);
+        let (size, share) = tallest.unwrap_or((0.0, 0.8));
+        let (height, baseline) = line_box(size, share, style.line);
         let column_width = self.column_width();
         if self.flow.columns > 1
             && state.y > 0.0
@@ -995,16 +1013,11 @@ impl Layouter<'_, '_> {
         state.max_y = state.max_y.max(state.y);
     }
 
-    fn empty_metrics(&self, para: &ParaIn, position: usize, faces: &mut Faces) -> (f32, f32, f32) {
+    fn empty_metrics(&self, para: &ParaIn, position: usize, faces: &mut Faces) -> (f32, f32) {
         let index = style_at(para, position);
         let run = &para.styles[index];
         let face = faces.get(self.render, run, index, Kind::Latin);
-        let size = effective_size(run, false);
-        (
-            face.ascent * size,
-            face.descent * size,
-            face.line_gap * size,
-        )
+        (effective_size(run, false), ascent_share(&face))
     }
 
     fn pieces(&self, segment: &Segment<'_>, range: &Range<usize>, widths: &[f32]) -> Vec<Piece> {
@@ -1344,13 +1357,17 @@ mod tests {
     }
 
     #[test]
-    fn line_boxes_shrink_from_the_top_and_points_scale_proportionally() {
-        let (height, baseline) = line_box(8.0, 2.0, 0.0, Spacing::Percent(1.0));
-        assert_eq!((height, baseline), (10.0, 8.0));
-        let (height, baseline) = line_box(8.0, 2.0, 0.0, Spacing::Percent(0.8));
-        assert_eq!((height, baseline), (8.0, 6.0));
-        let (height, baseline) = line_box(8.0, 2.0, 0.0, Spacing::Points(20.0));
-        assert_eq!((height, baseline), (20.0, 16.0));
+    fn line_boxes_are_one_and_a_fifth_times_the_size() {
+        // Arial-like split: 0.905 above the baseline.
+        let (height, baseline) = line_box(10.0, 0.905, Spacing::Percent(1.0));
+        assert!((height - 12.0).abs() < 1e-4 && (baseline - 10.86).abs() < 1e-3);
+        // The font changes only the baseline, not the height.
+        let (tall, _) = line_box(10.0, 0.7, Spacing::Percent(1.0));
+        assert_eq!(tall, height);
+        let (height, _) = line_box(10.0, 0.905, Spacing::Percent(0.8));
+        assert!((height - 9.6).abs() < 1e-4);
+        let (height, baseline) = line_box(10.0, 0.8, Spacing::Points(24.0));
+        assert!(height == 24.0 && baseline < height);
     }
 
     #[test]
