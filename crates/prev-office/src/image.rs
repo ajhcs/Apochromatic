@@ -3,9 +3,11 @@
 //! JPEG and plain PNG data goes into the PDF as it is: the viewer's PDF
 //! engine decodes it when the page is drawn, and only if it is drawn.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::{Cursor, Read, Write};
-use std::sync::{Arc, Mutex};
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::mpsc::{Receiver, SyncSender};
+use std::sync::{Arc, Condvar, Mutex, Weak};
 
 use flate2::Compression;
 use flate2::write::ZlibEncoder;
@@ -360,6 +362,21 @@ fn encoded(bytes: &[u8]) -> Option<Opened> {
     })
 }
 
+/// The dictionary of the soft mask for a picture of this size, whose bytes are
+/// the opacity as it is.
+pub(crate) fn mask(width: u32, height: u32) -> Vec<u8> {
+    Embedded {
+        width,
+        height,
+        space: Space::Gray,
+        bits: 8,
+        data: Data::Samples(Vec::new()),
+        inverted: false,
+        alpha: None,
+    }
+    .dictionary(None)
+}
+
 /// A decoded picture, packed for writing: deflated with a PNG predictor, so
 /// it stays small and is read as it is. Holds no pixels.
 pub(crate) struct Prepared {
@@ -373,46 +390,63 @@ impl Prepared {
     }
 }
 
-/// Decodes `source` and packs it, no larger than `target` pixels when that is
-/// smaller than the picture.
-pub(crate) fn prepare(source: Source, target: (u32, u32)) -> Option<Prepared> {
-    let mut embedded = match source {
-        Source::Decoded(embedded) => embedded,
-        Source::Encoded(bytes) => raster(&bytes)?,
-        Source::Ready(_) => return None,
-    };
-    if target.0 < embedded.width || target.1 < embedded.height {
-        downscale(&mut embedded, target.0.max(1), target.1.max(1));
+/// Packs decoded samples, no larger than `target` pixels when that is smaller
+/// than the picture.
+pub(crate) fn pack_shared(samples: Arc<Embedded>, target: (u32, u32)) -> Option<Prepared> {
+    if target.0 >= samples.width && target.1 >= samples.height {
+        return pack_parts(&samples);
     }
-    let (width, height) = (embedded.width, embedded.height);
-    let Data::Samples(samples) = std::mem::replace(&mut embedded.data, Data::Samples(Vec::new()))
-    else {
+    // Only a reduced copy is made; the pixels are taken over when nobody else
+    // holds them.
+    let mut owned = Arc::try_unwrap(samples).unwrap_or_else(|shared| (*shared).clone());
+    downscale(&mut owned, target.0.max(1), target.1.max(1));
+    pack_parts(&owned)
+}
+
+/// Deflates the samples of a decoded picture and its opacity.
+fn pack_parts(source: &Embedded) -> Option<Prepared> {
+    let Data::Samples(samples) = &source.data else {
         return None;
     };
-    let channels = match embedded.space {
+    let (width, height) = (source.width, source.height);
+    let channels = match source.space {
         Space::Rgb => 3,
         _ => 1,
     };
-    let mask = embedded.alpha.take().map(|alpha| Embedded {
+    let mask = source.alpha.as_ref().map(|alpha| Embedded {
         width,
         height,
         space: Space::Gray,
         bits: 8,
         data: Data::Png {
-            idat: pack(&alpha, width, height, 1),
+            idat: pack(alpha, width, height, 1),
             colors: 1,
         },
         inverted: false,
         alpha: None,
     });
-    embedded.data = Data::Png {
-        idat: pack(&samples, width, height, channels),
-        colors: channels as u8,
+    let color = Embedded {
+        width,
+        height,
+        space: source.space.clone(),
+        bits: source.bits,
+        data: Data::Png {
+            idat: pack(samples, width, height, channels),
+            colors: channels as u8,
+        },
+        inverted: source.inverted,
+        alpha: None,
     };
-    Some(Prepared {
-        color: embedded,
-        mask,
-    })
+    Some(Prepared { color, mask })
+}
+
+/// The pixels of a picture that is not read as it is.
+fn samples_of(source: Source) -> Option<Embedded> {
+    match source {
+        Source::Decoded(embedded) => Some(embedded),
+        Source::Encoded(bytes) => raster(&bytes),
+        Source::Ready(_) => None,
+    }
 }
 
 /// Rows of 8 bit samples, each led by the PNG filter that suits it best
@@ -480,17 +514,16 @@ fn downscale(embedded: &mut Embedded, width: u32, height: u32) {
     let (from_w, from_h) = (embedded.width, embedded.height);
     let alpha = embedded.alpha.take();
     let resized = match (channels, alpha) {
-        (1, None) => resize(samples, (from_w, from_h), (width, height), 1),
-        (3, None) => resize(samples, (from_w, from_h), (width, height), 3),
+        (1, None) => resize(samples, None, (from_w, from_h), (width, height), 1),
+        (3, None) => resize(samples, None, (from_w, from_h), (width, height), 3),
         (channels, Some(alpha)) => {
-            let mut mixed = Vec::with_capacity(samples.len() / channels * (channels + 1));
-            for (pixel, &a) in samples.chunks_exact(channels).zip(&alpha) {
-                for &value in pixel {
-                    mixed.push(((u16::from(value) * u16::from(a) + 127) / 255) as u8);
-                }
-                mixed.push(a);
-            }
-            let out = resize(&mixed, (from_w, from_h), (width, height), channels + 1);
+            let out = resize(
+                samples,
+                Some(&alpha),
+                (from_w, from_h),
+                (width, height),
+                channels,
+            );
             let Some(out) = out else {
                 embedded.alpha = Some(alpha);
                 return;
@@ -530,20 +563,60 @@ fn downscale(embedded: &mut Embedded, width: u32, height: u32) {
 /// Shrinks interleaved 8 bit samples by averaging the area each new pixel
 /// covers, first along rows and then along columns. Smooth, and far quicker
 /// than a windowed sinc filter on a large picture.
-fn resize(raw: &[u8], from: (u32, u32), to: (u32, u32), channels: usize) -> Option<Vec<u8>> {
+///
+/// With `alpha` the colors are weighted by their opacity as they are read, and
+/// the result has the averaged opacity as one more channel.
+fn resize(
+    raw: &[u8],
+    alpha: Option<&[u8]>,
+    from: (u32, u32),
+    to: (u32, u32),
+    colors: usize,
+) -> Option<Vec<u8>> {
     let (from_w, from_h) = (from.0 as usize, from.1 as usize);
     let (to_w, to_h) = (to.0 as usize, to.1 as usize);
-    if raw.len() < from_w * from_h * channels || to_w == 0 || to_h == 0 {
+    if raw.len() < from_w * from_h * colors
+        || alpha.is_some_and(|alpha| alpha.len() < from_w * from_h)
+        || to_w == 0
+        || to_h == 0
+    {
         return None;
     }
+    let channels = colors + usize::from(alpha.is_some());
     let across = spans(from_w, to_w);
     let down = spans(from_h, to_h);
     // Rows shrunk, with 8 more bits of precision for the second pass.
     let mut middle = vec![0u16; from_h * to_w * channels];
-    for (row, out) in raw
-        .chunks_exact(from_w * channels)
+    let mut weighted = vec![
+        0u8;
+        if alpha.is_some() {
+            from_w * channels
+        } else {
+            0
+        }
+    ];
+    for (y, (source, out)) in raw
+        .chunks_exact(from_w * colors)
         .zip(middle.chunks_exact_mut(to_w * channels))
+        .enumerate()
     {
+        let row: &[u8] = match alpha {
+            Some(alpha) => {
+                let opacity = &alpha[y * from_w..(y + 1) * from_w];
+                for ((pixel, &a), slot) in source
+                    .chunks_exact(colors)
+                    .zip(opacity)
+                    .zip(weighted.chunks_exact_mut(channels))
+                {
+                    for (value, slot) in pixel.iter().zip(slot.iter_mut()) {
+                        *slot = ((u16::from(*value) * u16::from(a) + 127) / 255) as u8;
+                    }
+                    slot[colors] = a;
+                }
+                &weighted
+            }
+            None => source,
+        };
         for (span, pixel) in across.iter().zip(out.chunks_exact_mut(channels)) {
             for (channel, slot) in pixel.iter_mut().enumerate() {
                 let mut sum = 0u32;
@@ -594,20 +667,88 @@ fn spans(from: usize, to: usize) -> Vec<(usize, Vec<u32>)> {
         .collect()
 }
 
+fn slot_alive(slot: &Slot) -> bool {
+    slot.lock().is_ok_and(|held| held.strong_count() > 0)
+}
+
+/// Packs what is queued, one picture at a time, until the store is gone.
+/// A job that fails is only not kept.
+fn pack_jobs(receiver: &Receiver<Job>) {
+    while let Ok(Job {
+        key,
+        samples,
+        store,
+    }) = receiver.recv()
+    {
+        if store.strong_count() == 0 {
+            break;
+        }
+        let target = (key.1, key.2);
+        let made = catch_unwind(AssertUnwindSafe(|| pack_shared(samples, target)))
+            .ok()
+            .flatten();
+        let Some(store) = store.upgrade() else {
+            break;
+        };
+        if let Some(made) = made {
+            store.put(&key.0, target, &Arc::new(made));
+        }
+        store.finish_job(&key.0);
+    }
+}
+
 /// Packed pictures kept for the life of a deck, so a picture on every slide is
 /// decoded once. Only the packed form is held, never pixels, and the oldest
 /// leave when the total passes the budget.
+///
+/// The first slide that wants a picture is not made to wait for packing: it
+/// gets the decoded samples at once and one background thread packs them for
+/// the slides after.
 pub(crate) struct Pictures {
     budget: usize,
+    inline_pixels: u64,
     inner: Mutex<Store>,
+    /// One slot per picture, so two threads that want it decode it once.
+    slots: Mutex<HashMap<String, Arc<Slot>>>,
+    queue: Mutex<Option<SyncSender<Job>>>,
+    finished: Condvar,
 }
+
+type Slot = Mutex<Weak<Embedded>>;
+type Key = (String, u32, u32);
 
 #[derive(Default)]
 struct Store {
-    entries: HashMap<(String, u32, u32), (Arc<Prepared>, u64)>,
+    entries: HashMap<Key, (Arc<Prepared>, u64)>,
+    /// Pictures waiting for, or being given, a packed copy, by name.
+    queued: HashSet<String>,
     bytes: usize,
     tick: u64,
 }
+
+struct Job {
+    key: Key,
+    samples: Arc<Embedded>,
+    store: Weak<Pictures>,
+}
+
+/// What a slide gets for a picture.
+pub(crate) enum Picked {
+    /// Already packed and cut to size.
+    Packed(Arc<Prepared>),
+    /// Decoded at its own size, written as it is while a copy is packed.
+    Decoded(Arc<Embedded>),
+}
+
+/// Pictures with no more pixels than this are packed on the spot: it takes
+/// under a millisecond, about as long as handing them to another thread.
+const INLINE_PIXELS: u64 = 40_000;
+
+/// How long a slide waits for a picture that is being packed.
+const WAIT: std::time::Duration = std::time::Duration::from_millis(400);
+
+/// Jobs waiting for the packing thread; more are simply not kept.
+const QUEUE: usize = 4;
 
 impl Default for Pictures {
     fn default() -> Self {
@@ -619,8 +760,136 @@ impl Pictures {
     pub(crate) fn new(budget: usize) -> Self {
         Self {
             budget,
+            inline_pixels: INLINE_PIXELS,
             inner: Mutex::new(Store::default()),
+            slots: Mutex::new(HashMap::new()),
+            queue: Mutex::new(None),
+            finished: Condvar::new(),
         }
+    }
+
+    /// The picture for a slide: the packed copy if there is one, else the
+    /// decoded samples with the packing going on in the background.
+    pub(crate) fn view(
+        self: &Arc<Self>,
+        key: &str,
+        target: (u32, u32),
+        source: Source,
+    ) -> Option<Picked> {
+        if let Some(known) = self.get(key, target) {
+            return Some(Picked::Packed(known));
+        }
+        let slot = self.slot(key);
+        let mut held = slot.lock().ok()?;
+        // Another thread may have finished while this one waited.
+        if let Some(known) = self.get(key, target) {
+            return Some(Picked::Packed(known));
+        }
+        let samples = Self::share(&mut held, source)?;
+        let pixels = u64::from(samples.width) * u64::from(samples.height);
+        if pixels <= self.inline_pixels {
+            let made = Arc::new(pack_shared(samples, target)?);
+            self.put(key, target, &made);
+            return Some(Picked::Packed(made));
+        }
+        if self.queue_job(key, target, &samples) {
+            return Some(Picked::Decoded(samples));
+        }
+        // Being packed already: a short wait for it costs less than holding
+        // another copy of the pixels in this slide.
+        match self.wait_for(key, target) {
+            Some(known) => Some(Picked::Packed(known)),
+            None => Some(Picked::Decoded(samples)),
+        }
+    }
+
+    /// The pixels of a picture for a file that is kept, shared with any other
+    /// thread asking for it at the same moment.
+    pub(crate) fn decoded(&self, key: &str, source: Source) -> Option<Arc<Embedded>> {
+        let slot = self.slot(key);
+        let mut held = slot.lock().ok()?;
+        Self::share(&mut held, source)
+    }
+
+    fn share(held: &mut Weak<Embedded>, source: Source) -> Option<Arc<Embedded>> {
+        if let Some(shared) = held.upgrade() {
+            return Some(shared);
+        }
+        let made = Arc::new(samples_of(source)?);
+        *held = Arc::downgrade(&made);
+        Some(made)
+    }
+
+    fn slot(&self, key: &str) -> Arc<Slot> {
+        let mut slots = self
+            .slots
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if slots.len() > 64 {
+            slots.retain(|_, slot| Arc::strong_count(slot) > 1 || slot_alive(slot));
+        }
+        Arc::clone(slots.entry(key.to_owned()).or_default())
+    }
+
+    /// Queues the packing, one job for each picture whatever the size wanted;
+    /// false when it is already queued or running.
+    fn queue_job(self: &Arc<Self>, key: &str, target: (u32, u32), samples: &Arc<Embedded>) -> bool {
+        let key = (key.to_owned(), target.0, target.1);
+        {
+            let Ok(mut store) = self.inner.lock() else {
+                return true;
+            };
+            if !store.queued.insert(key.0.clone()) {
+                return false;
+            }
+        }
+        let job = Job {
+            key: key.clone(),
+            samples: Arc::clone(samples),
+            store: Arc::downgrade(self),
+        };
+        if !self.send(job) {
+            self.finish_job(&key.0);
+        }
+        true
+    }
+
+    fn wait_for(&self, key: &str, target: (u32, u32)) -> Option<Arc<Prepared>> {
+        let store = self.inner.lock().ok()?;
+        let (store, _) = self
+            .finished
+            .wait_timeout_while(store, WAIT, |store| store.queued.contains(key))
+            .ok()?;
+        drop(store);
+        self.get(key, target)
+    }
+
+    fn send(&self, job: Job) -> bool {
+        let Ok(mut queue) = self.queue.lock() else {
+            return false;
+        };
+        if queue.is_none() {
+            let (sender, receiver) = std::sync::mpsc::sync_channel::<Job>(QUEUE);
+            let started = std::thread::Builder::new()
+                .name("picture-packing".into())
+                .spawn(move || pack_jobs(&receiver))
+                .is_ok();
+            if !started {
+                return false;
+            }
+            *queue = Some(sender);
+        }
+        let Some(sender) = queue.as_ref() else {
+            return false;
+        };
+        sender.try_send(job).is_ok()
+    }
+
+    fn finish_job(&self, key: &str) {
+        if let Ok(mut store) = self.inner.lock() {
+            store.queued.remove(key);
+        }
+        self.finished.notify_all();
     }
 
     pub(crate) fn get(&self, key: &str, size: (u32, u32)) -> Option<Arc<Prepared>> {
@@ -662,6 +931,25 @@ impl Pictures {
         }
     }
 
+    /// Always packs in the background, however small the picture.
+    #[cfg(test)]
+    pub(crate) fn never_inline(mut self) -> Self {
+        self.inline_pixels = 0;
+        self
+    }
+
+    /// Waits until nothing is left to pack.
+    #[cfg(test)]
+    pub(crate) fn settle(&self) {
+        for _ in 0..2000 {
+            if self.inner.lock().is_ok_and(|store| store.queued.is_empty()) {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        panic!("the packing did not finish");
+    }
+
     #[cfg(test)]
     pub(crate) fn bytes(&self) -> usize {
         self.inner.lock().map_or(0, |store| store.bytes)
@@ -671,7 +959,7 @@ impl Pictures {
 impl Embedded {
     /// Image dictionary entries up to and including the filter, for a stream
     /// that holds `self.data` in whatever form it has.
-    pub(crate) fn dictionary(&self, alpha_object: Option<u32>, interpolate: bool) -> Vec<u8> {
+    pub(crate) fn dictionary(&self, alpha_object: Option<u32>) -> Vec<u8> {
         let mut out = Vec::with_capacity(160);
         out.extend_from_slice(b"/Type /XObject /Subtype /Image /Width ");
         push_int(&mut out, u64::from(self.width));
@@ -694,9 +982,6 @@ impl Embedded {
         }
         out.extend_from_slice(b" /BitsPerComponent ");
         push_int(&mut out, u64::from(self.bits));
-        if interpolate {
-            out.extend_from_slice(b" /Interpolate true");
-        }
         if self.inverted {
             out.extend_from_slice(b" /Decode [1 0 1 0 1 0 1 0]");
         }
@@ -787,7 +1072,7 @@ mod tests {
         assert_eq!((picture.width, picture.height), (3, 2));
         assert_eq!(picture.space, Space::Rgb);
         assert_eq!(picture.payload(), b"abcdef");
-        let dict = String::from_utf8(picture.dictionary(None, false)).unwrap();
+        let dict = String::from_utf8(picture.dictionary(None)).unwrap();
         assert!(dict.contains("/Predictor 15 /Colors 3 /BitsPerComponent 8 /Columns 3"));
     }
 
@@ -795,7 +1080,7 @@ mod tests {
     fn palette_png_becomes_indexed() {
         let bytes = png_bytes(3, 2, 0, &[(b"PLTE", &[1, 2, 3, 4, 5, 6])]);
         let picture = decode(&bytes).expect("png");
-        let dict = String::from_utf8(picture.dictionary(None, false)).unwrap();
+        let dict = String::from_utf8(picture.dictionary(None)).unwrap();
         assert!(dict.contains("[/Indexed /DeviceRGB 1 <010203040506>]"));
     }
 
@@ -847,10 +1132,10 @@ mod tests {
     #[test]
     fn shrinking_averages_the_area_and_keeps_clear_edges_clean() {
         // 4x2 gray to 2x1: each new pixel is the mean of a 2x2 block.
-        let out = resize(&[0, 100, 10, 20, 100, 200, 30, 40], (4, 2), (2, 1), 1).unwrap();
+        let out = resize(&[0, 100, 10, 20, 100, 200, 30, 40], None, (4, 2), (2, 1), 1).unwrap();
         assert_eq!(out, vec![100, 25]);
         // Odd ratios still add up to the whole.
-        let flat = resize(&[77; 7 * 5], (7, 5), (3, 2), 1).unwrap();
+        let flat = resize(&[77; 7 * 5], None, (7, 5), (3, 2), 1).unwrap();
         assert!(flat.iter().all(|v| *v == 77));
         // A red pixel beside a fully clear black one stays red, half opaque.
         let mut embedded = Embedded {

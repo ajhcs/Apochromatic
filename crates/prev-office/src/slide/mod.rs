@@ -195,7 +195,7 @@ impl Presentation {
 
     /// One compressed PDF with these slides, in this order.
     pub fn pdf(&self, slides: &[usize]) -> Result<Vec<u8>> {
-        let mut pdf = Pdf::new();
+        let mut pdf = Pdf::with_pictures(Arc::clone(&self.pictures));
         for &index in slides {
             self.draw_page(index, &mut pdf)?;
         }
