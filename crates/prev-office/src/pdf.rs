@@ -1572,17 +1572,12 @@ mod tests {
 
     #[test]
     fn glyphs_use_tj_for_kerning_and_tm_for_raised_glyphs() {
-        let face = Arc::new(Face {
-            id: 77,
-            family: "Test".into(),
-            ascent: 0.9,
-            descent: 0.2,
-            line_gap: 0.0,
-            units_per_em: 1000,
-            fake_bold: true,
-            fake_italic: true,
-            symbol: false,
-        });
+        let bytes = include_bytes!("../../../vendor/scramble-ui/assets/fonts/RobotoFlex.ttf");
+        let style = prev_fonts::Style {
+            bold: true,
+            italic: true,
+        };
+        let face = Face::from_bytes("Test", bytes.to_vec(), style).expect("a font");
         let glyph = |id, cluster, advance, y| Glyph {
             id,
             cluster,
@@ -1601,10 +1596,10 @@ mod tests {
         canvas.glyphs(&face, 10.0, 5.0, 50.0, &glyphs, "fi a b", Color::BLACK);
         let content = text(&canvas.ops);
         assert!(content.contains("2 Tr"));
-        assert!(content.contains("/F77 10 Tf"));
+        assert!(content.contains(&format!("/F{} 10 Tf", face.id)));
         assert!(content.contains("1 0 0.212557 -1 5 50 Tm\n[<000500060007>] TJ"));
         assert!(content.contains("1 0 0.212557 -1 20 47.5 Tm\n[<0008>] TJ"));
-        let used = &canvas.fonts[&77];
+        let used = &canvas.fonts[&face.id];
         assert_eq!(used.glyphs[&5].text, "fi");
         assert_eq!(used.glyphs[&5].width, 500);
     }

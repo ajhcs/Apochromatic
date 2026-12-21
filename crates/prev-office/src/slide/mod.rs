@@ -1,0 +1,406 @@
+//! Reads a deck and draws its slides: backgrounds, shapes, pictures, groups
+//! and what a placeholder takes from its layout and master.
+
+mod draw;
+pub(crate) mod paint;
+
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, PoisonError};
+
+use prev_fonts::{Face, FontBook, Style};
+
+use crate::color::Palette;
+use crate::package::{self, Node, Package, Relations, attr_ns, child, children, number};
+use crate::pdf::{Canvas, Pdf};
+use crate::types::{EMU, Rect};
+use crate::{Error, Result};
+
+const MAX_SLIDES: usize = 20_000;
+
+/// An open deck. Slides are laid out when asked for.
+pub struct Presentation {
+    package: Arc<Package>,
+    fonts: Fonts,
+    main: String,
+    size: (f32, f32),
+    slides: Vec<String>,
+    /// Slide part names, in lowercase, to their indexes.
+    index: HashMap<String, usize>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Link {
+    pub area: Rect,
+    pub target: Target,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Target {
+    /// A slide's index.
+    Slide(usize),
+    Address(String),
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Properties {
+    pub title: String,
+    pub author: String,
+    pub subject: String,
+    pub keywords: String,
+    pub application: String,
+    /// As the file has them: `2026-12-21T14:00:00Z`.
+    pub created: String,
+    pub modified: String,
+}
+
+/// A slide as a one page PDF, and its links.
+pub struct Slide {
+    pub pdf: Vec<u8>,
+    pub links: Vec<Link>,
+}
+
+impl Presentation {
+    /// Whether these are the first bytes and the archive of a presentation,
+    /// rather than another Office file or any ZIP.
+    pub fn recognizes(bytes: &[u8]) -> bool {
+        package::is_presentation(bytes)
+    }
+
+    pub fn open(bytes: Vec<u8>, fonts: Arc<FontBook>) -> Result<Self> {
+        let package = Arc::new(Package::open(bytes)?);
+        let main = package
+            .relations("")
+            .of_kind("officeDocument")
+            .map_or_else(|| "ppt/presentation.xml".to_string(), str::to_string);
+        let text = package
+            .text(&main)
+            .ok_or_else(|| Error::Invalid("the file has no presentation part".into()))?;
+        let document = package::parse(&text)
+            .ok_or_else(|| Error::Invalid("the presentation part is not valid XML".into()))?;
+        let root = document.root_element();
+        let size = child(root, "sldSz")
+            .and_then(|node| Some((number(node, "cx")?, number(node, "cy")?)))
+            .filter(|(w, h)| *w > 0.0 && *h > 0.0)
+            .map_or((720.0, 540.0), |(w, h)| (w / EMU, h / EMU));
+        let relations = package.relations(&main);
+        let slides: Vec<String> = child(root, "sldIdLst")
+            .map(|list| {
+                children(list, "sldId")
+                    .filter_map(|id| relations.part(attr_ns(id, "id")?))
+                    .map(str::to_string)
+                    .take(MAX_SLIDES)
+                    .collect()
+            })
+            .unwrap_or_default();
+        let index = slides
+            .iter()
+            .enumerate()
+            .map(|(at, part)| (part.to_lowercase(), at))
+            .collect();
+        let embedded = embedded_fonts(root, &relations);
+        drop(document);
+        Ok(Self {
+            fonts: Fonts::new(fonts, package.clone(), embedded),
+            package,
+            main,
+            size,
+            slides,
+            index,
+        })
+    }
+
+    pub fn slide_count(&self) -> usize {
+        self.slides.len()
+    }
+
+    /// Width and height of every slide, in points.
+    pub fn size(&self) -> (f32, f32) {
+        self.size
+    }
+
+    /// The text of the slide's title, if it has one.
+    pub fn slide_title(&self, index: usize) -> Option<String> {
+        let text = self.package.text(self.slides.get(index)?)?;
+        let document = package::parse(&text)?;
+        let tree = child(child(document.root_element(), "cSld")?, "spTree")?;
+        let title = tree.descendants().find(|node| {
+            node.is_element()
+                && node.tag_name().name() == "sp"
+                && placeholder_type(*node).is_some_and(|kind| matches!(kind, "title" | "ctrTitle"))
+        })?;
+        let mut collected = String::new();
+        for run in title
+            .descendants()
+            .filter(|node| node.is_element() && matches!(node.tag_name().name(), "t" | "br"))
+        {
+            if run.tag_name().name() == "br" {
+                collected.push(' ');
+            } else if let Some(text) = run.text() {
+                collected.push_str(text);
+            }
+        }
+        let collapsed = collected.split_whitespace().collect::<Vec<_>>().join(" ");
+        (!collapsed.is_empty()).then_some(collapsed)
+    }
+
+    pub fn properties(&self) -> Properties {
+        let mut found = Properties::default();
+        let read = |part: &str, fields: &mut dyn FnMut(&str, &str)| {
+            let Some(text) = self.package.text(part) else {
+                return;
+            };
+            let Some(document) = package::parse(&text) else {
+                return;
+            };
+            for node in document
+                .root_element()
+                .children()
+                .filter(|n| n.is_element())
+            {
+                if let Some(value) = node.text() {
+                    fields(node.tag_name().name(), value.trim());
+                }
+            }
+        };
+        read("docProps/core.xml", &mut |name, value| match name {
+            "title" => found.title = value.to_string(),
+            "creator" => found.author = value.to_string(),
+            "subject" => found.subject = value.to_string(),
+            "keywords" => found.keywords = value.to_string(),
+            "created" => found.created = value.to_string(),
+            "modified" => found.modified = value.to_string(),
+            _ => {}
+        });
+        read("docProps/app.xml", &mut |name, value| {
+            if name == "Application" {
+                found.application = value.to_string();
+            }
+        });
+        found
+    }
+
+    pub fn slide(&self, index: usize) -> Result<Slide> {
+        let mut pdf = Pdf::new();
+        let links = self.draw_page(index, &mut pdf)?;
+        Ok(Slide {
+            pdf: pdf.finish(false),
+            links,
+        })
+    }
+
+    /// One compressed PDF with these slides, in this order.
+    pub fn pdf(&self, slides: &[usize]) -> Result<Vec<u8>> {
+        let mut pdf = Pdf::new();
+        for &index in slides {
+            self.draw_page(index, &mut pdf)?;
+        }
+        Ok(pdf.finish(true))
+    }
+
+    fn draw_page(&self, index: usize, pdf: &mut Pdf) -> Result<Vec<Link>> {
+        let part = self
+            .slides
+            .get(index)
+            .ok_or_else(|| Error::Invalid(format!("there is no slide {}", index + 1)))?;
+        let (width, height) = self.size;
+        let mut canvas = pdf.page(width, height);
+        let mut links = Vec::new();
+        draw::slide(draw::Job {
+            package: &self.package,
+            fonts: &self.fonts,
+            main: &self.main,
+            part,
+            number: index + 1,
+            slides: &self.index,
+            size: self.size,
+            pdf,
+            canvas: &mut canvas,
+            links: &mut links,
+        });
+        let web: Vec<(Rect, String)> = links
+            .iter()
+            .filter_map(|link| match &link.target {
+                Target::Address(address) => Some((link.area, address.clone())),
+                Target::Slide(_) => None,
+            })
+            .collect();
+        pdf.finish_page(canvas, &web);
+        Ok(links)
+    }
+}
+
+/// The type of the placeholder a shape stands for, if it is one.
+fn placeholder_type(shape: Node<'_>) -> Option<&str> {
+    let properties = shape
+        .children()
+        .find(|node| node.is_element() && node.tag_name().name().starts_with("nv"))?;
+    let placeholder = child(child(properties, "nvPr")?, "ph")?;
+    Some(placeholder.attribute("type").unwrap_or("obj"))
+}
+
+type EmbeddedFonts = HashMap<String, [Option<String>; 4]>;
+
+fn embedded_fonts(root: Node<'_>, relations: &Relations) -> EmbeddedFonts {
+    let mut found = EmbeddedFonts::new();
+    let Some(list) = child(root, "embeddedFontLst") else {
+        return found;
+    };
+    for font in children(list, "embeddedFont").take(512) {
+        let Some(name) = child(font, "font").and_then(|node| node.attribute("typeface")) else {
+            continue;
+        };
+        let slots = found.entry(name.to_lowercase()).or_default();
+        for (slot, kind) in ["regular", "bold", "italic", "boldItalic"]
+            .iter()
+            .enumerate()
+        {
+            if let Some(part) = child(font, kind)
+                .and_then(|node| attr_ns(node, "id"))
+                .and_then(|id| relations.part(id))
+            {
+                slots[slot] = Some(part.to_string());
+            }
+        }
+    }
+    found
+}
+
+/// What drawing part of a slide needs.
+pub struct Render<'d> {
+    pub package: &'d Package,
+    pub fonts: &'d Fonts,
+    pub palette: Arc<Palette>,
+    pub pdf: &'d mut Pdf,
+    pub canvas: &'d mut Canvas,
+    /// The part being drawn (slide, layout, master or diagram), for its
+    /// relationships.
+    pub relations: Arc<Relations>,
+    /// Counts from 1, for slide number fields.
+    pub number: usize,
+    pub links: &'d mut Vec<Link>,
+    /// Slide part names, in lowercase, to indexes, for links between slides.
+    pub slides: &'d HashMap<String, usize>,
+}
+
+/// The fonts in the deck, then those on the computer.
+pub struct Fonts {
+    book: Arc<FontBook>,
+    package: Arc<Package>,
+    embedded: EmbeddedFonts,
+    cache: Mutex<HashMap<(String, Style), Arc<Face>>>,
+}
+
+impl Fonts {
+    fn new(book: Arc<FontBook>, package: Arc<Package>, embedded: EmbeddedFonts) -> Self {
+        Self {
+            book,
+            package,
+            embedded,
+            cache: Mutex::default(),
+        }
+    }
+
+    pub fn face(&self, family: &str, style: Style) -> Arc<Face> {
+        let key = (family.to_lowercase(), style);
+        if let Some(found) = self
+            .cache
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&key)
+        {
+            return found.clone();
+        }
+        let face = self
+            .embedded_face(&key.0, family, style)
+            .unwrap_or_else(|| self.book.closest(family, style));
+        self.cache
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(key, face.clone());
+        face
+    }
+
+    fn embedded_face(&self, lower: &str, family: &str, style: Style) -> Option<Arc<Face>> {
+        let slots = self.embedded.get(lower)?;
+        let slot = usize::from(style.bold) + 2 * usize::from(style.italic);
+        let part = slots[slot].as_ref()?;
+        let bytes = self.package.bytes(part)?;
+        let font = font_from_embedded(&bytes)?;
+        Face::from_bytes(family, font, style)
+    }
+
+    /// A face that has `character`, starting with `like` itself.
+    pub fn with_character(&self, character: char, like: &Arc<Face>) -> Arc<Face> {
+        if like.has(character) {
+            return like.clone();
+        }
+        self.book
+            .with_character(character, like)
+            .unwrap_or_else(|| like.clone())
+    }
+}
+
+/// The font inside an embedded font file: an EOT wrapper around TrueType
+/// data, or the font itself. Compressed (MTX) files are left to the font
+/// book to stand in for.
+fn font_from_embedded(bytes: &[u8]) -> Option<Vec<u8>> {
+    if matches!(bytes.get(..4)?, [0, 1, 0, 0] | b"OTTO" | b"true" | b"ttcf") {
+        return Some(bytes.to_vec());
+    }
+    let word = |at: usize| -> Option<usize> {
+        let found = bytes.get(at..at + 4)?;
+        Some(u32::from_le_bytes([found[0], found[1], found[2], found[3]]) as usize)
+    };
+    let total = word(0)?;
+    let size = word(4)?;
+    let flags = word(12)?;
+    if flags & 0x4 != 0 || size == 0 || size > bytes.len() || total > bytes.len().max(total) {
+        return None;
+    }
+    let end = total.min(bytes.len());
+    let start = end.checked_sub(size)?;
+    let mut data = bytes.get(start..end)?.to_vec();
+    if flags & 0x1000_0000 != 0 {
+        data.iter_mut().for_each(|byte| *byte ^= 0x50);
+    }
+    Some(data)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn eot(data: &[u8], flags: u32) -> Vec<u8> {
+        let mut file = vec![0u8; 16];
+        file.extend_from_slice(&[7u8; 20]);
+        let total = (file.len() + data.len()) as u32;
+        file[0..4].copy_from_slice(&total.to_le_bytes());
+        file[4..8].copy_from_slice(&(data.len() as u32).to_le_bytes());
+        file[12..16].copy_from_slice(&flags.to_le_bytes());
+        file.extend_from_slice(data);
+        file
+    }
+
+    #[test]
+    fn embedded_fonts_are_unwrapped() {
+        let font = [0, 1, 0, 0, 9, 9, 9, 9];
+        assert_eq!(
+            font_from_embedded(&eot(&font, 0)).as_deref(),
+            Some(&font[..])
+        );
+        let scrambled: Vec<u8> = font.iter().map(|byte| byte ^ 0x50).collect();
+        let found = font_from_embedded(&eot(&scrambled, 0x1000_0000));
+        assert_eq!(found.as_deref(), Some(&font[..]));
+        assert_eq!(font_from_embedded(&eot(&font, 0x4)), None);
+        assert_eq!(font_from_embedded(&[1, 2, 3]), None);
+    }
+
+    #[test]
+    fn titles_collapse_whitespace() {
+        let xml = r#"<p:sld xmlns:p="p" xmlns:a="a"><p:cSld><p:spTree><p:sp><p:nvSpPr><p:cNvPr id="1" name="t"/><p:cNvSpPr/><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr><p:txBody><a:p><a:r><a:t>Hello </a:t></a:r><a:br/><a:r><a:t> world</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>"#;
+        let document = roxmltree::Document::parse(xml).unwrap();
+        let tree = child(child(document.root_element(), "cSld").unwrap(), "spTree").unwrap();
+        let shape = child(tree, "sp").unwrap();
+        assert_eq!(placeholder_type(shape), Some("title"));
+    }
+}
