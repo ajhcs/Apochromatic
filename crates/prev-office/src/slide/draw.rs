@@ -847,7 +847,12 @@ fn shape_fill<'a>(
         .enumerate()
         .find_map(|(at, node)| Some((at, paint::fill_element(*node)?)))
         .filter(|(at, element)| !(*at > 0 && styled && element.tag_name().name() == "noFill"))
-        .map(|(_, element)| element);
+        .map(|(_, element)| element)
+        // A gradient with no stops says nothing; the style's fill is meant.
+        .filter(|element| {
+            element.tag_name().name() != "gradFill"
+                || child(*element, "gsLst").is_some_and(|list| child(list, "gs").is_some())
+        });
     let fill = match own {
         Some(element) => paint::resolve_fill(palette, element, None, w, h),
         None => {
