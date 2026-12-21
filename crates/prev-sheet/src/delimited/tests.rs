@@ -527,3 +527,71 @@ fn wide_rows_read_only_the_columns_asked_for() {
     assert_eq!(got.len(), 10);
     assert_eq!(got[&(1, 4999)], "c4999");
 }
+
+#[test]
+fn encodings_and_the_separator_line_are_found_from_the_file() {
+    let std = Tuning::standard;
+    let (sheet, _file) = open_with(
+        b"id;name\r\n1;caf\xE9\r\n2;\x80 5\r\n",
+        std(),
+        &DelimitedOptions::default(),
+    );
+    let (_, got) = cells(&sheet, 0..3, 0..2);
+    assert_eq!(got[&(1, 1)], "café");
+    assert_eq!(got[&(2, 1)], "€ 5");
+    assert!(sheet.layout().header);
+
+    let (sheet, _file) = open_with(
+        "sep=|\r\nA,B|C\r\n1|é\r\n".as_bytes(),
+        std(),
+        &DelimitedOptions::default(),
+    );
+    assert_eq!(sheet.shape().rows, Count::Exact(2));
+    let (_, got) = cells(&sheet, 0..2, 0..3);
+    assert_eq!((got[&(0, 0)].as_str(), got[&(1, 1)].as_str()), ("A,B", "é"));
+
+    let mut utf16 = vec![0xFF, 0xFE];
+    for unit in "x\t\"日本\"\t3\r\n".encode_utf16() {
+        utf16.extend(unit.to_le_bytes());
+    }
+    let (sheet, _file) = open_with(&utf16, std(), &DelimitedOptions::default());
+    let (_, got) = cells(&sheet, 0..1, 0..3);
+    assert_eq!(
+        (got[&(0, 1)].as_str(), got[&(0, 2)].as_str()),
+        ("日本", "3")
+    );
+}
+
+#[test]
+fn rows_appear_in_the_map_in_order_while_it_grows() {
+    let text = "a,b,c\n".repeat(20_000);
+    let (sheet, _file) = open_with(text.as_bytes(), tuning(2, 4096, 1 << 20, 64), &comma());
+    let mut seen = Vec::new();
+    sheet
+        .map(&Cancel::default(), &mut |shape| seen.push(shape.progress))
+        .unwrap();
+    assert!(seen.windows(2).all(|pair| pair[0] <= pair[1]));
+    assert_eq!(sheet.shape().progress, 1.0);
+    assert_eq!(sheet.shape().rows, Count::Exact(20_000));
+    let marks = sheet.map.marks();
+    assert!(
+        marks
+            .windows(2)
+            .all(|pair| pair[0].row < pair[1].row && pair[0].offset < pair[1].offset)
+    );
+}
+
+#[test]
+fn a_cancelled_map_stops_and_can_be_made_again() {
+    let text = "a,b,c\n".repeat(50_000);
+    let (sheet, _file) = open_with(text.as_bytes(), tuning(2, 1024, 1 << 20, 64), &comma());
+    let cancel = Cancel::default();
+    cancel.cancel();
+    assert!(matches!(
+        sheet.map(&cancel, &mut |_| {}),
+        Err(Error::Cancelled)
+    ));
+    assert!(matches!(sheet.shape().rows, Count::Estimate(_)));
+    sheet.map(&Cancel::default(), &mut |_| {}).unwrap();
+    assert_eq!(sheet.shape().rows, Count::Exact(50_000));
+}

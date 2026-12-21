@@ -38,23 +38,24 @@ pub(super) fn detect(sample: &[u8], whole: bool, options: &DelimitedOptions) -> 
         .separator
         .or(forced)
         .unwrap_or_else(|| guess_separator(body, whole));
-    let parsed = parse(body, separator, 64);
-    let rows: Vec<&Vec<String>> = parsed.rows.iter().collect();
-    let columns = rows.iter().map(|row| row.len()).max().unwrap_or(1);
-    let consumed_chars = String::from_utf8_lossy(&body[..parsed.consumed])
+    let counts = field_counts(body, separator, 200);
+    let columns = counts.fields.iter().copied().max().unwrap_or(1);
+    let consumed_chars = String::from_utf8_lossy(&body[..counts.consumed])
         .chars()
         .count();
     Detected {
         encoding,
         data_start: (mark + skipped * unit) as u64,
         separator,
-        header: options.header.unwrap_or_else(|| guess_header(&parsed.rows)),
+        header: options
+            .header
+            .unwrap_or_else(|| guess_header(&first_row(body, separator))),
         columns: u32::try_from(columns).unwrap_or(u32::MAX),
-        sample_rows: parsed.ended as u64,
+        sample_rows: counts.ended as u64,
         sample_bytes: if unit == 2 {
             consumed_chars * 2
         } else {
-            parsed.consumed
+            counts.consumed
         } as u64,
     }
 }
@@ -121,70 +122,103 @@ fn separator_line(text: &[u8]) -> Option<usize> {
     }
 }
 
-#[derive(Default)]
-struct Parsed {
-    rows: Vec<Vec<String>>,
-    /// How many of `rows` ended with a row end.
+/// The fields of the first row, as many as are needed to judge a header by,
+/// by the rules of `machine` without the limit on quotes.
+fn first_row(text: &[u8], separator: u8) -> Vec<String> {
+    const MOST: usize = 256;
+    let mut row = Vec::new();
+    let mut field = Vec::new();
+    let (mut quoted, mut start_of_field) = (false, true);
+    let mut i = 0;
+    while i < text.len() && row.len() < MOST {
+        let b = text[i];
+        i += 1;
+        if quoted {
+            if b != b'"' {
+                field.push(b);
+            } else if text.get(i) == Some(&b'"') {
+                field.push(b);
+                i += 1;
+            } else {
+                quoted = false;
+            }
+        } else if b == b'"' && start_of_field {
+            quoted = true;
+            start_of_field = false;
+        } else if b == separator || b == b'\n' || b == b'\r' {
+            row.push(String::from_utf8_lossy(&field).into_owned());
+            field.clear();
+            start_of_field = true;
+            if b != separator {
+                return row;
+            }
+        } else {
+            field.push(b);
+            start_of_field = false;
+        }
+    }
+    if !field.is_empty() && row.len() < MOST {
+        row.push(String::from_utf8_lossy(&field).into_owned());
+    }
+    row
+}
+
+struct Counts {
+    /// The fields in each of the first rows. The last is a row cut by the
+    /// end of the text, unless the text ends with a row end.
+    fields: Vec<usize>,
+    /// How many of the rows ended with a row end.
     ended: usize,
-    /// Where the first row after those starts.
+    /// Where the row after those starts.
     consumed: usize,
 }
 
-/// A plain reading of the start of a file, by the rules of `machine` without
-/// the limit on quotes, for the first `max` rows. A row cut by the end of the
-/// text is the last one and does not count as ended.
-fn parse(text: &[u8], separator: u8, max: usize) -> Parsed {
-    let mut parsed = Parsed::default();
-    let mut row = Vec::new();
-    let mut field = Vec::new();
-    let mut quoted = false;
-    let mut start_of_field = true;
-    let mut started = false;
+/// How many fields each of the first `max` rows has, without making the text
+/// of any.
+fn field_counts(text: &[u8], separator: u8, max: usize) -> Counts {
+    let mut counts = Vec::new();
+    let mut consumed = 0;
+    let (mut fields, mut quoted, mut start_of_field, mut started) = (1, false, true, false);
+    let mut ended = 0;
     let mut i = 0;
-    let finish = |field: &mut Vec<u8>| String::from_utf8_lossy(&std::mem::take(field)).into_owned();
-    while i < text.len() && parsed.rows.len() < max {
+    while i < text.len() && counts.len() < max {
         let b = text[i];
         i += 1;
         started = true;
         if quoted {
             if b == b'"' {
                 if text.get(i) == Some(&b'"') {
-                    field.push(b'"');
                     i += 1;
                 } else {
                     quoted = false;
                 }
-            } else {
-                field.push(b);
             }
-            continue;
-        }
-        if b == b'"' && start_of_field {
+        } else if b == b'"' && start_of_field {
             quoted = true;
             start_of_field = false;
         } else if b == separator {
-            row.push(finish(&mut field));
+            fields += 1;
             start_of_field = true;
         } else if b == b'\n' || b == b'\r' {
             if b == b'\r' && text.get(i) == Some(&b'\n') {
                 i += 1;
             }
-            row.push(finish(&mut field));
-            parsed.rows.push(std::mem::take(&mut row));
-            parsed.ended += 1;
-            parsed.consumed = i;
-            start_of_field = true;
-            started = false;
+            counts.push(fields);
+            ended += 1;
+            consumed = i;
+            (fields, start_of_field, started) = (1, true, false);
         } else {
-            field.push(b);
             start_of_field = false;
         }
     }
-    if started && parsed.rows.len() < max {
-        row.push(finish(&mut field));
-        parsed.rows.push(row);
+    if started && counts.len() < max {
+        counts.push(fields);
     }
-    parsed
+    Counts {
+        fields: counts,
+        ended,
+        consumed,
+    }
 }
 
 /// The separator that gives the most rows with the same number of fields,
@@ -192,13 +226,14 @@ fn parse(text: &[u8], separator: u8, max: usize) -> Parsed {
 fn guess_separator(text: &[u8], whole: bool) -> u8 {
     let mut best = (0, 0, b',');
     for separator in SEPARATORS {
-        let parsed = parse(text, separator, 200);
-        let take = if parsed.ended == 0 || whole {
-            parsed.rows.len()
-        } else {
-            parsed.ended
-        };
-        let mut counts: Vec<usize> = parsed.rows[..take].iter().map(Vec::len).collect();
+        let Counts {
+            fields: mut counts,
+            ended,
+            ..
+        } = field_counts(text, separator, 200);
+        if ended > 0 && !whole {
+            counts.truncate(ended);
+        }
         counts.sort_unstable();
         let (mut mode, mut support) = (0, 0);
         for run in counts.chunk_by(|a, b| a == b) {
@@ -215,10 +250,10 @@ fn guess_separator(text: &[u8], whole: bool) -> u8 {
 
 /// The first row names the columns if it is all text, has no empty names and
 /// no name twice, and the rows below are not like it in every column.
-fn guess_header(rows: &[Vec<String>]) -> bool {
-    let Some(first) = rows.first() else {
+fn guess_header(first: &[String]) -> bool {
+    if first.is_empty() {
         return false;
-    };
+    }
     let text = |cell: &String| !cell.is_empty() && !is_number(cell.as_bytes());
     if !first.iter().all(text) {
         return false;
