@@ -360,6 +360,8 @@ pub struct Chart {
     pub styled: bool,
     /// The theme's main text colour.
     pub tx1: Color,
+    /// The chart style, 1 to 48, which decides the look of what is not styled.
+    pub style: u8,
 }
 
 pub enum Parsed {
@@ -448,6 +450,7 @@ pub fn parse(xml: &str, theme: &dyn Theme) -> Option<Parsed> {
             .is_some_and(|node| flag_of(Some(node)) == Some(false)),
         styled: child(root, "txPr").is_some(),
         tx1: theme.named("tx1").unwrap_or(Color::BLACK),
+        style: chart_style(root),
     })))
 }
 
@@ -483,6 +486,22 @@ fn flag_of(node: Option<Node<'_>>) -> Option<bool> {
         None => true,
         Some(value) => matches!(value.trim(), "1" | "true" | "on"),
     })
+}
+
+/// The style number: the newer `c14:style` (100 more than the old one) if
+/// there is one, else `c:style`, else 2, the default.
+fn chart_style(root: Node<'_>) -> u8 {
+    let found = root
+        .children()
+        .flat_map(|node| std::iter::once(node).chain(node.children().flat_map(|n| n.children())))
+        .filter(|node| node.is_element() && node.tag_name().name() == "style")
+        .filter_map(|node| node.attribute("val")?.trim().parse::<u32>().ok())
+        .collect::<Vec<_>>();
+    let newer = found.iter().find(|v| (101..=148).contains(*v));
+    let value = newer
+        .map(|v| v - 100)
+        .or_else(|| found.iter().copied().find(|v| (1..=48).contains(v)));
+    value.unwrap_or(2) as u8
 }
 
 /// The title of a chart too large to parse, found by scanning the text.
@@ -570,7 +589,7 @@ fn plot(node: Node<'_>, theme: &dyn Theme, state: &mut State) -> Option<Plot> {
         smooth: style == "smoothMarker" || style == "smooth",
         filled: radar == "filled",
         bubble_scale: number_of(child(node, "bubbleScale")).unwrap_or(100.0) as f32,
-        labels: child(node, "dLbls").map(|node| labels(node, theme)),
+        labels: child(node, "dLbls").map(|d| series_labels(node, d, theme)),
     })
 }
 
@@ -635,7 +654,7 @@ fn series(node: Node<'_>, kind: Kind, theme: &dyn Theme, state: &mut State) -> O
         point_markers,
         explosions,
         explosion: number_of(child(node, "explosion")).unwrap_or(0.0) as f32,
-        labels: child(node, "dLbls").map(|node| labels(node, theme)),
+        labels: child(node, "dLbls").map(|d| series_labels(node, d, theme)),
         smooth: flag_of(child(node, "smooth")).unwrap_or(false),
     })
 }
@@ -758,10 +777,50 @@ fn categories(holder: Node<'_>) -> (Vec<String>, Vec<f64>, String) {
         .children()
         .find(|node| node.is_element())
         .is_some_and(|node| matches!(node.tag_name().name(), "numRef" | "numLit"));
+    let format = format_of(cache);
     if !numeric {
         numbers.clear();
+    } else {
+        // Names the other chart kinds show: the number as its format says.
+        for (name, number) in names.iter_mut().zip(&numbers) {
+            if number.is_finite() {
+                *name = crate::chart::format::format_number(&format, *number);
+            }
+        }
     }
-    (names, numbers, format_of(cache))
+    (names, numbers, format)
+}
+
+/// A series' labels, with the "value from cells" fields filled from the
+/// cache saved next to them.
+fn series_labels(series: Node<'_>, node: Node<'_>, theme: &dyn Theme) -> Labels {
+    let mut found = labels(node, theme);
+    let cells: Vec<(usize, String)> = series
+        .descendants()
+        .find(|n| n.tag_name().name() == "dlblRangeCache")
+        .map(|cache| {
+            children(cache, "pt")
+                .take(10_000)
+                .filter_map(|pt| {
+                    let idx = pt.attribute("idx")?.parse().ok()?;
+                    let text = child(pt, "v")?.text()?;
+                    Some((idx, text.chars().take(MAX_TEXT).collect()))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    for (idx, label) in &mut found.points {
+        if let Some(text) = &mut label.text
+            && text.contains("[CELLRANGE]")
+        {
+            let cell = cells
+                .iter()
+                .find(|c| c.0 == *idx)
+                .map_or("", |c| c.1.as_str());
+            *text = text.replace("[CELLRANGE]", cell);
+        }
+    }
+    found
 }
 
 fn labels(node: Node<'_>, theme: &dyn Theme) -> Labels {
@@ -943,8 +1002,8 @@ fn axis(node: Node<'_>, theme: &dyn Theme) -> Option<Axis> {
         crosses_max: attr(child(node, "crosses")) == Some("max"),
         crosses_at: number_of(child(node, "crossesAt")),
         cross_between: attr(child(node, "crossBetween")).map(|v| v == "between"),
-        grid: child(node, "majorGridlines").map(|g| shape(Some(g), theme).line),
-        minor_grid: child(node, "minorGridlines").map(|g| shape(Some(g), theme).line),
+        grid: child(node, "majorGridlines").map(|g| shape(child(g, "spPr"), theme).line),
+        minor_grid: child(node, "minorGridlines").map(|g| shape(child(g, "spPr"), theme).line),
         tick: match attr(child(node, "majorTickMark")) {
             Some("none") => Tick::None,
             Some("in") => Tick::In,
@@ -1202,5 +1261,27 @@ mod tests {
         let xml = r#"<c:chartSpace><c:chart><c:title><c:tx><c:rich><a:p><a:r><a:t>Sales &amp; </a:t></a:r><a:r><a:t>costs</a:t></a:r></a:p></c:rich></c:tx></c:title><c:plotArea/></c:chart></c:chartSpace>"#;
         assert_eq!(quick_title(xml).as_deref(), Some("Sales & costs"));
         assert_eq!(quick_title("<c:chartSpace/>"), None);
+    }
+
+    #[test]
+    fn gridlines_take_the_line_they_state() {
+        let xml = r#"<c:chartSpace xmlns:c="c" xmlns:a="a"><c:chart><c:plotArea><c:barChart><c:ser><c:idx val="0"/><c:val><c:numLit><c:pt idx="0"><c:v>1</c:v></c:pt></c:numLit></c:val></c:ser><c:axId val="1"/><c:axId val="2"/></c:barChart>
+            <c:valAx><c:axId val="2"/><c:scaling/><c:axPos val="l"/><c:majorGridlines><c:spPr><a:ln w="19050"><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill></a:ln></c:spPr></c:majorGridlines><c:crossAx val="1"/></c:valAx></c:plotArea></c:chart></c:chartSpace>"#;
+        let chart = chart(xml);
+        let grid = chart.axes[0].grid.clone().expect("grid");
+        assert_eq!(grid.width, Some(1.5));
+        assert!(matches!(grid.paint, Spec::Color(c) if c.red == 1.0 && c.green == 0.0));
+    }
+
+    #[test]
+    fn value_from_cells_labels_use_their_cache() {
+        let xml = r#"<c:chartSpace xmlns:c="c" xmlns:a="a" xmlns:c15="d"><c:chart><c:plotArea><c:barChart><c:ser><c:idx val="0"/>
+            <c:dLbls><c:dLbl><c:idx val="1"/><c:tx><c:rich><a:p><a:fld type="CELLRANGE"><a:t>[CELLRANGE]</a:t></a:fld></a:p></c:rich></c:tx><c:showVal val="0"/></c:dLbl><c:showVal val="0"/></c:dLbls>
+            <c:val><c:numLit><c:pt idx="0"><c:v>1</c:v></c:pt></c:numLit></c:val>
+            <c:extLst><c:ext><c15:datalabelsRange><c15:dlblRangeCache><c:ptCount val="2"/><c:pt idx="1"><c:v>19.8%</c:v></c:pt></c15:dlblRangeCache></c15:datalabelsRange></c:ext></c:extLst>
+            </c:ser><c:axId val="1"/><c:axId val="2"/></c:barChart></c:plotArea></c:chart></c:chartSpace>"#;
+        let chart = chart(xml);
+        let labels = chart.plots[0].series[0].labels.clone().expect("labels");
+        assert_eq!(labels.points[0].1.text.as_deref(), Some("19.8%"));
     }
 }

@@ -94,7 +94,7 @@ fn title_lines(chart: &Chart) -> Option<Vec<String>> {
     match &chart.title {
         Some(title) => match &title.text {
             Some(text) => Some(text.lines.clone()),
-            None => named(),
+            None => named().or_else(|| Some(vec!["Chart Title".into()])),
         },
         None if chart.auto_title => named(),
         None => None,
@@ -140,12 +140,25 @@ fn title_font(ctx: &Ctx<'_>, title: Option<&Title>) -> Font {
 
 fn title_block(ctx: &Ctx<'_>, area: &mut Rect) -> Option<TitleBlock> {
     let lines = title_lines(ctx.chart)?;
-    let lines: Vec<String> = lines.into_iter().take(4).collect();
     if lines.is_empty() {
         return None;
     }
     let title = ctx.chart.title.as_ref();
     let font = title_font(ctx, title);
+    // A long title wraps at about four fifths of the chart, as Office's does.
+    let limit = ctx.width * 0.8;
+    let lines: Vec<String> = lines
+        .iter()
+        .take(4)
+        .flat_map(|line| {
+            if ctx.text_width(line, &font) <= limit {
+                vec![line.clone()]
+            } else {
+                cartesian::wrap(ctx, line, &font, limit)
+            }
+        })
+        .take(4)
+        .collect();
     let height = font.size * 1.2 * lines.len() as f32;
     let widest = lines
         .iter()
@@ -382,6 +395,12 @@ fn legend_block(ctx: &Ctx<'_>, area: &mut Rect) -> Option<LegendBlock> {
         width = widths.iter().take(shown).copied().fold(0.0, f32::max) + 2.0 * pad;
         width = width.min(area.width * 0.45);
         height = shown as f32 * line_height + 2.0 * pad;
+        let room = width - 2.0 * pad - key_width(&font) - 4.0;
+        for (entry, w) in list.iter_mut().zip(&widths) {
+            if *w > width - 2.0 * pad {
+                entry.text = cartesian::clip_text(ctx, &entry.text, &font, room.max(20.0));
+            }
+        }
         for (i, entry) in list.into_iter().enumerate() {
             placed.push((entry, pad, pad + i as f32 * line_height));
         }
@@ -389,6 +408,14 @@ fn legend_block(ctx: &Ctx<'_>, area: &mut Rect) -> Option<LegendBlock> {
         let limit = (area.width - 2.0 * pad).max(40.0);
         let (mut x, mut row) = (0.0f32, 0usize);
         let mut widest = 0.0f32;
+        let mut widths = widths;
+        for (entry, w) in list.iter_mut().zip(widths.iter_mut()) {
+            if *w > limit {
+                let room = limit - key_width(&font) - 4.0;
+                entry.text = cartesian::clip_text(ctx, &entry.text, &font, room.max(20.0));
+                *w = key_width(&font) + 4.0 + ctx.text_width(&entry.text, &font);
+            }
+        }
         for (entry, w) in list.into_iter().zip(widths) {
             if x > 0.0 && x + w > limit {
                 x = 0.0;
@@ -890,5 +917,130 @@ pub(crate) mod tests {
         assert!(rule(&light).unwrap() > 0.4);
         let dark = drawn("", &Dark);
         assert!(rule(&dark).unwrap() < 1.0);
+    }
+
+    #[test]
+    fn style_numbers_come_from_the_newer_element_first() {
+        let xml = |inner: &str| {
+            format!(
+                r#"<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:mc="m" xmlns:c14="c">{inner}<c:chart><c:plotArea><c:lineChart><c:ser><c:idx val="0"/><c:val><c:numLit><c:pt idx="0"><c:v>1</c:v></c:pt></c:numLit></c:val></c:ser></c:lineChart></c:plotArea></c:chart></c:chartSpace>"#
+            )
+        };
+        let style = |inner: &str| match parse(&xml(inner), &Plain) {
+            Some(Parsed::Chart(chart)) => chart.style,
+            _ => panic!("not a chart"),
+        };
+        assert_eq!(style(""), 2);
+        assert_eq!(style(r#"<c:style val="18"/>"#), 18);
+        let both = r#"<mc:AlternateContent><mc:Choice><c14:style val="118"/></mc:Choice><mc:Fallback><c:style val="18"/></mc:Fallback></mc:AlternateContent>"#;
+        assert_eq!(style(both), 18);
+        assert_eq!(crate::chart::sheet::style_line_width(2), 2.25);
+        assert_eq!(crate::chart::sheet::style_line_width(18), 3.75);
+        assert!(crate::chart::sheet::intense(18) && !crate::chart::sheet::intense(2));
+    }
+
+    #[test]
+    fn numeric_categories_show_as_their_format_says() {
+        let plot = r#"<c:radarChart><c:radarStyle val="marker"/><c:ser><c:idx val="0"/>
+            <c:cat><c:numRef><c:numCache><c:formatCode>m/d/yy</c:formatCode><c:ptCount val="2"/><c:pt idx="0"><c:v>37261.0</c:v></c:pt><c:pt idx="1"><c:v>37262.0</c:v></c:pt></c:numCache></c:numRef></c:cat>
+            <c:val><c:numLit><c:pt idx="0"><c:v>3</c:v></c:pt><c:pt idx="1"><c:v>4</c:v></c:pt></c:numLit></c:val></c:ser></c:radarChart>"#;
+        let chart = chart_of(plot, "");
+        assert_eq!(chart.categories, ["1/5/02", "1/6/02"]);
+    }
+
+    #[test]
+    fn a_crowded_date_axis_leans_its_labels() {
+        let days: String = (0..60)
+            .map(|i| format!(r#"<c:pt idx="{i}"><c:v>{}</c:v></c:pt>"#, 43000 + i))
+            .collect();
+        let vals: String = (0..60)
+            .map(|i| format!(r#"<c:pt idx="{i}"><c:v>{i}</c:v></c:pt>"#))
+            .collect();
+        let plot = format!(
+            r#"<c:lineChart><c:ser><c:idx val="0"/><c:cat><c:numRef><c:numCache><c:formatCode>m/d/yy</c:formatCode><c:ptCount val="60"/>{days}</c:numCache></c:numRef></c:cat>
+            <c:val><c:numRef><c:numCache><c:ptCount val="60"/>{vals}</c:numCache></c:numRef></c:val></c:ser><c:axId val="1"/><c:axId val="2"/></c:lineChart>
+            <c:dateAx><c:axId val="1"/><c:scaling/><c:axPos val="b"/><c:crossAx val="2"/></c:dateAx>
+            <c:valAx><c:axId val="2"/><c:scaling/><c:axPos val="l"/><c:crossAx val="1"/></c:valAx>"#
+        );
+        let prims = layout(&chart_of(&plot, ""), 220.0, 200.0, &Half);
+        let leaning = prims
+            .iter()
+            .filter(|p| matches!(p, Prim::Text(l) if l.rotate == -45.0))
+            .count();
+        assert!(leaning >= 2, "{leaning}");
+    }
+
+    #[test]
+    fn a_long_title_wraps_inside_the_chart() {
+        let long = "Employment of workers with a Bachelors degree or better grew at a rate over the past two decades";
+        let extra = format!(
+            r#"<c:title><c:tx><c:rich><a:p><a:r><a:t>{long}</a:t></a:r></a:p></c:rich></c:tx></c:title>"#
+        );
+        let plot = BARS.replace("SER", &series(0, "S", &[3.0, 5.0]));
+        let prims = layout(&chart_of(&plot, &extra), 400.0, 300.0, &Half);
+        let titles: Vec<&Label> = prims
+            .iter()
+            .filter_map(|p| match p {
+                Prim::Text(l) if l.bold && l.size > 12.0 => Some(l),
+                _ => None,
+            })
+            .collect();
+        assert!(titles.len() >= 2, "{}", titles.len());
+        for t in titles {
+            assert!(t.text.chars().count() as f32 * t.size * 0.5 <= 400.0 * 0.8 + 1.0);
+        }
+    }
+
+    #[test]
+    fn a_title_without_text_over_many_series_says_chart_title() {
+        let both = format!("{}{}", series(0, "A", &[1.0]), series(1, "B", &[2.0]));
+        let plot = BARS.replace("SER", &both);
+        let prims = layout(&chart_of(&plot, "<c:title/>"), 300.0, 200.0, &Half);
+        assert!(texts(&prims).contains(&"Chart Title".to_string()));
+        let none = layout(&chart_of(&plot, ""), 300.0, 200.0, &Half);
+        assert!(!texts(&none).contains(&"Chart Title".to_string()));
+    }
+
+    #[test]
+    fn a_long_legend_name_is_cut_to_the_chart() {
+        let long = "A legend entry far too long to fit beside the plot of this small chart";
+        let plot = BARS.replace("SER", &series(0, long, &[3.0, 5.0]));
+        let prims = layout(
+            &chart_of(&plot, r#"<c:legend><c:legendPos val="r"/></c:legend>"#),
+            300.0,
+            200.0,
+            &Half,
+        );
+        let entry = prims
+            .iter()
+            .find_map(|p| match p {
+                Prim::Text(l) if l.text.starts_with("A legend") => Some(l),
+                _ => None,
+            })
+            .expect("legend entry");
+        assert!(entry.text.ends_with('\u{2026}'));
+        assert!(entry.x + entry.text.chars().count() as f32 * entry.size * 0.5 <= 300.0);
+    }
+
+    #[test]
+    fn radar_names_stay_inside_the_chart() {
+        let plot = r#"<c:radarChart><c:radarStyle val="marker"/><c:ser><c:idx val="0"/>
+            <c:cat><c:strLit><c:ptCount val="3"/><c:pt idx="0"><c:v>A very long category name number zero</c:v></c:pt><c:pt idx="1"><c:v>B</c:v></c:pt><c:pt idx="2"><c:v>C</c:v></c:pt></c:strLit></c:cat>
+            <c:val><c:numLit><c:pt idx="0"><c:v>3</c:v></c:pt><c:pt idx="1"><c:v>4</c:v></c:pt><c:pt idx="2"><c:v>2</c:v></c:pt></c:numLit></c:val></c:ser></c:radarChart>"#;
+        let prims = layout(&chart_of(plot, ""), 300.0, 300.0, &Half);
+        for p in &prims {
+            if let Prim::Text(l) = p
+                && l.text.chars().count() > 1
+            {
+                let width = l.text.chars().count() as f32 * l.size * 0.5;
+                let left = l.x - l.anchor * width;
+                assert!(
+                    left >= -0.5 && left + width <= 300.5,
+                    "{} at {}",
+                    l.text,
+                    l.x
+                );
+            }
+        }
     }
 }

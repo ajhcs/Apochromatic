@@ -34,8 +34,27 @@ pub fn layout(ctx: &Ctx<'_>, area: Rect, sheet: &mut Sheet) {
         false,
     );
     let cat_font = ctx.font(&Default::default(), 10.0, false);
+    // Names that would run off the side are cut, and what is left of the
+    // width is kept clear for them.
+    let side_room = area.width * 0.28;
+    let names: Vec<String> = (0..count)
+        .map(|i| {
+            let name = chart
+                .categories
+                .get(i)
+                .cloned()
+                .unwrap_or_else(|| (i + 1).to_string());
+            crate::chart::cartesian::clip_text(ctx, &name, &cat_font, side_room)
+        })
+        .collect();
+    let widest = names
+        .iter()
+        .map(|n| ctx.text_width(n, &cat_font))
+        .fold(0.0, f32::max);
     let margin = cat_font.size * 2.2;
-    let radius = (area.width.min(area.height) / 2.0 - margin).max(10.0);
+    let radius = (area.height / 2.0 - margin)
+        .min(area.width / 2.0 - widest - 8.0)
+        .max(10.0);
     let center = (area.x + area.width / 2.0, area.y + area.height / 2.0);
     if let Spec::Color(color) = chart.plot_fill {
         sheet.rect(area, color);
@@ -87,16 +106,11 @@ pub fn layout(ctx: &Ctx<'_>, area: Rect, sheet: &mut Sheet) {
         let (x, y) = (center.0 - 4.0, center.1 - radius * f);
         ctx.label(sheet, &show(format, source, v), &font, x, y, 1.0);
     }
-    for i in 0..count {
+    for (i, text) in names.iter().enumerate() {
         sheet.segment(center, spot(i, 1.0), &grid);
         let a = angle(i);
         let (sin, cos) = (a.sin(), a.cos());
         let (x, y) = spot(i, 1.0);
-        let text = chart
-            .categories
-            .get(i)
-            .cloned()
-            .unwrap_or_else(|| (i + 1).to_string());
         let anchor = if sin > 0.3 {
             0.0
         } else if sin < -0.3 {
@@ -106,7 +120,7 @@ pub fn layout(ctx: &Ctx<'_>, area: Rect, sheet: &mut Sheet) {
         };
         ctx.label(
             sheet,
-            &text,
+            text,
             &cat_font,
             x + sin * 5.0,
             y - cos * 6.0 - cos * cat_font.size * 0.9 + (1.0 - cos.abs()) * 0.0,

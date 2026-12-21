@@ -74,8 +74,16 @@ pub fn nice_step(range: f64, intervals: usize) -> f64 {
 }
 
 /// Builds a scale for data from `low` to `high`, with at most `intervals`
-/// steps, as Excel's automatic axis does: zero is included unless the data
-/// sit far from it, and the end gets a little room.
+/// steps, as Excel's and PowerPoint's automatic axis does: zero is included
+/// unless the data sit far from it (smallest value within 5/6 of the largest),
+/// the top gets 5% of the range as headroom, the step is the smallest of
+/// 1, 2 and 5 times a power of ten that keeps the labels from crowding
+/// (`intervals`, worked out by the caller from the font size and the room), and
+/// the ends are rounded out to that step. So data topping at 5 on a roomy
+/// axis run 0 to 6 in ones, 32 runs 0 to 35 in fives, and 100 runs 0 to 120
+/// in twenties. The sources are Microsoft's note on how Excel picks axis
+/// scales and the axes of real PowerPoint charts; neither renderer here is
+/// used as the answer.
 pub fn build(low: f64, high: f64, intervals: usize, fixed: Fixed) -> Scale {
     if let Some(base) = fixed.log {
         return log_scale(low, high, base, fixed);
@@ -296,6 +304,35 @@ mod tests {
 
     fn auto(low: f64, high: f64, intervals: usize) -> Scale {
         build(low, high, intervals, Fixed::default())
+    }
+
+    #[test]
+    fn automatic_axes_follow_the_office_rule() {
+        // (low, high, labels that fit) -> (min, max, step)
+        let cases = [
+            (0.0, 5.0, 6, (0.0, 6.0, 1.0)),
+            (1.0, 5.0, 8, (0.0, 6.0, 1.0)),
+            (2.0, 32.0, 8, (0.0, 35.0, 5.0)),
+            (2.0, 32.0, 4, (0.0, 40.0, 10.0)),
+            (0.0, 100.0, 10, (0.0, 120.0, 20.0)),
+            (0.0, 100.0, 5, (0.0, 150.0, 50.0)),
+            (1.0, 4.5, 6, (0.0, 5.0, 1.0)),
+            (-4.0, 6.0, 8, (-6.0, 8.0, 2.0)),
+            (0.0, 0.9, 10, (0.0, 1.0, 0.1)),
+            (950.0, 1000.0, 8, (940.0, 1010.0, 10.0)),
+        ];
+        for (low, high, fit, (min, max, step)) in cases {
+            let s = build(low, high, fit, Fixed::default());
+            assert!(
+                (s.min - min).abs() < 1e-9
+                    && (s.max - max).abs() < 1e-9
+                    && (s.step - step).abs() < 1e-9,
+                "{low}..{high} in {fit}: got {} {} {}",
+                s.min,
+                s.max,
+                s.step
+            );
+        }
     }
 
     #[test]
