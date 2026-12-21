@@ -10,13 +10,32 @@ use crate::text::{self, Anchor};
 use crate::types::{Affine, Cap, Color, EMU, Join, Paint, Path, Point, Rect, Segment, Stroke};
 
 const MAX_GRID: usize = 4_096;
-const MEDIUM_STYLE_2: [(&str, &str); 6] = [
+const MEDIUM_STYLE_2: [(&str, &str); 7] = [
+    ("{073A0DAA-6AF3-43AB-8588-CEC1D06C72B9}", "dk1"),
     ("{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}", "accent1"),
     ("{21E4AEA4-8DFA-4A89-87EB-49C32662AFE0}", "accent2"),
     ("{F5AB1C69-6EDB-4FF4-983F-18BD219EF322}", "accent3"),
     ("{00A15C55-8517-42AA-B614-E9B94910E393}", "accent4"),
     ("{7DF18680-E054-41AD-8BC1-D1AEF772440D}", "accent5"),
     ("{93296810-A885-4BE3-A3E7-6D5BEEA58F35}", "accent6"),
+];
+const MEDIUM_STYLE_1: [(&str, &str); 7] = [
+    ("{793D81CF-94F2-401A-BA57-92F5A7B2D0C5}", "dk1"),
+    ("{B301B821-A1FF-4177-AEE7-76D212191A09}", "accent1"),
+    ("{9DCAF9ED-07DC-4A11-8D7F-57B35C25682E}", "accent2"),
+    ("{1FECB4D8-DB02-4DC6-A0A2-4F2EBAE1DC90}", "accent3"),
+    ("{1E171933-4619-4E11-9A3F-F7608DF75F80}", "accent4"),
+    ("{FABFCF23-3B69-468F-B69F-88F6DE6A72F2}", "accent5"),
+    ("{10A1B5D5-9B99-4C35-A422-299274C87663}", "accent6"),
+];
+const LIGHT_STYLE_1: [(&str, &str); 7] = [
+    ("{9D7B26C5-4107-4FEC-AEDC-1716B250A1EF}", "tx1"),
+    ("{3B4B98B0-60AC-42C2-AFA5-B58CD77FA1E5}", "accent1"),
+    ("{0E3FDE45-AF77-4B5C-9715-49D594BDF05E}", "accent2"),
+    ("{C083E6E3-FA7D-4D7B-A595-EF9225AFEA82}", "accent3"),
+    ("{D27102A9-8310-4765-A935-A1911B00CA55}", "accent4"),
+    ("{5FD0F851-EC5A-4D38-B0AD-8093EC10F338}", "accent5"),
+    ("{68D230F3-CF80-4859-8CE7-A43EE81993B5}", "accent6"),
 ];
 const TABLE_GRID: &str = "{5940675A-B579-460E-94D1-54222C63F5DA}";
 
@@ -157,6 +176,27 @@ pub fn draw<'a>(render: &mut Render<'_>, table: Node<'a>, area: Rect, defaults: 
         ys.push(ys.last().copied().unwrap_or(area.y) + height);
     }
 
+    // The table's own fill lies under the cells, and shows through any that
+    // have none.
+    let own = properties
+        .and_then(paint::fill_element)
+        .map(|element| paint::resolve_fill(&palette, element, None, area.width, area.height));
+    let background = match own {
+        Some(Fill::Paint(paint)) => Some(paint),
+        Some(_) => None,
+        None => style.get("tblBg").and_then(|part| part.fill.clone()),
+    };
+    if let Some(paint) = background {
+        let width = xs.last().copied().unwrap_or(area.x) - area.x;
+        let height = ys.last().copied().unwrap_or(area.y) - area.y;
+        let whole = Rect {
+            x: area.x,
+            y: area.y,
+            width,
+            height,
+        };
+        render.canvas.fill(&Path::rect(whole), &paint, false);
+    }
     // Fills, then the lines between cells, then text on top of both.
     for (r, row) in grid.iter().enumerate() {
         for (c, cell) in row.iter().enumerate() {
@@ -616,6 +656,20 @@ fn read_style(palette: &Palette, style: Node<'_>) -> StyleDef {
             parts.insert(name, read_part(palette, element));
         }
     }
+    // The table's own background names a theme fill; its color is close
+    // enough to stand for it.
+    if let Some(background) = child(style, "tblBg") {
+        let fill = child(background, "fillRef")
+            .or_else(|| child(background, "fill").and_then(paint::fill_element))
+            .and_then(|node| palette.color(node, None));
+        parts.insert(
+            "tblBg",
+            Part {
+                fill: fill.map(Paint::Solid),
+                ..Part::default()
+            },
+        );
+    }
     parts
 }
 
@@ -694,10 +748,18 @@ fn builtin(palette: &Palette, id: &str) -> StyleDef {
         );
         return parts;
     }
-    let Some((_, accent)) = MEDIUM_STYLE_2
-        .iter()
-        .find(|(known, _)| known.eq_ignore_ascii_case(id))
-    else {
+    let find = |list: &[(&'static str, &'static str)]| {
+        list.iter()
+            .find(|(known, _)| known.eq_ignore_ascii_case(id))
+            .map(|(_, accent)| *accent)
+    };
+    if let Some(accent) = find(&MEDIUM_STYLE_1) {
+        return medium_1(palette, accent);
+    }
+    if let Some(accent) = find(&LIGHT_STYLE_1) {
+        return light_1(palette, accent);
+    }
+    let Some(accent) = find(&MEDIUM_STYLE_2) else {
         return parts;
     };
     let accent = palette.named(accent).unwrap_or(Color::BLACK);
@@ -768,6 +830,140 @@ fn builtin(palette: &Palette, id: &str) -> StyleDef {
     parts
 }
 
+/// Medium Style 1: a hairline frame in the accent, a solid header, pale bands.
+fn medium_1(palette: &Palette, accent: &str) -> StyleDef {
+    let accent = palette.named(accent).unwrap_or(Color::BLACK);
+    let light = palette.named("lt1").unwrap_or(Color::WHITE);
+    let dark = palette.named("dk1").unwrap_or(Color::BLACK);
+    let rule = |width: f32| Edge::Line(solid(accent, width));
+    let mut parts = StyleDef::new();
+    parts.insert(
+        "wholeTbl",
+        Part {
+            fill: Some(Paint::Solid(light)),
+            text: Some(dark),
+            borders: [
+                rule(1.0),
+                rule(1.0),
+                rule(1.0),
+                rule(1.0),
+                rule(1.0),
+                Edge::None,
+            ],
+            ..Part::default()
+        },
+    );
+    for name in ["band1H", "band1V"] {
+        parts.insert(
+            name,
+            Part {
+                fill: Some(Paint::Solid(tinted(accent, 0.2))),
+                ..Part::default()
+            },
+        );
+    }
+    let bold = Part {
+        bold: Some(true),
+        ..Part::default()
+    };
+    parts.insert("firstCol", bold.clone());
+    parts.insert("lastCol", bold.clone());
+    parts.insert(
+        "lastRow",
+        Part {
+            borders: [
+                Edge::Unset,
+                Edge::Unset,
+                rule(2.0),
+                Edge::Unset,
+                Edge::Unset,
+                Edge::Unset,
+            ],
+            ..bold
+        },
+    );
+    parts.insert(
+        "firstRow",
+        Part {
+            fill: Some(Paint::Solid(accent)),
+            text: Some(light),
+            bold: Some(true),
+            ..Part::default()
+        },
+    );
+    parts
+}
+
+/// Light Style 1: no fill, rules above and below, faint bands.
+fn light_1(palette: &Palette, accent: &str) -> StyleDef {
+    let accent = palette.named(accent).unwrap_or(Color::BLACK);
+    let text = palette.named("tx1").unwrap_or(Color::BLACK);
+    let rule = Edge::Line(solid(accent, 1.0));
+    let mut parts = StyleDef::new();
+    parts.insert(
+        "wholeTbl",
+        Part {
+            text: Some(text),
+            borders: [
+                Edge::None,
+                Edge::None,
+                rule.clone(),
+                rule.clone(),
+                Edge::None,
+                Edge::None,
+            ],
+            ..Part::default()
+        },
+    );
+    for name in ["band1H", "band1V"] {
+        parts.insert(
+            name,
+            Part {
+                fill: Some(Paint::Solid(Color {
+                    alpha: 0.2,
+                    ..accent
+                })),
+                ..Part::default()
+            },
+        );
+    }
+    let bold = Part {
+        bold: Some(true),
+        ..Part::default()
+    };
+    parts.insert("firstCol", bold.clone());
+    parts.insert("lastCol", bold.clone());
+    parts.insert(
+        "firstRow",
+        Part {
+            borders: [
+                Edge::Unset,
+                Edge::Unset,
+                Edge::Unset,
+                rule.clone(),
+                Edge::Unset,
+                Edge::Unset,
+            ],
+            ..bold.clone()
+        },
+    );
+    parts.insert(
+        "lastRow",
+        Part {
+            borders: [
+                Edge::Unset,
+                Edge::Unset,
+                rule,
+                Edge::Unset,
+                Edge::Unset,
+                Edge::Unset,
+            ],
+            ..bold
+        },
+    );
+    parts
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -826,5 +1022,12 @@ mod tests {
         assert_eq!(style["firstRow"].bold, Some(true));
         assert!(style["band1H"].fill.is_some() && style["wholeTbl"].fill.is_some());
         assert!(builtin(&palette, "{2D5ABB26-0587-4C30-8999-92F81FD0307C}").is_empty());
+        for id in [
+            "{073A0DAA-6AF3-43AB-8588-CEC1D06C72B9}",
+            "{793D81CF-94F2-401A-BA57-92F5A7B2D0C5}",
+            "{3B4B98B0-60AC-42C2-AFA5-B58CD77FA1E5}",
+        ] {
+            assert!(builtin(&palette, id).contains_key("firstRow"), "{id}");
+        }
     }
 }
