@@ -629,6 +629,42 @@ mod tests {
     }
 
     #[test]
+    fn a_picture_has_its_own_fill_behind_it() {
+        let slide = |fill: &str| {
+            format!(
+                r#"<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:pic><p:nvPicPr><p:cNvPr id="5" name="c"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="635000" cy="635000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>{fill}</p:spPr></p:pic></p:spTree></p:cSld>"#
+            )
+        };
+        let rels = format!(
+            r#"{RELS}<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/a.png"/></Relationships>"#
+        );
+        let run = |fill: &str| {
+            drawn_full(
+                &slide(fill),
+                &[("ppt/slides/_rels/slide1.xml.rels", &rels)],
+                &[("ppt/media/a.png", tiny_png())],
+                "",
+            )
+        };
+        assert!(!run("").contains("0 1 0 rg"));
+        assert!(
+            run(r#"<a:solidFill><a:srgbClr val="00FF00"/></a:solidFill>"#).contains("0 1 0 rg")
+        );
+    }
+
+    #[test]
+    fn a_glow_is_drawn_as_a_blurred_halo() {
+        let slide = |effects: &str| {
+            format!(
+                r#"<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:sp><p:nvSpPr><p:cNvPr id="2" name="s"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="381000" y="381000"/><a:ext cx="508000" cy="508000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="0000FF"/></a:solidFill>{effects}</p:spPr></p:sp></p:spTree></p:cSld>"#
+            )
+        };
+        assert!(!drawn(&slide(""), &[]).contains(" Do"));
+        let glow = r#"<a:effectLst><a:glow rad="101600"><a:srgbClr val="FF0000"><a:alpha val="40000"/></a:srgbClr></a:glow></a:effectLst>"#;
+        assert!(drawn(&slide(glow), &[]).contains(" Do"));
+    }
+
+    #[test]
     fn a_control_shows_its_saved_picture() {
         let slide = r#"<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld><p:controls><mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice Requires="v"><p:control spid="1" r:id="rId9"/></mc:Choice><mc:Fallback><p:control r:id="rId9"><p:pic><p:nvPicPr><p:cNvPr id="5" name="c"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="635000" cy="635000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic></p:control></mc:Fallback></mc:AlternateContent></p:controls>"#;
         let rels = format!(

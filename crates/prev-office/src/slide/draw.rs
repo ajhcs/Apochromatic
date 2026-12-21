@@ -720,6 +720,30 @@ fn draw_shape<'a>(
         let mut made = scene.shadows.borrow_mut();
         shadow::draw(render.canvas, render.pdf, &mut made, &parts, width, shadow);
     }
+    if let Some((halo, reach)) = effects.and_then(|effects| paint::glow(&palette, effects)) {
+        let parts: Vec<&Path> = outline
+            .parts
+            .iter()
+            .filter(|part| {
+                if painted {
+                    part.fill.is_some()
+                } else {
+                    part.stroked
+                }
+            })
+            .map(|part| &part.path)
+            .collect();
+        let width = reach + line.as_ref().map_or(0.0, |line| line.stroke.width);
+        let mut made = scene.shadows.borrow_mut();
+        shadow::draw(
+            render.canvas,
+            render.pdf,
+            &mut made,
+            &parts,
+            Some(width),
+            &halo,
+        );
+    }
     for part in &outline.parts {
         if use_background && part.fill.is_some() {
             draw_background_in(scene, render, &part.path, placed.transform());
@@ -1073,6 +1097,17 @@ fn draw_picture<'a>(
         );
     }
     if let Some(part) = outline.parts.first() {
+        // The shape's own fill lies behind the picture and shows through its
+        // transparent parts.
+        let behind = properties
+            .first()
+            .and_then(|properties| paint::fill_element(*properties))
+            .map(|element| {
+                paint::resolve_fill(&palette, element, None, placed.width, placed.height)
+            });
+        if let Some(Fill::Paint(paint)) = behind {
+            render.canvas.fill(&part.path, &paint, false);
+        }
         draw_blip(render, blip_fill, placed.local(), Some(&part.path), None);
     }
     if let Some(line) = &line {

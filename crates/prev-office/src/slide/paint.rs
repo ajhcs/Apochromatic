@@ -612,6 +612,27 @@ pub fn shadow(palette: &Palette, effects: Node<'_>, placeholder: Option<Color>) 
     })
 }
 
+/// The `a:glow` of an `a:effectLst`: a halo, which is a shadow with no
+/// offset, and how far out it reaches.
+pub fn glow(palette: &Palette, effects: Node<'_>) -> Option<(Shadow, f32)> {
+    let node = child(effects, "glow")?;
+    let radius = number(node, "rad")? / EMU;
+    if !radius.is_finite() || radius <= 0.0 {
+        return None;
+    }
+    let color = palette.color(node, None)?;
+    let halo = Shadow {
+        color,
+        dx: 0.0,
+        dy: 0.0,
+        blur: radius,
+        sx: 1.0,
+        sy: 1.0,
+        align: (0.5, 0.5),
+    };
+    Some((halo, radius * 2.0))
+}
+
 /// The theme's fill or line for a style reference, with its color.
 pub struct StyleRef {
     pub index: i64,
