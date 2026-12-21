@@ -39,6 +39,9 @@ pub struct Flow {
     pub gap: f32,
     /// One character to a line.
     pub stacked: bool,
+    /// Space before the first paragraph and after the last counts
+    /// (`spcFirstLastPara`).
+    pub edge_spacing: bool,
     /// Whether to make marks; heights alone are cheaper.
     pub emit: bool,
 }
@@ -514,7 +517,8 @@ pub fn run(render: &Render<'_>, paras: &[ParaIn], flow: &Flow) -> Laid {
         faces: Faces::default(),
     };
     for (index, para) in paras.iter().enumerate() {
-        Layouter { render, flow }.paragraph(para, &mut state, index == 0);
+        let last = index + 1 == paras.len();
+        Layouter { render, flow }.paragraph(para, &mut state, index == 0, last);
     }
     state.max_y = state.max_y.max(state.y);
     Laid {
@@ -544,6 +548,16 @@ fn amount(spacing: Spacing, size: f32) -> f32 {
         Spacing::Percent(share) => share * size,
         Spacing::Points(points) => points,
     }
+}
+
+/// Space before a paragraph; the first one has none unless the body asks.
+fn spacing_before(edge: bool, first: bool, space: f32) -> f32 {
+    if first && !edge { 0.0 } else { space.max(0.0) }
+}
+
+/// Space after a paragraph; the last one has none unless the body asks.
+fn spacing_after(edge: bool, last: bool, space: f32) -> f32 {
+    if last && !edge { 0.0 } else { space.max(0.0) }
 }
 
 fn style_at(para: &ParaIn, position: usize) -> usize {
@@ -576,13 +590,11 @@ impl Layouter<'_, '_> {
         ((self.flow.width - (columns - 1.0) * self.flow.gap) / columns).max(0.0)
     }
 
-    fn paragraph(&self, para: &ParaIn, state: &mut State, first: bool) {
+    fn paragraph(&self, para: &ParaIn, state: &mut State, first: bool, last: bool) {
         let style = &para.style;
         state.counters.enter(para.level);
         let lead = para.styles[style_at(para, 0)].size;
-        if !first {
-            state.y += amount(style.before, lead).max(0.0);
-        }
+        state.y += spacing_before(self.flow.edge_spacing, first, amount(style.before, lead));
         let mut faces = std::mem::take(&mut state.faces);
         faces.reset(para.styles.len());
         let bullet = self.bullet(para, &mut faces, &mut state.counters);
@@ -609,7 +621,7 @@ impl Layouter<'_, '_> {
             start = end + 1;
         }
         state.faces = faces;
-        state.y += amount(style.after, lead).max(0.0);
+        state.y += spacing_after(self.flow.edge_spacing, last, amount(style.after, lead));
     }
 
     fn geometry(&self, para: &ParaIn, bullet: Option<&Bullet>) -> Geometry {
@@ -1228,6 +1240,17 @@ mod tests {
                 end: 4
             }
         );
+    }
+
+    #[test]
+    fn edge_spacing_only_counts_when_asked() {
+        assert_eq!(spacing_before(false, true, 6.0), 0.0);
+        assert_eq!(spacing_before(true, true, 6.0), 6.0);
+        assert_eq!(spacing_before(false, false, 6.0), 6.0);
+        assert_eq!(spacing_after(false, true, 6.0), 0.0);
+        assert_eq!(spacing_after(true, true, 6.0), 6.0);
+        assert_eq!(spacing_after(false, false, 6.0), 6.0);
+        assert_eq!(spacing_after(true, false, -2.0), 0.0);
     }
 
     #[test]
