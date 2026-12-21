@@ -196,10 +196,6 @@ pub struct Font {
     pub color: Color,
 }
 
-pub const GREY: Color = Color::rgb(0.349, 0.349, 0.349);
-pub const GRID: Color = Color::rgb(0.851, 0.851, 0.851);
-pub const AXIS: Color = Color::rgb(0.749, 0.749, 0.749);
-
 pub struct Ctx<'a> {
     pub chart: &'a Chart,
     pub measure: &'a dyn Measure,
@@ -215,7 +211,22 @@ impl Ctx<'_> {
             face: style.typeface.unwrap_or_else(|| self.chart.font.clone()),
             size: style.size.unwrap_or(size).max(1.0),
             bold: style.bold.unwrap_or(bold),
-            color: style.color.unwrap_or(GREY),
+            color: style.color.unwrap_or(self.chart.tx1),
+        }
+    }
+
+    /// Axis lines and gridlines nobody styled: the text colour, lightened
+    /// toward the paper (the Office 2007 tint).
+    pub fn rule(&self) -> Color {
+        let c = self.chart.tx1;
+        let dark = (c.red + c.green + c.blue) / 3.0 < 0.5;
+        let toward = if dark { 1.0 } else { 0.0 };
+        let mix = |v: f32| v + (toward - v) * 0.53;
+        Color {
+            red: mix(c.red),
+            green: mix(c.green),
+            blue: mix(c.blue),
+            alpha: 1.0,
         }
     }
 
@@ -533,7 +544,7 @@ pub fn draw_mark(sheet: &mut Sheet, mark: &Mark, x: f32, y: f32) {
             .as_ref()
             .map(|l| l.color)
             .or(mark.fill)
-            .unwrap_or(GREY);
+            .unwrap_or(Color::BLACK);
         sheet.stroke(path, &Line::plain(color, 1.0));
     }
 }
