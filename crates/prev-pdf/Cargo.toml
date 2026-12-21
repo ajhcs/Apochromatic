@@ -13,6 +13,8 @@ workspace = true
 futures-channel = "0.3"
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
 mupdf = { version = "0.8", default-features = false, features = ["base14-fonts", "brotli", "html", "system-fonts"] }
+prev-fonts.workspace = true
+prev-office.workspace = true
 roxmltree = "0.20"
 
 [dev-dependencies]

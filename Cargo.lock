@@ -4006,6 +4006,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e8cf8e6a8aa66ce33f63993ffc4ea4271eb5b0530a9002db8455ea6050c77bfa"
 
 [[package]]
+name = "prev-fonts"
+version = "2.6.1"
+dependencies = [
+ "memmap2",
+ "rustybuzz",
+ "tempfile",
+]
+
+[[package]]
 name = "prev-image"
 version = "2.6.1"
 dependencies = [
@@ -4031,6 +4040,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "prev-office"
+version = "2.6.1"
+dependencies = [
+ "flate2",
+ "image",
+ "prev-fonts",
+ "roxmltree 0.20.0",
+ "unicode-bidi",
+ "unicode-linebreak",
+ "zip",
+]
+
+[[package]]
 name = "prev-pdf"
 version = "2.6.1"
 dependencies = [
@@ -4038,6 +4060,8 @@ dependencies = [
  "futures-channel",
  "image",
  "mupdf",
+ "prev-fonts",
+ "prev-office",
  "roxmltree 0.20.0",
  "tempfile",
 ]
