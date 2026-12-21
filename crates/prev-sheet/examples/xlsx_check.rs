@@ -184,7 +184,7 @@ fn bench(book: &prev_sheet::Workbook, index: usize, opened: Duration) -> prev_sh
     let rows = sheet.shape().rows.rows();
     let mut times = Vec::new();
     let mut seed = 12345u64;
-    for _ in 0..40 {
+    for _ in 0..200 {
         seed = seed
             .wrapping_mul(6364136223846793005)
             .wrapping_add(1442695040888963407);
