@@ -122,7 +122,7 @@ fn slices(
         let look = ctx.look(plot, series, index, Some(i));
         let path = slice_path(origin, ring.inner, ring.outer, start, end);
         if let Some(color) = look.fill {
-            sheet.fill(path.clone(), color);
+            sheet.fill_look(path.clone(), &look, color);
         }
         if let Some(line) = &look.line {
             sheet.stroke(path, line);

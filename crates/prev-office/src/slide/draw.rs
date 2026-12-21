@@ -140,6 +140,10 @@ pub fn slide(job: Job<'_>) {
         number,
         links,
         slides,
+        inherited: [layout_relations.clone(), master_relations.clone()]
+            .into_iter()
+            .flatten()
+            .collect(),
     };
 
     let show = |root: Node<'_>| root.attribute("showMasterSp") != Some("0");
@@ -581,12 +585,15 @@ struct Inherit<'s, 'a> {
 }
 
 fn inherit<'s, 'a>(scene: &'s Scene<'a>, role: Role, node: Node<'a>) -> Inherit<'s, 'a> {
-    let none = Inherit {
+    let mut none = Inherit {
         class: None,
         layout: None,
         master: None,
     };
     if role != Role::Slide {
+        // Text on the master and layouts themselves is what `otherStyle`
+        // is for.
+        none.class = Some("other");
         return none;
     }
     let Some(ph) = placeholder_of(node) else {
@@ -813,9 +820,19 @@ fn shape_fill<'a>(
     placed: Placed,
 ) -> Fill<'a> {
     let (w, h) = (placed.width, placed.height);
+    // A slide shape's own style is nearer than "no fill" taken from the
+    // layout or master's placeholder: it is what makes a white-text title on
+    // an accent color show its color.
+    let styled = style
+        .and_then(|style| child(style, "fillRef"))
+        .and_then(|node| StyleRef::of(palette, node))
+        .is_some_and(|reference| reference.index > 0);
     let own = properties
         .iter()
-        .find_map(|node| paint::fill_element(*node));
+        .enumerate()
+        .find_map(|(at, node)| Some((at, paint::fill_element(*node)?)))
+        .filter(|(at, element)| !(*at > 0 && styled && element.tag_name().name() == "noFill"))
+        .map(|(_, element)| element);
     let fill = match own {
         Some(element) => paint::resolve_fill(palette, element, None, w, h),
         None => {
@@ -858,8 +875,17 @@ fn shape_line<'a>(
     {
         builder.apply(line, reference.color, area);
     }
-    for properties in properties.iter().rev() {
+    let styled = style
+        .and_then(|style| child(style, "lnRef"))
+        .and_then(|node| StyleRef::of(palette, node))
+        .is_some_and(|reference| reference.index > 0);
+    for (at, properties) in properties.iter().enumerate().rev() {
         if let Some(line) = child(*properties, "ln") {
+            // As for fills, an inherited "no line" does not beat the
+            // shape's own style.
+            if at > 0 && styled && child(line, "noFill").is_some() {
+                continue;
+            }
             builder.apply(line, None, area);
         }
     }
@@ -930,15 +956,19 @@ fn draw_text<'a>(
     properties.extend(body_of(inherited.layout, "bodyPr"));
     let mut lists: Vec<Node<'a>> = Vec::new();
     lists.extend(scene.default_text);
+    // On a slide, a shape that is not a placeholder takes the presentation's
+    // default text style and nothing from the master's text styles, which
+    // are for placeholders (and for text on the master itself). The theme's
+    // `objectDefaults` are copied into a shape when it is made, so a file
+    // that wants them has them in the shape already.
     let style_name = match inherited.class {
-        Some("title") => "titleStyle",
-        Some("body") => "bodyStyle",
-        _ => "otherStyle",
+        Some("title") => Some("titleStyle"),
+        Some("body") => Some("bodyStyle"),
+        Some(_) => Some("otherStyle"),
+        None => None,
     };
     lists.extend(
-        scene
-            .text_styles
-            .and_then(|styles| child(styles, style_name)),
+        style_name.and_then(|name| scene.text_styles.and_then(|styles| child(styles, name))),
     );
     lists.extend(body_of(inherited.master, "lstStyle"));
     lists.extend(body_of(inherited.layout, "lstStyle"));
