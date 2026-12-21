@@ -25,12 +25,14 @@ use iced::{
 use super::button::Size as Height;
 use super::font::{self, Type};
 use super::icon::Icon;
-use super::{Scheme, component, dir, faded, shape, state_layer};
+use super::{Scheme, component, dir, faded, glass, shape, symbol};
 
 const GAP: f32 = 4.0;
 const ARROW: f32 = 18.0;
 /// Between the label and the arrow.
 const ARROW_GAP: f32 = 4.0;
+const LEADING_GLYPH: f32 = 20.0;
+const LEADING_ROOM: f32 = LEADING_GLYPH + 6.0;
 /// What a menu row adds to its label: its padding either side and room to
 /// spare; with an icon, the icon and the gap after it.
 const ROW_ROOM: f32 = 2.0 * 16.0 + 8.0;
@@ -238,6 +240,7 @@ pub struct Dropdown<Message> {
     label: String,
     /// The icon an icon button shows in place of a label and arrow.
     glyph: Option<Icon>,
+    leading: Option<Icon>,
     /// The label stands in for a value not picked yet.
     placeholder: bool,
     /// The label is the value picked, shown as body text, not a label.
@@ -285,6 +288,7 @@ where
         value: true,
         label: label.unwrap_or_default(),
         glyph: None,
+        leading: None,
         entries,
         look: Look::Quiet,
         width: Length::Shrink,
@@ -303,6 +307,7 @@ pub fn menu<Message>(label: impl Into<String>, entries: Vec<Entry<Message>>) -> 
     Dropdown {
         label: label.into(),
         glyph: None,
+        leading: None,
         placeholder: false,
         value: false,
         entries,
@@ -328,6 +333,12 @@ pub fn icon_menu<Message>(glyph: Icon, entries: Vec<Entry<Message>>) -> Dropdown
 }
 
 impl<Message> Dropdown<Message> {
+    /// Place an icon before the menu label, mirrored with the label in RTL.
+    pub fn leading_icon(mut self, icon: Icon) -> Self {
+        self.leading = Some(icon);
+        self
+    }
+
     /// What the button shows while nothing is picked.
     pub fn placeholder(mut self, placeholder: impl Into<String>) -> Self {
         if self.placeholder {
@@ -411,7 +422,7 @@ impl<'a, Message: Clone + 'a> From<Dropdown<Message>> for Element<'a, Message> {
         let _reading = dir::reading();
         let rows = dropdown.entries.into_iter().map(entry_view);
         let rows = iced::widget::Column::with_children(rows).width(Fill);
-        let menu = super::popover::surface(component::scroll(rows).width(Fill));
+        let menu = super::popover::surface(glass::controls(component::scroll(rows).width(Fill)));
         let widget = Element::new(DropdownWidget {
             text: dropdown
                 .text
@@ -426,6 +437,7 @@ impl<'a, Message: Clone + 'a> From<Dropdown<Message>> for Element<'a, Message> {
             },
             label: dropdown.label,
             glyph: dropdown.glyph,
+            leading: dropdown.leading,
             mirrored,
             placeholder: dropdown.placeholder,
             value: dropdown.value,
@@ -662,6 +674,7 @@ struct DropdownWidget<'a, Message> {
     value: bool,
     label: String,
     glyph: Option<Icon>,
+    leading: Option<Icon>,
     /// The label at the end and the arrow at the start, in right to left
     /// languages.
     mirrored: bool,
@@ -680,6 +693,14 @@ struct DropdownWidget<'a, Message> {
 }
 
 impl<Message> DropdownWidget<'_, Message> {
+    fn leading_room(&self) -> f32 {
+        if self.leading.is_some() {
+            LEADING_ROOM
+        } else {
+            0.0
+        }
+    }
+
     fn is_open(&self, state: &State) -> bool {
         match &self.open {
             Some((open, _)) => *open,
@@ -692,6 +713,8 @@ impl<Message> DropdownWidget<'_, Message> {
 struct State {
     open: bool,
     hovered: bool,
+    icon: symbol::Art,
+    arrow: symbol::Art,
     /// The label last measured, in its type style, and its width.
     measured: Option<(String, Type, f32)>,
     /// The second line last measured, and its width.
@@ -798,7 +821,7 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer>
                 width
             }
         };
-        let around = 2.0 * self.padding + ARROW_GAP + ARROW;
+        let around = 2.0 * self.padding + self.leading_room() + ARROW_GAP + ARROW;
         let size = limits.resolve(
             self.width,
             Length::Fixed(self.height),
@@ -810,6 +833,8 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer>
         let fitted = |content: &str, style, width: f32| {
             if width <= room + 0.5 {
                 content.to_owned()
+            } else if room < font::measure("…", style) {
+                String::new()
             } else {
                 fit(content, style, room)
             }
@@ -878,87 +903,130 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer>
         let state = tree.state.downcast_ref::<State>();
         let scheme = Scheme::of(theme);
         let bounds = layout.bounds();
+        let Some(clip) = bounds.intersection(viewport) else {
+            return;
+        };
+        let face = if self.look == Look::Quiet {
+            glass::inset(bounds)
+        } else {
+            bounds
+        };
         let open = self.is_open(state);
         // A quiet button is lit while its menu is open, or while selected.
         let lit = open || self.selected;
         let content = match (self.look, lit) {
+            _ if super::refract::in_bar() => scheme.on_surface,
             _ if self.placeholder => scheme.on_surface_variant,
-            (Look::Quiet, true) => scheme.on_secondary_container,
+            (Look::Quiet, true) => scheme.on_primary_container,
+            (Look::Quiet, false) if self.glyph.is_some() || self.leading.is_some() => {
+                scheme.on_surface
+            }
             _ if self.value => scheme.on_surface,
             _ => scheme.on_surface_variant,
         };
-        let border = match self.look {
-            Look::Quiet => Border {
-                radius: (bounds.height / 2.0).into(),
-                ..Border::default()
-            },
-            Look::Outlined => {
-                let (color, width) = if open {
-                    (scheme.primary, 2.0)
-                } else if state.hovered {
-                    (scheme.primary, 1.0)
-                } else {
-                    (faded(scheme.outline, 0.66), 1.0)
-                };
-                Border {
-                    color,
-                    width,
-                    radius: shape::MEDIUM.into(),
-                }
-            }
-        };
-        let container = match self.look {
-            Look::Quiet if lit => super::glass::face(scheme.secondary_container, false),
-            Look::Quiet => Background::Color(Color::TRANSPARENT),
-            Look::Outlined => super::glass::well(&scheme),
-        };
-        renderer.fill_quad(
-            Quad {
+        if super::refract::in_bar() {
+            let intensity = if lit || state.hovered { 1. } else { 0. };
+            super::refract::highlight(
+                renderer,
                 bounds,
-                border,
-                ..Quad::default()
-            },
-            container,
-        );
-        if self.look == Look::Quiet && state.hovered {
+                intensity,
+                if lit { 1.0 } else { 0.68 },
+                scheme.dark,
+            );
+        } else {
+            let border = match self.look {
+                Look::Quiet => Border {
+                    radius: (face.height.min(face.width) / 2.0).into(),
+                    ..Border::default()
+                },
+                Look::Outlined => {
+                    let (color, width) = if open {
+                        (scheme.primary, 2.0)
+                    } else if state.hovered {
+                        (scheme.primary, 1.0)
+                    } else {
+                        (faded(scheme.outline, 0.66), 1.0)
+                    };
+                    Border {
+                        color,
+                        width,
+                        radius: shape::MEDIUM.into(),
+                    }
+                }
+            };
+            let container = match self.look {
+                Look::Quiet if lit => glass::face(glass::selection(&scheme), false),
+                Look::Quiet => Background::Color(Color::TRANSPARENT),
+                Look::Outlined => glass::well(&scheme),
+            };
             renderer.fill_quad(
                 Quad {
-                    bounds,
+                    bounds: face,
                     border,
                     ..Quad::default()
                 },
-                Background::Color(faded(content, state_layer::HOVERED)),
+                container,
             );
+            if self.look == Look::Quiet && state.hovered {
+                renderer.fill_quad(
+                    Quad {
+                        bounds: face,
+                        border,
+                        ..Quad::default()
+                    },
+                    glass::hover(&scheme, if lit { 0.45 } else { 1.0 }),
+                );
+            }
+            if self.look == Look::Quiet && (lit || state.hovered) {
+                glass::draw_rim(renderer, face, clip, face.height * 0.5, 0.42);
+            }
         }
 
-        // Text kept to the part of the button in view: a software renderer
-        // can draw text from a scrolled area outside it.
-        let Some(clip) = bounds.intersection(viewport) else {
-            return;
-        };
-        if let Some(glyph) = self.glyph {
-            let side = Height::ExtraSmall.icon();
+        let mut glyph_at = |glyph: Icon, side: f32, center: Point| {
+            let side = side.min(face.width).min(face.height);
+            if side < 1. {
+                return;
+            }
+            let area = Rectangle::new(
+                Point::new(center.x - side / 2., center.y - side / 2.),
+                Size::new(side, side),
+            );
+            let Some(visible) = area.intersection(&clip) else {
+                return;
+            };
+            if state.icon.try_draw(renderer, glyph, content, area, visible) {
+                return;
+            }
             renderer.fill_text(
                 text::Text {
                     align_x: text::Alignment::Center,
                     shaping: text::Shaping::Basic,
-                    ..line(
-                        glyph.codepoint().to_string(),
-                        if lit { font::ICONS_FILLED } else { font::ICONS },
-                        side,
-                        side,
-                        side,
-                    )
+                    ..line(glyph.codepoint().to_string(), font::ICONS, side, side, side)
                 },
-                Point::new(bounds.center_x(), bounds.center_y()),
+                center,
                 content,
                 clip,
             );
+        };
+        if let Some(glyph) = self.glyph {
+            glyph_at(glyph, Height::Small.icon(), bounds.center());
             return;
         }
 
         // The label at the start and the arrow at the end.
-        let room = (bounds.width - 2.0 * self.padding - ARROW_GAP - ARROW).max(0.0);
+        let leading = self.leading_room();
+        let room = (bounds.width - 2.0 * self.padding - leading - ARROW_GAP - ARROW).max(0.0);
+        if let Some(icon) = self.leading
+            && room > 0.
+        {
+            let from_start = self.padding + LEADING_GLYPH / 2.;
+            let x = if self.mirrored {
+                bounds.x + bounds.width - from_start
+            } else {
+                bounds.x + from_start
+            };
+            glyph_at(icon, LEADING_GLYPH, Point::new(x, bounds.center_y()));
+        }
         let align_x = if self.mirrored {
             text::Alignment::Right
         } else {
@@ -966,12 +1034,12 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer>
         };
         let (label_x, arrow_x) = if self.mirrored {
             (
-                bounds.x + bounds.width - self.padding,
+                bounds.x + bounds.width - self.padding - leading,
                 bounds.x + self.padding + ARROW,
             )
         } else {
             (
-                bounds.x + self.padding,
+                bounds.x + self.padding + leading,
                 bounds.x + bounds.width - self.padding - ARROW,
             )
         };
@@ -1031,29 +1099,30 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer>
                 clip,
             );
         }
-        // The arrow only when all of it is in view: a software renderer
-        // draws a glyph the clip cuts whole.
+        // Keep the chevron clear of an adjacent lens at narrow widths.
         let arrow_left = if self.mirrored {
             arrow_x - ARROW
         } else {
             arrow_x
         };
         if arrow_left >= clip.x && arrow_left + ARROW <= clip.x + clip.width {
-            renderer.fill_text(
-                text::Text {
-                    align_x,
-                    shaping: text::Shaping::Basic,
-                    ..line(
-                        Icon::ArrowDropDown.codepoint().to_string(),
-                        font::ICONS,
-                        ARROW,
-                        ARROW,
-                        ARROW,
-                    )
+            let area = Rectangle::new(
+                Point::new(arrow_left, bounds.center_y() - ARROW / 2.),
+                Size::new(ARROW, ARROW),
+            );
+            let Some(visible) = area.intersection(&clip) else {
+                return;
+            };
+            state.arrow.try_draw(
+                renderer,
+                if open {
+                    Icon::KeyboardArrowUp
+                } else {
+                    Icon::ArrowDropDown
                 },
-                Point::new(arrow_x, bounds.center_y()),
                 content,
-                clip,
+                area,
+                visible,
             );
         }
     }

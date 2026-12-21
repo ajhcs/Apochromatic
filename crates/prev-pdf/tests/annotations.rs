@@ -7,7 +7,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use prev_pdf::annotation::{
-    Annotation, Field, FieldKind, Kind, LineEnd, Rgb, StampContent, TextMarkup, TextRun, new_id,
+    Annotation, Field, FieldKind, Font, Kind, LineEnd, Rgb, StampContent, TextMarkup, TextRun,
+    new_id,
 };
 use prev_pdf::engine::{Bitmap, Document, Engine};
 use prev_pdf::geometry::{PixelRect, Point, Quad, Rect};
@@ -94,6 +95,8 @@ fn every_kind() -> Vec<Annotation> {
         Annotation::new(new_id(), Kind::Note, Rect::new(560.0, 72.0, 580.0, 92.0)),
     ];
     for annotation in &mut annotations {
+        // Existing red annotations must still round-trip after palette changes.
+        annotation.style.color = Some(Rgb::new(0.9, 0.1, 0.1));
         annotation.contents = format!("{:?}", std::mem::discriminant(&annotation.kind));
         annotation.subject = Some("Test".into());
     }
@@ -256,6 +259,65 @@ fn image_stamps_keep_transparency_and_survive_moves() {
     assert_eq!(pixel(reopened.as_ref(), 150.0, 350.0), [255, 255, 255, 255]);
     let read = reopened.annotations(0).unwrap();
     assert_eq!(read[0].subject.as_deref(), Some("Signature"));
+}
+
+#[test]
+fn folded_notes_remain_editable_without_restyling_imported_comments() {
+    let fixture = common::assemble_pdf(&[
+        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /Annots [4 0 R] >>".to_vec(),
+        b"<< /Type /Annot /Subtype /Text /Name /Help /NM (imported) /Contents (Original) \
+            /Rect [24 24 48 48] /C [1 0.8 0.5] >>"
+            .to_vec(),
+    ]);
+    let (_dir, mut document) = open(&fixture);
+    let mut imported = document.annotations(0).unwrap().remove(0);
+    imported.contents = "Edited".into();
+    document.update_annotation(0, &imported, None).unwrap();
+
+    let mut note = Annotation::new(new_id(), Kind::Note, Rect::new(100., 100., 124., 124.));
+    note.contents = "Remember".into();
+    note.style.color = Some(Rgb::from_rgb8(255, 200, 122));
+    document.add_annotation(0, &note, None).unwrap();
+    let star = pixel(document.as_ref(), 110., 110.);
+    assert!(star[0] < 150 && star[1] < 120 && star[2] > 160, "{star:?}");
+    assert_eq!(
+        pixel(document.as_ref(), 122., 122.),
+        [255; 4],
+        "turned corner"
+    );
+
+    let (_dir, mut reopened, bytes) = reopen(&mut document);
+    let pdf = mupdf::pdf::PdfDocument::from_bytes(&bytes).unwrap();
+    let page = pdf.load_pdf_page(0).unwrap();
+    for annotation in page.annotations() {
+        let object = annotation.object();
+        let ours = annotation.contents().unwrap() == Some("Remember");
+        assert_eq!(object.get_dict("ApochromaticNote").unwrap().is_some(), ours);
+        let name = object.get_dict("Name").unwrap().unwrap().as_name().unwrap();
+        assert_eq!(name, if ours { "Comment" } else { "Help" }.as_bytes());
+    }
+    let mut moved = note.translated(50., 0.);
+    moved.style.color = Some(BLUE);
+    moved.contents = "Remember this".into();
+    reopened.update_annotation(0, &moved, None).unwrap();
+    let (_dir, saved, _) = reopen(&mut reopened);
+    let read = saved
+        .annotations(0)
+        .unwrap()
+        .into_iter()
+        .find(|a| a.id == note.id)
+        .unwrap();
+    assert_eq!(read.kind, Kind::Note);
+    assert_eq!(read.contents, moved.contents);
+    assert_eq!(read.style.color, Some(BLUE));
+    assert_eq!(
+        pixel(saved.as_ref(), 160., 110.),
+        [255; 4],
+        "light star on dark paper"
+    );
+    assert_eq!(pixel(saved.as_ref(), 155., 105.), [0, 0, 255, 255]);
 }
 
 #[test]
@@ -558,6 +620,64 @@ fn reddish(pixel: [u8; 4]) -> bool {
 
 fn blackish(pixel: [u8; 4]) -> bool {
     pixel[0] < 70 && pixel[1] < 70 && pixel[2] < 70
+}
+
+#[test]
+fn bundled_typefaces_embed_in_editable_appearance_streams() {
+    use mupdf::pdf::{PdfDocument, PdfObject};
+    fn entry(object: &PdfObject, name: &str) -> PdfObject {
+        object
+            .get_dict(name)
+            .unwrap()
+            .unwrap_or_else(|| panic!("missing /{name}"))
+    }
+    for (font, expected) in [
+        (Font::RobotoFlex, "RobotoFlex"),
+        (Font::DmSerif, "DMSerifDisplay"),
+        (Font::PatrickHand, "PatrickHand"),
+        (Font::DancingScript, "DancingScript"),
+    ] {
+        let (_dir, mut document) = open(&common::form_fixture());
+        let mut text = Annotation::new(new_id(), Kind::FreeText, Rect::new(72., 400., 540., 470.));
+        text.style.color = None;
+        text.style.font = font;
+        text.style.font_size = 26.;
+        text.contents = "Moonlight".into();
+        document.add_annotation(0, &text, None).unwrap();
+        let (_dir, reopened, bytes) = reopen(&mut document);
+        let found = reopened
+            .annotations(0)
+            .unwrap()
+            .into_iter()
+            .find(|a| a.id == text.id)
+            .unwrap();
+        assert_eq!(found.style.font, font);
+        assert_eq!(found.contents, text.contents);
+        assert!(found.runs.is_empty());
+
+        // Check the resources used to draw the box itself, independently
+        // of the rich style and the font loader on the reading machine.
+        let pdf = PdfDocument::from_bytes(&bytes).unwrap();
+        let page = pdf.load_pdf_page(0).unwrap();
+        let annotation = page
+            .annotations()
+            .find(|a| a.contents().unwrap() == Some("Moonlight"))
+            .unwrap();
+        let normal = entry(&entry(&annotation.object(), "AP"), "N");
+        let fonts = entry(&entry(&normal, "Resources"), "Font");
+        let face = fonts.get_dict_val(0).unwrap().unwrap();
+        let name = String::from_utf8(entry(&face, "BaseFont").as_name().unwrap()).unwrap();
+        assert!(
+            name.replace([' ', '-'], "").contains(expected),
+            "{font:?} embedded as {name}"
+        );
+        let cid = entry(&face, "DescendantFonts")
+            .get_array(0)
+            .unwrap()
+            .unwrap();
+        let file = entry(&entry(&cid, "FontDescriptor"), "FontFile2");
+        assert!(!file.read_stream().unwrap().is_empty(), "{font:?}");
+    }
 }
 
 #[test]

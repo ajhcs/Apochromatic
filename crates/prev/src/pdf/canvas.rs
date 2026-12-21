@@ -24,15 +24,21 @@ const LINE_SCROLL_ZOOM: f32 = 1.1;
 
 pub struct PageCanvas<'a, Message> {
     viewer: &'a PdfViewer,
+    insets: (f32, f32),
     on_message: Box<dyn Fn(PdfMessage) -> Message + 'a>,
     /// Page background, black in slideshow.
     backdrop: Option<Color>,
 }
 
 impl<'a, Message> PageCanvas<'a, Message> {
-    pub fn new(viewer: &'a PdfViewer, on_message: impl Fn(PdfMessage) -> Message + 'a) -> Self {
+    pub fn new(
+        viewer: &'a PdfViewer,
+        insets: (f32, f32),
+        on_message: impl Fn(PdfMessage) -> Message + 'a,
+    ) -> Self {
         Self {
             viewer,
+            insets,
             on_message: Box::new(on_message),
             backdrop: None,
         }
@@ -53,7 +59,7 @@ struct State {
     pan_from: Option<iced::Point>,
     last_click: Option<Click>,
     modifiers: Modifiers,
-    reported_view: Option<Area>,
+    reported_view: Option<(Area, (f32, f32))>,
 }
 
 /// The part of the canvas shown by the enclosing scrollable, in document space.
@@ -188,12 +194,18 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
         let state = tree.state.downcast_mut::<State>();
         let bounds = layout.bounds();
 
-        // Report the visible area whenever it changes: scrolling and resizing.
-        let view = visible_area(bounds, viewport);
-        if state.reported_view != Some(view) && view.width > 0.0 && view.height > 0.0 {
-            state.reported_view = Some(view);
-            if view != self.viewer.view {
-                shell.publish((self.on_message)(PdfMessage::ViewChanged(view)));
+        // Fit and navigation use the unobscured area. Drawing below uses
+        // the entire viewport, including the backdrop behind both bars.
+        let (top, bottom) = self.insets;
+        let view = visible_area(bounds, viewport).inset_vertical(top, bottom);
+        let reported = (view, self.insets);
+        if state.reported_view != Some(reported) && view.width > 0.0 && view.height > 0.0 {
+            state.reported_view = Some(reported);
+            if reported != (self.viewer.view, self.viewer.bar_insets) {
+                shell.publish((self.on_message)(PdfMessage::ViewChanged(
+                    view,
+                    self.insets,
+                )));
             }
         }
 
@@ -285,7 +297,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
                 let lines = wheel_steps(delta);
                 if lines != 0.0 {
                     let factor = LINE_SCROLL_ZOOM.powf(lines);
-                    let anchor = (position.x - viewport.x, position.y - viewport.y);
+                    let anchor = (position.x - viewport.x, position.y - viewport.y - top);
                     shell.publish((self.on_message)(PdfMessage::Zoom(Zoom::By {
                         factor,
                         anchor,

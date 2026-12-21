@@ -1978,6 +1978,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Leaf<'_, Message> {
         } else {
             None
         };
+        let viewport = super::overlay_area(viewport);
         let bar = bar_overlay(
             &mut self.bar,
             self.editing.as_ref(),
@@ -1985,7 +1986,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Leaf<'_, Message> {
             self.size,
             state,
             bar_tree,
-            viewport,
+            &viewport,
             text,
         );
         let go = match (&mut self.go, &state.link_shown, children.next()) {
@@ -2007,6 +2008,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Leaf<'_, Message> {
                             content,
                             tree,
                             end: end + text,
+                            top: viewport.y,
                             rtl,
                             link,
                             on_link_click: &*self.on_link_click,
@@ -2222,6 +2224,7 @@ struct Go<'a, 'b, Message> {
     tree: &'a mut Tree,
     /// The link's last line, in the window.
     end: Rectangle,
+    top: f32,
     rtl: bool,
     link: Uri,
     on_link_click: &'a dyn Fn(Uri) -> Message,
@@ -2247,7 +2250,7 @@ impl<Message> overlay::Overlay<Message, Theme, iced::Renderer> for Go<'_, '_, Me
         } else {
             self.end.x + self.end.width + GO_GAP
         };
-        let y = self.end.center_y() - size.height / 2.0;
+        let y = (self.end.center_y() - size.height / 2.0).max(self.top);
         node.move_to(Point::new(
             x.min(bounds.width - size.width).max(0.0),
             y.min(bounds.height - size.height).max(0.0),

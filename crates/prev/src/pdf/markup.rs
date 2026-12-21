@@ -4,6 +4,20 @@
 use prev_pdf::annotation::{Annotation, Kind, LineEnd, Style, TextMarkup, new_id};
 use prev_pdf::geometry::{Point, Rect};
 
+use super::notation::Notation;
+
+/// The same faces as the font loader in prev-pdf, at their bundled weights.
+pub fn bundled_font(font: prev_pdf::annotation::Font) -> Option<iced::Font> {
+    use prev_pdf::annotation::Font;
+    match font {
+        Font::RobotoFlex => Some(iced::Font::with_name("Roboto Flex")),
+        Font::DmSerif => Some(iced::Font::with_name("DM Serif Display")),
+        Font::DancingScript => Some(super::signature::FONT),
+        Font::PatrickHand => Some(iced::Font::with_name("Patrick Hand")),
+        Font::Helvetica | Font::Courier | Font::Times => None,
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Shape {
     Rectangle,
@@ -561,7 +575,6 @@ pub fn recognize(points: &[Point]) -> Sketched {
     }
 }
 
-/// The annotation a finished stroke becomes with the draw or sketch tool.
 /// A freehand stroke evened out and made dense: pointer positions come
 /// rounded and far apart, which drawn as they are gives a jagged line.
 /// Each point moves toward its neighbours (weights 1, 2, 1), twice, then
@@ -604,31 +617,47 @@ pub fn smooth(points: &[Point]) -> Vec<Point> {
     dense
 }
 
+/// Sketch recognizes closed gestures as hand-drawn ink. Its fitted mark
+/// follows the gesture's own outline instead of padding a text selection.
+/// Draw keeps the original stroke, and precise shapes use shape_annotation.
 pub fn stroke_annotation(points: &[Point], sketch: bool, style: Style) -> Option<Annotation> {
     let points = thin(points, 0.75);
     if points.is_empty() {
         return None;
     }
-    let rect = bounds(&points);
     let recognized = if sketch {
         recognize(&points)
     } else {
         Sketched::Freehand
     };
-    let kind = match recognized {
-        Sketched::Line => Kind::Line {
-            start: points[0],
-            end: points[points.len() - 1],
-            endings: (LineEnd::None, LineEnd::None),
-        },
-        Sketched::Rectangle => Kind::Square,
-        Sketched::Oval => Kind::Circle,
-        Sketched::Freehand => Kind::Ink(vec![smooth(&points)]),
-    };
-    let rect = match &kind {
-        Kind::Line { start, end, .. } => normalized(*start, *end),
-        Kind::Ink(strokes) => bounds(&strokes[0]),
-        _ => rect,
+    let (kind, rect) = match recognized {
+        Sketched::Line => {
+            let (start, end) = (points[0], points[points.len() - 1]);
+            (
+                Kind::Line {
+                    start,
+                    end,
+                    endings: (LineEnd::None, LineEnd::None),
+                },
+                normalized(start, end),
+            )
+        }
+        Sketched::Rectangle | Sketched::Oval => {
+            let mark = if recognized == Sketched::Rectangle {
+                Notation::Box
+            } else {
+                Notation::Circle
+            };
+            let rect = bounds(&points);
+            let seed =
+                points[0].x.to_bits().rotate_left(13) ^ points[0].y.to_bits() ^ points.len() as u32;
+            return Some(mark.annotation(rect, style, seed).reframed(rect));
+        }
+        Sketched::Freehand => {
+            let stroke = smooth(&points);
+            let rect = bounds(&stroke);
+            (Kind::Ink(vec![stroke]), rect)
+        }
     };
     let mut annotation = Annotation::new(new_id(), kind, rect);
     annotation.style = style;
@@ -713,6 +742,31 @@ mod tests {
             .map(|index| Point::new(index as f32 * 5.0, if index % 2 == 0 { 0.0 } else { 30.0 }))
             .collect();
         assert_eq!(recognize(&zigzag), Sketched::Freehand);
+    }
+
+    #[test]
+    fn sketch_keeps_a_hand_drawn_outline_and_draw_keeps_the_stroke() {
+        let rect = Rect::new(10., 10., 110., 70.);
+        for (points, notation) in [
+            (circle_points(Point::new(100., 100.), 40.), Notation::Circle),
+            (rectangle_points(rect), Notation::Box),
+        ] {
+            let sketch = stroke_annotation(&points, true, Style::default()).unwrap();
+            assert_eq!(sketch.subject.as_deref(), Some(notation.subject()));
+            assert!(matches!(sketch.kind, Kind::Ink(ref strokes) if strokes.len() == 2));
+            let frame = sketch.frame();
+            let original = bounds(&points);
+            assert!((frame.width() - original.width()).abs() < 0.01);
+            assert!((frame.height() - original.height()).abs() < 0.01);
+            let drawn = stroke_annotation(&points, false, Style::default()).unwrap();
+            assert!(matches!(drawn.kind, Kind::Ink(strokes) if strokes.len() == 1));
+        }
+        let start = Point::new(10., 10.);
+        let end = Point::new(60., 70.);
+        assert_eq!(
+            shape_annotation(Shape::Rectangle, start, end, Style::default()).kind,
+            Kind::Square
+        );
     }
 
     #[test]

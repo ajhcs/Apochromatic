@@ -172,7 +172,11 @@ pub fn paint(frame: &mut Frame, annotation: &Annotation, mapping: &Mapping, devi
             style: markup,
             quads,
         } => {
-            let rgb = style.color.unwrap_or(Rgb::new(1.0, 0.86, 0.2));
+            let (tint, ink) = super::viewer::editing::HIGHLIGHT_COLORS[0];
+            let rgb = style.color.unwrap_or(match markup {
+                TextMarkup::Highlight => tint,
+                _ => ink,
+            });
             for quad in quads {
                 let bounds = quad.bounds();
                 match markup {

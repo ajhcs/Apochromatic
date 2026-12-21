@@ -6,7 +6,7 @@ This fork removes the assistant, model and API key setup, and external agent con
 
 ## Windows
 
-Build from source using the [Windows instructions](#building) below. Run **Apochromatic.exe** in the build output folder. If using a portable zip, extract the folder first and keep its DLLs beside the executable. Production builds use %APPDATA%\Apochromatic. Development builds use %APPDATA%\Apochromatic-dev.
+For local development, see [Windows setup and tasks](docs/WINDOWS-DEV.md). Build from source using the [Windows instructions](#building) below. Run **Apochromatic.exe** in the build output folder. If using a portable zip, extract the folder first and keep its DLLs beside the executable. Production builds use %APPDATA%\Apochromatic. Development builds use %APPDATA%\Apochromatic-dev.
 
 PDF and photo edits can save in place. Work on copies when you want to keep the originals separate.
 
@@ -16,9 +16,11 @@ Choose **Open file**, press **Ctrl+O**, or drop files into the window. The five 
 
 **Try markup** opens a local practice PDF with markup enabled. On Windows the sample lives at %APPDATA%\Apochromatic\Markup playground.pdf. Your edits stay there between sessions.
 
-To make a hand-drawn mark, choose **Markup** and then the sparkle icon for **Rough Notation**. Pick a color and style, then drag across the page or image. You can also select PDF text first. Try a circle, underline, box, highlight, strike-through, cross-out or brackets. Each mark is editable PDF ink. The image editor uses the same paths for its markup layer.
+Choose **Markup** and open **Mark** to underline, circle, box, highlight, strike through, cross out or bracket a passage. Drag to draw, or start with a PDF text selection. Hand-drawn strokes use editable PDF ink. The image editor uses the same paths for its markup layer.
 
-The welcome screen uses [liquid-rust](https://github.com/al1h3n/liquid-rust) with a software fallback. The drawing tools adapt [Rough Notation](https://github.com/rough-stuff/rough-notation) to native Rust. See [third-party notices](docs/THIRD-PARTY.md) for the source revisions and licenses.
+On supported GPUs, the toolbar blurs the actual document behind it as you scroll. Hover or activate a tool to see a small glass lens enlarge its icon. The center stays sharp as focus softens toward the curved edge. Labels retain their original size. Use Settings to switch between docked and floating controls.
+
+The welcome screen and frosted panes use [liquid-rust](https://github.com/al1h3n/liquid-rust) with a software fallback. The drawing tools adapt [Rough Notation](https://github.com/rough-stuff/rough-notation) to native Rust. See [third-party notices](docs/THIRD-PARTY.md) for the source revisions and licenses.
 
 ## Features
 

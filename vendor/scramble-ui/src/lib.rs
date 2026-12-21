@@ -19,11 +19,13 @@ pub mod motion;
 pub mod omarchy;
 pub mod popover;
 pub mod probe;
+mod refract;
 pub mod resize;
 pub mod scheme;
 pub mod smooth;
 pub mod source_editor;
 pub mod style;
+mod symbol;
 
 pub use button::{button, icon_button, with_icon};
 pub use font::{Type, aligned, aligned_to, styled};

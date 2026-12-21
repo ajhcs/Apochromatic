@@ -594,12 +594,22 @@ impl ImageWindow {
         let (width, height) = self.items.get(self.current)?.size?;
         let image = (width as f32, height as f32);
         let viewport = (self.view.2, self.view.3);
-        // Fit within the same mat as a PDF page. Keep the full viewport
-        // for placement so that zoom anchors and selections stay aligned.
-        let inset = 2.0 * crate::pdf::layout::MARGIN;
-        let frame = ((viewport.0 - inset).max(1.0), (viewport.1 - inset).max(1.0));
-        let zoom = view::resolve_zoom(self.fit, image, frame);
-        Some(view::place(image, zoom, viewport))
+        Some(view::place_in_view(
+            image,
+            self.fit,
+            viewport,
+            component::bar_insets(false),
+            crate::pdf::layout::MARGIN,
+        ))
+    }
+
+    /// Centre of the unobscured canvas, in full viewport coordinates.
+    fn view_center(&self) -> (f32, f32) {
+        let (top, bottom) = component::bar_insets(false);
+        (
+            self.view.2 / 2.0,
+            ((self.view.3 + top - bottom) / 2.0).clamp(0.0, self.view.3),
+        )
     }
 
     /// Loads the current image first, then the others one at a time for
@@ -1222,7 +1232,7 @@ impl ImageWindow {
         let Some(before) = self.placement() else {
             return Task::none();
         };
-        let anchor = anchor.unwrap_or((self.view.2 / 2.0, self.view.3 / 2.0));
+        let anchor = anchor.unwrap_or_else(|| self.view_center());
         let fraction =
             view::image_fraction(&before, self.view.0 + anchor.0, self.view.1 + anchor.1);
         self.fit = Fit::Zoom(zoom.clamp(view::MIN_ZOOM, view::MAX_ZOOM));
@@ -1247,11 +1257,9 @@ impl ImageWindow {
             return None;
         }
         let placement = self.placement()?;
-        let fraction = view::image_fraction(
-            &placement,
-            self.view.0 + self.view.2 / 2.0,
-            self.view.1 + self.view.3 / 2.0,
-        );
+        let center = self.view_center();
+        let fraction =
+            view::image_fraction(&placement, self.view.0 + center.0, self.view.1 + center.1);
         Some((placement.zoom, fraction))
     }
 
@@ -1267,8 +1275,9 @@ impl ImageWindow {
             return self.schedule();
         };
         let (x, y) = view::fraction_to_content(&placement, fraction);
-        let x = (x - self.view.2 / 2.0).clamp(0.0, (placement.content.0 - self.view.2).max(0.0));
-        let y = (y - self.view.3 / 2.0).clamp(0.0, (placement.content.1 - self.view.3).max(0.0));
+        let center = self.view_center();
+        let x = (x - center.0).clamp(0.0, (placement.content.0 - self.view.2).max(0.0));
+        let y = (y - center.1).clamp(0.0, (placement.content.1 - self.view.3).max(0.0));
         self.view.0 = x;
         self.view.1 = y;
         let offset = scrollable::AbsoluteOffset {
@@ -2016,7 +2025,7 @@ impl ImageWindow {
             || self.export_dialog_open()
             || self.close_prompt
             || self.markup_holds_bars();
-        let bars = component::window_bars(self.toolbar(), markup_bar, content.into(), shown);
+        let bars = component::window_bars(self.toolbar(bottom), markup_bar, content.into(), shown);
         // The panels on the right run the window's whole height, and the
         // bars end where they begin.
         let mut window = iced::widget::Row::new().push(bars).height(Fill);
@@ -2135,9 +2144,9 @@ impl ImageWindow {
 
     /// The toolbar, with groups that do not fit the window's width in a
     /// "More" menu at its end.
-    fn toolbar(&self) -> Element<'_, Message> {
+    fn toolbar(&self, has_markup: bool) -> Element<'_, Message> {
         component::toolbar(iced::widget::responsive(move |size| {
-            self.toolbar_at(size.width)
+            component::with_toolbar_tips(has_markup, || self.toolbar_at(size.width))
         }))
     }
 
@@ -2736,13 +2745,10 @@ impl ImageWindow {
     }
 }
 
-/// Room above sidebars and panels for the toolbar when it floats.
+/// Keep sidebar controls clear of both docked and floating bars.
 fn below_bars(element: Element<'_, Message>, bottom_bar: bool) -> Element<'_, Message> {
-    component::between_bars(
-        element,
-        component::floating_room(true),
-        component::floating_room(bottom_bar),
-    )
+    let (top, bottom) = component::bar_insets(bottom_bar);
+    component::between_bars(element, top, bottom)
 }
 
 /// The inspector's heading for a group of the camera's fields.

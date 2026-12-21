@@ -260,7 +260,7 @@ pub const SLIDER_TRACK: f32 = 6.0;
 pub const SLIDER_GAP: f32 = 1.5;
 pub const SLIDER_HEIGHT: f32 = 44.0;
 
-/// The M3 switch.
+/// A compact bright thumb on a quiet translucent rail.
 pub fn switch(theme: &Theme, status: toggler::Status) -> toggler::Style {
     let scheme = Scheme::of(theme);
     let (toggled, hovered, disabled) = match status {
@@ -269,11 +269,19 @@ pub fn switch(theme: &Theme, status: toggler::Status) -> toggler::Style {
         toggler::Status::Disabled { is_toggled } => (is_toggled, false, true),
     };
     let (track, handle, outline) = if toggled {
-        (scheme.primary, scheme.on_primary, scheme.primary)
+        (
+            if scheme.dark {
+                scheme.primary_container
+            } else {
+                scheme.primary
+            },
+            Color::WHITE,
+            scheme.primary,
+        )
     } else {
         (
-            scheme.surface_container_highest,
-            scheme.outline,
+            blend(scheme.surface, scheme.on_surface, 0.23),
+            Color::WHITE,
             scheme.outline,
         )
     };
@@ -284,14 +292,14 @@ pub fn switch(theme: &Theme, status: toggler::Status) -> toggler::Style {
     };
     toggler::Style {
         background: glass::face(track, !toggled).scale_alpha(if disabled { 0.38 } else { 1.0 }),
-        background_border_width: 1.0,
-        background_border_color: faded(outline, if disabled { 0.28 } else { 0.72 }),
-        foreground: glass::face(handle, false).scale_alpha(if disabled { 0.38 } else { 1.0 }),
-        foreground_border_width: 0.0,
-        foreground_border_color: Color::TRANSPARENT,
+        background_border_width: 0.7,
+        background_border_color: faded(outline, if disabled { 0.08 } else { 0.25 }),
+        foreground: faded(handle, if disabled { 0.45 } else { 1.0 }).into(),
+        foreground_border_width: 0.65,
+        foreground_border_color: faded(Color::BLACK, 0.09),
         text_color: Some(scheme.on_surface),
         border_radius: None,
-        padding_ratio: if toggled { 0.108 } else { 0.16 },
+        padding_ratio: 0.105,
     }
 }
 

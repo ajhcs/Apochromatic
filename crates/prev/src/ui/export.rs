@@ -12,10 +12,8 @@ use super::dropdown::{self, Entry};
 use super::{Icon, Type, component, style};
 use crate::image::editor;
 
-/// The export button: a menu of `export` and `print`, lit in the tonal
-/// button's colors as the window's main action, open while `open` and
-/// asking to open or close with `on_toggle`. While neither can be done,
-/// the button is dimmed.
+/// Export and print share the menu. Show the active lens only when
+/// this menu is open or hovered, just like other tool buttons.
 pub fn menu<'a, Message: Clone + 'a>(
     tip: String,
     export: Option<Message>,
@@ -35,7 +33,6 @@ pub fn menu<'a, Message: Clone + 'a>(
     }
     dropdown::icon_menu(Icon::FileExport, items)
         .size(ButtonSize::Small)
-        .selected(true)
         .tip(tip)
         .open(open, on_toggle)
         .into()

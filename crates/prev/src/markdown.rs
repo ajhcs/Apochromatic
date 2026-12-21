@@ -1375,7 +1375,7 @@ impl MarkdownWindow {
         if self.inline.is_none() {
             return Task::none();
         }
-        let covered = component::floating_room(true);
+        let covered = component::bar_insets(false).0;
         iced::advanced::widget::operate(leaf::ShowCaret::new(self.scroll_id.clone(), covered))
             .map(Message::Reveal)
     }
@@ -2842,7 +2842,8 @@ impl MarkdownWindow {
         if self.current.is_none() {
             return Task::none();
         }
-        iced::advanced::widget::operate(find::Reveal::new(self.scroll_id.clone()))
+        let covered = component::bar_insets(false).0;
+        iced::advanced::widget::operate(find::Reveal::new(self.scroll_id.clone(), covered))
             .map(Message::Reveal)
     }
 
@@ -3345,7 +3346,8 @@ impl MarkdownWindow {
         } else {
             self.rendered(theme, &self.query, &self.found, true)
         };
-        let top = 32.0 + component::floating_room(true);
+        // Pad the page inside the scroller so the text moves behind the glass.
+        let top = 32.0 + component::bar_insets(false).0;
         let width = if self.full_width {
             f32::INFINITY
         } else {
@@ -3390,7 +3392,7 @@ impl MarkdownWindow {
                 Kind::Text => Syntax::Plain,
             },
             padding: Padding {
-                top: 12.0 + component::floating_room(true),
+                top: 12.0 + component::bar_insets(false).0,
                 right: 16.0,
                 bottom: 12.0,
                 left: 16.0,
@@ -3463,12 +3465,9 @@ impl MarkdownWindow {
             ),
         );
         if self.kind == Kind::Markdown {
-            // The filled icon shows a column with margins. The outline
-            // would look like three columns.
             bar.tool(
                 component::tip(
                     ui::icon_button(Icon::WidthNormal)
-                        .always_filled()
                         .selected(!self.full_width)
                         .on_press(Message::ToggleFullWidth),
                     crate::fl!("markdown-limit-width"),
@@ -3559,7 +3558,7 @@ impl MarkdownWindow {
         for version in &self.versions {
             content = content.push(
                 crate::row![
-                    ui::icon(Icon::History, 20).style(style::on_surface_variant),
+                    ui::icon::symbol(Icon::History, 20.0),
                     crate::column![
                         ui::styled(versions::describe_age(version.saved_at), Type::BodyMedium),
                         ui::styled(crate::info::human_size(version.size), Type::BodySmall)
@@ -3574,6 +3573,17 @@ impl MarkdownWindow {
             );
         }
         content.into()
+    }
+}
+
+/// Inline menus render above the toolbar. Exclude the covered part of the
+/// page from their anchors, even when the document scrolls beneath it.
+fn overlay_area(viewport: &iced::Rectangle) -> iced::Rectangle {
+    let top = component::bar_insets(false).0;
+    iced::Rectangle {
+        y: viewport.y + top,
+        height: (viewport.height - top).max(0.0),
+        ..*viewport
     }
 }
 
@@ -3601,7 +3611,7 @@ fn format_bar<'a>(session: u64, formats: &Formats, link_id: Id) -> Element<'a, M
             .size(Type::BodyLarge.size())
             .font(Type::BodyLarge.font(false));
         bar = bar
-            .push(ui::icon(Icon::Link, 20).style(style::on_surface_variant))
+            .push(ui::icon::symbol(Icon::Link, 20.0))
             .push(field)
             .push(tool(
                 Icon::Check,

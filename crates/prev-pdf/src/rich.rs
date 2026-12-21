@@ -45,10 +45,14 @@ pub fn to_xhtml(runs: &[TextRun]) -> String {
 
 /// `/DS`: the style the runs build on, from the box's own style.
 pub fn default_style(style: &Style) -> String {
-    let family = match style.font {
-        Font::Helvetica => "Helvetica",
-        Font::Times => "Times-Roman",
-        Font::Courier => "Courier",
+    let fallback = match style.font.resource_name() {
+        "TiRo" => "Times-Roman",
+        "Cour" => "Courier",
+        _ => "Helvetica",
+    };
+    let family = match style.font.bundled_name() {
+        Some(face) => format!("'{face}',{fallback}"),
+        None => fallback.to_owned(),
     };
     let align = match style.align {
         Align::Left => "left",
@@ -60,6 +64,18 @@ pub fn default_style(style: &Style) -> String {
         style.font_size,
         hex(style.text_color)
     )
+}
+
+/// Only recognize the exact family names we bundle. CSS from other PDF
+/// editors continues to use its original /DA fallback in the text editor.
+pub(crate) fn bundled_font(style: &str) -> Option<Font> {
+    style.split(';').find_map(|declaration| {
+        let (key, value) = declaration.split_once(':')?;
+        if !key.trim().eq_ignore_ascii_case("font-family") {
+            return None;
+        }
+        Font::from_bundled_name(value.split(',').next()?.trim().trim_matches(['\'', '"']))
+    })
 }
 
 /// The runs `/RC` holds, or `None` when it cannot be read.

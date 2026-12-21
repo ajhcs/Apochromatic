@@ -51,13 +51,13 @@ impl<Message> Popover<'_, Message> {
 
 /// An M3 menu surface around `content`.
 pub fn surface<'a, Message: 'a>(content: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
-    iced::widget::container(content)
+    let panel = iced::widget::container(content)
         .padding([8, 0])
         .style(|theme: &Theme| {
             let scheme = Scheme::of(theme);
-            glass::surface(&scheme, shape::LARGE, 0.98)
-        })
-        .into()
+            glass::surface(&scheme, shape::LARGE, if scheme.dark { 0.94 } else { 0.83 })
+        });
+    glass::sheet(panel, shape::LARGE)
 }
 
 impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer> for Popover<'a, Message> {

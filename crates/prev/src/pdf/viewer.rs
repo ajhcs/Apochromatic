@@ -94,8 +94,8 @@ pub enum Zoom {
 
 #[derive(Debug, Clone)]
 pub enum PdfMessage {
-    /// The visible part of the document, in document space.
-    ViewChanged(Area),
+    /// Unobscured document area and top/bottom glass overlay heights.
+    ViewChanged(Area, (f32, f32)),
     DeviceScale(f32),
     DisplayReady(usize, Option<SharedDisplay>),
     PreviewReady(usize, Option<Handle>),
@@ -195,6 +195,7 @@ pub struct PdfViewer {
     pub fit: Fit,
     pub layout: Layout,
     pub view: Area,
+    pub(super) bar_insets: (f32, f32),
     pub device_scale: f32,
     /// The page the view is anchored to, for single page modes and fits.
     pub current: usize,
@@ -278,6 +279,7 @@ impl PdfViewer {
             fit,
             layout,
             view,
+            bar_insets: (0.0, 0.0),
             device_scale: 1.0,
             current: 0,
             displays: HashMap::new(),
@@ -422,13 +424,18 @@ impl PdfViewer {
         }
     }
 
+    fn painted_area(&self) -> Area {
+        let (top, bottom) = self.bar_insets;
+        self.view.inset_vertical(-top, -bottom)
+    }
+
     /// Whether every tile the view needs of `page` is drawn at its current
     /// generation.
     pub fn page_tiles_ready(&self, page: usize) -> bool {
         let Some(area) = self.layout.page_area(page) else {
             return true;
         };
-        layout::visible_tiles(&area, &self.view, self.device_scale)
+        layout::visible_tiles(&area, &self.painted_area(), self.device_scale)
             .iter()
             .all(|tile| self.tiles.contains_key(&self.tile_key(page, tile)))
     }
@@ -466,9 +473,10 @@ impl PdfViewer {
 
     pub fn update(&mut self, message: PdfMessage) -> Task<PdfMessage> {
         match message {
-            PdfMessage::ViewChanged(view) => {
+            PdfMessage::ViewChanged(view, insets) => {
                 let resized = (view.width, view.height) != (self.view.width, self.view.height);
                 self.view = view;
+                self.bar_insets = insets;
                 if let Some((zoom, fraction)) = self.pending_view.take() {
                     self.center_on(zoom, fraction);
                     return self.schedule();
@@ -482,7 +490,7 @@ impl PdfViewer {
                 // pages are laid out again in the new width, or a window
                 // leaving fullscreen keeps the fullscreen's wide margins.
                 if resized {
-                    self.keep_position(|viewer| viewer.relayout());
+                    self.relayout_in_place();
                     self.resized_at = Some(Instant::now());
                     return Task::batch([self.schedule(), self.settle_later()]);
                 }
@@ -577,7 +585,12 @@ impl PdfViewer {
             PdfMessage::Pan { .. } => Task::none(),
             PdfMessage::SetMode(mode) => {
                 self.mode = mode;
-                self.keep_position(|viewer| viewer.relayout());
+                if mode == ViewMode::SinglePage {
+                    self.relayout();
+                    self.scroll_to(0.0, 0.0);
+                } else {
+                    self.relayout_in_place();
+                }
                 self.schedule()
             }
             PdfMessage::GoTo { page, point } => self.go_to(page, point),
@@ -639,21 +652,22 @@ impl PdfViewer {
         }
     }
 
-    /// Runs a relayout while keeping the point at the top-left of the view
-    /// (or the page start in single page modes) in place.
-    fn keep_position(&mut self, change: impl FnOnce(&mut Self)) {
-        let anchor = self.layout.hit_nearest(self.view.x, self.view.y);
-        change(self);
-        if let Some((page, point)) = anchor {
-            // Continuous and two-page views scroll through every page, so
-            // they keep the point; a single page shows from its top.
-            if self.mode != ViewMode::SinglePage {
-                if let Some((x, y)) = self.layout.to_document(page, point) {
-                    self.scroll_to(x, y);
-                }
-            } else {
-                self.scroll_to(0.0, 0.0);
-            }
+    /// Keep the top-left point and its distance from the page edge. A
+    /// toolbar change must preserve both the first margin and a zoomed
+    /// single page's pan position.
+    fn relayout_in_place(&mut self) {
+        let anchor = self
+            .layout
+            .hit_nearest(self.view.x, self.view.y)
+            .and_then(|(page, point)| {
+                let (x, y) = self.layout.to_document(page, point)?;
+                Some((page, point, x - self.view.x, y - self.view.y))
+            });
+        self.relayout();
+        if let Some((page, point, dx, dy)) = anchor
+            && let Some((x, y)) = self.layout.to_document(page, point)
+        {
+            self.scroll_to(x - dx, y - dy);
         }
     }
 
@@ -822,7 +836,8 @@ impl PdfViewer {
     /// Renders what the view needs, cancels what it no longer needs.
     pub fn schedule(&mut self) -> Task<PdfMessage> {
         let mut tasks = Vec::new();
-        let visible = self.layout.visible_pages(&self.view);
+        let painted = self.painted_area();
+        let visible = self.layout.visible_pages(&painted);
         let mut wanted_pages: Vec<usize> = visible.clone();
         // Prefetch the pages around the visible ones.
         if let (Some(&first), Some(&last)) = (visible.iter().min(), visible.iter().max()) {
@@ -858,7 +873,7 @@ impl PdfViewer {
             if self.resized_at.is_some() && self.has_stand_ins(page) {
                 continue;
             }
-            for tile in layout::visible_tiles(&area, &self.view, self.device_scale) {
+            for tile in layout::visible_tiles(&area, &painted, self.device_scale) {
                 let key = self.tile_key(page, &tile);
                 wanted_tiles.insert(key);
                 if let Some(entry) = self.tiles.get_mut(&key) {
@@ -1010,7 +1025,11 @@ impl PdfViewer {
             .collect();
         by_age.sort_by_key(|(_, used, _)| *used);
         let scale = scale_key(self.render_scale());
-        let visible: HashSet<usize> = self.layout.visible_pages(&self.view).into_iter().collect();
+        let visible: HashSet<usize> = self
+            .layout
+            .visible_pages(&self.painted_area())
+            .into_iter()
+            .collect();
         let resizing = self.resized_at.is_some();
         for (key, _, bytes) in by_age {
             if self.tile_bytes <= TILE_BUDGET_BYTES * 3 / 4 {

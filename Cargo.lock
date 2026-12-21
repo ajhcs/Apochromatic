@@ -127,7 +127,7 @@ dependencies = [
 
 [[package]]
 name = "apochromatic"
-version = "2.5.1"
+version = "2.6.0"
 dependencies = [
  "ashpd",
  "bytes",
@@ -2049,7 +2049,6 @@ dependencies = [
 [[package]]
 name = "iced_wgpu"
 version = "0.14.0"
-source = "git+https://github.com/scrambletools/scramble-ui?rev=aee5b74ac65bf184c61c0eaa8975b11df521d432#aee5b74ac65bf184c61c0eaa8975b11df521d432"
 dependencies = [
  "bitflags 2.13.2",
  "bytemuck",
@@ -3747,7 +3746,7 @@ checksum = "e8cf8e6a8aa66ce33f63993ffc4ea4271eb5b0530a9002db8455ea6050c77bfa"
 
 [[package]]
 name = "prev-image"
-version = "2.5.1"
+version = "2.6.0"
 dependencies = [
  "bytes",
  "flate2",
@@ -3765,7 +3764,7 @@ dependencies = [
 
 [[package]]
 name = "prev-pdf"
-version = "2.5.1"
+version = "2.6.0"
 dependencies = [
  "futures",
  "futures-channel",
@@ -3777,7 +3776,7 @@ dependencies = [
 
 [[package]]
 name = "prev-store"
-version = "2.5.1"
+version = "2.6.0"
 dependencies = [
  "serde",
  "tempfile",
@@ -4318,6 +4317,8 @@ version = "0.1.0"
 dependencies = [
  "ashpd",
  "iced",
+ "iced_wgpu",
+ "liquid-rust",
  "material-colors",
  "objc2-app-kit 0.3.2",
  "serde",

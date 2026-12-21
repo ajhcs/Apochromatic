@@ -14,6 +14,11 @@ use super::{Scheme, enter, shape, style};
 
 /// Height of the docked toolbar at desktop density.
 pub const TOOLBAR_HEIGHT: f32 = 56.0;
+pub const SECONDARY_HEIGHT: f32 = 48.0;
+pub const BAR_PADDING: f32 = 8.0;
+pub const FLOATING_PADDING: f32 = 12.0;
+pub const GROUP_GAP: f32 = 4.0;
+pub const GROUP_RADIUS: f32 = TOOL_WIDTH / 2.0;
 pub const SIDE_SHEET_WIDTH: f32 = 320.0;
 /// A resizable side sheet's width: the default, and the narrowest and
 /// widest its edge can be dragged to.
@@ -24,7 +29,7 @@ const TOOLTIP_DELAY: Duration = Duration::from_millis(500);
 /// The docked toolbar along the top of a window, or the floating one
 /// when bars float.
 pub fn toolbar<'a, Message: 'a>(content: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
-    bar(content, TOOLBAR_HEIGHT, style::chrome)
+    bar(content, TOOLBAR_HEIGHT)
 }
 
 /// A second toolbar under the first, such as the markup bar.
@@ -32,10 +37,10 @@ pub fn secondary_toolbar<'a, Message: 'a>(
     content: impl Into<Element<'a, Message>>,
     height: f32,
 ) -> Element<'a, Message> {
-    bar(content, height, style::chrome)
+    bar(content, height)
 }
 
-/// M3 floating toolbar: a pill in the container color at elevation 3.
+/// Floating toolbar height, including the breathing room around lenses.
 pub const FLOATING_TOOLBAR_HEIGHT: f32 = 64.0;
 /// Floating bars' inset from the window edges, and the gap between them.
 pub const FLOATING_MARGIN: f32 = 16.0;
@@ -44,27 +49,36 @@ pub const FLOATING_GAP: f32 = 8.0;
 fn bar<'a, Message: 'a>(
     content: impl Into<Element<'a, Message>>,
     height: f32,
-    docked: fn(&Theme) -> container::Style,
 ) -> Element<'a, Message> {
     if !floating_bars_enabled() {
-        return container(content)
-            .padding([0, 8])
+        let controls = container(content)
+            .padding([0.0, BAR_PADDING])
             .height(height)
             .width(Fill)
             .align_y(Center)
-            .style(docked)
-            .into();
+            .style(|theme| {
+                let opacity = if Scheme::of(theme).dark { 0.47 } else { 0.32 };
+                super::glass::bar(
+                    theme,
+                    opacity + 0.34 * (0.25 - floating_transparency()),
+                    0.0,
+                )
+            });
+        return super::refract::bar(controls.into());
     }
-    container(content)
-        .padding([0, 12])
+    let controls = container(content)
+        .padding([0.0, FLOATING_PADDING])
         .height(FLOATING_TOOLBAR_HEIGHT)
         .width(Fill)
         .align_y(Center)
         .style(|theme: &Theme| {
-            let scheme = Scheme::of(theme);
-            super::glass::surface(&scheme, shape::surface(), 1.0 - floating_transparency())
-        })
-        .into()
+            super::glass::bar(
+                theme,
+                0.14 + 0.45 * (1.0 - floating_transparency()),
+                FLOATING_TOOLBAR_HEIGHT / 2.0,
+            )
+        });
+    super::refract::bar(controls.into())
 }
 
 static FLOATING_BARS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -79,7 +93,7 @@ pub fn floating_bars_enabled() -> bool {
     FLOATING_BARS.load(std::sync::atomic::Ordering::Relaxed)
 }
 
-/// How see-through floating bars are, 0 (opaque) to 0.9, from the
+/// Toolbar transparency preference, 0 to 0.9, from the
 /// settings' percent.
 static FLOATING_TRANSPARENCY: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
@@ -93,7 +107,7 @@ fn floating_transparency() -> f32 {
 }
 
 /// A window's bars around its content. Docked, the top bar and then the
-/// bottom one sit above `content` and push it down. Floating, they are M3
+/// bottom one float over the start of the document. Floating, they are M3
 /// floating toolbars over the content, inset from the window edges: the
 /// top bar at the top and the bottom bar at the bottom, shown only while
 /// `shown` and sliding in from their edge as they appear.
@@ -109,8 +123,12 @@ pub fn window_bars<'a, Message: 'a>(
     let space = || -> Element<'a, Message> { iced::widget::space().into() };
     if !floating_bars_enabled() {
         return stack![
-            column![top, bottom.unwrap_or_else(space), content],
-            column![space(), space(), space()]
+            column![space(), space(), content].height(Fill).width(Fill),
+            column![
+                iced::widget::opaque(top),
+                iced::widget::opaque(bottom.unwrap_or_else(space))
+            ]
+            .width(Fill)
         ]
         .into();
     }
@@ -139,6 +157,19 @@ pub fn window_bars<'a, Message: 'a>(
             .height(Fill)
     ]
     .into()
+}
+
+/// Safe margins inside a scrollable document. Scrolling carries the page
+/// underneath the glass while the first and last lines remain reachable.
+pub fn bar_insets(has_secondary: bool) -> (f32, f32) {
+    if floating_bars_enabled() {
+        (floating_room(true), floating_room(has_secondary))
+    } else {
+        (
+            TOOLBAR_HEIGHT + if has_secondary { SECONDARY_HEIGHT } else { 0.0 },
+            0.0,
+        )
+    }
 }
 
 /// Room floating bars take at an edge: the bar and its margins.
@@ -177,17 +208,13 @@ pub fn between_bars<'a, Message: 'a>(
     top: f32,
     bottom: f32,
 ) -> Element<'a, Message> {
-    if floating_bars_enabled() {
-        container(column![
-            iced::widget::space().height(top),
-            element,
-            iced::widget::space().height(bottom)
-        ])
-        .style(style::chrome)
-        .into()
-    } else {
-        element
-    }
+    container(column![
+        iced::widget::space().height(top),
+        element,
+        iced::widget::space().height(bottom)
+    ])
+    .style(style::chrome)
+    .into()
 }
 
 /// Width of an icon button in a toolbar, the gap between items, and a
@@ -240,12 +267,12 @@ pub fn overflow<'a, Message: Clone + 'a>(
     on_toggle: Message,
     on_close: Message,
 ) -> Element<'a, Message> {
-    let anchor = tip(
+    let anchor = glass_tool(tip(
         button::icon_button(Icon::MoreVert)
             .selected(open)
             .on_press(on_toggle),
         crate::labels::get().more,
-    );
+    ));
     let content = open.then(|| {
         super::popover::surface(
             column(
@@ -265,16 +292,22 @@ pub fn overflow<'a, Message: Clone + 'a>(
 pub fn group<'a, Message: Clone + 'a>(
     buttons: impl IntoIterator<Item = Element<'a, Message>>,
 ) -> Element<'a, Message> {
-    row(buttons).spacing(4).align_y(Center).into()
+    row(buttons).spacing(GROUP_GAP).align_y(Center).into()
 }
 
-/// A raised glass lens for one group, with the same sizing as [group].
+/// A group on a shared pane, with the same sizing as [group].
 pub fn glass_group<'a, Message: Clone + 'a>(
     buttons: impl IntoIterator<Item = Element<'a, Message>>,
 ) -> Element<'a, Message> {
-    container(group(buttons))
-        .style(super::glass::cluster)
-        .into()
+    glass_tool(group(buttons))
+}
+
+/// One optical surface for an independent control or an entire group.
+/// Hit targets inside it retain their original layout and tab order.
+pub fn glass_tool<'a, Message: 'a>(
+    content: impl Into<Element<'a, Message>>,
+) -> Element<'a, Message> {
+    content.into()
 }
 
 /// A connected button group, where one choice is selected, as M3
@@ -290,25 +323,62 @@ pub fn connected_with_tips<'a, Message: Clone + 'a>(
     buttons: Vec<(Button<'a, Message>, Option<text::Fragment<'a>>)>,
 ) -> Element<'a, Message> {
     let count = buttons.len();
-    row(buttons
-        .into_iter()
-        .enumerate()
-        .map(|(index, (button, label))| {
-            let position = match (index, count) {
-                (_, 1) => Position::Alone,
-                (0, _) => Position::First,
-                (index, count) if index + 1 == count => Position::Last,
-                _ => Position::Middle,
-            };
-            let button = button.position(position);
-            match label {
-                Some(label) => tip(button, label),
-                None => button.into(),
-            }
-        }))
-    .spacing(2)
-    .align_y(Center)
-    .into()
+    super::glass::controls(
+        row(buttons
+            .into_iter()
+            .enumerate()
+            .map(|(index, (button, label))| {
+                let position = match (index, count) {
+                    (_, 1) => Position::Alone,
+                    (0, _) => Position::First,
+                    (index, count) if index + 1 == count => Position::Last,
+                    _ => Position::Middle,
+                };
+                let button = button.position(position);
+                match label {
+                    Some(label) => tip(button, label),
+                    None => button.into(),
+                }
+            }))
+        .spacing(2)
+        .align_y(Center),
+    )
+}
+
+thread_local! {
+    // Only consulted while constructing a tooltip. Each widget keeps a
+    // copy, so showing a tooltip never reads another window's bar state.
+    static TIP_GAP: std::cell::Cell<f32> = const { std::cell::Cell::new(4.0) };
+}
+
+fn primary_tip_gap(floating: bool, has_secondary: bool) -> f32 {
+    // Buttons are centred in the primary row. The floating markup row
+    // lives at the bottom of the window and needs no extra clearance.
+    let height = if floating {
+        FLOATING_TOOLBAR_HEIGHT
+    } else {
+        TOOLBAR_HEIGHT
+    };
+    let below = if has_secondary && !floating {
+        SECONDARY_HEIGHT
+    } else {
+        0.0
+    };
+    (height - TOOL_WIDTH) / 2.0 + below + 4.0
+}
+
+/// Build one window's primary controls inside its responsive callback.
+/// Restore the surrounding scope even if the builder exits early.
+pub fn with_toolbar_tips<T>(has_secondary: bool, build: impl FnOnce() -> T) -> T {
+    struct Restore(f32);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            TIP_GAP.set(self.0);
+        }
+    }
+    let gap = primary_tip_gap(floating_bars_enabled(), has_secondary);
+    let _restore = Restore(TIP_GAP.replace(gap));
+    build()
 }
 
 /// A plain tooltip below `content`.
@@ -323,7 +393,7 @@ pub fn tip<'a, Message: 'a>(
             .style(style::tooltip),
         tooltip::Position::Bottom,
     )
-    .gap(4)
+    .gap(TIP_GAP.get())
     .delay(TOOLTIP_DELAY)
     .into()
 }
@@ -735,8 +805,13 @@ pub fn search_bar<'a, Message: Clone + 'a>(
     trailing: Vec<Element<'a, Message>>,
     width: impl Into<Length>,
 ) -> Element<'a, Message> {
-    let glyph = icon::icon(Icon::Search, 20).style(style::on_surface_variant);
-    pill_field(glyph.into(), 12.0, input, trailing, width)
+    pill_field(
+        super::symbol::tool(Icon::Search, 20.0),
+        12.0,
+        input,
+        trailing,
+        width,
+    )
 }
 
 /// A prompt in a search bar's pill, with `action`, an extra-small icon
@@ -778,22 +853,22 @@ fn pill_field<'a, Message: Clone + 'a>(
     for element in trailing {
         content = content.push(element);
     }
-    container(content)
+    let field = container(content)
         .height(40)
         .width(width)
         .align_y(Center)
         .style(|theme: &Theme| {
             let scheme = Scheme::of(theme);
             iced::widget::container::Style {
-                background: Some(super::glass::well(&scheme)),
+                background: Some(super::faded(scheme.surface_container_lowest, 0.22).into()),
                 border: iced::border::rounded(shape::FULL)
                     .width(1.0)
-                    .color(super::faded(scheme.outline, 0.34)),
+                    .color(super::faded(scheme.outline, 0.13)),
                 text_color: Some(scheme.on_surface),
                 ..Default::default()
             }
-        })
-        .into()
+        });
+    field.into()
 }
 
 /// The width of a [`swatch`].
@@ -811,12 +886,8 @@ pub fn swatch<'a, Message: Clone + 'a>(
         iced::widget::container::Style {
             background: color.map(iced::Background::Color),
             border: iced::Border {
-                color: if selected {
-                    scheme.primary
-                } else {
-                    scheme.outline_variant
-                },
-                width: if selected { 3.0 } else { 1.0 },
+                color: super::faded(scheme.on_surface, if color.is_some() { 0.14 } else { 0.38 }),
+                width: 1.0,
                 radius: shape::FULL.into(),
             },
             ..Default::default()
@@ -826,12 +897,23 @@ pub fn swatch<'a, Message: Clone + 'a>(
         Some(_) => dot.into(),
         None => stack![dot, container(icon::icon(Icon::Close, 16)).center(20)].into(),
     };
-    button::custom(Kind::Standard, content)
-        .size(button::Size::ExtraSmall)
-        .unpadded()
-        .width(SWATCH_WIDTH)
-        .on_press(message)
-        .into()
+    let ring = container(content).center(26).style(move |theme| {
+        let mut rim = iced::widget::container::Style::default();
+        if selected {
+            rim.border = iced::border::rounded(shape::FULL)
+                .width(1.25)
+                .color(Scheme::of(theme).on_surface);
+        }
+        rim
+    });
+    super::glass::controls(
+        button::custom(Kind::Standard, ring)
+            .size(button::Size::ExtraSmall)
+            .unpadded()
+            .width(SWATCH_WIDTH)
+            .selected(selected)
+            .on_press(message),
+    )
 }
 
 /// A navigation style list row: a pill that fills when selected.
@@ -898,7 +980,7 @@ fn list_row_children<'a, Message: 'a>(
         children.push(Space::new().width(indent).into());
     }
     if let Some(glyph) = leading {
-        children.push(icon::icon(glyph, 20).into());
+        children.push(super::symbol::tool(glyph, 20.0));
     }
     // The row's order places the label; iced's right alignment would move
     // it out of view.
@@ -976,6 +1058,28 @@ pub fn empty_state<'a, Message: 'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn primary_tips_clear_only_docked_markup_and_restore_other_windows() {
+        assert_eq!(
+            primary_tip_gap(false, true) - primary_tip_gap(false, false),
+            SECONDARY_HEIGHT
+        );
+        assert_eq!(primary_tip_gap(true, true), primary_tip_gap(true, false));
+        let normal = TIP_GAP.get();
+        with_toolbar_tips(true, || {
+            let outer = TIP_GAP.get();
+            assert_eq!(outer, primary_tip_gap(floating_bars_enabled(), true));
+            with_toolbar_tips(false, || {
+                assert_eq!(
+                    TIP_GAP.get(),
+                    primary_tip_gap(floating_bars_enabled(), false)
+                );
+            });
+            assert_eq!(TIP_GAP.get(), outer);
+        });
+        assert_eq!(TIP_GAP.get(), normal);
+    }
 
     #[test]
     fn slots_go_in_order_and_leave_room_for_more() {

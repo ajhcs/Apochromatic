@@ -7,6 +7,11 @@ use iced::{Font, Pixels};
 
 use super::font;
 
+/// A scalable, optically centered symbol that inherits the surrounding ink.
+pub fn symbol<'a, Message: 'a>(glyph: Icon, side: f32) -> iced::Element<'a, Message> {
+    super::symbol::tool(glyph, side)
+}
+
 macro_rules! icons {
     ($($variant:ident = $codepoint:literal, $name:literal;)*) => {
         #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -8,12 +8,12 @@ use crate::{column, row};
 use iced::widget::image::Handle as ImageHandle;
 use iced::widget::{container, image, pin, space, stack, text, text_editor, text_input};
 use iced::{Center, Color, Element, Fill, Length, Task, Theme};
-use prev_pdf::annotation::{Align, Annotation, FieldKind, Font, Kind, Rgb, TextMarkup};
+use prev_pdf::annotation::{FieldKind, Font, Kind, Rgb, TextMarkup};
 use prev_pdf::engine::Bitmap;
 use prev_pdf::rich::RunChange;
 use prev_store::signatures::{Signature, SignatureStore};
 
-use super::{Bar, Message, PdfWindow, Sidebar, State};
+use super::{Message, PdfWindow, Sidebar, State};
 use crate::dialog;
 use crate::i18n::Describe;
 use crate::image::editor::spawn;
@@ -24,14 +24,15 @@ use crate::pdf::signature;
 use crate::pdf::signature_pad::signature_pad;
 use crate::pdf::viewer::PdfMessage;
 use crate::pdf::viewer::PdfViewer;
-use crate::pdf::viewer::editing::{EditMessage, StyleChange};
+use crate::pdf::viewer::editing::{EditMessage, SWATCHES};
 use crate::ui::button::{self, Kind as ButtonKind};
 use crate::ui::component::{self, Backdrop};
-use crate::ui::dropdown::{self, Entry, Segment, Swatch};
-use crate::ui::{self, Icon, Scheme, Type, icon, shape, style};
+use crate::ui::dropdown::{self, Entry, Swatch};
+use crate::ui::{self, Icon, Scheme, Type, shape, style};
 
-/// Where the redaction tools are among the markup bar's slots.
-const REDACT_SLOT: usize = 3;
+mod notes;
+mod toolbar;
+use notes::{note_card, note_entry};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Menu {
@@ -42,8 +43,6 @@ pub enum Menu {
     Highlight,
     Signatures,
     LineStyle,
-    BorderColor,
-    FillColor,
     TextStyle,
 }
 
@@ -100,34 +99,9 @@ impl DialogText {
     }
 }
 
-pub(super) const MARKUP_BAR_HEIGHT: f32 = 48.0;
+pub(super) const MARKUP_BAR_HEIGHT: f32 = component::SECONDARY_HEIGHT;
 
 const PAD: iced::Size = iced::Size::new(460.0, 170.0);
-
-/// Preview's markup colors.
-const SWATCHES: [(Rgb, &str); 10] = [
-    (Rgb::new(0.0, 0.0, 0.0), "Black"),
-    (Rgb::new(0.5, 0.5, 0.5), "Gray"),
-    (Rgb::new(1.0, 1.0, 1.0), "White"),
-    (Rgb::new(0.93, 0.16, 0.14), "Red"),
-    (Rgb::new(1.0, 0.55, 0.0), "Orange"),
-    (Rgb::new(1.0, 0.86, 0.2), "Yellow"),
-    (Rgb::new(0.2, 0.7, 0.3), "Green"),
-    (Rgb::new(0.1, 0.45, 0.95), "Blue"),
-    (Rgb::new(0.55, 0.3, 0.85), "Purple"),
-    (Rgb::new(1.0, 0.4, 0.7), "Pink"),
-];
-
-const HIGHLIGHT_COLORS: [(Rgb, &str); 5] = [
-    (Rgb::new(1.0, 0.86, 0.2), "Yellow"),
-    (Rgb::new(0.45, 0.9, 0.35), "Green"),
-    (Rgb::new(0.4, 0.75, 1.0), "Blue"),
-    (Rgb::new(1.0, 0.5, 0.75), "Pink"),
-    (Rgb::new(0.75, 0.55, 1.0), "Purple"),
-];
-
-const LINE_WIDTHS: [f32; 6] = [0.5, 1.0, 2.0, 3.0, 5.0, 8.0];
-const FONT_SIZES: [f32; 7] = [9.0, 10.0, 12.0, 14.0, 18.0, 24.0, 36.0];
 
 fn to_color(rgb: Rgb) -> Color {
     Color::from_rgb(rgb.red, rgb.green, rgb.blue)
@@ -184,7 +158,7 @@ impl iced::widget::canvas::Program<std::convert::Infallible> for NotationSample 
         let mut frame = Frame::new(renderer, bounds.size());
         let highlight = self.0 == Notation::Highlight;
         let pen = Stroke::default()
-            .with_width(if highlight { 13.0 } else { 1.65 })
+            .with_width(if highlight { 12.0 } else { 1.4 })
             .with_line_cap(LineCap::Round)
             .with_color(if highlight {
                 ui::faded(self.1, 0.32)
@@ -210,74 +184,14 @@ impl iced::widget::canvas::Program<std::convert::Infallible> for NotationSample 
 
 fn sample(kind: Notation, color: Color) -> Element<'static, std::convert::Infallible> {
     stack![
-        container(
-            text("Aa")
-                .font(iced::Font::with_name("DM Serif Display"))
-                .size(16)
-        )
-        .center_x(48)
-        .center_y(32),
+        container(text("Aa").font(ui::font::TEXT).size(15))
+            .center_x(48)
+            .center_y(32),
         iced::widget::canvas(NotationSample(kind, color))
             .width(48)
             .height(32),
     ]
     .into()
-}
-
-fn notation_menu(viewer: &PdfViewer, image: bool) -> Vec<Entry<Message>> {
-    let mut entries = vec![
-        Entry::heading(crate::fl!("markup-tool-notation")),
-        Entry::note(if image {
-            crate::fl!("markup-notation-drag")
-        } else {
-            crate::fl!("markup-notation-help")
-        }),
-        Entry::swatches(
-            SWATCHES
-                .iter()
-                .skip(3)
-                .map(|(color, _)| {
-                    swatch(
-                        Some(*color),
-                        viewer.edit.style.color == Some(*color),
-                        edit(EditMessage::NotationColor(*color)),
-                    )
-                })
-                .collect(),
-            7,
-        )
-        .keep_open(),
-        Entry::divider(),
-    ];
-    let color = to_color(
-        viewer
-            .edit
-            .style
-            .color
-            .unwrap_or(viewer.edit.style.text_color),
-    );
-    for kind in Notation::ALL {
-        let (label, glyph) = match kind {
-            Notation::Underline => markup_label(TextMarkup::Underline),
-            Notation::Highlight => markup_label(TextMarkup::Highlight),
-            Notation::Circle => (
-                crate::fl!("markup-notation-circle"),
-                Icon::RadioButtonUnchecked,
-            ),
-            Notation::Box => (crate::fl!("markup-notation-box"), Icon::Rectangle),
-            Notation::StrikeThrough => markup_label(TextMarkup::StrikeOut),
-            Notation::CrossedOff => (crate::fl!("markup-notation-crossed-off"), Icon::Close),
-            Notation::Bracket => (crate::fl!("markup-notation-bracket"), Icon::Code),
-        };
-        let tool = Tool::Notation(kind);
-        entries.push(
-            Entry::item(label, edit(EditMessage::SetTool(tool)))
-                .icon(glyph)
-                .preview(48., sample(kind, color))
-                .checked(viewer.edit.tool == tool),
-        );
-    }
-    entries
 }
 
 /// A menu's color swatch; `None` stands for no color.
@@ -315,6 +229,14 @@ struct Face {
 /// The page fonts' look-alikes each system has: URW's, as MuPDF draws
 /// with, on Linux; Arial and its kin on Windows; the originals on macOS.
 fn page_face(font: Font) -> Face {
+    // Embedded faces use the same files as the page renderer. System
+    // substitutes are only needed for the three legacy PDF families.
+    if let Some(font) = crate::pdf::markup::bundled_font(font) {
+        return Face {
+            font,
+            ascent: MUPDF_PLAIN_BASELINE,
+        };
+    }
     let (name, ascent) = if cfg!(windows) {
         // Measured on Windows 11 against MuPDF's drawing: the editor's
         // first baseline falls 0.145 sizes above the fonts' ascents there.
@@ -322,6 +244,7 @@ fn page_face(font: Font) -> Face {
             Font::Helvetica => ("Arial", 0.76),
             Font::Times => ("Times New Roman", 0.746),
             Font::Courier => ("Courier New", 0.688),
+            _ => unreachable!("embedded font handled above"),
         }
     } else if cfg!(target_os = "macos") {
         // Measured on macOS 26 against MuPDF's drawing: the editor's first
@@ -330,12 +253,14 @@ fn page_face(font: Font) -> Face {
             Font::Helvetica => ("Helvetica", 0.66),
             Font::Times => ("Times", 0.64),
             Font::Courier => ("Courier", 0.644),
+            _ => unreachable!("embedded font handled above"),
         }
     } else {
         match font {
             Font::Helvetica => ("Nimbus Sans", 0.729),
             Font::Times => ("Nimbus Roman", 0.683),
             Font::Courier => ("Nimbus Mono PS", 0.603),
+            _ => unreachable!("embedded font handled above"),
         }
     };
     Face {
@@ -344,57 +269,60 @@ fn page_face(font: Font) -> Face {
     }
 }
 
-/// The height of the bar over a text box being typed in.
-const TEXT_RUN_BAR_HEIGHT: f32 = 40.0;
+/// Keep the editor on the exact PDF baseline, even if the formatting
+/// controls need to move below the text or away from the right edge.
+fn run_bar_position(origin: (f32, f32), field_height: f32, viewport: (f32, f32)) -> (f32, f32) {
+    use component::{GROUP_GAP, TOOL_WIDTH};
+    let bar_width = 3. * TOOL_WIDTH + 2. * GROUP_GAP;
+    let gap = 6.;
+    let top = origin.1 - TOOL_WIDTH - gap;
+    let y = if top >= 0. {
+        top
+    } else {
+        origin.1 + field_height + gap
+    };
+    (
+        origin.0.clamp(0., (viewport.0 - bar_width).max(0.)),
+        y.clamp(0., (viewport.1 - TOOL_WIDTH).max(0.)),
+    )
+}
 
-/// Bold, italic and colors for the selected text of the box being typed
-/// in; a swatch without a color gives the text back the box's own.
 fn text_run_bar<'a>() -> Element<'a, Message> {
     let change = |change| edit(EditMessage::TextRun(change));
-    // Tooltips go above: below, they would cover the text.
     let tool = |glyph, label, message| {
         component::tip_above(ui::icon_button(glyph).on_press(message), label)
     };
-    let mut bar = row![
+    let colors = SWATCHES
+        .iter()
+        .map(|&(color, _)| swatch(Some(color), false, change(RunChange::Color(Some(color)))))
+        .collect();
+    let palette = dropdown::icon_menu(
+        Icon::FormatColorText,
+        vec![
+            Entry::swatches(colors, 6),
+            Entry::item(
+                crate::fl!("markup-text-box-color"),
+                change(RunChange::Color(None)),
+            )
+            .icon(Icon::Close),
+        ],
+    )
+    .size(button::Size::Small)
+    .tip(crate::fl!("markup-menu-color"));
+    // This bar floats above the document and needs its own reading surface.
+    ui::glass::panel(component::group([
         tool(
             Icon::FormatBold,
             crate::fl!("markup-text-bold"),
-            change(RunChange::Bold)
+            change(RunChange::Bold),
         ),
         tool(
             Icon::FormatItalic,
             crate::fl!("markup-text-italic"),
-            change(RunChange::Italic)
+            change(RunChange::Italic),
         ),
-        component::toolbar_divider(),
-        component::tip_above(
-            component::swatch(None, false, change(RunChange::Color(None))),
-            crate::fl!("markup-text-box-color"),
-        ),
-    ]
-    .spacing(2)
-    .align_y(Center);
-    for (color, _) in SWATCHES.iter().take(8) {
-        bar = bar.push(component::swatch(
-            Some(to_color(*color)),
-            false,
-            change(RunChange::Color(Some(*color))),
-        ));
-    }
-    container(bar)
-        .height(TEXT_RUN_BAR_HEIGHT)
-        .padding([0, 4])
-        .align_y(Center)
-        .style(|theme: &Theme| {
-            let scheme = Scheme::of(theme);
-            iced::widget::container::Style {
-                background: Some(scheme.chrome.into()),
-                border: iced::border::rounded(shape::LARGE),
-                shadow: crate::ui::elevation::shadow(&scheme, 2),
-                ..Default::default()
-            }
-        })
-        .into()
+        palette.into(),
+    ]))
 }
 
 fn edit(message: EditMessage) -> Message {
@@ -423,7 +351,9 @@ impl PdfWindow {
                 Task::none()
             }
             Message::Menu(menu) => {
-                self.menu = if self.menu == menu { None } else { menu };
+                // Dropdown anchors already send the requested open state.
+                // Mode tabs inside one popover may reselect the active tab.
+                self.menu = menu;
                 if self.menu == Some(Menu::Signatures) {
                     return load_signatures();
                 }
@@ -708,426 +638,6 @@ impl PdfWindow {
         )
     }
 
-    /// The markup bar at `width`, with groups that do not fit in "More".
-    fn markup_bar_at<'a>(&'a self, viewer: &'a PdfViewer, width: f32) -> Element<'a, Message> {
-        let tool = viewer.edit.tool;
-        let tool_button = |glyph: Icon, label: String, this: Tool| {
-            component::toggle_tool(glyph, label, tool == this, edit(EditMessage::SetTool(this)))
-        };
-        let menu_button = |glyph: Icon,
-                           label: String,
-                           menu: Menu,
-                           selected: bool,
-                           entries: Vec<Entry<Message>>| {
-            Element::from(
-                dropdown::icon_menu(glyph, entries)
-                    .size(button::Size::Small)
-                    .selected(selected)
-                    .tip(label)
-                    // Signatures take the width they are given.
-                    .menu_width(if menu == Menu::Signatures { 300.0 } else { 0.0 })
-                    .open(self.menu == Some(menu), move |open| {
-                        Message::Menu(open.then_some(menu))
-                    }),
-            )
-        };
-        let shape_tool = match tool {
-            Tool::Shape(shape) => Some(shape),
-            _ => None,
-        };
-        let shapes = Shape::ALL
-            .iter()
-            .map(|shape| {
-                Entry::item(
-                    shape.label(),
-                    edit(EditMessage::SetTool(Tool::Shape(*shape))),
-                )
-                .icon(shape_icon(*shape))
-                .checked(shape_tool == Some(*shape))
-            })
-            .collect();
-        let highlight_tool = match tool {
-            Tool::Highlight(style) => Some(style),
-            _ => None,
-        };
-        let mut highlight: Vec<Entry<Message>> = [
-            TextMarkup::Highlight,
-            TextMarkup::Underline,
-            TextMarkup::StrikeOut,
-        ]
-        .into_iter()
-        .map(|style| {
-            let (label, glyph) = markup_label(style);
-            Entry::item(label, edit(EditMessage::SetTool(Tool::Highlight(style))))
-                .icon(glyph)
-                .checked(highlight_tool == Some(style))
-        })
-        .collect();
-        highlight.push(Entry::heading(crate::fl!("markup-menu-color")));
-        highlight.push(
-            Entry::swatches(
-                HIGHLIGHT_COLORS
-                    .iter()
-                    .map(|(color, _)| {
-                        swatch(
-                            Some(*color),
-                            viewer.edit.markup_color == *color,
-                            edit(EditMessage::MarkupColor(*color)),
-                        )
-                    })
-                    .collect(),
-                HIGHLIGHT_COLORS.len(),
-            )
-            .keep_open(),
-        );
-
-        let selected = viewer
-            .selected_annotation()
-            .map(|(_, annotation)| annotation);
-        let style = selected.map_or(viewer.edit.style, |annotation| annotation.style);
-        let text_style = selected
-            .filter(|annotation| annotation.kind == Kind::FreeText)
-            .map_or(viewer.edit.text_style, |annotation| annotation.style);
-        // Styles stay open to try a few.
-        let mut line_style: Vec<Entry<Message>> = LINE_WIDTHS
-            .iter()
-            .map(|width| {
-                let width: f32 = *width;
-                Entry::item(
-                    crate::fl!("markup-line-width", width = width),
-                    edit(EditMessage::Style(StyleChange::LineWidth(width))),
-                )
-                .icon(Icon::LineWeight)
-                .checked(style.line_width == width)
-                .keep_open()
-            })
-            .collect();
-        line_style.push(
-            Entry::item(
-                crate::fl!("markup-dashed"),
-                edit(EditMessage::Style(StyleChange::Dashed(!style.dashed))),
-            )
-            .icon(Icon::LineStyle)
-            .checked(style.dashed)
-            .keep_open(),
-        );
-        let colors = |current: Option<Rgb>, make: fn(Option<Rgb>) -> StyleChange| {
-            let none = swatch(
-                None,
-                current.is_none(),
-                edit(EditMessage::Style(make(None))),
-            );
-            let swatches = std::iter::once(none)
-                .chain(SWATCHES.iter().map(|(color, _)| {
-                    swatch(
-                        Some(*color),
-                        current == Some(*color),
-                        edit(EditMessage::Style(make(Some(*color)))),
-                    )
-                }))
-                .collect();
-            vec![Entry::swatches(swatches, 6).keep_open()]
-        };
-        let border_colors = colors(style.color, StyleChange::Color);
-        let fill_colors = colors(style.fill, StyleChange::Fill);
-        // Font names, not translated.
-        let fonts = [
-            (Font::Helvetica, "Helvetica"),
-            (Font::Times, "Times"),
-            (Font::Courier, "Courier"),
-        ];
-        let mut text_menu = vec![Entry::heading(crate::fl!("markup-menu-font"))];
-        text_menu.extend(fonts.into_iter().map(|(font, label)| {
-            Entry::item(label, edit(EditMessage::Style(StyleChange::Font(font))))
-                .checked(text_style.font == font)
-                .keep_open()
-        }));
-        text_menu.push(Entry::heading(crate::fl!("markup-menu-size")));
-        text_menu.push(
-            Entry::segments(
-                FONT_SIZES
-                    .iter()
-                    .map(|size| Segment {
-                        icon: None,
-                        label: format!("{size}"),
-                        selected: text_style.font_size == *size,
-                        message: edit(EditMessage::Style(StyleChange::FontSize(*size))),
-                    })
-                    .collect(),
-            )
-            .keep_open(),
-        );
-        text_menu.push(Entry::heading(crate::fl!("markup-menu-color")));
-        text_menu.push(
-            Entry::swatches(
-                SWATCHES
-                    .iter()
-                    .take(8)
-                    .map(|(color, _)| {
-                        swatch(
-                            Some(*color),
-                            text_style.text_color == *color,
-                            edit(EditMessage::Style(StyleChange::TextColor(*color))),
-                        )
-                    })
-                    .collect(),
-                8,
-            )
-            .keep_open(),
-        );
-        text_menu.push(Entry::heading(crate::fl!("markup-menu-alignment")));
-        text_menu.push(
-            Entry::segments(
-                [
-                    (Align::Left, Icon::FormatAlignLeft),
-                    (Align::Center, Icon::FormatAlignCenter),
-                    (Align::Right, Icon::FormatAlignRight),
-                ]
-                .into_iter()
-                .map(|(align, glyph)| Segment {
-                    icon: Some(glyph),
-                    label: String::new(),
-                    selected: text_style.align == align,
-                    message: edit(EditMessage::Style(StyleChange::Align(align))),
-                })
-                .collect(),
-            )
-            .keep_open(),
-        );
-
-        let signatures = self.signature_menu();
-        // The menus above read in the interface's direction; the bar does
-        // not mirror.
-        let _fixed = crate::ui::dir::fixed();
-        let redactions = self.redaction_count();
-        let history = &viewer.edit.history;
-        use component::{DIVIDER_WIDTH, TOOL_WIDTH};
-        let tools = |count: f32| count * TOOL_WIDTH + (count - 1.0) * 4.0;
-        let group = |items: Vec<Element<'a, Message>>| -> Element<'a, Message> {
-            row(items).spacing(4).align_y(Center).into()
-        };
-        let mut drawing_tools = vec![
-            tool_button(
-                Icon::Gesture,
-                crate::fl!("markup-tool-sketch"),
-                Tool::Sketch,
-            ),
-            tool_button(Icon::Draw, crate::fl!("markup-tool-draw"), Tool::Draw),
-            menu_button(
-                Icon::Flare,
-                crate::fl!("markup-tool-notation"),
-                Menu::Notation,
-                matches!(tool, Tool::Notation(_)),
-                notation_menu(viewer, self.image_mode),
-            ),
-            menu_button(
-                shape_tool.map_or(Icon::Shapes, shape_icon),
-                crate::fl!("markup-tool-shapes"),
-                Menu::Shapes,
-                shape_tool.is_some(),
-                shapes,
-            ),
-            tool_button(
-                Icon::TextFields,
-                crate::fl!("markup-tool-text-box"),
-                Tool::TextBox,
-            ),
-        ];
-        // Images have no text to highlight.
-        if !self.image_mode {
-            drawing_tools.push(menu_button(
-                highlight_tool.map_or(Icon::InkHighlighter, markup_icon),
-                crate::fl!("markup-tool-highlight"),
-                Menu::Highlight,
-                highlight_tool.is_some(),
-                highlight,
-            ));
-        }
-        drawing_tools.push(tool_button(
-            Icon::StickyNote,
-            crate::fl!("markup-tool-note"),
-            Tool::Note,
-        ));
-        let drawing_tools_count = drawing_tools.len() as f32;
-        // Each slot: its content, its width, when it moves into "More", and
-        // whether a divider goes before it in the bar.
-        let mut slots: Vec<(Element<'a, Message>, f32, Option<u8>, bool)> = vec![
-            if self.image_mode {
-                (
-                    tool_button(
-                        Icon::ArrowSelector,
-                        crate::fl!("markup-tool-select"),
-                        Tool::Select,
-                    ),
-                    tools(1.0),
-                    None,
-                    false,
-                )
-            } else {
-                (
-                    group(vec![
-                        tool_button(
-                            Icon::ArrowSelector,
-                            crate::fl!("markup-tool-select"),
-                            Tool::Select,
-                        ),
-                        tool_button(
-                            Icon::HighlightAlt,
-                            crate::fl!("markup-tool-area"),
-                            Tool::Area,
-                        ),
-                    ]),
-                    tools(2.0),
-                    None,
-                    false,
-                )
-            },
-            (
-                group(drawing_tools),
-                tools(drawing_tools_count) + DIVIDER_WIDTH + 4.0,
-                Some(1),
-                true,
-            ),
-            (
-                menu_button(
-                    Icon::Signature,
-                    crate::fl!("markup-tool-sign"),
-                    Menu::Signatures,
-                    false,
-                    signatures,
-                ),
-                DIVIDER_WIDTH + TOOL_WIDTH + 4.0,
-                Some(2),
-                true,
-            ),
-            (
-                group(if redactions > 0 {
-                    vec![
-                        tool_button(
-                            Icon::RemoveSelection,
-                            crate::fl!("markup-tool-redact"),
-                            Tool::Redact,
-                        ),
-                        component::tip(
-                            ui::button(ButtonKind::Tonal, crate::fl!("markup-apply"))
-                                .size(button::Size::ExtraSmall)
-                                .on_press(Message::ConfirmRedactions(true)),
-                            crate::fl!("markup-apply-redactions"),
-                        ),
-                    ]
-                } else {
-                    vec![tool_button(
-                        Icon::RemoveSelection,
-                        crate::fl!("markup-tool-redact"),
-                        Tool::Redact,
-                    )]
-                }),
-                DIVIDER_WIDTH + TOOL_WIDTH + 4.0 + if redactions > 0 { 68.0 } else { 0.0 },
-                Some(2),
-                true,
-            ),
-            (
-                group(vec![
-                    menu_button(
-                        Icon::LineWeight,
-                        crate::fl!("markup-shape-style"),
-                        Menu::LineStyle,
-                        false,
-                        line_style,
-                    ),
-                    menu_button(
-                        Icon::BorderColor,
-                        crate::fl!("markup-border-color"),
-                        Menu::BorderColor,
-                        false,
-                        border_colors,
-                    ),
-                    menu_button(
-                        Icon::FormatColorFill,
-                        crate::fl!("markup-fill-color"),
-                        Menu::FillColor,
-                        false,
-                        fill_colors,
-                    ),
-                    menu_button(
-                        Icon::TextFormat,
-                        crate::fl!("markup-text-style"),
-                        Menu::TextStyle,
-                        false,
-                        text_menu,
-                    ),
-                ]),
-                DIVIDER_WIDTH + tools(4.0) + 4.0,
-                Some(0),
-                true,
-            ),
-            (
-                group(vec![
-                    component::tool(
-                        Icon::Delete,
-                        crate::fl!("markup-delete"),
-                        viewer
-                            .edit
-                            .selected
-                            .is_some()
-                            .then(|| edit(EditMessage::Delete)),
-                    ),
-                    component::toolbar_divider(),
-                    component::tool(
-                        Icon::Undo,
-                        crate::fl!("markup-undo"),
-                        history.can_undo().then(|| edit(EditMessage::Undo)),
-                    ),
-                    component::tool(
-                        Icon::Redo,
-                        crate::fl!("markup-redo"),
-                        history.can_redo().then(|| edit(EditMessage::Redo)),
-                    ),
-                ]),
-                tools(3.0) + DIVIDER_WIDTH + 4.0,
-                None,
-                false,
-            ),
-        ];
-        // An image's markup is burned in on export; redacting means
-        // drawing a filled box.
-        if self.image_mode {
-            slots.remove(REDACT_SLOT);
-        }
-        let widths: Vec<(f32, Option<u8>)> = slots
-            .iter()
-            .map(|(_, width, order, _)| (*width, *order))
-            .collect();
-        let shown = component::fitting_slots(width, &widths);
-        let last = slots.len() - 1;
-        let mut bar = crate::line![].spacing(4).align_y(Center);
-        let mut hidden = Vec::new();
-        for (index, ((element, _, _, divider), shown)) in slots.into_iter().zip(shown).enumerate() {
-            // Delete, undo and redo sit on the right.
-            if index == last {
-                bar = bar.push(space::horizontal());
-            }
-            if shown {
-                if divider {
-                    bar = bar.push(component::toolbar_divider());
-                }
-                bar = bar.push(element);
-            } else {
-                hidden.push(element);
-            }
-        }
-        if !hidden.is_empty() {
-            let open = self.overflow == Some(Bar::Markup);
-            bar = bar.push(component::overflow(
-                hidden,
-                open,
-                Message::Overflow((!open).then_some(Bar::Markup)),
-                Message::Overflow(None),
-            ));
-        }
-        container(bar).height(Fill).align_y(Center).into()
-    }
-
     fn signature_menu(&self) -> Vec<Entry<Message>> {
         let mut entries = Vec::new();
         if self.signatures.is_empty() {
@@ -1182,8 +692,7 @@ impl PdfWindow {
             let editor = text_editor(&edit.content)
                 .id(self.text_editor_id.clone())
                 .on_action(|action| Message::Edit(EditMessage::TextAction(action)));
-            let mut editor_shift = (0.0, 0.0);
-            let element: Element<'a, Message> = if annotation.kind == Kind::FreeText {
+            if annotation.kind == Kind::FreeText {
                 let face = page_face(annotation.style.font);
                 let font = face.font;
                 let text_color = to_color(annotation.style.text_color);
@@ -1255,21 +764,25 @@ impl PdfWindow {
                         }),
                 )
                 .width((annotation.rect.width() * scale - 2.0 * inset).max(0.0) + 2.0 * EDITOR_PAD);
-                editor_shift = (inset - EDITOR_PAD, inset - EDITOR_PAD + drop);
-                column![text_run_bar(), field].spacing(4).into()
-            } else {
-                note_card(editor, edit.page, annotation)
-            };
-            let position = if annotation.kind == Kind::Note {
-                (origin.0 + annotation.rect.width() * scale + 8.0, origin.1)
-            } else {
-                // The style bar sits above the box, which stays in place.
-                (
-                    origin.0 + editor_shift.0,
-                    origin.1 + editor_shift.1 - TEXT_RUN_BAR_HEIGHT - 4.0,
-                )
-            };
-            return Some(placed(element, position));
+                let at = (
+                    origin.0 + inset - EDITOR_PAD,
+                    origin.1 + inset - EDITOR_PAD + drop,
+                );
+                let bar = run_bar_position(
+                    at,
+                    annotation.rect.height() * scale,
+                    (viewer.view.width, viewer.view.height),
+                );
+                return Some(stack![placed(field.into(), at), placed(text_run_bar(), bar)].into());
+            }
+            return Some(placed(
+                note_card(editor, edit.page, annotation),
+                notes::card_position(
+                    viewer,
+                    origin,
+                    crate::pdf::markup::frame(annotation).width() * scale,
+                ),
+            ));
         }
         if let Some(edit) = &viewer.edit.field {
             let field = &edit.field;
@@ -1546,158 +1059,6 @@ fn pen_controls<'a>(dialog: &SignatureDialog, width: bool) -> Element<'a, Messag
         );
     }
     controls.width(PAD.width).into()
-}
-
-/// Ink on a note: the note is always yellow, so its icons use a fixed dark
-/// color rather than the theme's, which is faint on yellow in dark mode.
-const NOTE_INK: Color = Color::from_rgb(0.24, 0.22, 0.1);
-
-/// A small icon button on a note.
-fn note_button<'a>(glyph: Icon, message: Message) -> Element<'a, Message> {
-    button::custom(
-        ButtonKind::Standard,
-        icon::icon(glyph, 20).style(|_| text::Style {
-            color: Some(NOTE_INK),
-        }),
-    )
-    .size(button::Size::ExtraSmall)
-    .on_press(message)
-    .into()
-}
-
-fn note_card<'a>(
-    editor: iced::widget::TextEditor<'a, iced::advanced::text::highlighter::PlainText, Message>,
-    page: usize,
-    annotation: &'a Annotation,
-) -> Element<'a, Message> {
-    let _ = page;
-    let yellow = Color::from_rgb(1.0, 0.96, 0.72);
-    container(
-        column![
-            row![
-                icon::icon(Icon::StickyNote, 18).style(|_| text::Style {
-                    color: Some(NOTE_INK)
-                }),
-                ui::aligned(ui::styled(
-                    annotation
-                        .author
-                        .clone()
-                        .unwrap_or_else(|| crate::fl!("markup-kind-note")),
-                    Type::LabelLarge
-                )),
-                component::tip(
-                    note_button(Icon::Delete, edit(EditMessage::Delete)),
-                    crate::fl!("markup-note-delete")
-                ),
-                component::tip(
-                    note_button(Icon::Check, edit(EditMessage::CommitText)),
-                    crate::fl!("markup-note-done")
-                ),
-            ]
-            .spacing(6)
-            .align_y(Center),
-            editor
-                .height(140)
-                .size(14)
-                .placeholder(crate::fl!("markup-note-placeholder"))
-                .style(move |theme: &Theme, _status| {
-                    let scheme = Scheme::of(theme);
-                    iced::widget::text_editor::Style {
-                        background: Color::TRANSPARENT.into(),
-                        border: iced::Border::default(),
-                        placeholder: Color::from_rgb(0.5, 0.5, 0.4),
-                        value: Color::from_rgb(0.1, 0.1, 0.1),
-                        selection: crate::ui::faded(scheme.primary, 0.3),
-                    }
-                }),
-        ]
-        .spacing(4),
-    )
-    .padding(crate::ui::dir::padding(6.0, 6.0, 10.0, 12.0))
-    .width(260)
-    .style(move |theme: &Theme| {
-        let scheme = Scheme::of(theme);
-        iced::widget::container::Style {
-            background: Some(yellow.into()),
-            text_color: Some(Color::from_rgb(0.15, 0.15, 0.1)),
-            border: iced::border::rounded(shape::MEDIUM),
-            shadow: crate::ui::elevation::shadow(&scheme, 3),
-            ..Default::default()
-        }
-    })
-    .into()
-}
-
-fn note_entry<'a>(
-    viewer: &'a PdfViewer,
-    page: usize,
-    annotation: &'a Annotation,
-) -> Element<'a, Message> {
-    let (glyph, fallback) = match &annotation.kind {
-        Kind::Markup { style, .. } => {
-            let (label, glyph) = markup_label(*style);
-            (glyph, label)
-        }
-        Kind::Note => (Icon::StickyNote, crate::fl!("markup-kind-note")),
-        Kind::FreeText => (Icon::TextFields, crate::fl!("markup-kind-text-box")),
-        Kind::Stamp => (Icon::Signature, crate::fl!("markup-kind-stamp")),
-        Kind::Redact => (Icon::RemoveSelection, crate::fl!("markup-kind-redaction")),
-        _ => (Icon::Shapes, crate::fl!("markup-kind-shape")),
-    };
-    let swatch_color = annotation.style.color.map(to_color);
-    let marker = container(icon::icon(glyph, 18)).style(move |theme: &Theme| {
-        iced::widget::container::Style {
-            text_color: Some(swatch_color.unwrap_or(Scheme::of(theme).on_surface_variant)),
-            ..Default::default()
-        }
-    });
-    // Rows have a fixed height, so long text is cut to about two lines.
-    const LONGEST: usize = 64;
-    let body = match annotation
-        .contents
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-    {
-        text if text.is_empty() => fallback,
-        text if text.chars().count() > LONGEST => {
-            format!(
-                "{}…",
-                text.chars().take(LONGEST).collect::<String>().trim_end()
-            )
-        }
-        text => text,
-    };
-    let selected = viewer
-        .edit
-        .selected
-        .as_ref()
-        .is_some_and(|(selected_page, id)| *selected_page == page && *id == annotation.id);
-    button::custom(
-        ButtonKind::Row,
-        row![
-            marker,
-            column![
-                ui::styled(
-                    crate::fl!("markup-notes-page", page = viewer.page_label(page)),
-                    Type::LabelSmall
-                )
-                .style(style::on_surface_variant),
-                ui::aligned(ui::styled(body, Type::BodyMedium)),
-            ]
-            .spacing(2)
-            .width(Fill),
-        ]
-        .spacing(12)
-        .align_y(Center)
-        .padding([8, 0]),
-    )
-    .selected(selected)
-    .shape(button::Shape::Square)
-    .height(64.0)
-    .width(Fill)
-    .on_press(Message::ShowAnnotation(page, annotation.id.clone()))
-    .into()
 }
 
 fn load_signatures() -> Task<Message> {

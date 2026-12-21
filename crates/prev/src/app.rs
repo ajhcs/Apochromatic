@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use iced::keyboard::{self, Key, Modifiers};
 use iced::widget::{container, space, stack, text};
 use iced::window::{self, settings::PlatformSpecific};
-use iced::{Center, Color, Element, Event, Fill, Size, Subscription, Task, Theme, event};
+use iced::{Color, Element, Event, Fill, Size, Subscription, Task, Theme, event};
 use prev::default_app;
 use prev::dnd::DragEvent;
 use prev::filetype::{self, FileKind};
@@ -15,10 +15,7 @@ use prev::image::window::{self as image_window, ImageWindow, Source};
 use prev::markdown::{self, MarkdownWindow};
 use prev::pdf::window::{self as pdf_window, Effect, PdfWindow};
 use prev::shortcuts::{self, Action};
-use prev::ui::button::{self, Kind};
-use prev::ui::component::Backdrop;
-use prev::ui::{Icon, Type, component, style};
-use prev::{column, row};
+use prev::ui::{Icon, component, style};
 use prev::{dialog, omarchy, portal, ui};
 use prev_store::settings::{self, Appearance, SYSTEM_LANGUAGE, Settings};
 use raw_window_handle::RawWindowHandle;
@@ -26,6 +23,8 @@ use raw_window_handle::RawWindowHandle;
 use crate::External;
 
 mod lens;
+#[cfg(test)]
+mod preview_test;
 mod settings_view;
 mod welcome;
 
@@ -1255,6 +1254,9 @@ impl Prev {
                 Task::none()
             }
             Message::AccentPicked(hex) => {
+                // Picking a swatch is one action, even when the system
+                // accent previously took precedence over a custom choice.
+                self.settings.system_accent = false;
                 self.settings.accent_color = Some(hex);
                 self.save_settings();
                 self.refresh_theme();
@@ -1706,61 +1708,6 @@ impl Prev {
         self.reset_storage_drafts();
     }
 
-    /// Where prev keeps its files. Each path can be typed, then applied
-    /// with Enter or Apply, or chosen with the folder dialog.
-    fn storage_view(&self) -> Element<'_, Message> {
-        let mut rows = column![].spacing(12);
-        for storage in Storage::ALL {
-            let draft = &self.storage_drafts[storage.index()];
-            let changed = *draft != shown_path(storage.path(&self.settings));
-            let mut entry = prev::line![
-                container(component::text_field(
-                    storage.label(),
-                    draft,
-                    Backdrop::ContainerHigh,
-                    move |input| {
-                        input
-                            .on_input(move |text| Message::StorageDraft(storage, text))
-                            .on_submit(Message::StorageApply(storage))
-                    },
-                ))
-                .width(Fill),
-            ]
-            .spacing(8)
-            .align_y(Center);
-            if changed {
-                entry = entry.push(component::beside_field(
-                    ui::button(Kind::Filled, prev::fl!("settings-storage-apply"))
-                        .on_press(Message::StorageApply(storage)),
-                ));
-            }
-            entry = entry.push(component::beside_field(
-                ui::button(Kind::Tonal, prev::fl!("settings-storage-choose"))
-                    .on_press(Message::StorageChoose(storage)),
-            ));
-            rows = rows.push(entry);
-            if let Some(problem) = &self.storage_errors[storage.index()] {
-                rows = rows.push(ui::aligned(
-                    ui::styled(problem.as_str(), Type::BodySmall).style(style::error_text),
-                ));
-            }
-        }
-        let file = self
-            .settings_path
-            .as_deref()
-            .map(shown_path)
-            .unwrap_or_default();
-        rows.push(
-            ui::styled(
-                prev::fl!("settings-storage-note", file = file),
-                Type::BodySmall,
-            )
-            .style(style::on_surface_variant),
-        )
-        .into()
-    }
-
-    /// Settings as a dialog over window `id`. They apply to every window.
     /// The interface's language: the system's, or one prev has text for,
     /// each named in its own language.
     fn language_field(&self) -> Element<'_, Message> {
@@ -1872,78 +1819,6 @@ impl Prev {
         };
         ui::dir::set_input_right_to_left(right_to_left);
     }
-
-    /// The button that makes prev the system's default app, and how the
-    /// last try went. Windows lets only the user choose, in its Settings.
-    fn default_app_view(&self) -> Element<'_, Message> {
-        let (note, button) = if cfg!(windows) {
-            (
-                prev::fl!("settings-default-app-note-windows"),
-                prev::fl!("settings-default-app-button-windows"),
-            )
-        } else if cfg!(target_os = "macos") {
-            (
-                prev::fl!("settings-default-app-note-macos"),
-                prev::fl!("settings-default-app-button"),
-            )
-        } else {
-            (
-                prev::fl!("settings-default-app-note"),
-                prev::fl!("settings-default-app-button"),
-            )
-        };
-        let summary = self.default_app_status.map(|status| {
-            prev::fl!(
-                "settings-default-app-status",
-                set = status.set,
-                total = status.total
-            )
-        });
-        let mut action = row![].spacing(12).align_y(Center);
-        if let (Some(status), Some(summary)) = (self.default_app_status, &summary) {
-            action = action.push(component::tip(status_dot(status), summary.clone()));
-        }
-        action = action.push(ui::button(Kind::Tonal, button).on_press(Message::MakeDefaultApp));
-        let mut rows = column![
-            row![
-                column![
-                    ui::styled(prev::fl!("settings-default-app-label"), Type::BodyLarge),
-                    ui::aligned(
-                        ui::styled(note, Type::BodyMedium).style(style::on_surface_variant)
-                    ),
-                ]
-                .spacing(2)
-                .width(Fill),
-                action,
-            ]
-            .spacing(16)
-            .align_y(Center)
-        ]
-        .spacing(8);
-        let problem = match &self.default_app {
-            Some(Err(default_app::Failure::NoDesktopEntry)) => {
-                Some(prev::fl!("settings-default-app-no-entry"))
-            }
-            Some(Err(default_app::Failure::NoBundle)) => {
-                Some(prev::fl!("settings-default-app-no-bundle"))
-            }
-            Some(Err(default_app::Failure::Other(error))) => Some(prev::fl!(
-                "settings-default-app-failed",
-                error = error.as_str()
-            )),
-            _ => None,
-        };
-        if let Some(problem) = problem {
-            rows = rows.push(ui::aligned(
-                ui::styled(problem, Type::BodySmall).style(style::error_text),
-            ));
-        } else if let Some(summary) = summary {
-            rows = rows.push(ui::aligned(
-                ui::styled(summary, Type::BodySmall).style(style::on_surface_variant),
-            ));
-        }
-        rows.into()
-    }
 }
 
 /// A list of font families, with `default` first for no choice.
@@ -1977,25 +1852,6 @@ fn font_field<'a>(
 /// Reads again how many file types prev opens.
 fn refresh_default_app_status() -> Task<Message> {
     Task::perform(default_app::status(), Message::DefaultAppStatus)
-}
-
-/// A dot for how many file types prev opens: red for none, amber for
-/// some, green for all. The same in every theme, as traffic lights are.
-fn status_dot(status: default_app::Status) -> Element<'static, Message> {
-    let color = if status.set == 0 {
-        Color::from_rgb8(0xd9, 0x30, 0x25)
-    } else if status.set < status.total {
-        Color::from_rgb8(0xf2, 0xa9, 0x00)
-    } else {
-        Color::from_rgb8(0x1e, 0x8e, 0x3e)
-    };
-    container(iced::widget::space().width(12).height(12))
-        .style(move |_: &Theme| container::Style {
-            background: Some(color.into()),
-            border: iced::border::rounded(6),
-            ..container::Style::default()
-        })
-        .into()
 }
 
 /// Languages for the input language setting, named in themselves. The
@@ -2072,22 +1928,6 @@ fn quit<T>() -> Task<T> {
     iced::exit()
 }
 
-/// Colors offered for the scheme when the system accent is not used,
-/// Apochromatic's periwinkle first.
-const ACCENT_SWATCHES: [Color; 11] = [
-    ui::scheme::DEFAULT_SEED,
-    Color::from_rgb8(0x00, 0x89, 0x7b),
-    Color::from_rgb8(0x43, 0xa0, 0x47),
-    Color::from_rgb8(0xf9, 0xa8, 0x25),
-    Color::from_rgb8(0xf5, 0x7c, 0x00),
-    Color::from_rgb8(0xe5, 0x39, 0x35),
-    Color::from_rgb8(0xd8, 0x1b, 0x60),
-    Color::from_rgb8(0x8e, 0x24, 0xaa),
-    Color::from_rgb8(0x39, 0x49, 0xab),
-    Color::from_rgb8(0x6d, 0x4c, 0x41),
-    Color::from_rgb8(0x75, 0x75, 0x75),
-];
-
 /// The color picked in the settings, or Apochromatic's periwinkle.
 fn chosen_accent(settings: &Settings) -> Color {
     settings
@@ -2098,34 +1938,6 @@ fn chosen_accent(settings: &Settings) -> Color {
 }
 
 use ui::appearance::{color_to_hex, hex_to_color};
-
-/// A round button that picks `color` for the scheme, ringed when chosen.
-fn accent_swatch<'a>(color: Color, selected: bool) -> Element<'a, Message> {
-    let dot = container(space().width(24).height(24)).style(move |theme: &Theme| {
-        let scheme = ui::Scheme::of(theme);
-        iced::widget::container::Style {
-            background: Some(color.into()),
-            border: iced::Border {
-                color: if selected {
-                    scheme.on_surface
-                } else {
-                    scheme.outline_variant
-                },
-                width: if selected { 3.0 } else { 1.0 },
-                radius: ui::shape::FULL.into(),
-            },
-            ..Default::default()
-        }
-    });
-    let hex = color_to_hex(color);
-    component::tip(
-        button::custom(Kind::Standard, dot)
-            .size(button::Size::ExtraSmall)
-            .width(36)
-            .on_press(Message::AccentPicked(hex.clone())),
-        hex,
-    )
-}
 
 /// Reads the system's accent color, for the scheme's seed.
 fn read_system_accent() -> Task<Message> {

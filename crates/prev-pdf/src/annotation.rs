@@ -18,16 +18,18 @@ pub struct Rgb {
 impl Rgb {
     pub const BLACK: Rgb = Rgb::new(0.0, 0.0, 0.0);
     pub const WHITE: Rgb = Rgb::new(1.0, 1.0, 1.0);
+    pub const IRIS: Rgb = Rgb::from_rgb8(86, 79, 218);
+    pub const MIDNIGHT: Rgb = Rgb::from_rgb8(27, 33, 64);
 
     pub const fn new(red: f32, green: f32, blue: f32) -> Self {
         Self { red, green, blue }
     }
 
-    pub fn from_rgb8(red: u8, green: u8, blue: u8) -> Self {
+    pub const fn from_rgb8(red: u8, green: u8, blue: u8) -> Self {
         Self::new(
-            f32::from(red) / 255.0,
-            f32::from(green) / 255.0,
-            f32::from(blue) / 255.0,
+            red as f32 / 255.0,
+            green as f32 / 255.0,
+            blue as f32 / 255.0,
         )
     }
 }
@@ -60,23 +62,52 @@ pub enum Align {
     Right,
 }
 
-/// The standard fonts a text box can use; every PDF viewer has them.
+/// Text boxes can use a bundled typeface or one of the standard PDF families.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Font {
     #[default]
+    RobotoFlex,
+    DmSerif,
+    PatrickHand,
+    DancingScript,
     Helvetica,
     Times,
     Courier,
 }
 
 impl Font {
-    /// The resource name MuPDF and other viewers use in `/DA`.
+    /// Keep a standard family in /DA for editors that only understand
+    /// plain text. The actual face is in the /DS style and /AP resources.
     pub fn resource_name(self) -> &'static str {
         match self {
-            Font::Helvetica => "Helv",
-            Font::Times => "TiRo",
+            Font::Helvetica | Font::RobotoFlex | Font::PatrickHand => "Helv",
+            Font::Times | Font::DmSerif | Font::DancingScript => "TiRo",
             Font::Courier => "Cour",
         }
+    }
+
+    pub(crate) fn bundled_name(self) -> Option<&'static str> {
+        match self {
+            Font::RobotoFlex => Some("Roboto Flex"),
+            Font::DmSerif => Some("DM Serif Display"),
+            Font::PatrickHand => Some("Patrick Hand"),
+            Font::DancingScript => Some("Dancing Script"),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn from_bundled_name(name: &str) -> Option<Self> {
+        [
+            Self::RobotoFlex,
+            Self::DmSerif,
+            Self::PatrickHand,
+            Self::DancingScript,
+        ]
+        .into_iter()
+        .find(|font| {
+            font.bundled_name()
+                .is_some_and(|family| name.eq_ignore_ascii_case(family))
+        })
     }
 
     pub fn from_resource_name(name: &str) -> Self {
@@ -148,14 +179,14 @@ pub struct Style {
 impl Default for Style {
     fn default() -> Self {
         Self {
-            color: Some(Rgb::new(0.9, 0.1, 0.1)),
+            color: Some(Rgb::IRIS),
             fill: None,
-            line_width: 2.0,
+            line_width: 1.5,
             dashed: false,
             opacity: 1.0,
-            font: Font::Helvetica,
-            font_size: 14.0,
-            text_color: Rgb::BLACK,
+            font: Font::default(),
+            font_size: 16.0,
+            text_color: Rgb::MIDNIGHT,
             align: Align::Left,
         }
     }

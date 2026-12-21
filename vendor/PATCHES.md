@@ -4,6 +4,10 @@
 
 Vendored from [al1h3n/liquid-rust](https://github.com/al1h3n/liquid-rust/tree/e5558cea5c52d5c73ab4a3e01056868ab4a0d1f4) under MIT or Apache-2.0. The renderer and WGSL shaders use iced’s wgpu 27 device and the workspace’s glam 0.25. The local copy omits the standalone examples and their development dependencies. The welcome screen caches a composite until its geometry or theme changes. The UI library uses native iced drawing and adapts the same lighting and spring math to document controls.
 
+## iced_wgpu 0.14.0
+
+The local copy preserves the Scramble UI patches to iced and asks the swapchain for copy access where supported. The optional flags let Apochromatic capture the document underneath an iced toolbar, composite a frosted version with liquid-rust, and magnify just the activated controls after painting the glyphs. These copies remain on the GPU. Unsupported surfaces retain the translucent toolbar. See the two MIT licenses in the vendored directory.
+
 ## smithay-clipboard 0.7.3
 
 Copied from crates.io and wired in with `[patch.crates-io]` in the root
