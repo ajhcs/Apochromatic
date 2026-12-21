@@ -13,11 +13,10 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::sync::OnceLock;
 
+use super::shapes::{self, Turn};
+
 /// The text of a preset, `None` for names that are not presets.
 pub fn definition(name: &str) -> Option<&'static str> {
-    if name.starts_with("actionButton") {
-        return library().get("rect").copied();
-    }
     library().get(name).copied()
 }
 
@@ -36,6 +35,7 @@ fn library() -> &'static HashMap<&'static str, &'static str> {
             .split("\n\n")
             .chain(SOURCE2.split("\n\n"))
             .chain(SOURCE3.split("\n\n"))
+            .chain(shapes::HAND.split("\n\n"))
             .chain(generated().iter().map(String::as_str))
         {
             let block = block.trim_matches(['\n', ' ']);
@@ -56,6 +56,47 @@ fn generated() -> &'static Vec<String> {
             polygon("decagon", 10, 0.0),
             sun(),
         ];
+        blocks.push(shapes::gear("gear6", 6, 15000, 3526, 5358));
+        blocks.push(shapes::gear("gear9", 9, 10000, 1763, 2679));
+        for kind in [
+            "Home",
+            "Help",
+            "Information",
+            "BackPrevious",
+            "ForwardNext",
+            "Beginning",
+            "End",
+            "Return",
+            "Document",
+            "Sound",
+            "Movie",
+            "Blank",
+        ] {
+            blocks.push(shapes::action_button(kind));
+        }
+        blocks.push(shapes::ellipse_ribbon("ellipseRibbon", false));
+        blocks.push(shapes::ellipse_ribbon("ellipseRibbon2", true));
+        let turn = |transpose, flip_x, flip_y| Turn {
+            transpose,
+            flip_x,
+            flip_y,
+        };
+        blocks.push(shapes::curved_arrow(
+            "curvedRightArrow",
+            turn(false, false, false),
+        ));
+        blocks.push(shapes::curved_arrow(
+            "curvedLeftArrow",
+            turn(false, true, false),
+        ));
+        blocks.push(shapes::curved_arrow(
+            "curvedDownArrow",
+            turn(true, false, false),
+        ));
+        blocks.push(shapes::curved_arrow(
+            "curvedUpArrow",
+            turn(true, false, true),
+        ));
         for (points, adjust) in [
             (4, 12500),
             (5, 19098),
@@ -105,7 +146,13 @@ fn polygon(name: &str, count: u32, first_degrees: f64) -> String {
             (v * 1e6).round() as i64
         );
     }
-    text.push_str("\nt wd4 hd4 ir ib\ng ir */ w 3 4 ib */ h 3 4\np\nM x0 y0");
+    if name == "pentagon" {
+        text.push_str(
+            "\nt il it ir ib\ng il */ w 1 5 ir */ w 4 5 it */ h 27 100 ib */ h 97 100\np\nM x0 y0",
+        );
+    } else {
+        text.push_str("\nt wd4 hd4 ir ib\ng ir */ w 3 4 ib */ h 3 4\np\nM x0 y0");
+    }
     for k in 1..count {
         let _ = write!(text, " L x{k} y{k}");
     }
@@ -165,28 +212,35 @@ fn star(count: u32, adjust: i64) -> String {
     text
 }
 
-/// Eight rays around a disc, the disc sized by the adjustment.
+/// Eight rays round a disc whose size is the adjustment. The rays are
+/// triangles that do not touch the disc: their tips lie on the shape's
+/// ellipse, their bases at 6/10 of it and 29/100 of it wide.
 fn sun() -> String {
     let mut text = String::from(
-        "sun\na adj 25000\ng a pin 12500 adj 46875 rx */ wd2 a 50000 ry */ hd2 a 50000\n",
+        "sun\na adj 25000\ng a pin 12500 adj 46875 rx */ wd2 a 50000 ry */ hd2 a 50000 x0 +- hc 0 rx \
+         dx */ rx 707107 1000000 dy */ ry 707107 1000000 il +- hc 0 dx it +- vc 0 dy \
+         ir +- hc dx 0 ib +- vc dy 0\n",
     );
-    text.push_str("g x0 +- hc 0 rx\n");
-    text.push_str("t il it ir ib\ng il */ w 2 10 ir */ w 8 10 it */ h 2 10 ib */ h 8 10\np\n");
-    text.push_str("M x0 vc A rx ry cd2 cd4 A rx ry 3cd4 cd4 A rx ry 0 cd4 A rx ry cd4 cd4 Z\n");
+    text.push_str("t il it ir ib\np\nM x0 vc A rx ry cd2 cd4 A rx ry 3cd4 cd4 A rx ry 0 cd4 A rx ry cd4 cd4 Z\n");
     for k in 0..8 {
-        let angle = f64::from(k) * 45.0;
-        let reach = if k % 2 == 0 { 100_000 } else { 72_000 };
-        let tip = (angle * 60_000.0).round() as i64;
-        let left = ((angle - 16.0) * 60_000.0).round() as i64;
-        let right = ((angle + 16.0) * 60_000.0).round() as i64;
+        let angle = f64::from(k) * 45.0_f64;
+        let (sin, cos) = angle.to_radians().sin_cos();
+        let (px, py) = (-sin * 0.145, cos * 0.145);
+        let scale = |value: f64| (value * 1e6).round() as i64;
         let _ = writeln!(
             text,
-            "g tx{k} cos wd2 {tip} ty{k} sin hd2 {tip} bx{k} cos rx {left} by{k} sin ry {left} \
-             cx{k} cos rx {right} cy{k} sin ry {right}\n\
-             g ex{k} */ tx{k} {reach} 100000 ey{k} */ ty{k} {reach} 100000 \
-             ax{k} +- hc ex{k} 0 ay{k} +- vc ey{k} 0 \
-             bbx{k} +- hc bx{k} 0 bby{k} +- vc by{k} 0 ccx{k} +- hc cx{k} 0 ccy{k} +- vc cy{k} 0\n\
-             p\nM bbx{k} bby{k} L ax{k} ay{k} L ccx{k} ccy{k} Z"
+            "g tx{k} */ wd2 {} 1000000 ty{k} */ hd2 {} 1000000 \
+             ax{k} */ wd2 {} 1000000 ay{k} */ hd2 {} 1000000 \
+             bx{k} */ wd2 {} 1000000 by{k} */ hd2 {} 1000000 \
+             sx{k} +- hc tx{k} 0 sy{k} +- vc ty{k} 0 \
+             mx{k} +- hc ax{k} 0 my{k} +- vc ay{k} 0 nx{k} +- hc bx{k} 0 ny{k} +- vc by{k} 0\n\
+             p\nM sx{k} sy{k} L mx{k} my{k} L nx{k} ny{k} Z",
+            scale(cos),
+            scale(sin),
+            scale(0.6 * cos + px),
+            scale(0.6 * sin + py),
+            scale(0.6 * cos - px),
+            scale(0.6 * sin - py),
         );
     }
     text.pop();
@@ -195,22 +249,11 @@ fn sun() -> String {
 
 /// `callout1` to `accentBorderCallout3`: a box and a line of 1 to 3 parts.
 fn line_callout(kind: &str, lines: usize) -> String {
-    let defaults = [
-        18750, -8333, 18750, -16667, 100_000, -16667, 112_500, -46667,
-    ];
-    let last = match lines {
-        1 => [18750, -8333, 112_500, -38333],
-        2 => [18750, -8333, 18750, -16667],
-        _ => [18750, -8333, 18750, -16667],
+    let values: &[i64] = match lines {
+        1 => &[18750, -8333, 112_500, -38333],
+        2 => &[18750, -8333, 18750, -16667, 112_500, -46667],
+        _ => &[18750, -8333, 18750, -16667, 100_000, -16667, 112_963, -8333],
     };
-    let mut values: Vec<i64> = Vec::new();
-    if lines == 1 {
-        values.extend(last);
-    } else if lines == 2 {
-        values.extend([18750, -8333, 18750, -16667, 112_500, -46667]);
-    } else {
-        values.extend(defaults);
-    }
     let mut text = format!("{kind}{lines}\n");
     for (k, value) in values.iter().enumerate() {
         let _ = writeln!(text, "a adj{} {value}", k + 1);
@@ -345,10 +388,11 @@ M l vc L hc t L r vc L hc b Z
 
 hexagon
 a adj 25000
-g maxAdj */ 50000 w ss a pin 0 adj maxAdj x1 */ ss a 100000 x2 +- r 0 x1 il */ x1 1 2 ir +- r 0 il
-t il t ir b
+a vf 115470
+g maxAdj */ 50000 w ss a pin 0 adj maxAdj x1 */ ss a 100000 x2 +- r 0 x1 il */ x1 1 2 ir +- r 0 il shd2 */ hd2 vf 100000 dy1 sin shd2 3600000 y1 +- vc 0 dy1 y2 +- vc dy1 0
+t il y1 ir y2
 p
-M l vc L x1 t L x2 t L r vc L x2 b L x1 b Z
+M l vc L x1 y1 L x2 y1 L r vc L x2 y2 L x1 y2 Z
 
 octagon
 a adj 29289
@@ -372,7 +416,8 @@ p
 M x1 y1 A wd2 hd2 stAng swAng L hc vc Z
 
 pieWedge
-t l t r b
+g il */ w 2929 10000 it */ h 2929 10000
+t il it r b
 p
 M l b A w h cd2 cd4 L r b Z
 
@@ -416,8 +461,8 @@ M l t L x1 t L x1 y1 L r y1 L r b L l b Z
 
 diagStripe
 a adj 50000
-g a pin 0 adj 100000 x2 */ w a 100000 y3 */ h a 100000
-t l t r b
+g a pin 0 adj 100000 x2 */ w a 100000 y3 */ h a 100000 il */ x2 1 2 it */ y3 1 2
+t il it hc vc
 p
 M l y3 L x2 t L r t L l b Z
 
@@ -483,22 +528,14 @@ t il it ir ib
 p
 M l vc A wd2 hd2 cd2 cd4 A wd2 hd2 3cd4 cd4 A wd2 hd2 0 cd4 A wd2 hd2 cd4 cd4 Z M dr vc A iwd2 ihd2 cd2 -5400000 A iwd2 ihd2 cd4 -5400000 A iwd2 ihd2 0 -5400000 A iwd2 ihd2 3cd4 -5400000 Z
 
-noSmoking
-a adj 18750
-g a pin 0 adj 50000 dr */ ss a 100000 iwd2 +- wd2 0 dr ihd2 +- hd2 0 dr idx cos iwd2 2700000 idy sin ihd2 2700000 len mod idx idy 0 drd2 */ dr 1 2 nx */ drd2 idy len ny */ drd2 idx len ax +- hc 0 idx ay +- vc 0 idy bx +- hc idx 0 by +- vc idy 0 il +- hc 0 idx it +- vc 0 idy
-t il it bx by
-p
-M l vc A wd2 hd2 cd2 cd4 A wd2 hd2 3cd4 cd4 A wd2 hd2 0 cd4 A wd2 hd2 cd4 cd4 Z M dr vc A iwd2 ihd2 cd2 -5400000 A iwd2 ihd2 cd4 -5400000 A iwd2 ihd2 0 -5400000 A iwd2 ihd2 3cd4 -5400000 Z
-g p1x +- ax 0 nx p1y +- ay ny 0 p2x +- bx 0 nx p2y +- by ny 0 p3x +- bx nx 0 p3y +- by 0 ny p4x +- ax nx 0 p4y +- ay 0 ny
-p
-M p1x p1y L p2x p2y L p3x p3y L p4x p4y Z
+
 
 blockArc
 a adj1 10800000
 a adj2 0
 a adj3 25000
-g stAng pin 0 adj1 21599999 istAng pin 0 adj2 21599999 a3 pin 0 adj3 50000 sw11 +- istAng 0 stAng sw12 +- sw11 21600000 0 swAng ?: sw11 sw11 sw12 iswAng +- 0 0 swAng wt1 sin wd2 stAng ht1 cos hd2 stAng dx1 cat2 wd2 ht1 wt1 dy1 sat2 hd2 ht1 wt1 x1 +- hc dx1 0 y1 +- vc dy1 0 dr */ ss a3 100000 iwd2 +- wd2 0 dr ihd2 +- hd2 0 dr wt2 sin iwd2 istAng ht2 cos ihd2 istAng dx2 cat2 iwd2 ht2 wt2 dy2 sat2 ihd2 ht2 wt2 x2 +- hc dx2 0 y2 +- vc dy2 0
-t l t r b
+g stAng pin 0 adj1 21599999 istAng pin 0 adj2 21599999 a3 pin 0 adj3 50000 sw11 +- istAng 0 stAng sw12 +- sw11 21600000 0 swAng ?: sw11 sw11 sw12 iswAng +- 0 0 swAng wt1 sin wd2 stAng ht1 cos hd2 stAng dx1 cat2 wd2 ht1 wt1 dy1 sat2 hd2 ht1 wt1 x1 +- hc dx1 0 y1 +- vc dy1 0 dr */ ss a3 100000 iwd2 +- wd2 0 dr ihd2 +- hd2 0 dr wt2 sin iwd2 istAng ht2 cos ihd2 istAng dx2 cat2 iwd2 ht2 wt2 dy2 sat2 ihd2 ht2 wt2 x2 +- hc dx2 0 y2 +- vc dy2 0 wt3 sin wd2 istAng ht3 cos hd2 istAng dx3 cat2 wd2 ht3 wt3 dy3 sat2 hd2 ht3 wt3 x3 +- hc dx3 0 y3 +- vc dy3 0 wt4 sin iwd2 stAng ht4 cos ihd2 stAng dx4 cat2 iwd2 ht4 wt4 dy4 sat2 ihd2 ht4 wt4 x4 +- hc dx4 0 y4 +- vc dy4 0 hsw */ swAng 1 2 mAng +- stAng hsw 0 wt5 sin wd2 mAng ht5 cos hd2 mAng dx5 cat2 wd2 ht5 wt5 dy5 sat2 hd2 ht5 wt5 x5 +- hc dx5 0 y5 +- vc dy5 0 ma1 min x1 x2 ma2 min ma1 x3 ma3 min ma2 x4 il min ma3 x5 mb1 max x1 x2 mb2 max mb1 x3 mb3 max mb2 x4 ir max mb3 x5 mc1 min y1 y2 mc2 min mc1 y3 mc3 min mc2 y4 it min mc3 y5 md1 max y1 y2 md2 max md1 y3 md3 max md2 y4 ib max md3 y5
+t il it ir ib
 p
 M x1 y1 A wd2 hd2 stAng swAng L x2 y2 A iwd2 ihd2 istAng iswAng Z
 
@@ -515,15 +552,14 @@ M x1 b L x2 y1 L r y2 L x1 b L l b L l t L r t L r y2
 
 smileyFace
 a adj 4653
-g a pin -4653 adj 4653 ex */ w 3 10 ex2 */ w 7 10 ey */ h 37 100 erx */ w 65 1000 ery */ h 75 1000 my */ h 65 100 mx1 */ w 2 10 mx2 */ w 8 10 cy +- my 0 0 mc */ h a 11000
-g mcy +- my mc 0 il */ w 146 1000 ir */ w 854 1000 it */ h 146 1000 ib */ h 854 1000
+g a pin -4653 adj 4653 ex */ w 7330 21600 ex2 */ w 14270 21600 ey */ h 7515 21600 erx */ w 1125 21600 ery */ h 1125 21600 my */ h 72 100 mx1 */ w 22 100 mx2 */ w 78 100 mc */ h a 25850 mcy +- my mc 0 il */ w 146 1000 ir */ w 854 1000 it */ h 146 1000 ib */ h 854 1000 exl +- ex 0 erx ex2l +- ex2 0 erx
 t il it ir ib
 p
 M l vc A wd2 hd2 cd2 cd4 A wd2 hd2 3cd4 cd4 A wd2 hd2 0 cd4 A wd2 hd2 cd4 cd4 Z
-p dk s0
-M ex ey A erx ery cd2 cd2 A erx ery 0 cd2 Z
-p dk s0
-M ex2 ey A erx ery cd2 cd2 A erx ery 0 cd2 Z
+p dl
+M exl ey A erx ery cd2 cd2 A erx ery 0 cd2 Z
+p dl
+M ex2l ey A erx ery cd2 cd2 A erx ery 0 cd2 Z
 p n
 M mx1 my Q hc mcy mx2 my
 
@@ -541,8 +577,8 @@ M 8472 0 L 12860 6080 L 11050 6797 L 16577 12007 L 14767 12877 L 21600 21600 L 1
 
 moon
 a adj 50000
-g a pin 0 adj 87500 xin */ w a 100000 rxin +- w 0 xin il */ xin 1 2 ir +- r 0 0
-t xin hd4 r y3
+g a pin 0 adj 87500 xin */ w a 100000 rxin +- w 0 xin il */ xin 1 4
+t il hd4 xin y3
 g y3 */ h 3 4
 p
 M r b A w hd2 cd4 cd2 A rxin hd2 3cd4 -10800000 Z
@@ -720,7 +756,7 @@ a adj1 25000
 a adj2 25000
 a adj3 25000
 g a1 pin 0 adj1 50000 a2 pin 0 adj2 50000 a3 pin 0 adj3 50000 th */ ss a1 100000 aw */ ss a2 100000 ah */ ss a3 100000 th2 */ th 1 2 xc +- r 0 aw tx0 +- xc 0 th2 tx1 +- xc th2 0 xh0 +- xc 0 aw yb +- b 0 th
-t l ah tx1 b
+t l yb tx1 b
 p
 M l yb L tx0 yb L tx0 ah L xh0 ah L xc t L r ah L tx1 ah L tx1 b L l b Z
 
@@ -1056,26 +1092,17 @@ mathNotEqual
 a adj1 23520
 a adj2 6600000
 a adj3 11760
-g a1 pin 0 adj1 50000 a1x2 */ a1 2 1 mAdj3 +- 100000 0 a1x2 a3 pin 0 adj3 mAdj3 dy1 */ h a1 100000 dy2 */ h a3 200000 dx1 */ w 73490 200000 y2 +- vc 0 dy2 y3 +- vc dy2 0 y1 +- y2 0 dy1 y4 +- y3 dy1 0 x1 +- hc 0 dx1 x2 +- hc dx1 0 lean */ hd2 36 100 sw */ ss a1 100000 xt +- hc lean 0 xb +- hc 0 lean xt0 +- xt 0 sw xt1 +- xt sw 0 xb0 +- xb 0 sw xb1 +- xb sw 0
+g a1 pin 0 adj1 50000 a2 pin 4200000 adj2 6600000 a1x2 */ a1 2 1 mAdj3 +- 100000 0 a1x2 a3 pin 0 adj3 mAdj3 dy1 */ h a1 100000 dy2 */ h a3 200000 dx1 */ w 73490 200000 y2 +- vc 0 dy2 y3 +- vc dy2 0 y1 +- y2 0 dy1 y4 +- y3 dy1 0 x1 +- hc 0 dx1 x2 +- hc dx1 0
+g sn sin 100000 a2 cs cos 100000 a2 acs abs cs hwx */ dy1 50000 sn hwc */ dy1 acs 200000 lhn +- vc 0 hwc lh */ lhn 100000 sn lux */ lh cs 100000 luy */ lh sn 100000 hnx */ dy1 sn 200000 hny */ dy1 cs -200000
+g tcx +- hc 0 lux tcy +- vc 0 luy tlx +- tcx 0 hnx tly +- tcy 0 hny trx +- tcx hnx 0 try +- tcy hny 0 bcx +- hc lux 0 bcy +- vc luy 0 blx +- bcx 0 hnx bly +- bcy 0 hny brx +- bcx hnx 0 bry +- bcy hny 0
+g d1 +- y1 0 vc k1 */ d1 cs sn c1 +- hc k1 0 l1 +- c1 0 hwx r1 +- c1 hwx 0 d2 +- y2 0 vc k2 */ d2 cs sn c2 +- hc k2 0 l2 +- c2 0 hwx r2 +- c2 hwx 0 d3 +- y3 0 vc k3 */ d3 cs sn c3 +- hc k3 0 l3 +- c3 0 hwx r3 +- c3 hwx 0 d4 +- y4 0 vc k4 */ d4 cs sn c4 +- hc k4 0 l4 +- c4 0 hwx r4 +- c4 hwx 0
 t x1 y1 x2 y4
 p
-M x1 y1 L x2 y1 L x2 y2 L x1 y2 Z M x1 y3 L x2 y3 L x2 y4 L x1 y4 Z M xt0 t L xt1 t L xb1 b L xb0 b Z
+M x1 y1 L l1 y1 L tlx tly L trx try L r1 y1 L x2 y1 L x2 y2 L r2 y2 L r3 y3 L x2 y3 L x2 y4 L r4 y4 L brx bry L blx bly L l4 y4 L x1 y4 L x1 y3 L l3 y3 L l2 y2 L x1 y2 Z
 
-ribbon2
-a adj1 16667
-a adj2 50000
-g a1 pin 0 adj1 25000 a2 pin 25000 adj2 75000 d */ h a1 100000 cw */ w a2 100000 ow +- w 0 cw tl */ ow 1 2 xa +- l tl 0 xb +- r 0 tl n */ tl 1 4 tb +- b 0 d tm */ tb 1 2 rn +- r 0 n
-t xa d xb b
-p
-M l t L xa t L xa d L xb d L xb t L r t L rn tm L r tb L xb tb L xb b L xa b L xa tb L l tb L n tm Z
 
-ribbon
-a adj1 16667
-a adj2 50000
-g a1 pin 0 adj1 25000 a2 pin 25000 adj2 75000 d */ h a1 100000 cw */ w a2 100000 ow +- w 0 cw tl */ ow 1 2 xa +- l tl 0 xb +- r 0 tl n */ tl 1 4 tb +- b 0 d tm */ tb 1 2 rn +- r 0 n yb +- b 0 d ym +- b 0 tm
-t xa t xb yb
-p
-M l b L xa b L xa yb L xb yb L xb b L r b L rn ym L r d L xb d L xb t L xa t L xa d L l d L n ym Z
+
+
 
 wave
 a adj1 12500
@@ -1191,54 +1218,32 @@ p n
 M l t C x2 t x3 y2 x3 y1 C x3 y3 x4 y4 x1 y4 C x5 y4 x6 y6 x6 y5 C x6 y7 x7 b r b
 
 chartX
+p s0
+M l t L r t L r b L l b Z
 p n
 M l t L r b M r t L l b
 
 chartPlus
+p s0
+M l t L r t L r b L l b Z
 p n
 M hc t L hc b M l vc L r vc
 
 chartStar
+p s0
+M l t L r t L r b L l b Z
 p n
 M hc t L hc b M l vc L r vc M l t L r b M r t L l b
 ";
 
 const SOURCE3: &str = r"
-curvedRightArrow
-a adj1 25000
-a adj2 25000
-a adj3 25000
-g a1 pin 0 adj1 50000 a2 pin 0 adj2 50000 a3 pin 0 adj3 50000 th */ ss a1 100000 aw */ ss a2 100000 ah */ ss a3 100000 th2 */ th 1 2 xe +- r 0 ah yc +- b 0 aw ryo +- yc th2 0 rxo +- xe 0 l ryi +- ryo 0 th rxi +- rxo 0 th yb +- yc aw 0 ya +- yc 0 aw yin +- t ryi 0
-t l t xe b
-p
-M l t A rxo ryo cd2 -5400000 L xe yb L r yc L xe ya L xe yin A rxi ryi cd4 5400000 Z
 
-curvedLeftArrow
-a adj1 25000
-a adj2 25000
-a adj3 25000
-g a1 pin 0 adj1 50000 a2 pin 0 adj2 50000 a3 pin 0 adj3 50000 th */ ss a1 100000 aw */ ss a2 100000 ah */ ss a3 100000 th2 */ th 1 2 xe +- l ah 0 yc +- b 0 aw ryo +- yc th2 0 rxo +- r 0 xe ryi +- ryo 0 th rxi +- rxo 0 th yb +- yc aw 0 ya +- yc 0 aw yin +- t ryi 0
-t xe t r b
-p
-M r t A rxo ryo 0 5400000 L xe yb L l yc L xe ya L xe yin A rxi ryi cd4 -5400000 Z
 
-curvedDownArrow
-a adj1 25000
-a adj2 25000
-a adj3 25000
-g a1 pin 0 adj1 50000 a2 pin 0 adj2 50000 a3 pin 0 adj3 50000 th */ ss a1 100000 aw */ ss a2 100000 ah */ ss a3 100000 th2 */ th 1 2 ye +- b 0 ah xc +- r 0 aw rxo +- xc th2 0 ryo +- ye 0 t rxi +- rxo 0 th ryi +- ryo 0 th xr +- xc aw 0 xl +- xc 0 aw xin +- l rxi 0
-t l t r ye
-p
-M l t A rxo ryo 3cd4 cd4 L xr ye L xc b L xl ye L xin ye A rxi ryi 0 -5400000 Z
 
-curvedUpArrow
-a adj1 25000
-a adj2 25000
-a adj3 25000
-g a1 pin 0 adj1 50000 a2 pin 0 adj2 50000 a3 pin 0 adj3 50000 th */ ss a1 100000 aw */ ss a2 100000 ah */ ss a3 100000 th2 */ th 1 2 ye +- t ah 0 xc +- r 0 aw rxo +- xc th2 0 ryo +- b 0 ye rxi +- rxo 0 th ryi +- ryo 0 th xr +- xc aw 0 xl +- xc 0 aw xin +- l rxi 0
-t l ye r b
-p
-M l b A rxo ryo cd4 -5400000 L xr ye L xc t L xl ye L xin ye A rxi ryi 0 5400000 Z
+
+
+
+
 
 circularArrow
 a adj1 12500
@@ -1256,3 +1261,58 @@ t l t r b
 p
 M sx sy A rwo rho stAng swAng L ax ay L tx ty L bx by L ix iy A rwi rhi enAng iswAng Z
 ";
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every name of ECMA-376's `ST_ShapeType`.
+    const SHAPE_TYPES: &str = "line lineInv triangle rtTriangle rect diamond parallelogram \
+        trapezoid nonIsoscelesTrapezoid pentagon hexagon heptagon octagon decagon dodecagon \
+        star4 star5 star6 star7 star8 star10 star12 star16 star24 star32 roundRect round1Rect \
+        round2SameRect round2DiagRect snipRoundRect snip1Rect snip2SameRect snip2DiagRect \
+        plaque ellipse teardrop homePlate chevron pieWedge pie blockArc donut noSmoking \
+        rightArrow leftArrow upArrow downArrow stripedRightArrow notchedRightArrow bentUpArrow \
+        leftRightArrow upDownArrow leftUpArrow leftRightUpArrow quadArrow leftArrowCallout \
+        rightArrowCallout upArrowCallout downArrowCallout leftRightArrowCallout \
+        upDownArrowCallout quadArrowCallout bentArrow uturnArrow circularArrow \
+        leftCircularArrow leftRightCircularArrow curvedRightArrow curvedLeftArrow \
+        curvedUpArrow curvedDownArrow swooshArrow cube can lightningBolt heart sun moon \
+        smileyFace irregularSeal1 irregularSeal2 foldedCorner bevel frame halfFrame corner \
+        diagStripe chord arc leftBracket rightBracket leftBrace rightBrace bracketPair \
+        bracePair straightConnector1 bentConnector2 bentConnector3 bentConnector4 \
+        bentConnector5 curvedConnector2 curvedConnector3 curvedConnector4 curvedConnector5 \
+        callout1 callout2 callout3 accentCallout1 accentCallout2 accentCallout3 \
+        borderCallout1 borderCallout2 borderCallout3 accentBorderCallout1 \
+        accentBorderCallout2 accentBorderCallout3 wedgeRectCallout wedgeRoundRectCallout \
+        wedgeEllipseCallout cloudCallout cloud ribbon ribbon2 ellipseRibbon ellipseRibbon2 \
+        leftRightRibbon verticalScroll horizontalScroll wave doubleWave plus \
+        flowChartProcess flowChartAlternateProcess flowChartDecision flowChartInputOutput \
+        flowChartPredefinedProcess flowChartInternalStorage flowChartDocument \
+        flowChartMultidocument flowChartTerminator flowChartPreparation flowChartManualInput \
+        flowChartManualOperation flowChartConnector flowChartOffpageConnector \
+        flowChartPunchedCard flowChartPunchedTape flowChartSummingJunction flowChartOr \
+        flowChartCollate flowChartSort flowChartExtract flowChartMerge flowChartOfflineStorage \
+        flowChartOnlineStorage flowChartDelay flowChartMagneticTape flowChartMagneticDisk \
+        flowChartMagneticDrum flowChartDisplay funnel gear6 gear9 mathPlus mathMinus \
+        mathMultiply mathDivide mathEqual mathNotEqual cornerTabs squareTabs plaqueTabs \
+        chartX chartStar chartPlus actionButtonHome actionButtonHelp actionButtonInformation \
+        actionButtonBackPrevious actionButtonForwardNext actionButtonBeginning \
+        actionButtonEnd actionButtonReturn actionButtonDocument actionButtonSound \
+        actionButtonMovie actionButtonBlank";
+
+    #[test]
+    fn every_shape_type_has_its_own_definition() {
+        let all: Vec<&str> = SHAPE_TYPES.split_whitespace().collect();
+        assert_eq!(all.len(), 187);
+        // A plain rectangle is the one shape whose definition is the fallback.
+        let missing: Vec<&&str> = all
+            .iter()
+            .filter(|name| {
+                **name != "rect"
+                    && definition(name).is_none_or(|text| text.lines().next() != Some(**name))
+            })
+            .collect();
+        assert!(missing.is_empty(), "{} missing: {missing:?}", missing.len());
+    }
+}

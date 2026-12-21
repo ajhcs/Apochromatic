@@ -3,6 +3,7 @@
 
 mod draw;
 pub(crate) mod paint;
+mod recolor;
 mod shadow;
 
 use std::collections::HashMap;
@@ -401,19 +402,43 @@ mod tests {
 
     /// The same, with these elements at the end of `p:presentation`.
     fn drawn_with(slide: &str, extra: &[(&str, &str)], presentation: &str) -> String {
+        drawn_full(slide, extra, &[], presentation)
+    }
+
+    /// A small PNG, for parts that hold a picture.
+    pub(crate) fn tiny_png() -> Vec<u8> {
+        let mut out = std::io::Cursor::new(Vec::new());
+        image::RgbaImage::from_pixel(2, 2, image::Rgba([200, 30, 30, 255]))
+            .write_to(&mut out, image::ImageFormat::Png)
+            .unwrap();
+        out.into_inner()
+    }
+
+    /// The same, with parts that are not text.
+    fn drawn_full(
+        slide: &str,
+        extra: &[(&str, &str)],
+        binary: &[(&str, Vec<u8>)],
+        presentation: &str,
+    ) -> String {
         use std::io::Write;
         let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
         let options = zip::write::SimpleFileOptions::default();
-        let mut parts: Vec<(String, String)> = vec![
+        let mut parts: Vec<(String, Vec<u8>)> = vec![
             ("_rels/.rels".into(), r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/></Relationships>"#.into()),
-            ("ppt/presentation.xml".into(), format!(r#"<p:presentation {NS}><p:sldIdLst><p:sldId id="256" r:id="r2"/></p:sldIdLst><p:sldSz cx="1270000" cy="1270000"/>{presentation}</p:presentation>"#)),
+            ("ppt/presentation.xml".into(), format!(r#"<p:presentation {NS}><p:sldIdLst><p:sldId id="256" r:id="r2"/></p:sldIdLst><p:sldSz cx="1270000" cy="1270000"/>{presentation}</p:presentation>"#).into_bytes()),
             ("ppt/_rels/presentation.xml.rels".into(), r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/></Relationships>"#.into()),
-            ("ppt/slides/slide1.xml".into(), format!(r#"<p:sld {NS}>{slide}</p:sld>"#)),
+            ("ppt/slides/slide1.xml".into(), format!(r#"<p:sld {NS}>{slide}</p:sld>"#).into_bytes()),
         ];
-        parts.extend(extra.iter().map(|(n, t)| (n.to_string(), t.to_string())));
-        for (name, text) in parts {
+        parts.extend(
+            extra
+                .iter()
+                .map(|(n, t)| (n.to_string(), t.as_bytes().to_vec())),
+        );
+        parts.extend(binary.iter().map(|(n, b)| (n.to_string(), b.clone())));
+        for (name, data) in parts {
             zip.start_file(name, options).unwrap();
-            zip.write_all(text.as_bytes()).unwrap();
+            zip.write_all(&data).unwrap();
         }
         let bytes = zip.finish().unwrap().into_inner();
         let book = prev_fonts::FontBook::system(None);
@@ -506,6 +531,186 @@ mod tests {
         };
         // The master's other style would say 30; a text box ignores it.
         assert_eq!(size(&with_master(slide, "", &other(3000))), Some(18.0));
+    }
+
+    const RELS: &str =
+        r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">"#;
+
+    #[test]
+    fn an_object_shows_the_picture_its_vml_shape_names() {
+        let slide = r#"<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="2" name="o"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="0" y="0"/><a:ext cx="635000" cy="635000"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/presentationml/2006/ole"><p:oleObj spid="_x0000_s7" r:id="rId9"><p:embed/></p:oleObj></a:graphicData></a:graphic></p:graphicFrame></p:spTree></p:cSld>"#;
+        let slide_rels = format!(
+            r#"{RELS}<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/vmlDrawing" Target="../drawings/vml1.vml"/></Relationships>"#
+        );
+        let vml_rels = format!(
+            r#"{RELS}<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/a.png"/></Relationships>"#
+        );
+        let vml = r#"<xml><v:shape id="_x0000_s7"><v:imagedata o:relid="rId1"/></v:shape></xml>"#;
+        let text = drawn_full(
+            slide,
+            &[
+                ("ppt/slides/_rels/slide1.xml.rels", &slide_rels),
+                ("ppt/drawings/vml1.vml", vml),
+                ("ppt/drawings/_rels/vml1.vml.rels", &vml_rels),
+            ],
+            &[("ppt/media/a.png", tiny_png())],
+            "",
+        );
+        assert!(text.contains(" Do"));
+        let without = drawn(slide, &[]);
+        assert!(!without.contains(" Do"));
+    }
+
+    #[test]
+    fn duotone_recolors_a_picture_fill() {
+        let slide = r#"<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:sp><p:nvSpPr><p:cNvPr id="2" name="s"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="635000" cy="635000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:blipFill><a:blip r:embed="rId1"><a:duotone><a:srgbClr val="000000"/><a:srgbClr val="00FF00"/></a:duotone></a:blip><a:stretch><a:fillRect/></a:stretch></a:blipFill></p:spPr></p:sp></p:spTree></p:cSld>"#;
+        let rels = format!(
+            r#"{RELS}<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/a.png"/></Relationships>"#
+        );
+        let text = drawn_full(
+            slide,
+            &[("ppt/slides/_rels/slide1.xml.rels", &rels)],
+            &[("ppt/media/a.png", tiny_png())],
+            "",
+        );
+        assert!(text.contains(" Do"));
+        // The recolored copy is its own picture, 2x2 pixels, kept apart from the source.
+        assert!(text.contains("/Width 2"));
+    }
+
+    #[test]
+    fn a_gradient_without_stops_leaves_the_style_fill() {
+        let slide = r#"<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:sp><p:nvSpPr><p:cNvPr id="2" name="s"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="635000" cy="635000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:gradFill><a:lin ang="0"/></a:gradFill></p:spPr><p:style><a:lnRef idx="0"><a:srgbClr val="000000"/></a:lnRef><a:fillRef idx="1"><a:srgbClr val="FF0000"/></a:fillRef><a:effectRef idx="0"><a:srgbClr val="000000"/></a:effectRef><a:fontRef idx="minor"/></p:style></p:sp></p:spTree></p:cSld>"#;
+        assert!(with_master(slide, "", "").contains("1 0 0 rg"));
+    }
+
+    #[test]
+    fn a_table_fill_shows_through_cells_without_one() {
+        let slide = r#"<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="2" name="t"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="0" y="0"/><a:ext cx="635000" cy="635000"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr><a:solidFill><a:srgbClr val="0070C0"/></a:solidFill></a:tblPr><a:tblGrid><a:gridCol w="635000"/></a:tblGrid><a:tr h="635000"><a:tc><a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang="en-US"/></a:p></a:txBody><a:tcPr><a:noFill/></a:tcPr></a:tc></a:tr></a:tbl></a:graphicData></a:graphic></p:graphicFrame></p:spTree></p:cSld>"#;
+        assert!(drawn(slide, &[]).contains("0 0.439"));
+    }
+
+    #[test]
+    fn a_turned_cell_makes_its_row_taller() {
+        let slide = |vert: &str| {
+            format!(
+                r#"<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="2" name="t"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="0" y="0"/><a:ext cx="635000" cy="127000"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr/><a:tblGrid><a:gridCol w="1270000"/></a:tblGrid><a:tr h="127000"><a:tc><a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US"/><a:t>Hello world</a:t></a:r></a:p></a:txBody><a:tcPr{vert}><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill></a:tcPr></a:tc></a:tr></a:tbl></a:graphicData></a:graphic></p:graphicFrame></p:spTree></p:cSld>"#
+            )
+        };
+        // The red cell is a path of four points; its height is the last y.
+        let height = |text: &str| {
+            let at = text.find("1 0 0 rg").unwrap();
+            let lines: Vec<&str> = text[at..].lines().skip(1).take(3).collect();
+            lines[2]
+                .split_whitespace()
+                .nth(1)
+                .unwrap()
+                .parse::<f32>()
+                .unwrap()
+        };
+        let flat = height(&drawn(&slide(""), &[]));
+        let turned = height(&drawn(&slide(" vert=\"vert270\""), &[]));
+        assert!(turned > flat + 20.0, "{flat} {turned}");
+    }
+
+    #[test]
+    fn a_picture_has_its_own_fill_behind_it() {
+        let slide = |fill: &str| {
+            format!(
+                r#"<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:pic><p:nvPicPr><p:cNvPr id="5" name="c"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="635000" cy="635000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>{fill}</p:spPr></p:pic></p:spTree></p:cSld>"#
+            )
+        };
+        let rels = format!(
+            r#"{RELS}<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/a.png"/></Relationships>"#
+        );
+        let run = |fill: &str| {
+            drawn_full(
+                &slide(fill),
+                &[("ppt/slides/_rels/slide1.xml.rels", &rels)],
+                &[("ppt/media/a.png", tiny_png())],
+                "",
+            )
+        };
+        assert!(!run("").contains("0 1 0 rg"));
+        assert!(
+            run(r#"<a:solidFill><a:srgbClr val="00FF00"/></a:solidFill>"#).contains("0 1 0 rg")
+        );
+    }
+
+    #[test]
+    fn a_glow_is_drawn_as_a_blurred_halo() {
+        let slide = |effects: &str| {
+            format!(
+                r#"<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:sp><p:nvSpPr><p:cNvPr id="2" name="s"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="381000" y="381000"/><a:ext cx="508000" cy="508000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="0000FF"/></a:solidFill>{effects}</p:spPr></p:sp></p:spTree></p:cSld>"#
+            )
+        };
+        assert!(!drawn(&slide(""), &[]).contains(" Do"));
+        let glow = r#"<a:effectLst><a:glow rad="101600"><a:srgbClr val="FF0000"><a:alpha val="40000"/></a:srgbClr></a:glow></a:effectLst>"#;
+        assert!(drawn(&slide(glow), &[]).contains(" Do"));
+    }
+
+    #[test]
+    fn a_flat_camera_turn_rotates_the_shape() {
+        let slide = |scene: &str| {
+            format!(
+                r#"<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:sp><p:nvSpPr><p:cNvPr id="2" name="s"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="381000" y="381000"/><a:ext cx="508000" cy="254000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="0000FF"/></a:solidFill>{scene}</p:spPr></p:sp></p:spTree></p:cSld>"#
+            )
+        };
+        let turned = |lat: u32| {
+            format!(
+                r#"<a:scene3d><a:camera prst="orthographicFront"><a:rot lat="{lat}" lon="0" rev="5400000"/></a:camera><a:lightRig rig="threePt" dir="t"/></a:scene3d>"#
+            )
+        };
+        let plain = drawn(&slide(""), &[]);
+        let flat = drawn(&slide(&turned(0)), &[]);
+        let tilted = drawn(&slide(&turned(600000)), &[]);
+        assert_ne!(plain, flat);
+        assert_eq!(plain, tilted);
+    }
+
+    #[test]
+    fn a_gradient_can_stay_put_while_its_shape_turns() {
+        let slide = |with: u8, rot: u32| {
+            format!(
+                r#"<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:sp><p:nvSpPr><p:cNvPr id="2" name="s"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm rot="{rot}"><a:off x="381000" y="381000"/><a:ext cx="508000" cy="254000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:gradFill rotWithShape="{with}"><a:gsLst><a:gs pos="0"><a:srgbClr val="FF0000"/></a:gs><a:gs pos="100000"><a:srgbClr val="0000FF"/></a:gs></a:gsLst><a:lin ang="0" scaled="0"/></a:gradFill></p:spPr></p:sp></p:spTree></p:cSld>"#
+            )
+        };
+        assert_eq!(drawn(&slide(0, 0), &[]), drawn(&slide(1, 0), &[]));
+        assert_ne!(
+            drawn(&slide(0, 5400000), &[]),
+            drawn(&slide(1, 5400000), &[])
+        );
+    }
+
+    #[test]
+    fn soft_edges_draw_a_blurred_copy_of_a_solid_shape() {
+        let slide = |effects: &str| {
+            format!(
+                r#"<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:sp><p:nvSpPr><p:cNvPr id="2" name="s"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="381000" y="381000"/><a:ext cx="508000" cy="508000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="00FF00"/></a:solidFill>{effects}</p:spPr></p:sp></p:spTree></p:cSld>"#
+            )
+        };
+        let plain = drawn(&slide(""), &[]);
+        assert!(plain.contains("0 1 0 rg") && !plain.contains(" Do"));
+        let soft = drawn(
+            &slide(r#"<a:effectLst><a:softEdge rad="63500"/></a:effectLst>"#),
+            &[],
+        );
+        assert!(soft.contains(" Do") && !soft.contains("0 1 0 rg"));
+    }
+
+    #[test]
+    fn a_control_shows_its_saved_picture() {
+        let slide = r#"<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld><p:controls><mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice Requires="v"><p:control spid="1" r:id="rId9"/></mc:Choice><mc:Fallback><p:control r:id="rId9"><p:pic><p:nvPicPr><p:cNvPr id="5" name="c"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="635000" cy="635000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic></p:control></mc:Fallback></mc:AlternateContent></p:controls>"#;
+        let rels = format!(
+            r#"{RELS}<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/a.png"/></Relationships>"#
+        );
+        let text = drawn_full(
+            slide,
+            &[("ppt/slides/_rels/slide1.xml.rels", &rels)],
+            &[("ppt/media/a.png", tiny_png())],
+            "",
+        );
+        assert!(text.contains(" Do"));
     }
 
     #[test]
