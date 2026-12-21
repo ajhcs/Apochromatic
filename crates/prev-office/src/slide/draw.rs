@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use super::paint::{self, Fill, LineBuilder, StyleRef};
+use super::shadow;
 use super::{Fonts, Link, Render, Target};
 use crate::color::{Palette, Theme};
 use crate::geometry;
@@ -126,6 +127,7 @@ pub fn slide(job: Job<'_>) {
         size,
         background: background.clone(),
         labels: RefCell::new(None),
+        shadows: RefCell::new(HashMap::new()),
     };
 
     let mut render = Render {
@@ -197,6 +199,7 @@ struct Scene<'a> {
     background: Option<(Node<'a>, Arc<Relations>)>,
     /// While a diagram is drawn: the text color its data gives each shape.
     labels: RefCell<Option<HashMap<String, Color>>>,
+    shadows: RefCell<shadow::Made>,
 }
 
 struct Placeholder<'a> {
@@ -669,14 +672,31 @@ fn draw_shape<'a>(
     render.canvas.save();
     render.canvas.transform(placed.transform());
     let painted = use_background || !matches!(fill, Fill::None);
-    if let (Some(shadow), true) = (&shadow, painted) {
-        let paths: Vec<&Path> = outline
-            .parts
-            .iter()
-            .filter(|part| part.fill.is_some())
-            .map(|part| &part.path)
-            .collect();
-        paint::draw_shadow(render.canvas, &paths, shadow);
+    if let Some(shadow) = &shadow {
+        // A shape with a fill casts that; one with only a line, the line.
+        let (parts, width): (Vec<&Path>, Option<f32>) = match (&line, painted) {
+            (_, true) => (
+                outline
+                    .parts
+                    .iter()
+                    .filter(|part| part.fill.is_some())
+                    .map(|part| &part.path)
+                    .collect(),
+                None,
+            ),
+            (Some(line), false) => (
+                outline
+                    .parts
+                    .iter()
+                    .filter(|part| part.stroked)
+                    .map(|part| &part.path)
+                    .collect(),
+                Some(line.stroke.width),
+            ),
+            (None, false) => (Vec::new(), None),
+        };
+        let mut made = scene.shadows.borrow_mut();
+        shadow::draw(render.canvas, render.pdf, &mut made, &parts, width, shadow);
     }
     for part in &outline.parts {
         if use_background && part.fill.is_some() {
@@ -992,7 +1012,15 @@ fn draw_picture<'a>(
     render.canvas.save();
     render.canvas.transform(placed.transform());
     if let (Some(shadow), Some(part)) = (&shadow, outline.parts.first()) {
-        paint::draw_shadow(render.canvas, &[&part.path], shadow);
+        let mut made = scene.shadows.borrow_mut();
+        shadow::draw(
+            render.canvas,
+            render.pdf,
+            &mut made,
+            &[&part.path],
+            None,
+            shadow,
+        );
     }
     if let Some(part) = outline.parts.first() {
         draw_blip(render, blip_fill, placed.local(), Some(&part.path));
@@ -1263,7 +1291,7 @@ fn draw_frame<'a>(
     if let Some(table) = find("tbl") {
         render.canvas.save();
         render.canvas.transform(placed.transform());
-        table::draw(render, table, placed.local());
+        table::draw(render, table, placed.local(), scene.default_text);
         render.canvas.restore();
     } else if let Some(chart_node) = find("chart") {
         let Some(part) = attr_ns(chart_node, "id").and_then(|id| render.relations.part(id)) else {

@@ -48,8 +48,10 @@ const PARTS: [&str; 13] = [
     "swCell", "firstRow", "neCell", "nwCell",
 ];
 
-/// Draws the `a:tbl` in `area`. Rows grow to fit their text.
-pub fn draw(render: &mut Render<'_>, table: Node<'_>, area: Rect) {
+/// Draws the `a:tbl` in `area`. Rows grow to fit their text. `defaults` is the
+/// presentation's default text style, which cell text takes after the
+/// table style.
+pub fn draw<'a>(render: &mut Render<'_>, table: Node<'a>, area: Rect, defaults: Option<Node<'a>>) {
     let palette = render.palette.clone();
     let widths = column_widths(table);
     let rows: Vec<Node<'_>> = child(table, "tbl")
@@ -132,7 +134,7 @@ pub fn draw(render: &mut Render<'_>, table: Node<'_>, area: Rect) {
                 continue;
             };
             let width: f32 = widths[c..(c + cs).min(widths.len())].iter().sum();
-            let needed = text::height(render, &text_body(text_body_node, style), width);
+            let needed = text::height(render, &text_body(text_body_node, style, defaults), width);
             tall.push((r, *rs, needed));
         }
     }
@@ -242,7 +244,7 @@ pub fn draw(render: &mut Render<'_>, table: Node<'_>, area: Rect) {
                 }
             }
             if let Some(text_body_node) = child(*node, "txBody") {
-                text::draw(render, &text_body(text_body_node, style), rect);
+                text::draw(render, &text_body(text_body_node, style, defaults), rect);
             }
         }
     }
@@ -532,11 +534,15 @@ fn resolve<'a>(
     }
 }
 
-fn text_body<'a>(node: Node<'a>, style: &CellStyle<'_>) -> text::Body<'a> {
+fn text_body<'a>(
+    node: Node<'a>,
+    style: &CellStyle<'_>,
+    defaults: Option<Node<'a>>,
+) -> text::Body<'a> {
     text::Body {
         node,
         properties: Vec::new(),
-        lists: Vec::new(),
+        lists: defaults.into_iter().collect(),
         color: style.text,
         typeface: Some("+mn-lt".to_string()),
         bold: style.bold,

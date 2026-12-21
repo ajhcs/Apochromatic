@@ -5,7 +5,8 @@ use crate::color::{Palette, Theme};
 use crate::package::{Node, child, children, number};
 use crate::pdf::Canvas;
 use crate::types::{
-    Affine, Cap, Color, EMU, Gradient, GradientKind, Join, Paint, Path, Point, Segment, Stroke,
+    Affine, Cap, Color, EMU, Gradient, GradientKind, Join, Paint, Path, Point, Rect, Segment,
+    Stroke,
 };
 
 pub const FILLS: [&str; 6] = [
@@ -555,6 +556,28 @@ pub struct Shadow {
     pub dx: f32,
     pub dy: f32,
     pub blur: f32,
+    /// How much the silhouette is stretched, about the `algn` point.
+    pub sx: f32,
+    pub sy: f32,
+    /// That point as a share of the shape's width and height.
+    pub align: (f32, f32),
+}
+
+impl Shadow {
+    /// The point of `bounds` the shadow is scaled about.
+    pub fn anchor(&self, bounds: Rect) -> Point {
+        Point {
+            x: bounds.x + bounds.width * self.align.0,
+            y: bounds.y + bounds.height * self.align.1,
+        }
+    }
+}
+
+fn scale_of(node: Node<'_>, name: &str) -> f32 {
+    number(node, name)
+        .map(|value| value / 100_000.0)
+        .filter(|value| value.is_finite() && *value > 0.0 && *value < 20.0)
+        .unwrap_or(1.0)
 }
 
 /// The `a:outerShdw` of an `a:effectLst`.
@@ -571,41 +594,20 @@ pub fn shadow(palette: &Palette, effects: Node<'_>, placeholder: Option<Color>) 
         dx: distance * angle.cos(),
         dy: distance * angle.sin(),
         blur: number(node, "blurRad").unwrap_or(0.0) / EMU,
+        sx: scale_of(node, "sx"),
+        sy: scale_of(node, "sy"),
+        align: match node.attribute("algn") {
+            Some("tl") => (0.0, 0.0),
+            Some("t") => (0.5, 0.0),
+            Some("tr") => (1.0, 0.0),
+            Some("l") => (0.0, 0.5),
+            Some("ctr") => (0.5, 0.5),
+            Some("r") => (1.0, 0.5),
+            Some("bl") => (0.0, 1.0),
+            Some("br") => (1.0, 1.0),
+            _ => (0.5, 1.0),
+        },
     })
-}
-
-/// Stacks a few translucent copies, each a little wider, so the edge fades.
-pub fn draw_shadow(canvas: &mut Canvas, paths: &[&Path], shadow: &Shadow) {
-    if shadow.color.alpha <= 0.01 {
-        return;
-    }
-    let layers: usize = if shadow.blur > 1.0 { 4 } else { 1 };
-    let each = 1.0 - (1.0 - shadow.color.alpha).powf(1.0 / layers as f32);
-    let color = Color {
-        alpha: each,
-        ..shadow.color
-    };
-    canvas.save();
-    canvas.transform(Affine::translate(shadow.dx, shadow.dy));
-    for layer in 0..layers {
-        let spread = shadow.blur * (layers - layer) as f32 / layers as f32;
-        for path in paths {
-            canvas.fill(path, &Paint::Solid(color), false);
-            if spread > 0.1 {
-                canvas.stroke(
-                    path,
-                    &Stroke {
-                        width: spread,
-                        paint: Paint::Solid(color),
-                        cap: Cap::Round,
-                        join: Join::Round,
-                        dash: Vec::new(),
-                    },
-                );
-            }
-        }
-    }
-    canvas.restore();
 }
 
 /// The theme's fill or line for a style reference, with its color.

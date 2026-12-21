@@ -3924,6 +3924,7 @@ dependencies = [
  "image",
  "prev-fonts",
  "roxmltree 0.20.0",
+ "tiny-skia",
  "unicode-bidi",
  "unicode-linebreak",
  "usvg",

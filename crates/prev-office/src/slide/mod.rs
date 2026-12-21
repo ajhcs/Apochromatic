@@ -3,6 +3,7 @@
 
 mod draw;
 pub(crate) mod paint;
+mod shadow;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -386,12 +387,17 @@ mod tests {
     /// A one slide deck, 100 by 100 points, with these extra parts, and
     /// the text of the page it draws.
     pub(crate) fn drawn(slide: &str, extra: &[(&str, &str)]) -> String {
+        drawn_with(slide, extra, "")
+    }
+
+    /// The same, with these elements at the end of `p:presentation`.
+    fn drawn_with(slide: &str, extra: &[(&str, &str)], presentation: &str) -> String {
         use std::io::Write;
         let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
         let options = zip::write::SimpleFileOptions::default();
         let mut parts: Vec<(String, String)> = vec![
             ("_rels/.rels".into(), r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/></Relationships>"#.into()),
-            ("ppt/presentation.xml".into(), format!(r#"<p:presentation {NS}><p:sldIdLst><p:sldId id="256" r:id="r2"/></p:sldIdLst><p:sldSz cx="1270000" cy="1270000"/></p:presentation>"#)),
+            ("ppt/presentation.xml".into(), format!(r#"<p:presentation {NS}><p:sldIdLst><p:sldId id="256" r:id="r2"/></p:sldIdLst><p:sldSz cx="1270000" cy="1270000"/>{presentation}</p:presentation>"#)),
             ("ppt/_rels/presentation.xml.rels".into(), r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/></Relationships>"#.into()),
             ("ppt/slides/slide1.xml".into(), format!(r#"<p:sld {NS}>{slide}</p:sld>"#)),
         ];
@@ -420,6 +426,26 @@ mod tests {
         // Asked to use the background, the shape drops its own fill.
         let marked = drawn(&slide(r#" useBgFill="1""#), &[]);
         assert_eq!((red(&marked), green(&marked)), (2, 0));
+    }
+
+    #[test]
+    fn table_text_takes_the_presentations_default_size() {
+        let slide = r#"<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="2" name="t"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="0" y="0"/><a:ext cx="1000000" cy="500000"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblGrid><a:gridCol w="1000000"/></a:tblGrid><a:tr h="300000"><a:tc><a:txBody><a:bodyPr/><a:p><a:r><a:rPr lang="en-US"/><a:t>Hello</a:t></a:r></a:p></a:txBody><a:tcPr/></a:tc></a:tr></a:tbl></a:graphicData></a:graphic></p:graphicFrame></p:spTree></p:cSld>"#;
+        let size = |text: &str| {
+            text.split_whitespace()
+                .collect::<Vec<_>>()
+                .windows(2)
+                .find(|pair| pair[1] == "Tf")
+                .and_then(|pair| pair[0].parse::<f32>().ok())
+        };
+        let plain = drawn(slide, &[]);
+        let styled = drawn_with(
+            slide,
+            &[],
+            r#"<p:defaultTextStyle><a:lvl1pPr><a:defRPr sz="1400"/></a:lvl1pPr></p:defaultTextStyle>"#,
+        );
+        assert_eq!(size(&plain), Some(18.0));
+        assert_eq!(size(&styled), Some(14.0));
     }
 
     #[test]
