@@ -22,6 +22,18 @@ pub struct Body<'a> {
     pub italic: Option<bool>,
     /// The size where nothing states one, in points.
     pub size: f32,
+    /// Left, top, right and bottom space inside the area, in points, where
+    /// the owner states it (a table cell); otherwise `a:bodyPr` decides.
+    pub insets: Option<[f32; 4]>,
+    /// Where the lines sit in the area, where the owner states it.
+    pub anchor: Option<Anchor>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Anchor {
+    Top,
+    Middle,
+    Bottom,
 }
 
 /// Draws `body` in `area`, the shape's text rectangle, before insets.
