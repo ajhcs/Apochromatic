@@ -209,11 +209,16 @@ fn checksum(bytes: &[u8]) -> u32 {
 
 /// The tables as a font file with correct checksums.
 pub(crate) fn assemble(tables: &BTreeMap<[u8; 4], Vec<u8>>) -> Vec<u8> {
+    assemble_as(0x0001_0000, tables)
+}
+
+/// The same, with the file's own `sfnt` version (`OTTO` for CFF outlines).
+pub(crate) fn assemble_as(version: u32, tables: &BTreeMap<[u8; 4], Vec<u8>>) -> Vec<u8> {
     let count = tables.len() as u16;
     let selector = count.max(1).ilog2() as u16;
     let range = (1u16 << selector) * 16;
     let mut out = Vec::new();
-    out.extend_from_slice(&0x0001_0000u32.to_be_bytes());
+    out.extend_from_slice(&version.to_be_bytes());
     for value in [count, range, selector, count * 16 - range] {
         out.extend_from_slice(&value.to_be_bytes());
     }

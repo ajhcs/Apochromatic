@@ -4,8 +4,10 @@
 //! index file and read again only when a font folder changes. Font files are
 //! memory mapped, so a face costs the pages its glyphs are on.
 
+pub mod eot;
 mod index;
 mod info;
+mod mtx;
 mod names;
 mod subset;
 mod subst;
