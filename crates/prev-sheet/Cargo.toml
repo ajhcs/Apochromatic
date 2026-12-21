@@ -9,3 +9,7 @@ repository.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+# Quick searches for line ends and quotes; already used by other crates.
+memchr = "2"

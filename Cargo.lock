@@ -3948,6 +3948,9 @@ dependencies = [
 [[package]]
 name = "prev-sheet"
 version = "2.6.1"
+dependencies = [
+ "memchr",
+]
 
 [[package]]
 name = "prev-store"

@@ -40,6 +40,7 @@ pub struct Source {
     checked: AtomicU64,
 }
 
+#[allow(clippy::len_without_is_empty)]
 impl Source {
     pub fn open(path: &Path) -> Result<Self> {
         let file = File::open(path)?;
@@ -59,10 +60,6 @@ impl Source {
     /// The size when the file was opened.
     pub fn len(&self) -> u64 {
         self.len
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.len == 0
     }
 
     /// Looks at the file now: `Changed` if its size or modification time
