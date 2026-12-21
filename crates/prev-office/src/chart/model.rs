@@ -360,6 +360,8 @@ pub struct Chart {
     pub styled: bool,
     /// The theme's main text colour.
     pub tx1: Color,
+    /// The chart style, 1 to 48, which decides the look of what is not styled.
+    pub style: u8,
 }
 
 pub enum Parsed {
@@ -448,6 +450,7 @@ pub fn parse(xml: &str, theme: &dyn Theme) -> Option<Parsed> {
             .is_some_and(|node| flag_of(Some(node)) == Some(false)),
         styled: child(root, "txPr").is_some(),
         tx1: theme.named("tx1").unwrap_or(Color::BLACK),
+        style: chart_style(root),
     })))
 }
 
@@ -483,6 +486,22 @@ fn flag_of(node: Option<Node<'_>>) -> Option<bool> {
         None => true,
         Some(value) => matches!(value.trim(), "1" | "true" | "on"),
     })
+}
+
+/// The style number: the newer `c14:style` (100 more than the old one) if
+/// there is one, else `c:style`, else 2, the default.
+fn chart_style(root: Node<'_>) -> u8 {
+    let found = root
+        .children()
+        .flat_map(|node| std::iter::once(node).chain(node.children().flat_map(|n| n.children())))
+        .filter(|node| node.is_element() && node.tag_name().name() == "style")
+        .filter_map(|node| node.attribute("val")?.trim().parse::<u32>().ok())
+        .collect::<Vec<_>>();
+    let newer = found.iter().find(|v| (101..=148).contains(*v));
+    let value = newer
+        .map(|v| v - 100)
+        .or_else(|| found.iter().copied().find(|v| (1..=48).contains(v)));
+    value.unwrap_or(2) as u8
 }
 
 /// The title of a chart too large to parse, found by scanning the text.
@@ -758,10 +777,18 @@ fn categories(holder: Node<'_>) -> (Vec<String>, Vec<f64>, String) {
         .children()
         .find(|node| node.is_element())
         .is_some_and(|node| matches!(node.tag_name().name(), "numRef" | "numLit"));
+    let format = format_of(cache);
     if !numeric {
         numbers.clear();
+    } else {
+        // Names the other chart kinds show: the number as its format says.
+        for (name, number) in names.iter_mut().zip(&numbers) {
+            if number.is_finite() {
+                *name = crate::chart::format::format_number(&format, *number);
+            }
+        }
     }
-    (names, numbers, format_of(cache))
+    (names, numbers, format)
 }
 
 fn labels(node: Node<'_>, theme: &dyn Theme) -> Labels {

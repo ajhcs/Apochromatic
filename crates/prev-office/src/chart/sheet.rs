@@ -1,6 +1,7 @@
 //! What layout produces: a flat list of simple things to draw, and the
 //! shared state (fonts, colors) used to make it.
 
+use crate::chart::model::Kind;
 use crate::chart::model::{Chart, LineSpec, Marker, Plot, Series, Shape, Spec, Symbol, TextStyle};
 use crate::types::{Color, Path, Point, Rect, Segment};
 
@@ -36,6 +37,13 @@ pub enum Prim {
         dash: Vec<f32>,
         round: bool,
     },
+    /// A fill that darkens toward the bottom, as Office's "intense" chart
+    /// styles draw series: `rect` is the box the shading spans.
+    Shaded {
+        path: Path,
+        rect: Rect,
+        color: Color,
+    },
     Text(Label),
     /// Limits what follows, until the matching `Restore`, to a rectangle.
     Clip(Rect),
@@ -63,6 +71,19 @@ impl Sheet {
     pub fn fill(&mut self, path: Path, color: Color) {
         if color.alpha > 0.0 {
             self.push(Prim::Fill { path, color });
+        }
+    }
+
+    /// Fills a series shape as its look says: flat or shaded.
+    pub fn fill_look(&mut self, path: Path, look: &Look, color: Color) {
+        if !look.shaded {
+            return self.fill(path, color);
+        }
+        let Some(rect) = bounds(&path) else {
+            return self.fill(path, color);
+        };
+        if color.alpha > 0.0 {
+            self.push(Prim::Shaded { path, rect, color });
         }
     }
 
@@ -302,15 +323,16 @@ impl Ctx<'_> {
             Some(line) => line,
             None => &series.shape.line,
         };
-        use crate::chart::model::Kind;
         let (fill, line) = match plot.kind {
             Kind::Line | Kind::Scatter => (
                 None,
-                Line::from_spec(line_spec, Some(base), 2.25).map(|l| Line { round: true, ..l }),
+                Line::from_spec(line_spec, Some(base), style_line_width(self.chart.style))
+                    .map(|l| Line { round: true, ..l }),
             ),
             Kind::Radar if !plot.filled => (
                 None,
-                Line::from_spec(line_spec, Some(base), 2.25).map(|l| Line { round: true, ..l }),
+                Line::from_spec(line_spec, Some(base), style_line_width(self.chart.style))
+                    .map(|l| Line { round: true, ..l }),
             ),
             Kind::Pie | Kind::Doughnut => (
                 paint(fill, base),
@@ -318,7 +340,18 @@ impl Ctx<'_> {
             ),
             _ => (paint(fill, base), Line::from_spec(line_spec, None, 0.75)),
         };
-        Look { fill, line, base }
+        let shaded = matches!(
+            plot.kind,
+            Kind::Bar | Kind::Area | Kind::Pie | Kind::Doughnut | Kind::Radar
+        ) && own.map(|s| s.fill).filter(|f| *f != Spec::Auto).is_none()
+            && series.shape.fill == Spec::Auto
+            && intense(self.chart.style);
+        Look {
+            fill,
+            shaded,
+            line,
+            base,
+        }
     }
 
     /// The symbol and colors of a point's marker.
@@ -373,6 +406,8 @@ fn paint(spec: Spec, base: Color) -> Option<Color> {
 #[derive(Debug, Clone)]
 pub struct Look {
     pub fill: Option<Color>,
+    /// The fill is the style's own and is shaded.
+    pub shaded: bool,
     pub line: Option<Line>,
     /// The color the series would have without being told.
     pub base: Color,
@@ -390,6 +425,81 @@ pub struct Mark {
 pub fn adjust(color: Color, modulate: f32, offset: f32) -> Color {
     let (h, s, l) = to_hsl(color);
     from_hsl(h, s, (l * modulate + offset).clamp(0.0, 1.0), color.alpha)
+}
+
+/// The corners of what a path covers.
+pub fn bounds(path: &Path) -> Option<Rect> {
+    let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
+    for segment in &path.0 {
+        let points: &[Point] = match segment {
+            Segment::Move(p) | Segment::Line(p) => std::slice::from_ref(p),
+            Segment::Curve(a, b, c) => &[*a, *b, *c],
+            Segment::Close => &[],
+        };
+        for p in points {
+            x0 = x0.min(p.x);
+            y0 = y0.min(p.y);
+            x1 = x1.max(p.x);
+            y1 = y1.max(p.y);
+        }
+    }
+    (x1 > x0 && y1 > y0 && x0.is_finite() && x1.is_finite()).then_some(Rect {
+        x: x0,
+        y: y0,
+        width: x1 - x0,
+        height: y1 - y0,
+    })
+}
+
+/// Styles 17 to 32 and 41 to 48 fill series from the theme's third fill, a
+/// gradient; the rest use the plain first one.
+pub fn intense(style: u8) -> bool {
+    (17..=32).contains(&style) || style >= 41
+}
+
+/// How wide the line of a series nobody styled is: the theme's thinnest
+/// line (0.75 pt) times 3, 5 or 7 by style, as Office draws them.
+pub fn style_line_width(style: u8) -> f32 {
+    match style {
+        25..=32 => 5.25,
+        9..=24 | 33..=48 => 3.75,
+        _ => 2.25,
+    }
+}
+
+/// The stops of Office's third theme fill, bottom to top, for `color`: a
+/// shade of 51%, 93% and 94% with a little more saturation.
+pub fn shade_stops(color: Color) -> Vec<(f32, Color)> {
+    let tone = |shade: f32, sat: f32| {
+        let lin = |v: f32| {
+            let v = v.clamp(0.0, 1.0);
+            if v <= 0.04045 {
+                v / 12.92
+            } else {
+                ((v + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        let back = |v: f32| {
+            if v <= 0.003_130_8 {
+                v * 12.92
+            } else {
+                1.055 * v.powf(1.0 / 2.4) - 0.055
+            }
+        };
+        let dim = Color {
+            red: back(lin(color.red) * shade),
+            green: back(lin(color.green) * shade),
+            blue: back(lin(color.blue) * shade),
+            alpha: color.alpha,
+        };
+        let (h, s, l) = to_hsl(dim);
+        from_hsl(h, (s * sat).min(1.0), l, color.alpha)
+    };
+    vec![
+        (0.0, tone(0.51, 1.3)),
+        (0.8, tone(0.93, 1.3)),
+        (1.0, tone(0.94, 1.35)),
+    ]
 }
 
 fn to_hsl(color: Color) -> (f32, f32, f32) {

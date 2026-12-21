@@ -20,7 +20,9 @@ use crate::color::Palette;
 use crate::package::Node;
 use crate::slide::Render;
 use crate::text;
-use crate::types::{Affine, Cap, Color, Join, Paint, Path, Rect, Stroke};
+use crate::types::{
+    Affine, Cap, Color, Gradient, GradientKind, Join, Paint, Path, Point, Rect, Stroke,
+};
 
 use model::{Parsed, Theme};
 use sheet::{Measure, Prim};
@@ -157,6 +159,17 @@ fn replay(render: &mut Render<'_>, prims: &[Prim], area: Rect) {
                     dash: dash.clone(),
                 };
                 render.canvas.stroke(path, &stroke);
+            }
+            Prim::Shaded { path, rect, color } => {
+                let (mid, bottom, top) = (rect.x + rect.width / 2.0, rect.y + rect.height, rect.y);
+                let gradient = Gradient {
+                    stops: sheet::shade_stops(*color),
+                    kind: GradientKind::Linear {
+                        from: Point { x: mid, y: bottom },
+                        to: Point { x: mid, y: top },
+                    },
+                };
+                render.canvas.fill(path, &Paint::Gradient(gradient), false);
             }
             Prim::Text(label) => replay_text(render, label),
             Prim::Clip(rect) => {

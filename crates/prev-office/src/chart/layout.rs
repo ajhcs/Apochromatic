@@ -891,4 +891,55 @@ pub(crate) mod tests {
         let dark = drawn("", &Dark);
         assert!(rule(&dark).unwrap() < 1.0);
     }
+
+    #[test]
+    fn style_numbers_come_from_the_newer_element_first() {
+        let xml = |inner: &str| {
+            format!(
+                r#"<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:mc="m" xmlns:c14="c">{inner}<c:chart><c:plotArea><c:lineChart><c:ser><c:idx val="0"/><c:val><c:numLit><c:pt idx="0"><c:v>1</c:v></c:pt></c:numLit></c:val></c:ser></c:lineChart></c:plotArea></c:chart></c:chartSpace>"#
+            )
+        };
+        let style = |inner: &str| match parse(&xml(inner), &Plain) {
+            Some(Parsed::Chart(chart)) => chart.style,
+            _ => panic!("not a chart"),
+        };
+        assert_eq!(style(""), 2);
+        assert_eq!(style(r#"<c:style val="18"/>"#), 18);
+        let both = r#"<mc:AlternateContent><mc:Choice><c14:style val="118"/></mc:Choice><mc:Fallback><c:style val="18"/></mc:Fallback></mc:AlternateContent>"#;
+        assert_eq!(style(both), 18);
+        assert_eq!(crate::chart::sheet::style_line_width(2), 2.25);
+        assert_eq!(crate::chart::sheet::style_line_width(18), 3.75);
+        assert!(crate::chart::sheet::intense(18) && !crate::chart::sheet::intense(2));
+    }
+
+    #[test]
+    fn numeric_categories_show_as_their_format_says() {
+        let plot = r#"<c:radarChart><c:radarStyle val="marker"/><c:ser><c:idx val="0"/>
+            <c:cat><c:numRef><c:numCache><c:formatCode>m/d/yy</c:formatCode><c:ptCount val="2"/><c:pt idx="0"><c:v>37261.0</c:v></c:pt><c:pt idx="1"><c:v>37262.0</c:v></c:pt></c:numCache></c:numRef></c:cat>
+            <c:val><c:numLit><c:pt idx="0"><c:v>3</c:v></c:pt><c:pt idx="1"><c:v>4</c:v></c:pt></c:numLit></c:val></c:ser></c:radarChart>"#;
+        let chart = chart_of(plot, "");
+        assert_eq!(chart.categories, ["1/5/02", "1/6/02"]);
+    }
+
+    #[test]
+    fn a_crowded_date_axis_leans_its_labels() {
+        let days: String = (0..60)
+            .map(|i| format!(r#"<c:pt idx="{i}"><c:v>{}</c:v></c:pt>"#, 43000 + i))
+            .collect();
+        let vals: String = (0..60)
+            .map(|i| format!(r#"<c:pt idx="{i}"><c:v>{i}</c:v></c:pt>"#))
+            .collect();
+        let plot = format!(
+            r#"<c:lineChart><c:ser><c:idx val="0"/><c:cat><c:numRef><c:numCache><c:formatCode>m/d/yy</c:formatCode><c:ptCount val="60"/>{days}</c:numCache></c:numRef></c:cat>
+            <c:val><c:numRef><c:numCache><c:ptCount val="60"/>{vals}</c:numCache></c:numRef></c:val></c:ser><c:axId val="1"/><c:axId val="2"/></c:lineChart>
+            <c:dateAx><c:axId val="1"/><c:scaling/><c:axPos val="b"/><c:crossAx val="2"/></c:dateAx>
+            <c:valAx><c:axId val="2"/><c:scaling/><c:axPos val="l"/><c:crossAx val="1"/></c:valAx>"#
+        );
+        let prims = layout(&chart_of(&plot, ""), 220.0, 200.0, &Half);
+        let leaning = prims
+            .iter()
+            .filter(|p| matches!(p, Prim::Text(l) if l.rotate == -45.0))
+            .count();
+        assert!(leaning >= 2, "{leaning}");
+    }
 }
