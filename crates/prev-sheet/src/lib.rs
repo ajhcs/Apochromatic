@@ -5,6 +5,7 @@
 //! take milliseconds, so it belongs on a worker thread.
 
 mod block;
+mod source;
 mod style;
 
 use std::ops::Range;
