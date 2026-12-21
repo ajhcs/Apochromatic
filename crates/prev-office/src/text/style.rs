@@ -91,6 +91,8 @@ pub struct RunProps {
     pub color: Option<Option<Color>>,
     pub highlight: Option<Color>,
     pub link: Option<Rc<HyperRef>>,
+    /// The outline of the letters from `a:ln`; `Some(None)` is none.
+    pub outline: Option<Option<(Color, f32)>>,
 }
 
 /// A run with every question answered.
@@ -112,6 +114,8 @@ pub struct RunStyle {
     pub visible: bool,
     pub highlight: Option<Color>,
     pub link: Option<Rc<HyperRef>>,
+    /// Color and width in points of the outline of the letters.
+    pub outline: Option<(Color, f32)>,
 }
 
 fn typeface(node: Node<'_>) -> Option<Rc<str>> {
@@ -200,6 +204,18 @@ impl RunProps {
             "ea" => self.ea = typeface(element).or(self.ea.take()),
             "cs" => self.cs = typeface(element).or(self.cs.take()),
             "sym" => self.sym = typeface(element).or(self.sym.take()),
+            "ln" => {
+                let width = number(element, "w").map_or(0.75, |w| w / EMU);
+                let color = element
+                    .children()
+                    .filter(Node::is_element)
+                    .find_map(|n| fill(n, colors));
+                self.outline = match color {
+                    Some(Some(color)) => Some(Some((color, width))),
+                    Some(None) => Some(None),
+                    None => self.outline,
+                };
+            }
             "highlight" => self.highlight = colors.color(element).or(self.highlight),
             "hlinkClick" => {
                 let id = element
@@ -254,6 +270,7 @@ impl RunProps {
             visible: color.is_some_and(|color| color.alpha > 0.0),
             highlight: self.highlight,
             link,
+            outline: self.outline.flatten().filter(|(_, width)| *width > 0.0),
         }
     }
 }
@@ -266,7 +283,8 @@ pub enum BulletKind {
     Char(String),
     /// The numbering scheme, such as "arabicPeriod", and where it starts.
     Auto(String, u32),
-    Picture,
+    /// A picture, by the relationship id of its `a:blip`.
+    Picture(String),
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -378,7 +396,12 @@ impl ParaProps {
                 let start = number(element, "startAt").map_or(1, |v| v.max(1.0) as u32);
                 self.bullet = Some(BulletKind::Auto(scheme.to_string(), start));
             }
-            "buBlip" => self.bullet = Some(BulletKind::Picture),
+            "buBlip" => {
+                let id = child(element, "blip")
+                    .and_then(|blip| blip.attribute((RELATIONSHIPS, "embed")))
+                    .unwrap_or_default();
+                self.bullet = Some(BulletKind::Picture(id.to_string()));
+            }
             "buFont" => self.bullet_font = Some(typeface(element)),
             "buFontTx" => self.bullet_font = Some(None),
             "buSzPct" => {
@@ -609,6 +632,27 @@ mod tests {
         assert_eq!(style.link.as_deref().map(|l| l.id.as_str()), Some("rId2"));
         assert_eq!(style.underline, Underline::Single);
         assert_eq!(style.color, Color::rgb(0.0, 0.0, 1.0));
+    }
+
+    #[test]
+    fn run_outlines_and_picture_bullets_are_read() {
+        let run =
+            doc(r#"<r><ln w="25400"><solidFill><srgbClr val="00FF00"/></solidFill></ln></r>"#);
+        let mut props = RunProps::default();
+        props.apply(run.root_element(), &Fake);
+        assert_eq!(
+            props.resolve(1.0, &Fake).outline,
+            Some((Color::rgb(0.0, 1.0, 0.0), 2.0))
+        );
+        let none = doc(r#"<r><ln><noFill/></ln></r>"#);
+        props.apply(none.root_element(), &Fake);
+        assert_eq!(props.resolve(1.0, &Fake).outline, None);
+        let bullet = doc(
+            r#"<p xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><buBlip><blip r:embed="rId7"/></buBlip></p>"#,
+        );
+        let mut para = ParaProps::default();
+        para.apply(bullet.root_element(), &Fake);
+        assert_eq!(para.bullet, Some(BulletKind::Picture("rId7".into())));
     }
 
     #[test]

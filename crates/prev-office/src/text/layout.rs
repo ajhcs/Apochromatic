@@ -56,6 +56,15 @@ pub enum Mark {
         glyphs: Vec<Glyph>,
         text: String,
         color: Color,
+        /// Color and width of an outline around the letters.
+        outline: Option<(Color, f32)>,
+    },
+    /// A picture bullet by the id of its relationship, with a dot to draw
+    /// in `color` where the picture cannot be found.
+    Picture {
+        rect: Rect,
+        id: String,
+        color: Color,
     },
     Fill {
         rect: Rect,
@@ -176,8 +185,8 @@ impl Faces {
         }
         let name = match kind {
             Kind::Latin => style.latin.as_deref(),
-            Kind::East => style.ea.as_deref().or(style.latin.as_deref()),
-            Kind::Complex => style.cs.as_deref().or(style.latin.as_deref()),
+            Kind::East => style.ea.as_deref().or(Some("+mn-ea")),
+            Kind::Complex => style.cs.as_deref().or(Some("+mn-cs")),
             Kind::Symbol => style.sym.as_deref().or(style.latin.as_deref()),
         };
         let palette = &render.palette;
@@ -479,6 +488,8 @@ struct Bullet {
     text: String,
     color: Color,
     width: f32,
+    /// The relationship id of a picture to draw instead of the glyphs.
+    picture: Option<String>,
 }
 
 struct Geometry {
@@ -560,6 +571,31 @@ fn spacing_after(edge: bool, last: bool, space: f32) -> f32 {
     if last && !edge { 0.0 } else { space.max(0.0) }
 }
 
+/// Where text starts after a bullet `width` wide. With a hanging indent it
+/// starts at the left margin, or at the next tab stop if the bullet does not
+/// fit in the hang. Without one it follows the bullet at once.
+fn text_start(mar_l: f32, indent: f32, width: f32, tabs: &Tabs) -> f32 {
+    if indent >= 0.0 {
+        mar_l + indent + width
+    } else if indent + width > 0.0 {
+        tabs.next(mar_l + indent + width).0
+    } else {
+        mar_l
+    }
+}
+
+/// A bullet is one character; a second one in the file is ignored.
+fn first_cluster(text: &str) -> String {
+    let mut out = String::new();
+    for (index, character) in text.chars().enumerate() {
+        if index > 0 && !sticky(character) {
+            break;
+        }
+        out.push(character);
+    }
+    out
+}
+
 fn style_at(para: &ParaIn, position: usize) -> usize {
     para.spans
         .iter()
@@ -635,10 +671,7 @@ impl Layouter<'_, '_> {
         let tabs = Tabs::new(&stops, style.default_tab);
         let bullet_at = style.mar_l + style.indent;
         let text_at = match bullet {
-            Some(bullet) if style.indent + bullet.width > 0.0 => {
-                tabs.next(bullet_at + bullet.width).0
-            }
-            Some(_) => style.mar_l,
+            Some(bullet) => text_start(style.mar_l, style.indent, bullet.width, &tabs),
             None => bullet_at,
         };
         let (first, rest, bullet_x) = if style.rtl {
@@ -690,18 +723,20 @@ impl Layouter<'_, '_> {
     fn bullet(&self, para: &ParaIn, faces: &mut Faces, counters: &mut Counters) -> Option<Bullet> {
         let style = &para.style;
         let empty = para.text.chars().all(|c| c == '\n');
+        let mut picture = None;
         let text = match &style.bullet {
             _ if empty => return None,
             BulletKind::Char(text) => {
                 counters.interrupt(para.level);
-                text.chars().take(8).collect::<String>()
+                first_cluster(text)
             }
             BulletKind::Auto(scheme, start) => {
                 let number = counters.next(para.level, scheme, *start);
                 bullets::number_text(scheme, number)
             }
-            BulletKind::Picture => {
+            BulletKind::Picture(id) => {
                 counters.interrupt(para.level);
+                picture = Some(id.clone()).filter(|id| !id.is_empty());
                 "\u{2022}".to_string()
             }
             BulletKind::None => {
@@ -726,7 +761,11 @@ impl Layouter<'_, '_> {
         }
         .clamp(0.5, 1000.0);
         let glyphs = face.shape(&text, false);
-        let width = glyphs.iter().map(|glyph| glyph.advance).sum::<f32>() * size;
+        let mut width = glyphs.iter().map(|glyph| glyph.advance).sum::<f32>() * size;
+        if picture.is_some() {
+            // Picture bullets are as wide as tall until the picture is known.
+            width = size;
+        }
         Some(Bullet {
             face,
             size,
@@ -734,6 +773,7 @@ impl Layouter<'_, '_> {
             text,
             color: style.bullet_color.unwrap_or(run.color),
             width: if width.is_finite() { width } else { 0.0 },
+            picture,
         })
     }
 
@@ -914,6 +954,8 @@ impl Layouter<'_, '_> {
             _ if justify && visible >= available => span.start,
             Align::Center => span.start + (available - visible) / 2.0,
             Align::Right => span.end - visible,
+            // A line that is not stretched starts at the start side.
+            Align::Justify | Align::Distribute if style.rtl => span.end - visible,
             _ => span.start,
         };
         let start = if start.is_finite() { start } else { span.start };
@@ -1103,7 +1145,7 @@ impl Layouter<'_, '_> {
                 });
             }
         };
-        if style.visible && !glyphs.is_empty() {
+        if (style.visible || style.outline.is_some()) && !glyphs.is_empty() {
             marks.push(Mark::Glyphs {
                 face: face.clone(),
                 size: item.size,
@@ -1112,6 +1154,7 @@ impl Layouter<'_, '_> {
                 glyphs,
                 text: segment.text.get(from..to).unwrap_or_default().to_string(),
                 color: style.color,
+                outline: style.outline,
             });
         }
         if !style.visible {
@@ -1145,6 +1188,20 @@ struct Placed<'a> {
 }
 
 fn emit_bullet(bullet: &Bullet, frame: &Frame, x: f32, marks: &mut Vec<Mark>) {
+    if let Some(id) = &bullet.picture {
+        let rect = Rect {
+            x,
+            y: frame.baseline - bullet.size * 0.85,
+            width: bullet.width,
+            height: bullet.size,
+        };
+        marks.push(Mark::Picture {
+            rect,
+            id: id.clone(),
+            color: bullet.color,
+        });
+        return;
+    }
     marks.push(Mark::Glyphs {
         face: bullet.face.clone(),
         size: bullet.size,
@@ -1153,6 +1210,7 @@ fn emit_bullet(bullet: &Bullet, frame: &Frame, x: f32, marks: &mut Vec<Mark>) {
         glyphs: bullet.glyphs.clone(),
         text: bullet.text.clone(),
         color: bullet.color,
+        outline: None,
     });
 }
 
@@ -1243,6 +1301,32 @@ mod tests {
     }
 
     #[test]
+    fn text_follows_a_bullet_without_a_hanging_indent() {
+        let tabs = Tabs::new(&[], 72.0);
+        assert_eq!(text_start(20.0, 0.0, 6.0, &tabs), 26.0);
+        assert_eq!(text_start(20.0, -20.0, 6.0, &tabs), 20.0);
+        // A bullet wider than the hang moves the text to the next stop.
+        assert_eq!(text_start(20.0, -4.0, 6.0, &tabs), 72.0);
+    }
+
+    #[test]
+    fn trailing_punctuation_follows_the_paragraph_direction() {
+        let text = " \u{641}\u{64a} \u{643}\u{646}\u{62a}: ";
+        let found = levels(text, false).unwrap();
+        let at = |i: usize| found[i].number();
+        let colon = text.find(':').unwrap();
+        assert_eq!(at(0), 0);
+        assert_eq!(at(2), 1);
+        assert_eq!(at(colon), 0);
+    }
+
+    #[test]
+    fn a_bullet_is_one_character() {
+        assert_eq!(first_cluster("\u{2022}\u{2022}"), "\u{2022}");
+        assert_eq!(first_cluster("e\u{301}x"), "e\u{301}");
+    }
+
+    #[test]
     fn edge_spacing_only_counts_when_asked() {
         assert_eq!(spacing_before(false, true, 6.0), 0.0);
         assert_eq!(spacing_before(true, true, 6.0), 6.0);
@@ -1288,6 +1372,7 @@ mod tests {
             visible: true,
             highlight: None,
             link: None,
+            outline: None,
         };
         assert!(kind_of('a', &style) == Kind::Latin);
         assert!(kind_of('漢', &style) == Kind::East);

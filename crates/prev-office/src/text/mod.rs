@@ -9,7 +9,7 @@ mod style;
 
 use crate::package::{Node, child, flag, number};
 use crate::slide::{Link, Render};
-use crate::types::{Affine, Color, EMU, Paint, Path, Point, Rect};
+use crate::types::{Affine, Color, EMU, Paint, Path, Point, Rect, Segment};
 use layout::{Flow, Laid, Mark, ParaIn};
 use style::{Align, BulletKind, Caps, ParaStyle, RunStyle, Spacing, Underline};
 
@@ -269,9 +269,25 @@ fn paint(render: &mut Render<'_>, laid: Laid, matrix: Affine) {
                 glyphs,
                 text,
                 color,
-            } => render
-                .canvas
-                .glyphs(&face, size, x + dx, y + dy, &glyphs, &text, color),
+                outline,
+            } => draw_glyphs(
+                render,
+                &face,
+                size,
+                (x + dx, y + dy),
+                &glyphs,
+                &text,
+                color,
+                outline,
+            ),
+            Mark::Picture { rect, id, color } => {
+                let rect = Rect {
+                    x: rect.x + dx,
+                    y: rect.y + dy,
+                    ..rect
+                };
+                draw_bullet_picture(render, &id, rect, color);
+            }
             Mark::Fill { rect, color } => {
                 let rect = Rect {
                     x: rect.x + dx,
@@ -291,6 +307,57 @@ fn paint(render: &mut Render<'_>, laid: Laid, matrix: Affine) {
     if !plain {
         render.canvas.restore();
     }
+}
+
+/// Draws letters, with an outline if the run has one.
+#[allow(clippy::too_many_arguments)]
+fn draw_glyphs(
+    render: &mut Render<'_>,
+    face: &std::sync::Arc<prev_fonts::Face>,
+    size: f32,
+    at: (f32, f32),
+    glyphs: &[prev_fonts::Glyph],
+    text: &str,
+    color: Color,
+    outline: Option<(Color, f32)>,
+) {
+    // Outlined letters need `Canvas::outlined_glyphs`, which is on the pdf
+    // branch; until it is here the letters are drawn with their fill only.
+    let _ = outline;
+    if color.alpha > 0.0 {
+        render
+            .canvas
+            .glyphs(face, size, at.0, at.1, glyphs, text, color);
+    }
+}
+
+/// Draws a picture bullet, or a dot where the picture cannot be found.
+fn draw_bullet_picture(render: &mut Render<'_>, id: &str, rect: Rect, color: Color) {
+    // `Render::picture_by_id` is on the slides branch; until it is here
+    // every picture bullet is a dot.
+    let _ = id;
+    let radius = rect.width.min(rect.height) * 0.2;
+    let (cx, cy) = (rect.x + rect.width / 2.0, rect.y + rect.height * 0.55);
+    render
+        .canvas
+        .fill(&dot(cx, cy, radius), &Paint::Solid(color), false);
+}
+
+/// A circle as four curves.
+fn dot(cx: f32, cy: f32, r: f32) -> Path {
+    const K: f32 = 0.552_284_8;
+    let at = |x, y| Point {
+        x: cx + x * r,
+        y: cy + y * r,
+    };
+    Path(vec![
+        Segment::Move(at(1.0, 0.0)),
+        Segment::Curve(at(1.0, K), at(K, 1.0), at(0.0, 1.0)),
+        Segment::Curve(at(-K, 1.0), at(-1.0, K), at(-1.0, 0.0)),
+        Segment::Curve(at(-1.0, -K), at(-K, -1.0), at(0.0, -1.0)),
+        Segment::Curve(at(K, -1.0), at(1.0, -K), at(1.0, 0.0)),
+        Segment::Close,
+    ])
 }
 
 /// The box around `rect` once `matrix` has moved it.
@@ -353,6 +420,7 @@ fn line_of(text: &str, typeface: &str, size: f32, bold: bool, color: Color) -> P
         visible: true,
         highlight: None,
         link: None,
+        outline: None,
     };
     let paragraph = style::ParaProps::default().resolve(0.0);
     ParaIn {
