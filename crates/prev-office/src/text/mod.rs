@@ -67,6 +67,7 @@ struct Props {
     rotation: f32,
     scale: f32,
     reduction: f32,
+    edge_spacing: bool,
 }
 
 impl Props {
@@ -82,6 +83,7 @@ impl Props {
             rotation: 0.0,
             scale: 1.0,
             reduction: 0.0,
+            edge_spacing: false,
         };
         let own = child(body.node, "bodyPr");
         for node in body.properties.iter().copied().chain(own) {
@@ -108,6 +110,7 @@ impl Props {
             Some("b") => self.anchor = Anchor::Bottom,
             _ => {}
         }
+        self.edge_spacing = flag(node, "spcFirstLastPara").unwrap_or(self.edge_spacing);
         self.center = flag(node, "anchorCtr").unwrap_or(self.center);
         if let Some(wrap) = node.attribute("wrap") {
             self.wrap = wrap != "none";
@@ -208,6 +211,7 @@ fn flow(props: &Props, plan: &Plan, emit: bool) -> Flow {
         columns: props.columns,
         gap: props.gap,
         stacked: props.direction == Direction::Stacked,
+        edge_spacing: props.edge_spacing,
         emit,
     }
 }
@@ -221,11 +225,10 @@ pub fn draw(render: &mut Render<'_>, body: &Body<'_>, area: Rect) {
     }
     let plan = plan(&props, area);
     let laid = layout::run(render, &paragraphs, &flow(&props, &plan, true));
-    let shift_y = match props.anchor {
-        _ if props.columns > 1 => 0.0,
-        Anchor::Top => 0.0,
-        Anchor::Middle => (plan.height - laid.height) / 2.0,
-        Anchor::Bottom => plan.height - laid.height,
+    let shift_y = if props.columns > 1 {
+        0.0
+    } else {
+        anchor_shift(props.anchor, plan.height, laid.height)
     };
     let shift_x = if props.center {
         (plan.width - (laid.right - laid.left)) / 2.0 - laid.left
@@ -234,6 +237,15 @@ pub fn draw(render: &mut Render<'_>, body: &Body<'_>, area: Rect) {
     };
     let matrix = Affine::translate(shift_x, shift_y).then(plan.matrix);
     paint(render, laid, matrix);
+}
+
+/// How far down text `text` tall moves in a box `room` tall.
+fn anchor_shift(anchor: Anchor, room: f32, text: f32) -> f32 {
+    match anchor {
+        Anchor::Top => 0.0,
+        Anchor::Middle => (room - text) / 2.0,
+        Anchor::Bottom => room - text,
+    }
 }
 
 fn paint(render: &mut Render<'_>, laid: Laid, matrix: Affine) {
@@ -316,6 +328,7 @@ pub fn height(render: &Render<'_>, body: &Body<'_>, width: f32) -> f32 {
         columns: 1,
         gap: 0.0,
         stacked: false,
+        edge_spacing: props.edge_spacing,
         emit: false,
     };
     layout::run(render, &paragraphs, &inner).height + top + bottom
@@ -365,6 +378,7 @@ fn label_flow() -> Flow {
         columns: 1,
         gap: 0.0,
         stacked: false,
+        edge_spacing: false,
         emit: true,
     }
 }
@@ -403,4 +417,49 @@ pub fn label_width(render: &Render<'_>, text: &str, typeface: &str, size: f32, b
     flow.emit = false;
     let laid = layout::run(render, &[paragraph], &flow);
     laid.right - laid.left
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn read(xml: &str) -> Props {
+        let doc = roxmltree::Document::parse(xml).unwrap();
+        let body = Body {
+            node: doc.root_element(),
+            properties: Vec::new(),
+            lists: Vec::new(),
+            color: None,
+            typeface: None,
+            bold: None,
+            italic: None,
+            size: 18.0,
+            insets: None,
+            anchor: None,
+        };
+        Props::read(&body)
+    }
+
+    #[test]
+    fn the_edge_spacing_flag_defaults_off() {
+        let off = read(r#"<txBody><bodyPr anchor="ctr"/></txBody>"#);
+        assert!(!off.edge_spacing);
+        let off = read(r#"<txBody><bodyPr spcFirstLastPara="0"/></txBody>"#);
+        assert!(!off.edge_spacing);
+        let on = read(r#"<txBody><bodyPr spcFirstLastPara="1"/></txBody>"#);
+        assert!(on.edge_spacing);
+    }
+
+    #[test]
+    fn anchors_place_the_text_height_that_layout_reports() {
+        // Ten points of text; with the flag off a trailing 4 points of
+        // spacing is not part of it, so the centre is the text's own.
+        let text = 10.0;
+        assert_eq!(anchor_shift(Anchor::Top, 50.0, text), 0.0);
+        assert_eq!(anchor_shift(Anchor::Middle, 50.0, text), 20.0);
+        assert_eq!(anchor_shift(Anchor::Bottom, 50.0, text), 40.0);
+        let counted = text + 4.0;
+        assert_eq!(anchor_shift(Anchor::Middle, 50.0, counted), 18.0);
+        assert_eq!(anchor_shift(Anchor::Bottom, 50.0, counted), 36.0);
+    }
 }
