@@ -217,7 +217,7 @@ fn silhouette(
 /// Three box passes each way, which come close to a Gaussian of `sigma`
 /// pixels. Past the edges there is nothing.
 fn blur(mut values: Vec<f32>, width: usize, height: usize, sigma: f32) -> Vec<f32> {
-    if !(sigma >= 0.4) || width == 0 || height == 0 {
+    if sigma.is_nan() || sigma < 0.4 || width == 0 || height == 0 {
         return values;
     }
     let ideal = (4.0 * sigma * sigma + 1.0).sqrt();
