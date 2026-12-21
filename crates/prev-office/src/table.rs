@@ -51,7 +51,7 @@ const PARTS: [&str; 13] = [
 /// Draws the `a:tbl` in `area`. Rows grow to fit their text.
 pub fn draw(render: &mut Render<'_>, table: Node<'_>, area: Rect) {
     let palette = render.palette.clone();
-    let widths = column_widths(table, area.width);
+    let widths = column_widths(table);
     let rows: Vec<Node<'_>> = child(table, "tbl")
         .unwrap_or(table)
         .children()
@@ -293,24 +293,26 @@ fn span(xs: &[f32], ys: &[f32], r: usize, c: usize, rows: usize, cols: usize) ->
     }
 }
 
-/// The grid columns, scaled to the frame the table sits in.
-fn column_widths(table: Node<'_>, frame: f32) -> Vec<f32> {
+/// The grid columns as the file states them. The frame's size is not used:
+/// some writers store a placeholder size there whatever the table is.
+fn column_widths(table: Node<'_>) -> Vec<f32> {
     let Some(grid) = child(table, "tbl")
         .and_then(|tbl| child(tbl, "tblGrid"))
         .or_else(|| child(table, "tblGrid"))
     else {
         return Vec::new();
     };
-    let widths: Vec<f32> = children(grid, "gridCol")
+    children(grid, "gridCol")
         .take(MAX_GRID)
-        .map(|col| (number(col, "w").unwrap_or(0.0) / EMU).max(0.0))
-        .collect();
-    let total: f32 = widths.iter().sum();
-    if total > 0.0 && frame > 0.0 && frame.is_finite() {
-        widths.iter().map(|width| width * frame / total).collect()
-    } else {
-        widths
-    }
+        .map(|col| {
+            let width = number(col, "w").unwrap_or(0.0) / EMU;
+            if width.is_finite() {
+                width.max(0.0)
+            } else {
+                0.0
+            }
+        })
+        .collect()
 }
 
 enum Cell<'a> {
@@ -756,11 +758,11 @@ mod tests {
     }
 
     #[test]
-    fn columns_are_scaled_to_the_frame() {
+    fn columns_keep_their_stated_widths() {
         let xml = r#"<t><tblGrid><gridCol w="127000"/><gridCol w="381000"/></tblGrid></t>"#;
         let document = roxmltree::Document::parse(xml).unwrap();
-        let widths = column_widths(document.root_element(), 80.0);
-        assert!((widths[0] - 20.0).abs() < 1e-3 && (widths[1] - 60.0).abs() < 1e-3);
+        let widths = column_widths(document.root_element());
+        assert!((widths[0] - 10.0).abs() < 1e-3 && (widths[1] - 30.0).abs() < 1e-3);
     }
 
     #[test]
