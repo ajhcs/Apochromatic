@@ -287,6 +287,10 @@ pub struct Render<'d> {
     pub slides: &'d HashMap<String, usize>,
     /// The relationships of the layout and master, for pictures that text
     /// inherits from them (picture bullets).
+    #[allow(
+        dead_code,
+        reason = "for picture bullets, which the text layout does not draw yet"
+    )]
     pub inherited: Vec<Arc<Relations>>,
 }
 
@@ -295,6 +299,10 @@ impl Render<'_> {
     /// in the part being drawn, then in its layout and master. Where the ids
     /// say an ordinary picture and an SVG, the ordinary one that can be
     /// drawn comes first.
+    #[allow(
+        dead_code,
+        reason = "for picture bullets, which the text layout does not draw yet"
+    )]
     pub fn picture_by_id(&mut self, id: &str) -> Option<Picture> {
         let part = std::iter::once(&self.relations)
             .chain(self.inherited.iter())
