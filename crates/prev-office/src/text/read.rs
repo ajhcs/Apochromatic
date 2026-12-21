@@ -2,7 +2,9 @@
 
 use super::Body;
 use super::layout::ParaIn;
-use super::style::{Align, Base, Colors, ParaProps, RunProps, RunStyle, level_props};
+use super::style::{
+    Align, Base, Colors, ParaProps, RunProps, RunStyle, level_props, paragraph_props,
+};
 use crate::package::{Node, child, children, number};
 use crate::slide::Render;
 
@@ -129,12 +131,10 @@ pub fn paragraphs(render: &Render<'_>, body: &Body<'_>, settings: &Settings) -> 
         let level = properties
             .and_then(|n| number(n, "lvl"))
             .map_or(0, |value| value.clamp(0.0, 8.0) as usize);
-        let (mut para_props, run_base) = levels[level]
+        let (para_props, run_base) = levels[level]
             .get_or_insert_with(|| level_props(&body.lists, own, level, &base, colors))
             .clone();
-        if let Some(properties) = properties {
-            para_props.apply(properties, colors);
-        }
+        let (para_props, run_base) = paragraph_props(para_props, run_base, properties, colors);
         let mut style = para_props.resolve(settings.reduction);
         if settings.stacked {
             style.align = Align::Center;

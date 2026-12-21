@@ -66,18 +66,27 @@ pub fn break_units(units: &[Unit], first: Span, rest: Span, tabs: &Tabs) -> Vec<
     let mut start = 0;
     while start < units.len() {
         let span = if lines.is_empty() { first } else { rest };
-        let end = fit(units, start, span, tabs).max(start + 1);
+        let wrapped = !lines.is_empty();
+        let end = fit(units, start, span, tabs, wrapped).max(start + 1);
         lines.push(start..end);
         start = end;
     }
     lines
 }
 
-fn fit(units: &[Unit], start: usize, span: Span, tabs: &Tabs) -> usize {
+/// Whether the tab at `index` opens a line that wrapped: it takes no room,
+/// so a space-then-tab at a wrap does not indent the line.
+fn dropped(units: &[Unit], start: usize, index: usize, wrapped: bool) -> bool {
+    wrapped && units[start..index].iter().all(|unit| unit.tab)
+}
+
+fn fit(units: &[Unit], start: usize, span: Span, tabs: &Tabs, wrapped: bool) -> usize {
     let mut x = span.start;
     let mut candidate = None;
     for (index, unit) in units.iter().enumerate().skip(start) {
-        let width = if unit.tab {
+        let width = if unit.tab && dropped(units, start, index, wrapped) {
+            0.0
+        } else if unit.tab {
             (tabs.next(x).0 - x).max(0.0)
         } else {
             unit.width
@@ -95,11 +104,13 @@ fn fit(units: &[Unit], start: usize, span: Span, tabs: &Tabs) -> usize {
 
 /// The width of each unit of a line, tabs included. Centered and right tabs
 /// take what follows them up to the next tab into account.
-pub fn widths(units: &[Unit], x0: f32, tabs: &Tabs) -> Vec<f32> {
+pub fn widths(units: &[Unit], x0: f32, tabs: &Tabs, wrapped: bool) -> Vec<f32> {
     let mut widths = Vec::with_capacity(units.len());
     let mut x = x0;
     for (index, unit) in units.iter().enumerate() {
-        let width = if unit.tab {
+        let width = if unit.tab && dropped(units, 0, index, wrapped) {
+            0.0
+        } else if unit.tab {
             let (stop, kind) = tabs.next(x);
             let follow: f32 = units[index + 1..]
                 .iter()
@@ -241,15 +252,26 @@ mod tests {
         let units = units("a\tbcd");
         let right = Tabs::new(&[(100.0, TabKind::Right)], 72.0);
         // "a" 10, then the tab ends so that "bcd" (30) ends at 100.
-        assert_eq!(widths(&units, 0.0, &right), [10.0, 60.0, 10.0, 10.0, 10.0]);
+        assert_eq!(
+            widths(&units, 0.0, &right, false),
+            [10.0, 60.0, 10.0, 10.0, 10.0]
+        );
         let centered = Tabs::new(&[(100.0, TabKind::Center)], 72.0);
-        assert_eq!(widths(&units, 0.0, &centered)[1], 75.0);
+        assert_eq!(widths(&units, 0.0, &centered, false)[1], 75.0);
+    }
+
+    #[test]
+    fn a_tab_opening_a_wrapped_line_takes_no_room() {
+        let tabs = Tabs::new(&[], 72.0);
+        let units = units("\tab");
+        assert_eq!(widths(&units, 0.0, &tabs, true)[0], 0.0);
+        assert_eq!(widths(&units, 0.0, &tabs, false)[0], 72.0);
     }
 
     #[test]
     fn hanging_spaces_are_counted_at_the_end_only() {
         let units = units("a b  ");
-        let widths = widths(&units, 0.0, &Tabs::new(&[], 72.0));
+        let widths = widths(&units, 0.0, &Tabs::new(&[], 72.0), false);
         assert_eq!(hanging(&units, &widths), (2, 10.0));
     }
 

@@ -11,7 +11,6 @@ use crate::types::{Color, EMU};
 pub trait Colors {
     fn color(&self, node: Node<'_>) -> Option<Color>;
     fn named(&self, name: &str) -> Option<Color>;
-    fn typeface(&self, name: &str) -> String;
 }
 
 impl Colors for Palette {
@@ -21,10 +20,6 @@ impl Colors for Palette {
 
     fn named(&self, name: &str) -> Option<Color> {
         Palette::named(self, name)
-    }
-
-    fn typeface(&self, name: &str) -> String {
-        Palette::typeface(self, name).to_string()
     }
 }
 
@@ -493,6 +488,25 @@ pub fn level_props(
     (paragraph, run)
 }
 
+/// Puts a paragraph's own `a:pPr` over the properties of its level. Its
+/// `a:defRPr` is the default for the paragraph's runs, above every list
+/// style and below each run's `a:rPr`; python-pptx writes `paragraph.font`
+/// there.
+pub fn paragraph_props(
+    mut paragraph: ParaProps,
+    mut run: RunProps,
+    own: Option<Node<'_>>,
+    colors: &dyn Colors,
+) -> (ParaProps, RunProps) {
+    if let Some(own) = own {
+        paragraph.apply(own, colors);
+        if let Some(defaults) = child(own, "defRPr") {
+            run.apply(defaults, colors);
+        }
+    }
+    (paragraph, run)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -511,10 +525,6 @@ mod tests {
 
         fn named(&self, name: &str) -> Option<Color> {
             (name == "hlink").then_some(Color::rgb(0.0, 0.0, 1.0))
-        }
-
-        fn typeface(&self, name: &str) -> String {
-            name.to_string()
         }
     }
 
@@ -621,5 +631,46 @@ mod tests {
         assert_eq!(style.bullet_font.as_deref(), Some("Wingdings"));
         assert_eq!(style.bullet_size, BulletSize::Percent(0.8));
         assert_eq!(style.bullet_color, Some(Color::rgb(1.0, 0.0, 0.0)));
+    }
+
+    #[test]
+    fn paragraph_default_run_properties_sit_between_lists_and_runs() {
+        let list = doc(r#"<s><lvl1pPr><defRPr sz="3200" b="1" i="1"/></lvl1pPr></s>"#);
+        let base = Base {
+            size: 18.0,
+            color: None,
+            typeface: None,
+            bold: None,
+            italic: None,
+        };
+        let (paragraph, run) = level_props(&[list.root_element()], None, 0, &base, &Fake);
+        let own = doc(
+            r#"<pPr algn="ctr"><defRPr sz="2400" b="0" cap="all"><solidFill><srgbClr val="FF0000"/></solidFill></defRPr></pPr>"#,
+        );
+        let (paragraph, run) = paragraph_props(paragraph, run, Some(own.root_element()), &Fake);
+        assert_eq!(paragraph.align, Some(Align::Center));
+        assert_eq!(run.size, Some(24.0));
+        assert_eq!(run.bold, Some(false));
+        assert_eq!(run.italic, Some(true));
+        assert_eq!(run.caps, Some(Caps::All));
+        // A run states only its size; the rest still comes from the defaults.
+        let mut text = run.clone();
+        text.apply(doc(r#"<rPr sz="1000"/>"#).root_element(), &Fake);
+        assert_eq!(text.size, Some(10.0));
+        assert_eq!(text.resolve(1.0, &Fake).color, Color::rgb(1.0, 0.0, 0.0));
+    }
+
+    #[test]
+    fn an_empty_run_properties_element_changes_nothing() {
+        let mut run = RunProps {
+            size: Some(30.0),
+            bold: Some(true),
+            ..RunProps::default()
+        };
+        run.apply(doc("<rPr/>").root_element(), &Fake);
+        assert_eq!(
+            (run.size, run.bold, run.underline),
+            (Some(30.0), Some(true), None)
+        );
     }
 }
