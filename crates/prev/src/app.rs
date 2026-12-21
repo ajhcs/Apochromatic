@@ -528,7 +528,7 @@ impl Prev {
             return window::gain_focus(id);
         }
         let kind = filetype::detect_path(&path).map_err(|error| error.to_string());
-        if matches!(kind, Ok(Some(FileKind::Pdf | FileKind::Presentation))) {
+        if matches!(kind, Ok(Some(FileKind::Pdf | FileKind::Pages(_)))) {
             let (pdf, opening) = PdfWindow::open(path.clone());
             let (id, opened) = self.open_window_with_id(Content::Document(Document {
                 path,
@@ -2074,7 +2074,7 @@ fn kind_name(kind: FileKind) -> String {
         FileKind::Svg => prev::fl!("app-kind-svg"),
         FileKind::Mermaid => "Mermaid".into(),
         FileKind::Comic => "CBZ".into(),
-        FileKind::Presentation => "PowerPoint".into(),
+        FileKind::Pages(pages) => pages.naming().name.into(),
         FileKind::Markdown => prev::fl!("app-kind-markdown"),
         FileKind::Text => prev::fl!("app-kind-text"),
     }

@@ -15,14 +15,67 @@ pub enum FileKind {
     Svg,
     Mermaid,
     Comic,
-    /// A PowerPoint deck, shown slide by slide, view only.
-    Presentation,
+    /// Shown page by page in the PDF window, view only.
+    Pages(Pages),
     Markdown,
     /// Any other text: UTF-8 without NUL bytes, opened in the text editor.
     Text,
 }
 
 pub use prev_image::ImageFormat;
+
+/// Documents that are not PDF but have pages, or are given them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pages {
+    PowerPoint,
+}
+
+/// How a kind of file is named and recognized.
+pub struct Naming {
+    pub pages: Pages,
+    /// A product or format name, which is the same in every language.
+    pub name: &'static str,
+    pub mime_types: &'static [&'static str],
+    pub extensions: &'static [&'static str],
+    /// What its files begin with. A file that begins otherwise is not one,
+    /// whatever its extension.
+    pub magic: &'static [&'static [u8]],
+    /// Whether the first bytes are enough, without the extension.
+    pub magic_is_proof: bool,
+}
+
+const ZIP: &[&[u8]] = &[b"PK\x03\x04"];
+
+pub const PAGES: &[Naming] = &[Naming {
+    pages: Pages::PowerPoint,
+    name: "PowerPoint",
+    mime_types: PRESENTATION_MIME_TYPES,
+    // Presentations, slideshows and templates, with or without macros,
+    // which are never run.
+    extensions: PRESENTATION_EXTENSIONS,
+    magic: ZIP,
+    magic_is_proof: false,
+}];
+
+impl Pages {
+    pub fn naming(self) -> &'static Naming {
+        PAGES
+            .iter()
+            .find(|naming| naming.pages == self)
+            .expect("every kind is in the table")
+    }
+}
+
+fn pages(header: &[u8], extension: Option<&str>) -> Option<Pages> {
+    PAGES
+        .iter()
+        .find(|naming| {
+            let named = extension.is_some_and(|ext| naming.extensions.contains(&ext));
+            naming.magic.iter().any(|magic| header.starts_with(magic))
+                && (named || naming.magic_is_proof)
+        })
+        .map(|naming| naming.pages)
+}
 
 const RAW_EXTENSIONS: &[&str] = &[
     "3fr", "arw", "cr2", "cr3", "crw", "dcr", "dng", "erf", "iiq", "kdc", "mef", "mos", "mrw",
@@ -82,7 +135,7 @@ pub const SVG_MIME_TYPES: &[&str] = &["image/svg+xml", "image/svg+xml-compressed
 
 pub const MARKDOWN_MIME_TYPES: &[&str] = &["text/markdown"];
 
-pub const PRESENTATION_MIME_TYPES: &[&str] = &[
+const PRESENTATION_MIME_TYPES: &[&str] = &[
     "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     "application/vnd.openxmlformats-officedocument.presentationml.slideshow",
     "application/vnd.openxmlformats-officedocument.presentationml.template",
@@ -91,9 +144,7 @@ pub const PRESENTATION_MIME_TYPES: &[&str] = &[
     "application/vnd.ms-powerpoint.template.macroEnabled.12",
 ];
 
-/// Presentations, slideshows and templates, with or without macros, which
-/// are never run.
-pub const PRESENTATION_EXTENSIONS: &[&str] = &["pptx", "pptm", "ppsx", "ppsm", "potx", "potm"];
+const PRESENTATION_EXTENSIONS: &[&str] = &["pptx", "pptm", "ppsx", "ppsm", "potx", "potm"];
 
 /// Every MIME type prev opens, in the order listed in the desktop file.
 pub fn supported_mime_types() -> impl Iterator<Item = &'static str> {
@@ -102,18 +153,18 @@ pub fn supported_mime_types() -> impl Iterator<Item = &'static str> {
         IMAGE_MIME_TYPES,
         SVG_MIME_TYPES,
         MARKDOWN_MIME_TYPES,
-        PRESENTATION_MIME_TYPES,
     ]
     .into_iter()
+    .chain(PAGES.iter().map(|naming| naming.mime_types))
     .flatten()
     .copied()
 }
 
-/// The MIME types the "make default" button claims. Decks are left out:
-/// prev only shows them, so it is offered for them (the desktop file) but
-/// never made their default.
+/// The MIME types the "make default" button claims. The kinds in
+/// [`PAGES`] are left out: they are only shown, so the app is offered for
+/// them (the desktop file) but never made their default.
 pub fn default_mime_types() -> impl Iterator<Item = &'static str> {
-    supported_mime_types().filter(|mime| !PRESENTATION_MIME_TYPES.contains(mime))
+    supported_mime_types().filter(|mime| !PAGES.iter().any(|kind| kind.mime_types.contains(mime)))
 }
 
 /// The extensions the "make default" button counts; see
@@ -122,7 +173,7 @@ pub fn default_extensions() -> impl Iterator<Item = &'static str> {
     EXTENSIONS
         .iter()
         .copied()
-        .filter(|extension| !PRESENTATION_EXTENSIONS.contains(extension))
+        .filter(|extension| !PAGES.iter().any(|kind| kind.extensions.contains(extension)))
 }
 
 pub const MARKDOWN_EXTENSIONS: &[&str] = &["md", "markdown", "mdown", "mkd", "mkdn"];
@@ -176,13 +227,12 @@ pub fn detect(header: &[u8], extension: Option<&str>) -> Option<FileKind> {
         return Some(FileKind::Svg);
     }
 
+    if let Some(pages) = pages(header, extension) {
+        return Some(FileKind::Pages(pages));
+    }
+
     match extension {
         Some("cbz") if header.starts_with(b"PK\x03\x04") => Some(FileKind::Comic),
-        Some(ext)
-            if PRESENTATION_EXTENSIONS.contains(&ext) && header.starts_with(b"PK\x03\x04") =>
-        {
-            Some(FileKind::Presentation)
-        }
         Some("mmd" | "mermaid") if is_text(header) => Some(FileKind::Mermaid),
         Some(ext) if MARKDOWN_EXTENSIONS.contains(&ext) => Some(FileKind::Markdown),
         Some("tga") => Some(FileKind::Image(ImageFormat::Tga)),
@@ -406,7 +456,10 @@ mod tests {
         assert_eq!(detect(b"PK\x03\x04\0", Some("zip")), None);
         for extension in PRESENTATION_EXTENSIONS {
             let shouted = extension.to_uppercase();
-            assert_eq!(detect(b"PK\x03\x04\0", Some(&shouted)), Some(Presentation));
+            assert_eq!(
+                detect(b"PK\x03\x04\0", Some(&shouted)),
+                Some(FileKind::Pages(super::Pages::PowerPoint))
+            );
         }
         // Only a ZIP is a deck, whatever it is named.
         assert_eq!(detect(b"%PDF-1.7", Some("pptx")), Some(Pdf));
@@ -469,10 +522,24 @@ mod tests {
     }
 
     #[test]
+    fn every_page_kind_is_named_once_and_listed() {
+        for naming in PAGES {
+            assert_eq!(naming.pages.naming().name, naming.name);
+            for extension in naming.extensions {
+                assert!(EXTENSIONS.contains(extension), "{extension} is not listed");
+                assert!(
+                    !TEXT_EXTENSIONS.contains(extension),
+                    "{extension} is also text"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn make_default_leaves_decks_alone() {
-        assert!(default_mime_types().all(|mime| !PRESENTATION_MIME_TYPES.contains(&mime)));
+        assert!(default_mime_types().all(|mime| !mime.contains("presentation")));
         assert!(default_mime_types().any(|mime| mime == "application/pdf"));
-        assert!(default_extensions().all(|ext| !PRESENTATION_EXTENSIONS.contains(&ext)));
+        assert!(default_extensions().all(|ext| ext != "pptx"));
         assert!(default_extensions().any(|ext| ext == "pdf"));
     }
 

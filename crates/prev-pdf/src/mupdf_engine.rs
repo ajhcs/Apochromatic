@@ -29,8 +29,8 @@ pub struct MupdfEngine;
 impl Engine for MupdfEngine {
     fn open(&self, path: &Path) -> Result<Box<dyn Document>> {
         crate::fonts::install();
-        if let Some(deck) = crate::office_engine::open_presentation(path)? {
-            return Ok(deck);
+        if let Some(document) = crate::readers::open(path)? {
+            return Ok(document);
         }
         // Saving replaces the file, which Windows refuses while it is open,
         // so there MuPDF gets the file's contents rather than the file.
