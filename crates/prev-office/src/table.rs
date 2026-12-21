@@ -7,7 +7,7 @@ use crate::package::{self, Node, child, children, flag, number};
 use crate::slide::Render;
 use crate::slide::paint::{self, Fill, LineBuilder};
 use crate::text::{self, Anchor};
-use crate::types::{Cap, Color, EMU, Join, Paint, Path, Point, Rect, Segment, Stroke};
+use crate::types::{Affine, Cap, Color, EMU, Join, Paint, Path, Point, Rect, Segment, Stroke};
 
 const MAX_GRID: usize = 4_096;
 const MEDIUM_STYLE_2: [(&str, &str); 6] = [
@@ -133,6 +133,12 @@ pub fn draw<'a>(render: &mut Render<'_>, table: Node<'a>, area: Rect, defaults: 
             let Some(text_body_node) = child(*node, "txBody") else {
                 continue;
             };
+            let turned = child(*node, "tcPr")
+                .and_then(|properties| properties.attribute("vert"))
+                .is_some_and(|vert| turn_of(vert) != 0.0);
+            if turned {
+                continue;
+            }
             let width: f32 = widths[c..(c + cs).min(widths.len())].iter().sum();
             let needed = text::height(render, &text_body(text_body_node, style, defaults), width);
             tall.push((r, *rs, needed));
@@ -244,9 +250,44 @@ pub fn draw<'a>(render: &mut Render<'_>, table: Node<'a>, area: Rect, defaults: 
                 }
             }
             if let Some(text_body_node) = child(*node, "txBody") {
-                text::draw(render, &text_body(text_body_node, style, defaults), rect);
+                let body = text_body(text_body_node, style, defaults);
+                let turn = child(*node, "tcPr")
+                    .and_then(|properties| properties.attribute("vert"))
+                    .map_or(0.0, turn_of);
+                if turn == 0.0 {
+                    text::draw(render, &body, rect);
+                } else {
+                    // Turned text is laid out as if upright in a box with the
+                    // cell's sides swapped, then the box is turned about the
+                    // cell's middle.
+                    let (x, y) = (rect.x + rect.width / 2.0, rect.y + rect.height / 2.0);
+                    let upright = Rect {
+                        x: x - rect.height / 2.0,
+                        y: y - rect.width / 2.0,
+                        width: rect.height,
+                        height: rect.width,
+                    };
+                    render.canvas.save();
+                    render.canvas.transform(
+                        Affine::translate(-x, -y)
+                            .then(Affine::rotate(turn))
+                            .then(Affine::translate(x, y)),
+                    );
+                    text::draw(render, &body, upright);
+                    render.canvas.restore();
+                }
             }
         }
+    }
+}
+
+/// How far a cell's `vert` turns its text, in degrees clockwise. Stacked
+/// upright letters (`wordArtVert`) are drawn as plain turned text.
+fn turn_of(vert: &str) -> f32 {
+    match vert {
+        "vert" | "wordArtVert" | "eaVert" => 90.0,
+        "vert270" => -90.0,
+        _ => 0.0,
     }
 }
 
@@ -761,6 +802,13 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    #[test]
+    fn vertical_cells_turn_their_text() {
+        assert_eq!(turn_of("vert270"), -90.0);
+        assert_eq!(turn_of("vert"), 90.0);
+        assert_eq!(turn_of("horz"), 0.0);
     }
 
     #[test]
