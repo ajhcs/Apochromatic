@@ -3949,6 +3949,10 @@ dependencies = [
 [[package]]
 name = "prev-sheet"
 version = "2.6.1"
+dependencies = [
+ "memchr",
+ "miniz_oxide 0.8.9",
+]
 
 [[package]]
 name = "prev-store"
