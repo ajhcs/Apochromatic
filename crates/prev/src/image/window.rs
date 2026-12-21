@@ -49,6 +49,8 @@ const SIDEBAR_THUMBNAIL_MARGIN: f32 =
     2.0 * 12.0 + 2.0 * style::THUMBNAIL_RING + resize::HANDLE_WIDTH;
 /// Full images kept in memory around the current one, in each direction.
 const KEEP_AROUND: usize = 1;
+/// At most 17 comic thumbnails (under 15 MiB of RGBA data at 480²).
+const COMIC_THUMBNAILS_AROUND: usize = 8;
 /// Animation frames kept on the GPU ahead of the one showing. iced draws
 /// nothing the first time it meets an image, so a frame shows only once it
 /// is uploaded; uploading every frame of a long animation would take too
@@ -63,6 +65,14 @@ const PRINTED_SVG_SIDE: f32 = 8192.0;
 pub enum Source {
     Raster(ImageFormat),
     Svg,
+    Mermaid,
+    Comic,
+}
+
+impl Source {
+    pub(super) fn has_photo_metadata(self) -> bool {
+        matches!(self, Self::Raster(format) if !matches!(format, ImageFormat::Dicom | ImageFormat::Psd | ImageFormat::JpegXl | ImageFormat::Farbfeld))
+    }
 }
 
 /// A decoded image, ready to show.
@@ -231,6 +241,7 @@ pub enum Message {
     ToggleFullscreen,
     CloseWindow,
     Loaded(usize, Result<LoadedImage, String>),
+    ComicOpened(Result<Arc<prev_image::cbz::Comic>, String>),
     LevelReady(usize, u32, Option<Handle>),
     LevelAllocated(usize, u32, Option<Allocation>),
     SvgRendered(usize, f32, Option<Handle>),
@@ -332,6 +343,7 @@ struct Inspector {
 
 pub struct ImageWindow {
     items: Vec<Item>,
+    comic: Option<Arc<prev_image::cbz::Comic>>,
     current: usize,
     sidebar: bool,
     sidebar_width: Width,
@@ -394,8 +406,13 @@ fn frame_handle(frame: &Frame) -> Handle {
 
 fn load(path: &Path, source: Source) -> Result<LoadedImage, String> {
     match source {
-        Source::Svg => {
-            let svg = Svg::parse_file(path).map_err(|error| error.describe())?;
+        Source::Svg | Source::Mermaid => {
+            let svg = if source == Source::Mermaid {
+                Svg::parse_mermaid_file(path)
+            } else {
+                Svg::parse_file(path)
+            }
+            .map_err(|error| error.describe())?;
             let (width, height) = svg.size();
             let scale = THUMBNAIL_SIZE as f32 / width.max(height).max(1.0);
             let thumbnail = svg.render(scale).map_err(|error| error.describe())?;
@@ -410,47 +427,86 @@ fn load(path: &Path, source: Source) -> Result<LoadedImage, String> {
         }
         Source::Raster(format) => {
             let decoded = decode_file(path, format).map_err(|error| error.describe())?;
-            let (width, height) = (decoded.width(), decoded.height());
-            let thumbnail = thumbnail_of(&decoded.frames[0]);
-            let mut full = None;
-            let frames = decoded
-                .frames
-                .into_iter()
-                .map(|frame| {
-                    let pixels = Bytes::from(frame.pixels);
-                    full.get_or_insert_with(|| pixels.clone());
-                    (rgba_handle(frame.width, frame.height, pixels), frame.delay)
-                })
-                .collect();
-            Ok(LoadedImage {
-                width,
-                height,
-                frames,
-                full,
-                svg: None,
-                thumbnail,
-            })
+            Ok(loaded_frames(decoded))
         }
+        Source::Comic => Err(crate::fl!("image-loading-stopped")),
     }
 }
 
-fn thumbnail_of(frame: &Frame) -> Handle {
-    let Some(buffer) =
-        ::image::RgbaImage::from_raw(frame.width, frame.height, frame.pixels.clone())
-    else {
+fn loaded_frames(decoded: prev_image::decode::Decoded) -> LoadedImage {
+    let (width, height) = (decoded.width(), decoded.height());
+    let thumbnail = thumbnail_of(&decoded.frames[0], true);
+    let mut full = None;
+    let frames = decoded
+        .frames
+        .into_iter()
+        .map(|frame| {
+            let pixels = Bytes::from(frame.pixels);
+            full.get_or_insert_with(|| pixels.clone());
+            (rgba_handle(frame.width, frame.height, pixels), frame.delay)
+        })
+        .collect();
+    LoadedImage {
+        width,
+        height,
+        frames,
+        full,
+        svg: None,
+        thumbnail,
+    }
+}
+
+fn thumbnail_of(frame: &Frame, quick: bool) -> Handle {
+    let Some(buffer) = ::image::ImageBuffer::<::image::Rgba<u8>, _>::from_raw(
+        frame.width,
+        frame.height,
+        frame.pixels.as_slice(),
+    ) else {
         return rgba_handle(1, 1, Bytes::from_static(&[0, 0, 0, 0]));
     };
     let scale = THUMBNAIL_SIZE as f32 / frame.width.max(frame.height).max(1) as f32;
-    let small = if scale < 1.0 {
-        ::image::imageops::thumbnail(
-            &buffer,
-            ((frame.width as f32 * scale).round() as u32).max(1),
-            ((frame.height as f32 * scale).round() as u32).max(1),
-        )
+    if scale >= 1.0 {
+        return frame_handle(frame);
+    }
+    let w = ((frame.width as f32 * scale).round() as u32).max(1);
+    let h = ((frame.height as f32 * scale).round() as u32).max(1);
+    let small = if quick && scale < 0.25 {
+        // Bound the work for large photos. Average four samples per sidebar
+        // pixel to reduce aliasing without scanning the full-resolution frame.
+        sampled_thumbnail(frame, w, h)
     } else {
-        buffer
+        ::image::imageops::thumbnail(&buffer, w, h)
     };
     rgba_handle(small.width(), small.height(), small.into_raw().into())
+}
+
+/// Precompute quarter and three-quarter coordinates for each axis. This
+/// avoids a second raster and integer division for every sampled pixel.
+fn sampled_thumbnail(frame: &Frame, width: u32, height: u32) -> ::image::RgbaImage {
+    fn positions(src: u32, dst: u32) -> Vec<[usize; 2]> {
+        (0..dst)
+            .map(|i| {
+                [1, 3].map(|offset| {
+                    (u64::from(4 * i + offset) * u64::from(src) / u64::from(4 * dst)) as usize
+                })
+            })
+            .collect()
+    }
+    let columns = positions(frame.width, width);
+    let rows = positions(frame.height, height);
+    let pixels = frame.pixels.as_chunks::<4>().0;
+    let stride = frame.width as usize;
+    ::image::RgbaImage::from_fn(width, height, |x, y| {
+        let [left, right] = columns[x as usize];
+        let [top, bottom] = rows[y as usize].map(|row| row * stride);
+        let a = pixels[top + left];
+        let b = pixels[top + right];
+        let c = pixels[bottom + left];
+        let d = pixels[bottom + right];
+        ::image::Rgba(std::array::from_fn(|i| {
+            ((u16::from(a[i]) + u16::from(b[i]) + u16::from(c[i]) + u16::from(d[i]) + 2) / 4) as u8
+        }))
+    })
 }
 
 fn downscale(pixels: &Bytes, width: u32, height: u32, divisor: u32) -> Option<Handle> {
@@ -514,6 +570,7 @@ impl ImageWindow {
             .collect();
         let mut window = Self {
             items,
+            comic: None,
             current: 0,
             sidebar,
             sidebar_width: SIDEBAR_WIDTH,
@@ -545,12 +602,36 @@ impl ImageWindow {
             drag_started: false,
             pointer_over_sidebar: false,
         };
-        let task = window.load_next();
+        let task = if window.items[0].source == Source::Comic {
+            let path = window.items[0].path.clone();
+            window.items[0].state = ItemState::Loading;
+            Task::perform(
+                spawn(move || {
+                    prev_image::cbz::Comic::open(&path)
+                        .map(Arc::new)
+                        .map_err(|e| e.describe())
+                }),
+                |r| {
+                    Message::ComicOpened(
+                        r.unwrap_or_else(|_| Err(crate::fl!("image-loading-stopped"))),
+                    )
+                },
+            )
+        } else {
+            window.load_next()
+        };
         (window, task)
     }
 
     pub fn paths(&self) -> impl Iterator<Item = &Path> {
-        self.items.iter().map(|item| item.path.as_path())
+        self.items
+            .iter()
+            .take(if self.comic.is_some() {
+                1
+            } else {
+                self.items.len()
+            })
+            .map(|item| item.path.as_path())
     }
 
     /// Shows the full screen button as the window is.
@@ -630,10 +711,15 @@ impl ImageWindow {
             .find(|index| matches!(self.items[*index].state, ItemState::Waiting))
             .or_else(|| {
                 self.items.iter().position(|item| {
-                    item.thumbnail.is_none() && matches!(item.state, ItemState::Waiting)
+                    item.source != Source::Comic
+                        && item.thumbnail.is_none()
+                        && matches!(item.state, ItemState::Waiting)
                 })
             });
         for (index, item) in self.items.iter_mut().enumerate() {
+            if item.source == Source::Comic && index.abs_diff(current) > COMIC_THUMBNAILS_AROUND {
+                item.thumbnail = None;
+            }
             let editing = matches!(&item.state, ItemState::Loaded(shown) if shown.editor.is_some())
                 || markup::keeps(item);
             if index.abs_diff(current) > KEEP_AROUND
@@ -649,12 +735,24 @@ impl ImageWindow {
         let item = &mut self.items[index];
         item.state = ItemState::Loading;
         let (path, source) = (item.path.clone(), item.source);
-        Task::perform(spawn(move || load(&path, source)), move |result| {
-            Message::Loaded(
-                index,
-                result.unwrap_or_else(|_| Err(crate::fl!("image-loading-stopped"))),
-            )
-        })
+        let comic = self.comic.clone();
+        Task::perform(
+            spawn(move || {
+                if let Some(comic) = comic {
+                    let frame = comic.decode_page(index).map_err(|e| e.describe())?;
+                    return Ok(loaded_frames(prev_image::decode::Decoded {
+                        frames: vec![frame],
+                    }));
+                }
+                load(&path, source)
+            }),
+            move |result| {
+                Message::Loaded(
+                    index,
+                    result.unwrap_or_else(|_| Err(crate::fl!("image-loading-stopped"))),
+                )
+            },
+        )
     }
 
     pub fn update(&mut self, message: Message) -> Task<Message> {
@@ -664,6 +762,22 @@ impl ImageWindow {
             | Message::Open
             | Message::ToggleFullscreen
             | Message::CloseWindow => Task::none(),
+            Message::ComicOpened(result) => {
+                let comic = match result {
+                    Ok(comic) => comic,
+                    Err(error) => {
+                        self.items[0].state = ItemState::Failed(error);
+                        return Task::none();
+                    }
+                };
+                let path = self.items[0].path.clone();
+                self.items = (0..comic.len())
+                    .map(|_| Item::new(path.clone(), Source::Comic))
+                    .collect();
+                self.sidebar = self.items.len() > 1;
+                self.comic = Some(comic);
+                self.load_next()
+            }
             Message::Loaded(index, result) => {
                 let near = index.abs_diff(self.current) <= KEEP_AROUND;
                 let Some(item) = self.items.get_mut(index) else {
@@ -1030,7 +1144,10 @@ impl ImageWindow {
                 else {
                     return Task::none();
                 };
-                let svg = matches!(self.items[self.current].source, Source::Svg);
+                let svg = matches!(
+                    self.items[self.current].source,
+                    Source::Svg | Source::Mermaid
+                );
                 let scale = svg.then(|| editor::svg_scale_for_choice(&choice.size));
                 let pending = PendingExport {
                     path: chosen,
@@ -1370,6 +1487,9 @@ impl ImageWindow {
     // Editing.
 
     fn edit(&mut self, edit: Edit) -> Task<Message> {
+        if self.comic.is_some() {
+            return Task::none();
+        }
         match edit {
             Edit::Color(adjust) => self.color = adjust,
             Edit::ResetColor => self.color = ColorAdjust::default(),
@@ -1579,7 +1699,7 @@ impl ImageWindow {
         shown.levels_pending.clear();
         shown.shown_generation = generation;
         shown.edited = Some(Arc::clone(&frame));
-        self.items[index].thumbnail = Some(thumbnail_of(&frame));
+        self.items[index].thumbnail = Some(thumbnail_of(&frame, false));
         self.items[index].size = Some((frame.width, frame.height));
         let due = Task::perform(
             spawn(move || std::thread::sleep(AUTOSAVE_DELAY)),
@@ -1635,6 +1755,9 @@ impl ImageWindow {
         edit: impl FnOnce(Vec<u8>) -> Result<Vec<u8>, String> + Send + 'static,
     ) -> Task<Message> {
         let index = self.current;
+        if !self.items[index].source.has_photo_metadata() {
+            return Task::none();
+        }
         let path = self.items[index].path.clone();
         let keep_original = self
             .shown()
@@ -1661,6 +1784,14 @@ impl ImageWindow {
             return Task::none();
         }
         let index = self.current;
+        if !self.items[index].source.has_photo_metadata() {
+            return self.update(Message::InspectorLoaded(
+                index,
+                Details::default(),
+                false,
+                Vec::new(),
+            ));
+        }
         let path = self.items[index].path.clone();
         Task::perform(
             spawn(move || {
@@ -1686,7 +1817,7 @@ impl ImageWindow {
             return Task::none();
         };
         let format = match self.items[self.current].source {
-            Source::Svg => "png",
+            Source::Svg | Source::Mermaid | Source::Comic => "png",
             Source::Raster(_) if !shown.is_editable() => {
                 self.notice = Some(crate::fl!("image-cannot-export-animation"));
                 return Task::none();
@@ -1714,8 +1845,19 @@ impl ImageWindow {
             .export_choice
             .as_ref()
             .map_or("png", |choice| choice.format.as_str());
-        let name =
-            name.unwrap_or_else(|| editor::export_name(&self.items[self.current].path, format));
+        let name = name.unwrap_or_else(|| {
+            let original = &self.items[self.current].path;
+            if self.comic.is_some() {
+                let stem = original.file_stem().unwrap_or_default().to_string_lossy();
+                format!(
+                    "{stem}-{:04}.{}",
+                    self.current + 1,
+                    editor::format_extension(format)
+                )
+            } else {
+                editor::export_name(original, format)
+            }
+        });
         Task::perform(
             dialog::save_file_with_menus(crate::fl!("export-title"), name, folder, Vec::new()),
             Message::ExportTarget,
@@ -1723,6 +1865,7 @@ impl ImageWindow {
     }
 
     fn run_export(&mut self, pending: PendingExport) -> Task<Message> {
+        let source = self.items[self.current].source;
         if let Some(svg) = self.shown().and_then(|shown| shown.image.svg.clone()) {
             let original = self.items[self.current].path.clone();
             let PendingExport {
@@ -1735,28 +1878,54 @@ impl ImageWindow {
             return Task::perform(
                 spawn(move || {
                     let frame = svg.render(scale).map_err(|error| error.describe())?;
-                    editor::export(&original, &frame, &path, format).map(|()| path)
+                    editor::export(
+                        &original,
+                        source.has_photo_metadata(),
+                        &path,
+                        format,
+                        (frame.width, frame.height),
+                        &frame.pixels,
+                    )
+                    .map(|()| path)
                 }),
                 |result| {
                     Message::Exported(result.unwrap_or_else(|_| Err(crate::fl!("export-stopped"))))
                 },
             );
         }
-        let Some(frame) = self.shown().and_then(Shown::current_frame) else {
-            return Task::none();
-        };
         if self
             .markup()
             .is_some_and(|markup| markup.window.has_annotations())
         {
+            let Some(frame) = self.shown().and_then(Shown::current_frame) else {
+                return Task::none();
+            };
             return self
                 .export_marked(pending, frame)
                 .unwrap_or_else(Task::none);
         }
         let original = self.items[self.current].path.clone();
         let PendingExport { path, format, .. } = pending;
+        let Some(shown) = self.shown() else {
+            return Task::none();
+        };
+        let size = (shown.image.width, shown.image.height);
+        // Bytes::clone shares the displayed surface with the worker.
+        let Some(pixels) = shown.image.full.clone() else {
+            return Task::none();
+        };
         Task::perform(
-            spawn(move || editor::export(&original, &frame, &path, format).map(|()| path)),
+            spawn(move || {
+                editor::export(
+                    &original,
+                    source.has_photo_metadata(),
+                    &path,
+                    format,
+                    size,
+                    &pixels,
+                )
+                .map(|()| path)
+            }),
             |result| {
                 Message::Exported(result.unwrap_or_else(|_| Err(crate::fl!("export-stopped"))))
             },
@@ -1841,7 +2010,7 @@ impl ImageWindow {
     /// Whether the image shown can be edited: not an SVG drawing or an
     /// animation.
     fn editable(&self) -> bool {
-        self.shown().is_some_and(Shown::is_editable)
+        self.comic.is_none() && self.shown().is_some_and(Shown::is_editable)
     }
 
     pub fn shortcut(&mut self, action: Action) -> Option<Task<Message>> {
@@ -2182,7 +2351,7 @@ impl ImageWindow {
             details.push_str(DETAILS_SEPARATOR);
             details.push_str(&crate::fl!("image-edited"));
         }
-        let markable = shown.is_some_and(Shown::is_editable);
+        let markable = self.editable();
         let marked = self.marked();
         let editable = markable && !marked;
         let editor = shown
@@ -2207,7 +2376,10 @@ impl ImageWindow {
                 component::tool(glyph, label, None)
             }
         };
-        let is_svg = matches!(self.items[self.current].source, Source::Svg);
+        let is_svg = matches!(
+            self.items[self.current].source,
+            Source::Svg | Source::Mermaid
+        );
         use ui::toolbar::{Priority, Toolbar};
         let mut bar = Toolbar::new(
             width,
@@ -2355,7 +2527,8 @@ impl ImageWindow {
         bar.tool(
             ui::export::menu(
                 crate::fl!("image-export"),
-                (markable || is_svg).then_some(Message::Export),
+                (markable || is_svg || (self.comic.is_some() && shown.is_some()))
+                    .then_some(Message::Export),
                 shown.is_some().then_some(Message::Print),
                 self.export_menu,
                 Message::ExportMenu,
@@ -2573,6 +2746,8 @@ impl ImageWindow {
             match item.source {
                 Source::Raster(format) => crate::i18n::format_name(format),
                 Source::Svg => "SVG".to_owned(),
+                Source::Mermaid => "Mermaid".to_owned(),
+                Source::Comic => "CBZ".to_owned(),
             },
         ));
         if let Some((width, height)) = item.size {
@@ -2720,8 +2895,12 @@ impl ImageWindow {
             let framed = container(picture)
                 .padding(style::THUMBNAIL_RING)
                 .style(move |theme: &iced::Theme| style::thumbnail(theme, selected));
-            let name = item
-                .path
+            let name = self
+                .comic
+                .as_ref()
+                .and_then(|comic| comic.page_name(index))
+                .map(Path::new)
+                .unwrap_or(&item.path)
                 .file_name()
                 .map(|name| name.to_string_lossy().into_owned())
                 .unwrap_or_default();
@@ -2832,6 +3011,97 @@ fn meta_value(value: &metadata::Value) -> String {
             };
             crate::fl!("image-meta-color-space-value", space = space, code = code)
         }
+    }
+}
+
+#[cfg(test)]
+mod preview_tests {
+    use super::*;
+
+    #[test]
+    fn sidebar_sampling_averages_four_positions_and_handles_narrow_images() {
+        let mut frame = Frame {
+            width: 8,
+            height: 8,
+            pixels: (0..64).flat_map(|i| [i, 255, 0, 128]).collect(),
+            delay: Duration::ZERO,
+        };
+        assert_eq!(sampled_thumbnail(&frame, 1, 1).as_raw(), &[36, 255, 0, 128]);
+        frame.width = 1;
+        frame.height = 64;
+        assert_eq!(
+            sampled_thumbnail(&frame, 1, 2).as_raw(),
+            &[16, 255, 0, 128, 48, 255, 0, 128]
+        );
+    }
+
+    /// Point PREVIEW_SAMPLE at a local public fixture. Render vectors at 1x.
+    /// Includes actual thumbnail generation and atomic disk writes, excluding
+    /// window startup, GPU upload and file picker time.
+    #[test]
+    #[ignore = "requires PREVIEW_SAMPLE and an optimized build"]
+    fn preview_and_export() {
+        let path = PathBuf::from(std::env::var_os("PREVIEW_SAMPLE").unwrap());
+        use crate::filetype::{FileKind, detect_path};
+        let source = match detect_path(&path).unwrap().unwrap() {
+            FileKind::Image(format) => Source::Raster(format),
+            FileKind::Comic => Source::Comic,
+            FileKind::Mermaid => Source::Mermaid,
+            FileKind::Svg => Source::Svg,
+            _ => panic!("expected an image, comic or diagram"),
+        };
+        let temp = tempfile::tempdir().unwrap();
+        let target = temp.path().join("display.png");
+        let mut opens = Vec::new();
+        let mut saves = Vec::new();
+        for i in 0..21 {
+            let start = Instant::now();
+            let image = match source {
+                Source::Comic => {
+                    let comic = prev_image::cbz::Comic::open(&path).unwrap();
+                    loaded_frames(prev_image::decode::Decoded {
+                        frames: vec![comic.decode_page(0).unwrap()],
+                    })
+                }
+                _ => load(&path, source).unwrap(),
+            };
+            let vector = image.svg.as_ref().map(|svg| svg.render(1.).unwrap());
+            let opened = start.elapsed();
+            let (width, height, pixels): (u32, u32, &[u8]) = if let Some(frame) = vector.as_ref() {
+                (frame.width, frame.height, &frame.pixels)
+            } else {
+                (image.width, image.height, image.full.as_deref().unwrap())
+            };
+            let start = Instant::now();
+            editor::export(
+                &path,
+                source.has_photo_metadata(),
+                &target,
+                SaveFormat::Png,
+                (width, height),
+                pixels,
+            )
+            .unwrap();
+            let saved = start.elapsed();
+            if i == 0 {
+                let check = decode_file(&target, ImageFormat::Png).unwrap();
+                assert_eq!((check.width(), check.height()), (width, height));
+                assert_eq!(check.frames[0].pixels.as_slice(), pixels);
+                eprintln!(
+                    "{}x{} first open {opened:?}, export {saved:?}",
+                    width, height
+                );
+            } else {
+                opens.push(opened);
+                saves.push(saved);
+            }
+        }
+        opens.sort();
+        saves.sort();
+        eprintln!(
+            "warm median/p95 open {:?}/{:?}, export {:?}/{:?}",
+            opens[9], opens[18], saves[9], saves[18]
+        );
     }
 }
 

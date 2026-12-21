@@ -454,6 +454,10 @@ impl Prev {
             match filetype::detect_path(&path) {
                 Ok(Some(FileKind::Image(format))) => images.push((path, Source::Raster(format))),
                 Ok(Some(FileKind::Svg)) => images.push((path, Source::Svg)),
+                Ok(Some(FileKind::Mermaid)) => images.push((path, Source::Mermaid)),
+                Ok(Some(FileKind::Comic)) => {
+                    tasks.push(self.open_images(vec![(path, Source::Comic)]))
+                }
                 _ => tasks.push(self.open_document(path)),
             }
         }
@@ -2065,6 +2069,8 @@ fn kind_name(kind: FileKind) -> String {
             prev::fl!("app-kind-image", format = prev::i18n::format_name(format))
         }
         FileKind::Svg => prev::fl!("app-kind-svg"),
+        FileKind::Mermaid => "Mermaid".into(),
+        FileKind::Comic => "CBZ".into(),
         FileKind::Markdown => prev::fl!("app-kind-markdown"),
         FileKind::Text => prev::fl!("app-kind-text"),
     }

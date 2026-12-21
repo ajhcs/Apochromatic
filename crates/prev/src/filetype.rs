@@ -13,6 +13,8 @@ pub enum FileKind {
     Pdf,
     Image(ImageFormat),
     Svg,
+    Mermaid,
+    Comic,
     Markdown,
     /// Any other text: UTF-8 without NUL bytes, opened in the text editor.
     Text,
@@ -49,6 +51,13 @@ pub const IMAGE_MIME_TYPES: &[&str] = &[
     "image/x-exr",
     "image/jp2",
     "image/jpx",
+    "application/dicom",
+    "image/jxl",
+    "image/vnd.adobe.photoshop",
+    "image/x-farbfeld",
+    "application/vnd.comicbook+zip",
+    "application/x-cbz",
+    "text/vnd.mermaid",
     "image/x-dcraw",
     "image/x-adobe-dng",
     "image/x-canon-cr2",
@@ -100,10 +109,10 @@ pub const TEXT_EXTENSIONS: &[&str] = &[
 /// them and macOS maps them to content types.
 pub const EXTENSIONS: &[&str] = &[
     "pdf", "png", "jpg", "jpeg", "jpe", "jfif", "gif", "webp", "avif", "heic", "heif", "bmp",
-    "ico", "tif", "tiff", "tga", "pnm", "pbm", "pgm", "ppm", "qoi", "hdr", "exr", "jp2", "svg",
-    "svgz", "md", "markdown", "3fr", "arw", "cr2", "cr3", "crw", "dcr", "dng", "erf", "iiq", "kdc",
-    "mef", "mos", "mrw", "nef", "nrw", "orf", "pef", "raf", "rw2", "rwl", "sr2", "srf", "srw",
-    "x3f",
+    "ico", "tif", "tiff", "tga", "pnm", "pbm", "pgm", "ppm", "qoi", "hdr", "exr", "jp2", "dcm",
+    "dicom", "jxl", "psd", "ff", "cbz", "mmd", "mermaid", "svg", "svgz", "md", "markdown", "3fr",
+    "arw", "cr2", "cr3", "crw", "dcr", "dng", "erf", "iiq", "kdc", "mef", "mos", "mrw", "nef",
+    "nrw", "orf", "pef", "raf", "rw2", "rwl", "sr2", "srf", "srw", "x3f",
 ];
 
 pub fn detect_path(path: &Path) -> io::Result<Option<FileKind>> {
@@ -135,6 +144,8 @@ pub fn detect(header: &[u8], extension: Option<&str>) -> Option<FileKind> {
     }
 
     match extension {
+        Some("cbz") if header.starts_with(b"PK\x03\x04") => Some(FileKind::Comic),
+        Some("mmd" | "mermaid") if is_text(header) => Some(FileKind::Mermaid),
         Some(ext) if MARKDOWN_EXTENSIONS.contains(&ext) => Some(FileKind::Markdown),
         Some("tga") => Some(FileKind::Image(ImageFormat::Tga)),
         Some(_) if has_raw_extension => Some(FileKind::Image(ImageFormat::Raw)),
@@ -162,7 +173,16 @@ fn sniff_image(header: &[u8]) -> Option<ImageFormat> {
     use ImageFormat::*;
     let starts = |magic: &[u8]| header.starts_with(magic);
 
-    if starts(b"\x89PNG\r\n\x1a\n") {
+    // Part 10 allows an arbitrary preamble, including another image header.
+    if header.get(128..132) == Some(b"DICM") {
+        Some(Dicom)
+    } else if starts(&[0xff, 0x0a]) || starts(b"\0\0\0\x0cJXL \r\n\x87\n") {
+        Some(JpegXl)
+    } else if starts(b"8BPS\0\x01") {
+        Some(Psd)
+    } else if starts(b"farbfeld") {
+        Some(Farbfeld)
+    } else if starts(b"\x89PNG\r\n\x1a\n") {
         Some(Png)
     } else if starts(&[0xff, 0xd8, 0xff]) {
         Some(Jpeg)
@@ -267,6 +287,10 @@ mod tests {
     fn detects_by_magic_regardless_of_extension() {
         let cases: &[(&[u8], FileKind)] = &[
             (b"%PDF-1.7\n", Pdf),
+            (&[0xff, 0x0a], Image(JpegXl)),
+            (b"\0\0\0\x0cJXL \r\n\x87\n", Image(JpegXl)),
+            (b"8BPS\x00\x01", Image(Psd)),
+            (b"farbfeld", Image(Farbfeld)),
             (b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR", Image(Png)),
             (&[0xff, 0xd8, 0xff, 0xe0], Image(Jpeg)),
             (b"GIF89a", Image(Gif)),
@@ -294,6 +318,15 @@ mod tests {
         for (header, expected) in cases {
             assert_eq!(detect(header, Some("bin")), Some(*expected), "{header:?}");
         }
+    }
+
+    #[test]
+    fn dicom_preamble_and_extensionless_files() {
+        let mut header = vec![0; 128];
+        header.extend_from_slice(b"DICM");
+        assert_eq!(detect(&header, None), Some(Image(Dicom)));
+        assert_eq!(detect(&header[..131], Some("dcm")), None);
+        assert_eq!(detect(b"hello", Some("dicom")), Some(Text));
     }
 
     #[test]
@@ -329,6 +362,11 @@ mod tests {
 
     #[test]
     fn extension_only_formats() {
+        assert_eq!(detect(b"graph LR\nA-->B", Some("MMD")), Some(Mermaid));
+        assert_eq!(detect(b"flowchart TB", Some("mermaid")), Some(Mermaid));
+        assert_eq!(detect(b"PK\x03\x04\0", Some("CBZ")), Some(Comic));
+        assert_eq!(detect(b"PK\x03\x04\0", Some("zip")), None);
+        assert_eq!(detect(b"8BPS\0\x02", Some("psb")), None);
         assert_eq!(detect(b"# Title\n", Some("md")), Some(Markdown));
         assert_eq!(detect(b"# Title\n", Some("MARKDOWN")), Some(Markdown));
         assert_eq!(detect(&[0, 0, 2, 0], Some("tga")), Some(Image(Tga)));

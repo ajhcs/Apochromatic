@@ -47,6 +47,12 @@ allow = ["AGPL-3.0"]
 crate = "rawler"
 allow = ["LGPL-2.1"]
 
+# DICOM's JPEG support pulls in jpeg-encoder. Its forward DCT includes
+# IJG code. Keep the acknowledgement and notice in scripts/third-party.py.
+[[licenses.exceptions]]
+crate = "jpeg-encoder@0.7.1"
+allow = ["IJG"]
+
 [bans]
 multiple-versions = "warn"
 wildcards = "deny"

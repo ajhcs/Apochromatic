@@ -34,8 +34,12 @@ fn scaled_copy(frame: &Frame, longest: u32) -> Frame {
     if scale >= 1.0 {
         return frame.clone();
     }
-    let image = image::RgbaImage::from_raw(frame.width, frame.height, frame.pixels.clone())
-        .expect("frame size");
+    let image = image::ImageBuffer::<image::Rgba<u8>, _>::from_raw(
+        frame.width,
+        frame.height,
+        frame.pixels.as_slice(),
+    )
+    .expect("frame size");
     let width = ((frame.width as f32 * scale).round() as u32).max(1);
     let height = ((frame.height as f32 * scale).round() as u32).max(1);
     let small =
@@ -62,11 +66,16 @@ pub fn spawn<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> on
 
 impl Editor {
     pub fn new(source: Frame) -> Self {
-        let preview_source = scaled_copy(&source, PREVIEW_SIDE);
+        let source = Arc::new(source);
+        let preview_source = if source.width.max(source.height) <= PREVIEW_SIDE {
+            Arc::clone(&source)
+        } else {
+            Arc::new(scaled_copy(&source, PREVIEW_SIDE))
+        };
         Self {
             stack: EditStack::default(),
-            source: Arc::new(source),
-            preview_source: Arc::new(preview_source),
+            source,
+            preview_source,
             generation: 0,
             saved_generation: 0,
             original_kept: false,
@@ -140,7 +149,7 @@ pub fn save_in_place(
     let original = std::fs::read(path).map_err(|error| read_failed(path, error))?;
     keep_version(path, keep_original)?;
     let encoded = encode::encode(frame, format).map_err(|error| error.describe())?;
-    let bytes = encode::carry_metadata(&original, encoded);
+    let bytes = encode::carry_metadata_owned(original, encoded);
     prev_store::atomic::write(path, &bytes).map_err(|error| save_failed(path, error))
 }
 
@@ -257,6 +266,12 @@ pub fn format_for_choice(format: &str, quality: &str) -> Option<SaveFormat> {
 /// The suggested export format: the same one if prev can write it,
 /// otherwise JPEG, as Preview suggests for RAW and HEIC.
 pub fn default_format_choice(format: ImageFormat, animated: bool) -> &'static str {
+    if matches!(
+        format,
+        ImageFormat::Dicom | ImageFormat::JpegXl | ImageFormat::Psd | ImageFormat::Farbfeld
+    ) {
+        return "png";
+    }
     match SaveFormat::for_saving(format, animated) {
         Some(SaveFormat::Png) => "png",
         Some(SaveFormat::WebP) => "webp",
@@ -312,16 +327,39 @@ pub fn export_name(path: &Path, choice: &str) -> String {
     format!("{stem}.{}", format_extension(choice))
 }
 
+/// Encode the display surface directly. Read the original only when both
+/// containers participate in photo metadata transfer.
 pub fn export(
     original: &Path,
-    frame: &Frame,
+    transfer_metadata: bool,
     target: &Path,
     format: SaveFormat,
+    size: (u32, u32),
+    pixels: &[u8],
 ) -> Result<(), String> {
-    let encoded = encode::encode(frame, format).map_err(|error| error.describe())?;
-    let bytes = match std::fs::read(original) {
-        Ok(original) => encode::carry_metadata(&original, encoded),
-        Err(_) => encoded,
+    if !transfer_metadata
+        && (original == target
+            || (target.exists() && target.canonicalize().ok() == original.canonicalize().ok()))
+    {
+        return Err(crate::fl!("export-stopped"));
+    }
+    let (width, height) = size;
+    let encoded = if format == SaveFormat::Png && !transfer_metadata {
+        encode::display_png(width, height, pixels)
+    } else {
+        encode::encode_rgba(width, height, pixels, format)
+    }
+    .map_err(|error| error.describe())?;
+    let bytes = if transfer_metadata
+        && matches!(
+            format,
+            SaveFormat::Jpeg { .. } | SaveFormat::Png | SaveFormat::WebP | SaveFormat::Tiff
+        )
+        && let Ok(original) = std::fs::read(original)
+    {
+        encode::carry_metadata_owned(original, encoded)
+    } else {
+        encoded
     };
     prev_store::atomic::write(target, &bytes)
         .map_err(|error| crate::fl!("export-failed", error = error.to_string()))
@@ -462,7 +500,25 @@ mod tests {
     }
 
     #[test]
+    fn dicom_export_preserves_source_and_display_pixels() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = dir.path().join("scan.dcm");
+        let target = dir.path().join("view.png");
+        std::fs::write(&source, b"private original").unwrap();
+        for pixels in [[9, 9, 9, 255], [30, 55, 100, 255], [9, 9, 9, 120]] {
+            let kind =
+                super::super::window::Source::Raster(ImageFormat::Dicom).has_photo_metadata();
+            assert!(export(&source, kind, &source, SaveFormat::Png, (1, 1), &pixels).is_err());
+            export(&source, kind, &target, SaveFormat::Png, (1, 1), &pixels).unwrap();
+            let check = prev_image::decode::decode_file(&target, ImageFormat::Png).unwrap();
+            assert_eq!(check.frames[0].pixels, pixels);
+        }
+        assert_eq!(std::fs::read(&source).unwrap(), b"private original");
+    }
+
+    #[test]
     fn export_choices() {
+        assert_eq!(default_format_choice(ImageFormat::Dicom, false), "png");
         assert_eq!(
             format_for_choice("jpeg", "best"),
             Some(SaveFormat::Jpeg { quality: 98 })

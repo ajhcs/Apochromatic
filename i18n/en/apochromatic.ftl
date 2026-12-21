@@ -910,6 +910,9 @@ error-image-invalid = the image is damaged or invalid: { $detail }
 error-image-missing-library = opening this format needs { $library }, which is not installed
 # $format is an image format name, such as HEIC.
 error-image-unsupported = { $format } images are not supported yet
+error-dicom-frames = Only single-frame DICOM images can be opened.
+error-animated-jxl = Animated JPEG XL images are not supported yet.
+error-dicom-compression = This DICOM image uses unsupported compression or has incomplete pixel data.
 error-image-encode = cannot encode the image: { $detail }
 error-exif-malformed = the EXIF data is malformed
 error-settings-read = cannot read settings: { $detail }

@@ -10,6 +10,11 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
+dicom-object = "0.10"
+dicom-pixeldata = { version = "0.10", default-features = false, features = ["native", "image"] }
+jxl-oxide = { version = "0.12.6", features = ["moxcms"] }
+mermaid-rs-renderer = { version = "0.3.1", default-features = false }
+zip = { version = "9.10", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 image = { version = "0.25", default-features = false, features = ["bmp", "exr", "gif", "hdr", "ico", "jpeg", "png", "pnm", "qoi", "tga", "tiff", "webp"] }
 bytes = "1"
 img-parts = "0.4"
@@ -23,6 +28,8 @@ usvg = "0.46"
 mupdf = { version = "0.8", default-features = false }
 
 [dev-dependencies]
+dicom-core = "0.10"
+tempfile = "3"
 flate2 = "1"
 
 [features]

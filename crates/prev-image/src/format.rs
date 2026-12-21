@@ -17,6 +17,10 @@ pub enum ImageFormat {
     Hdr,
     OpenExr,
     Jpeg2000,
+    Dicom,
+    JpegXl,
+    Psd,
+    Farbfeld,
     Raw,
 }
 
@@ -39,6 +43,10 @@ impl ImageFormat {
             ImageFormat::Hdr => "Radiance HDR",
             ImageFormat::OpenExr => "OpenEXR",
             ImageFormat::Jpeg2000 => "JPEG 2000",
+            ImageFormat::Dicom => "DICOM",
+            ImageFormat::JpegXl => "JPEG XL",
+            ImageFormat::Psd => "Photoshop",
+            ImageFormat::Farbfeld => "Farbfeld",
             ImageFormat::Raw => "Camera RAW",
         }
     }

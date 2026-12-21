@@ -39,6 +39,8 @@ BUNDLED = [
 # Keep the full notices in this file so the portable ZIP and installer
 # carry the same text as the source distribution.
 NOTICES = [
+    ("jpeg-encoder 0.7.1", "docs/licenses/jpeg-encoder-MIT.txt"),
+    ("jpeg-encoder 0.7.1, IJG portions", "docs/licenses/jpeg-encoder-IJG.txt"),
     ("Rough Notation", "crates/prev/src/pdf/LICENSE-rough-notation.txt"),
     ("liquid-rust (MIT)", "vendor/liquid-rust/LICENSE-MIT"),
     ("liquid-rust (Apache-2.0)", "vendor/liquid-rust/LICENSE-APACHE"),
@@ -113,7 +115,12 @@ def main():
         lines.append("")
         lines.append(", ".join(by_license[license]))
         lines.append("")
-    lines += ["## Bundled notices", ""]
+    lines += [
+        "## Bundled notices",
+        "",
+        "This software is based in part on the work of the Independent JPEG Group.",
+        "",
+    ]
     for component, source in NOTICES:
         notice = (ROOT / source).read_text(encoding="utf-8").rstrip()
         lines += [f"### {component}", "", "```text"]

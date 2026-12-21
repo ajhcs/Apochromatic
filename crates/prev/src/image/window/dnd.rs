@@ -48,13 +48,7 @@ impl ImageWindow {
         match dropped {
             // With the markup bar open, one image file dropped on the
             // picture goes on the markup; otherwise images join the window.
-            Dropped::Files(paths) if !(onto_markup && paths.len() == 1) => {
-                let (images, others): (Vec<_>, Vec<_>) = paths
-                    .into_iter()
-                    .map(|path| prev_store::paths::canonical(&path))
-                    .partition(|path| image_source(path).is_some());
-                (self.add_images(images), others)
-            }
+            Dropped::Files(paths) if !(onto_markup && paths.len() == 1) => self.add_files(paths),
             Dropped::Pages(_) => {
                 self.notice = Some(crate::fl!("image-drop-pages"));
                 (Task::none(), Vec::new())
@@ -99,6 +93,10 @@ impl ImageWindow {
     /// Adds the images among `paths` to the window, returning the other
     /// files, for opening in windows of their own.
     pub fn add_files(&mut self, paths: Vec<PathBuf>) -> (Task<Message>, Vec<PathBuf>) {
+        // A comic has a fixed page order. Other files open separately.
+        if self.items[0].source == Source::Comic {
+            return (Task::none(), paths);
+        }
         let (images, others): (Vec<_>, Vec<_>) = paths
             .into_iter()
             .map(|path| prev_store::paths::canonical(&path))
@@ -134,6 +132,9 @@ impl ImageWindow {
     /// The pointer moved over the sidebar: past a small move, a pressed
     /// image drags out as its file.
     pub(super) fn sidebar_moved(&mut self, point: Point) {
+        if self.items[0].source == Source::Comic {
+            return;
+        }
         let Some(press) = self.sidebar_press.as_mut() else {
             return;
         };
@@ -177,6 +178,7 @@ fn image_source(path: &std::path::Path) -> Option<Source> {
     match filetype::detect_path(path) {
         Ok(Some(FileKind::Image(format))) => Some(Source::Raster(format)),
         Ok(Some(FileKind::Svg)) => Some(Source::Svg),
+        Ok(Some(FileKind::Mermaid)) => Some(Source::Mermaid),
         _ => None,
     }
 }

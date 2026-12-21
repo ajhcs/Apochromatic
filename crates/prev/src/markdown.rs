@@ -3209,7 +3209,15 @@ impl MarkdownWindow {
         let original = self.path.clone();
         Task::perform(
             crate::image::editor::spawn(move || {
-                crate::image::editor::export(&original, &frame, &target, format).map(|()| target)
+                crate::image::editor::export(
+                    &original,
+                    false,
+                    &target,
+                    format,
+                    (frame.width, frame.height),
+                    &frame.pixels,
+                )
+                .map(|()| target)
             }),
             |result| {
                 Message::Exported(result.unwrap_or_else(|_| Err(crate::fl!("export-stopped"))))
