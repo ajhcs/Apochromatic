@@ -7,6 +7,7 @@
 
 mod chart;
 mod color;
+mod document;
 mod emf;
 mod geometry;
 mod image;
@@ -18,6 +19,7 @@ mod table;
 mod text;
 mod types;
 
+pub use document::{Count, DocLink, DocPage, Document, Goto, Heading};
 pub use slide::{Link, Presentation, Properties, Target};
 pub use types::Rect;
 

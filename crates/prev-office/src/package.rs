@@ -301,6 +301,20 @@ pub fn parse(text: &str) -> Option<roxmltree::Document<'_>> {
 /// Whether the ZIP directory says this is a presentation, reading no parts
 /// but the small ones that name it.
 pub fn is_presentation(bytes: &[u8]) -> bool {
+    recognize(bytes, "ppt/presentation.xml", is_presentation_type)
+}
+
+/// Whether the ZIP directory says this is a Word document.
+pub fn is_document(bytes: &[u8]) -> bool {
+    recognize(bytes, "word/document.xml", is_document_type)
+}
+
+fn is_document_type(kind: &str) -> bool {
+    let kind = kind.to_ascii_lowercase();
+    kind.contains("wordprocessingml") || kind.starts_with("application/vnd.ms-word.")
+}
+
+fn recognize(bytes: &[u8], default_main: &str, is_type: fn(&str) -> bool) -> bool {
     if !bytes.starts_with(b"PK") {
         return false;
     }
@@ -331,7 +345,7 @@ pub fn is_presentation(bytes: &[u8]) -> bool {
                 .of_kind("officeDocument")
                 .map(str::to_string)
         })
-        .unwrap_or_else(|| "ppt/presentation.xml".to_string());
+        .unwrap_or_else(|| default_main.to_string());
     if !names.contains_key(&normalize(&main)) {
         return false;
     }
@@ -342,13 +356,11 @@ pub fn is_presentation(bytes: &[u8]) -> bool {
                 document.root_element().children().any(|node| {
                     node.attribute("PartName")
                         .is_some_and(|name| normalize(name) == wanted)
-                        && node
-                            .attribute("ContentType")
-                            .is_some_and(is_presentation_type)
+                        && node.attribute("ContentType").is_some_and(is_type)
                 })
             })
         }
-        None => main.ends_with("presentation.xml"),
+        None => main.ends_with(default_main.rsplit('/').next().unwrap_or(default_main)),
     }
 }
 
