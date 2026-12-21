@@ -185,7 +185,7 @@ impl Presentation {
     }
 
     pub fn slide(&self, index: usize) -> Result<Slide> {
-        let mut pdf = Pdf::with_pictures(Arc::clone(&self.pictures));
+        let mut pdf = Pdf::with_pictures(Arc::clone(&self.pictures)).with_fonts(self.fonts.book());
         let links = self.draw_page(index, &mut pdf)?;
         Ok(Slide {
             pdf: pdf.finish(false),
@@ -195,7 +195,7 @@ impl Presentation {
 
     /// One compressed PDF with these slides, in this order.
     pub fn pdf(&self, slides: &[usize]) -> Result<Vec<u8>> {
-        let mut pdf = Pdf::with_pictures(Arc::clone(&self.pictures));
+        let mut pdf = Pdf::with_pictures(Arc::clone(&self.pictures)).with_fonts(self.fonts.book());
         for &index in slides {
             self.draw_page(index, &mut pdf)?;
         }
@@ -287,10 +287,6 @@ pub struct Render<'d> {
     pub slides: &'d HashMap<String, usize>,
     /// The relationships of the layout and master, for pictures that text
     /// inherits from them (picture bullets).
-    #[allow(
-        dead_code,
-        reason = "for picture bullets, which the text layout does not draw yet"
-    )]
     pub inherited: Vec<Arc<Relations>>,
 }
 
@@ -299,10 +295,6 @@ impl Render<'_> {
     /// in the part being drawn, then in its layout and master. Where the ids
     /// say an ordinary picture and an SVG, the ordinary one that can be
     /// drawn comes first.
-    #[allow(
-        dead_code,
-        reason = "for picture bullets, which the text layout does not draw yet"
-    )]
     pub fn picture_by_id(&mut self, id: &str) -> Option<Picture> {
         let part = std::iter::once(&self.relations)
             .chain(self.inherited.iter())
@@ -329,6 +321,10 @@ impl Fonts {
             embedded,
             cache: Mutex::default(),
         }
+    }
+
+    pub fn book(&self) -> Arc<FontBook> {
+        Arc::clone(&self.book)
     }
 
     pub fn face(&self, family: &str, style: Style) -> Arc<Face> {
@@ -371,30 +367,11 @@ impl Fonts {
     }
 }
 
-/// The font inside an embedded font file: an EOT wrapper around TrueType
-/// data, or the font itself. Compressed (MTX) files are left to the font
-/// book to stand in for.
+/// The font inside an embedded font file: an EOT wrapper (scrambled or
+/// MicroType compressed) around TrueType data, or the font itself. `None`
+/// when it is damaged or its licence forbids using it.
 fn font_from_embedded(bytes: &[u8]) -> Option<Vec<u8>> {
-    if matches!(bytes.get(..4)?, [0, 1, 0, 0] | b"OTTO" | b"true" | b"ttcf") {
-        return Some(bytes.to_vec());
-    }
-    let word = |at: usize| -> Option<usize> {
-        let found = bytes.get(at..at + 4)?;
-        Some(u32::from_le_bytes([found[0], found[1], found[2], found[3]]) as usize)
-    };
-    let total = word(0)?;
-    let size = word(4)?;
-    let flags = word(12)?;
-    if flags & 0x4 != 0 || size == 0 || size > bytes.len() || total > bytes.len().max(total) {
-        return None;
-    }
-    let end = total.min(bytes.len());
-    let start = end.checked_sub(size)?;
-    let mut data = bytes.get(start..end)?.to_vec();
-    if flags & 0x1000_0000 != 0 {
-        data.iter_mut().for_each(|byte| *byte ^= 0x50);
-    }
-    Some(data)
+    prev_fonts::eot::unwrap(bytes)
 }
 
 #[cfg(test)]
@@ -404,6 +381,8 @@ mod tests {
     fn eot(data: &[u8], flags: u32) -> Vec<u8> {
         let mut file = vec![0u8; 16];
         file.extend_from_slice(&[7u8; 20]);
+        file[32..34].copy_from_slice(&0u16.to_le_bytes());
+        file[34..36].copy_from_slice(&0x504Cu16.to_le_bytes());
         let total = (file.len() + data.len()) as u32;
         file[0..4].copy_from_slice(&total.to_le_bytes());
         file[4..8].copy_from_slice(&(data.len() as u32).to_le_bytes());

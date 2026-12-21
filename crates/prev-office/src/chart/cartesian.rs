@@ -420,6 +420,11 @@ fn layout_categories(ctx: &Ctx<'_>, area: Rect, sheet: &mut Sheet) {
             strips.right += labels[0]
                 .last()
                 .map_or(0.0, |l| ctx.text_width(&l.1, &font) / 2.0);
+            // The first label is centred on the plot's edge too.
+            let first = labels[0]
+                .first()
+                .map_or(0.0, |l| ctx.text_width(&l.1, &font) / 2.0);
+            strips.left = strips.left.max(first);
         } else if !labels[0].is_empty() {
             strips.top += font.size * 0.6;
         }
@@ -638,21 +643,27 @@ fn build_groups<'a>(
         }
         let font = axis_font(ctx, group.axis);
         let length = if horizontal {
-            area.width - 90.0
+            area.width - 60.0
         } else {
             area.height - 50.0
         };
         let per = if horizontal {
-            font.size * 6.5
+            let shown =
+                crate::chart::format::format_number(&source, high.abs().max(low.abs()).ceil());
+            let chars = if percent {
+                4
+            } else {
+                shown.chars().count().max(1)
+            };
+            font.size * (chars as f32 * 0.55 + 0.6) + 4.0
         } else {
-            font.size * 2.6
+            font.size * 1.4
         };
         let intervals = (length / per).floor().clamp(2.0, 10.0) as usize;
         let mut fixed = fixed_of(group.axis);
         if percent {
             fixed.min = fixed.min.or(Some(0.0));
             fixed.max = fixed.max.or(Some(1.0));
-            fixed.major = fixed.major.or(Some(if intervals >= 8 { 0.1 } else { 0.2 }));
             fixed.log = None;
         }
         group.scale = build(low, high, intervals, fixed);
@@ -797,13 +808,19 @@ fn plan_labels(
         .filter(|r| r.abs() <= 90.0);
     let set_skip = axis.and_then(|a| a.tick_skip);
     if let Some(dates) = &names.dates {
+        // Dates that do not all fit side by side lean at 45 degrees and
+        // thin out to a regular step, as PowerPoint does.
         let raw = ((widest + 12.0) / slot.max(0.01)).ceil().max(1.0) as usize;
+        let rotate = given.unwrap_or(if raw > 1 { -45.0 } else { 0.0 });
+        let reach = if rotate == 0.0 { raw } else { 1 };
+        let across = (line * 1.5 / slot.max(0.001)).ceil().max(1.0) as usize;
+        let want = if rotate == 0.0 { reach } else { across };
         return LabelPlan {
-            rotate: given.unwrap_or(0.0),
-            skip: set_skip.unwrap_or_else(|| nice_skip(raw, dates.months)),
+            rotate,
+            skip: set_skip.unwrap_or_else(|| nice_skip(want, dates.months)),
             wrap: false,
-            size: if given.is_some_and(|r| r != 0.0) {
-                widest * given.unwrap_or(0.0).abs().to_radians().sin() + line + LABEL_GAP
+            size: if rotate != 0.0 {
+                widest * rotate.abs().to_radians().sin() + line + LABEL_GAP
             } else {
                 line + LABEL_GAP
             },
@@ -933,7 +950,7 @@ pub fn wrap(ctx: &Ctx<'_>, text: &str, font: &Font, limit: f32) -> Vec<String> {
 }
 
 /// Cuts `text` to `limit` with an ellipsis.
-fn clip_text(ctx: &Ctx<'_>, text: &str, font: &Font, limit: f32) -> String {
+pub(crate) fn clip_text(ctx: &Ctx<'_>, text: &str, font: &Font, limit: f32) -> String {
     if ctx.text_width(text, font) <= limit {
         return text.to_string();
     }
@@ -1361,7 +1378,7 @@ fn layout_xy(ctx: &Ctx<'_>, area: Rect, sheet: &mut Sheet) {
         if low > high {
             (low, high) = (0.0, 1.0);
         }
-        let intervals = ((area.height - 50.0) / (y_font.size * 2.6))
+        let intervals = ((area.height - 50.0) / (y_font.size * 1.4))
             .floor()
             .clamp(2.0, 10.0) as usize;
         let scale = build(low, high, intervals, fixed_of(*axis));
