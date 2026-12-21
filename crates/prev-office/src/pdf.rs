@@ -9,7 +9,7 @@ use flate2::Compression;
 use flate2::write::ZlibEncoder;
 use prev_fonts::{Face, Glyph, Subset};
 
-use crate::image::{self, Pictures, Source, push_int};
+use crate::image::{self, Picked, Pictures, Source, push_int};
 use crate::types::{
     Affine, Cap, Color, Gradient, GradientKind, Join, Paint, Path, Point, Rect, Segment, Stroke,
 };
@@ -300,65 +300,63 @@ impl Pdf {
             let Some(&[across, down]) = self.usage.get(&stored.object) else {
                 continue;
             };
-            let enlarged = across.is_finite()
-                && (stored.width as f32) < across
-                && (stored.height as f32) < down;
             let native = (stored.width, stored.height);
-            let (picture, mask) = match stored.source {
-                Source::Ready(picture) => (
-                    Arc::new(image::Prepared {
-                        color: picture,
-                        mask: None,
-                    }),
-                    None,
-                ),
+            let picked = match stored.source {
+                Source::Ready(picture) => Picked::Packed(Arc::new(image::Prepared {
+                    color: picture,
+                    mask: None,
+                })),
                 source => {
-                    // A file that is kept is written whole; a slide is cut to
-                    // what a screen can show.
-                    let target = if compress {
-                        native
-                    } else {
-                        (reduced(stored.width, across), reduced(stored.height, down))
-                    };
-                    let Some(prepared) = self.prepared(&stored.key, source, target, compress)
+                    let Some(picked) =
+                        self.picked(&stored.key, source, native, (across, down), compress)
                     else {
                         continue;
                     };
-                    let mask = prepared.mask.is_some().then(|| {
-                        next += 1;
-                        next - 1
-                    });
-                    (prepared, mask)
+                    picked
                 }
             };
-            let dictionary = picture.color.dictionary(mask, enlarged);
-            out.raw_stream(stored.object, &dictionary, b"", picture.color.payload());
-            if let (Some(object), Some(alpha)) = (mask, &picture.mask) {
-                out.raw_stream(
-                    object,
-                    &alpha.dictionary(None, enlarged),
-                    b"",
-                    alpha.payload(),
-                );
+            match picked {
+                Picked::Packed(picture) => {
+                    let mask = picture.mask.is_some().then(|| take(&mut next));
+                    let dictionary = picture.color.dictionary(mask);
+                    out.raw_stream(stored.object, &dictionary, b"", picture.color.payload());
+                    if let (Some(object), Some(alpha)) = (mask, &picture.mask) {
+                        let dictionary = alpha.dictionary(None);
+                        out.raw_stream(object, &dictionary, b"", alpha.payload());
+                    }
+                }
+                Picked::Decoded(picture) => {
+                    let mask = picture.alpha.is_some().then(|| take(&mut next));
+                    let dictionary = picture.dictionary(mask);
+                    out.raw_stream(stored.object, &dictionary, b"", picture.payload());
+                    if let (Some(object), Some(alpha)) = (mask, &picture.alpha) {
+                        let dictionary = image::mask(picture.width, picture.height);
+                        out.raw_stream(object, &dictionary, b"", alpha);
+                    }
+                }
             }
         }
     }
 
-    fn prepared(
+    /// The picture as it is to be written. A file that is kept is packed whole;
+    /// a slide is cut to what a screen can show, from the store when it is
+    /// there, and otherwise from the decoded samples.
+    fn picked(
         &self,
         key: &str,
         source: Source,
-        target: (u32, u32),
+        native: (u32, u32),
+        drawn: (f32, f32),
         compress: bool,
-    ) -> Option<Arc<image::Prepared>> {
-        if !compress && let Some(known) = self.store.get(key, target) {
-            return Some(known);
+    ) -> Option<Picked> {
+        if compress {
+            let samples = self.store.decoded(key, source)?;
+            return Some(Picked::Packed(Arc::new(image::pack_shared(
+                samples, native,
+            )?)));
         }
-        let made = Arc::new(image::prepare(source, target)?);
-        if !compress {
-            self.store.put(key, target, &made);
-        }
-        Some(made)
+        let target = (reduced(native.0, drawn.0), reduced(native.1, drawn.1));
+        self.store.view(key, target, source)
     }
 
     /// The file. `compress` deflates it, for one that is kept.
@@ -1483,6 +1481,12 @@ fn finite_or_zero(value: f32) -> f32 {
     if value.is_finite() { value } else { 0.0 }
 }
 
+/// The object number to use next.
+fn take(next: &mut u32) -> u32 {
+    *next += 1;
+    *next - 1
+}
+
 fn write_font(out: &mut Out, id: u64, entry: &FontEntry, compress: bool) {
     let glyphs: Vec<u16> = entry.used.glyphs.keys().copied().collect();
     let face = &entry.used.face;
@@ -1962,7 +1966,6 @@ mod tests {
         let first = slide_with(&store, &file, 64.0);
         assert!(first.contains("/Predictor 15 /Colors 3"));
         assert!(first.contains("/SMask"));
-        assert!(!first.contains("/Interpolate"), "drawn at its own size");
         assert!(store.bytes() > 0);
         // The second slide takes the packed picture from the store: it needs
         // no decoding, so even a damaged file is not looked at again.
@@ -1974,12 +1977,12 @@ mod tests {
     }
 
     #[test]
-    fn an_opaque_picture_gets_no_mask_and_a_small_one_is_smoothed_when_enlarged() {
+    fn an_opaque_picture_gets_no_mask() {
         let store = Arc::new(Pictures::default());
         let file = png_with_alpha(16, 8, 255);
         let big = slide_with(&store, &file, 300.0);
         assert!(!big.contains("/SMask"));
-        assert!(big.contains("/Interpolate true"));
+        assert!(!big.contains("/Interpolate"), "smoothing slows the drawing");
     }
 
     #[test]
@@ -1987,14 +1990,76 @@ mod tests {
         let store = Arc::new(Pictures::default());
         let file = png_with_alpha(2000, 1000, 255);
         // 100 points is 458 pixels at 330 to the inch.
+        let first = slide_with(&store, &file, 100.0);
+        assert!(
+            first.contains("/Width 2000 /Height 1000"),
+            "at once, as it is"
+        );
+        store.settle();
+        assert!(store.get("/ppt/media/x.png", (459, 230)).is_some());
         let text = slide_with(&store, &file, 100.0);
         assert!(text.contains("/Width 459 /Height 230") || text.contains("/Width 459 /Height 229"));
-        assert!(store.get("/ppt/media/x.png", (459, 230)).is_some());
         // Drawn so that 2000 pixels are under 25% more than needed, it is
         // kept whole, and the cut one stays for the slides that want it.
         let again = slide_with(&store, &file, 400.0);
         assert!(again.contains("/Width 2000 /Height 1000"));
         assert!(store.get("/ppt/media/x.png", (459, 230)).is_some());
+    }
+
+    #[test]
+    fn the_first_slide_is_written_as_decoded_and_later_ones_from_the_pack() {
+        let store = Arc::new(Pictures::default().never_inline());
+        let file = png_with_alpha(64, 32, 128);
+        let first = slide_with(&store, &file, 64.0);
+        assert!(first.contains("/Width 64 /Height 32"));
+        assert!(first.contains("/SMask"));
+        assert!(!first.contains("/Predictor"), "not packed on the way");
+        store.settle();
+        assert!(store.bytes() > 0);
+        let second = slide_with(&store, &file, 64.0);
+        assert!(second.contains("/Predictor 15 /Colors 3"));
+        assert!(second.contains("/SMask"));
+        // The same pixels either way.
+        let pixels = |text: &str| text.matches("/Width 64 /Height 32").count();
+        assert_eq!(pixels(&first), pixels(&second));
+    }
+
+    #[test]
+    fn a_store_dropped_while_a_picture_is_packing_is_not_kept_alive() {
+        let store = Arc::new(Pictures::default().never_inline());
+        let file = png_with_alpha(64, 32, 128);
+        let first = slide_with(&store, &file, 64.0);
+        assert!(first.contains("/Width 64"));
+        let weak = Arc::downgrade(&store);
+        drop(store);
+        for _ in 0..400 {
+            if weak.strong_count() == 0 {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        panic!("the job kept the store alive");
+    }
+
+    #[test]
+    fn a_picture_being_packed_is_not_decoded_again() {
+        let store = Arc::new(Pictures::default().never_inline());
+        let file = png_with_alpha(1000, 400, 128);
+        let opened = image::open(&file).expect("opens");
+        let first = store.view("x", (1000, 400), opened.source);
+        assert!(matches!(first, Some(image::Picked::Decoded(_))));
+        // Whatever the second asker brings cannot be decoded: it must use the
+        // pixels already there, or the packed copy.
+        let asker = {
+            let store = Arc::clone(&store);
+            std::thread::spawn(move || {
+                let unreadable = image::Source::Encoded(vec![0, 1, 2]);
+                store.view("x", (1000, 400), unreadable).is_some()
+            })
+        };
+        assert!(asker.join().expect("ran"));
+        store.settle();
+        assert!(store.get("x", (1000, 400)).is_some());
     }
 
     #[test]
