@@ -135,7 +135,7 @@ fn title_font(ctx: &Ctx<'_>, title: Option<&Title>) -> Font {
         None if ctx.chart.styled => 14.0,
         None => 18.0,
     };
-    ctx.font(&own.unwrap_or_default(), default_size, false)
+    ctx.font(&own.unwrap_or_default(), default_size, true)
 }
 
 fn title_block(ctx: &Ctx<'_>, area: &mut Rect) -> Option<TitleBlock> {
@@ -483,7 +483,9 @@ pub fn show(format: Option<&str>, source: &str, value: f64) -> String {
 pub(crate) mod tests {
     use super::*;
     use crate::chart::model::fake::Plain;
-    use crate::chart::model::{Parsed, parse};
+    use crate::chart::model::{Parsed, Theme, parse};
+    use crate::chart::sheet::Label;
+    use crate::package::Node;
 
     /// Half an em per character.
     pub struct Half;
@@ -804,5 +806,89 @@ pub(crate) mod tests {
         );
         let rects = fills(&layout(&chart_of(&plot, ""), 400.0, 300.0, &Half));
         assert_eq!(rects.iter().filter(|r| r.height > 10.0).count(), 2);
+    }
+
+    /// A deck whose main text colour is white, as on a dark slide.
+    struct Dark;
+
+    impl Theme for Dark {
+        fn color(&self, node: Node<'_>) -> Option<Color> {
+            Plain.color(node)
+        }
+
+        fn named(&self, name: &str) -> Option<Color> {
+            (name == "tx1").then_some(Color::WHITE)
+        }
+
+        fn typeface(&self, name: &str) -> String {
+            Plain.typeface(name)
+        }
+    }
+
+    const BARS: &str = r#"<c:barChart><c:barDir val="col"/><c:grouping val="clustered"/>SER<c:axId val="1"/><c:axId val="2"/></c:barChart>
+        <c:catAx><c:axId val="1"/><c:scaling/><c:axPos val="b"/><c:crossAx val="2"/></c:catAx>
+        <c:valAx><c:axId val="2"/><c:scaling/><c:axPos val="l"/><c:majorGridlines/><c:crossAx val="1"/></c:valAx>"#;
+
+    fn drawn(title: &str, theme: &dyn Theme) -> Vec<Prim> {
+        let plot = BARS.replace("SER", &series(0, "S", &[3.0, 5.0]));
+        let xml = format!(
+            r#"<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"
+            xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><c:chart>{title}
+            <c:plotArea>{plot}</c:plotArea></c:chart></c:chartSpace>"#
+        );
+        let Some(Parsed::Chart(chart)) = parse(&xml, theme) else {
+            panic!("not a chart")
+        };
+        layout(&chart, 400.0, 300.0, &Half)
+    }
+
+    fn label_of<'a>(prims: &'a [Prim], text: &str) -> &'a Label {
+        prims
+            .iter()
+            .find_map(|p| match p {
+                Prim::Text(l) if l.text == text => Some(l),
+                _ => None,
+            })
+            .expect("label")
+    }
+
+    const TITLE: &str = r#"<c:title><c:tx><c:rich><a:p><a:r>RUN<a:t>Hello</a:t></a:r></a:p></c:rich></c:tx></c:title>"#;
+
+    #[test]
+    fn an_unstyled_title_is_bold_black() {
+        let prims = drawn(&TITLE.replace("RUN", ""), &Plain);
+        let title = label_of(&prims, "Hello");
+        assert!(title.bold);
+        assert_eq!(title.color, Color::BLACK);
+        assert!(!label_of(&prims, "Cat 0").bold);
+        assert_eq!(label_of(&prims, "Cat 0").color, Color::BLACK);
+    }
+
+    #[test]
+    fn stated_title_properties_win_piece_by_piece() {
+        let red = r#"<a:rPr><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill></a:rPr>"#;
+        let prims = drawn(&TITLE.replace("RUN", red), &Plain);
+        let title = label_of(&prims, "Hello");
+        assert!(title.bold, "colour stated, weight not");
+        assert_eq!(title.color, Color::rgb(1.0, 0.0, 0.0));
+        let plain = drawn(&TITLE.replace("RUN", r#"<a:rPr b="0"/>"#), &Plain);
+        assert!(!label_of(&plain, "Hello").bold);
+    }
+
+    #[test]
+    fn dark_slides_get_light_text_and_rules() {
+        let prims = drawn(&TITLE.replace("RUN", ""), &Dark);
+        assert_eq!(label_of(&prims, "Hello").color, Color::WHITE);
+        assert_eq!(label_of(&prims, "Cat 0").color, Color::WHITE);
+        let light = drawn("", &Plain);
+        let rule = |prims: &[Prim]| {
+            prims.iter().find_map(|p| match p {
+                Prim::Stroke { color, .. } if color.red > 0.0 && color.red < 1.0 => Some(color.red),
+                _ => None,
+            })
+        };
+        assert!(rule(&light).unwrap() > 0.4);
+        let dark = drawn("", &Dark);
+        assert!(rule(&dark).unwrap() < 1.0);
     }
 }

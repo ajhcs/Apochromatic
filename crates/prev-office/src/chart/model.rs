@@ -358,6 +358,8 @@ pub struct Chart {
     pub auto_title: bool,
     /// Whether the chart states its text styles at all.
     pub styled: bool,
+    /// The theme's main text colour.
+    pub tx1: Color,
 }
 
 pub enum Parsed {
@@ -445,6 +447,7 @@ pub fn parse(xml: &str, theme: &dyn Theme) -> Option<Parsed> {
         auto_title: child(chart_node, "autoTitleDeleted")
             .is_some_and(|node| flag_of(Some(node)) == Some(false)),
         styled: child(root, "txPr").is_some(),
+        tx1: theme.named("tx1").unwrap_or(Color::BLACK),
     })))
 }
 

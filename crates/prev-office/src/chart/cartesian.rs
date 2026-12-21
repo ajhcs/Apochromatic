@@ -11,7 +11,7 @@ use crate::chart::model::{
 };
 use crate::chart::scale::{Fixed, Scale, build, resample_by, stack};
 use crate::chart::series::{Data, Env, Frame, Pending, XyEnv, areas, bars, flush, lines, scatter};
-use crate::chart::sheet::{AXIS, Ctx, Font, GRID, Line, Sheet};
+use crate::chart::sheet::{Ctx, Font, Line, Sheet};
 use crate::types::{Color, Rect};
 
 const LABEL_GAP: f32 = 5.0;
@@ -268,7 +268,7 @@ fn axis_font(ctx: &Ctx<'_>, axis: Option<&Axis>) -> Font {
 fn title_of(ctx: &Ctx<'_>, axis: Option<&Axis>) -> Option<(String, Font)> {
     let title: &Title = axis?.title.as_ref()?;
     let text = title.text.as_ref()?;
-    let font = ctx.font(&text.style.over(&title.style), 10.0, false);
+    let font = ctx.font(&text.style.over(&title.style), 10.0, true);
     Some((text.lines.join(" "), font))
 }
 
@@ -473,7 +473,7 @@ fn layout_categories(ctx: &Ctx<'_>, area: Rect, sheet: &mut Sheet) {
     }
 
     let base_of = |group: &Group<'_>| crossing(cat_axis, &group.scale);
-    draw_grids(sheet, &frame, &groups, cat_axis, &slots, between);
+    draw_grids(ctx, sheet, &frame, &groups, cat_axis, &slots, between);
 
     let clipped = groups
         .iter()
@@ -944,11 +944,12 @@ fn clip_text(ctx: &Ctx<'_>, text: &str, font: &Font, limit: f32) -> String {
     format!("{shown}…")
 }
 
-fn grid_line(spec: &crate::chart::model::LineSpec) -> Option<Line> {
-    Line::from_spec(spec, Some(GRID), 0.75)
+fn grid_line(ctx: &Ctx<'_>, spec: &crate::chart::model::LineSpec) -> Option<Line> {
+    Line::from_spec(spec, Some(ctx.rule()), 0.75)
 }
 
 fn draw_grids(
+    ctx: &Ctx<'_>,
     sheet: &mut Sheet,
     frame: &Frame,
     groups: &[Group<'_>],
@@ -971,13 +972,16 @@ fn draw_grids(
                 }
             }
         }
-        if let Some(line) = axis.grid.as_ref().and_then(grid_line) {
+        if let Some(line) = axis.grid.as_ref().and_then(|s| grid_line(ctx, s)) {
             for v in group.scale.ticks() {
                 grid_across(sheet, frame, group.scale.fraction(v), &line);
             }
         }
     }
-    let Some(line) = cat_axis.and_then(|a| a.grid.as_ref()).and_then(grid_line) else {
+    let Some(line) = cat_axis
+        .and_then(|a| a.grid.as_ref())
+        .and_then(|s| grid_line(ctx, s))
+    else {
         return;
     };
     let count = slots.count.clamp(1, 600);
@@ -1005,11 +1009,11 @@ fn grid_across(sheet: &mut Sheet, frame: &Frame, v: f32, line: &Line) {
 }
 
 /// The axis line to draw: stated, or a faint one where nothing says.
-fn axis_line(axis: Option<&Axis>, fallback: bool) -> Option<Line> {
+fn axis_line(ctx: &Ctx<'_>, axis: Option<&Axis>, fallback: bool) -> Option<Line> {
     match axis {
         Some(a) if a.deleted => None,
-        Some(a) if a.has_line_spec => Line::from_spec(&a.line, Some(AXIS), 0.75),
-        _ if fallback => Some(Line::plain(AXIS, 0.75)),
+        Some(a) if a.has_line_spec => Line::from_spec(&a.line, Some(ctx.rule()), 0.75),
+        _ if fallback => Some(Line::plain(ctx.rule(), 0.75)),
         _ => None,
     }
 }
@@ -1029,7 +1033,7 @@ fn draw_value_axis(
     let font = axis_font(ctx, axis);
     let tick = tick_length(axis);
     let has_grid = axis.is_some_and(|a| a.grid.is_some());
-    let line = axis_line(axis, !has_grid);
+    let line = axis_line(ctx, axis, !has_grid);
     let side = group.side;
     let at = |v: f64| group.scale.fraction(v);
     let edge = match side {
@@ -1109,7 +1113,7 @@ fn draw_category_axis(ctx: &Ctx<'_>, sheet: &mut Sheet, frame: &Frame, cat: &Cat
         return;
     }
     let p = frame.rect;
-    let line = axis_line(axis, true);
+    let line = axis_line(ctx, axis, true);
     let tick = tick_length(axis);
     let v = cat.scale.map_or(0.0, |s| s.fraction(cat.base));
     let place = axis.map_or(LabelPlace::NextTo, |a| a.label_place);
@@ -1399,13 +1403,19 @@ fn layout_xy(ctx: &Ctx<'_>, area: Rect, sheet: &mut Sheet) {
     };
     // Gridlines.
     for (g, (axis, _)) in y_groups.iter().enumerate() {
-        if let Some(line) = axis.and_then(|a| a.grid.as_ref()).and_then(grid_line) {
+        if let Some(line) = axis
+            .and_then(|a| a.grid.as_ref())
+            .and_then(|s| grid_line(ctx, s))
+        {
             for v in scales[g].0.ticks() {
                 grid_across(sheet, &frame, scales[g].0.fraction(v), &line);
             }
         }
     }
-    if let Some(line) = x_axis.and_then(|a| a.grid.as_ref()).and_then(grid_line) {
+    if let Some(line) = x_axis
+        .and_then(|a| a.grid.as_ref())
+        .and_then(|s| grid_line(ctx, s))
+    {
         for v in x_scale.ticks() {
             let f = x_scale.fraction(v);
             if (-0.001..=1.001).contains(&f) {

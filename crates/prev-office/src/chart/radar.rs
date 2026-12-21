@@ -4,7 +4,7 @@
 use crate::chart::layout::show;
 use crate::chart::model::{AxisKind, Kind, Spec, Symbol};
 use crate::chart::scale::{Fixed, build};
-use crate::chart::sheet::{Ctx, GRID, Line, Sheet, draw_mark, polygon};
+use crate::chart::sheet::{Ctx, Line, Sheet, draw_mark, polygon};
 use crate::types::Rect;
 
 pub fn layout(ctx: &Ctx<'_>, area: Rect, sheet: &mut Sheet) {
@@ -72,8 +72,11 @@ pub fn layout(ctx: &Ctx<'_>, area: Rect, sheet: &mut Sheet) {
         _ => None,
     };
     let grid = axis.and_then(|a| a.grid.as_ref()).map_or_else(
-        || Line::plain(GRID, 0.75),
-        |spec| Line::from_spec(spec, Some(GRID), 0.75).unwrap_or_else(|| Line::plain(GRID, 0.75)),
+        || Line::plain(ctx.rule(), 0.75),
+        |spec| {
+            Line::from_spec(spec, Some(ctx.rule()), 0.75)
+                .unwrap_or_else(|| Line::plain(ctx.rule(), 0.75))
+        },
     );
     for v in scale.ticks() {
         let f = scale.fraction(v).clamp(0.0, 1.0);
