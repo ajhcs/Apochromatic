@@ -3,13 +3,16 @@
 //! on it, so the little that sheets need is here.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use super::format::{self, Format};
 use super::xml::{self, Next, Tag, attr, parse_f64, parse_u32, unescape_into};
-use crate::{Align, Borders, Edge, Rgb, Style, StyleId, VerticalAlign};
+use crate::{Align, Borders, Edge, Rgb, Style, StyleId, UsualText, VerticalAlign};
 
 const MAX_XFS: usize = 250_000;
 const MAX_ITEMS: usize = 100_000;
+/// Excel stops at 31 characters.
+const MAX_NAME: usize = 256;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Base {
@@ -122,9 +125,25 @@ fn rgb_of(value: u32) -> Rgb {
     Rgb((value >> 16) as u8, (value >> 8) as u8, value as u8)
 }
 
+/// The two fonts of a theme, for headings and for the rest.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Scheme {
+    Major,
+    Minor,
+}
+
+/// The faces a theme gives one of its fonts.
+#[derive(Debug, Clone, Default)]
+struct ThemeFont {
+    latin: String,
+    /// Those of other scripts.
+    others: Vec<String>,
+}
+
 #[derive(Debug, Clone)]
 pub(crate) struct Palette {
     theme: [Rgb; 12],
+    fonts: [ThemeFont; 2],
     indexed: Vec<Rgb>,
 }
 
@@ -132,14 +151,15 @@ impl Default for Palette {
     fn default() -> Self {
         Self {
             theme: OFFICE_THEME,
+            fonts: Default::default(),
             indexed: INDEXED.iter().map(|value| rgb_of(*value)).collect(),
         }
     }
 }
 
 impl Palette {
-    /// Reads the twelve colors of `theme1.xml`. What is missing keeps the
-    /// Office colors.
+    /// Reads the twelve colors and the fonts of `theme1.xml`. What is missing
+    /// keeps the Office colors.
     pub(crate) fn read_theme(&mut self, xml: &[u8]) {
         // The file lists dark 1, light 1, dark 2, light 2; cells count light
         // before dark.
@@ -159,8 +179,19 @@ impl Palette {
         ];
         let mut at = 0usize;
         let mut slot: Option<usize> = None;
+        let mut font: Option<usize> = None;
         while let Next::Tag(tag) = xml::next_tag(xml, at) {
             at = tag.end;
+            match tag.name {
+                b"majorFont" => font = (!tag.close).then_some(Scheme::Major as usize),
+                b"minorFont" => font = (!tag.close).then_some(Scheme::Minor as usize),
+                b"latin" | b"ea" | b"cs" | b"font" => {
+                    if let (Some(font), Some(name)) = (font, attr(tag.attrs, b"typeface")) {
+                        self.fonts[font].take(tag.name == b"latin", name);
+                    }
+                }
+                _ => {}
+            }
             if let Some((_, index)) = SLOTS.iter().find(|(name, _)| *name == tag.name) {
                 slot = if tag.close { None } else { Some(*index) };
                 continue;
@@ -175,6 +206,23 @@ impl Palette {
                 *target = color;
             }
         }
+    }
+
+    /// The family of text that says `scheme` and `name`. The name is what the
+    /// theme gave when the file was saved, so the theme decides, but for a
+    /// name it has for the script of the person who saved it.
+    fn family(&self, scheme: Option<Scheme>, name: &str) -> Option<Arc<str>> {
+        let name = name.trim().trim_start_matches('@');
+        let theme = scheme.map(|scheme| &self.fonts[scheme as usize]);
+        let family = match theme {
+            Some(theme) if theme.latin.is_empty() => name,
+            Some(theme) if !name.is_empty() && theme.others.iter().any(|other| other == name) => {
+                name
+            }
+            Some(theme) => &theme.latin,
+            None => name,
+        };
+        (!family.is_empty()).then(|| family.into())
     }
 
     pub(super) fn first_indexed(&self, count: usize) -> Vec<Rgb> {
@@ -204,6 +252,22 @@ impl Palette {
         } else {
             tinted(base, color.tint)
         })
+    }
+}
+
+impl ThemeFont {
+    fn take(&mut self, latin: bool, name: &[u8]) {
+        let mut text = String::new();
+        unescape_into(name, &mut text);
+        // One that starts with a plus sign names the theme again.
+        if text.is_empty() || text.len() > MAX_NAME || text.starts_with('+') {
+            return;
+        }
+        if latin {
+            self.latin = text;
+        } else if self.others.len() < 64 {
+            self.others.push(text);
+        }
     }
 }
 
@@ -272,6 +336,10 @@ fn tinted(color: Rgb, tint: f32) -> Rgb {
 
 #[derive(Debug, Clone, Default)]
 pub(super) struct Font {
+    pub name: String,
+    pub scheme: Option<Scheme>,
+    /// The family the two above come to, once the theme is known.
+    pub family: Option<Arc<str>>,
     pub bold: bool,
     pub italic: bool,
     pub underline: bool,
@@ -344,6 +412,14 @@ impl Styles {
         self.formats.get(index as usize).unwrap_or(&self.formats[0])
     }
 
+    /// The text of cells without a style, which is the first font's.
+    pub(crate) fn usual_text(&self) -> UsualText {
+        UsualText {
+            font: self.fonts.first().and_then(|font| font.family.clone()),
+            size: self.base_size.clamp(1.0, 409.0) * 96.0 / 72.0,
+        }
+    }
+
     pub(crate) fn style(&self, id: StyleId) -> Style {
         let Some(xf) = self.xfs.get(id.0 as usize) else {
             return Style::default();
@@ -368,6 +444,7 @@ impl Styles {
             style.italic = font.italic;
             style.underline = font.underline;
             style.strike = font.strike;
+            style.font.clone_from(&font.family);
             if font.size > 0.0 {
                 style.scale = font.size / self.base_size;
             }
@@ -438,7 +515,10 @@ impl Parser {
         self.xfs = xfs;
     }
 
-    pub(super) fn finish(self, palette: Palette) -> Styles {
+    pub(super) fn finish(mut self, palette: Palette) -> Styles {
+        for font in &mut self.fonts {
+            font.family = palette.family(font.scheme, &std::mem::take(&mut font.name));
+        }
         let base_size = self.fonts.first().map_or(11.0, |font| font.size).max(1.0);
         let mut styles = Styles {
             formats: self.formats,
@@ -546,6 +626,20 @@ impl Parser {
                 b"strike" if part == Part::Fonts => font.strike = on(&tag),
                 b"u" if part == Part::Fonts => {
                     font.underline = !matches!(attr(tag.attrs, b"val"), Some(b"none"));
+                }
+                b"name" if part == Part::Fonts => {
+                    if let Some(name) = attr(tag.attrs, b"val").filter(|name| name.len() < MAX_NAME)
+                    {
+                        font.name.clear();
+                        unescape_into(name, &mut font.name);
+                    }
+                }
+                b"scheme" if part == Part::Fonts => {
+                    font.scheme = match attr(tag.attrs, b"val") {
+                        Some(b"major") => Some(Scheme::Major),
+                        Some(b"minor") => Some(Scheme::Minor),
+                        _ => None,
+                    };
                 }
                 b"sz" if part == Part::Fonts => {
                     font.size = attr(tag.attrs, b"val").and_then(parse_f64).unwrap_or(0.0) as f32;
@@ -738,5 +832,33 @@ mod tests {
         let mut text = String::new();
         styles.format(1).number(2.5, false, &mut text);
         assert_eq!(text, "2.5 kg");
+    }
+
+    #[test]
+    fn fonts_are_named_by_the_theme_or_the_cell() {
+        let mut palette = Palette::default();
+        palette.read_theme(
+            br#"<a:theme><a:fontScheme name="x"><a:majorFont><a:latin typeface="Georgia"/><a:ea typeface=""/></a:majorFont>
+<a:minorFont><a:latin typeface="Gill Sans &amp; Co"/><a:font script="Jpan" typeface="Yu Gothic"/></a:minorFont></a:fontScheme></a:theme>"#,
+        );
+        let xml = br#"<styleSheet><fonts>
+<font><sz val="10"/><name val="Calibri"/><scheme val="minor"/></font>
+<font><name val="Cambria"/><scheme val="major"/></font>
+<font><name val="Yu Gothic"/><scheme val="minor"/></font>
+<font><name val="@Consolas"/></font><font/></fonts>
+<cellXfs><xf fontId="0"/><xf fontId="1"/><xf fontId="2"/><xf fontId="3"/><xf fontId="4"/></cellXfs></styleSheet>"#;
+        let styles = Styles::parse(xml, palette);
+        let family = |at| styles.style(StyleId(at)).font;
+        assert_eq!(family(0).as_deref(), Some("Gill Sans & Co"));
+        assert_eq!(family(1).as_deref(), Some("Georgia"));
+        assert_eq!(family(2).as_deref(), Some("Yu Gothic"));
+        assert_eq!(family(3).as_deref(), Some("Consolas"));
+        assert_eq!(family(4), None);
+        let usual = styles.usual_text();
+        assert_eq!(usual.font, family(0));
+        assert!((usual.size - 40.0 / 3.0).abs() < 1e-4);
+        // Without a theme the name stands.
+        let styles = Styles::parse(xml, Palette::default());
+        assert_eq!(styles.style(StyleId(0)).font.as_deref(), Some("Calibri"));
     }
 }

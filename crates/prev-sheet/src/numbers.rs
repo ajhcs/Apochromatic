@@ -12,7 +12,7 @@ use prev_iwork::{Book, Document, Package};
 
 use crate::{
     Align, Block, Borders, Cancel, Column, Count, Edge, Error, Hit, Kind, Layout, Merged, Query,
-    Result, Rgb, Row, Shape, Sheet, Style, StyleId, VerticalAlign,
+    Result, Rgb, Row, Shape, Sheet, Style, StyleId, UsualText, VerticalAlign,
 };
 
 /// Logical pixels in a point.
@@ -112,6 +112,10 @@ struct Key {
     lines: [Option<(u32, [u8; 3])>; 4],
 }
 
+fn named(font: &str) -> Option<Arc<str>> {
+    (!font.is_empty()).then(|| font.into())
+}
+
 fn rgb(from: model::Color) -> Rgb {
     let on_white = |channel: f32| {
         let seen = channel * from.alpha + (1.0 - from.alpha);
@@ -152,16 +156,19 @@ impl NumbersTable {
                 columns: merge.columns,
             })
             .collect();
+        let body = table.style(table.parts[Part::Body as usize]);
+        let size = body.map_or(10.0, |style| style.text.size).max(1.0);
+        let usual = UsualText {
+            font: body.and_then(|style| named(&style.text.font)),
+            size: size * PIXELS,
+        };
         let layout = Layout {
             widths,
+            text: Some(usual),
             frozen: (Row::from(table.header_rows), table.header_columns),
             merged,
             ..Layout::default()
         };
-        let size = table
-            .style(table.parts[Part::Body as usize])
-            .map_or(10.0, |style| style.text.size)
-            .max(1.0);
         let merges = table
             .merges
             .iter()
@@ -228,6 +235,7 @@ impl NumbersTable {
             italic: text.italic || suffix.contains("italic") || suffix.contains("oblique"),
             underline: text.underline > 0,
             strike: text.strike,
+            font: named(&text.font),
             color,
             fill,
             scale: if (scale - 1.0).abs() < 0.01 {

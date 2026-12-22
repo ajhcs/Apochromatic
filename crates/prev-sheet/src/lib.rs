@@ -102,6 +102,11 @@ pub struct Layout {
     /// Widths the file states, as `(columns, width)` in order. Others are
     /// measured from what is on screen. A width of 0 hides the columns.
     pub widths: Vec<(Range<Column>, f32)>,
+    /// Set where the file counts widths in digits of its usual font: how wide
+    /// a digit was taken to be, as nothing here knows the font.
+    pub digit_width: Option<f32>,
+    /// The text of cells with no look of their own, where the file says.
+    pub text: Option<UsualText>,
     /// The width of the columns not in `widths`, and the height of rows that
     /// state none, where the file says so.
     pub column_width: Option<f32>,
@@ -117,6 +122,15 @@ pub struct Layout {
     /// What the file says of each column, for datasets, whose names are not a
     /// row. Empty for text and Excel files. Shown in place of A, B, C.
     pub fields: Arc<[Field]>,
+}
+
+/// The usual text of a workbook.
+#[derive(Debug, Clone, PartialEq)]
+pub struct UsualText {
+    /// As in [`Style::font`].
+    pub font: Option<Arc<str>>,
+    /// In logical pixels at 100%.
+    pub size: f32,
 }
 
 /// A named column of a dataset.

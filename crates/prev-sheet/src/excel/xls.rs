@@ -197,7 +197,7 @@ pub(super) fn globals(source: &dyn ReadAt) -> Result<Globals> {
                 let kind = data.get(5).copied().unwrap_or(0);
                 found.push((place, state, kind, text(data, 6, false, set)));
             }
-            FONT => parser.fonts.push(font(data)),
+            FONT => parser.fonts.push(font(data, set)),
             FORMAT => {
                 if let Some(id) = u16_at(data, 0) {
                     parser
@@ -295,10 +295,13 @@ fn place_sheets(
     Ok(sheets)
 }
 
-fn font(data: &[u8]) -> Font {
+fn font(data: &[u8], set: Option<Text>) -> Font {
     let field = |at| u16_at(data, at).unwrap_or(0);
     let flags = field(2);
     Font {
+        name: text(data, 14, false, set),
+        scheme: None,
+        family: None,
         size: f32::from(field(0)) / 20.0,
         italic: flags & 2 != 0,
         strike: flags & 8 != 0,
