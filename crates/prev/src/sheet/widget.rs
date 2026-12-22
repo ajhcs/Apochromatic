@@ -831,7 +831,7 @@ impl<Message> Grid<'_, Message> {
                     if self.hits.contains(row, column.index) {
                         painter.fill(x, y, w, h, colors::fade(pal.hit, fade));
                     }
-                    add_borders(&mut borders, style, (x, y, w, h), pal, z);
+                    add_borders(&mut borders, style, (x, y, w, h), (x0, y0), pal.ink, z);
                 }
                 let text = match (block.text(cell), cell.kind) {
                     // A mark, clearly not empty text.
@@ -1005,7 +1005,7 @@ impl<Message> Grid<'_, Message> {
             return;
         };
         let style = &resolved.style;
-        add_borders(borders, style, (left, top, w, h), pal, z);
+        add_borders(borders, style, (left, top, w, h), (x0, y0), pal.ink, z);
         let text = block.text(cell);
         if text.is_empty() {
             return;
@@ -1681,29 +1681,41 @@ fn reach(
     Reach { left, right, open }
 }
 
+/// The lines around a cell. Every line ends where the next cell begins, so
+/// that the two cells beside it, which may both state it, draw it in one
+/// place. `origin` is the corner of the pane, where nothing lies before a cell.
 fn add_borders(
     borders: &mut Vec<(f32, f32, f32, f32, Color)>,
     style: &prev_sheet::Style,
     (x, y, w, h): (f32, f32, f32, f32),
-    pal: &Palette,
+    origin: (f32, f32),
+    ink: Color,
     z: f32,
 ) {
     let edge = |edge: Option<prev_sheet::Edge>| {
         edge.filter(|edge| edge.width > 0.0).map(|edge| {
             (
-                (edge.width * z).clamp(1.0, 4.0),
-                edge.color.map_or(pal.ink, colors::from_rgb),
+                // Whole pixels, or like lines come out unlike.
+                (edge.width * z).round().clamp(1.0, 4.0),
+                edge.color.map_or(ink, colors::from_rgb),
             )
         })
     };
+    let before = |start: f32, origin: f32, width: f32| {
+        if (start - origin).abs() < 0.5 {
+            start
+        } else {
+            start - width
+        }
+    };
     if let Some((width, color)) = edge(style.borders.left) {
-        borders.push((x, y, width, h, color));
+        borders.push((before(x, origin.0, width), y, width, h, color));
     }
     if let Some((width, color)) = edge(style.borders.right) {
         borders.push((x + w - width, y, width, h, color));
     }
     if let Some((width, color)) = edge(style.borders.top) {
-        borders.push((x, y, w, width, color));
+        borders.push((x, before(y, origin.1, width), w, width, color));
     }
     if let Some((width, color)) = edge(style.borders.bottom) {
         borders.push((x, y + h - width, w, width, color));
@@ -1966,5 +1978,39 @@ impl Frame {
             .iter()
             .take(self.frozen_rows)
             .any(|slot| slot.index == index)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn neighbors_draw_the_line_between_them_in_one_place() {
+        let line = Some(prev_sheet::Edge {
+            width: 1.5,
+            color: None,
+        });
+        let style = prev_sheet::Style {
+            borders: prev_sheet::Borders {
+                left: line,
+                right: line,
+                top: line,
+                bottom: line,
+            },
+            ..prev_sheet::Style::default()
+        };
+        let lines = |x, y| {
+            let mut lines = Vec::new();
+            let cell = (x, y, 40.0, 20.0);
+            add_borders(&mut lines, &style, cell, (10.0, 10.0), Color::BLACK, 1.0);
+            lines
+        };
+        // Left, right, top and bottom.
+        let (first, beside, below) = (lines(10.0, 10.0), lines(50.0, 10.0), lines(10.0, 30.0));
+        assert_eq!(first[1], beside[0]);
+        assert_eq!(first[3], below[2]);
+        // Nothing lies before the first cell, so its lines stay inside.
+        assert_eq!((first[0].0, first[2].1), (10.0, 10.0));
     }
 }

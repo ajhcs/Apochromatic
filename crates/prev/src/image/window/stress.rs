@@ -63,6 +63,7 @@ fn open_once(path: &Path, kind: &FileKind) -> Result<Shown, String> {
         | FileKind::Asciidoc
         | FileKind::Tex
         | FileKind::Text
+        | FileKind::Sheet(_)
         | FileKind::Pages(_) => Err("skipped".into()),
     }
 }

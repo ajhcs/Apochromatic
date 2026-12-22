@@ -1,6 +1,7 @@
 //! How a cell looks. Text files use the default for every cell.
 
-/// A style's place in the workbook's list.
+/// A style's place in the workbook's list. The first, 0, is that of a cell
+/// without a look of its own: the grid never asks for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct StyleId(pub u32);
 

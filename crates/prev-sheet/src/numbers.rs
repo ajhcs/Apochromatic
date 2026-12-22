@@ -182,6 +182,10 @@ impl NumbersTable {
         if let Some(known) = looks.known.get(&key) {
             return *known;
         }
+        if looks.list.is_empty() {
+            // The first place stands for no look at all.
+            looks.list.push(Style::default());
+        }
         let id = StyleId(looks.list.len() as u32);
         looks.list.push(self.made(&key));
         looks.known.insert(key, id);
@@ -446,6 +450,8 @@ mod tests {
         let texts: Vec<&str> = block.cells().iter().map(|cell| block.text(cell)).collect();
         assert_eq!(texts, ["Name", "", "", "2.5", "TRUE", ""]);
         assert_eq!(block.cells()[3].kind, Kind::Number);
+        // The first place in the list is that of cells without a look.
+        assert!(block.cells().iter().all(|cell| cell.style != StyleId(0)));
         // An empty cell of the header has the header's looks.
         let grey = Some(Rgb(128, 128, 128));
         assert_eq!(sheet.style(block.cells()[1].style).fill, grey);
