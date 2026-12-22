@@ -1,8 +1,13 @@
 //! JPEG XL stills, converted to oriented sRGB pixels by the decoder.
 
+use std::borrow::Cow;
 use std::time::Duration;
 
-use jxl_oxide::{AllocTracker, EnumColourEncoding, JxlImage, RenderingIntent};
+use jxl_oxide::image::BitDepth;
+use jxl_oxide::{
+    AllocTracker, EnumColourEncoding, ExtraChannelType, JxlImage, Render, RenderingIntent,
+};
+use rayon::prelude::*;
 
 use crate::decode::{DecodeError, Decoded, Frame, Result};
 
@@ -47,6 +52,11 @@ pub(super) fn decode_reader(reader: impl std::io::Read) -> Result<Decoded> {
     };
     image.request_color_encoding(encoding);
     let render = image.render_frame(0).map_err(invalid)?;
+    if let Some(pixels) = planes(&image, &render)
+        .and_then(|planes| interleave(&planes, width, height, render.orientation(), associated))
+    {
+        return Ok(still(width, height, pixels));
+    }
     // stream() applies codestream orientation. Do not rotate again from EXIF.
     let mut stream = render.stream();
     let channels = stream.channels() as usize;
@@ -96,14 +106,164 @@ pub(super) fn decode_reader(reader: impl std::io::Read) -> Result<Decoded> {
             }
         }
     }
-    Ok(Decoded {
+    Ok(still(width, height, pixels))
+}
+
+fn still(width: u32, height: u32, pixels: Vec<u8>) -> Decoded {
+    Decoded {
         frames: vec![Frame {
             width,
             height,
             pixels,
             delay: Duration::ZERO,
         }],
-    })
+    }
+}
+
+/// One channel as decoded, not turned yet.
+struct Plane<'a> {
+    grid: Cow<'a, [f32]>,
+    width: usize,
+    height: usize,
+    /// How whole numbers stand for samples; `None` for samples from 0 to 1.
+    whole: Option<BitDepth>,
+}
+
+impl Plane<'_> {
+    fn sample(&self, at: usize) -> f32 {
+        let value = self.grid.get(at).copied().unwrap_or(0.0);
+        self.whole
+            .map_or(value, |depth| depth.parse_integer_sample(value as i32))
+    }
+
+    fn byte(&self, at: usize) -> u8 {
+        const BYTES: BitDepth = BitDepth::IntegerSample { bits_per_sample: 8 };
+        match self.whole {
+            Some(BYTES) => self.grid.get(at).copied().unwrap_or(0.0) as u8,
+            _ => (self.sample(at) * 255.0 + 0.5) as u8,
+        }
+    }
+}
+
+/// The colors and then alpha of an ordinary picture. `None` for one with
+/// inks or with channels of other sizes, which the decoder's own stream
+/// puts together, on one thread.
+fn planes<'a>(image: &JxlImage, render: &'a Render) -> Option<Vec<Plane<'a>>> {
+    let metadata = &image.image_header().metadata;
+    let (extra, extra_grids) = render.extra_channels();
+    let mut inks = extra.iter().map(|channel| channel.ty());
+    if inks.any(|ty| {
+        matches!(
+            ty,
+            ExtraChannelType::SpotColour { .. } | ExtraChannelType::Black
+        )
+    }) {
+        return None;
+    }
+    let alpha = extra
+        .iter()
+        .zip(extra_grids)
+        .zip(&metadata.ec_info)
+        .find(|((channel, _), _)| channel.is_alpha())
+        .map(|((_, grid), info)| (grid, info.bit_depth));
+    render
+        .color_channels()
+        .iter()
+        .map(|grid| (grid, metadata.bit_depth))
+        .chain(alpha)
+        .map(|(grid, depth)| {
+            let (width, height) = (grid.width(), grid.height());
+            let (grid, whole) = match grid.as_float() {
+                Some(samples) => (Cow::Borrowed(samples.buf()), None),
+                None => {
+                    // A float holds whole numbers of up to 24 bits.
+                    let (BitDepth::IntegerSample { bits_per_sample }
+                    | BitDepth::FloatSample {
+                        bits_per_sample, ..
+                    }) = depth;
+                    if bits_per_sample > 24 {
+                        return None;
+                    }
+                    let mut copy = grid.try_clone().ok()?;
+                    let samples = copy.cast_to_float().ok()?.buf().to_vec();
+                    (Cow::Owned(samples), Some(depth))
+                }
+            };
+            Some(Plane {
+                grid,
+                width,
+                height,
+                whole,
+            })
+        })
+        .collect()
+}
+
+/// Puts channels together as upright RGBA rows, on all threads.
+fn interleave(
+    planes: &[Plane],
+    width: u32,
+    height: u32,
+    orientation: u32,
+    associated: bool,
+) -> Option<Vec<u8>> {
+    let (wide, high) = (width as usize, height as usize);
+    let stored = if orientation >= 5 {
+        (high, wide)
+    } else {
+        (wide, high)
+    };
+    if planes
+        .iter()
+        .any(|plane| (plane.width, plane.height) != stored)
+    {
+        return None;
+    }
+    let (colors, alpha) = match planes {
+        [gray] => ([gray; 3], None),
+        [gray, alpha] => ([gray; 3], Some(alpha)),
+        [red, green, blue] => ([red, green, blue], None),
+        [red, green, blue, alpha] => ([red, green, blue], Some(alpha)),
+        _ => return None,
+    };
+    let across = stored.0;
+    // Where the pixel at x and y is stored.
+    let place = |x: usize, y: usize| {
+        let (x, y) = match orientation {
+            2 => (wide - x - 1, y),
+            3 => (wide - x - 1, high - y - 1),
+            4 => (x, high - y - 1),
+            5 => (y, x),
+            6 => (y, wide - x - 1),
+            7 => (high - y - 1, wide - x - 1),
+            8 => (high - y - 1, x),
+            _ => (x, y),
+        };
+        y * across + x
+    };
+    let mut pixels = vec![0u8; wide * high * 4];
+    pixels
+        .par_chunks_exact_mut(wide * 4)
+        .enumerate()
+        .for_each(|(y, row)| {
+            for (x, out) in row.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+                let at = place(x, y);
+                let [red, green, blue] = if let (true, Some(alpha)) = (associated, alpha) {
+                    let alpha = alpha.sample(at);
+                    let scale = if alpha > 0.0 { 255.0 / alpha } else { 0.0 };
+                    colors.map(|color| (color.sample(at) * scale).round() as u8)
+                } else {
+                    colors.map(|color| color.byte(at))
+                };
+                let alpha = match alpha {
+                    None => 255,
+                    Some(alpha) if associated => (alpha.sample(at) * 255.0).round() as u8,
+                    Some(alpha) => alpha.byte(at),
+                };
+                *out = [red, green, blue, alpha];
+            }
+        });
+    Some(pixels)
 }
 
 #[cfg(test)]
@@ -137,6 +297,34 @@ mod tests {
                 .map(|v| [v, v, v, 255])
                 .as_flattened()
         );
+    }
+
+    #[test]
+    fn every_orientation_is_turned_upright() {
+        // Stored as 1 2 3 over 4 5 6.
+        let grid: Vec<f32> = (1..=6u8).map(f32::from).collect();
+        let plane = Plane {
+            grid: Cow::Borrowed(&grid),
+            width: 3,
+            height: 2,
+            whole: Some(BitDepth::IntegerSample { bits_per_sample: 8 }),
+        };
+        for (orientation, expected) in [
+            (1, [1, 2, 3, 4, 5, 6]),
+            (2, [3, 2, 1, 6, 5, 4]),
+            (3, [6, 5, 4, 3, 2, 1]),
+            (4, [4, 5, 6, 1, 2, 3]),
+            (5, [1, 4, 2, 5, 3, 6]),
+            (6, [4, 1, 5, 2, 6, 3]),
+            (7, [6, 3, 5, 2, 4, 1]),
+            (8, [3, 6, 2, 5, 1, 4]),
+        ] {
+            let (width, height) = if orientation < 5 { (3, 2) } else { (2, 3) };
+            let planes = std::slice::from_ref(&plane);
+            let pixels = interleave(planes, width, height, orientation, false).unwrap();
+            let levels: Vec<u8> = pixels.iter().step_by(4).copied().collect();
+            assert_eq!(levels, expected, "orientation {orientation}");
+        }
     }
 
     #[test]
