@@ -86,6 +86,7 @@ fn gpu_previews() {
     };
 
     let start = *shots.app.windows.keys().next().unwrap();
+    shots.tell(Message::ScaleFactor(start, SCALE));
     let normal = Size::new(1120., 800.);
     let narrow = Size::new(480., 640.);
     shots.both(start, "start", None);
@@ -228,6 +229,9 @@ fn gpu_previews() {
     shots.both(notes, "markdown-narrow", None);
 }
 
+/// Twice the size, as on a sharp screen, so that hairlines can be judged.
+const SCALE: f32 = 2.;
+
 /// The app without windows on the screen, and where its pictures go.
 struct Shots {
     renderer: iced::Renderer,
@@ -286,7 +290,10 @@ impl Shots {
         // A busy computer can take a while to read a file.
         self.settle_for(task, 3000);
         let path = prev_store::paths::canonical(&path);
-        self.app.window_showing(&path).unwrap()
+        let id = self.app.window_showing(&path).unwrap();
+        // Or pages would be drawn at half the pixels of the picture.
+        self.tell(Message::ScaleFactor(id, SCALE));
+        id
     }
 
     fn resize(&mut self, id: window::Id, size: Size) {
@@ -359,9 +366,7 @@ fn frame(
 
 fn capture(renderer: &mut iced::Renderer, app: &Prev, id: window::Id, cursor: Cursor, file: &Path) {
     let size = app.windows[&id].size;
-    // Twice the size, as on a sharp screen, so that hairlines can be judged.
-    let scale = 2.;
-    let pixels = Size::new((size.width * scale) as u32, (size.height * scale) as u32);
+    let pixels = Size::new((size.width * SCALE) as u32, (size.height * SCALE) as u32);
     let scheme = ui::Scheme::of(&app.theme);
     let (_, next) = frame(renderer, app, id, cursor, |interface, renderer| {
         let mut shoot = || {
@@ -373,7 +378,7 @@ fn capture(renderer: &mut iced::Renderer, app: &Prev, id: window::Id, cursor: Cu
                 },
                 cursor,
             );
-            renderer.screenshot(pixels, scale, scheme.surface)
+            renderer.screenshot(pixels, SCALE, scheme.surface)
         };
         // Pictures reach the graphics card on another thread, once drawn.
         shoot();
