@@ -7,7 +7,11 @@
 //! as a `dsp:drawing` for the ordinary shape and text code to draw.
 
 mod algs;
+#[cfg(test)]
+pub mod compare;
 mod conn;
+mod constraint;
+mod cycle;
 mod emit;
 mod fallback;
 mod hier;
@@ -50,12 +54,20 @@ pub fn drawing(input: &Input<'_>) -> Option<String> {
         quick_source: input.quick.unwrap_or_default(),
     };
     let model = model::Model::read(data.root_element())?;
-    let namespaces = namespaces_of(data.root_element());
-    let laid = package::parse(input.layout).and_then(|layout| {
-        let tree = tree::build(layout.root_element(), &model)?;
-        solve_and_write(input, &model, &tree, &styles, &namespaces)
-    });
-    laid.or_else(|| fallback::list(input, &model, &styles, &namespaces))
+    let size = [input.width, input.height].map(|v| v / solve::PT_PER_MM);
+    let head = emit::head(
+        data.root_element(),
+        input.data,
+        &namespaces_of(data.root_element()),
+        size,
+    );
+    [input.layout, fallback::LAYOUT]
+        .into_iter()
+        .find_map(|layout| {
+            let layout = package::parse(layout)?;
+            let tree = tree::build(layout.root_element(), &model)?;
+            solve_and_write(input, &model, &tree, &styles, &head, size)
+        })
 }
 
 fn solve_and_write(
@@ -63,36 +75,20 @@ fn solve_and_write(
     model: &model::Model<'_>,
     tree: &tree::Tree<'_>,
     styles: &style::Styles<'_>,
-    namespaces: &str,
+    head: &str,
+    size: [f32; 2],
 ) -> Option<String> {
-    // Tree and pyramid placement is not written yet: a plain list reads better
-    // than a wrong picture.
-    let unsupported = |n: &tree::PNode<'_>| {
-        matches!(
-            n.alg,
-            tree::AlgKind::HierRoot | tree::AlgKind::HierChild | tree::AlgKind::Pyra
-        )
-    };
-    if tree.nodes.is_empty() || tree.nodes.iter().any(unsupported) {
-        return None;
-    }
     let mut solver = solve::Solver::new(tree, model, input.data, input.measure);
-    solver.run(
-        input.width / solve::PT_PER_MM,
-        input.height / solve::PT_PER_MM,
-    );
-    if solver.exhausted() {
+    solver.run(size[0], size[1]);
+    let rects = emit::absolute(&solver);
+    if rects.iter().flatten().any(|v| !v.is_finite()) {
         return None;
     }
-    let rects = emit::absolute(&solver);
     let list = emit::shapes(&solver, &rects);
     if list.is_empty() {
         return None;
     }
-    if rects.iter().any(|r| r.iter().any(|v| !v.is_finite())) {
-        return None;
-    }
-    Some(emit::document(&solver, &list, styles, namespaces))
+    Some(emit::document(&solver, &list, styles, input.data, head))
 }
 
 pub(crate) fn namespaces_of(root: Node<'_>) -> String {
@@ -108,12 +104,25 @@ pub(crate) fn namespaces_of(root: Node<'_>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::text::WrapPiece;
 
     struct OneLine;
 
     impl Measure for OneLine {
-        fn height(&self, _xml: &str, size: f32, _width: f32) -> f32 {
-            size * 1.2
+        fn pieces(&self, xml: &str, size: f32) -> Vec<Vec<Vec<WrapPiece>>> {
+            let words = |paragraph: &str| {
+                let text = paragraph.split("<a:t>").nth(1).unwrap_or_default();
+                let letters = text.split('<').next().unwrap_or_default().chars();
+                letters
+                    .map(|c| WrapPiece {
+                        width: size * 0.5,
+                        size,
+                        hang: c == ' ',
+                        allow_break: c == ' ',
+                    })
+                    .collect()
+            };
+            xml.split("<a:p>").skip(1).map(|p| vec![words(p)]).collect()
         }
     }
 

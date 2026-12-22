@@ -1,7 +1,10 @@
 //! Turns a layout definition and the data into the tree of layout nodes:
 //! the `forEach`, `choose` and `presOf` elements are settled here.
 
-use super::model::{Kind, Model};
+use std::collections::HashMap;
+
+use super::constraint::Constraint;
+use super::model::{Kind, Model, Tweak};
 use crate::package::{Node, child};
 
 const MAX_NODES: usize = 1500;
@@ -54,9 +57,12 @@ pub struct PNode<'a> {
     pub shape: Option<Shape<'a>>,
     /// Data points whose text this node shows.
     pub shows: Vec<usize>,
-    pub constraints: Vec<Node<'a>>,
-    pub rules: Vec<Node<'a>>,
+    pub constraints: Vec<Constraint<'a>>,
+    pub rules: Vec<Constraint<'a>>,
     pub vars: Vars,
+    pub tweak: Tweak<'a>,
+    /// One past the last node below this one: nodes lie parent first.
+    pub end: usize,
 }
 
 impl PNode<'_> {
@@ -290,6 +296,8 @@ struct Builder<'a, 'm> {
     layout: Node<'a>,
     nodes: Vec<PNode<'a>>,
     steps: usize,
+    /// How many nodes a point has had under each name.
+    named: HashMap<(usize, &'a str), usize>,
 }
 
 pub fn build<'a>(layout_root: Node<'a>, model: &Model<'a>) -> Option<Tree<'a>> {
@@ -299,6 +307,7 @@ pub fn build<'a>(layout_root: Node<'a>, model: &Model<'a>) -> Option<Tree<'a>> {
         layout: layout_root,
         nodes: Vec::new(),
         steps: 0,
+        named: HashMap::new(),
     };
     let vars = Vars {
         ch_max: -1,
@@ -312,31 +321,36 @@ pub fn build<'a>(layout_root: Node<'a>, model: &Model<'a>) -> Option<Tree<'a>> {
 }
 
 /// Which of the nodes sharing a style label a node is: the colors part
-/// spreads its list over them.
+/// spreads its list over them. Only for nodes the file does not number.
 fn number_styles(nodes: &mut [PNode<'_>]) {
-    for parent in 0..nodes.len() {
-        let mut seen: Vec<(&str, Vec<usize>)> = Vec::new();
-        for c in nodes[parent].children.clone() {
-            let label = nodes[c].style;
-            let point = nodes[c].point;
-            match seen.iter_mut().find(|(l, _)| *l == label) {
-                Some((_, points)) => {
-                    if !points.contains(&point) {
-                        points.push(point);
-                    }
-                }
-                None => seen.push((label, vec![point])),
-            }
+    let mut seen: HashMap<&str, Vec<usize>> = HashMap::new();
+    let drawn = |node: &PNode<'_>| node.shape.as_ref().is_some_and(|s| s.kind.is_some());
+    for node in nodes.iter().filter(|n| drawn(n)) {
+        let points = seen.entry(node.style).or_default();
+        if points.last() != Some(&node.point) {
+            points.push(node.point);
         }
-        for c in nodes[parent].children.clone() {
-            if let Some((_, points)) = seen.iter().find(|(l, _)| *l == nodes[c].style) {
-                nodes[c].style_index = points
-                    .iter()
-                    .position(|p| *p == nodes[c].point)
-                    .unwrap_or(0) as u32;
-                nodes[c].style_count = points.len() as u32;
-            }
+    }
+    for node in nodes.iter_mut().filter(|n| n.tweak.style.is_none()) {
+        if let Some(points) = seen.get(node.style) {
+            let at = points.iter().position(|p| *p == node.point);
+            node.style_index = at.unwrap_or(0) as u32;
+            node.style_count = points.len() as u32;
         }
+    }
+}
+
+fn read_var(vars: &mut Vars, name: &str, val: Option<&str>) {
+    let on = |default: f32| val.map(truth).unwrap_or(default) > 0.5;
+    let count = || val.and_then(|v| v.parse().ok()).unwrap_or(1);
+    match name {
+        "dir" => vars.reversed = val == Some("rev"),
+        "bulletEnabled" => vars.bullets = on(0.0),
+        "chMax" => vars.ch_max = count(),
+        "chPref" => vars.ch_pref = count(),
+        "orgChart" => vars.org_chart = on(1.0),
+        "hierBranch" => vars.hier_branch = val.map(str::to_string),
+        _ => {}
     }
 }
 
@@ -353,16 +367,27 @@ impl<'a> Builder<'a, '_> {
         if self.nodes.len() >= MAX_NODES || depth > MAX_DEPTH || self.steps > MAX_STEPS {
             return None;
         }
-        let inherited = parent.map(|p| self.nodes[p].style);
         let id = self.nodes.len();
+        let name = def.attribute("name").unwrap_or("");
+        let nth = self.named.entry((point, name)).or_default();
+        let tweak = self.model.tweak(point, name, *nth).cloned();
+        *nth += 1;
+        let tweak = tweak.unwrap_or(Tweak {
+            scale: [1.0, 1.0],
+            ..Tweak::default()
+        });
+        let stated = tweak.style;
         self.nodes.push(PNode {
-            name: def.attribute("name").unwrap_or(""),
+            name,
             point,
             parent,
             children: Vec::new(),
-            style: def.attribute("styleLbl").or(inherited).unwrap_or("node1"),
-            style_index: 0,
-            style_count: 1,
+            style: stated
+                .map(|(label, ..)| label)
+                .or(def.attribute("styleLbl"))
+                .unwrap_or("node1"),
+            style_index: stated.map_or(0, |s| s.1),
+            style_count: stated.map_or(1, |s| s.2),
             alg: AlgKind::Composite,
             params: Vec::new(),
             shape: None,
@@ -370,6 +395,8 @@ impl<'a> Builder<'a, '_> {
             constraints: Vec::new(),
             rules: Vec::new(),
             vars,
+            tweak,
+            end: id + 1,
         });
         if let Some(parent) = parent {
             self.nodes[parent].children.push(id);
@@ -379,26 +406,21 @@ impl<'a> Builder<'a, '_> {
             .children()
             .filter(|n| n.is_element() && n.tag_name().name() == "varLst")
         {
-            self.read_vars(id, list);
-        }
-        self.fill(def, point, id, depth);
-        Some(id)
-    }
-
-    fn read_vars(&mut self, id: usize, list: Node<'a>) {
-        let vars = &mut self.nodes[id].vars;
-        for var in list.children().filter(|n| n.is_element()) {
-            let val = var.attribute("val");
-            match var.tag_name().name() {
-                "dir" => vars.reversed = val == Some("rev"),
-                "bulletEnabled" => vars.bullets = val.map(truth).unwrap_or(0.0) > 0.5,
-                "chMax" => vars.ch_max = val.and_then(|v| v.parse().ok()).unwrap_or(1),
-                "chPref" => vars.ch_pref = val.and_then(|v| v.parse().ok()).unwrap_or(1),
-                "orgChart" => vars.org_chart = val.map(truth).unwrap_or(1.0) > 0.5,
-                "hierBranch" => vars.hier_branch = val.map(str::to_string),
-                _ => {}
+            for var in list.children().filter(|n| n.is_element()) {
+                read_var(
+                    &mut self.nodes[id].vars,
+                    var.tag_name().name(),
+                    var.attribute("val"),
+                );
             }
         }
+        // The file's own choices come after the layout's defaults.
+        for (name, val) in self.nodes[id].tweak.vars.clone() {
+            read_var(&mut self.nodes[id].vars, name, val);
+        }
+        self.fill(def, point, id, depth);
+        self.nodes[id].end = self.nodes.len();
+        Some(id)
     }
 
     fn fill(&mut self, def: Node<'a>, point: usize, id: usize, depth: u32) {
@@ -416,10 +438,10 @@ impl<'a> Builder<'a, '_> {
                 }
                 "constrLst" => self.nodes[id]
                     .constraints
-                    .extend(element.children().filter(|n| n.is_element())),
+                    .extend(element.children().filter_map(Constraint::read)),
                 "ruleLst" => self.nodes[id]
                     .rules
-                    .extend(element.children().filter(|n| n.is_element())),
+                    .extend(element.children().filter_map(Constraint::read)),
                 "forEach" => {
                     let source = self.resolve_for_each(element);
                     let hide = source.attribute("hideLastTrans") != Some("0");

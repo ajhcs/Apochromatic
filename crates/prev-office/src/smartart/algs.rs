@@ -1,58 +1,103 @@
 //! The layout algorithms: where each kind puts its children.
+//!
+//! `place` sets the children's rectangles from their present sizes. When
+//! those are too much for the room it shrinks the children's multipliers and
+//! says so, and is called again once the constraints have followed.
 
-use super::solve::{B, CTR_X, CTR_Y, H, L, R, SP, Solver, T, W};
-use super::tree::AlgKind;
+use super::constraint::*;
+use super::solve::Solver;
+use super::tree::{AlgKind, PNode};
 
-pub fn place(s: &mut Solver<'_, '_>, n: usize, kids: &[usize]) {
-    match s.tree.nodes[n].alg {
-        AlgKind::Lin => lin(s, n, kids),
-        AlgKind::Snake => snake(s, n, kids),
-        AlgKind::Cycle => cycle(s, n, kids),
-        AlgKind::HierRoot | AlgKind::HierChild => super::hier::place(s, n, kids),
-        AlgKind::Pyra => super::pyra::place(s, n, kids),
-        _ => composite(s, n, kids),
+/// Below this, what is over is rounding.
+const SLACK: f32 = 0.998;
+
+/// Where the children's room starts in a node of this size, and how large it
+/// is: a composite may ask for a shape of its own (`ar`).
+pub fn room(node: &PNode<'_>, size: [f32; 2]) -> ([f32; 2], [f32; 2]) {
+    let ratio = node
+        .param("ar")
+        .and_then(|v| v.parse::<f32>().ok())
+        .filter(|v| *v > 0.0 && node.alg == AlgKind::Composite);
+    let Some(ratio) = ratio else {
+        return ([0.0; 2], size);
+    };
+    let width = size[0].min(size[1] * ratio);
+    let inner = [width, width / ratio];
+    let share = [
+        align(node.param("horzAlign"), "ctr"),
+        align(node.param("vertAlign"), "mid"),
+    ];
+    (
+        [0, 1].map(|a| (size[a] - inner[a]) * share[a]),
+        inner,
+    )
+}
+
+pub fn place(
+    s: &mut Solver<'_, '_>,
+    n: usize,
+    kids: &[usize],
+    size: [f32; 2],
+    open: [bool; 2],
+) -> bool {
+    match s.node(n).alg {
+        AlgKind::Lin => lin(s, n, kids, size, open),
+        AlgKind::Snake => snake(s, n, kids, size),
+        AlgKind::Cycle => super::cycle::place(s, n, kids, size),
+        _ => {
+            composite(s, n, kids, size, open);
+            false
+        }
     }
 }
 
-fn set(s: &mut Solver<'_, '_>, c: usize, x: f32, y: f32, w: f32, h: f32) {
-    s.st[c].x = x;
-    s.st[c].y = y;
-    s.st[c].v[W] = w;
-    s.st[c].v[H] = h;
-}
-
-fn finite(s: &Solver<'_, '_>, c: usize, prop: usize) -> Option<f32> {
-    s.get(c, prop).filter(|v| v.is_finite())
-}
-
-pub fn composite(s: &mut Solver<'_, '_>, n: usize, kids: &[usize]) {
-    let (pw, ph) = s.size(n);
+fn composite(
+    s: &mut Solver<'_, '_>,
+    n: usize,
+    kids: &[usize],
+    size: [f32; 2],
+    open: [bool; 2],
+) {
+    let node = s.node(n);
+    let (offset, _) = room(node, size);
+    let mut low = [f32::INFINITY; 2];
+    let mut high = [f32::NEG_INFINITY; 2];
+    // Whether some child says nothing of where it goes in a direction.
+    let mut loose = [false; 2];
     for &c in kids {
-        let left = finite(s, c, L);
-        let right = finite(s, c, R);
-        let top = finite(s, c, T);
-        let bottom = finite(s, c, B);
-        let w = finite(s, c, W)
-            .or_else(|| Some(right? - left?))
-            .unwrap_or(pw)
-            .max(0.0);
-        let h = finite(s, c, H)
-            .or_else(|| Some(bottom? - top?))
-            .unwrap_or(ph)
-            .max(0.0);
-        let axis = |start: Option<f32>, end: Option<f32>, center: Option<f32>, size: f32| {
-            start
-                .or_else(|| Some(end? - size))
-                .or_else(|| Some(center? - size / 2.0))
-                .unwrap_or(0.0)
+        let mut rect = [0.0f32; 4];
+        for (axis, places) in [[L, R, CTR_X], [T, B, CTR_Y]].into_iter().enumerate() {
+            let length = s.length(c, axis).unwrap_or(0.0).max(0.0);
+            let start = s.length(c, places[0]).unwrap_or(0.0);
+            rect[axis] = start + offset[axis];
+            rect[axis + 2] = length;
+            let drawn = s.node(c).shape.is_some() || !s.node(c).children.is_empty();
+            if drawn {
+                loose[axis] |= places.iter().all(|p| s.stated(c, *p).is_none());
+                low[axis] = low[axis].min(rect[axis]);
+                high[axis] = high[axis].max(rect[axis] + length);
+            }
+        }
+        s.st[c].rect = rect;
+    }
+    // What the children cover is centered, when that is asked for or a child
+    // leaves its place open.
+    for (axis, name) in ["horzAlign", "vertAlign"].into_iter().enumerate() {
+        let asked = match node.param(name) {
+            Some("ctr" | "mid") => true,
+            Some(_) => false,
+            None => loose[axis] && node.param("ar").is_none(),
         };
-        let x = axis(left, right, finite(s, c, CTR_X), w);
-        let y = axis(top, bottom, finite(s, c, CTR_Y), h);
-        set(s, c, x, y, w, h);
+        if asked && !open[axis] && low[axis] < high[axis] {
+            let shift = (size[axis] - low[axis] - high[axis]) / 2.0;
+            for &c in kids {
+                s.st[c].rect[axis] += shift;
+            }
+        }
     }
 }
 
-fn align(value: Option<&str>, default: &'static str) -> f32 {
+pub fn align(value: Option<&str>, default: &'static str) -> f32 {
     match value.unwrap_or(default) {
         "l" | "t" | "none" => 0.0,
         "r" | "b" => 1.0,
@@ -60,223 +105,173 @@ fn align(value: Option<&str>, default: &'static str) -> f32 {
     }
 }
 
-fn lin(s: &mut Solver<'_, '_>, n: usize, kids: &[usize]) {
-    let node = &s.tree.nodes[n];
+fn lin(
+    s: &mut Solver<'_, '_>,
+    n: usize,
+    kids: &[usize],
+    size: [f32; 2],
+    open: [bool; 2],
+) -> bool {
+    let node = s.node(n);
     let dir = node.param("linDir").unwrap_or("fromL");
-    let horizontal = matches!(dir, "fromL" | "fromR");
-    let reverse = matches!(dir, "fromR" | "fromB");
-    let (group_main, group_cross, node_cross) = if horizontal {
-        (
-            align(node.param("horzAlign"), "ctr"),
-            align(node.param("vertAlign"), "mid"),
-            align(node.param("nodeVertAlign"), "mid"),
-        )
-    } else {
-        (
-            align(node.param("vertAlign"), "mid"),
-            align(node.param("horzAlign"), "ctr"),
-            align(node.param("nodeHorzAlign"), "ctr"),
-        )
-    };
-    let (pw, ph) = s.size(n);
-    let (avail_main, avail_cross) = if horizontal { (pw, ph) } else { (ph, pw) };
-    let spacing = finite(s, n, SP).unwrap_or(0.0);
-    let sizes: Vec<(f32, f32)> = kids
-        .iter()
-        .map(|c| {
-            let (w, h) = s.size(*c);
-            if horizontal { (w, h) } else { (h, w) }
-        })
-        .collect();
-    let total: f32 =
-        sizes.iter().map(|m| m.0).sum::<f32>() + spacing * kids.len().saturating_sub(1) as f32;
-    let mut scale = 1.0f32;
-    if total > 0.0 {
-        scale = scale.min(avail_main / total);
-    }
-    if scale < 0.995 {
-        s.overflow = true;
-    }
-    // A child that fills the cross direction keeps filling it; the others
-    // shrink the same way along both.
-    let cross_scale = |cross: f32| {
-        if cross >= avail_cross * 0.99 {
-            avail_cross / cross.max(1e-6)
-        } else {
-            scale
+    let main = usize::from(matches!(dir, "fromT" | "fromB"));
+    let cross = 1 - main;
+    let backward = matches!(dir, "fromR" | "fromB");
+    let groups = ["horzAlign", "vertAlign"];
+    let single = ["nodeHorzAlign", "nodeVertAlign"];
+    let share = align(node.param(groups[main]), "ctr");
+    let group = align(node.param(groups[cross]), "ctr");
+    let each = align(node.param(single[cross]), "ctr");
+    let sizes: Vec<[f32; 2]> = kids.iter().map(|c| s.size(*c)).collect();
+    let total: f32 = sizes.iter().map(|z| z[main]).sum();
+    let mut shrunk = false;
+    if !open[main] && total > 0.0 && size[main] / total < SLACK {
+        for &c in kids {
+            s.shrink(c, main, size[main] / total);
+            s.squeezed |= s.st[c].textual && main == 1;
         }
-        .min(1.0)
+        shrunk = true;
+    }
+    for (&c, z) in kids.iter().zip(&sizes) {
+        if !open[cross] && z[cross] > 0.0 && size[cross] / z[cross] < SLACK {
+            s.shrink(c, cross, size[cross] / z[cross]);
+            s.squeezed |= s.st[c].textual && cross == 1;
+            shrunk = true;
+        }
+    }
+    let sizes: Vec<[f32; 2]> = kids.iter().map(|c| s.size(*c)).collect();
+    let total: f32 = sizes.iter().map(|z| z[main]).sum();
+    let widest = sizes.iter().map(|z| z[cross]).fold(0.0, f32::max);
+    let start = if open[main] {
+        0.0
+    } else {
+        (size[main] - total) * share
     };
-    let widest = sizes
-        .iter()
-        .map(|m| m.1 * cross_scale(m.1))
-        .fold(0.0, f32::max);
-    let used = total * scale;
-    let line_cross = widest;
-    let start = (avail_main - used) * group_main;
-    let line_start = (avail_cross - line_cross) * group_cross;
+    let line = if open[cross] {
+        0.0
+    } else {
+        (size[cross] - widest) * group
+    };
     let mut cursor = 0.0;
-    for (i, &c) in kids.iter().enumerate() {
-        let (main, cross) = sizes[i];
-        let (main, cross) = (main * scale, cross * cross_scale(cross));
-        let along = if reverse {
-            start + used - cursor - main
+    for (&c, z) in kids.iter().zip(&sizes) {
+        let at = if backward {
+            start + total - cursor - z[main]
         } else {
             start + cursor
         };
-        let across = line_start + (line_cross - cross) * node_cross;
-        cursor += main + spacing * scale;
-        let (x, y, w, h) = if horizontal {
-            (along, across, main, cross)
-        } else {
-            (across, along, cross, main)
-        };
-        set(s, c, x, y, w, h);
+        cursor += z[main];
+        let rect = &mut s.st[c].rect;
+        rect[main] = at;
+        rect[cross] = line + (widest - z[cross]) * each;
+        rect[2] = z[0].max(0.0);
+        rect[3] = z[1].max(0.0);
     }
+    shrunk
 }
 
-fn snake(s: &mut Solver<'_, '_>, n: usize, kids: &[usize]) {
-    let node = &s.tree.nodes[n];
-    let by_column = node.param("flowDir") == Some("col");
-    let dir = node.param("grDir").unwrap_or("tL");
-    let (from_right, from_bottom) = (dir.ends_with('R'), dir.starts_with('b'));
-    let items: Vec<usize> = kids
-        .iter()
-        .copied()
-        .filter(|c| s.tree.nodes[*c].alg != AlgKind::Sp || s.tree.nodes[*c].shape.is_some())
-        .collect();
-    let items: Vec<usize> = items
-        .into_iter()
-        .filter(|c| s.tree.nodes[*c].alg != AlgKind::Sp)
-        .collect();
-    let count = items.len();
-    if count == 0 {
-        return;
+/// A child of a snake, and the space that follows it.
+struct Step {
+    node: usize,
+    size: [f32; 2],
+    space: f32,
+}
+
+/// Lines the steps fall into at this many a line: how long each is, how
+/// thick, and how thick all are together.
+fn lines_of(steps: &[Step], count: usize, along: usize, gap: f32) -> (Vec<[f32; 2]>, [f32; 2]) {
+    let mut lines = Vec::new();
+    for line in steps.chunks(count) {
+        let spaces: f32 = line.iter().map(|s| s.space).sum();
+        let last = line.last().map_or(0.0, |s| s.space);
+        let long: f32 = line.iter().map(|s| s.size[along]).sum::<f32>() + spaces - last;
+        let thick = line.iter().map(|s| s.size[1 - along]).fold(0.0, f32::max);
+        lines.push([long, thick]);
     }
-    let (pw, ph) = s.size(n);
-    let (iw, ih) = items
-        .iter()
-        .map(|c| s.size(*c))
-        .fold((0.0f32, 0.0f32), |a, b| (a.0.max(b.0), a.1.max(b.1)));
-    if iw <= 0.0 || ih <= 0.0 {
-        return;
+    let long = lines.iter().map(|l| l[0]).fold(0.0, f32::max);
+    let thick: f32 = lines.iter().map(|l| l[1]).sum();
+    let all = [long, thick + gap * lines.len().saturating_sub(1) as f32];
+    (lines, all)
+}
+
+fn snake(s: &mut Solver<'_, '_>, n: usize, kids: &[usize], size: [f32; 2]) -> bool {
+    let node = s.node(n);
+    let along = usize::from(node.param("flowDir") == Some("col"));
+    let corner = node.param("grDir").unwrap_or("tL");
+    let mirrored = [corner.ends_with('R'), corner.starts_with('b')];
+    let back_and_forth = node.param("contDir") == Some("revDir");
+    let centered = node.param("off") == Some("ctr");
+    let gap = s.stated(n, SP).unwrap_or(0.0);
+    let mut steps: Vec<Step> = Vec::new();
+    for &c in kids {
+        s.st[c].rect = [0.0; 4];
+        if matches!(s.node(c).alg, AlgKind::Sp | AlgKind::Conn) {
+            if let Some(step) = steps.last_mut() {
+                step.space = s.size(c)[0].max(0.0);
+            }
+        } else {
+            steps.push(Step {
+                node: c,
+                size: s.size(c),
+                space: gap,
+            });
+        }
     }
-    let gap = finite(s, n, SP).unwrap_or(0.0);
+    if steps.is_empty() {
+        return false;
+    }
+    let scale_of = |count: usize| {
+        let (_, all) = lines_of(&steps, count, along, gap);
+        let room = [size[along], size[1 - along]];
+        (room[0] / all[0].max(1e-6)).min(room[1] / all[1].max(1e-6))
+    };
+    // The widest lines of those that leave the children largest.
     let mut best = (0.0f32, 1usize);
-    for lines in 1..=count {
-        let across = count.div_ceil(lines);
-        let (cols, rows) = if by_column {
-            (lines, across)
-        } else {
-            (across, lines)
-        };
-        let width = cols as f32 * iw + (cols - 1) as f32 * gap;
-        let height = rows as f32 * ih + (rows - 1) as f32 * gap;
-        let scale = (pw / width).min(ph / height).min(1.0);
-        if scale > best.0 + 1e-4 {
-            best = (scale, lines);
+    for count in (1..=steps.len()).rev().take(400) {
+        let scale = scale_of(count).min(1.0);
+        if scale > best.0 * 1.001 {
+            best = (scale, count);
         }
     }
-    let (scale, lines) = best;
-    let across = count.div_ceil(lines);
-    let (cols, rows) = if by_column {
-        (lines, across)
-    } else {
-        (across, lines)
-    };
-    if scale < 0.995 {
-        s.overflow = false;
-    }
-    let width = (cols as f32 * iw + (cols - 1) as f32 * gap) * scale;
-    let height = (rows as f32 * ih + (rows - 1) as f32 * gap) * scale;
-    let (ox, oy) = ((pw - width) / 2.0, (ph - height) / 2.0);
-    for (i, &c) in items.iter().enumerate() {
-        let (mut col, mut row) = if by_column {
-            (i / across, i % across)
-        } else {
-            (i % across, i / across)
-        };
-        if from_right {
-            col = cols - 1 - col;
+    let (scale, count) = best;
+    if scale < SLACK {
+        for step in &steps {
+            s.shrink(step.node, 0, scale);
+            s.shrink(step.node, 1, scale);
         }
-        if from_bottom {
-            row = rows - 1 - row;
+        for &c in kids {
+            if !steps.iter().any(|step| step.node == c) {
+                s.shrink(c, 0, scale);
+                s.shrink(c, 1, scale);
+            }
         }
-        let x = ox + col as f32 * (iw + gap) * scale;
-        let y = oy + row as f32 * (ih + gap) * scale;
-        set(s, c, x, y, iw * scale, ih * scale);
+        return true;
     }
-    for &c in kids {
-        if !items.contains(&c) {
-            set(s, c, 0.0, 0.0, 0.0, 0.0);
+    let (lines, all) = lines_of(&steps, count, along, gap);
+    let start = [
+        (size[along] - all[0]) / 2.0,
+        (size[1 - along] - all[1]) / 2.0,
+    ];
+    let mut thick = start[1];
+    for (at, (line, [long, high])) in steps.chunks(count).zip(&lines).enumerate() {
+        let full = line.len() == count || !centered;
+        let mut cursor = start[0] + if full { 0.0 } else { (all[0] - long) / 2.0 };
+        for step in line {
+            let mut place = [0.0; 2];
+            place[along] = if back_and_forth && at % 2 == 1 {
+                2.0 * start[0] + all[0] - cursor - step.size[along]
+            } else {
+                cursor
+            };
+            place[1 - along] = thick + (high - step.size[1 - along]) / 2.0;
+            for axis in 0..2 {
+                if mirrored[axis] {
+                    place[axis] = size[axis] - place[axis] - step.size[axis];
+                }
+            }
+            s.st[step.node].rect = [place[0], place[1], step.size[0], step.size[1]];
+            cursor += step.size[along] + step.space;
         }
+        thick += high + gap;
     }
-}
-
-fn cycle(s: &mut Solver<'_, '_>, n: usize, kids: &[usize]) {
-    let node = &s.tree.nodes[n];
-    let start: f32 = node
-        .param("stAng")
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(0.0);
-    let span: f32 = node
-        .param("spanAng")
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(360.0);
-    let centered = node.param("ctrShpMap") == Some("fNode");
-    let items: Vec<usize> = kids
-        .iter()
-        .copied()
-        .filter(|c| !matches!(s.tree.nodes[*c].alg, AlgKind::Sp | AlgKind::Conn))
-        .collect();
-    let (pw, ph) = s.size(n);
-    let ring: Vec<usize> = if centered {
-        items.iter().skip(1).copied().collect()
-    } else {
-        items.clone()
-    };
-    let count = ring.len().max(1);
-    let (mw, mh) = items
-        .iter()
-        .map(|c| s.size(*c))
-        .fold((0.0f32, 0.0f32), |a, b| (a.0.max(b.0), a.1.max(b.1)));
-    let reach = |scale: f32| (pw.min(ph) - mw.max(mh) * scale) / 2.0;
-    let mut scale = 1.0f32;
-    // Shrink the nodes until the ring and they fit, and do not overlap.
-    for _ in 0..40 {
-        let radius = reach(scale);
-        let chord = if count > 1 {
-            2.0 * radius * (std::f32::consts::PI * span.abs() / 360.0 / count as f32).sin()
-        } else {
-            f32::MAX
-        };
-        if radius > 0.0 && mw.max(mh) * scale <= chord * 1.05 + 0.001 {
-            break;
-        }
-        scale *= 0.95;
-    }
-    let radius = reach(scale).max(0.0);
-    let (cx, cy) = (pw / 2.0, ph / 2.0);
-    if centered && let Some(&first) = items.first() {
-        let (w, h) = s.size(first);
-        let (w, h) = (w * scale, h * scale);
-        set(s, first, cx - w / 2.0, cy - h / 2.0, w, h);
-    }
-    let steps = if span.abs() >= 359.9 {
-        count
-    } else {
-        count.saturating_sub(1).max(1)
-    };
-    for (i, &c) in ring.iter().enumerate() {
-        let angle = (start + span * i as f32 / steps as f32).to_radians();
-        let (w, h) = s.size(c);
-        let (w, h) = (w * scale, h * scale);
-        let (px, py) = (cx + radius * angle.sin(), cy - radius * angle.cos());
-        set(s, c, px - w / 2.0, py - h / 2.0, w, h);
-    }
-    for &c in kids {
-        if !items.contains(&c) {
-            set(s, c, cx, cy, 0.0, 0.0);
-        }
-    }
+    false
 }

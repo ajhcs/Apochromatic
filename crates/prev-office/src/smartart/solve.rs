@@ -1,101 +1,90 @@
-//! Sizes and places the layout nodes: constraints, rules and algorithms.
+//! Sizes the layout nodes and settles their type sizes.
+//!
+//! A pass over the tree applies constraints from the top down, measures what
+//! a node's content asks for where its rules let it grow, and lets the node's
+//! algorithm place its children. An algorithm short of room shrinks whole
+//! subtrees through their multipliers, so one pass more with the constraints
+//! applied again gives lengths that follow from the shrunken ones.
+//!
+//! Type sizes come last: each is the largest whole number at which the words
+//! fit, and nodes tied by an `equ` constraint share the smallest.
+
+use std::collections::HashMap;
 
 use super::algs;
-use super::model::{Kind, Model};
-use super::text::TextBody;
-use super::tree::{AlgKind, Tree};
-use crate::package::Node;
+use super::constraint::*;
+use super::model::Model;
+use super::text::{SECOND, TextBody};
+use super::tree::{AlgKind, PNode, Tree};
+use crate::geometry;
+use crate::text::WrapPiece;
 
 pub const PT_PER_MM: f32 = 72.0 / 25.4;
-const MAX_WORK: usize = 60_000;
-
-pub const W: usize = 0;
-pub const H: usize = 1;
-pub const L: usize = 2;
-pub const T: usize = 3;
-pub const R: usize = 4;
-pub const B: usize = 5;
-pub const CTR_X: usize = 6;
-pub const CTR_Y: usize = 7;
-pub const PRIM: usize = 17;
-pub const SEC: usize = 18;
-pub const SP: usize = 19;
-pub const L_MARG: usize = 22;
-pub const R_MARG: usize = 23;
-pub const T_MARG: usize = 24;
-pub const B_MARG: usize = 25;
-pub const BEG_PAD: usize = 26;
-pub const END_PAD: usize = 27;
-pub const COUNT: usize = 40;
-
-const NAMES: [&str; 40] = [
-    "w",
-    "h",
-    "l",
-    "t",
-    "r",
-    "b",
-    "ctrX",
-    "ctrY",
-    "lOff",
-    "tOff",
-    "rOff",
-    "bOff",
-    "ctrXOff",
-    "ctrYOff",
-    "wOff",
-    "hOff",
-    "diam",
-    "primFontSz",
-    "secFontSz",
-    "sp",
-    "sibSp",
-    "secSibSp",
-    "lMarg",
-    "rMarg",
-    "tMarg",
-    "bMarg",
-    "begPad",
-    "endPad",
-    "bendDist",
-    "connDist",
-    "stemThick",
-    "userA",
-    "userB",
-    "userC",
-    "userD",
-    "userE",
-    "userF",
-    "userG",
-    "userH",
-    "alignOff",
-];
-
-pub fn prop_index(name: &str) -> Option<usize> {
-    NAMES.iter().position(|n| *n == name)
-}
+/// Constraint targets visited before the search for a better fit stops.
+const MAX_WORK: usize = 1_500_000;
 
 /// Measures laid-out text; the caller owns the fonts.
 pub trait Measure {
-    /// The height in points of the text body `xml` set at `size` points in
-    /// `width` points, insets included.
-    fn height(&self, xml: &str, size: f32, width: f32) -> f32;
+    /// What the paragraphs of the text body `xml` wrap by, set at `size`.
+    fn pieces(&self, xml: &str, size: f32) -> Vec<Vec<Vec<WrapPiece>>>;
+}
+
+#[derive(Clone, Copy, PartialEq)]
+struct Key {
+    size: [f32; 2],
+    open: [bool; 2],
+    mult: [f32; 2],
 }
 
 #[derive(Clone)]
 pub struct St {
-    pub v: [f32; COUNT],
-    pub x: f32,
-    pub y: f32,
+    /// What constraints say, before multipliers.
+    v: [f32; COUNT],
+    /// Properties an ancestor's constraint set, which win over the node's own.
+    firm: u64,
+    /// What the content asked for, before multipliers.
+    grown: [f32; 2],
+    /// A size to fall back on.
+    spare: [f32; 2],
+    /// The least size an equal sibling asks for.
+    floor: [f32; 2],
+    pub mult: [f32; 2],
+    /// Shrinks all below this node, so that equal nodes stay equal.
+    pre: [f32; 2],
+    /// The room the children have.
+    pub inner: [f32; 2],
+    /// Left, top, width and height within the parent.
+    pub rect: [f32; 4],
+    /// The largest type size that fits.
+    cap: f32,
+    /// The height follows from text.
+    pub textual: bool,
+    laid: Option<Key>,
 }
 
 impl St {
     fn new() -> Self {
         Self {
             v: [f32::NAN; COUNT],
-            x: 0.0,
-            y: 0.0,
+            firm: 0,
+            grown: [f32::NAN; 2],
+            spare: [f32::NAN; 2],
+            floor: [f32::NAN; 2],
+            mult: [1.0; 2],
+            pre: [1.0; 2],
+            inner: [0.0; 2],
+            rect: [0.0; 4],
+            cap: f32::INFINITY,
+            textual: false,
+            laid: None,
         }
+    }
+
+    /// Forgets sizes, but not type sizes nor what makes equals equal.
+    fn clear(&mut self) {
+        let (cap, floor, pre) = (self.cap, self.floor, self.pre);
+        *self = Self::new();
+        (self.cap, self.floor, self.pre) = (cap, floor, pre);
     }
 }
 
@@ -103,23 +92,25 @@ pub struct Solver<'a, 'm> {
     pub tree: &'m Tree<'a>,
     pub model: &'m Model<'a>,
     pub st: Vec<St>,
-    pub body: Vec<Option<TextBody>>,
-    /// Whether the node's own box is where its text is set.
+    pub body: Vec<Option<TextBody<'a>>>,
+    /// Whether the node is where its words are set.
     pub texts: Vec<bool>,
-    measure: &'m dyn Measure,
-    locked: Vec<bool>,
-    pub overflow: bool,
+    /// Text ran out of room and was squeezed.
+    pub squeezed: bool,
+    /// How far a child of a cycle is turned with it.
+    pub turn: Vec<f32>,
+    /// Adjustments the placement works out for a shape.
+    pub adjust: HashMap<usize, Vec<(i32, f32)>>,
     work: usize,
-    pins: Vec<(usize, usize, f32)>,
+    /// Links nodes whose type sizes are equal, each to another or itself.
+    ties: Vec<usize>,
+    /// Sets of nodes equal in one direction, under the node that says so.
+    equals: Vec<(usize, usize, Vec<usize>)>,
 }
 
-type Equal = (usize, Vec<usize>);
-
-fn number_of(text: &str) -> f32 {
-    match text {
-        "INF" => f32::INFINITY,
-        other => other.parse().unwrap_or(f32::NAN),
-    }
+/// The larger, or the one that is a number.
+fn larger(a: f32, b: f32) -> f32 {
+    a.max(b)
 }
 
 impl<'a, 'm> Solver<'a, 'm> {
@@ -129,544 +120,722 @@ impl<'a, 'm> Solver<'a, 'm> {
         source: &str,
         measure: &'m dyn Measure,
     ) -> Self {
-        let body = tree
-            .nodes
-            .iter()
-            .map(|node| {
-                if node.shows.is_empty() {
-                    None
-                } else {
-                    TextBody::read(model, node, source)
-                }
-            })
-            .collect();
-        let body: Vec<Option<TextBody>> = body;
-        let texts = (0..tree.nodes.len())
+        let body: Vec<Option<TextBody<'a>>> = (0..tree.nodes.len())
             .map(|n| {
-                let node = &tree.nodes[n];
-                if body[n].is_none() {
-                    return false;
-                }
-                if node.alg == AlgKind::Tx {
-                    return true;
-                }
-                // A shape that is not a text box shows its words itself only
-                // when no text box beside it shows the same.
-                let first = node.shows.first();
-                !node.parent.is_some_and(|p| {
-                    tree.nodes[p].children.iter().any(|c| {
-                        *c != n
-                            && tree.nodes[*c].alg == AlgKind::Tx
-                            && tree.nodes[*c].shows.first() == first
-                    })
-                })
+                sets_text(tree, n)
+                    .then(|| TextBody::read(model, &tree.nodes[n], source, measure))
+                    .flatten()
             })
             .collect();
+        let texts = body.iter().map(Option::is_some).collect();
         Self {
             tree,
             model,
             st: vec![St::new(); tree.nodes.len()],
             body,
             texts,
-            measure,
-            locked: vec![false; tree.nodes.len()],
-            overflow: false,
+            squeezed: false,
+            turn: vec![0.0; tree.nodes.len()],
+            adjust: HashMap::new(),
             work: 0,
-            pins: Vec::new(),
+            ties: (0..tree.nodes.len()).collect(),
+            equals: Vec::new(),
         }
     }
 
     pub fn run(&mut self, width: f32, height: f32) {
-        self.st[0].v[W] = width;
-        self.st[0].v[H] = height;
-        self.layout(0);
+        self.st[0].rect = [0.0, 0.0, width, height];
+        self.settle();
+        let tree = self.tree;
+        for (n, node) in tree.nodes.iter().enumerate() {
+            for rule in &node.rules {
+                if rule.target.reach != Reach::Own && rule.prop == PRIM {
+                    self.search(n, rule);
+                }
+            }
+        }
     }
 
-    pub fn get(&self, n: usize, prop: usize) -> Option<f32> {
-        Some(self.st[n].v[prop])
-            .filter(|v| !v.is_nan())
-            .or_else(|| self.derived(n, prop))
+    /// The largest type size at which the text a rule speaks of leaves room
+    /// for everything in `n`.
+    fn search(&mut self, n: usize, rule: &Constraint<'a>) {
+        let free = |t: &usize| self.body[*t].as_ref().is_some_and(|b| b.fixed.is_none());
+        let targets: Vec<usize> = self.scope(n, &rule.target).into_iter().filter(free).collect();
+        let top = targets.iter().map(|t| self.font(*t)).fold(0.0, f32::max);
+        let floor = rule.value.filter(|v| v.is_finite()).unwrap_or(5.0);
+        if targets.is_empty() || top <= floor || self.roomy(n, &targets) {
+            return;
+        }
+        let before: Vec<f32> = self.st.iter().map(|s| s.cap).collect();
+        let (mut low, mut high) = (floor, top.ceil());
+        while high - low > 1.0 && self.work < MAX_WORK {
+            let middle = ((low + high) / 2.0).round();
+            self.attempt(&before, &targets, middle);
+            if self.roomy(n, &targets) {
+                low = middle;
+            } else {
+                high = middle;
+            }
+        }
+        self.attempt(&before, &targets, low);
     }
 
-    /// A box edge or size that the others in its direction settle.
-    fn derived(&self, n: usize, prop: usize) -> Option<f32> {
-        let v = &self.st[n].v;
-        let at = |p: usize| Some(v[p]).filter(|x| x.is_finite());
+    fn attempt(&mut self, before: &[f32], targets: &[usize], size: f32) {
+        for (st, cap) in self.st.iter_mut().zip(before) {
+            st.cap = *cap;
+        }
+        for t in targets {
+            self.st[*t].cap = size;
+        }
+        self.settle();
+    }
+
+    /// Whether the text below `n` has the room it needs.
+    fn roomy(&self, n: usize, targets: &[usize]) -> bool {
+        if self.squeezed {
+            return false;
+        }
+        let bottom = self.top_of(n) + self.st[n].rect[3];
+        let textual = (n + 1..self.tree.nodes[n].end).filter(|t| self.st[*t].textual);
+        targets.iter().copied().chain(textual).all(|t| {
+            self.top_of(t) + self.st[t].rect[3] <= bottom + 0.5
+                && (!self.texts[t] || self.fits(t, self.font(t), self.st[t].rect[3]))
+        })
+    }
+
+    fn top_of(&self, mut n: usize) -> f32 {
+        let mut top = self.st[n].rect[1];
+        while let Some(parent) = self.tree.nodes[n].parent {
+            top += self.st[parent].rect[1];
+            n = parent;
+        }
+        top
+    }
+
+    /// Lays everything out and shrinks type to fit, until neither changes.
+    fn settle(&mut self) {
+        for _ in 0..6 {
+            for st in &mut self.st {
+                st.floor = [f32::NAN; 2];
+                st.pre = [1.0; 2];
+            }
+            self.place_all();
+            for _ in 0..2 {
+                if !self.equalize() {
+                    break;
+                }
+                self.place_all();
+            }
+            let changed = self.shrink_type();
+            if !changed || self.work > MAX_WORK || !self.st.iter().any(|s| s.textual) {
+                break;
+            }
+        }
+    }
+
+    fn place_all(&mut self) {
+        let [_, _, w, h] = self.st[0].rect;
+        for st in &mut self.st {
+            st.clear();
+        }
+        self.equals.clear();
+        self.squeezed = false;
+        self.st[0].rect = [0.0, 0.0, w, h];
+        self.apply(0, true);
+        self.layout(0, [w, h], [false; 2]);
+    }
+
+    /// Notes what keeps equal nodes equal; true when that changes the layout.
+    fn equalize(&mut self) -> bool {
+        let mut changed = false;
+        for (owner, axis, targets) in std::mem::take(&mut self.equals) {
+            let mult = self.st[owner].mult[axis] * self.st[owner].pre[axis];
+            let share = |t: &usize| self.st[*t].mult[axis] / mult.max(1e-6);
+            let least = targets.iter().map(share).fold(f32::INFINITY, f32::min);
+            let most = targets.iter().map(share).fold(0.0, f32::max);
+            if least > 0.0 && most > least * 1.005 {
+                self.st[owner].pre[axis] *= least;
+                changed = true;
+            }
+            let raw = |t: &usize| larger(self.st[*t].grown[axis], self.st[*t].floor[axis]);
+            let asked = targets.iter().map(raw).fold(f32::NAN, f32::max);
+            if !asked.is_finite() {
+                continue;
+            }
+            for t in &targets {
+                let have = larger(
+                    larger(self.st[*t].grown[axis], self.st[*t].floor[axis]),
+                    self.st[*t].v[axis],
+                );
+                if have.is_nan() || have < asked * 0.995 {
+                    self.st[*t].floor[axis] = asked;
+                    changed = true;
+                }
+            }
+        }
+        changed
+    }
+
+    pub fn node(&self, n: usize) -> &'m PNode<'a> {
+        &self.tree.nodes[n]
+    }
+
+    fn raw(&self, n: usize, prop: usize) -> f32 {
+        let st = &self.st[n];
+        match prop {
+            W | H => {
+                let v = Some(st.v[prop]).filter(|v| v.is_finite());
+                let grown = larger(st.grown[prop], st.floor[prop]);
+                let own = larger(v.unwrap_or(f32::NAN), grown);
+                if own.is_nan() { st.spare[prop] } else { own }
+            }
+            PRIM | SEC if st.v[prop].is_nan() => f32::NAN,
+            PRIM | SEC => match self.body[n].as_ref().and_then(|b| b.fixed) {
+                Some(size) => size,
+                None => st.v[prop].min(st.cap),
+            },
+            _ => st.v[prop],
+        }
+    }
+
+    /// A stated or measured length on the page, in millimetres.
+    pub fn stated(&self, n: usize, prop: usize) -> Option<f32> {
+        let raw = self.raw(n, prop);
+        let mult = axis(prop).map_or(1.0, |a| self.st[n].mult[a]);
+        Some(raw * mult).filter(|v| v.is_finite())
+    }
+
+    /// Width and height as drawn, with the author's own scale.
+    pub fn size(&self, n: usize) -> [f32; 2] {
+        let scale = self.node(n).tweak.scale;
+        [W, H].map(|a| self.stated(n, a).unwrap_or(0.0) * scale[a])
+    }
+
+    /// Whether anything but the room at hand sizes the node this way.
+    fn sized(&self, n: usize, axis: usize) -> bool {
+        let st = &self.st[n];
+        st.v[axis].is_finite() || !st.grown[axis].is_nan() || !st.floor[axis].is_nan()
+    }
+
+    /// A length within the parent, from the others in its direction if need be.
+    pub fn length(&self, n: usize, prop: usize) -> Option<f32> {
         let (start, end, size, center) = match prop {
             W | L | R | CTR_X => (L, R, W, CTR_X),
             H | T | B | CTR_Y => (T, B, H, CTR_Y),
-            _ => return None,
+            _ => return self.stated(n, prop),
         };
+        let offset = |p: usize| match p {
+            W => W_OFF,
+            H => H_OFF,
+            _ => p + L_OFF - L,
+        };
+        let at = |p: usize| Some(self.stated(n, p)? + self.stated(n, offset(p)).unwrap_or(0.0));
+        let whole = || Some(at(size)?.max(0.0) * self.node(n).tweak.scale[size]);
+        let size_now = self
+            .sized(n, size)
+            .then(whole)
+            .flatten()
+            .or_else(|| Some(at(end)? - at(start)?))
+            .or_else(whole);
+        if prop == size {
+            return size_now;
+        }
+        if self.st[n].v[prop].is_finite() {
+            return at(prop);
+        }
+        let begin = at(start)
+            .or_else(|| Some(at(end)? - size_now?))
+            .or_else(|| Some(at(center)? - size_now? / 2.0));
         match prop {
-            p if p == size => Some(at(end)? - at(start)?)
-                .or_else(|| Some((at(center)? - at(start)?) * 2.0))
-                .or_else(|| Some((at(end)? - at(center)?) * 2.0)),
-            p if p == start => at(end)
-                .zip(at(size))
-                .map(|(e, s)| e - s)
-                .or_else(|| at(center).zip(at(size)).map(|(c, s)| c - s / 2.0)),
-            p if p == end => at(start)
-                .zip(at(size))
-                .map(|(a, s)| a + s)
-                .or_else(|| at(center).zip(at(size)).map(|(c, s)| c + s / 2.0)),
-            _ => at(start)
-                .zip(at(end))
-                .map(|(a, b)| (a + b) / 2.0)
-                .or_else(|| at(start).zip(at(size)).map(|(a, s)| a + s / 2.0)),
+            p if p == start => begin,
+            p if p == end => Some(begin.unwrap_or(0.0) + size_now?),
+            _ => Some(begin.unwrap_or(0.0) + size_now? / 2.0),
         }
     }
 
-    pub fn size(&self, n: usize) -> (f32, f32) {
-        (
-            self.get(n, W).filter(|v| v.is_finite()).unwrap_or(0.0),
-            self.get(n, H).filter(|v| v.is_finite()).unwrap_or(0.0),
-        )
+    fn accepts(&self, target: &Target<'_>, n: usize) -> bool {
+        let node = &self.tree.nodes[n];
+        target.accepts(node.name, self.model.kind(node.point))
     }
 
-    fn matches(&self, n: usize, name: Option<&str>, kind: Option<&str>) -> bool {
+    pub fn scope(&self, n: usize, target: &Target<'_>) -> Vec<usize> {
         let node = &self.tree.nodes[n];
-        if name.is_some_and(|name| node.name != name) {
+        let accepts = |c: &usize| self.accepts(target, *c);
+        match target.reach {
+            Reach::Own => vec![n],
+            Reach::Children => node.children.iter().copied().filter(accepts).collect(),
+            Reach::Below => (n + 1..node.end).filter(accepts).collect(),
+        }
+    }
+
+    fn first(&self, n: usize, target: &Target<'_>) -> Option<usize> {
+        let node = &self.tree.nodes[n];
+        let accepts = |c: &usize| self.accepts(target, *c);
+        match target.reach {
+            Reach::Own => Some(n),
+            Reach::Children => node.children.iter().copied().find(accepts),
+            Reach::Below => (n + 1..node.end).find(accepts),
+        }
+    }
+
+    /// What a constraint refers to, in the units of the property it sets.
+    fn referred(&self, n: usize, c: &Constraint<'a>, own: bool) -> Option<(usize, f32)> {
+        let (prop, target) = c.reference?;
+        let source = self.first(n, &target)?;
+        let (from, to) = (axis(prop), axis(c.prop));
+        let mult = self.st[source].mult;
+        let places = to.is_some() && c.prop > H;
+        let value = if source == n && !own && prop <= H {
+            self.st[n].inner[prop]
+        } else if from.is_some() && (prop > H || places) {
+            // Places follow the size drawn; sizes the one before scaling.
+            self.length(source, prop)?
+        } else {
+            self.raw(source, prop) * from.map_or(1.0, |a| mult[a])
+        };
+        let value = match (from, to) {
+            (Some(_), Some(to)) => value / mult[to].max(1e-6),
+            _ => value,
+        };
+        Some((source, value * c.factor.unwrap_or(1.0))).filter(|(_, v)| !v.is_nan())
+    }
+
+    /// Applies one list: the constraints `n` puts on itself, or on others.
+    pub fn apply(&mut self, n: usize, own: bool) {
+        let tree = self.tree;
+        // Twice, as a constraint may refer to one that comes later.
+        for round in 0..2 {
+            let mut waiting = false;
+            for c in &tree.nodes[n].constraints {
+                if (c.target.reach == Reach::Own) == own {
+                    waiting |= !self.apply_one(n, c, own, round == 0);
+                }
+            }
+            if !waiting {
+                break;
+            }
+        }
+    }
+
+    fn apply_one(&mut self, n: usize, c: &Constraint<'a>, own: bool, first: bool) -> bool {
+        let is_type = |prop: usize| prop == PRIM || prop == SEC;
+        let on_type = c.reference.is_some_and(|r| is_type(r.0));
+        let targets = self.scope(n, &c.target);
+        self.work += targets.len() + 1;
+        let referred = self.referred(n, c, own);
+        if c.op == Op::Equal && first {
+            if is_type(c.prop) {
+                self.tie(&targets, referred.filter(|_| on_type).map(|r| r.0));
+            } else if c.prop <= H && targets.len() > 1 {
+                self.equals.push((n, c.prop, targets.clone()));
+            }
+        }
+        if c.reference.is_some() && referred.is_none() {
             return false;
         }
-        match kind {
-            None | Some("all") => true,
-            Some("node") => matches!(self.model.kind(node.point), Kind::Node | Kind::Doc),
-            Some("sibTrans") => self.model.kind(node.point) == Kind::SibTrans,
-            Some("parTrans") => self.model.kind(node.point) == Kind::ParTrans,
-            Some("asst") => self.model.kind(node.point) == Kind::Asst,
-            Some("doc") => self.model.kind(node.point) == Kind::Doc,
-            Some("nonAsst") => self.model.kind(node.point) != Kind::Asst,
-            Some(_) => true,
-        }
-    }
-
-    fn scope(&self, n: usize, scope: &str, name: Option<&str>, kind: Option<&str>) -> Vec<usize> {
-        match scope {
-            "ch" => self.tree.nodes[n]
-                .children
-                .iter()
-                .copied()
-                .filter(|c| self.matches(*c, name, kind))
-                .collect(),
-            "des" => {
-                let mut found = Vec::new();
-                let mut stack: Vec<usize> =
-                    self.tree.nodes[n].children.iter().rev().copied().collect();
-                while let Some(top) = stack.pop() {
-                    if self.matches(top, name, kind) {
-                        found.push(top);
-                    }
-                    stack.extend(self.tree.nodes[top].children.iter().rev());
+        let value = referred.map(|r| r.1).or(c.value);
+        let bit = 1u64 << c.prop;
+        for t in targets {
+            let st = &mut self.st[t];
+            let have = st.v[c.prop];
+            let Some(value) = value else {
+                // A bare constraint only declares its property, as zero.
+                if own && have.is_nan() && c.op != Op::Equal && !is_type(c.prop) {
+                    st.v[c.prop] = 0.0;
                 }
-                found
+                continue;
+            };
+            if own && c.op == Op::Set && st.firm & bit != 0 {
+                continue;
             }
-            _ => vec![n],
-        }
-    }
-
-    /// Applies one constraint; `false` when it refers to what is not yet known.
-    fn apply(&mut self, n: usize, c: Node<'a>, own: bool, reapply: bool) -> Option<Option<Equal>> {
-        let scope = c.attribute("for").unwrap_or("self");
-        if (scope == "self") != own {
-            return Some(None);
-        }
-        let Some(prop) = c.attribute("type").and_then(prop_index) else {
-            return Some(None);
-        };
-        let op = c.attribute("op").unwrap_or("none");
-        let name = c.attribute("forName");
-        let kind = c.attribute("ptType");
-        let targets = self.scope(n, scope, name, kind);
-        let reference = c.attribute("refType").filter(|r| *r != "none");
-        if op == "equ" && reference.is_none() && c.attribute("val").is_none() {
-            return Some(Some((prop, targets)));
-        }
-        let fonts = prop == PRIM || prop == SEC;
-        let value = match reference {
-            Some(kind_name) => {
-                let ref_prop = prop_index(kind_name)?;
-                let ref_scope = c.attribute("refFor").unwrap_or("self");
-                let found = self.scope(
-                    n,
-                    ref_scope,
-                    c.attribute("refForName"),
-                    c.attribute("refPtType"),
-                );
-                let source = *found.first()?;
-                let base = self.get(source, ref_prop)?;
-                base * c.attribute("fact").map_or(1.0, number_of)
-            }
-            None => {
-                if fonts && reapply {
-                    return Some(None);
-                }
-                if c.attribute("val").is_none()
-                    && c.attribute("type").is_some_and(|t| t.starts_with("user"))
-                {
-                    return Some(None);
-                }
-                c.attribute("val").map_or(0.0, number_of)
-            }
-        };
-        if value.is_nan() {
-            return Some(None);
-        }
-        for t in targets.iter().copied() {
-            let slot = &mut self.st[t].v[prop];
-            let have = *slot;
-            *slot = match op {
-                "gte" if !have.is_nan() => have.max(value),
-                "lte" if !have.is_nan() => have.min(value),
-                _ if fonts && reference.is_none() && !have.is_nan() => have.min(value),
+            st.v[c.prop] = match c.op {
+                Op::AtLeast => larger(have, value),
+                Op::AtMost => have.min(value),
                 _ => value,
             };
+            if !own {
+                st.firm |= bit;
+            }
+            st.textual |= c.prop == H && on_type;
         }
-        Some((op == "equ").then_some((prop, targets)))
+        true
     }
 
-    fn apply_all(&mut self, n: usize, own: bool, reapply: bool) -> Vec<Equal> {
-        let list = self.tree.nodes[n].constraints.clone();
-        let mut equal = Vec::new();
-        let mut waiting = Vec::new();
-        for c in list {
-            match self.apply(n, c, own, reapply) {
-                Some(Some(e)) => equal.push(e),
-                Some(None) => {}
-                None => waiting.push(c),
-            }
+    fn root_of(&self, mut n: usize) -> usize {
+        while self.ties[n] != n {
+            n = self.ties[n];
         }
-        for _ in 0..3 {
-            if waiting.is_empty() {
+        n
+    }
+
+    fn tie(&mut self, targets: &[usize], source: Option<usize>) {
+        let mut shared: Option<usize> = None;
+        for t in targets.iter().copied().chain(source) {
+            let own = self.root_of(t);
+            let root = *shared.get_or_insert(own);
+            self.ties[own] = root;
+            // Keeps the chains short.
+            self.ties[t] = root;
+        }
+    }
+
+    /// Shrinks one direction of everything from `n` down.
+    pub fn shrink(&mut self, n: usize, axis: usize, by: f32) {
+        for st in &mut self.st[n..self.tree.nodes[n].end] {
+            st.mult[axis] *= by;
+        }
+    }
+
+    /// Places all below `n` in `size`. An open direction has no end, and its
+    /// extent is what the content asks for.
+    pub fn layout(&mut self, n: usize, size: [f32; 2], open: [bool; 2]) {
+        let node = self.node(n);
+        let (mult, pre) = (self.st[n].mult, self.st[n].pre);
+        let key = Key { size, open, mult };
+        if node.children.is_empty() || self.st[n].laid == Some(key) {
+            return;
+        }
+        for st in &mut self.st[n + 1..node.end] {
+            st.mult = [mult[0] * pre[0], mult[1] * pre[1]];
+            st.laid = None;
+        }
+        self.st[n].inner = size;
+        match node.alg {
+            AlgKind::HierRoot | AlgKind::HierChild => super::hier::place(self, n, size),
+            AlgKind::Pyra => super::pyra::place(self, n, size),
+            _ => self.layout_plain(n, size, open),
+        }
+        self.st[n].laid = Some(key);
+    }
+
+    fn layout_plain(&mut self, n: usize, size: [f32; 2], open: [bool; 2]) {
+        let kids = &self.node(n).children;
+        for pass in 0..4 {
+            self.st[n].inner = algs::room(self.node(n), size).1;
+            self.apply(n, false);
+            let mut grew = false;
+            for &c in kids {
+                self.apply(c, true);
+                self.set_spare(n, c);
+                grew |= self.measure(n, c, pass == 0);
+            }
+            if grew {
+                self.apply(n, false);
+                for &c in kids {
+                    self.apply(c, true);
+                }
+            }
+            if !algs::place(self, n, kids, size, open) || self.work > MAX_WORK * 2 {
                 break;
             }
-            let mut still = Vec::new();
-            for c in waiting {
-                if self.apply(n, c, own, reapply).is_none() {
-                    still.push(c);
-                }
-            }
-            waiting = still;
         }
-        for (t, prop, value) in self.pins.clone() {
-            if own == (t == n) {
-                self.st[t].v[prop] = value;
-            }
-        }
-        equal
-    }
-
-    /// The work budget ran out, so the sizes cannot be trusted.
-    pub fn exhausted(&self) -> bool {
-        self.work > MAX_WORK
-    }
-
-    pub fn layout(&mut self, n: usize) {
-        self.work += 1;
-        if self.work > MAX_WORK {
-            self.overflow = false;
-            return;
-        }
-        let groups = self.apply_all(n, false, false);
-        self.run_fonts(n, &groups);
-    }
-
-    fn run_fonts(&mut self, n: usize, groups: &[Equal]) {
-        let font_targets: Vec<usize> = groups
-            .iter()
-            .filter(|g| g.0 == PRIM)
-            .flat_map(|g| g.1.iter().copied())
-            .filter(|t| !self.body[*t].as_ref().is_some_and(|b| b.fixed))
-            .collect();
-        let mut font_targets = font_targets;
-        for rule in self.tree.nodes[n].rules.clone() {
-            let scope = rule.attribute("for").unwrap_or("self");
-            if rule.attribute("type") == Some("primFontSz") && scope != "self" {
-                let found = self.scope(
-                    n,
-                    scope,
-                    rule.attribute("forName"),
-                    rule.attribute("ptType"),
-                );
-                for t in found {
-                    if !font_targets.contains(&t) && !self.body[t].as_ref().is_some_and(|b| b.fixed)
-                    {
-                        font_targets.push(t);
-                    }
-                }
-            }
-        }
-        for t in &font_targets {
-            self.apply_all(*t, true, false);
-        }
-        let floor = self.font_floor(n, &font_targets);
-        let top = font_targets
-            .iter()
-            .filter_map(|t| self.get(*t, PRIM))
-            .fold(f32::MIN, f32::max);
-        if font_targets.is_empty() || floor.is_none() || top <= floor.unwrap_or(0.0) {
-            self.layout_children(n);
-            return;
-        }
-        let floor = floor.unwrap_or(5.0);
-        let start: Vec<(usize, f32)> = font_targets
-            .iter()
-            .filter_map(|t| Some((*t, self.get(*t, PRIM)?)))
-            .collect();
-        let saved = self.overflow;
-        let trial = |this: &mut Self, size: f32| -> bool {
-            for (t, initial) in &start {
-                this.st[*t].v[PRIM] = initial.min(size);
-                this.locked[*t] = true;
-            }
-            this.overflow = false;
-            this.apply_all(n, false, true);
-            for (t, initial) in &start {
-                this.st[*t].v[PRIM] = initial.min(size);
-            }
-            this.layout_children(n);
-            !this.overflow
-        };
-        let mut best = floor;
-        if trial(self, top) {
-            best = top;
-        } else {
-            let (mut low, mut high) = (floor, top);
-            while high - low > 0.5 && self.work < MAX_WORK {
-                let mid = (low + high).round() / 2.0;
-                let mid = mid.clamp(low + 0.5, high - 0.5);
-                if trial(self, mid) {
-                    low = mid;
-                } else {
-                    high = mid;
-                }
-            }
-            best = best.max(low);
-            trial(self, best);
-        }
-        let fits = !self.overflow;
-        for (t, _) in &start {
-            self.locked[*t] = false;
-        }
-        self.overflow = saved || (!fits && best <= floor + 0.01);
-    }
-
-    /// The smallest size the rules allow, when they allow a smaller one.
-    fn font_floor(&self, n: usize, targets: &[usize]) -> Option<f32> {
-        let limit = |rule: &Node<'_>| -> Option<f32> {
-            if rule.attribute("type") != Some("primFontSz") {
-                return None;
-            }
-            rule.attribute("val")?.parse::<f32>().ok()
-        };
-        let mut found: Vec<f32> = self.tree.nodes[n]
-            .rules
-            .iter()
-            .filter(|r| r.attribute("for").is_some_and(|f| f != "self"))
-            .filter_map(limit)
-            .collect();
-        if found.is_empty() {
-            found = targets
-                .iter()
-                .flat_map(|t| self.tree.nodes[*t].rules.iter().filter_map(limit))
-                .collect();
-        }
-        found.into_iter().reduce(f32::max)
-    }
-
-    fn layout_children(&mut self, n: usize) {
-        let kids = self.tree.nodes[n].children.clone();
-        if kids.is_empty() {
-            return;
-        }
-        let composite = self.tree.nodes[n].alg == AlgKind::Composite;
-        for c in &kids {
-            self.apply_all(*c, true, false);
-        }
-        if !composite {
-            for c in &kids {
-                self.grow(n, *c, true);
-            }
-        }
-        algs::place(self, n, &kids);
-        if composite {
-            for c in &kids {
-                self.grow(n, *c, false);
-            }
-        }
-        for c in kids {
-            self.layout(c);
+        for &c in kids {
+            let [_, _, w, h] = self.st[c].rect;
+            self.layout(c, [w, h], [false; 2]);
         }
     }
 
-    fn is_text(&self, c: usize) -> bool {
-        self.texts[c]
+    /// Whether a line of children runs this way, so that a child without a
+    /// size there takes what it needs.
+    fn along(&self, parent: usize, axis: usize) -> bool {
+        let node = self.node(parent);
+        let down = matches!(node.param("linDir"), Some("fromT" | "fromB"));
+        node.alg == AlgKind::Lin && (axis == 1) == down
     }
 
-    /// Growth of a child to fit what it holds, where its rules allow.
-    fn grow(&mut self, parent: usize, c: usize, default_size: bool) {
-        let (pw, ph) = self.size(parent);
-        let mut natural: Vec<usize> = Vec::new();
-        if default_size {
-            let line = self.tree.nodes[parent].alg == AlgKind::Lin;
-            let horizontal = !matches!(
-                self.tree.nodes[parent].param("linDir"),
-                Some("fromT" | "fromB")
-            );
-            for (prop, space) in [(W, pw), (H, ph)] {
-                if self.get(c, prop).is_none() {
-                    self.st[c].v[prop] = space;
-                    if line && (prop == W) == horizontal {
-                        natural.push(prop);
-                    }
-                }
-            }
-        }
-        let infinite_w = self.st[c].v[W].is_infinite();
-        let infinite_h = self.st[c].v[H].is_infinite();
-        if infinite_w {
-            self.st[c].v[W] = pw;
-        }
-        if infinite_h {
-            self.st[c].v[H] = ph;
-        }
-        if self.is_text(c) {
-            self.fit_text(c);
-        }
-        if !natural.is_empty() {
-            self.natural(c, &natural);
-        }
-        let grows = self.tree.nodes[c].rules.iter().any(|r| {
-            r.attribute("for").is_none_or(|f| f == "self")
-                && matches!(r.attribute("type"), Some("h" | "w"))
-        });
-        if (grows || infinite_h || infinite_w) && !self.tree.nodes[c].children.is_empty() {
-            self.layout(c);
-            let (right, bottom) = self.extent(c);
-            let (w, h) = self.size(c);
-            if infinite_w || grows && right > w {
-                self.st[c].v[W] = right.max(if infinite_w { 0.0 } else { w });
-            }
-            if infinite_h || grows && bottom > h {
-                self.st[c].v[H] = bottom.max(if infinite_h { 0.0 } else { h });
-            }
+    /// Children fill what nothing else sizes.
+    fn set_spare(&mut self, parent: usize, c: usize) {
+        for axis in 0..2 {
+            let line = self.along(parent, axis) && !(self.texts[c] && axis == 0);
+            let room = if line { 0.0 } else { self.st[parent].inner[axis] };
+            self.st[c].spare[axis] = room / self.st[c].mult[axis].max(1e-6);
         }
     }
 
-    /// The size a node's content asks for, in the directions given.
-    fn natural(&mut self, c: usize, props: &[usize]) {
-        if self.tree.nodes[c].children.is_empty() {
-            if props.contains(&H) && self.is_text(c) {
-                let font = self.get(c, PRIM).filter(|f| f.is_finite()).unwrap_or(18.0);
-                let w = self.size(c).0;
-                self.st[c].v[H] = self.needed(c, font, w);
-            } else {
-                for p in props {
-                    self.st[c].v[*p] = 0.0;
-                }
+    /// Lets a child grow to what it holds, where its rules or the lack of a
+    /// size allow; true when it did.
+    fn measure(&mut self, parent: usize, c: usize, first: bool) -> bool {
+        let node = self.node(c);
+        let mut open = [false; 2];
+        let mut free = [false; 2];
+        for axis in 0..2 {
+            let endless = node.rules.iter().any(|r| {
+                r.target.reach == Reach::Own && r.prop == axis && r.value == Some(f32::INFINITY)
+            });
+            let v = self.st[c].v[axis];
+            free[axis] = v.is_infinite() || v.is_nan() && self.along(parent, axis);
+            open[axis] = endless || free[axis];
+        }
+        if self.texts[c] {
+            return first && self.grow_text(c, free[1]);
+        }
+        if node.children.is_empty() || open == [false; 2] {
+            return false;
+        }
+        if !first {
+            return self.st[c].grown.iter().any(|g| !g.is_nan());
+        }
+        self.st[c].grown = [f32::NAN; 2];
+        let mut size = self.size(c);
+        for axis in 0..2 {
+            if free[axis] && self.st[c].v[axis].is_infinite() {
+                size[axis] = self.st[parent].inner[axis];
             }
-            return;
         }
-        let saved = self.overflow;
-        self.layout(c);
-        self.overflow = saved;
-        let (right, bottom) = self.extent(c);
-        for p in props {
-            self.st[c].v[*p] = if *p == W { right } else { bottom };
+        self.layout(c, size, open);
+        let reach = self.reach(c);
+        let textual = self.st[c + 1..node.end].iter().any(|st| st.textual);
+        let mut grew = false;
+        for axis in 0..2 {
+            let scale = node.tweak.scale[axis] * self.st[c].mult[axis];
+            let raw = reach[axis] / scale.max(1e-6);
+            if open[axis] && (free[axis] || raw > self.st[c].v[axis]) {
+                self.st[c].grown[axis] = raw;
+                grew = true;
+            }
         }
+        self.st[c].textual |= textual && grew;
+        grew
     }
 
-    /// How far down and right the children of `c` reach.
-    pub fn extent(&self, c: usize) -> (f32, f32) {
-        let mut right = 0.0f32;
-        let mut bottom = 0.0f32;
-        for k in &self.tree.nodes[c].children {
-            let (w, h) = self.size(*k);
-            right = right.max(self.st[*k].x + w);
-            bottom = bottom.max(self.st[*k].y + h);
+    /// How far right and down the children of `n` reach.
+    pub fn reach(&self, n: usize) -> [f32; 2] {
+        let mut out = [0.0f32; 2];
+        for k in &self.node(n).children {
+            let [x, y, w, h] = self.st[*k].rect;
+            out = [out[0].max(x + w), out[1].max(y + h)];
         }
-        (right, bottom)
+        out
     }
 
-    pub fn margin(&self, c: usize, which: usize, font: f32, w: f32, h: f32) -> f32 {
-        for k in &self.tree.nodes[c].constraints {
-            if k.attribute("type") != NAMES.get(which).copied()
-                || k.attribute("for").is_some_and(|f| f != "self")
-            {
+    /// The tallest box the rules allow at this type size, from one of `base`.
+    fn allowance(&self, c: usize, font: f32, base: f32) -> f32 {
+        let mut limit = base;
+        for rule in &self.node(c).rules {
+            if rule.target.reach != Reach::Own {
                 continue;
             }
-            let reference = k.attribute("refType").filter(|r| *r != "none");
-            let fact = k.attribute("fact").map_or(1.0, number_of);
-            return match reference {
-                Some("primFontSz") => font * fact,
-                Some("w") => w * fact,
-                Some("h") => h * fact,
-                Some(other) => prop_index(other)
-                    .and_then(|p| self.get(c, p))
-                    .map_or(0.0, |v| v * fact),
-                None => k.attribute("val").map_or(0.0, number_of).max(0.0),
-            };
-        }
-        match self.get(c, which) {
-            Some(v) if v.is_finite() => v,
-            _ => font * 0.56,
-        }
-    }
-
-    pub fn insets(&self, c: usize, font: f32) -> [f32; 4] {
-        let (w, h) = self.size(c);
-        [L_MARG, T_MARG, R_MARG, B_MARG].map(|m| self.margin(c, m, font, w, h))
-    }
-
-    fn needed(&self, c: usize, font: f32, w: f32) -> f32 {
-        let Some(body) = &self.body[c] else {
-            return 0.0;
-        };
-        let insets = self.insets(c, font);
-        let xml = body.xml(None, insets, super::text::anchor_of(&self.tree.nodes[c]));
-        self.measure.height(&xml, font, w * PT_PER_MM) / PT_PER_MM
-    }
-
-    /// Settles the size of a node's text, growing the node where its rules say.
-    fn fit_text(&mut self, c: usize) {
-        let (w, mut h) = self.size(c);
-        if w <= 0.0 {
-            return;
-        }
-        let mut font = self.get(c, PRIM).filter(|f| f.is_finite()).unwrap_or(18.0);
-        let fixed = self.body[c].as_ref().is_some_and(|b| b.fixed);
-        let locked = self.locked[c] || fixed;
-        let fits = |this: &Self, font: f32, h: f32| this.needed(c, font, w) <= h + 0.2;
-        let rules = self.tree.nodes[c].rules.clone();
-        let mut ok = fits(self, font, h);
-        for rule in rules {
-            if ok {
-                break;
-            }
-            if rule.attribute("for").is_some_and(|f| f != "self") {
-                continue;
-            }
-            let limit = rule.attribute("val").map_or(f32::NAN, number_of);
-            match rule.attribute("type") {
-                Some("h") if !limit.is_nan() => {
-                    let need = self.needed(c, font, w);
-                    h = h.max(need.min(limit.max(h)));
-                    ok = fits(self, font, h);
-                }
-                Some("primFontSz") if !locked && !limit.is_nan() => {
-                    let mut size = font;
-                    while size > limit && !fits(self, size, h) {
-                        size = (size - 0.5).max(limit);
-                    }
-                    font = size;
-                    ok = fits(self, font, h);
-                }
+            match (rule.prop, rule.value, rule.factor) {
+                // Type shrinks this far before the box grows any more.
+                (PRIM | SEC, Some(value), _) if value < font => break,
+                (H, Some(value), _) => limit = limit.max(value * self.st[c].mult[1]),
+                (H, None, Some(factor)) => limit = limit.max(base * factor),
                 _ => {}
             }
         }
-        if !ok && !fixed {
-            self.overflow = true;
-        }
-        self.st[c].v[H] = h;
-        self.st[c].v[PRIM] = font;
+        limit
     }
+
+    fn grow_text(&mut self, c: usize, free: bool) -> bool {
+        self.st[c].grown[1] = f32::NAN;
+        let [w, h] = self.size(c);
+        let font = self.font(c);
+        let (h, limit) = if free {
+            (0.0, f32::INFINITY)
+        } else {
+            (h, self.allowance(c, font, h))
+        };
+        if limit <= h + 0.01 || w <= 0.0 {
+            return false;
+        }
+        self.st[c].textual = true;
+        // A shape's outline takes room from the words as it grows.
+        let mut need = h;
+        for _ in 0..3 {
+            let (room, words) = self.room_and_need(c, font, [w, need.max(1.0)]);
+            if words <= room + 0.01 {
+                break;
+            }
+            need += words - room;
+        }
+        let need = need.min(limit);
+        if need <= h {
+            return false;
+        }
+        let scale = self.node(c).tweak.scale[1] * self.st[c].mult[1];
+        self.st[c].grown[1] = need / scale.max(1e-6);
+        true
+    }
+
+    /// The type size of the first level.
+    pub fn font(&self, n: usize) -> f32 {
+        if let Some(size) = self.body[n].as_ref().and_then(|b| b.fixed) {
+            return size;
+        }
+        let v = &self.st[n].v;
+        let stated = [PRIM, SEC].into_iter().find(|p| v[*p].is_finite());
+        let size = stated.map_or(65.0, |p| v[p]);
+        size.min(self.st[n].cap).max(1.0)
+    }
+
+    /// The type size of the levels below the first, when that has `first`.
+    pub fn second(&self, n: usize, first: f32) -> f32 {
+        let v = &self.st[n].v;
+        let share = match (v[PRIM], v[SEC]) {
+            (p, s) if p > 0.0 && s > 0.0 => (s / p).min(1.0),
+            (_, s) if s > 0.0 => 1.0,
+            _ => SECOND,
+        };
+        (first * share).round().max(1.0)
+    }
+
+    pub fn insets(&self, n: usize, font: f32) -> [f32; 4] {
+        let mut out = [font * 0.56, font * 0.32, font * 0.56, font * 0.32];
+        for (slot, prop) in out.iter_mut().zip([L_MARG, T_MARG, R_MARG, B_MARG]) {
+            let own = |c: &&Constraint<'a>| c.prop == prop && c.target.reach == Reach::Own;
+            // Margins that go by the type size follow the size being tried.
+            let by_type = self.node(n).constraints.iter().rfind(own).and_then(|c| {
+                let (reference, _) = c.reference.filter(|r| r.0 == PRIM || r.0 == SEC)?;
+                let size = if reference == PRIM {
+                    font
+                } else {
+                    self.second(n, font)
+                };
+                Some(size * c.factor.unwrap_or(1.0))
+            });
+            let stated = self.stated(n, prop).map(|v| v.max(0.0));
+            *slot = by_type.or(stated).unwrap_or(*slot);
+        }
+        match &self.body[n] {
+            Some(body) => body.insets(out),
+            None => out,
+        }
+    }
+
+    /// The width and height words have in a box of this size.
+    fn room(&self, n: usize, font: f32, size: [f32; 2]) -> [f32; 2] {
+        let [_, _, mut w, mut h] = self.text_area(n, [0.0, 0.0, size[0], size[1]]);
+        if self.body[n].as_ref().is_some_and(|b| b.vertical) {
+            std::mem::swap(&mut w, &mut h);
+        }
+        let [l, t, r, b] = self.insets(n, font).map(|v| v / PT_PER_MM);
+        [(w - l - r).max(0.0), h - t - b]
+    }
+
+    /// The height the words have in a box of this size, and the one they need.
+    fn room_and_need(&self, n: usize, font: f32, size: [f32; 2]) -> (f32, f32) {
+        let [w, h] = self.room(n, font, size);
+        (h, self.needs(n, font, w).0)
+    }
+
+    fn needs(&self, n: usize, font: f32, width: f32) -> (f32, bool) {
+        self.body[n].as_ref().map_or((0.0, true), |body| {
+            let (need, whole) = body.needs(font, self.second(n, font), width * PT_PER_MM);
+            (need / PT_PER_MM, whole)
+        })
+    }
+
+    fn fits(&self, n: usize, font: f32, height: f32) -> bool {
+        let [w, h] = self.room(n, font, [self.st[n].rect[2], height]);
+        let (need, whole) = self.needs(n, font, w);
+        whole && need <= h + 0.05
+    }
+
+    pub fn adjust_of(&self, n: usize) -> &[(i32, f32)] {
+        let shape = self.node(n).shape.as_ref();
+        match self.adjust.get(&n) {
+            Some(adjust) => adjust,
+            None => shape.map_or(&[], |s| s.adjust.as_slice()),
+        }
+    }
+
+    /// The part of `rect` a node's outline leaves for words, upright.
+    pub fn text_area(&self, n: usize, rect: [f32; 4]) -> [f32; 4] {
+        let shape = self.node(n).shape.as_ref();
+        let kind = shape.and_then(|s| s.kind);
+        match (shape, kind) {
+            (Some(shape), Some(kind)) if kind != "rect" && kind != "conn" => {
+                outline_area(kind, self.adjust_of(n), rect, shape.rot)
+            }
+            _ => rect,
+        }
+    }
+
+    /// Shrinks the type of what does not fit; true when any changed.
+    fn shrink_type(&mut self) -> bool {
+        let count = self.tree.nodes.len();
+        let mut caps = vec![f32::INFINITY; count];
+        for n in 0..count {
+            let free = self.body[n].as_ref().is_some_and(|b| b.fixed.is_none());
+            if free && self.st[n].rect[2] > 0.0 {
+                let root = self.root_of(n);
+                caps[root] = caps[root].min(self.fitting(n));
+            }
+        }
+        let mut changed = false;
+        for n in 0..count {
+            let cap = caps[self.root_of(n)];
+            changed |= self.texts[n] && cap < self.font(n) - 0.01;
+            self.st[n].cap = self.st[n].cap.min(cap);
+        }
+        changed
+    }
+
+    /// The largest type size from the present one down that fits.
+    fn fitting(&mut self, n: usize) -> f32 {
+        let node = self.node(n);
+        let font = self.font(n);
+        let own = node.rules.iter().filter(|r| r.target.reach == Reach::Own);
+        let floor = own
+            .filter(|r| r.prop == PRIM || r.prop == SEC)
+            .filter_map(|r| r.value.or(r.max))
+            .fold(f32::INFINITY, f32::min);
+        let [_, y, _, height] = self.st[n].rect;
+        // What may grow has what its parent has.
+        let most = node.parent.map_or(height, |p| self.st[p].rect[3] - y);
+        let fits = |this: &Self, size: f32| {
+            let allowed = this.allowance(n, size, height).min(most).max(height);
+            this.fits(n, size, allowed)
+        };
+        if !floor.is_finite() || font <= floor || fits(self, font) {
+            return font;
+        }
+        let (mut low, mut high) = (floor, font.ceil());
+        while high - low > 1.0 {
+            self.work += 20;
+            let middle = ((low + high) / 2.0).round();
+            if fits(self, middle) {
+                low = middle;
+            } else {
+                high = middle;
+            }
+        }
+        low
+    }
+}
+
+/// The text rectangle of a preset turned by `rot` that fills `rect` on the
+/// page, as an upright box on the page.
+pub fn outline_area(kind: &str, adjust: &[(i32, f32)], rect: [f32; 4], rot: f32) -> [f32; 4] {
+    let [x, y, w, h] = rect;
+    let swapped = (rot.rem_euclid(180.0) - 90.0).abs() < 45.0;
+    let (lw, lh) = if swapped { (h, w) } else { (w, h) };
+    let values = super::emit::adjustments(kind, adjust);
+    let values: Vec<(&str, &str)> = values.iter().map(|(n, v)| (*n, v.as_str())).collect();
+    let text = geometry::preset_outline(kind, &values, lw * PT_PER_MM, lh * PT_PER_MM).text;
+    let [tx, ty, tw, th] = [text.x, text.y, text.width, text.height].map(|v| v / PT_PER_MM);
+    let (dx, dy) = (tx + tw / 2.0 - lw / 2.0, ty + th / 2.0 - lh / 2.0);
+    let (sin, cos) = rot.to_radians().sin_cos();
+    let cx = x + w / 2.0 + dx * cos - dy * sin;
+    let cy = y + h / 2.0 + dx * sin + dy * cos;
+    let (tw, th) = if swapped { (th, tw) } else { (tw, th) };
+    [cx - tw / 2.0, cy - th / 2.0, tw, th]
+}
+
+/// Whether node `n` is where its words go: a text node, or a shape that no
+/// text node beside it speaks for.
+fn sets_text(tree: &Tree<'_>, n: usize) -> bool {
+    let node = &tree.nodes[n];
+    let first = node.shows.first();
+    if first.is_none() || node.alg == AlgKind::Tx {
+        return first.is_some();
+    }
+    let drawn = node.shape.as_ref().is_some_and(|s| s.kind.is_some());
+    let spoken_for = node.parent.is_some_and(|p| {
+        tree.nodes[p].children.iter().any(|c| {
+            let other = &tree.nodes[*c];
+            *c != n && other.alg == AlgKind::Tx && other.shows.first() == first
+        })
+    });
+    drawn && node.children.is_empty() && !spoken_for
 }

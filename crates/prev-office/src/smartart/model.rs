@@ -24,7 +24,24 @@ pub struct Point<'a> {
     pub custom_size: bool,
 }
 
+/// What the author changed about one drawn node, and which variant of its
+/// layout it uses. PowerPoint keeps these on presentation points.
+#[derive(Clone, Default)]
+pub struct Tweak<'a> {
+    /// The style label, with the node's place among all that share it.
+    pub style: Option<(&'a str, u32, u32)>,
+    pub vars: Vec<(&'a str, Option<&'a str>)>,
+    pub scale: [f32; 2],
+    /// A move, as a share of the node's own size before `scale`.
+    pub shift: [f32; 2],
+    pub turn: f32,
+    /// The author's own fill, outline and shape.
+    pub format: Option<Node<'a>>,
+}
+
 pub struct Model<'a> {
+    /// By the point a presentation point stands for and its layout node name.
+    tweaks: HashMap<(usize, &'a str), Vec<Tweak<'a>>>,
     pub points: Vec<Point<'a>>,
     index: HashMap<&'a str, usize>,
     /// Children through parent-of connections, in their stated order.
@@ -46,6 +63,48 @@ fn kind_of(name: Option<&str>) -> Kind {
         Some("sibTrans") => Kind::SibTrans,
         Some("pres") => Kind::Pres,
         _ => Kind::Node,
+    }
+}
+
+fn tweak<'a>(node: Node<'a>, set: Node<'a>) -> Tweak<'a> {
+    // Shares come as thousandths of a percent, or as text with a percent sign.
+    let share = |name: &str| -> Option<f32> {
+        let text = set.attribute(name)?;
+        let value = match text.strip_suffix('%') {
+            Some(percent) => percent.parse::<f32>().ok()? / 100.0,
+            None => text.parse::<f32>().ok()? / 100_000.0,
+        };
+        value.is_finite().then_some(value.clamp(-100.0, 100.0))
+    };
+    let count = |name: &str| set.attribute(name).and_then(|v| v.parse::<u32>().ok());
+    let shift = |whole: &str, rest: &str| share(whole).unwrap_or(0.0) + share(rest).unwrap_or(0.0);
+    Tweak {
+        format: child(node, "spPr"),
+        style: set.attribute("presStyleLbl").map(|label| {
+            (
+                label,
+                count("presStyleIdx").unwrap_or(0),
+                count("presStyleCnt").unwrap_or(1),
+            )
+        }),
+        vars: child(set, "presLayoutVars")
+            .into_iter()
+            .flat_map(|list| list.children())
+            .filter(|n| n.is_element())
+            .map(|n| (n.tag_name().name(), n.attribute("val")))
+            .collect(),
+        scale: [
+            share("custScaleX").unwrap_or(1.0).max(0.001),
+            share("custScaleY").unwrap_or(1.0).max(0.001),
+        ],
+        shift: [
+            shift("custLinFactX", "custLinFactNeighborX"),
+            shift("custLinFactY", "custLinFactNeighborY"),
+        ],
+        turn: set
+            .attribute("custAng")
+            .and_then(|v| v.parse::<f32>().ok())
+            .map_or(0.0, |v| v / 60_000.0),
     }
 }
 
@@ -71,6 +130,7 @@ impl<'a> Model<'a> {
         let count = points.len();
         let root_index = points.iter().position(|p| p.kind == Kind::Doc)?;
         let mut model = Self {
+            tweaks: HashMap::new(),
             points,
             index,
             children: vec![Vec::new(); count],
@@ -118,7 +178,30 @@ impl<'a> Model<'a> {
                 model.children[src].push(dest);
             }
         }
+        model.read_tweaks(list);
         Some(model)
+    }
+
+    fn read_tweaks(&mut self, list: Node<'a>) {
+        for node in list.children().filter(|n| n.is_element()).take(MAX_POINTS) {
+            let Some(set) = child(node, "prSet").filter(|_| node.attribute("type") == Some("pres"))
+            else {
+                continue;
+            };
+            let of = set.attribute("presAssocID").and_then(|id| self.find(id));
+            let (Some(of), Some(name)) = (of, set.attribute("presName")) else {
+                continue;
+            };
+            self.tweaks
+                .entry((of, name))
+                .or_default()
+                .push(tweak(node, set));
+        }
+    }
+
+    /// The `nth` presentation point of `point` for layout nodes called `name`.
+    pub fn tweak(&self, point: usize, name: &'a str, nth: usize) -> Option<&Tweak<'a>> {
+        self.tweaks.get(&(point, name))?.get(nth)
     }
 
     pub fn find(&self, id: &str) -> Option<usize> {
