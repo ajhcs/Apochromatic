@@ -510,7 +510,7 @@ dialog-choose-picture = Wybierz obraz
 usage-help =
     Użycie: Apochromatic [FILE]...
 
-    Przeglądanie i edycja plików PDF i obrazów. Pliki otwierają się w oknach
+    Przeglądarka plików każdego rodzaju. Pliki otwierają się w oknach
     działającej aplikacji Apochromatic, która w razie potrzeby się uruchomi.
 
     Opcje:

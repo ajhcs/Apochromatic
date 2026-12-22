@@ -26,15 +26,15 @@ settings-title = Beállítások
 settings-appearance = Megjelenés
 settings-windows = Ablakok
 settings-default-app = Alapértelmezett alkalmazás
-settings-default-app-note = A Apochromatic legyen az az alkalmazás, amely a PDF-eket, képeket, SVG-rajzokat és Markdown-fájlokat megnyitja.
-settings-default-app-note-windows = A Windowsban az alapértelmezett alkalmazások csak a rendszer saját Beállítások alkalmazásában választhatók ki. Ez ott megnyitja a Apochromatic oldalát.
+settings-default-app-note = Az Apochromatic legyen az az alkalmazás, amely a PDF-eket, képeket, SVG-rajzokat és Markdown-fájlokat megnyitja.
+settings-default-app-note-windows = A Windowsban az alapértelmezett alkalmazások csak a rendszer saját Beállítások alkalmazásában választhatók ki. Ez ott megnyitja az Apochromatic oldalát.
 settings-default-app-note-macos = A macOS minden típushoz megerősítést kér: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP és AVIF.
-settings-default-app-status = { $total } fájltípusból { $set } nyílik meg a prevvel.
+settings-default-app-status = { $total } fájltípusból { $set } nyílik meg az Apochromatickal.
 settings-default-app-button = Beállítás alapértelmezettként
 settings-default-app-button-windows = Beállítások megnyitása
-settings-default-app-no-entry = A Apochromatic asztali bejegyzése (desktop entry) nincs telepítve, így a rendszer nem tud vele fájlokat megnyitni. Telepítse a prevet csomagból vagy a scripts/install.sh segítségével.
-settings-default-app-no-bundle = Ahhoz, hogy a Apochromatic alapértelmezett legyen, a Apochromatic.app-ból indítsa el.
-settings-default-app-failed = Nem sikerült a prevet alapértelmezetté tenni: { $error }
+settings-default-app-no-entry = Az Apochromatic asztali bejegyzése (desktop entry) nincs telepítve, így a rendszer nem tud vele fájlokat megnyitni. Telepítse az Apochromaticot csomagból vagy a scripts/install.sh segítségével.
+settings-default-app-no-bundle = Ahhoz, hogy az Apochromatic alapértelmezett legyen, az Apochromatic.app-ból indítsa el.
+settings-default-app-failed = Nem sikerült az Apochromaticot alapértelmezetté tenni: { $error }
 settings-storage = Tárolás
 settings-version = Apochromatic { $version } ({ $build })
 settings-version-development = Apochromatic { $version } (fejlesztői változat, { $build })
@@ -141,14 +141,14 @@ signature-no-data-folder = nincs adatmappa: a HOME nincs beállítva
 signature-removing-stopped = az eltávolítás leállt
 signature-saving-stopped = a mentés leállt
 signature-reading-stopped = az olvasás leállt
-signature-not-an-image = a fájl nem olyan kép, amelyet a Apochromatic be tud olvasni
+signature-not-an-image = a fájl nem olyan kép, amelyet az Apochromatic be tud olvasni
 signature-no-frames = a képnek nincsenek képkockái
 signature-not-found = a képen nem található aláírás
 
 ## Dragging
 
 drag-pages-need-document = Oldalakat csak dokumentumra lehet ejteni.
-drag-image-unsupported = A Apochromatic nem tudja megnyitni ezt a képet.
+drag-image-unsupported = Az Apochromatic nem tudja megnyitni ezt a képet.
 drag-area-failed = Nem sikerült áthúzni a területet: { $error }
 drag-pages-failed = Nem sikerült áthúzni az oldalakat: { $error }
 drag-start-failed = Nem sikerült elkezdeni a húzást.
@@ -168,7 +168,7 @@ drop-pdf-open = Megnyitás külön
 ## PDF window
 
 pdf-opening = Megnyitás…
-pdf-open-failed = A Apochromatic nem tudja megnyitni ezt a dokumentumot
+pdf-open-failed = Az Apochromatic nem tudja megnyitni ezt a dokumentumot
 pdf-no-pages = A dokumentumnak nincsenek oldalai.
 pdf-document-closed = a dokumentum bezárult
 pdf-keep-original-failed = nem sikerült megtartani az eredeti változatot: { $error }
@@ -271,7 +271,7 @@ pages-copied = { $count ->
 }
 pages-copy-failed = Nem sikerült másolni az oldalakat: { $error }
 pages-reading-stopped = az olvasás leállt
-pages-image-unreadable = nem olyan kép, amelyet a Apochromatic be tud olvasni
+pages-image-unreadable = nem olyan kép, amelyet az Apochromatic be tud olvasni
 pages-read-failed = Nem sikerült beolvasni a fájlt: { $error }
 pages-at-least-one = A dokumentumnak legalább egy oldalt tartalmaznia kell.
 pages-crop-needs-area = Előbb jelöljön ki egy területet a téglalap alakú kijelölés eszközzel.
@@ -332,8 +332,8 @@ app-start-practice = Jelölés kipróbálása
 app-start-practice-tip = Gyakoroljon egy minta PDF-fájlon
 app-title-dev = { $title } (fejlesztői)
 app-viewer-missing = { $kind }: ez a megjelenítő még nem készült el.
-app-cannot-open = A Apochromatic nem tudja megnyitni ezt a fájltípust.
-app-cannot-read = A Apochromatic nem tudja beolvasni ezt a fájlt: { $error }
+app-cannot-open = Az Apochromatic nem tudja megnyitni ezt a fájltípust.
+app-cannot-read = Az Apochromatic nem tudja beolvasni ezt a fájlt: { $error }
 app-kind-pdf = PDF-dokumentum
 app-kind-image = { $format }-kép
 app-kind-svg = SVG-rajz
@@ -408,8 +408,8 @@ dialog-choose-picture = Válasszon képet
 usage-help =
     Használat: Apochromatic [FILE]...
 
-    PDF-ek és képek megtekintése és szerkesztése. A fájlok a futó Apochromatic
-    ablakaiban nyílnak meg; a Apochromatic szükség esetén elindul.
+    Megjelenítő mindenféle fájlhoz. A fájlok a futó Apochromatic ablakaiban
+    nyílnak meg; az Apochromatic szükség esetén elindul.
 
     Kapcsolók:
       -h, --help     A súgó megjelenítése
@@ -439,7 +439,7 @@ settings-raw-font-note = Kódblokkok, szövegközi kód, szövegfájlok és a Ma
 settings-system-accent = A rendszer kiemelőszínének használata
 settings-omarchy-note = A színek az Omarchy-téma („{ $theme }”) kiemelőszínéből készülnek.
 settings-system-accent-note = A színek a rendszer kiemelőszínéből készülnek.
-settings-system-accent-none = A rendszernek nincs kiemelőszíne, ezért a Apochromatic az alább kiválasztott színt használja.
+settings-system-accent-none = A rendszernek nincs kiemelőszíne, ezért az Apochromatic az alább kiválasztott színt használja.
 settings-accent-chosen-note = A színek az alább kiválasztott színből készülnek.
 settings-auto-hide = Az eszköztár elrejtése, amikor a mutató elhagyja az ablakot
 settings-auto-hide-note = Az eszköztár a dokumentum fölött lebeg, és eltűnik, amíg a mutató az ablakon kívül van.
@@ -454,14 +454,14 @@ settings-storage-versions = Verzióelőzmények mappája
 settings-storage-bookmarks = Könyvjelzőfájl
 settings-storage-apply = Alkalmaz
 settings-storage-choose = Tallózás…
-settings-storage-note = A régi helyen tárolt fájlok ott maradnak; helyezze át őket, ha továbbra is használni szeretné őket. A Apochromatic alkalmazás beállításainak helye: { $file }.
+settings-storage-note = A régi helyen tárolt fájlok ott maradnak; helyezze át őket, ha továbbra is használni szeretné őket. Az Apochromatic alkalmazás beállításainak helye: { $file }.
 settings-save-failed = Nem sikerült menteni a beállításokat: { $error }
 settings-no-location = Nincs hely a beállítások számára: a HOME nincs beállítva
 settings-full-path = Teljes elérési utat adjon meg, például ~/Documents/Apochromatic.
 settings-path-is-folder = Ez mappa, nem fájl: { $path }
 settings-folder-missing = Nincs ilyen mappa: { $path }. Előbb hozza létre, vagy válasszon egy másikat.
 settings-path-is-file = Ez fájl, nem mappa: { $path }
-settings-cannot-write = A Apochromatic nem tud írni ide: { $path } – { $error }.
+settings-cannot-write = Az Apochromatic nem tud írni ide: { $path } – { $error }.
 
 ## Export dialog
 
@@ -512,7 +512,7 @@ image-cannot-export-animation = Animációk még nem exportálhatók.
 image-drop-pages = Oldalakat csak dokumentumra lehet ejteni.
 image-drag-failed = Nem sikerült elkezdeni a húzást.
 image-picture-save-failed = Nem sikerült menteni a képet a Letöltések mappába.
-image-open-failed = A Apochromatic nem tudja megnyitni ezt a képet
+image-open-failed = Az Apochromatic nem tudja megnyitni ezt a képet
 image-opening = Megnyitás…
 image-name-mismatch-title = A név nem egyezik a formátummal
 image-name-mismatch = A fájl („{ $name }”) { $format } formátumban lesz mentve, de a neve .{ $extension } végződésű. Előfordulhat, hogy más alkalmazások nem tudják megnyitni.
@@ -594,7 +594,7 @@ image-close-anyway = Bezárás mindenképp
 
 ## Markdown
 
-markdown-read-failed = A Apochromatic nem tudja beolvasni ezt a fájlt
+markdown-read-failed = Az Apochromatic nem tudja beolvasni ezt a fájlt
 markdown-draw-failed = Nem sikerült megjeleníteni a dokumentumot
 markdown-export-size = A teljes dokumentum, { $width } × { $height } képpont
 markdown-not-found = Nincs találat
@@ -822,13 +822,13 @@ error-xmp-unsupported = kulcsszavak és leírások csak JPEG-, PNG- és WebP-fá
 format-camera-raw = Nyers RAW
 
 ## The macOS menu bar, named as in macOS's own apps.
-menu-about = A Apochromatic névjegye
+menu-about = Az Apochromatic névjegye
 menu-settings = Beállítások…
 menu-services = Szolgáltatások
 menu-hide = Apochromatic elrejtése
 menu-hide-others = Többi elrejtése
 menu-show-all = Az összes megjelenítése
-menu-quit = Kilépés a prevből
+menu-quit = Kilépés az Apochromaticból
 menu-file = Fájl
 menu-open = Megnyitás…
 menu-close = Ablak bezárása

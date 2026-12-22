@@ -431,8 +431,8 @@ dialog-choose-picture = Vyberte obrázek
 usage-help =
     Použití: Apochromatic [FILE]...
 
-    Zobrazení a úpravy souborů PDF a obrázků. Soubory se otevírají v oknech
-    spuštěné aplikace Apochromatic, která se v případě potřeby spustí.
+    Prohlížeč všech druhů souborů. Soubory se otevírají v oknech spuštěné
+    aplikace Apochromatic, která se v případě potřeby spustí.
 
     Možnosti:
       -h, --help     Zobrazí tuto nápovědu

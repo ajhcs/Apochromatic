@@ -250,7 +250,7 @@
  "b38ed57e89ca": "<strong>הסתרת סרגל הכלים כשהסמן יוצא</strong>: ראו בהמשך.",
  "90fbd259d19d": "<strong>אנימציות</strong>: מסמכים מחליקים בעת גלילה ושינוי גודל התצוגה. כבויות כשהמערכת מבקשת להפחית תנועה.",
  "4f1c27cc03a1": "<strong>רדיוס פינות</strong>: לחלונות דו-שיח. 0–32 (20).",
- "f4a53a8c641a": "ב-Linux היא מגדירה את Apochromatic לכל 41 הסוגים ב-<code>~/.config/mimeapps.list</code>. לשם כך צריך את רשומת שולחן העבודה של Apochromatic, שהחבילות ו-<code>scripts/install.sh</code> מתקינים.",
+ "35719babac84": "ב-Linux היא מגדירה את Apochromatic לכל הסוגים ב-<code>~/.config/mimeapps.list</code>. לשם כך צריך את רשומת שולחן העבודה של Apochromatic, שהחבילות ו-<code>scripts/install.sh</code> מתקינים.",
  "e65c6732af3b": "ב-macOS היא מבקשת זאת ל-PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP ו-AVIF, ו-macOS מבקש לאשר כל אחד. לסוגים אחרים, כמו RAW של מצלמות, משתמשים ב-Get Info על קובץ ב-Finder, ואז Open with ו-Change All. Apochromatic צריך לרוץ מ-Apochromatic.app.",
  "c00e31c5418b": "ב-Windows רק אתם יכולים לבחור אפליקציות ברירת מחדל, ולכן שם הכפתור פותח את הדף של Apochromatic בהגדרות, תחת Apps, Default apps.",
  "55a4d89914a0": "<strong>אחסון</strong>: איפה Apochromatic שומר חתימות, היסטוריית גרסאות וסימניות.",

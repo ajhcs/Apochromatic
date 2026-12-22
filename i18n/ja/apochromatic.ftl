@@ -460,8 +460,8 @@ dialog-choose-picture = 画像を選択
 usage-help =
     使い方：Apochromatic [FILE]...
 
-    PDFと画像を表示・編集します。ファイルは実行中のApochromaticのウインドウで
-    開きます。Apochromaticが起動していない場合は起動します。
+    万能ファイルビューア。ファイルは実行中のApochromaticのウインドウで開きます。
+    Apochromaticが起動していない場合は起動します。
 
     オプション：
       -h, --help     このヘルプを表示

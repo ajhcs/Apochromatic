@@ -250,7 +250,7 @@
  "b38ed57e89ca": "<strong>پنهان کردن نوار ابزار هنگام خروج نشانگر</strong>: پایین‌تر را ببینید.",
  "90fbd259d19d": "<strong>پویانمایی‌ها</strong>: سندها هنگام پیمایش و بزرگ‌نمایی نرم حرکت می‌کنند. وقتی سیستم کاهش حرکت را درخواست کند، خاموش است.",
  "4f1c27cc03a1": "<strong>شعاع گوشه‌ها</strong>: برای پنجره‌های گفتگو. 0–32 (20).",
- "f4a53a8c641a": "در Linux، Apochromatic را برای هر 41 نوع در <code>~/.config/mimeapps.list</code> تنظیم می‌کند. برای این کار ورودی میزکار Apochromatic لازم است، که بسته‌ها و <code>scripts/install.sh</code> نصبش می‌کنند.",
+ "35719babac84": "در Linux، Apochromatic را برای همهٔ انواع در <code>~/.config/mimeapps.list</code> تنظیم می‌کند. برای این کار ورودی میزکار Apochromatic لازم است، که بسته‌ها و <code>scripts/install.sh</code> نصبش می‌کنند.",
  "e65c6732af3b": "در macOS برای PDF، PNG، JPEG، HEIC، GIF، TIFF، WebP و AVIF درخواست می‌کند، و macOS از شما می‌خواهد هر کدام را تأیید کنید. برای انواع دیگر، مانند RAW دوربین، در Finder روی یک فایل Get Info را بزنید، سپس Open with و Change All. Apochromatic باید از Apochromatic.app اجرا شود.",
  "c00e31c5418b": "Windows فقط به خود شما اجازه می‌دهد برنامه‌های پیش‌فرض را انتخاب کنید، پس آنجا دکمه صفحهٔ Apochromatic را در Settings، Apps، Default apps باز می‌کند.",
  "55a4d89914a0": "<strong>ذخیره‌سازی</strong>: جایی که Apochromatic امضاها، تاریخچهٔ نسخه‌ها و نشانک‌ها را نگه می‌دارد.",

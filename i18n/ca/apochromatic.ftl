@@ -414,8 +414,8 @@ dialog-choose-picture = Trieu una imatge
 usage-help =
     Ús: Apochromatic [FILE]...
 
-    Mostra i edita PDF i imatges. Els fitxers s'obren en finestres del Apochromatic
-    en execució, que s'inicia si cal.
+    Visualitzador universal de fitxers. Els fitxers s'obren en finestres del
+    Apochromatic en execució, que s'inicia si cal.
 
     Opcions:
       -h, --help     Mostra aquesta ajuda

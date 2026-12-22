@@ -24,12 +24,12 @@ settings-appearance = Utseende
 settings-windows = Fönster
 settings-default-app = Standardapp
 settings-default-app-note = Gör Apochromatic till appen som öppnar PDF-filer, bilder, SVG-teckningar och Markdown-filer.
-settings-default-app-note-windows = I Windows kan du bara välja standardappar i systemets egna Inställningar. Det här öppnar prevs sida där.
+settings-default-app-note-windows = I Windows kan du bara välja standardappar i systemets egna Inställningar. Det här öppnar Apochromatics sida där.
 settings-default-app-note-macos = macOS ber dig bekräfta varje typ: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP och AVIF.
 settings-default-app-status = { $set } av { $total } filtyper öppnas med Apochromatic.
 settings-default-app-button = Gör till standard
 settings-default-app-button-windows = Öppna Inställningar
-settings-default-app-no-entry = prevs skrivbordsfil är inte installerad, så systemet kan inte öppna filer med Apochromatic. Installera Apochromatic från ett paket eller med scripts/install.sh.
+settings-default-app-no-entry = Apochromatics skrivbordsfil är inte installerad, så systemet kan inte öppna filer med Apochromatic. Installera Apochromatic från ett paket eller med scripts/install.sh.
 settings-default-app-no-bundle = Öppna Apochromatic från Apochromatic.app för att göra den till standard.
 settings-default-app-failed = Det gick inte att göra Apochromatic till standard: { $error }
 settings-storage = Lagring
@@ -405,7 +405,7 @@ dialog-choose-picture = Välj en bild
 usage-help =
     Användning: Apochromatic [FILE]...
 
-    Visa och redigera PDF-filer och bilder. Filerna öppnas i fönster i den
+    En visare för alla sorters filer. Filerna öppnas i fönster i den
     Apochromatic-instans som körs, och Apochromatic startas vid behov.
 
     Alternativ:

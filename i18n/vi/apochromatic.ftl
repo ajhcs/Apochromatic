@@ -398,8 +398,8 @@ dialog-choose-picture = Chọn một hình ảnh
 usage-help =
     Cách dùng: Apochromatic [FILE]...
 
-    Xem và chỉnh sửa PDF và hình ảnh. Tệp được mở trong cửa sổ của Apochromatic đang
-    chạy, và Apochromatic sẽ khởi động nếu cần.
+    Trình xem mọi loại tệp. Tệp được mở trong cửa sổ của Apochromatic đang chạy,
+    và Apochromatic sẽ khởi động nếu cần.
 
     Tùy chọn:
       -h, --help     Hiển thị trợ giúp này

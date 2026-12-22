@@ -460,7 +460,7 @@ dialog-choose-picture = 選擇圖片
 usage-help =
     用法：Apochromatic [FILE]...
 
-    檢視和編輯 PDF 與影像。檔案會在執行中的 Apochromatic 視窗內開啟，
+    萬用檔案檢視器。檔案會在執行中的 Apochromatic 視窗內開啟，
     必要時會先啟動 Apochromatic。
 
     選項：

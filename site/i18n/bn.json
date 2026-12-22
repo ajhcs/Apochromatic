@@ -250,7 +250,7 @@
  "b38ed57e89ca": "<strong>পয়েন্টার সরে গেলে টুলবার লুকান</strong>: নিচে দেখুন।",
  "90fbd259d19d": "<strong>অ্যানিমেশন</strong>: স্ক্রল ও জুম করার সময় নথি মসৃণভাবে সরে। সিস্টেম কম গতি চাইলে বন্ধ থাকে।",
  "4f1c27cc03a1": "<strong>কোণের ব্যাসার্ধ</strong>: ডায়ালগের জন্য। 0–32 (20).",
- "f4a53a8c641a": "Linux-এ এটি <code>~/.config/mimeapps.list</code>-এ সব 41টি ধরনের জন্য Apochromatic ঠিক করে। এর জন্য Apochromatic-এর ডেস্কটপ এন্ট্রি দরকার, যা প্যাকেজগুলো ও <code>scripts/install.sh</code> ইনস্টল করে।",
+ "35719babac84": "Linux-এ এটি <code>~/.config/mimeapps.list</code>-এ সব ধরনের জন্য Apochromatic ঠিক করে। এর জন্য Apochromatic-এর ডেস্কটপ এন্ট্রি দরকার, যা প্যাকেজগুলো ও <code>scripts/install.sh</code> ইনস্টল করে।",
  "e65c6732af3b": "macOS-এ এটি PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP ও AVIF-এর জন্য অনুরোধ করে, আর macOS প্রতিটি নিশ্চিত করতে বলে। অন্য ধরনের জন্য, যেমন ক্যামেরা RAW, Finder-এ কোনো ফাইলে Get Info ব্যবহার করুন, তারপর Open with ও Change All। Apochromatic-কে Apochromatic.app থেকে চলতে হবে।",
  "c00e31c5418b": "Windows ডিফল্ট অ্যাপ শুধু আপনাকেই বেছে নিতে দেয়, তাই সেখানে বোতামটি Settings, Apps, Default apps-এ Apochromatic-এর পেজ খোলে।",
  "55a4d89914a0": "<strong>স্টোরেজ</strong>: Apochromatic কোথায় স্বাক্ষর, সংস্করণ ইতিহাস ও বুকমার্ক রাখে।",

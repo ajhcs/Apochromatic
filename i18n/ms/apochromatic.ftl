@@ -398,8 +398,8 @@ dialog-choose-picture = Pilih imej
 usage-help =
     Penggunaan: Apochromatic [FILE]...
 
-    Lihat dan edit PDF dan imej. Fail dibuka dalam tetingkap Apochromatic yang sedang
-    berjalan, yang akan dimulakan jika perlu.
+    Pemapar semua jenis fail. Fail dibuka dalam tetingkap Apochromatic yang
+    sedang berjalan, yang akan dimulakan jika perlu.
 
     Pilihan:
       -h, --help     Tunjukkan bantuan ini

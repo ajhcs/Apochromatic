@@ -487,8 +487,8 @@ dialog-choose-picture = Elige una imagen
 usage-help =
     Uso: Apochromatic [FILE]...
 
-    Ver y editar archivos PDF e imágenes. Los archivos se abren en ventanas
-    de Apochromatic en ejecución, que se inicia si hace falta.
+    Visor de archivos universal. Los archivos se abren en ventanas de
+    Apochromatic en ejecución, que se inicia si hace falta.
 
     Opciones:
       -h, --help     Mostrar esta ayuda

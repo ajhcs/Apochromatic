@@ -423,8 +423,8 @@ dialog-choose-picture = Alegeți o imagine
 usage-help =
     Utilizare: Apochromatic [FILE]...
 
-    Vizualizează și editează PDF-uri și imagini. Fișierele se deschid în ferestre
-    ale instanței Apochromatic care rulează, pornită la nevoie.
+    Vizualizator universal de fișiere. Fișierele se deschid în ferestre ale
+    instanței Apochromatic care rulează, pornită la nevoie.
 
     Opțiuni:
       -h, --help     Afișează acest ajutor

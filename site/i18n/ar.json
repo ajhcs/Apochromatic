@@ -250,7 +250,7 @@
  "b38ed57e89ca": "<strong>إخفاء شريط الأدوات عند مغادرة المؤشر</strong>: انظر أدناه.",
  "90fbd259d19d": "<strong>الحركات</strong>: تنساب المستندات بسلاسة أثناء التمرير والتكبير. متوقفة عندما يطلب النظام تقليل الحركة.",
  "4f1c27cc03a1": "<strong>نصف قطر الزوايا</strong>: لمربعات الحوار. 0–32 (20).",
- "f4a53a8c641a": "على Linux يعيّن Apochromatic لكل الأنواع الـ 41 في <code>~/.config/mimeapps.list</code>. ويحتاج ذلك إلى إدخال سطح المكتب الخاص بـ Apochromatic، الذي تثبّته الحزم و<code>scripts/install.sh</code>.",
+ "35719babac84": "على Linux يعيّن Apochromatic لكل الأنواع في <code>~/.config/mimeapps.list</code>. ويحتاج ذلك إلى إدخال سطح المكتب الخاص بـ Apochromatic، الذي تثبّته الحزم و<code>scripts/install.sh</code>.",
  "e65c6732af3b": "على macOS يطلب PDF وPNG وJPEG وHEIC وGIF وTIFF وWebP وAVIF، ويطلب منك macOS تأكيد كل منها. وللأنواع الأخرى، مثل RAW للكاميرات، استخدم «الحصول على المعلومات» لملف في Finder، ثم «فتح باستخدام» و«تغيير الكل». ويجب أن يعمل Apochromatic من Apochromatic.app.",
  "c00e31c5418b": "لا يسمح Windows باختيار التطبيقات الافتراضية إلا لك، لذا يفتح الزر هناك صفحة Apochromatic في «الإعدادات»، «التطبيقات»، «التطبيقات الافتراضية».",
  "55a4d89914a0": "<strong>التخزين</strong>: أين يحفظ Apochromatic التوقيعات وسجل الإصدارات والإشارات المرجعية.",

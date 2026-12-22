@@ -460,7 +460,7 @@ dialog-choose-picture = 选择图片
 usage-help =
     用法：Apochromatic [FILE]...
 
-    查看和编辑 PDF 与图像。文件会在正在运行的 Apochromatic 的窗口中打开，
+    万能文件查看器。文件会在正在运行的 Apochromatic 的窗口中打开，
     如有需要会先启动 Apochromatic。
 
     选项：

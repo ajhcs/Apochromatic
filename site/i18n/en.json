@@ -1022,9 +1022,9 @@
   "page": "guide.html",
   "text": "<strong>Corner radius</strong>: rounds dialogs, from square corners at 0 to 32; 20 at first."
  },
- "f4a53a8c641a": {
+ "35719babac84": {
   "page": "guide.html",
-  "text": "On Linux it sets Apochromatic for all 41 types in <code>~/.config/mimeapps.list</code>. That needs Apochromatic's desktop entry, which the packages and <code>scripts/install.sh</code> install."
+  "text": "On Linux it sets Apochromatic for every type in <code>~/.config/mimeapps.list</code>. That needs Apochromatic's desktop entry, which the packages and <code>scripts/install.sh</code> install."
  },
  "e65c6732af3b": {
   "page": "guide.html",

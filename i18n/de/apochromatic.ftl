@@ -487,8 +487,8 @@ dialog-choose-picture = Bild auswählen
 usage-help =
     Aufruf: Apochromatic [FILE]...
 
-    PDFs und Bilder ansehen und bearbeiten. Dateien werden in Fenstern des
-    laufenden Apochromatic geöffnet; läuft Apochromatic noch nicht, wird es gestartet.
+    Universeller Dateibetrachter. Dateien werden in Fenstern des laufenden
+    Apochromatic geöffnet; läuft Apochromatic noch nicht, wird es gestartet.
 
     Optionen:
       -h, --help     Diese Hilfe anzeigen

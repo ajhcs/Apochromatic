@@ -413,8 +413,8 @@ dialog-choose-picture = Chagua picha
 usage-help =
     Matumizi: Apochromatic [FILE]...
 
-    Tazama na uhariri PDF na picha. Faili hufunguka katika madirisha ya Apochromatic
-    inayoendeshwa, ambayo huanza ikihitajika.
+    Kitazamaji cha faili za kila aina. Faili hufunguka katika madirisha ya
+    Apochromatic inayoendeshwa, ambayo huanza ikihitajika.
 
     Chaguo:
       -h, --help     Onyesha msaada huu

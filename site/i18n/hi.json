@@ -250,7 +250,7 @@
  "b38ed57e89ca": "<strong>पॉइंटर हटने पर टूलबार छिपाएँ</strong>: नीचे देखें।",
  "90fbd259d19d": "<strong>एनिमेशन</strong>: स्क्रॉल और ज़ूम करते समय दस्तावेज़ सहजता से सरकते हैं। जब सिस्टम कम गति माँगता है, तब बंद रहता है।",
  "4f1c27cc03a1": "<strong>कोने की त्रिज्या</strong>: डायलॉग के लिए। 0–32 (20).",
- "f4a53a8c641a": "Linux पर यह <code>~/.config/mimeapps.list</code> में सभी 41 प्रकारों के लिए Apochromatic सेट करता है। इसके लिए Apochromatic की डेस्कटॉप एंट्री चाहिए, जिसे पैकेज और <code>scripts/install.sh</code> इंस्टॉल करते हैं।",
+ "35719babac84": "Linux पर यह <code>~/.config/mimeapps.list</code> में सभी प्रकारों के लिए Apochromatic सेट करता है। इसके लिए Apochromatic की डेस्कटॉप एंट्री चाहिए, जिसे पैकेज और <code>scripts/install.sh</code> इंस्टॉल करते हैं।",
  "e65c6732af3b": "macOS पर यह PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP और AVIF के लिए पूछता है, और macOS आपसे हर एक की पुष्टि करने को कहता है। दूसरे प्रकारों के लिए, जैसे कैमरा RAW, Finder में किसी फ़ाइल पर Get Info उपयोग करें, फिर Open with और Change All। Apochromatic को Apochromatic.app से चलना चाहिए।",
  "c00e31c5418b": "Windows केवल आपको डिफ़ॉल्ट ऐप चुनने देता है, इसलिए वहाँ यह बटन Settings, Apps, Default apps में Apochromatic का पेज खोलता है।",
  "55a4d89914a0": "<strong>स्टोरेज</strong>: जहाँ Apochromatic हस्ताक्षर, संस्करण इतिहास और बुकमार्क रखता है।",

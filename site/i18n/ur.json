@@ -250,7 +250,7 @@
  "b38ed57e89ca": "<strong>پوائنٹر ہٹنے پر ٹول بار چھپائیں</strong>: نیچے دیکھیں۔",
  "90fbd259d19d": "<strong>اینیمیشنز</strong>: اسکرول اور زوم کرتے وقت دستاویزات روانی سے حرکت کرتی ہیں۔ جب سسٹم کم حرکت کا تقاضا کرے تو بند رہتی ہیں۔",
  "4f1c27cc03a1": "<strong>کونوں کی گولائی</strong>: ڈائیلاگز کے لیے۔ 0–32 (20).",
- "f4a53a8c641a": "Linux پر یہ <code>~/.config/mimeapps.list</code> میں تمام 41 اقسام کے لیے Apochromatic مقرر کرتا ہے۔ اس کے لیے Apochromatic کا ڈیسک ٹاپ اندراج ضروری ہے، جسے پیکیجز اور <code>scripts/install.sh</code> انسٹال کرتے ہیں۔",
+ "35719babac84": "Linux پر یہ <code>~/.config/mimeapps.list</code> میں تمام اقسام کے لیے Apochromatic مقرر کرتا ہے۔ اس کے لیے Apochromatic کا ڈیسک ٹاپ اندراج ضروری ہے، جسے پیکیجز اور <code>scripts/install.sh</code> انسٹال کرتے ہیں۔",
  "e65c6732af3b": "macOS پر یہ PDF، PNG، JPEG، HEIC، GIF، TIFF، WebP اور AVIF کے لیے درخواست کرتا ہے، اور macOS آپ سے ہر ایک کی تصدیق مانگتا ہے۔ دوسری اقسام کے لیے، جیسے کیمرا RAW، Finder میں کسی فائل پر Get Info استعمال کریں، پھر Open with اور Change All۔ Apochromatic کا Apochromatic.app سے چلنا ضروری ہے۔",
  "c00e31c5418b": "Windows ڈیفالٹ ایپس منتخب کرنے کا اختیار صرف آپ کو دیتا ہے، اس لیے وہاں بٹن Settings، Apps، Default apps میں Apochromatic کا صفحہ کھولتا ہے۔",
  "55a4d89914a0": "<strong>اسٹوریج</strong>: Apochromatic دستخط، ورژن ہسٹری اور بک مارکس کہاں رکھتا ہے۔",

@@ -250,7 +250,7 @@
  "b38ed57e89ca": "<strong>İşaretçi ayrılınca araç çubuğunu gizle</strong>: aşağıya bakın.",
  "90fbd259d19d": "<strong>Animasyonlar</strong>: Kaydırırken ve yakınlaştırırken belgeler yumuşakça hareket eder. Sistem hareketin azaltılmasını istediğinde kapalıdır.",
  "4f1c27cc03a1": "<strong>Köşe yarıçapı</strong>: İletişim kutuları için. 0–32 (20).",
- "f4a53a8c641a": "Linux'ta, <code>~/.config/mimeapps.list</code> içinde Apochromatic'i 41 türün tümü için ayarlar. Bunun için, paketlerin ve <code>scripts/install.sh</code> betiğinin kurduğu Apochromatic masaüstü girdisi gerekir.",
+ "35719babac84": "Linux'ta, <code>~/.config/mimeapps.list</code> içinde Apochromatic'i tüm türler için ayarlar. Bunun için, paketlerin ve <code>scripts/install.sh</code> betiğinin kurduğu Apochromatic masaüstü girdisi gerekir.",
  "e65c6732af3b": "macOS'ta PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP ve AVIF için ister ve macOS her birini onaylamanızı ister. Kamera RAW gibi diğer türler için Finder'da bir dosyada Bilgi Al'ı, ardından Birlikte Aç'ı ve Tümünü Değiştir'i kullanın. Apochromatic'in Apochromatic.app'ten çalışması gerekir.",
  "c00e31c5418b": "Windows varsayılan uygulamaları yalnızca sizin seçmenize izin verir; bu yüzden orada düğme, Apochromatic'in Ayarlar, Uygulamalar, Varsayılan uygulamalar altındaki sayfasını açar.",
  "55a4d89914a0": "<strong>Depolama</strong>: Apochromatic'in imzaları, sürüm geçmişini ve yer işaretlerini nerede tuttuğu.",

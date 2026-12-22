@@ -398,8 +398,8 @@ dialog-choose-picture = Pilih gambar
 usage-help =
     Penggunaan: Apochromatic [FILE]...
 
-    Lihat dan edit PDF dan gambar. Berkas dibuka di jendela Apochromatic yang sedang
-    berjalan, yang akan dijalankan bila perlu.
+    Penampil segala jenis berkas. Berkas dibuka di jendela Apochromatic yang
+    sedang berjalan, yang akan dijalankan bila perlu.
 
     Opsi:
       -h, --help     Tampilkan bantuan ini

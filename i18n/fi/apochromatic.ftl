@@ -24,15 +24,15 @@ settings-title = Asetukset
 settings-appearance = Ulkoasu
 settings-windows = Ikkunat
 settings-default-app = Oletussovellus
-settings-default-app-note = Tee previstä sovellus, joka avaa PDF-tiedostot, kuvat, SVG-piirrokset ja Markdown-tiedostot.
-settings-default-app-note-windows = Windowsissa oletussovellukset voi valita vain sen omista asetuksista. Tämä avaa previn sivun siellä.
+settings-default-app-note = Tee Apochromaticista sovellus, joka avaa PDF-tiedostot, kuvat, SVG-piirrokset ja Markdown-tiedostot.
+settings-default-app-note-windows = Windowsissa oletussovellukset voi valita vain sen omista asetuksista. Tämä avaa Apochromaticin sivun siellä.
 settings-default-app-note-macos = macOS pyytää vahvistamaan jokaisen tyypin: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP ja AVIF.
-settings-default-app-status = { $set }/{ $total } tiedostotyyppiä avautuu previllä.
+settings-default-app-status = { $set }/{ $total } tiedostotyyppiä avautuu Apochromaticilla.
 settings-default-app-button = Aseta oletukseksi
 settings-default-app-button-windows = Avaa asetukset
-settings-default-app-no-entry = Järjestelmä ei voi avata tiedostoja previllä, koska sen työpöytätiedostoa ei ole asennettu. Asenna Apochromatic paketista tai komennolla scripts/install.sh.
+settings-default-app-no-entry = Järjestelmä ei voi avata tiedostoja Apochromaticilla, koska sen työpöytätiedostoa ei ole asennettu. Asenna Apochromatic paketista tai komennolla scripts/install.sh.
 settings-default-app-no-bundle = Avaa Apochromatic kohteesta Apochromatic.app, jotta voit asettaa sen oletukseksi.
-settings-default-app-failed = previn asettaminen oletukseksi epäonnistui: { $error }
+settings-default-app-failed = Apochromaticin asettaminen oletukseksi epäonnistui: { $error }
 settings-storage = Tallennus
 settings-version = Apochromatic { $version } ({ $build })
 settings-version-development = Apochromatic { $version } (kehitysversio, { $build })
@@ -282,8 +282,8 @@ pages-redactions-applied = { $count ->
 pages-forget-versions-failed = Aiempien versioiden poistaminen epäonnistui: { $error }
 pages-redact-title = Toteutetaanko mustaukset?
 pages-redact-body = { $count ->
-    [one] Mustausmerkinnän alla olevat tekstit, kuvat ja piirrokset poistetaan asiakirjasta pysyvästi, ja merkinnästä tulee musta laatikko. Tätä ei voi kumota, ja previn säilyttämät tämän tiedoston aiemmat versiot poistetaan.
-   *[other] { $count } mustausmerkinnän alla olevat tekstit, kuvat ja piirrokset poistetaan asiakirjasta pysyvästi, ja merkinnöistä tulee mustia laatikoita. Tätä ei voi kumota, ja previn säilyttämät tämän tiedoston aiemmat versiot poistetaan.
+    [one] Mustausmerkinnän alla olevat tekstit, kuvat ja piirrokset poistetaan asiakirjasta pysyvästi, ja merkinnästä tulee musta laatikko. Tätä ei voi kumota, ja Apochromaticin säilyttämät tämän tiedoston aiemmat versiot poistetaan.
+   *[other] { $count } mustausmerkinnän alla olevat tekstit, kuvat ja piirrokset poistetaan asiakirjasta pysyvästi, ja merkinnöistä tulee mustia laatikoita. Tätä ei voi kumota, ja Apochromaticin säilyttämät tämän tiedoston aiemmat versiot poistetaan.
 }
 pages-redact-apply = Toteuta
 
@@ -406,8 +406,8 @@ dialog-choose-picture = Valitse kuva
 usage-help =
     Käyttö: Apochromatic [FILE]...
 
-    Katsele ja muokkaa PDF-tiedostoja ja kuvia. Tiedostot avautuvat käynnissä
-    olevan previn ikkunoihin, ja Apochromatic käynnistyy tarvittaessa.
+    Katseluohjelma kaikenlaisille tiedostoille. Tiedostot avautuvat käynnissä
+    olevan Apochromaticin ikkunoihin, ja Apochromatic käynnistyy tarvittaessa.
 
     Valitsimet:
       -h, --help     Näytä tämä ohje
@@ -452,7 +452,7 @@ settings-storage-versions = Versiohistorian kansio
 settings-storage-bookmarks = Kirjanmerkkitiedosto
 settings-storage-apply = Käytä
 settings-storage-choose = Valitse…
-settings-storage-note = Vanhaan paikkaan jo tallennetut tiedostot jäävät sinne; siirrä ne uuteen paikkaan, jos haluat käyttää niitä edelleen. previn asetukset tallennetaan tiedostoon { $file }.
+settings-storage-note = Vanhaan paikkaan jo tallennetut tiedostot jäävät sinne; siirrä ne uuteen paikkaan, jos haluat käyttää niitä edelleen. Apochromaticin asetukset tallennetaan tiedostoon { $file }.
 settings-save-failed = Asetusten tallentaminen epäonnistui: { $error }
 settings-no-location = Asetuksille ei ole sijaintia: HOME-arvoa ei ole asetettu
 settings-full-path = Käytä koko polkua, esimerkiksi ~/Documents/Apochromatic.

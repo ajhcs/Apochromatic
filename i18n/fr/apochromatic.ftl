@@ -490,7 +490,7 @@ dialog-choose-picture = Choisir une image
 usage-help =
     Utilisation : Apochromatic [FILE]...
 
-    Affiche et modifie des PDF et des images. Les fichiers s’ouvrent dans les
+    Visionneuse de fichiers universelle. Les fichiers s’ouvrent dans les
     fenêtres de Apochromatic s’il est déjà lancé ; sinon, Apochromatic démarre.
 
     Options :

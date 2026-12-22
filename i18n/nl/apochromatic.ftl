@@ -490,8 +490,8 @@ dialog-choose-picture = Kies een afbeelding
 usage-help =
     Gebruik: Apochromatic [FILE]...
 
-    Bekijk en bewerk PDF's en afbeeldingen. Bestanden openen in vensters van
-    Apochromatic als dat al draait; anders wordt Apochromatic eerst gestart.
+    Universele bestandsviewer. Bestanden openen in vensters van Apochromatic als
+    dat al draait; anders wordt Apochromatic eerst gestart.
 
     Opties:
       -h, --help     Deze hulp tonen

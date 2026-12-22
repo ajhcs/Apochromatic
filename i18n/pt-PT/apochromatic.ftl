@@ -415,8 +415,8 @@ dialog-choose-picture = Escolha uma imagem
 usage-help =
     Utilização: Apochromatic [FILE]...
 
-    Visualiza e edita PDF e imagens. Os ficheiros abrem em janelas do Apochromatic
-    em execução, que é iniciado se for preciso.
+    Visualizador universal de ficheiros. Os ficheiros abrem em janelas do
+    Apochromatic em execução, que é iniciado se for preciso.
 
     Opções:
       -h, --help     Mostra esta ajuda
