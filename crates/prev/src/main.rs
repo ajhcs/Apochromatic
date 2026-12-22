@@ -28,6 +28,16 @@ fn main() -> iced::Result {
     prev::startup::listen();
     prev::startup::mark("main started");
     #[cfg(windows)]
+    if let Some(folder) = prev_store::paths::hidden_run()
+        && !(folder.is_absolute() && folder.is_dir())
+    {
+        eprintln!(
+            "Apochromatic: {} must name a folder",
+            prev_store::paths::HIDDEN
+        );
+        std::process::exit(2);
+    }
+    #[cfg(windows)]
     attach_console();
     // The input language Windows keeps for this thread, where iced runs.
     #[cfg(windows)]

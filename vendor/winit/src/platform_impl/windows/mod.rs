@@ -186,6 +186,7 @@ mod definitions;
 mod dpi;
 mod drop_handler;
 mod event_loop;
+mod hidden;
 mod icon;
 mod ime;
 mod keyboard;

@@ -30,8 +30,14 @@ pub struct Listener {
     listener: interprocess::local_socket::Listener,
 }
 
-/// The pipe's name: one per user, and apart for development builds.
+/// The pipe's name: one per user, and apart for development builds and
+/// hidden runs.
 pub fn pipe_name() -> String {
+    // Never the user's own instance; see `hidden_run`.
+    if let Some(folder) = prev_store::paths::hidden_run() {
+        let folder = folder.to_string_lossy();
+        return format!("Apochromatic-hidden-{}", folder.replace(['\\', '/', ':'], "-"));
+    }
     let app = if prev_store::paths::PRODUCTION {
         "Apochromatic"
     } else {
@@ -112,6 +118,9 @@ fn forward(name: &str, request: &[u8]) -> io::Result<()> {
 /// only allows that to the program in front, which is this launch.
 #[allow(unsafe_code)]
 fn allow_foreground() {
+    if prev_store::paths::hidden_run().is_some() {
+        return;
+    }
     use windows_sys::Win32::UI::WindowsAndMessaging::{ASFW_ANY, AllowSetForegroundWindow};
     // SAFETY: takes no pointers; failing only leaves the window behind.
     unsafe {

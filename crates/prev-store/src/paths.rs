@@ -3,7 +3,7 @@
 
 use std::env;
 use std::path::{Path, PathBuf};
-use std::sync::RwLock;
+use std::sync::{OnceLock, RwLock};
 
 /// Set when built by `scripts/install.sh`. Every other build is a
 /// development build, which keeps its own settings, data and instance
@@ -16,6 +16,21 @@ const APP_DIR: &str = if PRODUCTION {
     "Apochromatic-dev"
 };
 
+/// The folder in `APOCHROMATIC_HIDDEN`, which turns a run into one that
+/// shows nothing, to measure the app on a computer someone is using
+/// (Windows only). Settings, data and caches go to that folder and the
+/// instance pipe is named after it, so the run never meets the user's own.
+/// The vendored winit reads the same variable and keeps every window
+/// hidden; dialogs, printing and links to other apps do nothing.
+pub fn hidden_run() -> Option<&'static Path> {
+    static FOLDER: OnceLock<Option<PathBuf>> = OnceLock::new();
+    FOLDER
+        .get_or_init(|| env::var_os(HIDDEN).map(PathBuf::from))
+        .as_deref()
+}
+
+pub const HIDDEN: &str = "APOCHROMATIC_HIDDEN";
+
 #[cfg(not(any(windows, target_os = "macos")))]
 fn xdg_dir(variable: &str, fallback_under_home: &str) -> Option<PathBuf> {
     env::var_os(variable)
@@ -27,6 +42,9 @@ fn xdg_dir(variable: &str, fallback_under_home: &str) -> Option<PathBuf> {
 /// A folder named by a Windows environment variable, such as `APPDATA`.
 #[cfg(windows)]
 fn known_dir(variable: &str) -> Option<PathBuf> {
+    if let Some(folder) = hidden_run() {
+        return Some(folder.to_path_buf());
+    }
     env::var_os(variable)
         .map(PathBuf::from)
         .filter(|path| path.is_absolute())

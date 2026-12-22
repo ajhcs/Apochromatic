@@ -1960,6 +1960,9 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Grid<'_, Message> {
                 self.draw_about(painter, &pal, column, bounds.size());
             });
         }
+        if painter.texts > 0 {
+            crate::startup::mark("picture drawn");
+        }
         if stats_enabled() {
             note_draw(started, painter.texts);
         }

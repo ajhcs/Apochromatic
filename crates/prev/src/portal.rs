@@ -559,6 +559,9 @@ mod other {
     /// Opens `uri` in the default app: through the URL handler every
     /// Windows version has, or `open` on macOS.
     pub async fn open_uri(uri: String) -> Result<(), String> {
+        if prev_store::paths::hidden_run().is_some() {
+            return Ok(());
+        }
         #[cfg(windows)]
         let mut command = std::process::Command::new("rundll32");
         #[cfg(windows)]
@@ -580,6 +583,9 @@ mod other {
     /// the dialog and the spooling block until they are done.
     #[cfg(windows)]
     pub async fn print(path: PathBuf, title: String) -> Result<(), String> {
+        if prev_store::paths::hidden_run().is_some() {
+            return Ok(());
+        }
         let (sender, receiver) = iced::futures::channel::oneshot::channel();
         std::thread::Builder::new()
             .name("prev-print".into())

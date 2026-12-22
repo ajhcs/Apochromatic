@@ -233,6 +233,11 @@ mod native {
     /// Documents until then, rather than wherever prev was started from.
     static LAST_FOLDER: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);
 
+    /// A run that is to show nothing gets every dialog cancelled.
+    fn hidden() -> bool {
+        prev_store::paths::hidden_run().is_some()
+    }
+
     fn starting(dialog: AsyncFileDialog) -> AsyncFileDialog {
         let last = LAST_FOLDER
             .lock()
@@ -264,6 +269,9 @@ mod native {
 
     /// Asks the user for files to open. Cancelling yields an empty list.
     pub async fn open_files() -> Result<Vec<PathBuf>, String> {
+        if hidden() {
+            return Ok(Vec::new());
+        }
         let mut all: Vec<&str> = [
             PDF,
             IMAGES,
@@ -311,6 +319,9 @@ mod native {
 
     /// Asks for a picture to put in a document, starting in `folder`. Cancelling yields `None`.
     pub async fn choose_picture(folder: Option<PathBuf>) -> Result<Option<PathBuf>, String> {
+        if hidden() {
+            return Ok(None);
+        }
         let pictures: Vec<&str> = [IMAGES, SVG].concat();
         let mut dialog = starting(AsyncFileDialog::new())
             .set_title(crate::fl!("dialog-choose-picture"))
@@ -333,6 +344,9 @@ mod native {
         title: String,
         current: Option<PathBuf>,
     ) -> Result<Option<PathBuf>, String> {
+        if hidden() {
+            return Ok(None);
+        }
         let mut dialog = starting(AsyncFileDialog::new()).set_title(title);
         if let Some(current) = current {
             dialog = dialog.set_directory(current);
@@ -345,6 +359,9 @@ mod native {
 
     /// Asks where to save a file, suggesting `name`. Cancelling yields `None`.
     pub async fn save_file(title: String, name: String) -> Result<Option<PathBuf>, String> {
+        if hidden() {
+            return Ok(None);
+        }
         let path = starting(AsyncFileDialog::new())
             .set_title(title)
             .set_file_name(name)
@@ -365,6 +382,9 @@ mod native {
         folder: Option<PathBuf>,
         menus: Vec<Menu>,
     ) -> Result<Option<SavedWithMenus>, String> {
+        if hidden() {
+            return Ok(None);
+        }
         let mut dialog = starting(AsyncFileDialog::new())
             .set_title(title)
             .set_file_name(name);
