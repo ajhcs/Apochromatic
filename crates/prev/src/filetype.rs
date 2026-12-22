@@ -28,6 +28,7 @@ pub use prev_image::ImageFormat;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Pages {
     PowerPoint,
+    Word,
 }
 
 /// How a kind of file is named and recognized.
@@ -46,16 +47,28 @@ pub struct Naming {
 
 const ZIP: &[&[u8]] = &[b"PK\x03\x04"];
 
-pub const PAGES: &[Naming] = &[Naming {
-    pages: Pages::PowerPoint,
-    name: "PowerPoint",
-    mime_types: PRESENTATION_MIME_TYPES,
-    // Presentations, slideshows and templates, with or without macros,
-    // which are never run.
-    extensions: PRESENTATION_EXTENSIONS,
-    magic: ZIP,
-    magic_is_proof: false,
-}];
+pub const PAGES: &[Naming] = &[
+    Naming {
+        pages: Pages::PowerPoint,
+        name: "PowerPoint",
+        mime_types: PRESENTATION_MIME_TYPES,
+        // Presentations, slideshows and templates, with or without macros,
+        // which are never run.
+        extensions: PRESENTATION_EXTENSIONS,
+        magic: ZIP,
+        magic_is_proof: false,
+    },
+    Naming {
+        pages: Pages::Word,
+        name: "Word",
+        mime_types: WORD_MIME_TYPES,
+        // Documents and templates, with or without macros, which are never
+        // run.
+        extensions: WORD_EXTENSIONS,
+        magic: ZIP,
+        magic_is_proof: false,
+    },
+];
 
 impl Pages {
     pub fn naming(self) -> &'static Naming {
@@ -144,6 +157,15 @@ const PRESENTATION_MIME_TYPES: &[&str] = &[
     "application/vnd.ms-powerpoint.template.macroEnabled.12",
 ];
 
+const WORD_MIME_TYPES: &[&str] = &[
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.template",
+    "application/vnd.ms-word.document.macroEnabled.12",
+    "application/vnd.ms-word.template.macroEnabled.12",
+];
+
+const WORD_EXTENSIONS: &[&str] = &["docx", "docm", "dotx", "dotm"];
+
 const PRESENTATION_EXTENSIONS: &[&str] = &["pptx", "pptm", "ppsx", "ppsm", "potx", "potm"];
 
 /// Every MIME type prev opens, in the order listed in the desktop file.
@@ -194,9 +216,9 @@ pub const EXTENSIONS: &[&str] = &[
     "pdf", "png", "jpg", "jpeg", "jpe", "jfif", "gif", "webp", "avif", "heic", "heif", "bmp",
     "ico", "tif", "tiff", "tga", "pnm", "pbm", "pgm", "ppm", "qoi", "hdr", "exr", "jp2", "dcm",
     "dicom", "jxl", "psd", "ff", "cbz", "mmd", "mermaid", "svg", "svgz", "md", "markdown", "pptx",
-    "pptm", "ppsx", "ppsm", "potx", "potm", "3fr", "arw", "cr2", "cr3", "crw", "dcr", "dng", "erf",
-    "iiq", "kdc", "mef", "mos", "mrw", "nef", "nrw", "orf", "pef", "raf", "rw2", "rwl", "sr2",
-    "srf", "srw", "x3f",
+    "pptm", "ppsx", "ppsm", "potx", "potm", "docx", "docm", "dotx", "dotm", "3fr", "arw", "cr2",
+    "cr3", "crw", "dcr", "dng", "erf", "iiq", "kdc", "mef", "mos", "mrw", "nef", "nrw", "orf",
+    "pef", "raf", "rw2", "rwl", "sr2", "srf", "srw", "x3f",
 ];
 
 pub fn detect_path(path: &Path) -> io::Result<Option<FileKind>> {
@@ -461,6 +483,13 @@ mod tests {
                 Some(FileKind::Pages(super::Pages::PowerPoint))
             );
         }
+        for extension in WORD_EXTENSIONS {
+            assert_eq!(
+                detect(b"PK\x03\x04\0", Some(extension)),
+                Some(FileKind::Pages(super::Pages::Word))
+            );
+        }
+        assert_eq!(detect(b"not a zip", Some("docx")), Some(Text));
         // Only a ZIP is a deck, whatever it is named.
         assert_eq!(detect(b"%PDF-1.7", Some("pptx")), Some(Pdf));
         assert_eq!(detect(b"not a deck", Some("pptx")), Some(Text));

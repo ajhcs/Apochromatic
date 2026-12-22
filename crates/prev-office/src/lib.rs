@@ -8,6 +8,7 @@
 mod charset;
 mod chart;
 mod color;
+mod document;
 mod effects;
 mod emf;
 mod geometry;
@@ -22,6 +23,7 @@ mod text;
 mod types;
 mod wmf;
 
+pub use document::{Count, DocLink, DocPage, Document, Goto, Heading};
 pub use slide::{Link, Presentation, Properties, Target};
 pub use types::Rect;
 

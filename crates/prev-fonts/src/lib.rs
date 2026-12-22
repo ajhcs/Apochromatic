@@ -575,6 +575,23 @@ impl Face {
         .unwrap_or_default()
     }
 
+    /// Like [`Face::shape`] without kerning or ligatures, which Word leaves
+    /// off unless a document asks for them, so line breaks come out where
+    /// Word's do.
+    pub fn shape_plain(&self, text: &str, right_to_left: bool) -> Vec<Glyph> {
+        if text.is_empty() {
+            return Vec::new();
+        }
+        self.with_parsed(|face| {
+            if self.symbol {
+                self.shape_symbol(face, text, right_to_left)
+            } else {
+                shape_features(face, text, right_to_left, &plain_features())
+            }
+        })
+        .unwrap_or_default()
+    }
+
     /// Symbol fonts have no Unicode map to shape with: each character is
     /// one glyph.
     fn shape_symbol(&self, face: &rustybuzz::Face<'_>, text: &str, rtl: bool) -> Vec<Glyph> {
@@ -608,7 +625,24 @@ impl Face {
     }
 }
 
+/// The features turned off by [`Face::shape_plain`].
+fn plain_features() -> [rustybuzz::Feature; 3] {
+    let off = |name: &[u8; 4]| {
+        rustybuzz::Feature::new(rustybuzz::ttf_parser::Tag::from_bytes(name), 0, ..)
+    };
+    [off(b"kern"), off(b"liga"), off(b"clig")]
+}
+
 fn shape_with(face: &rustybuzz::Face<'_>, text: &str, right_to_left: bool) -> Vec<Glyph> {
+    shape_features(face, text, right_to_left, &[])
+}
+
+fn shape_features(
+    face: &rustybuzz::Face<'_>,
+    text: &str,
+    right_to_left: bool,
+    features: &[rustybuzz::Feature],
+) -> Vec<Glyph> {
     let mut buffer = rustybuzz::UnicodeBuffer::new();
     buffer.push_str(text);
     buffer.set_direction(if right_to_left {
@@ -617,7 +651,7 @@ fn shape_with(face: &rustybuzz::Face<'_>, text: &str, right_to_left: bool) -> Ve
         rustybuzz::Direction::LeftToRight
     });
     buffer.guess_segment_properties();
-    let shaped = rustybuzz::shape(face, &[], buffer);
+    let shaped = rustybuzz::shape(face, features, buffer);
     let em = face.units_per_em().max(1) as f32;
     shaped
         .glyph_infos()
