@@ -118,7 +118,7 @@ NOTICES = [
 # Fonts that carry their copyright inside the font file, under the same
 # Open Font License as the ones above.
 FONT_HOLDERS = [
-    ("Cantarell", "Copyright (c) 2009-2011, Understanding Limited, Copyright (c) 2010-2011, Jakub Steiner"),
+    ("Cantarell", "Copyright (c) 2009-2011, Understanding Limited (dave@understandinglimited.com), Copyright (c) 2010-2011, Jakub Steiner (jimmac@gmail.com)."),
     ("Fira Sans", "Digitized data copyright 2012-2016, The Mozilla Foundation and Telefonica S.A."),
 ]
 
@@ -488,7 +488,7 @@ class Markdown(HTMLParser):
         elif tag == "nav":
             self.skipping = True
         elif tag == "dl":
-            self.out += ["| Project | What it does here | By and license |", "|---|---|---|"]
+            self.out += ["| Project | How it helps | By and license |", "|---|---|---|"]
         elif tag == "a":
             self.links.append(dict(attributes)["href"])
             self.text += "["

@@ -11,14 +11,14 @@ Apochromatic began as a fork of [prev](https://github.com/scrambletools/prev) by
 
 The PDF viewer, the drawing tools, form filling, page editing, photo editing, the Markdown view and the packages for each system all started in prev. So did the care for speed and for keeping files on your computer.
 
-| Project | What it does here | By and license |
+| Project | How it helps | By and license |
 |---|---|---|
 | [prev](https://github.com/scrambletools/prev) | The app Apochromatic grew from | Scramble Tools · AGPL-3.0-or-later |
 | [scramble-ui](https://github.com/scrambletools/scramble-ui) | Buttons, menus and other controls, in a changed copy with our own look and icons | Scramble Tools · MIT or Apache-2.0 |
 
 ## The foundations
 
-| Project | What it does here | By and license |
+| Project | How it helps | By and license |
 |---|---|---|
 | [Rust](https://www.rust-lang.org) | The language the app is written in | The Rust Project · MIT or Apache-2.0 |
 | [iced](https://iced.rs) | The interface. We use changed copies of some of its parts | Héctor Ramón Jiménez and contributors · MIT |
@@ -31,14 +31,14 @@ The PDF viewer, the drawing tools, form filling, page editing, photo editing, th
 
 The readers for Word, PowerPoint, Excel, Pages, Keynote, Numbers and data files are our own, written in Rust for this app.
 
-| Project | What it does here | By and license |
+| Project | How it helps | By and license |
 |---|---|---|
 | [mupdf-rs](https://github.com/messense/mupdf-rs) | Lets Rust programs use MuPDF | messense · AGPL-3.0 |
 | [stet](https://github.com/AndyCappDev/stet), [djvu-rs](https://github.com/matyushkin/djvu-rs) | PostScript files, and DjVu files | Scott Bowman · MIT or Apache-2.0; Lev Matyushkin · MIT |
 | [hayro](https://github.com/LaurenzV/hayro) | Fax, JBIG2 and JPEG 2000 pictures in PostScript files | Laurenz Stampfl · MIT or Apache-2.0 |
 | [roxmltree](https://github.com/RazrFalcon/roxmltree) | Reads the XML inside Office files | Yevhenii Reizner · MIT or Apache-2.0 |
 | [zip](https://github.com/zip-rs/zip2), [flate2](https://github.com/rust-lang/flate2-rs), [miniz_oxide](https://github.com/Frommi/miniz_oxide), [zlib-rs](https://github.com/trifectatechfoundation/zlib-rs) | Open the compressed files that many formats are made of | Mathijs van de Nes, Marli Frost, Ryan Levick, Chris Hennick · MIT; Alex Crichton, Josh Triplett · MIT or Apache-2.0; Frommi, oyvindln, Rich Geldreich · MIT, Zlib or Apache-2.0; Trifecta Tech Foundation · Zlib |
-| [ruzstd](https://github.com/KillingSpark/zstd-rs), [brotli-decompressor](https://github.com/dropbox/rust-brotli-decompressor) | Compressed columns in Parquet and Arrow files | Moritz Borcherding · MIT; Daniel Reiter Horn, the Brotli Authors · BSD-3-Clause or MIT |
+| [ruzstd](https://github.com/KillingSpark/zstd-rs), [brotli-decompressor](https://github.com/dropbox/rust-brotli-decompressor) | Compressed columns in Parquet files | Moritz Borcherding · MIT; Daniel Reiter Horn, the Brotli Authors · BSD-3-Clause or MIT |
 | [encoding](https://github.com/lifthrasiir/rust-encoding) | Text in older character sets | Kang Seonghoon · MIT |
 | [unicode-bidi](https://github.com/servo/unicode-bidi), [unicode-linebreak](https://github.com/axelf4/unicode-linebreak), [unicode-segmentation](https://github.com/unicode-rs/unicode-segmentation) | Right to left text, and where lines and characters end | The Servo Project Developers · MIT or Apache-2.0; Axel Forsman · Apache-2.0; kwantam, Manish Goregaokar · MIT or Apache-2.0 |
 | [pulldown-cmark](https://github.com/pulldown-cmark/pulldown-cmark), [syntect](https://github.com/trishume/syntect) | Markdown, and the colors of code | Raph Levien, Marcus Klaas de Vries · MIT; Tristan Hume · MIT |
@@ -49,7 +49,7 @@ The readers for Word, PowerPoint, Excel, Pages, Keynote, Numbers and data files 
 
 MuPDF is itself built on the work of others. These parts of it are in Apochromatic.
 
-| Project | What it does here | By and license |
+| Project | How it helps | By and license |
 |---|---|---|
 | [FreeType](https://freetype.org), [HarfBuzz](https://harfbuzz.github.io) | Font outlines, and the shaping of text | The FreeType Project · used under the GPL; The HarfBuzz authors · MIT |
 | [OpenJPEG](https://www.openjpeg.org), [jbig2dec](https://jbig2dec.com), [libjpeg](https://ijg.org) | JPEG 2000, JBIG2 and JPEG pictures in PDFs | UCLouvain and contributors · BSD-2-Clause; Artifex Software · AGPL-3.0-or-later; Independent JPEG Group · IJG |
@@ -66,7 +66,7 @@ Smaller pieces by Christophe Devine, Alexander Peslyak, Kalle Kaukonen, Florian 
 
 ## Photos and pictures
 
-| Project | What it does here | By and license |
+| Project | How it helps | By and license |
 |---|---|---|
 | [image](https://github.com/image-rs/image), [jxl-oxide](https://github.com/tirr-c/jxl-oxide) | Most image formats, and JPEG XL | The image-rs Developers · MIT or Apache-2.0; Wonwoo Choi · MIT or Apache-2.0 |
 | [libheif](https://github.com/strukturag/libheif), [libde265](https://github.com/strukturag/libde265), [aom](https://aomedia.googlesource.com/aom) | HEIC and AVIF photos, through separate libraries | struktur AG, Dirk Farin · LGPL-3.0-or-later; Alliance for Open Media · BSD-2-Clause |
@@ -82,7 +82,7 @@ Smaller pieces by Christophe Devine, Alexander Peslyak, Kalle Kaukonen, Florian 
 
 ## The desktop and languages
 
-| Project | What it does here | By and license |
+| Project | How it helps | By and license |
 |---|---|---|
 | [windows-rs](https://github.com/microsoft/windows-rs), [clipboard-win](https://github.com/DoumanAsh/clipboard-win) | Windows features, and its clipboard | Microsoft · MIT or Apache-2.0; Douman · BSL-1.0 |
 | [objc2](https://github.com/madsmtm/objc2), [muda](https://github.com/tauri-apps/muda) | macOS features, and its menu bar | Mads Marquart and contributors · MIT; Tauri · MIT or Apache-2.0 |
@@ -96,7 +96,7 @@ Smaller pieces by Christophe Devine, Alexander Peslyak, Kalle Kaukonen, Florian 
 
 ## Fonts
 
-| Project | What it does here | By and license |
+| Project | How it helps | By and license |
 |---|---|---|
 | [Roboto Flex](https://github.com/googlefonts/roboto-flex) | The typeface of the app and of this website | Font Bureau, Google · OFL-1.1 |
 | [Dancing Script](https://github.com/googlefonts/DancingScript) | Typed signatures | Pablo Impallari · OFL-1.1 |
@@ -646,7 +646,7 @@ Their copyright notices and licenses are in the [license texts](THIRD-PARTY-LICE
 
 These build, check and package Apochromatic. They are not in the app.
 
-| Project | What it does here | By and license |
+| Project | How it helps | By and license |
 |---|---|---|
 | [Cargo](https://github.com/rust-lang/cargo), [rustfmt](https://github.com/rust-lang/rustfmt), [Clippy](https://github.com/rust-lang/rust-clippy), [bindgen](https://github.com/rust-lang/rust-bindgen) | Build and check the Rust code | The Rust Project · MIT or Apache-2.0; bindgen: BSD-3-Clause |
 | [LLVM](https://llvm.org), [CMake](https://cmake.org), [Ninja](https://ninja-build.org), [NASM](https://www.nasm.us), [vcpkg](https://github.com/microsoft/vcpkg) | Build the C and C++ libraries | LLVM Project · Apache-2.0; Kitware · BSD-3-Clause; the Ninja authors · Apache-2.0; the NASM authors · BSD-2-Clause; Microsoft · MIT |
@@ -663,7 +663,7 @@ These build, check and package Apochromatic. They are not in the app.
 
 We compare our pages and values with these projects, or open their public test files. They are not in the app.
 
-| Project | What it does here | By and license |
+| Project | How it helps | By and license |
 |---|---|---|
 | [LibreOffice](https://www.libreoffice.org) | Its test files, and its pages next to ours | The Document Foundation · MPL-2.0 |
 | [Apache POI](https://poi.apache.org), [Apache Tika](https://tika.apache.org) | Test files for Office formats | The Apache Software Foundation · Apache-2.0 |
@@ -684,7 +684,7 @@ While planning Apochromatic we looked at how these projects solve the same probl
 
 We used facts, measurements, documentation or test results from these, and wrote the code ourselves.
 
-| Project | What it does here | By and license |
+| Project | How it helps | By and license |
 |---|---|---|
 | [f-office](https://github.com/f-hq/f-office) | How Word lays out a page | Onur Solmaz and contributors · MIT |
 | [Oxi](https://github.com/Ryujiyasu/oxi) | How PowerPoint measures lines and colors | Ryuji Yasukochi · MPL-2.0 |
@@ -699,12 +699,12 @@ We used facts, measurements, documentation or test results from these, and wrote
 
 They showed what is possible, and which formats people care about.
 
-| Project | What it does here | By and license |
+| Project | How it helps | By and license |
 |---|---|---|
 | [ibis-office](https://github.com/ibisjp/ibis-office), [leanrows](https://github.com/abooodbah/leanrows), [gridpeek](https://github.com/toshima1051/gridpeek), [sheet-lens](https://github.com/wangjianguo0405/sheet-lens), [parquet-ui](https://github.com/wyatt-herkamp/parquet-ui) | Office files and spreadsheets | ibisjp · AGPL-3.0 with an added condition; Abdulfatah Bahbouh · MIT; toshima1051 · MIT; WangJianGuo · no license given; Wyatt Herkamp · MIT or Apache-2.0 |
 | [rtf.js](https://github.com/tbluemel/rtf.js), [file-viewer](https://github.com/flyfish-dev/file-viewer), [dvi2html](https://github.com/kisonecat/dvi2html), [rtex](https://github.com/yingkitw/rtex), [mdr](https://github.com/CleverCloud/mdr) | Other documents | Thomas Bluemel · MIT; flyfish-dev · Apache-2.0; Jim Fowler · MIT; Ying Kit Wong · no license given; Clever Cloud · MIT |
 | [pxd-viewers](https://github.com/Absolute-Value/pxd-viewers), [strata](https://github.com/ethanstoner/strata), [CDViewer](https://github.com/pejmanS21/CDViewer) | Pictures and other viewers | Keisuke · CC-BY-ND-4.0; Ethan Stoner · MIT; Pejman Samadi · Apache-2.0 |
-| [NiiVue](https://github.com/niivue/niivue), [Cornerstone3D](https://github.com/cornerstonejs/cornerstone3D), [Viv](https://github.com/hms-dbmi/viv), [nifti-rs](https://github.com/Enet4/nifti-rs) | Scans and microscope pictures | NiiVue · BSD-2-Clause; Open Health Imaging Foundation · MIT; the Viv authors · MIT; Eduardo Pinho · MIT or Apache-2.0 |
+| [NiiVue](https://github.com/niivue/niivue), [Cornerstone3D](https://github.com/cornerstonejs/cornerstone3D), [Viv](https://github.com/hms-dbmi/viv), [nifti-rs](https://github.com/Enet4/nifti-rs), [fits-viewer](https://github.com/Sam-de-Ham/fits-viewer) | Scans, microscope pictures and pictures of the sky | NiiVue · BSD-2-Clause; Open Health Imaging Foundation · MIT; the Viv authors · MIT; Eduardo Pinho · MIT or Apache-2.0; Sam-de-Ham · MIT |
 | [edf-rs](https://github.com/BitFlaker/edf-rs), [c3dio](https://github.com/biomechanics-foundation/c3dio), [OpenCap Visualizer](https://github.com/Seeeeeyo/opencap-visualizer) | Recorded signals and motion | BitFlaker · Apache-2.0; Biomechanics Foundation · Apache-2.0; Selim Gilon · Apache-2.0 |
 | [Mol*](https://molstar.org), [F3D](https://f3d.app), [Rerun](https://rerun.io), [Brush](https://github.com/ArthurBrussee/brush), [CesiumJS](https://github.com/CesiumGS/cesium), [monster-step-viewer](https://github.com/virtualritz/monster-step-viewer) | 3D models, molecules and maps | Mol* contributors · MIT; Kitware and the F3D authors · BSD-3-Clause; Rerun · MIT or Apache-2.0; Arthur Brussee · Apache-2.0; CesiumJS Contributors · Apache-2.0; Moritz Mœller · MIT or Apache-2.0 |
 
@@ -714,4 +714,4 @@ File formats can be read because people wrote down how they work. Our readers fo
 
 ## Thank you
 
-Thank you to everyone above, to the many people who helped these projects without being named, and to everyone who reports a problem or corrects a translation. If a name, a link or a license is wrong or missing, please [tell us](https://github.com/ajhcs/Apochromatic/issues) and we will fix it.
+Thank you to everyone above, to the many people who helped these projects without being named, and to everyone who corrects a translation. If a name, a link or a license is wrong or missing, please [send us a correction](https://github.com/ajhcs/Apochromatic/pulls).

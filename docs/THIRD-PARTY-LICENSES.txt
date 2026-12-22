@@ -1117,7 +1117,7 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 8. For:
 
   Cantarell
-      Copyright (c) 2009-2011, Understanding Limited, Copyright (c) 2010-2011, Jakub Steiner
+      Copyright (c) 2009-2011, Understanding Limited (dave@understandinglimited.com), Copyright (c) 2010-2011, Jakub Steiner (jimmac@gmail.com).
   Patrick Hand
       Copyright (c) 2010-2012 Patrick Wagesreiter (mail@patrickwagesreiter.at)
   DM Serif Display
