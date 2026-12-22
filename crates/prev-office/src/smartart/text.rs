@@ -158,7 +158,13 @@ impl<'a> TextBody<'a> {
                 sizes.reduce(f32::min).map(f32::round)
             })
             .flatten();
-        let (align, anchor) = if nested {
+        let bulleted = paragraphs.first().is_some_and(|p| p.bullet);
+        let (align, anchor) = if bulleted && !nested {
+            (
+                node.param("shpTxLTRAlignCh").unwrap_or("l"),
+                node.param("txAnchorVert").unwrap_or("mid"),
+            )
+        } else if nested {
             (
                 node.param("shpTxLTRAlignCh").unwrap_or("l"),
                 node.param("txAnchorVertCh").unwrap_or("t"),

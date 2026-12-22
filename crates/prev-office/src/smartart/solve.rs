@@ -48,6 +48,11 @@ pub struct St {
     firm: u64,
     /// What the content asked for, before multipliers.
     grown: [f32; 2],
+    /// The least and the most of a size that constraints allow.
+    least: [f32; 2],
+    most: [f32; 2],
+    /// A square by constraint: what holds one side back holds both.
+    square: bool,
     /// What the content asks for goes even below what constraints say.
     hug: [bool; 2],
     /// A size to fall back on.
@@ -78,6 +83,9 @@ impl St {
             ways: [None; COUNT - USER],
             firm: 0,
             grown: [f32::NAN; 2],
+            least: [f32::NAN; 2],
+            most: [f32::NAN; 2],
+            square: false,
             hug: [false; 2],
             spare: [f32::NAN; 2],
             floor: [f32::NAN; 2],
@@ -91,6 +99,10 @@ impl St {
             textual: false,
             laid: None,
         }
+    }
+
+    fn limited(&self) -> bool {
+        [self.least, self.most].iter().flatten().any(|v| !v.is_nan())
     }
 
     /// Forgets sizes, but not type sizes nor what makes equals equal.
@@ -115,6 +127,8 @@ pub struct Solver<'a, 'm> {
     /// Adjustments the placement works out for a shape.
     pub adjust: HashMap<usize, Vec<(i32, f32)>>,
     work: usize,
+    /// The room words have in the arrows connectors draw.
+    arrows: HashMap<usize, [f32; 2]>,
     /// Lengths given to nodes the diagram turns out not to have, which
     /// others may still go by.
     absent: HashMap<(&'a str, usize), f32>,
@@ -176,6 +190,7 @@ impl<'a, 'm> Solver<'a, 'm> {
             turn: vec![0.0; tree.nodes.len()],
             adjust: HashMap::new(),
             work: 0,
+            arrows: HashMap::new(),
             absent: HashMap::new(),
             ties: (0..tree.nodes.len()).collect(),
             equals: Vec::new(),
@@ -365,7 +380,13 @@ impl<'a, 'm> Solver<'a, 'm> {
                 let v = Some(st.v[prop]).filter(|v| v.is_finite() && !hugs);
                 let grown = larger(st.grown[prop], st.floor[prop]);
                 let own = larger(v.unwrap_or(f32::NAN), grown);
-                if own.is_nan() { st.spare[prop] } else { own }
+                let own = if own.is_nan() { st.spare[prop] } else { own };
+                let most = if st.square {
+                    self.square_side(n) / st.mult[prop].max(1e-6)
+                } else {
+                    st.most[prop]
+                };
+                own.min(most).max(st.least[prop])
             }
             PRIM | SEC if st.v[prop].is_nan() => f32::NAN,
             PRIM | SEC => match self.body[n].as_ref().and_then(|b| b.fixed) {
@@ -374,6 +395,20 @@ impl<'a, 'm> Solver<'a, 'm> {
             },
             _ => st.v[prop],
         }
+    }
+
+    /// The longest side a square has room for on the page.
+    fn square_side(&self, n: usize) -> f32 {
+        let st = &self.st[n];
+        let parent = self.node(n).parent;
+        let around = parent.filter(|p| self.node(*p).alg == AlgKind::Composite);
+        [W, H].into_iter().fold(f32::INFINITY, |least, a| {
+            let room = around.map_or(f32::INFINITY, |p| match self.st[p].open[a] {
+                true => f32::INFINITY,
+                false => self.st[p].inner[a],
+            });
+            least.min(st.most[a] * st.mult[a]).min(room)
+        })
     }
 
     /// A stated or measured length on the page, in millimetres.
@@ -490,7 +525,8 @@ impl<'a, 'm> Solver<'a, 'm> {
             Some(axis) if source == n && !own && prop <= H => st.inner[axis],
             // Places follow the size drawn; sizes the one before scaling.
             Some(_) if prop > H || places => self.length(source, prop)?,
-            Some(axis) => self.raw(source, prop) * st.mult[axis],
+            Some(axis) if self.sized(source, axis) => self.raw(source, prop) * st.mult[axis],
+            Some(_) => self.length(source, prop)?,
         } * factor;
         if value.is_nan() {
             return None;
@@ -543,22 +579,42 @@ impl<'a, 'm> Solver<'a, 'm> {
         if c.reference.is_some() && referred.is_none() {
             return false;
         }
+        if c.op == Op::AtMost && first && on_type && c.prop == PRIM && targets.len() > 1 {
+            // Those that keep below another keep to one size.
+            self.tie(&targets, None);
+        }
         let value = referred.map(|r| r.value).or(c.value);
         if let (true, Some(name), Some(value)) = (targets.is_empty(), c.target.name, value) {
             self.absent.insert((name, c.prop), value);
         }
         let bit = 1u64 << c.prop;
+        let from = c.reference.map(|r| r.0).filter(|p| *p <= H && *p != c.prop);
+        let square = from.filter(|_| c.op == Op::Equal && c.prop <= H && c.factor.is_none());
         for t in targets {
+            let square = square.filter(|_| referred.is_some_and(|r| r.source == t));
+            let page = square.and_then(|from| self.stated(t, from));
             let st = &mut self.st[t];
+            // The sides are equal on the page, however much each shrank.
+            let value = page.map(|v| v / st.mult[c.prop].max(1e-6)).or(value);
+            st.square |= page.is_some();
             let have = st.v[c.prop];
             let Some(value) = value else {
                 // A bare constraint only declares its property, as zero.
-                if (own || (L..=CTR_Y).contains(&c.prop)) && have.is_nan() && c.op != Op::Equal && !is_type(c.prop) {
+                if (own || c.prop <= CTR_Y) && have.is_nan() && c.op != Op::Equal && !is_type(c.prop) {
                     st.v[c.prop] = 0.0;
                 }
                 continue;
             };
             if own && c.op == Op::Set && st.firm & bit != 0 {
+                continue;
+            }
+            if c.prop <= H && matches!(c.op, Op::AtLeast | Op::AtMost) {
+                // Kept apart, so that whatever sets the size later obeys.
+                if c.op == Op::AtLeast {
+                    st.least[c.prop] = st.least[c.prop].max(value);
+                } else {
+                    st.most[c.prop] = st.most[c.prop].min(value);
+                }
                 continue;
             }
             st.v[c.prop] = match c.op {
@@ -663,8 +719,13 @@ impl<'a, 'm> Solver<'a, 'm> {
             }
             let mut grew = false;
             for &c in kids {
-                self.apply(c, true);
                 self.set_spare(n, c);
+                self.apply(c, true);
+            }
+            if kids.iter().any(|c| self.st[*c].limited()) {
+                self.apply(n, false);
+            }
+            for &c in kids {
                 grew |= self.measure(n, c, pass == 0);
             }
             if grew {
@@ -796,6 +857,12 @@ impl<'a, 'm> Solver<'a, 'm> {
         limit
     }
 
+    /// How tall constraints let a node become.
+    fn most_tall(&self, n: usize) -> f32 {
+        let st = &self.st[n];
+        (st.most[1] * st.mult[1]).min(f32::INFINITY)
+    }
+
     fn grow_text(&mut self, c: usize, free: bool) -> bool {
         self.st[c].grown[1] = f32::NAN;
         let [w, h] = self.size(c);
@@ -818,7 +885,7 @@ impl<'a, 'm> Solver<'a, 'm> {
             }
             need += words - room;
         }
-        let need = need.min(limit);
+        let need = need.min(limit).min(self.most_tall(c));
         if need <= h {
             return false;
         }
@@ -850,7 +917,7 @@ impl<'a, 'm> Solver<'a, 'm> {
     }
 
     pub fn insets(&self, n: usize, font: f32) -> [f32; 4] {
-        let mut out = [font * 0.56, font * 0.32, font * 0.56, font * 0.32];
+        let mut out = [font * 0.56; 4];
         for (slot, prop) in out.iter_mut().zip([L_MARG, T_MARG, R_MARG, B_MARG]) {
             let own = |c: &&Constraint<'a>| c.prop == prop && c.target.reach == Reach::Own;
             // Margins that go by the type size follow the size being tried.
@@ -874,7 +941,13 @@ impl<'a, 'm> Solver<'a, 'm> {
 
     /// The width and height words have in a box of this size.
     fn room(&self, n: usize, font: f32, size: [f32; 2]) -> [f32; 2] {
-        let [_, _, mut w, mut h] = self.text_area(n, [0.0, 0.0, size[0], size[1]]);
+        let [mut w, mut h] = match self.arrows.get(&n) {
+            Some(room) => *room,
+            None => {
+                let [_, _, w, h] = self.text_area(n, [0.0, 0.0, size[0], size[1]]);
+                [w, h]
+            }
+        };
         if self.body[n].as_ref().is_some_and(|b| b.vertical) {
             std::mem::swap(&mut w, &mut h);
         }
@@ -925,6 +998,7 @@ impl<'a, 'm> Solver<'a, 'm> {
     fn shrink_type(&mut self) -> bool {
         let count = self.tree.nodes.len();
         let mut caps = vec![f32::INFINITY; count];
+        self.find_arrows();
         for n in 0..count {
             let free = self.body[n].as_ref().is_some_and(|b| b.fixed.is_none());
             if free && self.st[n].rect[2] > 0.0 {
@@ -941,6 +1015,25 @@ impl<'a, 'm> Solver<'a, 'm> {
         changed
     }
 
+    /// Works out how large the arrows are that have words in them.
+    fn find_arrows(&mut self) {
+        let in_arrow = |n: &usize| {
+            let parent = self.node(*n).parent;
+            self.texts[*n] && parent.is_some_and(|p| self.node(p).alg == AlgKind::Conn)
+        };
+        let nodes: Vec<usize> = (0..self.tree.nodes.len()).filter(in_arrow).collect();
+        if nodes.is_empty() {
+            return;
+        }
+        let rects = super::emit::absolute(self);
+        for n in nodes {
+            let parent = self.node(n).parent.unwrap_or(n);
+            if let Some(room) = super::conn::text_room(self, parent, &rects) {
+                self.arrows.insert(n, room);
+            }
+        }
+    }
+
     /// The largest type size from the present one down that fits.
     fn fitting(&mut self, n: usize) -> f32 {
         let node = self.node(n);
@@ -950,11 +1043,21 @@ impl<'a, 'm> Solver<'a, 'm> {
             .filter(|r| r.prop == PRIM || r.prop == SEC)
             .filter_map(|r| r.value.or(r.max))
             .fold(f32::INFINITY, f32::min);
-        let [_, y, _, height] = self.st[n].rect;
-        // What may grow has what its parent has.
-        let most = node.parent.map_or(height, |p| self.st[p].rect[3] - y);
+        let height = self.st[n].rect[3];
+        // What may grow has the room its parent has left.
+        let most = node.parent.map_or(height, |p| {
+            let room = self.st[p].rect[3];
+            let down = matches!(self.node(p).param("linDir"), Some("fromT" | "fromB"));
+            if down && self.node(p).alg == AlgKind::Lin {
+                let kids = self.node(p).children.iter();
+                height + (room - kids.map(|c| self.st[*c].rect[3]).sum::<f32>()).max(0.0)
+            } else {
+                room
+            }
+        });
         let fits = |this: &Self, size: f32| {
-            let allowed = this.allowance(n, size, height).min(most).max(height);
+            let allowed = this.allowance(n, size, height).min(most);
+            let allowed = allowed.min(this.most_tall(n)).max(height);
             this.fits(n, size, allowed)
         };
         if !floor.is_finite() || font <= floor || fits(self, font) {

@@ -389,8 +389,8 @@ M l vc L hc t L r vc L hc b Z
 hexagon
 a adj 25000
 a vf 115470
-g maxAdj */ 50000 w ss a pin 0 adj maxAdj x1 */ ss a 100000 x2 +- r 0 x1 il */ x1 1 2 ir +- r 0 il shd2 */ hd2 vf 100000 dy1 sin shd2 3600000 y1 +- vc 0 dy1 y2 +- vc dy1 0
-t il y1 ir y2
+g maxAdj */ 50000 w ss a pin 0 adj maxAdj x1 */ ss a 100000 x2 +- r 0 x1 shd2 */ hd2 vf 100000 dy1 sin shd2 3600000 y1 +- vc 0 dy1 y2 +- vc dy1 0 q1 */ maxAdj -1 2 q2 +- a q1 0 q3 ?: q2 4 2 q4 ?: q2 3 2 q5 ?: q2 q1 0 q6 +/ a q5 q1 q7 */ q6 q4 -1 q8 +- q3 q7 0 il */ w q8 24 it */ h q8 24 ir +- r 0 il ib +- b 0 it
+t il it ir ib
 p
 M l vc L x1 y1 L x2 y1 L r vc L x2 y2 L x1 y2 Z
 

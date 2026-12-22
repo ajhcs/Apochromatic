@@ -78,6 +78,11 @@ pub fn shapes(s: &Solver<'_, '_>, rects: &[[f32; 4]]) -> Vec<Out> {
                 }
                 Some(Drawn::Arrow(name, rect, rot)) if !hidden => {
                     (out.prst, out.rect, out.rot) = (name.to_string(), rect, rot);
+                    out.adjust = conn::STEM_AND_HEAD.to_vec();
+                }
+                Some(Drawn::Ring(name, rect, adjust)) if !hidden => {
+                    (out.prst, out.rect, out.adjust) = (name.to_string(), rect, adjust);
+                    out.rot = 0.0;
                 }
                 Some(Drawn::Line(line)) if !hidden => {
                     out.rect = bounds(&line);
@@ -90,6 +95,8 @@ pub fn shapes(s: &Solver<'_, '_>, rects: &[[f32; 4]]) -> Vec<Out> {
                 ride(s, &mut list, i, rects);
             }
             continue;
+        } else if (out.rot - out.spun - s.turn[i]) % 90.0 != 0.0 {
+            out.rect = turned_within(rects[i], out.rot - out.spun - s.turn[i]);
         }
         if s.texts[i] {
             let rect = s.text_area(i, rects[i]);
@@ -100,6 +107,19 @@ pub fn shapes(s: &Solver<'_, '_>, rects: &[[f32; 4]]) -> Vec<Out> {
         list.insert(at as usize, out);
     }
     list
+}
+
+/// The largest box of the same shape that stays within `rect` when turned.
+fn turned_within(rect: [f32; 4], rot: f32) -> [f32; 4] {
+    let [x, y, w, h] = rect;
+    let (sin, cos) = rot.to_radians().sin_cos();
+    let (sin, cos) = (sin.abs(), cos.abs());
+    let by = (w / (w * cos + h * sin)).min(h / (w * sin + h * cos));
+    if !by.is_finite() {
+        return rect;
+    }
+    let (tw, th) = (w * by, h * by);
+    [x + (w - tw) / 2.0, y + (h - th) / 2.0, tw, th]
 }
 
 /// Words without a shape of their own go on the nearest shape before them
@@ -127,11 +147,7 @@ fn ride(s: &Solver<'_, '_>, list: &mut Vec<Out>, i: usize, rects: &[[f32; 4]]) {
     };
     if s.node(owner.look_of).alg == AlgKind::Conn {
         // An arrow's words sit in the arrow, whatever its direction.
-        let [x, y, w, h] = owner.rect;
-        let tall = (owner.rot.rem_euclid(180.0) - 90.0).abs() < 45.0;
-        let (pw, ph) = if tall { (h, w) } else { (w, h) };
-        let upright = [x + (w - pw) / 2.0, y + (h - ph) / 2.0, pw, ph];
-        rect = super::solve::outline_area(&owner.prst, &[], upright, owner.rot);
+        rect = conn::arrow_words(&owner.prst, owner.rect, owner.rot);
     }
     owner.text = Some(TextOut { node: i, rect });
 }

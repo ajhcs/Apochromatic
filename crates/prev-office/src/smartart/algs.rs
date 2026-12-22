@@ -119,8 +119,14 @@ fn lin(
     let backward = matches!(dir, "fromR" | "fromB");
     let groups = ["horzAlign", "vertAlign"];
     let single = ["nodeHorzAlign", "nodeVertAlign"];
-    let share = align(node.param(groups[main]), "ctr");
-    let group = align(node.param(groups[cross]), "ctr");
+    // A line without a wish of its own goes where the lines around it align.
+    let around = |axis: usize| {
+        let parent = node.parent.map(|p| s.node(p));
+        let line = parent.filter(|p| p.alg == AlgKind::Lin)?;
+        line.param(single[axis])
+    };
+    let share = align(node.param(groups[main]).or(around(main)), "ctr");
+    let group = align(node.param(groups[cross]).or(around(cross)), "ctr");
     let each = align(node.param(single[cross]), "ctr");
     let sizes: Vec<[f32; 2]> = kids.iter().map(|c| s.size(*c)).collect();
     let total: f32 = sizes.iter().map(|z| z[main]).sum();
@@ -132,8 +138,10 @@ fn lin(
         }
         shrunk = true;
     }
+    // Those may yet follow from the shorter lengths, so they wait.
+    let shrunk_main = shrunk;
     for (&c, z) in kids.iter().zip(&sizes) {
-        if !open[cross] && z[cross] > 0.0 && size[cross] / z[cross] < SLACK {
+        if !shrunk_main && !open[cross] && z[cross] > 0.0 && size[cross] / z[cross] < SLACK {
             s.shrink(c, cross, size[cross] / z[cross]);
             s.squeezed |= s.st[c].textual && cross == 1;
             shrunk = true;

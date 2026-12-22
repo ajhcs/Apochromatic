@@ -8,8 +8,13 @@ use super::tree::AlgKind;
 pub enum Drawn {
     /// A block arrow: outline name, place and turn.
     Arrow(&'static str, [f32; 4], f32),
+    /// An arrow bent round a circle: outline name, place, adjustments.
+    Ring(&'static str, [f32; 4], Vec<(i32, f32)>),
     Line(Line),
 }
+
+/// The stem and head of a block arrow, unless the definition says more.
+pub const STEM_AND_HEAD: [(i32, f32); 2] = [(1, 0.6), (2, 0.5)];
 
 pub struct Line {
     pub points: Vec<[f32; 2]>,
@@ -40,12 +45,18 @@ fn end_node(s: &Solver<'_, '_>, n: usize, end: usize) -> Option<usize> {
         Some([owner, list[(at + 1) % list.len()]])
     });
     let named = node.param(["srcNode", "dstNode"][end]);
+    let near = |fits: &dyn Fn(usize) -> bool| {
+        let found = (0..s.tree.nodes.len()).filter(|i| fits(*i));
+        found.min_by_key(|i| i.abs_diff(n))
+    };
     if let (Some(name), Some(points)) = (named, points) {
-        let fits = |i: &usize| s.node(*i).name == name && s.node(*i).point == points[end];
-        let found = (0..s.tree.nodes.len()).filter(fits);
-        if let Some(found) = found.min_by_key(|i| i.abs_diff(n)) {
-            return Some(found);
+        let found = near(&|i| s.node(i).name == name && s.node(i).point == points[end]);
+        if found.is_some() {
+            return found;
         }
+    }
+    if let Some(found) = named.and_then(|name| near(&|i| s.node(i).name == name)) {
+        return Some(found);
     }
     let parent = node.parent?;
     let list = &s.node(parent).children;
@@ -180,10 +191,11 @@ pub fn drawn(s: &Solver<'_, '_>, n: usize, rects: &[[f32; 4]]) -> Option<Drawn> 
     let node = s.node(n);
     let [(from, out), (to, into)] = ends(s, n, rects)?;
     let dist = distance(from, to);
-    if dist < 0.01 || !dist.is_finite() {
+    let whole_turn = s.stated(n, DIAM).is_some_and(|d| d.abs() > 0.1);
+    if !dist.is_finite() || dist < 0.01 && !whole_turn {
         return None;
     }
-    let way = [(to[0] - from[0]) / dist, (to[1] - from[1]) / dist];
+    let way = [0, 1].map(|a| (to[a] - from[a]) / dist.max(1e-3));
     let (begin, end) = (pad(s, n, BEG_PAD, dist), pad(s, n, END_PAD, dist));
     let length = dist - begin - end;
     let arrows = [
@@ -209,6 +221,11 @@ pub fn drawn(s: &Solver<'_, '_>, n: usize, rects: &[[f32; 4]]) -> Option<Drawn> 
             arrows,
         }));
     }
+    if route.to_ascii_lowercase().contains("curve")
+        && let Some(ring) = ring(s, n, [from, to], arrows, rects)
+    {
+        return Some(ring);
+    }
     if length <= 0.0 {
         return None;
     }
@@ -228,6 +245,92 @@ pub fn drawn(s: &Solver<'_, '_>, n: usize, rects: &[[f32; 4]]) -> Option<Drawn> 
         rect,
         way[1].atan2(way[0]).to_degrees(),
     ))
+}
+
+/// The arrow round the circle whose width `diam` states: with the clock where
+/// that is positive. On a cycle it follows the ring.
+fn ring(
+    s: &Solver<'_, '_>,
+    n: usize,
+    ends: [[f32; 2]; 2],
+    arrows: [bool; 2],
+    rects: &[[f32; 4]],
+) -> Option<Drawn> {
+    let stated = s.stated(n, DIAM).filter(|d| d.abs() > 0.1);
+    let cycle = s.node(n).parent.filter(|p| s.node(*p).alg == AlgKind::Cycle);
+    let [mut from, mut to] = ends;
+    let (middle, radius, mut clockwise) = match (stated, cycle) {
+        (Some(diam), None) => {
+            let half = distance(from, to) / 2.0;
+            let radius = (diam.abs() / 2.0).max(half);
+            let clockwise = diam > 0.0;
+            let up = (radius * radius - half * half).max(0.0).sqrt();
+            let up = if clockwise { up } else { -up };
+            let along = half.max(1e-3) * 2.0;
+            let way = [(to[0] - from[0]) / along, (to[1] - from[1]) / along];
+            let center = if half < 0.01 {
+                [from[0], from[1] + radius]
+            } else {
+                let mid = [(from[0] + to[0]) / 2.0, (from[1] + to[1]) / 2.0];
+                [mid[0] - way[1] * up, mid[1] + way[0] * up]
+            };
+            (center, radius, clockwise)
+        }
+        (_, Some(parent)) => {
+            let center = center(rects[parent]);
+            let turn = (from[0] - center[0]) * (to[1] - center[1])
+                - (from[1] - center[1]) * (to[0] - center[0]);
+            (center, distance(center, from), turn >= 0.0)
+        }
+        _ => return None,
+    };
+    if arrows == [true, false] {
+        (from, to) = (to, from);
+        clockwise = !clockwise;
+    }
+    let thick = Some(s.size(n)[1]).filter(|h| *h > 0.0).unwrap_or(radius * 0.2);
+    let around = |p: [f32; 2]| (p[1] - middle[1]).atan2(p[0] - middle[0]).to_degrees();
+    let head = (0.5 * thick / radius.max(0.1)).to_degrees();
+    let sign = if clockwise { 1.0 } else { -1.0 };
+    let pads = [BEG_PAD, END_PAD].map(|p| s.stated(n, p).unwrap_or(0.0).max(0.0));
+    let pads = pads.map(|p| (p / radius.max(0.1)).to_degrees() * sign);
+    let mut angles = [around(from) + pads[0], around(to) - pads[1] - head * sign];
+    if distance(from, to) < 0.01 {
+        angles[1] -= sign;
+    }
+    let side = radius * 2.0 + 1.3 * thick;
+    if !side.is_finite() || side <= 0.0 {
+        return None;
+    }
+    let name = if clockwise { "circularArrow" } else { "leftCircularArrow" };
+    let adjust = vec![
+        (1, 0.6 * thick / side),
+        (2, head),
+        (3, angles[1].rem_euclid(360.0)),
+        (4, angles[0].rem_euclid(360.0)),
+        (5, 0.7 * thick / side),
+    ];
+    let rect = [middle[0] - side / 2.0, middle[1] - side / 2.0, side, side];
+    Some(Drawn::Ring(name, rect, adjust))
+}
+
+/// The width and height words have in the arrow a connector draws, for the
+/// text node within it.
+pub fn text_room(s: &Solver<'_, '_>, n: usize, rects: &[[f32; 4]]) -> Option<[f32; 2]> {
+    let Drawn::Arrow(name, rect, rot) = drawn(s, n, rects)? else {
+        return None;
+    };
+    let [_, _, w, h] = arrow_words(name, rect, rot);
+    Some([w, h])
+}
+
+/// Where words go in a block arrow, whatever its direction.
+pub fn arrow_words(name: &str, rect: [f32; 4], rot: f32) -> [f32; 4] {
+    let [x, y, w, h] = rect;
+    let tall = (rot.rem_euclid(180.0) - 90.0).abs() < 45.0;
+    let (pw, ph) = if tall { (h, w) } else { (w, h) };
+    let upright = [x + (w - pw) / 2.0, y + (h - ph) / 2.0, pw, ph];
+    super::solve::outline_area(name, &STEM_AND_HEAD, upright, rot)
 }
 
 /// A line of level and upright parts between two ports.
