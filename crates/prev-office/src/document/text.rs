@@ -1247,14 +1247,15 @@ impl<'p> Shaped<'p> {
                 gap = gap.max(item.gap());
             }
         }
-        // The paragraph mark sits on the last line and counts toward its
-        // height, which a line holding only a picture takes its descent from.
-        if end >= self.atoms.len() && object_asc > 0.0 && content_end > begin {
+        // A line that holds only pictures has nothing below them, but is no
+        // lower than the paragraph mark (f-office and LibreOffice agree).
+        let only_objects = object_asc > 0.0 && text_asc == 0.0;
+        let mark = {
             let (a, d, g) = self.mark_metrics;
-            text_asc = text_asc.max(a);
-            asc = asc.max(a);
-            desc = desc.max(d);
-            gap = gap.max(g);
+            a + d + g
+        };
+        if only_objects {
+            asc = asc.max(self.mark_metrics.0);
         }
         if content_end == begin {
             // Nothing visible: a break or an empty paragraph keeps the height
@@ -1272,14 +1273,21 @@ impl<'p> Shaped<'p> {
                 gap = g;
             }
         }
-        let natural = asc + desc + gap;
+        let mut natural = asc + desc + gap;
+        if only_objects {
+            natural = natural.max(mark);
+        }
         let (mut height, mut baseline) = match props.rule {
             LineRule::Auto => {
                 let mut height = natural * props.line;
                 if props.line > 1.0 && object_asc > 0.0 {
                     // The extra the multiple adds goes below, and is worked out
                     // from the text, not from the picture.
-                    let text = text_asc + desc + gap;
+                    let text = if only_objects {
+                        mark
+                    } else {
+                        text_asc + desc + gap
+                    };
                     height = (text * props.line)
                         .max(object_asc + desc + gap + text * (props.line - 1.0));
                 }

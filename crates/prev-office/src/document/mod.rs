@@ -332,6 +332,18 @@ mod tests {
     /// A document of one section, 200 by 200 points with 20 point margins,
     /// whose body is `body`.
     fn open(body: &str) -> Document {
+        open_with(body, &[])
+    }
+
+    /// The same with more `parts` beside the body: the kind of its relation,
+    /// which is its id too, its file name in `word/`, and its text.
+    fn open_with(body: &str, parts: &[(&str, &str, &str)]) -> Document {
+        let bytes = packed(body, parts);
+        assert!(Document::recognizes(&bytes));
+        Document::open(bytes, prev_fonts::FontBook::system(None)).unwrap()
+    }
+
+    fn packed(body: &str, more: &[(&str, &str, &str)]) -> Vec<u8> {
         let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
         let options = zip::write::SimpleFileOptions::default();
         let parts = [
@@ -339,13 +351,34 @@ mod tests {
             ("_rels/.rels", r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"#.to_string()),
             ("word/document.xml", format!(r#"<w:document {NS}><w:body>{body}<w:sectPr><w:pgSz w:w="4000" w:h="4000"/><w:pgMar w:top="400" w:right="400" w:bottom="400" w:left="400" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body></w:document>"#)),
         ];
-        for (name, text) in parts {
+        let mut relations = String::new();
+        for (kind, name, text) in more {
+            relations += &format!(
+                r#"<Relationship Id="{kind}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/{kind}" Target="{name}"/>"#
+            );
+            zip.start_file(format!("word/{name}"), options).unwrap();
+            zip.write_all(text.as_bytes()).unwrap();
+        }
+        let relations = format!(
+            r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">{relations}</Relationships>"#
+        );
+        let relations = ("word/_rels/document.xml.rels", relations);
+        for (name, text) in parts.into_iter().chain([relations]) {
             zip.start_file(name, options).unwrap();
             zip.write_all(text.as_bytes()).unwrap();
         }
-        let bytes = zip.finish().unwrap().into_inner();
-        assert!(Document::recognizes(&bytes));
-        Document::open(bytes, prev_fonts::FontBook::system(None)).unwrap()
+        zip.finish().unwrap().into_inner()
+    }
+
+    fn lines(count: usize) -> String {
+        "<w:p><w:r><w:t>Line</w:t></w:r></w:p>".repeat(count)
+    }
+
+    /// The end of a section of the test page in `columns` columns.
+    fn section(kind: &str, columns: usize) -> String {
+        format!(
+            r#"<w:p><w:pPr><w:sectPr><w:type w:val="{kind}"/><w:pgSz w:w="4000" w:h="4000"/><w:pgMar w:top="400" w:right="400" w:bottom="400" w:left="400" w:header="0" w:footer="0" w:gutter="0"/><w:cols w:num="{columns}" w:space="200"/></w:sectPr></w:pPr></w:p>"#
+        )
     }
 
     fn paragraphs(count: usize) -> String {
@@ -405,6 +438,71 @@ mod tests {
         assert!(long.page(1).unwrap().settled);
         let short = open(count);
         assert!(short.page(0).unwrap().settled);
+    }
+
+    #[test]
+    fn endnotes_follow_the_text_and_run_onto_more_pages() {
+        let note = format!(r#"<w:endnote w:id="1">{}</w:endnote>"#, lines(30));
+        let notes = format!("<w:endnotes {NS}>{note}</w:endnotes>");
+        let body =
+            r#"<w:p><w:r><w:t>Text</w:t></w:r><w:r><w:endnoteReference w:id="1"/></w:r></w:p>"#;
+        let document = open_with(body, &[("endnotes", "endnotes.xml", &notes)]);
+        let last = document.layout_all().pages - 1;
+        assert!(last >= 2, "{last}");
+        let alone = document.page(last).unwrap().pdf;
+        assert_eq!(document.page(last).unwrap().pdf, alone);
+        assert_eq!(open(body).layout_all().pages, 1);
+    }
+
+    #[test]
+    fn columns_before_a_continuous_break_come_out_even() {
+        // Eleven lines and the mark of the section fill one column; what
+        // follows only fits on the page where two columns share them.
+        let shared = format!("{}{}", lines(11), section("continuous", 2));
+        let after = format!("{}{}", lines(4), section("continuous", 1));
+        let last = format!("{}{}", lines(4), section("nextPage", 1));
+        let follows = open(&format!("{shared}{after}")).layout_all().pages;
+        let on_its_own = open(&format!("{shared}{last}")).layout_all().pages;
+        assert_eq!((follows, on_its_own), (1, 2));
+    }
+
+    #[test]
+    fn a_section_on_an_odd_page_leaves_an_empty_page_before_it() {
+        let first = section("nextPage", 1);
+        let odd = section("oddPage", 1);
+        let document = open(&format!("{}{first}{}{odd}", lines(1), lines(1)));
+        // One, an empty one, and three. The section after it has no text.
+        assert_eq!(document.layout_all().pages, 3);
+    }
+
+    #[test]
+    fn hostile_bodies_end_with_pages_or_an_error() {
+        let cell = |inner: &str| format!("<w:tbl><w:tr><w:tc>{inner}<w:p/></w:tc></w:tr></w:tbl>");
+        let nested = (0..300).fold(String::new(), |inner, _| cell(&inner));
+        let spans = r#"<w:tbl><w:tr><w:tc><w:tcPr><w:gridSpan w:val="2000000000"/></w:tcPr><w:p/></w:tc><w:tc><w:tcPr><w:gridSpan w:val="-5"/><w:tcW w:w="99999999999" w:type="dxa"/></w:tcPr><w:p/></w:tc></w:tr></w:tbl>"#;
+        let huge = r#"<w:p><w:pPr><w:ind w:left="99999999" w:right="-99999999"/><w:spacing w:before="99999999" w:line="1" w:lineRule="exact"/></w:pPr><w:r><w:rPr><w:sz w:val="99999999"/></w:rPr><w:t>Big</w:t></w:r></w:p>"#;
+        let row = r#"<w:tbl><w:tr><w:trPr><w:trHeight w:val="99999999" w:hRule="exact"/><w:cantSplit/></w:trPr><w:tc><w:p/></w:tc></w:tr></w:tbl>"#;
+        let page = r#"<w:p><w:pPr><w:sectPr><w:pgSz w:w="1" w:h="0"/><w:pgMar w:top="999999" w:left="NaN" w:right="999999"/><w:cols w:num="1000000"/></w:sectPr></w:pPr><w:r><w:t>No room at all</w:t></w:r></w:p>"#;
+        for body in [nested.as_str(), spans, huge, row, page] {
+            let document = open(&format!("{body}{}", lines(3)));
+            let count = document.layout_all();
+            assert!(count.pages > 0 && count.pages < 5000, "{count:?}");
+            let _ = document.page(0);
+        }
+    }
+
+    #[test]
+    fn a_file_cut_short_or_without_its_parts_gives_an_error_or_what_is_there() {
+        let missing = r#"<w:p><w:r><w:footnoteReference w:id="9"/><w:endnoteReference w:id="9"/><w:drawing><a:blip xmlns:a="a" r:embed="nothing"/></w:drawing></w:r></w:p>"#;
+        let bytes = packed(&format!("{missing}{}", paragraphs(20)), &[]);
+        for end in (0..bytes.len()).step_by(bytes.len() / 40 + 1) {
+            let cut = bytes[..end].to_vec();
+            if let Ok(document) = Document::open(cut, prev_fonts::FontBook::system(None)) {
+                document.layout_all();
+            }
+        }
+        let whole = Document::open(bytes, prev_fonts::FontBook::system(None)).unwrap();
+        assert!(whole.layout_all().pages > 1);
     }
 
     #[test]
