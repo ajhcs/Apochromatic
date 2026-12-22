@@ -787,6 +787,71 @@ markdown-words = واژه‌ها
 markdown-lines = خط‌ها
 markdown-pictures = تصویرها
 
+## Spreadsheet window
+
+sheet-rows = { $count ->
+    [one] { $shown } سطر
+   *[other] { $shown } سطر
+}
+sheet-rows-estimate = حدود { $shown } سطر
+sheet-selection-size = { $rows_text } × { $columns_text } انتخاب شده
+sheet-sum = مجموع { $value }
+sheet-average = میانگین { $value }
+sheet-row-bubble = سطر { $row }
+sheet-search = جستجو
+sheet-searching = در حال جستجو…
+sheet-not-found = پیدا نشد
+sheet-match = { $current } از { $total }
+sheet-match-more = { $current } از { $total }+
+sheet-copy-too-much = این بیش از مقداری است که یک‌جا کپی می‌شود. حداکثر { $limit } سلول انتخاب کنید.
+sheet-copy-failed = کپی ممکن نشد: { $error }
+sheet-read-failed = Apochromatic نمی‌تواند این صفحه‌گسترده را بخواند
+sheet-changed = پرونده تغییر کرد
+sheet-changed-detail = برنامهٔ دیگری آن را هنگامی که باز بود تغییر داد. برای دیدن محتوای تازه، دوباره بارگذاری‌اش کنید.
+sheet-reload = بارگذاری دوباره
+sheet-go-to = رفتن به سلول یا سطر
+sheet-smaller = کوچک‌تر
+sheet-larger = بزرگ‌تر
+sheet-zoom = { $percent }%
+sheet-actual-size = اندازهٔ واقعی
+sheet-open-as-text = باز کردن به‌صورت متن
+sheet-settings = تنظیمات
+sheet-export-csv = صادر کردن به‌صورت CSV…
+sheet-exporting = در حال صادر کردن { $percent }%
+sheet-export-same-file = نام دیگری انتخاب کنید؛ کاربرگ از همین پرونده خوانده می‌شود
+sheet-export-too-long = متن یکی از سلول‌ها بیش از آن است که بتوان نوشت
+sheet-cell-empty = این سلول خالی است
+sheet-cell-clipped = فقط { $count } نویسهٔ اول نشان داده می‌شود. با کپی کردن، همهٔ آن‌ها کپی می‌شوند.
+sheet-cell-value = مقدار ذخیره‌شده
+sheet-cell-formula = فرمول
+sheet-chart = این کاربرگ یک نمودار است
+sheet-chart-detail = Apochromatic سلول‌های کارپوشه را نشان می‌دهد، نه نمودارهایش را.
+sheet-cut-off = فایل آسیب دیده است: ردیف‌های بعدی خوانده نمی‌شوند
+sheet-missing = نشان داده نشده: { $list }
+sheet-missing-charts = { $count ->
+    [one] { $count } نمودار
+   *[other] { $count } نمودار
+}
+sheet-missing-pictures = { $count ->
+    [one] { $count } تصویر
+   *[other] { $count } تصویر
+}
+sheet-missing-shapes = { $count ->
+    [one] { $count } شکل
+   *[other] { $count } شکل
+}
+sheet-missing-comments = { $count ->
+    [one] { $count } توضیح
+   *[other] { $count } توضیح
+}
+sheet-missing-conditional = قالب‌بندی شرطی
+sheet-missing-sparklines = نمودارهای خطی کوچک
+sheet-missing-table-colors = رنگ‌های جدول
+sheet-missing-sheets = { $count ->
+    [one] { $count } کاربرگ پنهان
+   *[other] { $count } کاربرگ پنهان
+}
+
 ## Text editor
 # Text files open in the editor, and Markdown's source can be edited.
 # Edits are saved a moment after the typing stops.

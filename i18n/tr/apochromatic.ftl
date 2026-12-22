@@ -787,6 +787,71 @@ markdown-words = Sözcükler
 markdown-lines = Satırlar
 markdown-pictures = Resimler
 
+## Spreadsheet window
+
+sheet-rows = { $count ->
+    [one] { $shown } satır
+   *[other] { $shown } satır
+}
+sheet-rows-estimate = yaklaşık { $shown } satır
+sheet-selection-size = { $rows_text } × { $columns_text } seçili
+sheet-sum = Toplam { $value }
+sheet-average = Ortalama { $value }
+sheet-row-bubble = Satır { $row }
+sheet-search = Ara
+sheet-searching = Aranıyor…
+sheet-not-found = Bulunamadı
+sheet-match = { $current } / { $total }
+sheet-match-more = { $current } / { $total }+
+sheet-copy-too-much = Bu kadarı tek seferde kopyalanamaz. En fazla { $limit } hücre seçin.
+sheet-copy-failed = Kopyalanamadı: { $error }
+sheet-read-failed = Apochromatic bu elektronik tabloyu okuyamıyor
+sheet-changed = Dosya değişti
+sheet-changed-detail = Dosya açıkken başka bir program onu değiştirdi. Yeni içeriği görmek için yeniden yükleyin.
+sheet-reload = Yeniden yükle
+sheet-go-to = Hücreye veya satıra git
+sheet-smaller = Küçült
+sheet-larger = Büyüt
+sheet-zoom = %{ $percent }
+sheet-actual-size = Gerçek boyut
+sheet-open-as-text = Metin olarak aç
+sheet-settings = Ayarlar
+sheet-export-csv = CSV Olarak Dışa Aktar…
+sheet-exporting = Dışa aktarılıyor: %{ $percent }
+sheet-export-same-file = başka bir ad seçin; sayfa bu dosyadan okunuyor
+sheet-export-too-long = bir hücrede yazılabilecek olandan fazla metin var
+sheet-cell-empty = Bu hücre boş
+sheet-cell-clipped = Yalnızca ilk { $count } karakter gösteriliyor. Kopyalandığında tümü alınır.
+sheet-cell-value = Saklanan değer
+sheet-cell-formula = Formül
+sheet-chart = Bu sayfa bir grafik
+sheet-chart-detail = Apochromatic bir çalışma kitabının hücrelerini gösterir, grafiklerini göstermez.
+sheet-cut-off = Dosya hasarlı: sonraki satırlar okunamıyor
+sheet-missing = Gösterilmeyenler: { $list }
+sheet-missing-charts = { $count ->
+    [one] { $count } grafik
+   *[other] { $count } grafik
+}
+sheet-missing-pictures = { $count ->
+    [one] { $count } resim
+   *[other] { $count } resim
+}
+sheet-missing-shapes = { $count ->
+    [one] { $count } şekil
+   *[other] { $count } şekil
+}
+sheet-missing-comments = { $count ->
+    [one] { $count } açıklama
+   *[other] { $count } açıklama
+}
+sheet-missing-conditional = koşullu biçimlendirme
+sheet-missing-sparklines = mini grafikler
+sheet-missing-table-colors = tablo renkleri
+sheet-missing-sheets = { $count ->
+    [one] { $count } gizli sayfa
+   *[other] { $count } gizli sayfa
+}
+
 ## Text editor
 # Text files open in the editor, and Markdown's source can be edited.
 # Edits are saved a moment after the typing stops.

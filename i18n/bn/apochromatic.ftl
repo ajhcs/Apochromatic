@@ -657,6 +657,71 @@ markdown-words = শব্দ
 markdown-lines = লাইন
 markdown-pictures = ছবি
 
+## Spreadsheet window
+
+sheet-rows = { $count ->
+    [one] { $shown }টি সারি
+   *[other] { $shown }টি সারি
+}
+sheet-rows-estimate = প্রায় { $shown }টি সারি
+sheet-selection-size = { $rows_text } × { $columns_text } নির্বাচিত
+sheet-sum = যোগফল { $value }
+sheet-average = গড় { $value }
+sheet-row-bubble = সারি { $row }
+sheet-search = অনুসন্ধান
+sheet-searching = অনুসন্ধান করা হচ্ছে…
+sheet-not-found = পাওয়া যায়নি
+sheet-match = { $total }টির মধ্যে { $current }
+sheet-match-more = { $total }+টির মধ্যে { $current }
+sheet-copy-too-much = একবারে এতটা কপি করা যায় না। সর্বোচ্চ { $limit }টি সেল নির্বাচন করুন।
+sheet-copy-failed = কপি করা যায়নি: { $error }
+sheet-read-failed = Apochromatic এই স্প্রেডশিটটি পড়তে পারে না
+sheet-changed = ফাইলটি পরিবর্তিত হয়েছে
+sheet-changed-detail = খোলা থাকা অবস্থায় অন্য একটি প্রোগ্রাম এটি পরিবর্তন করেছে। নতুন বিষয়বস্তু দেখতে আবার লোড করুন।
+sheet-reload = আবার লোড করুন
+sheet-go-to = সেল বা সারিতে যান
+sheet-smaller = ছোট
+sheet-larger = বড়
+sheet-zoom = { $percent }%
+sheet-actual-size = প্রকৃত আকার
+sheet-open-as-text = টেক্সট হিসেবে খুলুন
+sheet-settings = সেটিংস
+sheet-export-csv = CSV হিসেবে রপ্তানি করুন…
+sheet-exporting = রপ্তানি করা হচ্ছে { $percent }%
+sheet-export-same-file = অন্য একটি নাম বেছে নিন; শিটটি এই ফাইল থেকেই পড়া হচ্ছে
+sheet-export-too-long = একটি সেলে এত বেশি টেক্সট আছে যে তা লেখা যায় না
+sheet-cell-empty = এই সেলটি খালি
+sheet-cell-clipped = শুধু প্রথম { $count }টি অক্ষর দেখানো হচ্ছে। কপি করলে পুরোটাই কপি হবে।
+sheet-cell-value = সংরক্ষিত মান
+sheet-cell-formula = সূত্র
+sheet-chart = এই শিটটি একটি চার্ট
+sheet-chart-detail = Apochromatic ওয়ার্কবুকের সেলগুলো দেখায়, চার্ট নয়।
+sheet-cut-off = ফাইলটি ক্ষতিগ্রস্ত: এর পরের সারিগুলি পড়া যাচ্ছে না
+sheet-missing = দেখানো হয়নি: { $list }
+sheet-missing-charts = { $count ->
+    [one] { $count }টি চার্ট
+   *[other] { $count }টি চার্ট
+}
+sheet-missing-pictures = { $count ->
+    [one] { $count }টি ছবি
+   *[other] { $count }টি ছবি
+}
+sheet-missing-shapes = { $count ->
+    [one] { $count }টি আকৃতি
+   *[other] { $count }টি আকৃতি
+}
+sheet-missing-comments = { $count ->
+    [one] { $count }টি মন্তব্য
+   *[other] { $count }টি মন্তব্য
+}
+sheet-missing-conditional = শর্তসাপেক্ষ ফরম্যাটিং
+sheet-missing-sparklines = স্পার্কলাইন
+sheet-missing-table-colors = টেবিলের রং
+sheet-missing-sheets = { $count ->
+    [one] { $count }টি লুকানো শিট
+   *[other] { $count }টি লুকানো শিট
+}
+
 ## Text editor
 
 editor-text = টেক্সট

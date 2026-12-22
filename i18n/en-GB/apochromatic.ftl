@@ -73,3 +73,7 @@ markup-text-box-color = Box colour
 ## Markdown editing
 
 markdown-table-align-center = Align centre
+
+## Spreadsheet window
+
+sheet-missing-table-colors = table colours

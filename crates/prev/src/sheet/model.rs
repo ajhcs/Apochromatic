@@ -158,6 +158,13 @@ pub struct Widths {
     user: HashMap<Column, f32>,
     auto: HashMap<Column, f32>,
     measured: HashSet<Column>,
+    /// What the numbers and dates read so far need, whatever the file says:
+    /// a part of a number would be taken for another.
+    need: HashMap<Column, f32>,
+    /// Columns that are to grow once the view rests, and the width they
+    /// grow from.
+    wish: HashMap<Column, f32>,
+    growing: Vec<(Column, f32, f32)>,
 }
 
 impl Widths {
@@ -190,13 +197,74 @@ impl Widths {
     }
 
     pub fn get(&self, column: Column) -> f32 {
-        self.user
-            .get(&column)
-            .copied()
-            .or_else(|| self.stated(column))
-            .or(self.usual)
-            .or_else(|| self.auto.get(&column).copied())
-            .unwrap_or(DEFAULT_WIDTH)
+        if let Some(width) = self.user.get(&column) {
+            return *width;
+        }
+        let width = self.asked(column);
+        // A width of nothing hides the column.
+        match self.need.get(&column) {
+            Some(need) if width > 0.0 => width.max(*need),
+            _ => width,
+        }
+    }
+
+    /// The width before any number asks for more.
+    fn asked(&self, column: Column) -> f32 {
+        if let Some(stated) = self.stated(column) {
+            return stated;
+        }
+        match (self.auto.get(&column), self.usual) {
+            (Some(auto), Some(usual)) => auto.max(usual),
+            (auto, usual) => auto.copied().or(usual).unwrap_or(DEFAULT_WIDTH),
+        }
+    }
+
+    /// Notes how much room a number or date in `column` takes. The column
+    /// grows at once with `now`, and otherwise when the view rests, so that
+    /// nothing moves under the eye while it scrolls. Whether anything waits.
+    pub fn require(&mut self, column: Column, content_width: f32, now: bool) -> bool {
+        let width = (content_width + PAD * 2.0 + 2.0).min(MAX_AUTO);
+        if !width.is_finite() || self.user.contains_key(&column) || width <= self.get(column) {
+            return false;
+        }
+        if self.asked(column) <= 0.0 {
+            return false;
+        }
+        if now {
+            self.need.insert(column, width);
+            return false;
+        }
+        let wish = self.wish.entry(column).or_insert(0.0);
+        *wish = wish.max(width);
+        true
+    }
+
+    pub fn has_wishes(&self) -> bool {
+        !self.wish.is_empty()
+    }
+
+    /// Begins to widen the columns that asked for it while scrolling.
+    pub fn start_growing(&mut self) {
+        self.finish_growing();
+        let wishes = std::mem::take(&mut self.wish);
+        for (column, goal) in wishes {
+            let from = self.get(column);
+            if goal > from && !self.user.contains_key(&column) {
+                self.growing.push((column, from, goal));
+            }
+        }
+    }
+
+    /// The widening at `share` of its way, from 0 to 1.
+    pub fn grow_to(&mut self, share: f32) {
+        for (column, from, goal) in &self.growing {
+            self.need.insert(*column, from + (goal - from) * share);
+        }
+    }
+
+    pub fn finish_growing(&mut self) {
+        self.grow_to(1.0);
+        self.growing.clear();
     }
 
     pub fn set(&mut self, column: Column, width: f32) {
@@ -205,15 +273,21 @@ impl Widths {
         }
     }
 
+    /// Whether the file has one width for every column it says nothing of.
+    /// Those are widened only for text its neighbour would cut, since text
+    /// before an empty cell runs on into it.
+    pub fn has_usual(&self) -> bool {
+        self.usual.is_some()
+    }
+
     pub fn is_measured(&self, column: Column) -> bool {
-        self.measured.contains(&column) || self.stated(column).is_some() || self.usual.is_some()
+        self.measured.contains(&column) || self.stated(column).is_some()
     }
 
     /// Takes the width of text found in `column`, once.
     pub fn measure(&mut self, column: Column, content_width: f32) {
         self.measured.insert(column);
-        if self.stated(column).is_none() && self.usual.is_none() && !self.user.contains_key(&column)
-        {
+        if self.stated(column).is_none() && !self.user.contains_key(&column) {
             let width = (content_width + PAD * 2.0 + 2.0).clamp(MIN_AUTO, MAX_AUTO);
             self.auto.insert(column, width);
         }
@@ -411,6 +485,9 @@ pub struct Viewer {
     /// The size of the grid widget.
     pub size: Size,
     pub selection: Selection,
+    /// The part of the lower edge a card lies over. The active cell is kept
+    /// above it.
+    pub covered: f32,
 }
 
 impl Viewer {
@@ -431,6 +508,7 @@ impl Viewer {
             anchor: Anchor::default(),
             size: Size::new(1000.0, 700.0),
             selection: Selection::cell(0, 0),
+            covered: 0.0,
         }
     }
 
@@ -465,6 +543,23 @@ impl Viewer {
         let (rows, columns) = self.frozen();
         self.anchor.row = self.anchor.row.max(rows);
         self.anchor.column = self.anchor.column.max(columns);
+    }
+
+    /// Whether the first row is a text file's column names. They are shown
+    /// where the letters would be, and the row itself is not shown again.
+    pub fn named(&self) -> bool {
+        self.layout.header && self.rows() > 0
+    }
+
+    /// The first row under the column names.
+    pub fn first_row(&self) -> Row {
+        Row::from(self.named()).min(self.rows().saturating_sub(1))
+    }
+
+    /// Whether a row can be gone to: on screen it has a height, or it is
+    /// the names above the columns.
+    fn reachable(&self, row: Row) -> bool {
+        self.row_height(row) > 0.0 || (row == 0 && self.named())
     }
 
     pub fn frozen(&self) -> (Row, Column) {
@@ -506,6 +601,9 @@ impl Viewer {
     }
 
     pub fn row_height(&self, row: Row) -> f32 {
+        if row == 0 && self.named() {
+            return 0.0;
+        }
         self.cache
             .row_height(row)
             .unwrap_or(self.usual_row_height())
@@ -621,7 +719,7 @@ impl Viewer {
         if !matches!(self.shape.rows, Count::Exact(_)) {
             return (last.max(frozen), 0.0);
         }
-        let room = self.size.height - self.header_height() - self.frozen_height();
+        let room = self.bottom() - self.header_height() - self.frozen_height();
         let mut used = 0.0;
         let mut row = last;
         let mut steps = 0;
@@ -636,6 +734,12 @@ impl Viewer {
             steps += 1;
         }
         (frozen.min(last), 0.0)
+    }
+
+    /// Where the part of the grid that can be read ends.
+    fn bottom(&self) -> f32 {
+        let least = self.header_height() + self.frozen_height() + self.usual_row_height();
+        (self.size.height - self.covered).max(least.min(self.size.height))
     }
 
     pub fn last_anchor_column(&self) -> Column {
@@ -779,20 +883,25 @@ impl Viewer {
 
     /// How far down the sheet the view is, from 0 to 1, by rows.
     pub fn vertical_fraction(&self) -> f64 {
-        let last = self.last_anchor_row().max(1);
-        (self.anchor.row.min(last) as f64 / last as f64).clamp(0.0, 1.0)
+        let (first, _) = self.frozen();
+        let room = self.last_anchor_row().saturating_sub(first).max(1);
+        let at = self.anchor.row.saturating_sub(first).min(room);
+        (at as f64 / room as f64).clamp(0.0, 1.0)
     }
 
     pub fn horizontal_fraction(&self) -> f64 {
-        let last = self.last_anchor_column().max(1);
-        (f64::from(self.anchor.column.min(last)) / f64::from(last)).clamp(0.0, 1.0)
+        let (_, first) = self.frozen();
+        let room = self.last_anchor_column().saturating_sub(first).max(1);
+        let at = self.anchor.column.saturating_sub(first).min(room);
+        (f64::from(at) / f64::from(room)).clamp(0.0, 1.0)
     }
 
     /// Scrolls to the row a position along the scrollbar stands for.
     pub fn scroll_to_vertical_fraction(&mut self, fraction: f64) {
         let last = self.last_anchor_row();
         let (frozen, _) = self.frozen();
-        let row = (fraction.clamp(0.0, 1.0) * last as f64).round() as Row;
+        let room = last.saturating_sub(frozen);
+        let row = frozen + (fraction.clamp(0.0, 1.0) * room as f64).round() as Row;
         self.scroll_to_row(row.clamp(frozen, last.max(frozen)));
         if row >= last {
             self.anchor.dy = self.last_anchor().1;
@@ -801,7 +910,9 @@ impl Viewer {
 
     pub fn scroll_to_horizontal_fraction(&mut self, fraction: f64) {
         let last = self.last_anchor_column();
-        let column = (fraction.clamp(0.0, 1.0) * f64::from(last)).round() as Column;
+        let (_, frozen) = self.frozen();
+        let room = last.saturating_sub(frozen);
+        let column = frozen + (fraction.clamp(0.0, 1.0) * f64::from(room)).round() as Column;
         self.scroll_to_column(column);
     }
 
@@ -815,8 +926,8 @@ impl Viewer {
                 Some(slot) if slot.start < frame.scroll_top => {
                     self.scroll_by(0.0, slot.start - frame.scroll_top);
                 }
-                Some(slot) if slot.end() > self.size.height => {
-                    self.scroll_by(0.0, slot.end() - self.size.height);
+                Some(slot) if slot.end() > self.bottom() => {
+                    self.scroll_by(0.0, slot.end() - self.bottom());
                 }
                 Some(_) => {}
                 None if row < self.anchor.row => self.scroll_to_row(row),
@@ -848,7 +959,7 @@ impl Viewer {
         let columns = frame.columns.len().saturating_sub(frame.frozen_columns) as Column;
         let seen_row = frame
             .row(row)
-            .is_some_and(|slot| slot.start >= frame.scroll_top && slot.end() <= self.size.height);
+            .is_some_and(|slot| slot.start >= frame.scroll_top && slot.end() <= self.bottom());
         let seen_column = frame
             .column(column)
             .is_some_and(|slot| slot.start >= frame.scroll_left && slot.end() <= self.size.width);
@@ -923,7 +1034,7 @@ impl Viewer {
                 }
                 row - 1
             };
-            if self.row_height(row) > 0.0 {
+            if self.reachable(row) {
                 left -= 1;
             } else {
                 hidden += 1;
@@ -932,11 +1043,7 @@ impl Viewer {
                 }
             }
         }
-        if self.row_height(row) > 0.0 {
-            row
-        } else {
-            from
-        }
+        if self.reachable(row) { row } else { from }
     }
 
     fn step_column(&self, from: Column, by: i64, last: Column) -> Column {
@@ -1170,6 +1277,56 @@ mod tests {
         assert_eq!(widths.get(1), 70.0);
         widths.measure(5, 5000.0);
         assert_eq!(widths.get(5), MAX_AUTO);
+    }
+
+    #[test]
+    fn numbers_get_the_room_they_need() {
+        let mut widths = Widths::default();
+        widths.set_stated(&Layout {
+            widths: vec![(1..3, 50.0), (4..5, 0.0)],
+            ..Layout::default()
+        });
+        assert!(!widths.require(1, 100.0, true));
+        assert_eq!(widths.get(1), 118.0);
+        // A longer one met while scrolling waits, then grows from there.
+        assert!(widths.require(1, 200.0, false));
+        assert_eq!(widths.get(1), 118.0);
+        widths.start_growing();
+        widths.grow_to(0.5);
+        assert_eq!(widths.get(1), 168.0);
+        widths.finish_growing();
+        assert_eq!(widths.get(1), 218.0);
+        assert!(!widths.has_wishes());
+        widths.require(1, 9000.0, true);
+        assert_eq!(widths.get(1), MAX_AUTO);
+        // Hidden columns stay hidden, and a person's width is theirs.
+        widths.require(4, 100.0, true);
+        assert_eq!(widths.get(4), 0.0);
+        widths.set(2, 40.0);
+        assert!(!widths.require(2, 100.0, false));
+        assert_eq!(widths.get(2), 40.0);
+    }
+
+    #[test]
+    fn a_header_row_is_shown_once_and_still_reached() {
+        let mut viewer = viewer(100, 5);
+        viewer.set_layout(Arc::new(Layout {
+            header: true,
+            frozen: (1, 0),
+            ..Layout::default()
+        }));
+        let frame = viewer.frame();
+        assert_eq!(frame.rows[0].index, 1);
+        assert_eq!(frame.rows[0].start, frame.top);
+        assert_eq!(viewer.vertical_fraction(), 0.0);
+        viewer.select_cell(1, 2);
+        viewer.step(-1, 0, false);
+        assert_eq!(viewer.selection.active, (0, 2));
+        viewer.step(1, 0, false);
+        assert_eq!(viewer.selection.active, (1, 2));
+        // Whole columns are copied with their names.
+        viewer.selection.extent = Extent::Columns;
+        assert_eq!(viewer.area().top, 0);
     }
 
     #[test]

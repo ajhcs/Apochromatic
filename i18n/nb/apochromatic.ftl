@@ -653,6 +653,77 @@ markdown-words = Ord
 markdown-lines = Linjer
 markdown-pictures = Bilder
 
+## Spreadsheet window
+
+sheet-rows =
+    { $count ->
+        [one] { $shown } rad
+       *[other] { $shown } rader
+    }
+sheet-rows-estimate = omtrent { $shown } rader
+sheet-selection-size = { $rows_text } × { $columns_text } merket
+sheet-sum = Sum { $value }
+sheet-average = Gjennomsnitt { $value }
+sheet-row-bubble = Rad { $row }
+sheet-search = Søk
+sheet-searching = Søker…
+sheet-not-found = Ikke funnet
+sheet-match = { $current } av { $total }
+sheet-match-more = { $current } av { $total }+
+sheet-copy-too-much = Dette er mer enn det som kan kopieres på én gang. Merk opptil { $limit } celler.
+sheet-copy-failed = Kunne ikke kopiere: { $error }
+sheet-read-failed = Apochromatic kan ikke lese dette regnearket
+sheet-changed = Filen er endret
+sheet-changed-detail = Et annet program endret den mens den var åpen. Last den inn på nytt for å se det nye innholdet.
+sheet-reload = Last inn på nytt
+sheet-go-to = Gå til celle eller rad
+sheet-smaller = Mindre
+sheet-larger = Større
+sheet-zoom = { $percent } %
+sheet-actual-size = Faktisk størrelse
+sheet-open-as-text = Åpne som tekst
+sheet-settings = Innstillinger
+sheet-export-csv = Eksporter som CSV…
+sheet-exporting = Eksporterer { $percent } %
+sheet-export-same-file = velg et annet navn; arket leses fra denne filen
+sheet-export-too-long = en celle inneholder mer tekst enn det som kan skrives
+sheet-cell-empty = Denne cellen er tom
+sheet-cell-clipped = Bare de første { $count } tegnene vises. Kopiering tar med alle.
+sheet-cell-value = Lagret verdi
+sheet-cell-formula = Formel
+sheet-chart = Dette arket er et diagram
+sheet-chart-detail = Apochromatic viser cellene i en arbeidsbok, ikke diagrammene.
+sheet-cut-off = Filen er skadet: radene etter disse kan ikke leses
+sheet-missing = Vises ikke: { $list }
+sheet-missing-charts =
+    { $count ->
+        [one] { $count } diagram
+       *[other] { $count } diagrammer
+    }
+sheet-missing-pictures =
+    { $count ->
+        [one] { $count } bilde
+       *[other] { $count } bilder
+    }
+sheet-missing-shapes =
+    { $count ->
+        [one] { $count } figur
+       *[other] { $count } figurer
+    }
+sheet-missing-comments =
+    { $count ->
+        [one] { $count } kommentar
+       *[other] { $count } kommentarer
+    }
+sheet-missing-conditional = betinget formatering
+sheet-missing-sparklines = sparkline-grafikk
+sheet-missing-table-colors = tabellfarger
+sheet-missing-sheets =
+    { $count ->
+        [one] { $count } skjult ark
+       *[other] { $count } skjulte ark
+    }
+
 ## Text editor
 
 editor-text = Tekst

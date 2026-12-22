@@ -812,6 +812,89 @@ markdown-words = Słowa
 markdown-lines = Wiersze
 markdown-pictures = Obrazy
 
+## Spreadsheet window
+
+sheet-rows =
+    { $count ->
+        [one] { $shown } wiersz
+        [few] { $shown } wiersze
+        [many] { $shown } wierszy
+       *[other] { $shown } wiersza
+    }
+sheet-rows-estimate = około { $shown } wierszy
+sheet-selection-size = Zaznaczono { $rows_text } × { $columns_text }
+sheet-sum = Suma { $value }
+sheet-average = Średnia { $value }
+sheet-row-bubble = Wiersz { $row }
+sheet-search = Szukaj
+sheet-searching = Wyszukiwanie…
+sheet-not-found = Nie znaleziono
+sheet-match = { $current } z { $total }
+sheet-match-more = { $current } z { $total }+
+sheet-copy-too-much = To więcej, niż można skopiować naraz. Zaznacz maksymalnie { $limit } komórek.
+sheet-copy-failed = Nie można skopiować: { $error }
+sheet-read-failed = Apochromatic nie może odczytać tego arkusza kalkulacyjnego
+sheet-changed = Plik się zmienił
+sheet-changed-detail = Inny program zmienił go, gdy był otwarty. Wczytaj go ponownie, aby zobaczyć nową zawartość.
+sheet-reload = Wczytaj ponownie
+sheet-go-to = Przejdź do komórki lub wiersza
+sheet-smaller = Pomniejsz
+sheet-larger = Powiększ
+sheet-zoom = { $percent }%
+sheet-actual-size = Rzeczywisty rozmiar
+sheet-open-as-text = Otwórz jako tekst
+sheet-settings = Ustawienia
+sheet-export-csv = Eksportuj jako CSV…
+sheet-exporting = Eksportowanie { $percent }%
+sheet-export-same-file = wybierz inną nazwę; arkusz jest odczytywany z tego pliku
+sheet-export-too-long = komórka zawiera więcej tekstu, niż można zapisać
+sheet-cell-empty = Ta komórka jest pusta
+sheet-cell-clipped = Liczba pokazanych początkowych znaków: { $count }. Kopiowanie obejmuje wszystkie.
+sheet-cell-value = Zapisana wartość
+sheet-cell-formula = Formuła
+sheet-chart = Ten arkusz jest wykresem
+sheet-chart-detail = Apochromatic pokazuje komórki skoroszytu, a nie jego wykresy.
+sheet-cut-off = Plik jest uszkodzony: dalszych wierszy nie można odczytać
+sheet-missing = Niepokazane: { $list }
+sheet-missing-charts =
+    { $count ->
+        [one] { $count } wykres
+        [few] { $count } wykresy
+        [many] { $count } wykresów
+       *[other] { $count } wykresu
+    }
+sheet-missing-pictures =
+    { $count ->
+        [one] { $count } obraz
+        [few] { $count } obrazy
+        [many] { $count } obrazów
+       *[other] { $count } obrazu
+    }
+sheet-missing-shapes =
+    { $count ->
+        [one] { $count } kształt
+        [few] { $count } kształty
+        [many] { $count } kształtów
+       *[other] { $count } kształtu
+    }
+sheet-missing-comments =
+    { $count ->
+        [one] { $count } komentarz
+        [few] { $count } komentarze
+        [many] { $count } komentarzy
+       *[other] { $count } komentarza
+    }
+sheet-missing-conditional = formatowanie warunkowe
+sheet-missing-sparklines = wykresy przebiegu w czasie
+sheet-missing-table-colors = kolory tabel
+sheet-missing-sheets =
+    { $count ->
+        [one] { $count } ukryty arkusz
+        [few] { $count } ukryte arkusze
+        [many] { $count } ukrytych arkuszy
+       *[other] { $count } ukrytego arkusza
+    }
+
 ## Text editor
 # Text files open in the editor, and Markdown's source can be edited.
 # Edits are saved a moment after the typing stops.

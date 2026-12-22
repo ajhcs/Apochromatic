@@ -7,6 +7,8 @@
 //! It reads the viewer and changes nothing; what the pointer does goes out
 //! as [`Input`] for the window to act on.
 
+use std::collections::hash_map::DefaultHasher;
+use std::hash::{Hash, Hasher};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
@@ -34,6 +36,8 @@ const BAR: f32 = 12.0;
 const THUMB: f32 = 6.0;
 const THUMB_HOVER: f32 = 8.0;
 const THUMB_LEAST: f32 = 28.0;
+/// How long the pointer rests on a name before more is said of it.
+const HOVER: std::time::Duration = std::time::Duration::from_millis(500);
 /// How near the edge of a column name a press resizes it.
 const EDGE: f32 = 4.0;
 
@@ -58,6 +62,9 @@ pub enum Input {
     /// The button is held with the pointer outside the cells, which scroll.
     Tick(Point),
     Release,
+    /// A frame is about to be drawn, sent once for each while something
+    /// the window holds is moving.
+    Frame(Instant),
 }
 
 /// Where the search matches are, for marking them.
@@ -230,6 +237,11 @@ struct State {
     modifiers: keyboard::Modifiers,
     switched: u64,
     jumped: u64,
+    /// The last frame told to the window.
+    framed: Option<Instant>,
+    /// The column whose name the pointer rests on, since when, and whether
+    /// what is known of it is shown.
+    hover: Option<(Column, Instant, bool)>,
     /// 0 to 1: the cells coming into view as another sheet is shown.
     fade: Spring,
     /// 1 to 0: the ring around the cell a jump landed on.
@@ -245,6 +257,8 @@ impl Default for State {
             modifiers: keyboard::Modifiers::default(),
             switched: 0,
             jumped: 0,
+            framed: None,
+            hover: None,
             fade: Spring::new(1.0, Motion::DEFAULT_EFFECTS).precision(0.004),
             flash: Spring::new(0.0, Motion::DEFAULT_EFFECTS).precision(0.004),
         }
@@ -262,6 +276,8 @@ pub struct Grid<'a, Message> {
     row_label: &'a dyn Fn(Row) -> String,
     dragging_vertical: bool,
     resizing: bool,
+    /// The window wants to hear of every frame.
+    moving: bool,
     on_input: Box<dyn Fn(Input) -> Message + 'a>,
 }
 
@@ -281,6 +297,7 @@ impl<'a, Message> Grid<'a, Message> {
             row_label,
             dragging_vertical: false,
             resizing: false,
+            moving: false,
             on_input: Box::new(on_input),
         }
     }
@@ -302,6 +319,11 @@ impl<'a, Message> Grid<'a, Message> {
 
     pub fn resizing(mut self, resizing: bool) -> Self {
         self.resizing = resizing;
+        self
+    }
+
+    pub fn moving(mut self, moving: bool) -> Self {
+        self.moving = moving;
         self
     }
 
@@ -437,14 +459,6 @@ impl Painter<'_> {
             return;
         }
         let bounds = self.rect(x, y, width, height);
-        let clip = self.rect(clip.0, clip.1, clip.2, clip.3);
-        let Some(clip) = bounds.intersection(&clip).or_else(|| {
-            // A wrapped cell's box is its cell, so the clip is the box.
-            (look.wrap).then_some(bounds)
-        }) else {
-            return;
-        };
-        let _ = clip;
         // The renderer takes a point to anchor the text at: the edge it is
         // aligned to.
         let anchor_x = match look.align {
@@ -457,23 +471,23 @@ impl Painter<'_> {
             alignment::Vertical::Center => bounds.y + bounds.height / 2.0,
             alignment::Vertical::Bottom => bounds.y + bounds.height,
         };
-        let clip_rect = self.rect(look.clip.0, look.clip.1, look.clip.2, look.clip.3);
+        let clip_rect = self.rect(clip.0, clip.1, clip.2, clip.3);
         self.texts += 1;
+        // Texts come cut to their place, and the renderers' own cache breaks
+        // lines whatever is asked: with room to spare a rounded pixel does
+        // not send the last word to a line below. The anchor places the text,
+        // not the width.
         self.renderer.fill_text(
             Text {
                 content,
-                bounds: bounds.size(),
+                bounds: Size::new(bounds.width + 400.0, bounds.height),
                 size: Pixels(look.size),
                 line_height: LineHeight::Absolute(Pixels(look.line)),
                 font: look.font,
                 align_x: look.align,
                 align_y: look.vertical,
                 shaping: Shaping::Advanced,
-                wrapping: if look.wrap {
-                    Wrapping::WordOrGlyph
-                } else {
-                    Wrapping::None
-                },
+                wrapping: Wrapping::None,
             },
             Point::new(anchor_x, anchor_y),
             color,
@@ -489,9 +503,6 @@ struct Look {
     font: Font,
     align: Alignment,
     vertical: alignment::Vertical,
-    wrap: bool,
-    /// Where the text may show, in the grid's coordinates.
-    clip: (f32, f32, f32, f32),
 }
 
 /// What is known of a place in a row: its cell, nothing in it, or that its
@@ -557,7 +568,7 @@ impl<Message> Grid<'_, Message> {
         let frame = viewer.frame_in(size);
         let z = viewer.scale();
 
-        painter.fill(0.0, 0.0, size.width, size.height, pal.surface);
+        self.repaint_whole(painter, bounds);
 
         // The four parts: the frozen corner, frozen rows, frozen columns,
         // and the part that scrolls. Each clips what it draws.
@@ -635,12 +646,39 @@ impl<Message> Grid<'_, Message> {
             );
         }
 
-        self.draw_selection_ring(painter, pal, &frame, flash, size);
         self.draw_headers(painter, pal, &frame, z, size);
+        self.draw_selection_ring(painter, pal, &frame, flash, size);
         let bars = bars(viewer, &frame, size);
         painter.layer(0.0, 0.0, size.width, size.height, |painter| {
             self.draw_bars(painter, pal, &bars, &frame);
         });
+    }
+
+    /// Has the software renderer paint the window in one piece when the grid
+    /// has moved. It repaints what differs from the last frame, in regions,
+    /// and goes through everything on screen for each: a scrolled grid is
+    /// dozens of them. A layer whose bounds changed is one region, and one
+    /// centered on the window's corner is the first it looks at, which takes
+    /// in the others. The layer is empty and costs the GPU nothing.
+    fn repaint_whole(&self, painter: &mut Painter<'_>, bounds: Rectangle) {
+        let viewer = self.viewer;
+        let anchor = viewer.anchor;
+        let mut hasher = DefaultHasher::new();
+        (anchor.row, anchor.column, viewer.zoom, self.switched).hash(&mut hasher);
+        (anchor.dy.to_bits(), anchor.dx.to_bits()).hash(&mut hasher);
+        viewer.cache.version.hash(&mut hasher);
+        let nudge = (hasher.finish() % 4096) as f32 / 64.0;
+        let (right, bottom) = (
+            bounds.x + bounds.width + nudge,
+            bounds.y + bounds.height + nudge,
+        );
+        painter.renderer.with_layer(
+            Rectangle::new(
+                Point::new(-right, -bottom),
+                Size::new(right * 2.0, bottom * 2.0),
+            ),
+            |_| {},
+        );
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -663,14 +701,23 @@ impl<Message> Grid<'_, Message> {
         ) else {
             return;
         };
-        let (width, height) = (x1 - x0, y1 - y0);
         let size = TEXT_SIZE * z;
         let line_height = 20.0 * z;
         let pad = PAD * z;
 
-        // Lines first: fills and merged cells that follow cover them.
+        // The software renderer does not cut text at the edge of a layer, so
+        // what is frozen covers what slid under it. The rest lies on the
+        // page's own surface, as each fill of a whole screen costs it time.
+        if viewer.frozen().0 > 0 && !viewer.named() || viewer.frozen().1 > 0 {
+            painter.fill(x0, y0, x1 - x0, y1 - y0, pal.surface);
+        }
+
+        // Lines first: fills and merged cells that follow cover them. They
+        // end where the data does.
         if viewer.layout.grid_lines {
             let line = colors::fade(pal.line, fade.max(0.35));
+            let width = last_column.end().min(x1) - x0;
+            let height = last_row.end().min(y1) - y0;
             for slot in column_slots {
                 painter.fill(slot.end() - 1.0, y0, 1.0, height, line);
             }
@@ -678,6 +725,21 @@ impl<Message> Grid<'_, Message> {
                 painter.fill(x0, slot.end() - 1.0, width, 1.0, line);
             }
         }
+
+        // Text that began in a column scrolled out of view still runs into
+        // the empty cells beside it.
+        let ghosts = self.ghosts(first_column, x0);
+        let all_columns: Vec<Slot<Column>>;
+        let ghost_count = ghosts.len();
+        let column_slots = if ghosts.is_empty() {
+            column_slots
+        } else {
+            all_columns = ghosts
+                .into_iter()
+                .chain(column_slots.iter().copied())
+                .collect();
+            &all_columns
+        };
 
         let merged: Vec<Merged> = viewer
             .merged
@@ -730,7 +792,11 @@ impl<Message> Grid<'_, Message> {
             for (at, column) in column_slots.iter().enumerate() {
                 let place = known[at];
                 let (x, y, w, h) = (column.start, slot.start, column.size, slot.size);
+                let ghost = at < ghost_count;
                 let Known::Cell(block, cell) = place else {
+                    if ghost {
+                        continue;
+                    }
                     if matches!(place, Known::Missing) && viewer.rows() > 0 {
                         let share = [0.34, 0.5, 0.62, 0.42, 0.56]
                             [((row * 31 + u64::from(column.index) * 17) % 5) as usize];
@@ -754,14 +820,19 @@ impl<Message> Grid<'_, Message> {
                 }
                 let resolved = viewer.style(cell.style);
                 let style = &resolved.style;
+                if ghost && (cell.kind != Kind::Text || style.wrap) {
+                    continue;
+                }
                 let fill = style.fill;
-                if let Some(color) = fill {
+                if let Some(color) = fill.filter(|_| !ghost) {
                     painter.fill(x, y, w, h, colors::fade(colors::from_rgb(color), fade));
                 }
-                if self.hits.contains(row, column.index) {
-                    painter.fill(x, y, w, h, colors::fade(pal.hit, fade));
+                if !ghost {
+                    if self.hits.contains(row, column.index) {
+                        painter.fill(x, y, w, h, colors::fade(pal.hit, fade));
+                    }
+                    add_borders(&mut borders, style, (x, y, w, h), pal, z);
                 }
-                add_borders(&mut borders, style, (x, y, w, h), pal, z);
                 let text = match (block.text(cell), cell.kind) {
                     // A mark, clearly not empty text.
                     ("", Kind::Missing) => "\u{2013}",
@@ -772,11 +843,27 @@ impl<Message> Grid<'_, Message> {
                 }
                 // How far the text may reach: into empty cells beside it.
                 let alignment = resolve_align(style.align, cell.kind, self.right_to_left);
-                let (reach_left, reach_right) = if cell.kind == Kind::Text && !style.wrap {
-                    reach(&known, column_slots, at, alignment, &merged, row)
+                let run = if cell.kind == Kind::Text && !style.wrap {
+                    reach(
+                        &known,
+                        column_slots,
+                        at,
+                        alignment,
+                        &merged,
+                        row,
+                        viewer.columns(),
+                    )
                 } else {
-                    (x, x + w)
+                    Reach {
+                        left: x,
+                        right: x + w,
+                        open: false,
+                    }
                 };
+                let (reach_left, reach_right) = (run.left, run.right);
+                if ghost && reach_right <= x0 {
+                    continue;
+                }
                 let ink = colors::fade(colors::ink(style.color, fill, pal), fade);
                 let ink = if cell.kind == Kind::Missing {
                     colors::fade(pal.header_ink, fade * 0.8)
@@ -786,26 +873,13 @@ impl<Message> Grid<'_, Message> {
                     ink
                 };
                 let text_size = size * resolved.scale;
-                let look = Look {
-                    size: text_size,
-                    line: line_height * resolved.scale,
-                    font: resolved.font,
-                    align: alignment,
-                    vertical: vertical(
-                        style.vertical,
-                        h,
-                        line_height * resolved.scale,
-                        z,
-                        style.wrap,
-                    ),
-                    wrap: style.wrap,
-                    clip: (
-                        reach_left.max(x0),
-                        y.max(y0),
-                        (reach_right.min(x1) - reach_left.max(x0)).max(0.0),
-                        (y + h).min(y1) - y.max(y0),
-                    ),
-                };
+                let line = line_height * resolved.scale;
+                let clip = (
+                    reach_left.max(x0),
+                    y.max(y0),
+                    (reach_right.min(x1) - reach_left.max(x0)).max(0.0),
+                    (y + h).min(y1) - y.max(y0),
+                );
                 let indent = f32::from(style.indent) * 9.0 * z;
                 let left = reach_left
                     + pad
@@ -814,7 +888,10 @@ impl<Message> Grid<'_, Message> {
                     } else {
                         0.0
                     };
-                let inner = ((reach_right - pad) - left).max(1.0);
+                // Past the view's edge a text goes on a little, so that no
+                // ellipsis shows where nothing is missing.
+                let beyond = if run.open { 80.0 * z } else { 0.0 };
+                let inner = ((reach_right - pad) - left).max(1.0) + beyond;
                 if reach_left < x - 0.5 || reach_right > x + w + 0.5 {
                     // Text running into its neighbours hides the lines it crosses.
                     let cover = fill.map_or(pal.surface, colors::from_rgb);
@@ -827,42 +904,30 @@ impl<Message> Grid<'_, Message> {
                         edge = next.end();
                     }
                 }
-                let shown: String = if style.wrap {
-                    text.chars().take(measure::WRAPPED_CHARS).collect()
-                } else if cell.kind == Kind::Number
-                    && measure::width(text, text_size, style.bold) > w - pad * 2.0 + 1.0
-                    && measure::parse_number(text).is_some()
-                {
-                    "###".to_owned()
+                let (shown, vertical) = if style.wrap {
+                    wrapped(text, (inner, h), text_size, line, style, z)
                 } else {
-                    measure::one_line(text).into_owned()
+                    let whole = measure::one_line(text);
+                    let shown = measure::fit(&whole, inner, text_size, style.bold);
+                    (
+                        shown.unwrap_or_else(|| whole.into_owned()),
+                        vertical(style.vertical, h, line, z),
+                    )
                 };
-                let box_height = if style.wrap { h - 2.0 * z } else { h };
-                let box_y = if style.wrap { y + z } else { y };
-                if !style.wrap && (style.underline || style.strike) {
-                    let used = measure::width(&shown, text_size, style.bold).min(inner);
-                    let start = match alignment {
-                        Alignment::Right => left + inner - used,
-                        Alignment::Center => left + (inner - used) / 2.0,
-                        _ => left,
-                    };
-                    let baseline = look_baseline(&look, y, h);
-                    if style.underline {
-                        painter.fill(start, baseline + 1.0 * z, used, 1.0, ink);
-                    }
-                    if style.strike {
-                        painter.fill(start, baseline - text_size * 0.3, used, 1.0, ink);
-                    }
+                let look = Look {
+                    size: text_size,
+                    line,
+                    font: resolved.font,
+                    align: alignment,
+                    vertical,
+                };
+                if style.underline || style.strike {
+                    self.draw_strokes(painter, style, &look, &shown, (left, y, inner, h), ink, z);
                 }
-                painter.text(
-                    shown,
-                    (left, box_y, inner, box_height),
-                    look.clip,
-                    look,
-                    ink,
-                );
+                painter.text(shown, (left, y, inner, h), clip, look, ink);
             }
         }
+        let column_slots = column_slots.get(ghost_count..).unwrap_or_default();
 
         for m in &merged {
             self.draw_merged(
@@ -950,32 +1015,175 @@ impl<Message> Grid<'_, Message> {
         let alignment = resolve_align(style.align, cell.kind, self.right_to_left);
         let ink = colors::fade(colors::ink(style.color, fill, pal), fade);
         let pad = PAD * z;
+        let inner = (w - pad * 2.0).max(1.0);
+        let (shown, vertical) = if style.wrap {
+            wrapped(text, (inner, h), size, line, style, z)
+        } else {
+            let whole = measure::one_line(text);
+            (
+                measure::fit(&whole, inner, size, style.bold).unwrap_or_else(|| whole.into_owned()),
+                vertical(style.vertical, h, line, z),
+            )
+        };
         let look = Look {
             size,
             line,
             font: resolved.font,
             align: alignment,
-            vertical: vertical(style.vertical, h, line, z, style.wrap),
-            wrap: style.wrap,
-            clip: (
-                left.max(x0),
-                top.max(y0),
-                (right.min(x1) - left.max(x0)).max(0.0),
-                (bottom.min(y1) - top.max(y0)).max(0.0),
-            ),
+            vertical,
         };
-        let shown = if style.wrap {
-            text.chars().take(measure::WRAPPED_CHARS).collect()
-        } else {
-            measure::one_line(text).into_owned()
-        };
-        painter.text(
-            shown,
-            (left + pad, top, (w - pad * 2.0).max(1.0), h),
-            look.clip,
-            look,
-            ink,
+        let clip = (
+            left.max(x0),
+            top.max(y0),
+            (right.min(x1) - left.max(x0)).max(0.0),
+            (bottom.min(y1) - top.max(y0)).max(0.0),
         );
+        if style.underline || style.strike {
+            self.draw_strokes(
+                painter,
+                style,
+                &look,
+                &shown,
+                (left + pad, top, inner, h),
+                ink,
+                z,
+            );
+        }
+        painter.text(shown, (left + pad, top, inner, h), clip, look, ink);
+    }
+
+    /// Lines under or through each line of a cell's text.
+    #[allow(clippy::too_many_arguments)]
+    fn draw_strokes(
+        &self,
+        painter: &mut Painter<'_>,
+        style: &prev_sheet::Style,
+        look: &Look,
+        shown: &str,
+        (x, y, width, height): (f32, f32, f32, f32),
+        ink: Color,
+        z: f32,
+    ) {
+        let count = shown.split('\n').count().max(1) as f32;
+        let block = count * look.line;
+        let top = match look.vertical {
+            alignment::Vertical::Top => y,
+            alignment::Vertical::Center => y + (height - block) / 2.0,
+            alignment::Vertical::Bottom => y + height - block,
+        };
+        for (at, line) in shown.split('\n').enumerate() {
+            let used = measure::width(line, look.size, style.bold).min(width);
+            let start = match look.align {
+                Alignment::Right => x + width - used,
+                Alignment::Center => x + (width - used) / 2.0,
+                _ => x,
+            };
+            let baseline = top + (at as f32 + 0.5) * look.line + look.size * 0.36;
+            if style.underline {
+                painter.fill(start, baseline + z, used, 1.0, ink);
+            }
+            if style.strike {
+                painter.fill(start, baseline - look.size * 0.3, used, 1.0, ink);
+            }
+        }
+    }
+
+    /// The column whose name is at a point.
+    fn name_at(&self, size: Size, point: Point) -> Option<Column> {
+        let frame = self.viewer.frame_in(size);
+        (point.y >= 0.0 && point.y < frame.top)
+            .then(|| frame.column_at(point.x))
+            .flatten()
+    }
+
+    /// What there is to say of a column that its name does not show: the
+    /// whole name where it is cut, the description and the kind.
+    fn about(&self, column: Column) -> Option<Vec<String>> {
+        let viewer = self.viewer;
+        let field = viewer.layout.fields.get(column as usize);
+        let name = match field {
+            Some(field) => field.name.as_str(),
+            None if viewer.named() => viewer.cache.text(0, column)?,
+            None => return None,
+        };
+        let z = viewer.scale();
+        let room = viewer.column_width(column) - PAD * z;
+        let cut = |text: &str, bold| measure::width(text, HEADER_SIZE * z, bold) > room;
+        let mut lines = vec![measure::one_line(name).into_owned()];
+        let more = field.is_some_and(|field| !field.label.is_empty() || !field.kind.is_empty());
+        if let Some(field) = field {
+            for text in [&field.label, &field.kind] {
+                if !text.is_empty() {
+                    lines.push(measure::one_line(text).into_owned());
+                }
+            }
+        }
+        (more || cut(name, true)).then_some(lines)
+    }
+
+    /// The tooltip under a column's name.
+    fn draw_about(&self, painter: &mut Painter<'_>, pal: &Palette, column: Column, size: Size) {
+        const SIZE: f32 = 12.0;
+        const LINE: f32 = 18.0;
+        let frame = self.viewer.frame_in(size);
+        let (Some(slot), Some(lines)) = (frame.column(column), self.about(column)) else {
+            return;
+        };
+        let most = (size.width - 40.0).clamp(80.0, 420.0);
+        let widest = lines
+            .iter()
+            .enumerate()
+            .map(|(at, line)| measure::width(line, SIZE, at == 0))
+            .fold(0.0, f32::max)
+            // The widths are of the cells' font, and labels are set wider.
+            .mul_add(1.06, 0.0)
+            .min(most);
+        let (width, height) = (widest.ceil() + 24.0, lines.len() as f32 * LINE + 10.0);
+        let x = slot
+            .start
+            .max(frame.left)
+            .min(size.width - width - 8.0)
+            .max(4.0);
+        let y = frame.top + 6.0;
+        painter.rounded(x, y, width, height, 8.0, pal.bubble);
+        for (at, line) in lines.into_iter().enumerate() {
+            let line = measure::fit(&line, widest + 1.0, SIZE, at == 0).unwrap_or(line);
+            let place = (x + 10.0, y + 5.0 + at as f32 * LINE, widest + 1.0, LINE);
+            let look = Look {
+                size: SIZE,
+                line: LINE,
+                font: crate::ui::Type::LabelMedium.font(at == 0),
+                align: if self.right_to_left {
+                    Alignment::Right
+                } else {
+                    Alignment::Left
+                },
+                vertical: alignment::Vertical::Center,
+            };
+            let ink = colors::fade(pal.bubble_ink, if at == 0 { 1.0 } else { 0.8 });
+            painter.text(line, place, place, look, ink);
+        }
+    }
+
+    /// The columns just left of the ones on screen, whose text may reach
+    /// into view.
+    fn ghosts(&self, first: &Slot<Column>, x0: f32) -> Vec<Slot<Column>> {
+        const MOST: Column = 8;
+        let (_, frozen) = self.viewer.frozen();
+        if first.index <= frozen || first.start > x0 + 0.5 {
+            return Vec::new();
+        }
+        let mut ghosts = Vec::new();
+        let mut start = first.start;
+        for index in (first.index.saturating_sub(MOST).max(frozen)..first.index).rev() {
+            let size = self.viewer.column_width(index);
+            if size > 0.0 {
+                start -= size;
+                ghosts.push(Slot { index, start, size });
+            }
+        }
+        ghosts.reverse();
+        ghosts
     }
 
     /// The tint over the selected cells, and the border of the one that
@@ -1031,12 +1239,17 @@ impl<Message> Grid<'_, Message> {
             ),
             None => (row, u64::from(column)),
         };
-        let rows = extent(&frame.rows, row, last_row, |index| viewer.row_height(index));
+        let in_names = row == 0 && viewer.named();
+        let rows = if in_names {
+            Some((0.0, frame.top))
+        } else {
+            extent(&frame.rows, row, last_row, |index| viewer.row_height(index))
+        };
         let columns = extent(&frame.columns, u64::from(column), last_column, |index| {
             viewer.column_width(Column::try_from(index).unwrap_or(Column::MAX))
         });
         let (rows, columns) = (
-            rows.filter(|_| frame.row(row).is_some() || merged.is_some()),
+            rows.filter(|_| in_names || frame.row(row).is_some() || merged.is_some()),
             columns.filter(|_| frame.column(column).is_some() || merged.is_some()),
         );
         let clip = |x: f32, y: f32, w: f32, h: f32| -> Option<(f32, f32, f32, f32)> {
@@ -1049,7 +1262,9 @@ impl<Message> Grid<'_, Message> {
             } else {
                 frame.scroll_left
             };
-            let top = if frame
+            let top = if in_names {
+                0.0
+            } else if frame
                 .row(row)
                 .is_some_and(|slot| frame.row_index_frozen(slot.index))
             {
@@ -1089,9 +1304,6 @@ impl<Message> Grid<'_, Message> {
                 |index| viewer.column_width(Column::try_from(index).unwrap_or(Column::MAX)),
             );
             if let (Some((top, bottom)), Some((left, right))) = (range_rows, range_columns) {
-                let left_edge = frame.scroll_left.min(frame.left.max(left));
-                let top_edge = frame.scroll_top.min(frame.top.max(top));
-                let _ = (left_edge, top_edge);
                 let x = left.max(frame.left);
                 let y = top.max(frame.top);
                 let w = right.min(size.width) - x;
@@ -1125,14 +1337,22 @@ impl<Message> Grid<'_, Message> {
         let small = HEADER_SIZE * z;
         let line = 16.0 * z;
         let font = crate::ui::Type::LabelMedium.font(false);
-        let look = |align: Alignment, clip: (f32, f32, f32, f32)| Look {
+        let look = |align: Alignment| Look {
             size: small,
             line,
             font,
             align,
             vertical: alignment::Vertical::Center,
-            wrap: false,
-            clip,
+        };
+
+        // Where rows or columns are hidden, the line between their neighbours
+        // is stronger.
+        let hidden = colors::fade(pal.header_ink, 0.6);
+        // The numbers stand beside the cells, on whichever side those are.
+        let beside = if self.right_to_left {
+            Alignment::Left
+        } else {
+            Alignment::Right
         };
 
         // Row numbers.
@@ -1169,12 +1389,13 @@ impl<Message> Grid<'_, Message> {
                         (slot.index + 1).to_string(),
                         (0.0, slot.start, frame.left - PAD * z, slot.size),
                         (0.0, start, frame.left, slot.end() - start),
-                        look(
-                            Alignment::Right,
-                            (0.0, start, frame.left, slot.end() - start),
-                        ),
+                        look(beside),
                         ink,
                     );
+                    let next = slot.index + 1;
+                    if next < viewer.rows() && viewer.row_height(next) <= 0.0 {
+                        painter.fill(0.0, slot.end() - 2.0, frame.left, 2.0, hidden);
+                    }
                 }
                 painter.fill(
                     frame.left - 1.0,
@@ -1205,7 +1426,14 @@ impl<Message> Grid<'_, Message> {
                     if selected {
                         painter.fill(slot.start, 0.0, slot.size, frame.top, pal.selection);
                     }
+                    if named && self.hits.contains(0, slot.index) {
+                        painter.fill(slot.start, 0.0, slot.size, frame.top, pal.hit);
+                    }
                     painter.fill(slot.end() - 1.0, 0.0, 1.0, frame.top, pal.line);
+                    let next = slot.index + 1;
+                    if next < viewer.columns() && viewer.column_width(next) <= 0.0 {
+                        painter.fill(slot.end() - 2.0, 0.0, 2.0, frame.top, hidden);
+                    }
                     let field = viewer.layout.fields.get(slot.index as usize);
                     let name = if let Some(field) = field.filter(|field| !field.name.is_empty()) {
                         Some(measure::one_line(&field.name).into_owned())
@@ -1232,44 +1460,41 @@ impl<Message> Grid<'_, Message> {
                     } else {
                         font
                     };
-                    let mut look = look(Alignment::Center, (x0, 0.0, x1 - x0, frame.top));
+                    let mut look = look(Alignment::Center);
                     look.font = font;
-                    let described = field.filter(|field| !field.label.is_empty());
-                    match described {
+                    let wide = slot.size - PAD * z;
+                    let left = slot.start + PAD * z * 0.5;
+                    let clip = (x0, 0.0, x1 - x0, frame.top);
+                    let cut = |label: String, size: f32, bold: bool| {
+                        measure::fit(&label, wide, size, bold).unwrap_or(label)
+                    };
+                    match field.filter(|field| !field.label.is_empty()) {
                         // A longer description under the name, quieter.
                         Some(field) => {
                             let half = frame.top / 2.0;
-                            let wide = slot.size - PAD * z;
-                            let mut upper = look;
-                            upper.clip = (x0, 0.0, x1 - x0, half + 2.0);
                             painter.text(
-                                label,
-                                (slot.start + PAD * z * 0.5, 2.0, wide, half),
-                                upper.clip,
-                                upper,
+                                cut(label, look.size, strong),
+                                (left, 2.0, wide, half),
+                                clip,
+                                look,
                                 ink,
                             );
                             let mut lower = look;
                             lower.font = crate::ui::Type::LabelMedium.font(false);
                             lower.size = look.size - 1.0;
-                            lower.clip = (x0, half - 2.0, x1 - x0, half + 2.0);
+                            let text = measure::one_line(&field.label).into_owned();
                             painter.text(
-                                measure::one_line(&field.label).into_owned(),
-                                (slot.start + PAD * z * 0.5, half, wide, half - 2.0),
-                                lower.clip,
+                                cut(text, lower.size, false),
+                                (left, half, wide, half - 2.0),
+                                clip,
                                 lower,
                                 colors::fade(pal.header_ink, 0.75),
                             );
                         }
                         None => painter.text(
-                            label,
-                            (
-                                slot.start + PAD * z * 0.5,
-                                0.0,
-                                slot.size - PAD * z,
-                                frame.top,
-                            ),
-                            look.clip,
+                            cut(label, look.size, strong),
+                            (left, 0.0, wide, frame.top),
+                            clip,
                             look,
                             ink,
                         ),
@@ -1335,8 +1560,6 @@ impl<Message> Grid<'_, Message> {
                         font: crate::ui::Type::LabelMedium.font(false),
                         align: Alignment::Center,
                         vertical: alignment::Vertical::Center,
-                        wrap: false,
-                        clip: (x, y, width, height),
                     },
                     pal.bubble_ink,
                 );
@@ -1364,29 +1587,46 @@ fn resolve_align(align: Align, kind: Kind, right_to_left: bool) -> Alignment {
 
 /// Where in the cell the text sits. Text that has the usual bottom
 /// alignment in a row of the usual height is centered, as a viewer shows it.
-fn vertical(
-    align: VerticalAlign,
-    height: f32,
-    line: f32,
-    z: f32,
-    wrap: bool,
-) -> alignment::Vertical {
+fn vertical(align: VerticalAlign, height: f32, line: f32, z: f32) -> alignment::Vertical {
     match align {
-        VerticalAlign::Top => alignment::Vertical::Top,
-        VerticalAlign::Middle => alignment::Vertical::Center,
-        // Several lines read from their first.
-        VerticalAlign::Bottom if wrap => alignment::Vertical::Top,
-        VerticalAlign::Bottom if height <= line + 12.0 * z => alignment::Vertical::Center,
-        VerticalAlign::Bottom => alignment::Vertical::Bottom,
+        VerticalAlign::Top if height > line + 12.0 * z => alignment::Vertical::Top,
+        VerticalAlign::Bottom if height > line + 12.0 * z => alignment::Vertical::Bottom,
+        _ => alignment::Vertical::Center,
     }
 }
 
-fn look_baseline(look: &Look, y: f32, h: f32) -> f32 {
-    match look.vertical {
-        alignment::Vertical::Top => y + 2.0 + look.line * 0.82,
-        alignment::Vertical::Center => y + h / 2.0 + look.line * 0.32,
-        alignment::Vertical::Bottom => y + h - look.line * 0.2,
-    }
+/// The lines of a wrapped cell that fit its height, whole ones only, and
+/// where they sit: as the file says when all of them are there, and from
+/// the top when they are not.
+fn wrapped(
+    text: &str,
+    (width, height): (f32, f32),
+    size: f32,
+    line: f32,
+    style: &prev_sheet::Style,
+    z: f32,
+) -> (String, alignment::Vertical) {
+    let most = ((height + 2.0 * z) / line).floor().max(1.0) as usize;
+    let clipped = match text.char_indices().nth(measure::WRAPPED_CHARS) {
+        Some((end, _)) => text.get(..end).unwrap_or(text),
+        None => text,
+    };
+    let lines = measure::lines(clipped, width, size, style.bold, most);
+    let whole = !lines.last().is_some_and(|last| last.ends_with('\u{2026}'));
+    let at = if lines.len() == 1 || whole {
+        vertical(style.vertical, height, line * lines.len() as f32, z)
+    } else {
+        alignment::Vertical::Top
+    };
+    (lines.join("\n"), at)
+}
+
+/// Where a cell's text may be drawn.
+struct Reach {
+    left: f32,
+    right: f32,
+    /// It runs on past the edge of the screen, so nothing says it ends here.
+    open: bool,
 }
 
 /// The left and right limits of where a cell's text may be drawn: its own
@@ -1398,7 +1638,8 @@ fn reach(
     alignment: Alignment,
     merged: &[Merged],
     row: Row,
-) -> (f32, f32) {
+    total: Column,
+) -> Reach {
     let slot = &columns[at];
     let blocked = |other: usize| {
         known[other].filled()
@@ -1411,12 +1652,14 @@ fn reach(
             })
     };
     let mut right = slot.end();
+    let mut open = false;
     if matches!(alignment, Alignment::Left | Alignment::Center) {
         let mut next = at + 1;
         while next < columns.len() && !blocked(next) {
             right = columns[next].end();
             next += 1;
         }
+        open = next == columns.len() && columns[next - 1].index + 1 < total;
     }
     let mut left = slot.start;
     if matches!(alignment, Alignment::Right | Alignment::Center) {
@@ -1429,9 +1672,13 @@ fn reach(
     if alignment == Alignment::Center {
         // Centered text spills evenly: no more than the shorter side allows.
         let spill = (slot.start - left).min(right - slot.end());
-        return (slot.start - spill, slot.end() + spill);
+        return Reach {
+            left: slot.start - spill,
+            right: slot.end() + spill,
+            open: false,
+        };
     }
-    (left, right)
+    Reach { left, right, open }
 }
 
 fn add_borders(
@@ -1520,6 +1767,24 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Grid<'_, Message> {
                 if moving {
                     shell.request_redraw();
                 }
+                if self.moving || super::bench::enabled() {
+                    // iced asks again within a frame when a message came.
+                    if state.framed != Some(*now) {
+                        state.framed = Some(*now);
+                        shell.publish((self.on_input)(Input::Frame(*now)));
+                    }
+                    shell.request_redraw();
+                }
+                if let Some((_, since, shown)) = &mut state.hover
+                    && !*shown
+                {
+                    if now.saturating_duration_since(*since) >= HOVER {
+                        *shown = true;
+                        shell.request_redraw();
+                    } else {
+                        shell.request_redraw_at(*since + HOVER);
+                    }
+                }
                 if state.pressed
                     && let Some(position) = cursor.position()
                 {
@@ -1566,6 +1831,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Grid<'_, Message> {
                     );
                     state.click = Some(click);
                     state.pressed = true;
+                    state.hover = None;
                     let clicks = match click.kind() {
                         iced::advanced::mouse::click::Kind::Single => 1,
                         iced::advanced::mouse::click::Kind::Double => 2,
@@ -1586,6 +1852,20 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Grid<'_, Message> {
                         self.unmirror(bounds, position),
                     )));
                     shell.capture_event();
+                }
+            }
+            Event::Mouse(mouse::Event::CursorMoved { .. } | mouse::Event::CursorLeft) => {
+                let over = cursor
+                    .position_over(bounds)
+                    .and_then(|position| {
+                        self.name_at(bounds.size(), self.unmirror(bounds, position))
+                    })
+                    .filter(|column| self.about(*column).is_some());
+                if over != state.hover.map(|(column, ..)| column) {
+                    // Moving along the names, the next is told at once.
+                    let shown = over.is_some() && state.hover.is_some_and(|(.., shown)| shown);
+                    state.hover = over.map(|column| (column, Instant::now(), shown));
+                    shell.request_redraw();
                 }
             }
             Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) if state.pressed => {
@@ -1655,6 +1935,11 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Grid<'_, Message> {
                 bounds,
             );
         });
+        if let Some((column, _, true)) = state.hover {
+            painter.layer(0.0, 0.0, bounds.width, bounds.height, |painter| {
+                self.draw_about(painter, &pal, column, bounds.size());
+            });
+        }
         if stats_enabled() {
             note_draw(started, painter.texts);
         }

@@ -787,6 +787,72 @@ markdown-words = Palavras
 markdown-lines = Linhas
 markdown-pictures = Imagens
 
+## Spreadsheet window
+
+sheet-rows = { $count ->
+    [one] { $shown } linha
+    [many] { $shown } de linhas
+   *[other] { $shown } linhas
+}
+sheet-rows-estimate = cerca de { $shown } linhas
+sheet-selection-size = Seleção: { $rows_text } × { $columns_text }
+sheet-sum = Soma { $value }
+sheet-average = Média { $value }
+sheet-row-bubble = Linha { $row }
+sheet-search = Buscar
+sheet-searching = Buscando…
+sheet-not-found = Não encontrado
+sheet-match = { $current } de { $total }
+sheet-match-more = { $current } de { $total }+
+sheet-copy-too-much = A seleção é grande demais para ser copiada de uma vez. Selecione até { $limit } células.
+sheet-copy-failed = Não foi possível copiar: { $error }
+sheet-read-failed = O Apochromatic não consegue ler esta planilha
+sheet-changed = O arquivo foi alterado
+sheet-changed-detail = Outro programa o alterou enquanto estava aberto. Recarregue-o para ver o novo conteúdo.
+sheet-reload = Recarregar
+sheet-go-to = Ir para célula ou linha
+sheet-smaller = Diminuir
+sheet-larger = Aumentar
+sheet-zoom = { $percent }%
+sheet-actual-size = Tamanho real
+sheet-open-as-text = Abrir como texto
+sheet-settings = Ajustes
+sheet-export-csv = Exportar como CSV…
+sheet-exporting = Exportando { $percent }%
+sheet-export-same-file = escolha outro nome; a planilha está sendo lida deste arquivo
+sheet-export-too-long = uma célula contém mais texto do que é possível gravar
+sheet-cell-empty = Esta célula está vazia
+sheet-cell-clipped = Só os primeiros { $count } caracteres são mostrados. Ao copiar, todos são incluídos.
+sheet-cell-value = Valor armazenado
+sheet-cell-formula = Fórmula
+sheet-chart = Esta planilha é um gráfico
+sheet-chart-detail = O Apochromatic mostra as células de uma pasta de trabalho, não os gráficos.
+sheet-cut-off = Arquivo danificado: não é possível ler as linhas seguintes
+sheet-missing = Não mostrado: { $list }
+sheet-missing-charts = { $count ->
+    [one] { $count } gráfico
+   *[other] { $count } gráficos
+}
+sheet-missing-pictures = { $count ->
+    [one] { $count } imagem
+   *[other] { $count } imagens
+}
+sheet-missing-shapes = { $count ->
+    [one] { $count } forma
+   *[other] { $count } formas
+}
+sheet-missing-comments = { $count ->
+    [one] { $count } comentário
+   *[other] { $count } comentários
+}
+sheet-missing-conditional = formatação condicional
+sheet-missing-sparklines = minigráficos
+sheet-missing-table-colors = cores de tabela
+sheet-missing-sheets = { $count ->
+    [one] { $count } planilha oculta
+   *[other] { $count } planilhas ocultas
+}
+
 ## Text editor
 # Text files open in the editor, and Markdown's source can be edited.
 # Edits are saved a moment after the typing stops.

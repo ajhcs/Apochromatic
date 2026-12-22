@@ -74,6 +74,11 @@ pub enum Sheets {
     Csv,
     Tsv,
     Excel,
+    Parquet,
+    /// SPSS data, and the older portable form of it.
+    Spss,
+    SpssPortable,
+    Stata,
 }
 
 /// How a kind of sheet is named and recognized.
@@ -111,7 +116,50 @@ pub const SHEETS: &[SheetNaming] = &[
         // Workbooks and templates, with or without macros, which are never
         // run.
         extensions: EXCEL_EXTENSIONS,
-        magic: ZIP,
+        magic: &[b"PK\x03\x04", b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1"],
+    },
+    SheetNaming {
+        sheets: Sheets::Parquet,
+        name: "Parquet",
+        mime_types: &["application/vnd.apache.parquet"],
+        extensions: &["parquet"],
+        magic: &[b"PAR1"],
+    },
+    SheetNaming {
+        sheets: Sheets::Spss,
+        name: "SPSS",
+        mime_types: &["application/x-spss-sav"],
+        extensions: &["sav", "zsav"],
+        magic: &[b"$FL2", b"$FL3"],
+    },
+    SheetNaming {
+        sheets: Sheets::SpssPortable,
+        name: "SPSS",
+        mime_types: &["application/x-spss-por"],
+        extensions: &["por"],
+        magic: &[],
+    },
+    SheetNaming {
+        sheets: Sheets::Stata,
+        name: "Stata",
+        mime_types: &["application/x-stata-dta"],
+        extensions: &["dta"],
+        // The older ones begin with their version, 104 to 115.
+        magic: &[
+            b"<stata_dta>",
+            b"\x68",
+            b"\x69",
+            b"\x6A",
+            b"\x6B",
+            b"\x6C",
+            b"\x6D",
+            b"\x6E",
+            b"\x6F",
+            b"\x70",
+            b"\x71",
+            b"\x72",
+            b"\x73",
+        ],
     },
 ];
 
@@ -120,9 +168,11 @@ const EXCEL_MIME_TYPES: &[&str] = &[
     "application/vnd.openxmlformats-officedocument.spreadsheetml.template",
     "application/vnd.ms-excel.sheet.macroEnabled.12",
     "application/vnd.ms-excel.template.macroEnabled.12",
+    "application/vnd.ms-excel.sheet.binary.macroEnabled.12",
+    "application/vnd.ms-excel",
 ];
 
-const EXCEL_EXTENSIONS: &[&str] = &["xlsx", "xlsm", "xltx", "xltm"];
+const EXCEL_EXTENSIONS: &[&str] = &["xlsx", "xlsm", "xltx", "xltm", "xlsb", "xls"];
 
 impl Sheets {
     pub fn naming(self) -> &'static SheetNaming {
@@ -139,7 +189,11 @@ fn sheets(header: &[u8], extension: Option<&str>) -> Option<Sheets> {
         .iter()
         .find(|naming| {
             naming.extensions.contains(&extension)
-                && if naming.magic.is_empty() {
+                && if naming.sheets == Sheets::SpssPortable {
+                    // It names itself in the letters of the computer that
+                    // wrote it, which its reader makes out.
+                    true
+                } else if naming.magic.is_empty() {
                     header.is_empty() || is_text(header)
                 } else {
                     naming.magic.iter().any(|magic| header.starts_with(magic))
@@ -283,8 +337,9 @@ pub const EXTENSIONS: &[&str] = &[
     "ico", "tif", "tiff", "tga", "pnm", "pbm", "pgm", "ppm", "qoi", "hdr", "exr", "jp2", "dcm",
     "dicom", "jxl", "psd", "ff", "cbz", "mmd", "mermaid", "svg", "svgz", "md", "markdown", "pptx",
     "pptm", "ppsx", "ppsm", "potx", "potm", "csv", "tsv", "tab", "xlsx", "xlsm", "xltx", "xltm",
-    "3fr", "arw", "cr2", "cr3", "crw", "dcr", "dng", "erf", "iiq", "kdc", "mef", "mos", "mrw",
-    "nef", "nrw", "orf", "pef", "raf", "rw2", "rwl", "sr2", "srf", "srw", "x3f",
+    "xlsb", "xls", "parquet", "sav", "zsav", "por", "dta", "3fr", "arw", "cr2", "cr3", "crw",
+    "dcr", "dng", "erf", "iiq", "kdc", "mef", "mos", "mrw", "nef", "nrw", "orf", "pef", "raf",
+    "rw2", "rwl", "sr2", "srf", "srw", "x3f",
 ];
 
 pub fn detect_path(path: &Path) -> io::Result<Option<FileKind>> {
@@ -572,7 +627,7 @@ mod tests {
                 let header: &[u8] = if naming.magic.is_empty() {
                     b"a,b\n1,2\n"
                 } else {
-                    b"PK\x03\x04\0"
+                    naming.magic[0]
                 };
                 assert_eq!(
                     detect(header, Some(&shouted)),

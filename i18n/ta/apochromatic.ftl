@@ -658,6 +658,71 @@ markdown-words = சொற்கள்
 markdown-lines = வரிகள்
 markdown-pictures = படங்கள்
 
+## Spreadsheet window
+
+sheet-rows = { $count ->
+    [one] { $shown } வரிசை
+   *[other] { $shown } வரிசைகள்
+}
+sheet-rows-estimate = சுமார் { $shown } வரிசைகள்
+sheet-selection-size = { $rows_text } × { $columns_text } தேர்ந்தெடுக்கப்பட்டது
+sheet-sum = கூட்டுத்தொகை { $value }
+sheet-average = சராசரி { $value }
+sheet-row-bubble = வரிசை { $row }
+sheet-search = தேடு
+sheet-searching = தேடுகிறது…
+sheet-not-found = கிடைக்கவில்லை
+sheet-match = { $total } இல் { $current }
+sheet-match-more = { $total }+ இல் { $current }
+sheet-copy-too-much = ஒரே நேரத்தில் இவ்வளவு நகலெடுக்க முடியாது. அதிகபட்சம் { $limit } கலங்களைத் தேர்ந்தெடுக்கவும்.
+sheet-copy-failed = நகலெடுக்க முடியவில்லை: { $error }
+sheet-read-failed = Apochromatic-ஆல் இந்த விரிதாளைப் படிக்க முடியாது
+sheet-changed = கோப்பு மாறியுள்ளது
+sheet-changed-detail = இது திறந்திருந்தபோது வேறொரு நிரல் இதை மாற்றியது. புதிய உள்ளடக்கத்தைக் காண மீண்டும் ஏற்றவும்.
+sheet-reload = மீண்டும் ஏற்று
+sheet-go-to = கலம் அல்லது வரிசைக்குச் செல்
+sheet-smaller = சிறிதாக்கு
+sheet-larger = பெரிதாக்கு
+sheet-zoom = { $percent }%
+sheet-actual-size = உண்மையான அளவு
+sheet-open-as-text = உரையாகத் திற
+sheet-settings = அமைப்புகள்
+sheet-export-csv = CSV ஆக ஏற்றுமதி செய்…
+sheet-exporting = ஏற்றுமதி செய்யப்படுகிறது { $percent }%
+sheet-export-same-file = வேறு பெயரைத் தேர்ந்தெடுக்கவும்; தாள் இந்தக் கோப்பிலிருந்தே படிக்கப்படுகிறது
+sheet-export-too-long = ஒரு கலத்தில் எழுதக்கூடியதை விட அதிக உரை உள்ளது
+sheet-cell-empty = இந்தக் கலம் காலியாக உள்ளது
+sheet-cell-clipped = முதல் { $count } எழுத்துக்குறிகள் மட்டுமே காட்டப்படுகின்றன. நகலெடுக்கும்போது அனைத்தும் சேர்க்கப்படும்.
+sheet-cell-value = சேமிக்கப்பட்ட மதிப்பு
+sheet-cell-formula = சூத்திரம்
+sheet-chart = இந்தத் தாள் ஒரு விளக்கப்படம்
+sheet-chart-detail = Apochromatic பணிப்புத்தகத்தின் கலங்களைக் காட்டும், அதன் விளக்கப்படங்களை அல்ல.
+sheet-cut-off = கோப்பு சேதமடைந்துள்ளது: இதற்குப் பிந்தைய வரிசைகளைப் படிக்க முடியவில்லை
+sheet-missing = காட்டப்படாதவை: { $list }
+sheet-missing-charts = { $count ->
+    [one] { $count } விளக்கப்படம்
+   *[other] { $count } விளக்கப்படங்கள்
+}
+sheet-missing-pictures = { $count ->
+    [one] { $count } படம்
+   *[other] { $count } படங்கள்
+}
+sheet-missing-shapes = { $count ->
+    [one] { $count } வடிவம்
+   *[other] { $count } வடிவங்கள்
+}
+sheet-missing-comments = { $count ->
+    [one] { $count } கருத்து
+   *[other] { $count } கருத்துகள்
+}
+sheet-missing-conditional = நிபந்தனை வடிவமைப்பு
+sheet-missing-sparklines = ஸ்பார்க்லைன்கள்
+sheet-missing-table-colors = அட்டவணை வண்ணங்கள்
+sheet-missing-sheets = { $count ->
+    [one] { $count } மறைக்கப்பட்ட தாள்
+   *[other] { $count } மறைக்கப்பட்ட தாள்கள்
+}
+
 ## Text editor
 
 editor-text = உரை

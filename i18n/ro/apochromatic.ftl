@@ -671,6 +671,77 @@ markdown-words = Cuvinte
 markdown-lines = Rânduri
 markdown-pictures = Imagini
 
+## Spreadsheet window
+
+sheet-rows = { $count ->
+    [one] { $shown } rând
+    [few] { $shown } rânduri
+   *[other] { $shown } de rânduri
+}
+sheet-rows-estimate = aproximativ { $shown } rânduri
+sheet-selection-size = Selecție: { $rows_text } × { $columns_text }
+sheet-sum = Sumă { $value }
+sheet-average = Medie { $value }
+sheet-row-bubble = Rândul { $row }
+sheet-search = Caută
+sheet-searching = Se caută…
+sheet-not-found = Nu s-a găsit
+sheet-match = { $current } din { $total }
+sheet-match-more = { $current } din { $total }+
+sheet-copy-too-much = Selecția este prea mare pentru a fi copiată dintr-odată. Numărul maxim de celule: { $limit }.
+sheet-copy-failed = Nu s-a putut copia: { $error }
+sheet-read-failed = Apochromatic nu poate citi această foaie de calcul
+sheet-changed = Fișierul s-a modificat
+sheet-changed-detail = Alt program l-a modificat cât timp era deschis. Reîncarcă-l ca să vezi noul conținut.
+sheet-reload = Reîncarcă
+sheet-go-to = Salt la celulă sau rând
+sheet-smaller = Micșorează
+sheet-larger = Mărește
+sheet-zoom = { $percent }%
+sheet-actual-size = Dimensiune reală
+sheet-open-as-text = Deschide ca text
+sheet-settings = Configurări
+sheet-export-csv = Exportă ca CSV…
+sheet-exporting = Se exportă { $percent }%
+sheet-export-same-file = alege alt nume; foaia este citită din acest fișier
+sheet-export-too-long = o celulă conține mai mult text decât se poate scrie
+sheet-cell-empty = Această celulă este goală
+sheet-cell-clipped = Se afișează doar începutul textului (caractere: { $count }). La copiere se preia tot textul.
+sheet-cell-value = Valoare stocată
+sheet-cell-formula = Formulă
+sheet-chart = Această foaie este o diagramă
+sheet-chart-detail = Apochromatic afișează celulele unui registru de lucru, nu și diagramele.
+sheet-cut-off = Fișier deteriorat: rândurile următoare nu pot fi citite
+sheet-missing = Neafișate: { $list }
+sheet-missing-charts = { $count ->
+    [one] { $count } diagramă
+    [few] { $count } diagrame
+   *[other] { $count } de diagrame
+}
+sheet-missing-pictures = { $count ->
+    [one] { $count } imagine
+    [few] { $count } imagini
+   *[other] { $count } de imagini
+}
+sheet-missing-shapes = { $count ->
+    [one] { $count } formă
+    [few] { $count } forme
+   *[other] { $count } de forme
+}
+sheet-missing-comments = { $count ->
+    [one] { $count } comentariu
+    [few] { $count } comentarii
+   *[other] { $count } de comentarii
+}
+sheet-missing-conditional = formatare condiționată
+sheet-missing-sparklines = diagrame sparkline
+sheet-missing-table-colors = culori de tabel
+sheet-missing-sheets = { $count ->
+    [one] { $count } foaie ascunsă
+    [few] { $count } foi ascunse
+   *[other] { $count } de foi ascunse
+}
+
 ## Text editor
 
 editor-text = Text

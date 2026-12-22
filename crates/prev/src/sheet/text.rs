@@ -150,7 +150,10 @@ pub enum Target {
 /// Reads "12", "B", "B12" or "b12:d20" (the start of a range) as a place.
 pub fn parse_target(input: &str) -> Option<Target> {
     let input = input.trim();
-    let input = input.split(':').next()?.trim().replace(['$', ',', ' '], "");
+    let input = input.split(':').next()?.trim().replace(
+        ['$', ',', '.', ' ', '\'', '\u{2019}', '\u{a0}', '\u{202f}'],
+        "",
+    );
     if input.is_empty() {
         return None;
     }
@@ -221,17 +224,223 @@ pub fn parse_number(shown: &str) -> Option<f64> {
     Some(if negative { -value } else { value })
 }
 
-/// `count` with thousands separators.
-pub fn grouped(count: u64) -> String {
-    let digits = count.to_string();
-    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
-    for (index, digit) in digits.chars().enumerate() {
-        if index > 0 && (digits.len() - index).is_multiple_of(3) {
-            out.push(',');
+/// How the interface language writes a number.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Separators {
+    pub group: &'static str,
+    pub decimal: char,
+    /// The fewest digits that are grouped: Spanish writes 1000 but 10.000.
+    least: usize,
+    /// After the last three digits, groups of two: 12,34,567.
+    lakh: bool,
+}
+
+impl Separators {
+    pub const ENGLISH: Self = Self {
+        group: ",",
+        decimal: '.',
+        least: 4,
+        lakh: false,
+    };
+
+    /// By CLDR, for the languages of the interface; digits are the Western
+    /// ones everywhere, as in the rest of the interface.
+    pub fn of(language: &str, region: &str) -> Self {
+        let with = |group, decimal| Self {
+            group,
+            decimal,
+            ..Self::ENGLISH
+        };
+        match (language, region) {
+            ("pt", "PT") => Self {
+                least: 5,
+                ..with("\u{a0}", ',')
+            },
+            ("es", "MX" | "US") => Self::ENGLISH,
+            ("de", "CH" | "LI") => with("\u{2019}", '.'),
+            ("de" | "da" | "el" | "id" | "nl" | "ro" | "tr" | "vi" | "ca" | "pt", _) => {
+                with(".", ',')
+            }
+            ("es" | "it", _) => Self {
+                least: 5,
+                ..with(".", ',')
+            },
+            ("fr", _) => with("\u{202f}", ','),
+            ("pl", _) => Self {
+                least: 5,
+                ..with("\u{a0}", ',')
+            },
+            ("cs" | "fi" | "nb" | "no" | "ru" | "sv" | "uk", _) => with("\u{a0}", ','),
+            ("hi" | "bn", _) | ("en", "IN") => Self {
+                lakh: true,
+                ..Self::ENGLISH
+            },
+            ("hu", _) => Self {
+                least: 5,
+                ..with("\u{a0}", ',')
+            },
+            _ => Self::ENGLISH,
         }
-        out.push(digit);
     }
-    out
+
+    pub fn current() -> Self {
+        let language = crate::i18n::language();
+        Self::of(
+            language.language.as_str(),
+            language
+                .region
+                .as_ref()
+                .map_or("", |region| region.as_str()),
+        )
+    }
+
+    pub fn grouped(self, count: u64) -> String {
+        let digits = count.to_string();
+        if digits.len() < self.least {
+            return digits;
+        }
+        let mut out = String::with_capacity(digits.len() * 2);
+        for (index, digit) in digits.chars().enumerate() {
+            let left = digits.len() - index;
+            let boundary = if self.lakh && left > 3 {
+                (left - 3).is_multiple_of(2)
+            } else {
+                left.is_multiple_of(3)
+            };
+            if index > 0 && boundary {
+                out.push_str(self.group);
+            }
+            out.push(digit);
+        }
+        out
+    }
+
+    /// A sum or average, to four places at most.
+    pub fn number(self, value: f64) -> String {
+        if !value.is_finite() {
+            return String::new();
+        }
+        let rounded = (value.abs() * 10_000.0).round() / 10_000.0;
+        let whole = self.grouped(rounded.trunc() as u64);
+        let fraction = format!("{:.4}", rounded.fract());
+        let fraction = fraction
+            .split_once('.')
+            .map_or("", |(_, places)| places)
+            .trim_end_matches('0');
+        let sign = if value < 0.0 && rounded > 0.0 {
+            "-"
+        } else {
+            ""
+        };
+        if fraction.is_empty() {
+            format!("{sign}{whole}")
+        } else {
+            format!("{sign}{whole}{}{fraction}", self.decimal)
+        }
+    }
+}
+
+/// `count` with the separators of the interface language.
+pub fn grouped(count: u64) -> String {
+    Separators::current().grouped(count)
+}
+
+/// `shown` cut to `room` with an ellipsis, or `None` when all of it fits.
+/// Numbers lose their end too: what is left with the mark cannot be taken
+/// for the value.
+pub fn fit(shown: &str, room: f32, size: f32, bold: bool) -> Option<String> {
+    let dots = advance('\u{2026}', bold) * size;
+    let mut used = 0.0;
+    // Where to cut if the rest turns out not to fit.
+    let mut cut = 0;
+    for (count, (at, character)) in shown.char_indices().enumerate() {
+        used += advance(character, bold) * size;
+        // Measuring is off by up to a pixel or so from what is shaped.
+        if used > room + 1.0 || count >= SHOWN_CHARS {
+            let mut text = shown.get(..cut).unwrap_or_default().trim_end().to_owned();
+            text.push('\u{2026}');
+            return Some(text);
+        }
+        if used + dots <= room {
+            cut = at + character.len_utf8();
+        }
+    }
+    None
+}
+
+/// Whether a line may break beside this character with no space there.
+fn breaks_anywhere(character: char) -> bool {
+    matches!(character as u32, 0x2E80..=0x9FFF | 0xAC00..=0xD7AF | 0xF900..=0xFAFF | 0xFF00..=0xFF60 | 0x20000..=0x3FFFF)
+}
+
+/// Breaks `shown` into lines no wider than `room`, at most `most` of them.
+/// The last one ends with an ellipsis if there was more.
+pub fn lines(shown: &str, room: f32, size: f32, bold: bool, most: usize) -> Vec<String> {
+    let most = most.max(1);
+    let mut lines: Vec<String> = Vec::new();
+    let mut rest = shown.trim_end_matches(['\n', '\r']);
+    loop {
+        if lines.len() + 1 == most {
+            let (line, more) = match rest.find(['\n', '\r']) {
+                Some(at) => (rest.get(..at).unwrap_or_default(), true),
+                None => (rest, false),
+            };
+            let line = one_line(line);
+            lines.push(match fit(&line, room, size, bold) {
+                Some(cut) => cut,
+                None if more => fit(&format!("{line}\u{2026}"), room, size, bold)
+                    .unwrap_or_else(|| format!("{line}\u{2026}")),
+                None => line.into_owned(),
+            });
+            return lines;
+        }
+        let (end, next) = line_end(rest, room, size, bold);
+        lines.push(one_line(rest.get(..end).unwrap_or_default().trim_end()).into_owned());
+        rest = match rest.get(next..) {
+            Some(rest) if next > 0 && !rest.is_empty() => rest,
+            _ => return lines,
+        };
+    }
+}
+
+/// Where the first line of `text` ends and the next begins.
+fn line_end(text: &str, room: f32, size: f32, bold: bool) -> (usize, usize) {
+    let mut used = 0.0;
+    // The last place a break is allowed: end of line, start of the next.
+    let mut allowed: Option<(usize, usize)> = None;
+    let mut previous: Option<char> = None;
+    for (at, character) in text.char_indices() {
+        if character == '\n' || character == '\r' {
+            let after = text.get(at..).unwrap_or_default();
+            let length = if after.starts_with("\r\n") { 2 } else { 1 };
+            return (at, at + length);
+        }
+        let after = at + character.len_utf8();
+        if at > 0
+            && (breaks_anywhere(character) || previous.is_some_and(breaks_anywhere))
+            && !matches!(
+                character,
+                '\u{3001}' | '\u{3002}' | '\u{ff0c}' | '\u{ff01}' | '\u{ff1f}'
+            )
+        {
+            allowed = Some((at, at));
+        }
+        used += advance(character, bold) * size;
+        if character == ' ' || character == '\t' {
+            allowed = Some((at, after));
+        } else if used > room + 1.0 {
+            // At least one character on every line, or it would never end.
+            return allowed.filter(|(_, next)| *next > 0).unwrap_or(if at == 0 {
+                (after, after)
+            } else {
+                (at, at)
+            });
+        } else if matches!(character, '-' | '/') {
+            allowed = Some((after, after));
+        }
+        previous = Some(character);
+    }
+    (text.len(), text.len())
 }
 
 /// A cell's text as one line: line breaks and tabs are spaces, and what
@@ -315,6 +524,62 @@ mod tests {
         assert_eq!(grouped(999), "999");
         assert_eq!(grouped(1000), "1,000");
         assert_eq!(grouped(26_000_000), "26,000,000");
+    }
+
+    #[test]
+    fn numbers_follow_the_language() {
+        let shown = |language, region| Separators::of(language, region).number(-1_234_567.25);
+        assert_eq!(shown("en", ""), "-1,234,567.25");
+        assert_eq!(shown("de", ""), "-1.234.567,25");
+        assert_eq!(shown("fr", ""), "-1\u{202f}234\u{202f}567,25");
+        assert_eq!(shown("hi", ""), "-12,34,567.25");
+        assert_eq!(Separators::of("es", "").grouped(1234), "1234");
+        assert_eq!(Separators::of("es", "").grouped(12345), "12.345");
+        // What is written that way can be typed into the position box.
+        assert_eq!(parse_target("1.234"), Some(Target::Row(1233)));
+        assert_eq!(parse_target("1\u{202f}234"), Some(Target::Row(1233)));
+    }
+
+    #[test]
+    fn sums_are_shown_to_four_places_at_most() {
+        let number = |value| Separators::ENGLISH.number(value);
+        assert_eq!(number(0.0), "0");
+        assert_eq!(number(1234.5), "1,234.5");
+        assert_eq!(number(-3.0), "-3");
+        assert_eq!(number(1.0 / 3.0), "0.3333");
+        assert_eq!(number(2.00001), "2");
+        assert_eq!(number(f64::NAN), "");
+    }
+
+    #[test]
+    fn what_does_not_fit_ends_with_a_mark() {
+        let all = width("12/1/2010 8:26", 14.0, false);
+        assert_eq!(fit("12/1/2010 8:26", all, 14.0, false), None);
+        let cut = fit("12/1/2010 8:26", all * 0.7, 14.0, false).unwrap();
+        assert!(
+            cut.ends_with('\u{2026}') && cut.starts_with("12/1"),
+            "{cut}"
+        );
+        assert!(width(&cut, 14.0, false) <= all * 0.7 + 1.0);
+        assert_eq!(fit("123", 1.0, 14.0, false).unwrap(), "\u{2026}");
+    }
+
+    #[test]
+    fn wrapped_text_is_broken_into_whole_lines() {
+        let room = width("one two ", 14.0, false);
+        assert_eq!(
+            lines("one two three\nfour", room, 14.0, false, 9),
+            ["one two", "three", "four"]
+        );
+        let two = lines("one two three\nfour", room, 14.0, false, 2);
+        assert_eq!(two.len(), 2);
+        assert_eq!(two[0], "one two");
+        assert!(two[1].ends_with('\u{2026}'), "{two:?}");
+        // A break alone hides more too, and nothing loops on a sliver.
+        assert_eq!(lines("a\r\nb", 200.0, 14.0, false, 1), ["a\u{2026}"]);
+        assert_eq!(lines("abc", 0.0, 14.0, false, 9), ["a", "b", "c"]);
+        assert_eq!(lines("a\n\nb", 200.0, 14.0, false, 9), ["a", "", "b"]);
+        assert_eq!(lines("", 10.0, 14.0, false, 3), [""]);
     }
 
     #[test]

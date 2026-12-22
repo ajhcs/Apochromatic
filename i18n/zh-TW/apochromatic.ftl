@@ -757,6 +757,55 @@ markdown-words = 字數
 markdown-lines = 行數
 markdown-pictures = 圖片
 
+## Spreadsheet window
+
+sheet-rows = { $count ->
+   *[other] { $shown } 列
+}
+sheet-rows-estimate = 約 { $shown } 列
+sheet-selection-size = 已選取 { $rows_text } × { $columns_text }
+sheet-sum = 加總 { $value }
+sheet-average = 平均值 { $value }
+sheet-row-bubble = 第 { $row } 列
+sheet-search = 搜尋
+sheet-searching = 正在搜尋…
+sheet-not-found = 找不到
+sheet-match = { $current } / { $total }
+sheet-match-more = { $current } / { $total }+
+sheet-copy-too-much = 選取的內容過多，無法一次複製。最多可選取 { $limit } 個儲存格。
+sheet-copy-failed = 無法複製：{ $error }
+sheet-read-failed = Apochromatic 無法讀取此試算表
+sheet-changed = 檔案已變更
+sheet-changed-detail = 檔案開啟期間遭另一個程式變更。請重新載入以查看新內容。
+sheet-reload = 重新載入
+sheet-go-to = 前往儲存格或列
+sheet-smaller = 縮小
+sheet-larger = 放大
+sheet-zoom = { $percent }%
+sheet-actual-size = 實際大小
+sheet-open-as-text = 以文字開啟
+sheet-settings = 設定
+sheet-export-csv = 輸出為 CSV…
+sheet-exporting = 正在輸出 { $percent }%
+sheet-export-same-file = 請選擇其他名稱；工作表正從此檔案讀取
+sheet-export-too-long = 某個儲存格的文字過長，無法寫入
+sheet-cell-empty = 此儲存格是空的
+sheet-cell-clipped = 僅顯示前 { $count } 個字元。複製時會包含全部內容。
+sheet-cell-value = 儲存的值
+sheet-cell-formula = 公式
+sheet-chart = 此工作表是圖表
+sheet-chart-detail = Apochromatic 會顯示活頁簿的儲存格，不會顯示圖表。
+sheet-cut-off = 檔案已損毀：無法讀取後面的列
+sheet-missing = 未顯示：{ $list }
+sheet-missing-charts = { $count } 個圖表
+sheet-missing-pictures = { $count } 張圖片
+sheet-missing-shapes = { $count } 個圖案
+sheet-missing-comments = { $count } 則註解
+sheet-missing-conditional = 條件式格式設定
+sheet-missing-sparklines = 走勢圖
+sheet-missing-table-colors = 表格顏色
+sheet-missing-sheets = { $count } 個隱藏的工作表
+
 ## Text editor
 # Text files open in the editor, and Markdown's source can be edited.
 # Edits are saved a moment after the typing stops.

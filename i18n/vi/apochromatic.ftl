@@ -645,6 +645,55 @@ markdown-words = Số từ
 markdown-lines = Số dòng
 markdown-pictures = Hình ảnh
 
+## Spreadsheet window
+
+sheet-rows = { $count ->
+   *[other] { $shown } hàng
+}
+sheet-rows-estimate = khoảng { $shown } hàng
+sheet-selection-size = Đã chọn { $rows_text } × { $columns_text }
+sheet-sum = Tổng { $value }
+sheet-average = Trung bình { $value }
+sheet-row-bubble = Hàng { $row }
+sheet-search = Tìm kiếm
+sheet-searching = Đang tìm kiếm…
+sheet-not-found = Không tìm thấy
+sheet-match = { $current } trên { $total }
+sheet-match-more = { $current } trên { $total }+
+sheet-copy-too-much = Vùng chọn quá lớn để sao chép một lần. Hãy chọn tối đa { $limit } ô.
+sheet-copy-failed = Không thể sao chép: { $error }
+sheet-read-failed = Apochromatic không thể đọc bảng tính này
+sheet-changed = Tệp đã thay đổi
+sheet-changed-detail = Một chương trình khác đã thay đổi tệp khi tệp đang mở. Hãy tải lại để xem nội dung mới.
+sheet-reload = Tải lại
+sheet-go-to = Đi tới ô hoặc hàng
+sheet-smaller = Nhỏ hơn
+sheet-larger = Lớn hơn
+sheet-zoom = { $percent }%
+sheet-actual-size = Kích thước thực
+sheet-open-as-text = Mở dưới dạng văn bản
+sheet-settings = Cài đặt
+sheet-export-csv = Xuất dưới dạng CSV…
+sheet-exporting = Đang xuất { $percent }%
+sheet-export-same-file = hãy chọn tên khác; trang tính đang được đọc từ tệp này
+sheet-export-too-long = có ô chứa nhiều văn bản hơn mức có thể ghi
+sheet-cell-empty = Ô này trống
+sheet-cell-clipped = Chỉ hiển thị { $count } ký tự đầu tiên. Khi sao chép sẽ lấy toàn bộ.
+sheet-cell-value = Giá trị được lưu
+sheet-cell-formula = Công thức
+sheet-chart = Trang tính này là một biểu đồ
+sheet-chart-detail = Apochromatic hiển thị các ô của sổ làm việc, không hiển thị biểu đồ.
+sheet-cut-off = Tệp bị hỏng: không thể đọc các hàng tiếp theo
+sheet-missing = Không hiển thị: { $list }
+sheet-missing-charts = { $count } biểu đồ
+sheet-missing-pictures = { $count } hình ảnh
+sheet-missing-shapes = { $count } hình dạng
+sheet-missing-comments = { $count } nhận xét
+sheet-missing-conditional = định dạng có điều kiện
+sheet-missing-sparklines = biểu đồ thu nhỏ
+sheet-missing-table-colors = màu bảng
+sheet-missing-sheets = { $count } trang tính ẩn
+
 ## Text editor
 
 editor-text = Văn bản

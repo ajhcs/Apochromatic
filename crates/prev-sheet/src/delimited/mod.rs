@@ -11,7 +11,7 @@
 //!
 //! What a cell shows is the text as stored: nothing is trimmed, quotes are
 //! removed and doubled quotes made single. A cell of more than 1,024
-//! characters is cut there and ends in `…`.
+//! characters is cut there and ends in `…`, except in [`Sheet::read_whole`].
 
 mod cursor;
 mod dialect;
@@ -35,7 +35,7 @@ pub(crate) use text::{CELL_CHARS, CUT, Matcher};
 
 use crate::{
     Block, Cancel, Column, Count, Error, Hit, Layout, Query, Result, Row, Shape, Sheet, Style,
-    StyleId, source::Source,
+    StyleId, WHOLE_CHARS, source::Source,
 };
 
 /// What to take as given instead of working it out from the file.
@@ -155,11 +155,15 @@ impl DelimitedSheet {
         scratch: &mut Scratch,
         rows: &Range<Row>,
         columns: &Range<Column>,
+        limit: usize,
         cancel: &Cancel,
         block: &mut Block,
     ) -> Result<()> {
         let mark = self.map.nearest(rows.start);
-        let mut sink = scratch.sink.take().unwrap_or_else(|| Sink::new(CELL_CHARS));
+        let mut sink = match scratch.sink.take() {
+            Some(sink) if sink.limit() == limit => sink,
+            _ => Sink::new(limit),
+        };
         let mut cursor = Cursor::new(&self.source, self.f, mark.offset, scratch);
         let mut row = mark.row;
         let result = (|| {
@@ -186,8 +190,31 @@ impl DelimitedSheet {
             }
             Ok(())
         })();
-        scratch.sink = Some(sink);
+        // A larger one held long cells, which is memory not to keep.
+        if limit == CELL_CHARS {
+            scratch.sink = Some(sink);
+        }
         block.finish(row);
+        result
+    }
+
+    fn read_to(
+        &self,
+        rows: Range<Row>,
+        columns: Range<Column>,
+        limit: usize,
+        cancel: &Cancel,
+        block: &mut Block,
+    ) -> Result<()> {
+        block.begin(rows.start);
+        self.source.check()?;
+        if rows.is_empty() || columns.is_empty() {
+            block.finish(rows.start);
+            return Ok(());
+        }
+        let mut scratch = self.take_scratch();
+        let result = self.read_rows(&mut scratch, &rows, &columns, limit, cancel, block);
+        self.give_scratch(scratch);
         result
     }
 
@@ -264,16 +291,17 @@ impl Sheet for DelimitedSheet {
         cancel: &Cancel,
         block: &mut Block,
     ) -> Result<()> {
-        block.begin(rows.start);
-        self.source.check()?;
-        if rows.is_empty() || columns.is_empty() {
-            block.finish(rows.start);
-            return Ok(());
-        }
-        let mut scratch = self.take_scratch();
-        let result = self.read_rows(&mut scratch, &rows, &columns, cancel, block);
-        self.give_scratch(scratch);
-        result
+        self.read_to(rows, columns, CELL_CHARS, cancel, block)
+    }
+
+    fn read_whole(
+        &self,
+        rows: Range<Row>,
+        columns: Range<Column>,
+        cancel: &Cancel,
+        block: &mut Block,
+    ) -> Result<()> {
+        self.read_to(rows, columns, WHOLE_CHARS, cancel, block)
     }
 
     fn find(&self, query: &Query, cancel: &Cancel, found: &mut dyn FnMut(&[Hit])) -> Result<()> {

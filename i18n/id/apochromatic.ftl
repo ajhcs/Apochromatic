@@ -645,6 +645,71 @@ markdown-words = Kata
 markdown-lines = Baris
 markdown-pictures = Gambar
 
+## Spreadsheet window
+
+sheet-rows =
+    { $count ->
+       *[other] { $shown } baris
+    }
+sheet-rows-estimate = sekitar { $shown } baris
+sheet-selection-size = { $rows_text } × { $columns_text } dipilih
+sheet-sum = Jumlah { $value }
+sheet-average = Rata-rata { $value }
+sheet-row-bubble = Baris { $row }
+sheet-search = Cari
+sheet-searching = Mencari…
+sheet-not-found = Tidak ditemukan
+sheet-match = { $current } dari { $total }
+sheet-match-more = { $current } dari { $total }+
+sheet-copy-too-much = Terlalu banyak untuk disalin sekaligus. Pilih hingga { $limit } sel.
+sheet-copy-failed = Tidak dapat menyalin: { $error }
+sheet-read-failed = Apochromatic tidak dapat membaca spreadsheet ini
+sheet-changed = Berkas berubah
+sheet-changed-detail = Program lain mengubahnya saat sedang terbuka. Muat ulang untuk melihat isi yang baru.
+sheet-reload = Muat ulang
+sheet-go-to = Buka sel atau baris
+sheet-smaller = Perkecil
+sheet-larger = Perbesar
+sheet-zoom = { $percent }%
+sheet-actual-size = Ukuran sebenarnya
+sheet-open-as-text = Buka sebagai teks
+sheet-settings = Pengaturan
+sheet-export-csv = Ekspor sebagai CSV…
+sheet-exporting = Mengekspor { $percent }%
+sheet-export-same-file = pilih nama lain; lembar ini dibaca dari berkas ini
+sheet-export-too-long = ada sel yang berisi lebih banyak teks daripada yang dapat ditulis
+sheet-cell-empty = Sel ini kosong
+sheet-cell-clipped = Hanya { $count } karakter pertama yang ditampilkan. Menyalin akan mengambil semuanya.
+sheet-cell-value = Nilai tersimpan
+sheet-cell-formula = Rumus
+sheet-chart = Lembar ini berupa bagan
+sheet-chart-detail = Apochromatic menampilkan sel buku kerja, bukan bagannya.
+sheet-cut-off = Berkas rusak: baris setelah ini tidak dapat dibaca
+sheet-missing = Tidak ditampilkan: { $list }
+sheet-missing-charts =
+    { $count ->
+       *[other] { $count } bagan
+    }
+sheet-missing-pictures =
+    { $count ->
+       *[other] { $count } gambar
+    }
+sheet-missing-shapes =
+    { $count ->
+       *[other] { $count } bentuk
+    }
+sheet-missing-comments =
+    { $count ->
+       *[other] { $count } komentar
+    }
+sheet-missing-conditional = pemformatan bersyarat
+sheet-missing-sparklines = sparkline
+sheet-missing-table-colors = warna tabel
+sheet-missing-sheets =
+    { $count ->
+       *[other] { $count } lembar tersembunyi
+    }
+
 ## Text editor
 
 editor-text = Teks

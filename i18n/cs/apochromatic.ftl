@@ -681,6 +681,83 @@ markdown-words = Slova
 markdown-lines = Řádky
 markdown-pictures = Obrázky
 
+## Spreadsheet window
+
+sheet-rows = { $count ->
+    [one] { $shown } řádek
+    [few] { $shown } řádky
+    [many] { $shown } řádku
+   *[other] { $shown } řádků
+}
+sheet-rows-estimate = asi { $shown } řádků
+sheet-selection-size = Vybráno { $rows_text } × { $columns_text }
+sheet-sum = Součet { $value }
+sheet-average = Průměr { $value }
+sheet-row-bubble = Řádek { $row }
+sheet-search = Hledat
+sheet-searching = Hledání…
+sheet-not-found = Nenalezeno
+sheet-match = { $current } z { $total }
+sheet-match-more = { $current } z { $total }+
+sheet-copy-too-much = Tolik buněk nelze zkopírovat najednou. Vyberte nejvýše { $limit } buněk.
+sheet-copy-failed = Nepodařilo se zkopírovat: { $error }
+sheet-read-failed = Apochromatic tuto tabulku neumí přečíst
+sheet-changed = Soubor se změnil
+sheet-changed-detail = Změnil ho jiný program, zatímco byl otevřený. Chcete-li vidět nový obsah, načtěte ho znovu.
+sheet-reload = Načíst znovu
+sheet-go-to = Přejít na buňku nebo řádek
+sheet-smaller = Menší
+sheet-larger = Větší
+sheet-zoom = { $percent } %
+sheet-actual-size = Skutečná velikost
+sheet-open-as-text = Otevřít jako text
+sheet-settings = Nastavení
+sheet-export-csv = Exportovat jako CSV…
+sheet-exporting = Exportování { $percent } %
+sheet-export-same-file = zvolte jiný název; list se čte z tohoto souboru
+sheet-export-too-long = buňka obsahuje více textu, než lze zapsat
+sheet-cell-empty = Tato buňka je prázdná
+sheet-cell-clipped = Počet zobrazených znaků od začátku: { $count }. Zkopíruje se celý obsah.
+sheet-cell-value = Uložená hodnota
+sheet-cell-formula = Vzorec
+sheet-chart = Tento list je graf
+sheet-chart-detail = Apochromatic zobrazuje buňky sešitu, ne jeho grafy.
+sheet-cut-off = Soubor je poškozený: další řádky nelze přečíst
+sheet-missing = Nezobrazeno: { $list }
+sheet-missing-charts = { $count ->
+    [one] { $count } graf
+    [few] { $count } grafy
+    [many] { $count } grafu
+   *[other] { $count } grafů
+}
+sheet-missing-pictures = { $count ->
+    [one] { $count } obrázek
+    [few] { $count } obrázky
+    [many] { $count } obrázku
+   *[other] { $count } obrázků
+}
+sheet-missing-shapes = { $count ->
+    [one] { $count } tvar
+    [few] { $count } tvary
+    [many] { $count } tvaru
+   *[other] { $count } tvarů
+}
+sheet-missing-comments = { $count ->
+    [one] { $count } komentář
+    [few] { $count } komentáře
+    [many] { $count } komentáře
+   *[other] { $count } komentářů
+}
+sheet-missing-conditional = podmíněné formátování
+sheet-missing-sparklines = minigrafy
+sheet-missing-table-colors = barvy tabulek
+sheet-missing-sheets = { $count ->
+    [one] { $count } skrytý list
+    [few] { $count } skryté listy
+    [many] { $count } skrytého listu
+   *[other] { $count } skrytých listů
+}
+
 ## Text editor
 
 editor-text = Text

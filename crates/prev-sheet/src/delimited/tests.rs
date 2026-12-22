@@ -596,6 +596,26 @@ fn a_cancelled_map_stops_and_can_be_made_again() {
     assert_eq!(sheet.shape().rows, Count::Exact(50_000));
 }
 
+#[test]
+fn a_long_cell_is_cut_in_the_grid_and_whole_on_its_own() {
+    let long = "word ".repeat(1000);
+    let file = TempFile::new(format!("a,b\n1,\"{long}\nend\"\n").as_bytes());
+    let sheet = open_delimited(&file.0, DelimitedOptions::default()).unwrap();
+    let mut block = Block::default();
+    sheet
+        .read(1..2, 0..2, &Cancel::default(), &mut block)
+        .unwrap();
+    assert!(block.text(&block.row(1)[1]).ends_with(text::CUT));
+    let detail = sheet.detail(1, 1, &Cancel::default()).unwrap();
+    assert_eq!(detail.text, format!("{long}\nend"));
+    assert_eq!(detail.kind, Kind::Text);
+    // The next read of the grid cuts again.
+    sheet
+        .read(1..2, 0..2, &Cancel::default(), &mut block)
+        .unwrap();
+    assert!(block.text(&block.row(1)[1]).ends_with(text::CUT));
+}
+
 /// Wherever the reads from the file meet, a letter they cut in two is whole.
 #[test]
 fn letters_between_two_reads_are_whole() {

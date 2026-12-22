@@ -114,6 +114,28 @@ impl Fake {
         }
     }
 
+    /// As a dataset has it: names, descriptions and kinds beside the rows.
+    pub fn with_fields(mut self) -> Self {
+        let named = |name: &str, label: &str, kind: &str| prev_sheet::Field {
+            name: name.to_owned(),
+            label: label.to_owned(),
+            kind: kind.to_owned(),
+        };
+        let mut layout = Layout::clone(&self.layout);
+        layout.header = false;
+        layout.frozen = (0, 1);
+        layout.fields = [
+            named("id", "Identifier", "whole number"),
+            named("account_name", "Name the account was opened under", "text"),
+            named("opened", "Day of opening", "date"),
+            named("balance", "", "number, 2 decimals"),
+            named("a_name_much_longer_than_its_column", "", "truth value"),
+        ]
+        .into();
+        self.layout = Arc::new(layout);
+        self
+    }
+
     fn covered(&self, row: Row, column: Column) -> bool {
         self.layout.merged.iter().any(|merged| {
             (row, column) != (merged.row, merged.column)
@@ -185,7 +207,7 @@ impl Fake {
             }
             3 => {
                 let cents = (hash >> 6) % 20_000_000;
-                let whole = super::text::grouped(cents / 100);
+                let whole = super::text::Separators::ENGLISH.grouped(cents / 100);
                 let sign = if hash & 1 == 0 { "" } else { "-" };
                 let style = if hash & 1 == 0 { style(0) } else { style(2) };
                 (

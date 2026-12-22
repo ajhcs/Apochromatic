@@ -5,6 +5,7 @@ mod binary;
 mod cells;
 mod compound;
 mod format;
+mod formula;
 mod inflate;
 mod read_at;
 mod related;

@@ -2,6 +2,7 @@
 //! states of the decompressor, and the reads, the map and the search built
 //! on it.
 
+use std::collections::HashMap;
 use std::ops::Range;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc;
@@ -11,17 +12,18 @@ use std::time::{Duration, Instant};
 use super::Shared;
 use super::binary::{self, Dialect};
 use super::cells::{Content, Ctx};
+use super::formula::{self, Master};
 use super::inflate::{Checkpoint, Progress, Pump, Stream};
 use super::read_at::ReadAt;
 use super::related::Related;
-use super::scan::{self, AnyScanner, Flow, Head, MAX_ROWS, RowHead, Scanner, Sink};
+use super::scan::{self, AnyScanner, Body, Cells, Flow, Head, MAX_ROWS, RowHead, Scanner, Sink};
 use super::xls;
 use super::xlsb::{self, Late};
-use super::xml::attr;
+use super::xml::{attr, unescape_into};
 use super::zip::PartSpan;
 use crate::{
-    Block, Cancel, Column, Count, Error, Hit, Layout, Merged, Query, Result, Row, Shape, Sheet,
-    Style, StyleId,
+    Block, Cancel, Column, Count, Detail, Error, Hit, Layout, Merged, Query, Result, Row, Shape,
+    Sheet, Style, StyleId,
 };
 
 /// The width of a digit in the default font, in logical pixels, which turns
@@ -102,6 +104,8 @@ pub(crate) struct ExcelSheet {
     /// The file ends in the middle of the rows.
     cut: AtomicBool,
     mapping: AtomicBool,
+    /// The shared formulas met so far, by their number.
+    masters: Mutex<HashMap<u32, Master>>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -164,6 +168,7 @@ impl ExcelSheet {
             complete: AtomicBool::new(false),
             cut: AtomicBool::new(false),
             mapping: AtomicBool::new(false),
+            masters: Mutex::new(HashMap::new()),
         })
     }
 
@@ -444,6 +449,37 @@ impl Sheet for ExcelSheet {
         Ok(())
     }
 
+    fn detail(&self, row: Row, column: Column, cancel: &Cancel) -> Result<Detail> {
+        self.shared.archive.source.check()?;
+        let ctx = self.shared.ctx();
+        let (mut pump, mut scanner) = self.start_at(row);
+        let mut sink = DetailSink {
+            place: (row, column),
+            ctx: &ctx,
+            cancel,
+            found: Detail::default(),
+            shares: None,
+            error: None,
+        };
+        while pump.step(|buf, base, last| scanner.feed(buf, base, last, &mut sink))?
+            == Progress::More
+        {
+            cancel.check()?;
+        }
+        if let Some(error) = sink.error {
+            return Err(error);
+        }
+        let mut detail = sink.found;
+        if let Some(number) = sink.shares
+            && let Some(master) = self.master(number, row, cancel)?
+        {
+            let down = row as i64 - master.row as i64;
+            let across = i64::from(column) - i64::from(master.column);
+            detail.formula = Some(format!("={}", formula::moved(&master.text, down, across)));
+        }
+        Ok(detail)
+    }
+
     fn find(&self, query: &Query, cancel: &Cancel, found: &mut dyn FnMut(&[Hit])) -> Result<()> {
         self.source.check()?;
         if query.text.is_empty() {
@@ -538,6 +574,25 @@ impl Sheet for ExcelSheet {
 }
 
 impl ExcelSheet {
+    /// The formula that others share, which is written in the first of its
+    /// cells. Those above `row` are read once for each number not met yet.
+    fn master(&self, number: u32, row: Row, cancel: &Cancel) -> Result<Option<Master>> {
+        if let Some(master) = lock(&self.masters).get(&number) {
+            return Ok(Some(master.clone()));
+        }
+        let (mut pump, mut scanner) = self.start_from(None);
+        let mut sink = MasterSink {
+            last: row,
+            masters: &self.masters,
+        };
+        while pump.step(|buf, base, last| scanner.feed(buf, base, last, &mut sink))?
+            == Progress::More
+        {
+            cancel.check()?;
+        }
+        Ok(lock(&self.masters).get(&number).cloned())
+    }
+
     /// Searches the rows from `start` to before row `end`.
     #[allow(clippy::too_many_arguments)]
     fn search_segment(
@@ -764,6 +819,102 @@ impl Sink for ReadSink<'_> {
             );
             if self.error.is_some() {
                 return Flow::Stop;
+            }
+        }
+        Flow::Continue
+    }
+}
+
+struct DetailSink<'a> {
+    place: (Row, Column),
+    ctx: &'a Ctx,
+    cancel: &'a Cancel,
+    found: Detail,
+    /// The shared formula of the cell, to be looked up.
+    shares: Option<u32>,
+    error: Option<Error>,
+}
+
+impl Sink for DetailSink<'_> {
+    fn row(&mut self, row: &RowHead<'_>) -> Flow {
+        if row.row < self.place.0 {
+            return Flow::Continue;
+        }
+        if row.row > self.place.0 {
+            return Flow::Stop;
+        }
+        let cell = row.body.cells().find(|cell| cell.column == self.place.1);
+        let Some(raw) = cell else {
+            return Flow::Stop;
+        };
+        let content = raw.content;
+        self.found.kind = content.kind();
+        if let Err(error) = self
+            .ctx
+            .write(content, raw.style, self.cancel, &mut self.found.text)
+        {
+            self.error = Some(error);
+        }
+        let stored = match content {
+            Content::Number(value) => Some(value.to_string()),
+            Content::Iso(raw) => std::str::from_utf8(raw).ok().map(str::to_owned),
+            _ => None,
+        };
+        self.found.raw = stored.filter(|stored| *stored != self.found.text);
+        // The binary formats keep formulas in a form of their own, which is
+        // not turned back into text.
+        let formula = match row.body {
+            Body::Xml(body, names) => Cells::new(body, names)
+                .find(|cell| cell.column == self.place.1)
+                .and_then(|cell| cell.formula),
+            Body::Binary(..) => None,
+        };
+        if let Some(formula) = formula {
+            if formula.text.is_empty() {
+                self.shares = formula.shared();
+            } else {
+                let mut text = String::from("=");
+                unescape_into(formula.text, &mut text);
+                self.found.formula = Some(text);
+            }
+        }
+        Flow::Stop
+    }
+}
+
+struct MasterSink<'a> {
+    last: Row,
+    masters: &'a Mutex<HashMap<u32, Master>>,
+}
+
+impl Sink for MasterSink<'_> {
+    fn row(&mut self, row: &RowHead<'_>) -> Flow {
+        /// More shared formulas than a sheet has in practice.
+        const MOST: usize = 100_000;
+        if row.row > self.last {
+            return Flow::Stop;
+        }
+        let Body::Xml(body, names) = row.body else {
+            return Flow::Stop;
+        };
+        for raw in Cells::new(body, names) {
+            let Some(formula) = raw.formula.filter(|formula| !formula.text.is_empty()) else {
+                continue;
+            };
+            if let Some(number) = formula.shared() {
+                let mut masters = lock(self.masters);
+                if masters.len() >= MOST {
+                    return Flow::Stop;
+                }
+                masters.entry(number).or_insert_with(|| {
+                    let mut text = String::new();
+                    unescape_into(formula.text, &mut text);
+                    Master {
+                        row: row.row,
+                        column: raw.column,
+                        text,
+                    }
+                });
             }
         }
         Flow::Continue

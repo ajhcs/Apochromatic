@@ -14,11 +14,13 @@ use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 
 use iced::futures::channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
 use prev_sheet::{
-    Block, Cancel, Column, Error, Hit, Layout, Query, Row, Shape, Sheet, Style, StyleId,
+    Block, Cancel, Column, Detail, Error, Hit, Layout, Query, Row, Shape, Sheet, Style, StyleId,
+    Unshown,
 };
 
 use super::cache::{self, Key};
-use super::open::{self, Workbook};
+use super::export;
+use super::open::{self, Tab, Workbook};
 use crate::filetype::Sheets;
 
 /// The most cells one copy takes, and the most text it makes.
@@ -71,6 +73,21 @@ pub enum Command {
         id: u64,
         rows: Range<Row>,
         columns: Range<Column>,
+        /// Whole columns, which take the names a dataset has for them along.
+        named: bool,
+        cancel: Cancel,
+    },
+    /// Reads one cell in full.
+    Detail {
+        epoch: u64,
+        place: (Row, Column),
+        cancel: Cancel,
+    },
+    /// Writes the sheet to a file as CSV.
+    Export {
+        epoch: u64,
+        source: PathBuf,
+        target: PathBuf,
         cancel: Cancel,
     },
     Edge {
@@ -92,7 +109,8 @@ pub enum CopyFailure {
 #[derive(Debug, Clone)]
 pub enum Event {
     Workbook {
-        names: Vec<String>,
+        tabs: Vec<Tab>,
+        hidden: usize,
         first: usize,
     },
     /// A sheet is open; its map is being made.
@@ -106,8 +124,23 @@ pub enum Event {
         shape: Shape,
         layout: Option<Arc<Layout>>,
     },
+    /// The whole sheet was read; what is on it that the grid leaves out.
     Mapped {
         epoch: u64,
+        unshown: Option<Unshown>,
+        /// The file breaks off: the rows counted are all that can be read.
+        cut: bool,
+    },
+    Detail {
+        epoch: u64,
+        place: (Row, Column),
+        detail: Result<Detail, String>,
+    },
+    /// How much of an export is written, from 0 to 1.
+    Exporting(f32),
+    Exported {
+        target: PathBuf,
+        result: Result<(), export::Failure>,
     },
     Block {
         epoch: u64,
@@ -210,11 +243,15 @@ impl State {
                 Ok(workbook) => {
                     let first = workbook.first;
                     let _ = events.unbounded_send(Event::Workbook {
-                        names: workbook.names.clone(),
-                        first: workbook.first,
+                        tabs: workbook.tabs.clone(),
+                        hidden: workbook.hidden,
+                        first,
                     });
+                    let cells = workbook.tabs.get(first).is_some_and(|tab| tab.cells);
                     self.workbook = Some(Arc::new(workbook));
-                    self.use_sheet(epoch, first, events);
+                    if cells {
+                        self.use_sheet(epoch, first, events);
+                    }
                 }
                 Err(error) => fail(events, epoch, &error),
             },
@@ -235,14 +272,51 @@ impl State {
                 id,
                 rows,
                 columns,
+                named,
                 cancel,
             } => {
                 if let Some(sheet) = self.current(epoch) {
                     spawn("copy", events, move |events| {
-                        let result = copy(&*sheet, rows, columns, &cancel);
+                        let result = copy(&*sheet, rows, columns, named, &cancel);
                         if let Some(result) = result {
                             let _ = events.unbounded_send(Event::Copied { epoch, id, result });
                         }
+                    });
+                }
+            }
+            Command::Detail {
+                epoch,
+                place,
+                cancel,
+            } => {
+                if let Some(sheet) = self.current(epoch) {
+                    spawn("cell", events, move |events| {
+                        let detail = match sheet.detail(place.0, place.1, &cancel) {
+                            Ok(detail) => Ok(detail),
+                            Err(Error::Cancelled) => return,
+                            Err(error) => Err(error.to_string()),
+                        };
+                        let _ = events.unbounded_send(Event::Detail {
+                            epoch,
+                            place,
+                            detail,
+                        });
+                    });
+                }
+            }
+            Command::Export {
+                epoch,
+                source,
+                target,
+                cancel,
+            } => {
+                if let Some(sheet) = self.current(epoch) {
+                    spawn("export", events, move |events| {
+                        let result =
+                            export::to_csv(&*sheet, &source, &target, &cancel, &mut |share| {
+                                let _ = events.unbounded_send(Event::Exporting(share));
+                            });
+                        let _ = events.unbounded_send(Event::Exported { target, result });
                     });
                 }
             }
@@ -310,18 +384,24 @@ impl State {
                     cancel.cancel();
                 }
             });
+            // The rows before the damage are still worth reading.
+            let cut = matches!(result, Err(Error::Damaged(_))) && sheet.shape().rows.rows() > 0;
             match result {
-                Ok(()) => {
+                Err(Error::Cancelled) => {}
+                Err(error) if !cut => fail(&events, epoch, &error),
+                _ => {
                     let layout = sheet.layout();
                     let _ = events.unbounded_send(Event::Shape {
                         epoch,
                         shape: sheet.shape(),
                         layout: Some(layout),
                     });
-                    let _ = events.unbounded_send(Event::Mapped { epoch });
+                    let _ = events.unbounded_send(Event::Mapped {
+                        epoch,
+                        unshown: workbook.unshown(index),
+                        cut,
+                    });
                 }
-                Err(Error::Cancelled) => {}
-                Err(error) => fail(&events, epoch, &error),
             }
         });
     }
@@ -475,24 +555,45 @@ fn spawn_find(
     });
 }
 /// The cells of a range as tab-separated text, Excel's way: a cell with a
-/// tab, a quote or a line break is quoted. `None` when cancelled.
+/// tab, a quote or a line break is quoted. One cell alone is its text and
+/// nothing else, to paste into a sentence. `None` when cancelled.
 fn copy(
     sheet: &dyn Sheet,
     rows: Range<Row>,
     columns: Range<Column>,
+    named: bool,
     cancel: &Cancel,
 ) -> Option<Result<String, CopyFailure>> {
     let wide = u64::from(columns.end.saturating_sub(columns.start));
     let tall = rows.end.saturating_sub(rows.start);
+    if wide == 1 && tall == 1 {
+        return match sheet.detail(rows.start, columns.start, cancel) {
+            Ok(detail) => Some(Ok(detail.text)),
+            Err(Error::Cancelled) => None,
+            Err(error) => Some(Err(CopyFailure::Failed(error.to_string()))),
+        };
+    }
     if wide.saturating_mul(tall) > COPY_CELLS {
         return Some(Err(CopyFailure::TooMuch));
     }
     let mut text = String::new();
+    let layout = sheet.layout();
+    if named && !layout.fields.is_empty() {
+        for column in columns.clone() {
+            if column > columns.start {
+                text.push('\t');
+            }
+            if let Some(field) = layout.fields.get(column as usize) {
+                push_field(&mut text, &field.name);
+            }
+        }
+        text.push('\n');
+    }
     let mut block = Block::default();
     let mut row = rows.start;
     while row < rows.end {
         let end = (row + cache::ROW_BLOCK * 4).min(rows.end);
-        match sheet.read(row..end, columns.clone(), cancel, &mut block) {
+        match sheet.read_whole(row..end, columns.clone(), cancel, &mut block) {
             Ok(()) => {}
             Err(Error::Cancelled) => return None,
             Err(error) => return Some(Err(CopyFailure::Failed(error.to_string()))),
@@ -757,10 +858,12 @@ mod tests {
 
     #[test]
     fn copies_are_tab_separated_and_quoted_where_needed() {
-        let text = copy(&Grid, 2..4, 0..3, &Cancel::default())
+        let text = copy(&Grid, 2..4, 0..3, false, &Cancel::default())
             .unwrap()
             .unwrap();
         assert_eq!(text, "x\t\t\nx\tx\tx\n");
+        let one = copy(&Grid, 2..3, 0..1, false, &Cancel::default());
+        assert_eq!(one.unwrap().unwrap(), "x");
         let mut quoted = String::new();
         push_field(&mut quoted, "a\t\"b\"");
         assert_eq!(quoted, "\"a\t\"\"b\"\"\"");
@@ -768,7 +871,7 @@ mod tests {
 
     #[test]
     fn a_copy_that_is_too_large_is_refused_before_reading() {
-        let refused = copy(&Grid, 0..COPY_CELLS, 0..2, &Cancel::default());
+        let refused = copy(&Grid, 0..COPY_CELLS, 0..2, false, &Cancel::default());
         assert!(matches!(refused, Some(Err(CopyFailure::TooMuch))));
     }
 }

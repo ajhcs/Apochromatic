@@ -64,6 +64,10 @@ impl Sink {
         }
     }
 
+    pub fn limit(&self) -> usize {
+        self.limit
+    }
+
     pub fn reset(&mut self) {
         self.text.clear();
         self.left = self.limit;

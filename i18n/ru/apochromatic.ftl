@@ -818,6 +818,83 @@ markdown-words = Слова
 markdown-lines = Строки
 markdown-pictures = Рисунки
 
+## Spreadsheet window
+
+sheet-rows = { $count ->
+    [one] { $shown } строка
+    [few] { $shown } строки
+    [many] { $shown } строк
+   *[other] { $shown } строки
+}
+sheet-rows-estimate = примерно { $shown } строк
+sheet-selection-size = Выделено: { $rows_text } × { $columns_text }
+sheet-sum = Сумма { $value }
+sheet-average = Среднее { $value }
+sheet-row-bubble = Строка { $row }
+sheet-search = Поиск
+sheet-searching = Поиск…
+sheet-not-found = Не найдено
+sheet-match = { $current } из { $total }
+sheet-match-more = { $current } из { $total }+
+sheet-copy-too-much = Столько нельзя скопировать за один раз. Максимальное число ячеек: { $limit }.
+sheet-copy-failed = Не удалось скопировать: { $error }
+sheet-read-failed = Apochromatic не может прочитать эту таблицу
+sheet-changed = Файл изменился
+sheet-changed-detail = Другая программа изменила его, пока он был открыт. Загрузите его заново, чтобы увидеть новое содержимое.
+sheet-reload = Загрузить заново
+sheet-go-to = Перейти к ячейке или строке
+sheet-smaller = Уменьшить
+sheet-larger = Увеличить
+sheet-zoom = { $percent }%
+sheet-actual-size = Фактический размер
+sheet-open-as-text = Открыть как текст
+sheet-settings = Настройки
+sheet-export-csv = Экспортировать в CSV…
+sheet-exporting = Экспорт: { $percent }%
+sheet-export-same-file = выберите другое имя: лист читается из этого файла
+sheet-export-too-long = в ячейке больше текста, чем можно записать
+sheet-cell-empty = Эта ячейка пуста
+sheet-cell-clipped = Показано только начало текста (символов: { $count }). При копировании берётся весь текст.
+sheet-cell-value = Хранимое значение
+sheet-cell-formula = Формула
+sheet-chart = Этот лист — диаграмма
+sheet-chart-detail = Apochromatic показывает ячейки книги, но не её диаграммы.
+sheet-cut-off = Файл повреждён: следующие строки прочитать нельзя
+sheet-missing = Не показано: { $list }
+sheet-missing-charts = { $count ->
+    [one] { $count } диаграмма
+    [few] { $count } диаграммы
+    [many] { $count } диаграмм
+   *[other] { $count } диаграммы
+}
+sheet-missing-pictures = { $count ->
+    [one] { $count } рисунок
+    [few] { $count } рисунка
+    [many] { $count } рисунков
+   *[other] { $count } рисунка
+}
+sheet-missing-shapes = { $count ->
+    [one] { $count } фигура
+    [few] { $count } фигуры
+    [many] { $count } фигур
+   *[other] { $count } фигуры
+}
+sheet-missing-comments = { $count ->
+    [one] { $count } комментарий
+    [few] { $count } комментария
+    [many] { $count } комментариев
+   *[other] { $count } комментария
+}
+sheet-missing-conditional = условное форматирование
+sheet-missing-sparklines = спарклайны
+sheet-missing-table-colors = цвета таблиц
+sheet-missing-sheets = { $count ->
+    [one] { $count } скрытый лист
+    [few] { $count } скрытых листа
+    [many] { $count } скрытых листов
+   *[other] { $count } скрытого листа
+}
+
 ## Text editor
 # Text files open in the editor, and Markdown's source can be edited.
 # Edits are saved a moment after the typing stops.
