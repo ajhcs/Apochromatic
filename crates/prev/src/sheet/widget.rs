@@ -716,13 +716,14 @@ impl<Message> Grid<'_, Message> {
         // end where the data does.
         if viewer.layout.grid_lines {
             let line = colors::fade(pal.line, fade.max(0.35));
+            let thin = thickness(1.0);
             let width = last_column.end().min(x1) - x0;
             let height = last_row.end().min(y1) - y0;
             for slot in column_slots {
-                painter.fill(slot.end() - 1.0, y0, 1.0, height, line);
+                painter.fill(slot.end() - thin, y0, thin, height, line);
             }
             for slot in row_slots {
-                painter.fill(x0, slot.end() - 1.0, width, 1.0, line);
+                painter.fill(x0, slot.end() - thin, width, thin, line);
             }
         }
 
@@ -1336,6 +1337,7 @@ impl<Message> Grid<'_, Message> {
         let named = viewer.layout.header;
         let small = HEADER_SIZE * z;
         let line = 16.0 * z;
+        let thin = thickness(1.0);
         let font = crate::ui::Type::LabelMedium.font(false);
         let look = |align: Alignment| Look {
             size: small,
@@ -1379,7 +1381,7 @@ impl<Message> Grid<'_, Message> {
                     if selected {
                         painter.fill(0.0, start, frame.left, slot.end() - start, pal.selection);
                     }
-                    painter.fill(0.0, slot.end() - 1.0, frame.left, 1.0, pal.line);
+                    painter.fill(0.0, slot.end() - thin, frame.left, thin, pal.line);
                     let ink = if selected {
                         pal.primary
                     } else {
@@ -1398,9 +1400,9 @@ impl<Message> Grid<'_, Message> {
                     }
                 }
                 painter.fill(
-                    frame.left - 1.0,
+                    frame.left - thin,
                     frame.top,
-                    1.0,
+                    thin,
                     size.height - frame.top,
                     pal.line,
                 );
@@ -1429,7 +1431,7 @@ impl<Message> Grid<'_, Message> {
                     if named && self.hits.contains(0, slot.index) {
                         painter.fill(slot.start, 0.0, slot.size, frame.top, pal.hit);
                     }
-                    painter.fill(slot.end() - 1.0, 0.0, 1.0, frame.top, pal.line);
+                    painter.fill(slot.end() - thin, 0.0, thin, frame.top, pal.line);
                     let next = slot.index + 1;
                     if next < viewer.columns() && viewer.column_width(next) <= 0.0 {
                         painter.fill(slot.end() - 2.0, 0.0, 2.0, frame.top, hidden);
@@ -1500,7 +1502,7 @@ impl<Message> Grid<'_, Message> {
                         ),
                     }
                 }
-                painter.fill(x0, frame.top - 1.0, x1 - x0, 1.0, pal.line);
+                painter.fill(x0, frame.top - thin, x1 - x0, thin, pal.line);
             });
         }
 
@@ -1509,8 +1511,8 @@ impl<Message> Grid<'_, Message> {
         if viewer.selection.extent == super::model::Extent::All {
             painter.fill(0.0, 0.0, frame.left, frame.top, pal.selection);
         }
-        painter.fill(0.0, frame.top - 1.0, frame.left, 1.0, pal.line);
-        painter.fill(frame.left - 1.0, 0.0, 1.0, frame.top, pal.line);
+        painter.fill(0.0, frame.top - thin, frame.left, thin, pal.line);
+        painter.fill(frame.left - thin, 0.0, thin, frame.top, pal.line);
     }
 
     fn draw_bars(&self, painter: &mut Painter<'_>, pal: &Palette, bars: &Bars, frame: &Frame) {
@@ -1681,6 +1683,13 @@ fn reach(
     Reach { left, right, open }
 }
 
+/// How thick to draw a line: whole pixels of the screen, or lines that are
+/// alike would come out a pixel apart.
+fn thickness(width: f32) -> f32 {
+    let whole = crate::ui::motion::snap(width);
+    if whole > 0.0 { whole } else { width }
+}
+
 /// The lines around a cell. Every line ends where the next cell begins, so
 /// that the two cells beside it, which may both state it, draw it in one
 /// place. `origin` is the corner of the pane, where nothing lies before a cell.
@@ -1695,8 +1704,7 @@ fn add_borders(
     let edge = |edge: Option<prev_sheet::Edge>| {
         edge.filter(|edge| edge.width > 0.0).map(|edge| {
             (
-                // Whole pixels, or like lines come out unlike.
-                (edge.width * z).round().clamp(1.0, 4.0),
+                thickness((edge.width * z).clamp(1.0, 4.0)),
                 edge.color.map_or(ink, colors::from_rgb),
             )
         })
