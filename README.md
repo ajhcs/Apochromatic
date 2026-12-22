@@ -6,7 +6,9 @@
 
 <p align="center"><strong>Universal File Viewer</strong><br>Open and view all files, instantly, in one app.</p>
 
-That’s our vision for Apochromatic, a native Rust app for **Windows, Linux, and macOS**. Beautiful, thoughtful design that keeps your file in focus. No fluff.
+Apochromatic is a native Rust app for **Windows, Linux, and macOS**. Our goal is to open any file, instantly, in one app.
+
+Files come in hundreds of formats, and each one asks for a different app with its own layout and tools. Most of the time, people only want to look. More and more, software and AI agents do the editing, while people read, check, and approve. So a viewer should be the simplest thing on the computer: fast, light, private, and faithful to the original. Your files are read on your computer and are never uploaded.
 
 **We’re looking for contributors.** Our two priorities are [more file formats](#what-opens-today) and [extreme speed](#contribute).
 
@@ -60,7 +62,33 @@ Office, Apple, book and data files are view only and are never written to. Older
 
 [Build Apochromatic](docs/BUILDING.md) for your platform. Drop a file into the window or choose **Try markup** to experiment on a sample PDF. You can annotate and sign PDFs, crop and convert images, and edit Markdown and text.
 
-PDF and image edits can save in place. Use a copy to keep your original unchanged.
+PDF, image, and text edits save in place, a moment after you stop. The original is kept in the version folder before the first change. Keep your own copy of important files.
+
+## Built on
+
+Apochromatic stands on the work of many open source projects. These are the main ones, and what each one does here.
+
+| Project | How we use it |
+| --- | --- |
+| [iced](https://iced.rs) | The interface. Five of its crates are changed copies |
+| [scramble-ui](https://github.com/scrambletools/scramble-ui) | Controls and desktop integration, in a changed copy with our own look and icons |
+| [winit](https://github.com/rust-windowing/winit), [smithay-clipboard](https://github.com/Smithay/smithay-clipboard) | Windows, input and the Wayland clipboard, in changed copies |
+| [wgpu](https://wgpu.rs), [tiny-skia](https://github.com/linebender/tiny-skia) | Drawing on the graphics card, and without it |
+| [cosmic-text](https://github.com/pop-os/cosmic-text), [rustybuzz](https://github.com/harfbuzz/rustybuzz) | Text in the interface, and text in Office files |
+| [MuPDF](https://mupdf.com) | PDFs, books, web pages and JPEG 2000. It also draws the pages of the other documents |
+| [stet](https://github.com/AndyCappDev/stet), [djvu-rs](https://github.com/matyushkin/djvu-rs) | PostScript, and DjVu |
+| [image](https://github.com/image-rs/image), [jxl-oxide](https://github.com/tirr-c/jxl-oxide) | Most image formats, and JPEG XL |
+| [libheif](https://github.com/strukturag/libheif), [libde265](https://github.com/strukturag/libde265), [aom](https://aomedia.googlesource.com/aom) | HEIC and AVIF, as separate libraries loaded when needed |
+| [rawler](https://github.com/dnglab/dnglab), [DICOM-rs](https://github.com/Enet4/dicom-rs) | Camera RAW, and medical images |
+| [resvg](https://github.com/linebender/resvg), [mermaid-rs-renderer](https://github.com/1jehuang/mermaid-rs-renderer) | SVG, and Mermaid diagrams |
+| [pulldown-cmark](https://github.com/pulldown-cmark/pulldown-cmark), [syntect](https://github.com/trishume/syntect) | Markdown, and the colors of code |
+| [Rough Notation](https://github.com/rough-stuff/rough-notation) | The hand-drawn marks, adapted to Rust |
+| [Fluent](https://projectfluent.org) | Translations |
+| [Roboto Flex](https://github.com/googlefonts/roboto-flex) | The typeface of the interface |
+
+The readers for Word, PowerPoint, Excel, Pages, Keynote, Numbers and data files are our own. What we changed in each copy is in [vendor/PATCHES.md](vendor/PATCHES.md).
+
+Apochromatic began as a fork of [prev](https://github.com/scrambletools/prev) by Scramble Tools and still builds on that work. We are grateful for it. The [credits](docs/CREDITS.md) name every project we use.
 
 ## Contribute
 
@@ -70,6 +98,6 @@ PDF and image edits can save in place. Use a copy to keep your original unchange
 
 [Open a pull request](https://github.com/ajhcs/Apochromatic/compare) with one focused change and a short test summary.
 
-[User guide](docs/GUIDE.md) · [Keyboard shortcuts](docs/GUIDE.md#keyboard-shortcuts) · [Format research](docs/FORMAT-RESEARCH.md)
+[User guide](docs/GUIDE.md) · [Keyboard shortcuts](docs/GUIDE.md#keyboard-shortcuts) · [Format research](docs/FORMAT-RESEARCH.md) · [Credits](docs/CREDITS.md)
 
-Apochromatic is an independent fork of [prev](https://github.com/scrambletools/prev) by Scramble Tools. [AGPL-3.0-or-later](LICENSE) · [Third-party notices](docs/THIRD-PARTY.md)
+[AGPL-3.0-or-later](LICENSE) · [Third-party notices](docs/THIRD-PARTY.md)
