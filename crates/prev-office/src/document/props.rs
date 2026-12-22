@@ -4,8 +4,9 @@
 
 use std::sync::Arc;
 
-use super::theme::Theme;
+use super::model::{Place, Relative};
 use super::xml::{Event, Reader, Tag};
+use crate::color::{Palette, hex};
 use crate::types::Color;
 
 pub type Name = Arc<str>;
@@ -58,6 +59,9 @@ pub struct RPr {
     pub scale: Option<f32>,
     pub rtl: Option<bool>,
     pub force_cs: Option<bool>,
+    /// On a paragraph mark: a tracked change took it away, which joins the
+    /// paragraph to the next.
+    pub deleted: bool,
 }
 
 macro_rules! over {
@@ -153,6 +157,18 @@ pub enum Leader {
     MiddleDot,
 }
 
+impl Leader {
+    pub fn named(name: &str) -> Self {
+        match name {
+            "dot" => Self::Dot,
+            "hyphen" | "heavy" => Self::Hyphen,
+            "underscore" => Self::Underscore,
+            "middleDot" => Self::MiddleDot,
+            _ => Self::None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TabStop {
     pub pos: f32,
@@ -202,15 +218,117 @@ pub struct PPr {
     pub num: Option<(i64, u8)>,
     pub bidi: Option<bool>,
     pub snap: Option<bool>,
-    pub frame: bool,
+    pub frame: Option<Frame>,
+    /// Punctuation may stand past the end of the line.
+    pub hang: Option<bool>,
+    pub no_line_numbers: Option<bool>,
     pub mark: RPr,
+}
+
+/// Where a paragraph or table goes that stands out of the text, which flows
+/// around it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Frame {
+    /// A large first letter, which stands in the text or beside it.
+    pub drop: Option<Drop>,
+    pub width: Option<f32>,
+    pub height: f32,
+    pub exact: bool,
+    pub h: (Relative, Place),
+    pub v: (Relative, Place),
+    /// Whether text goes beside it.
+    pub wraps: bool,
+    /// Distance of the text: top, left, bottom, right.
+    pub distance: [f32; 4],
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Drop {
+    Text,
+    Margin,
+}
+
+impl Frame {
+    /// From a `w:framePr` or `w:tblpPr`. `keys` name the anchors, places and
+    /// alignments across and down.
+    fn read(tag: &Tag<'_>, keys: [&str; 6]) -> Self {
+        let axis = |anchor: &str, offset: &str, align: &str| {
+            let relative = match tag.attr(anchor).as_deref() {
+                Some("page") => Relative::Page,
+                Some("margin") => Relative::Margin,
+                _ if anchor == keys[0] => Relative::Column,
+                _ => Relative::Paragraph,
+            };
+            let place = tag
+                .attr(align)
+                .and_then(|name| Place::named(&name))
+                .unwrap_or_else(|| Place::Offset(twips(tag, offset).unwrap_or(0.0)));
+            (relative, place)
+        };
+        Self {
+            drop: None,
+            width: None,
+            height: 0.0,
+            exact: false,
+            h: axis(keys[0], keys[1], keys[2]),
+            v: axis(keys[3], keys[4], keys[5]),
+            wraps: true,
+            distance: [0.0; 4],
+        }
+    }
+
+    /// From a `w:framePr`; `None` when it makes no frame.
+    fn of_paragraph(tag: &Tag<'_>) -> Option<Self> {
+        let keys = ["hAnchor", "x", "xAlign", "vAnchor", "y", "yAlign"];
+        let named = ["wrap", "dropCap", "w", "h"].iter().chain(&keys);
+        if !named.into_iter().any(|key| tag.attr(key).is_some()) {
+            return None;
+        }
+        let across = twips(tag, "hSpace").unwrap_or(0.0).clamp(0.0, 200.0);
+        let down = twips(tag, "vSpace").unwrap_or(0.0).clamp(0.0, 200.0);
+        Some(Self {
+            drop: match tag.attr("dropCap").as_deref() {
+                Some("drop") => Some(Drop::Text),
+                Some("margin") => Some(Drop::Margin),
+                _ => None,
+            },
+            width: twips(tag, "w").filter(|w| *w > 0.0),
+            height: twips(tag, "h").unwrap_or(0.0).max(0.0),
+            exact: tag.attr("hRule").as_deref() == Some("exact"),
+            wraps: tag.attr("wrap").as_deref() != Some("notBeside"),
+            distance: [down, across, down, across],
+            ..Self::read(tag, keys)
+        })
+    }
+
+    /// From a `w:tblpPr`.
+    fn of_table(tag: &Tag<'_>) -> Self {
+        let keys = [
+            "horzAnchor",
+            "tblpX",
+            "tblpXSpec",
+            "vertAnchor",
+            "tblpY",
+            "tblpYSpec",
+        ];
+        let side = |key: &str| twips(tag, key).unwrap_or(0.0).clamp(0.0, 200.0);
+        Self {
+            distance: [
+                side("topFromText"),
+                side("leftFromText"),
+                side("bottomFromText"),
+                side("rightFromText"),
+            ],
+            ..Self::read(tag, keys)
+        }
+    }
 }
 
 impl PPr {
     pub fn over(&mut self, top: &PPr) {
         over!(self, top: style, align, ind_start, ind_end, first_line, hanging, before, after,
             before_auto, after_auto, line, line_rule, contextual, keep_next, keep_lines,
-            page_break_before, widow, shade, outline, bidi, snap);
+            page_break_before, widow, shade, outline, bidi, snap, frame, hang, no_line_numbers);
         if top.num.is_some() {
             self.num = top.num;
         }
@@ -225,7 +343,6 @@ impl PPr {
                 self.tabs.push(*stop);
             }
         }
-        self.frame |= top.frame;
         self.mark.over(&top.mark);
     }
 }
@@ -309,7 +426,7 @@ pub struct TblPr {
     pub row_band: Option<u32>,
     pub col_band: Option<u32>,
     pub bidi: bool,
-    pub floating: bool,
+    pub floating: Option<Frame>,
 }
 
 impl TblPr {
@@ -403,7 +520,60 @@ pub struct SectPr {
     pub rtl: bool,
     pub vertical_align: u8,
     pub grid_pitch: Option<f32>,
-    pub note_restart: Option<Name>,
+    /// How footnotes and endnotes are numbered here.
+    pub notes: [NoteNumbers; 2],
+    pub line_numbers: Option<LineNumbers>,
+    pub page_borders: Option<PageBorders>,
+}
+
+/// What a section or the settings say of the numbers of notes.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct NoteNumbers {
+    pub format: Option<Name>,
+    pub start: Option<u32>,
+    pub restart: Option<Name>,
+}
+
+impl NoteNumbers {
+    /// Applies one child of `w:footnotePr` or `w:endnotePr`.
+    pub fn apply(&mut self, tag: &Tag<'_>) {
+        let name = || tag.attr("val").map(|v| Arc::from(v.as_ref()));
+        match tag.local() {
+            "numFmt" => self.format = name(),
+            "numStart" => self.start = tag.int("val").and_then(|v| u32::try_from(v).ok()),
+            "numRestart" => self.restart = name(),
+            _ => {}
+        }
+    }
+}
+
+/// Numbers beside the lines of a section.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LineNumbers {
+    /// One line in this many shows its number.
+    pub every: u32,
+    /// The number before the first.
+    pub start: u32,
+    pub distance: Option<f32>,
+    pub restart: LineRestart,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LineRestart {
+    Page,
+    Section,
+    Never,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PageBorders {
+    /// Top, left, bottom, right.
+    pub sides: [Option<Border>; 4],
+    /// The distances count from the edge of the page, not from the text.
+    pub from_edge: bool,
+    /// Shown on the first page of the section, and on the others.
+    pub first: bool,
+    pub others: bool,
 }
 
 impl Default for SectPr {
@@ -431,7 +601,9 @@ impl Default for SectPr {
             rtl: false,
             vertical_align: 0,
             grid_pitch: None,
-            note_restart: None,
+            notes: Default::default(),
+            line_numbers: None,
+            page_borders: None,
         }
     }
 }
@@ -442,28 +614,61 @@ pub fn twips(tag: &Tag<'_>, key: &str) -> Option<f32> {
     tag.num(key).map(|value| value / TWIP)
 }
 
-pub fn parse_hex(text: &str) -> Option<Color> {
-    let text = text.trim().trim_start_matches('#');
-    if text.len() != 6 {
-        return None;
-    }
-    let value = u32::from_str_radix(text, 16).ok()?;
-    let channel = |shift: u32| ((value >> shift) & 0xFF) as f32 / 255.0;
-    Some(Color::rgb(channel(16), channel(8), channel(0)))
+/// A theme colour by the name documents use, which spells out what the theme
+/// abbreviates.
+fn theme_color(theme: &Palette, name: &str) -> Option<Color> {
+    theme.named(match name {
+        "dark1" => "dk1",
+        "light1" => "lt1",
+        "dark2" => "dk2",
+        "light2" => "lt2",
+        "text1" => "tx1",
+        "background1" => "bg1",
+        "text2" => "tx2",
+        "background2" => "bg2",
+        "hyperlink" => "hlink",
+        "followedHyperlink" => "folHlink",
+        other => other,
+    })
+}
+
+/// A theme font by the name documents use: `minorHAnsi`, `majorEastAsia`.
+fn theme_font(theme: &Palette, name: &str) -> Option<Name> {
+    let list = if name.starts_with("major") {
+        "mj"
+    } else {
+        "mn"
+    };
+    let script = if name.ends_with("EastAsia") {
+        "ea"
+    } else if name.ends_with("Bidi") {
+        "cs"
+    } else {
+        "lt"
+    };
+    let code = format!("+{list}-{script}");
+    let family = theme.typeface(&code);
+    (!family.is_empty()).then(|| Arc::from(family))
 }
 
 /// A colour attribute (`key`) with its theme alternative.
-pub fn tinted(tag: &Tag<'_>, key: &str, theme: &Theme) -> Option<Tinted> {
+pub fn tinted(tag: &Tag<'_>, key: &str, theme: &Palette) -> Option<Tinted> {
     if let Some(name) = tag.attr("themeColor") {
-        let mut color = theme.color(&name)?;
-        let hex = |name: &str| {
+        let mut color = theme_color(theme, &name)?;
+        let share = |name: &str| {
             tag.attr(name)
                 .and_then(|v| u32::from_str_radix(v.trim(), 16).ok())
         };
-        if let Some(tint) = hex("themeTint") {
+        // Beside a changed theme colour stands what Word made of it.
+        if (share("themeTint").is_some() || share("themeShade").is_some())
+            && let Some(found) = tag.attr(key).and_then(|text| hex(&text))
+        {
+            return Some(Tinted::Rgb(found));
+        }
+        if let Some(tint) = share("themeTint") {
             color = mix(Color::WHITE, color, tint as f32 / 255.0);
         }
-        if let Some(shade) = hex("themeShade") {
+        if let Some(shade) = share("themeShade") {
             color = mix(Color::BLACK, color, shade as f32 / 255.0);
         }
         return Some(Tinted::Rgb(color));
@@ -472,7 +677,7 @@ pub fn tinted(tag: &Tag<'_>, key: &str, theme: &Theme) -> Option<Tinted> {
     if text.trim().eq_ignore_ascii_case("auto") {
         return Some(Tinted::Auto);
     }
-    parse_hex(&text).map(Tinted::Rgb)
+    hex(&text).map(Tinted::Rgb)
 }
 
 /// `a` where `share` is 0 and `b` where it is 1.
@@ -486,21 +691,24 @@ pub fn mix(a: Color, b: Color, share: f32) -> Color {
     )
 }
 
-fn shading(tag: &Tag<'_>, theme: &Theme) -> Option<Color> {
+fn shading(tag: &Tag<'_>, theme: &Palette) -> Option<Color> {
     let pattern = tag.attr("val").unwrap_or_default();
-    let fill = tag.attr("fill").and_then(|text| parse_hex(&text));
+    let fill = tag.attr("fill").and_then(|text| hex(&text));
     let fill = match tag.attr("themeFill") {
-        Some(name) => theme
-            .color(&name)
+        Some(name) => theme_color(theme, &name)
             .map(|mut color| {
-                let hex = |name: &str| {
+                let share = |name: &str| {
                     tag.attr(name)
                         .and_then(|v| u32::from_str_radix(v.trim(), 16).ok())
                 };
-                if let Some(tint) = hex("themeFillTint") {
+                let changed = share("themeFillTint").or(share("themeFillShade"));
+                if let (Some(_), Some(found)) = (changed, fill) {
+                    return found;
+                }
+                if let Some(tint) = share("themeFillTint") {
                     color = mix(Color::WHITE, color, tint as f32 / 255.0);
                 }
-                if let Some(shade) = hex("themeFillShade") {
+                if let Some(shade) = share("themeFillShade") {
                     color = mix(Color::BLACK, color, shade as f32 / 255.0);
                 }
                 color
@@ -527,7 +735,7 @@ fn shading(tag: &Tag<'_>, theme: &Theme) -> Option<Color> {
     }
 }
 
-fn border(tag: &Tag<'_>, theme: &Theme) -> Border {
+fn border(tag: &Tag<'_>, theme: &Palette) -> Border {
     let style = match tag.attr("val").as_deref().unwrap_or("none") {
         "nil" | "none" => 0,
         "double" | "triple" | "thinThickSmallGap" | "thickThinSmallGap" | "thinThickMediumGap"
@@ -544,14 +752,19 @@ fn border(tag: &Tag<'_>, theme: &Theme) -> Border {
     };
     Border {
         style,
-        width: if style == 5 { width.max(1.5) } else { width },
+        width: match style {
+            // The size is that of each line, and of the gap between them.
+            2 if tag.attr("val").as_deref() == Some("double") => width * 3.0,
+            5 => width.max(1.5),
+            _ => width,
+        },
         space: tag.num("space").unwrap_or(0.0).clamp(0.0, 31.0),
         color,
     }
 }
 
-fn font_slot(tag: &Tag<'_>, theme: &Theme, plain: &str, themed: &str) -> Option<Name> {
-    if let Some(family) = tag.attr(themed).and_then(|name| theme.font(&name)) {
+fn font_slot(tag: &Tag<'_>, theme: &Palette, plain: &str, themed: &str) -> Option<Name> {
+    if let Some(family) = tag.attr(themed).and_then(|name| theme_font(theme, &name)) {
         return Some(family);
     }
     let value = tag.attr(plain)?;
@@ -565,7 +778,7 @@ fn on_value(tag: &Tag<'_>, key: &str) -> Option<bool> {
 }
 
 /// Applies one child of `w:rPr`.
-pub fn apply_rpr(rpr: &mut RPr, tag: &Tag<'_>, theme: &Theme) {
+pub fn apply_rpr(rpr: &mut RPr, tag: &Tag<'_>, theme: &Palette) {
     match tag.local() {
         "rStyle" => rpr.style = tag.attr("val").map(|v| Arc::from(v.as_ref())),
         "rFonts" => {
@@ -642,12 +855,13 @@ pub fn apply_rpr(rpr: &mut RPr, tag: &Tag<'_>, theme: &Theme) {
         "w" => rpr.scale = tag.num("val").map(|v| (v / 100.0).clamp(0.2, 6.0)),
         "rtl" => rpr.rtl = Some(tag.on("val")),
         "cs" => rpr.force_cs = Some(tag.on("val")),
+        "del" | "moveFrom" => rpr.deleted = true,
         _ => {}
     }
 }
 
 /// Reads a `w:rPr` whose start tag was just read, through its end.
-pub fn parse_rpr(reader: &mut Reader<'_>, theme: &Theme) -> RPr {
+pub fn parse_rpr(reader: &mut Reader<'_>, theme: &Palette) -> RPr {
     let mut rpr = RPr::default();
     let mut depth = 1;
     loop {
@@ -659,6 +873,7 @@ pub fn parse_rpr(reader: &mut Reader<'_>, theme: &Theme) -> RPr {
                     tag.local(),
                     "rPrChange" | "ins" | "del" | "moveFrom" | "moveTo"
                 ) {
+                    apply_rpr(&mut rpr, &tag, theme);
                     reader.skip();
                 } else {
                     depth += 1;
@@ -689,13 +904,9 @@ fn parse_tabs(reader: &mut Reader<'_>, stops: &mut Vec<TabStop>) {
                     "clear" => TabKind::Clear,
                     _ => TabKind::Left,
                 };
-                let leader = match tag.attr("leader").as_deref().unwrap_or("none") {
-                    "dot" => Leader::Dot,
-                    "hyphen" | "heavy" => Leader::Hyphen,
-                    "underscore" => Leader::Underscore,
-                    "middleDot" => Leader::MiddleDot,
-                    _ => Leader::None,
-                };
+                let leader = tag
+                    .attr("leader")
+                    .map_or(Leader::None, |name| Leader::named(&name));
                 if let Some(pos) = twips(&tag, "pos") {
                     stops.push(TabStop { pos, kind, leader });
                 }
@@ -710,7 +921,7 @@ fn parse_tabs(reader: &mut Reader<'_>, stops: &mut Vec<TabStop>) {
 /// Reads the sides inside a border element, up to its end tag.
 fn parse_sides(
     reader: &mut Reader<'_>,
-    theme: &Theme,
+    theme: &Palette,
     end: &str,
     names: &[&[&str]],
     out: &mut [Option<Border>],
@@ -745,7 +956,7 @@ const TABLE_SIDES: [&[&str]; 6] = [
 
 /// Reads a `w:pPr` whose start tag was just read, through its end. A section
 /// that ends with the paragraph comes back beside it.
-pub fn parse_ppr(reader: &mut Reader<'_>, theme: &Theme) -> (PPr, Option<SectPr>) {
+pub fn parse_ppr(reader: &mut Reader<'_>, theme: &Palette) -> (PPr, Option<SectPr>) {
     let mut ppr = PPr::default();
     let mut section = None;
     loop {
@@ -825,7 +1036,9 @@ pub fn parse_ppr(reader: &mut Reader<'_>, theme: &Theme) -> (PPr, Option<SectPr>
             }
             "bidi" => ppr.bidi = Some(tag.on("val")),
             "snapToGrid" => ppr.snap = Some(tag.on("val")),
-            "framePr" => ppr.frame = tag.attr("wrap").as_deref() != Some("none"),
+            "framePr" => ppr.frame = Frame::of_paragraph(&tag),
+            "overflowPunct" => ppr.hang = Some(tag.on("val")),
+            "suppressLineNumbers" => ppr.no_line_numbers = Some(tag.on("val")),
             "tabs" if start => parse_tabs(reader, &mut ppr.tabs),
             "pBdr" if start => {
                 let names: [&[&str]; 6] = [
@@ -863,7 +1076,7 @@ pub fn parse_ppr(reader: &mut Reader<'_>, theme: &Theme) -> (PPr, Option<SectPr>
                 }
             }
             "rPr" if start => ppr.mark = parse_rpr(reader, theme),
-            "sectPr" if start => section = Some(parse_sectpr(reader)),
+            "sectPr" if start => section = Some(parse_sectpr(reader, theme)),
             _ => {
                 if start {
                     reader.skip();
@@ -874,7 +1087,7 @@ pub fn parse_ppr(reader: &mut Reader<'_>, theme: &Theme) -> (PPr, Option<SectPr>
 }
 
 /// Reads a `w:sectPr` whose start tag was just read, through its end.
-pub fn parse_sectpr(reader: &mut Reader<'_>) -> SectPr {
+pub fn parse_sectpr(reader: &mut Reader<'_>, theme: &Palette) -> SectPr {
     let mut section = SectPr::default();
     loop {
         let (tag, start) = match reader.next() {
@@ -975,19 +1188,40 @@ pub fn parse_sectpr(reader: &mut Reader<'_>) -> SectPr {
                     section.grid_pitch = twips(&tag, "linePitch").filter(|v| *v > 1.0);
                 }
             }
-            "footnotePr" if start => {
-                let mut inner = 1;
-                while inner > 0 {
+            "footnotePr" | "endnotePr" if start => {
+                let kind = usize::from(tag.local() == "endnotePr");
+                loop {
                     match reader.next() {
-                        Event::Start(_) => inner += 1,
-                        Event::End(_) => inner -= 1,
-                        Event::Empty(child) if child.local() == "numRestart" => {
-                            section.note_restart = child.attr("val").map(|v| Arc::from(v.as_ref()));
-                        }
-                        Event::Eof => break,
-                        _ => {}
+                        Event::Empty(child) => section.notes[kind].apply(&child),
+                        Event::Start(_) => reader.skip(),
+                        Event::End(_) | Event::Eof => break,
+                        Event::Text(_) => {}
                     }
                 }
+            }
+            "lnNumType" => {
+                let count = |key: &str| tag.int(key).and_then(|v| u32::try_from(v).ok());
+                section.line_numbers = Some(LineNumbers {
+                    every: count("countBy").unwrap_or(1).max(1),
+                    start: count("start").unwrap_or(0),
+                    distance: twips(&tag, "distance").filter(|d| *d > 0.0),
+                    restart: match tag.attr("restart").as_deref() {
+                        Some("newSection") => LineRestart::Section,
+                        Some("continuous") => LineRestart::Never,
+                        _ => LineRestart::Page,
+                    },
+                });
+            }
+            "pgBorders" if start => {
+                let mut sides = [None; 4];
+                parse_sides(reader, theme, "pgBorders", &SIDES, &mut sides);
+                let display = tag.attr("display");
+                section.page_borders = Some(PageBorders {
+                    sides,
+                    from_edge: tag.attr("offsetFrom").as_deref() == Some("page"),
+                    first: display.as_deref() != Some("notFirstPage"),
+                    others: display.as_deref() != Some("firstPage"),
+                });
             }
             _ => {
                 if start {
@@ -1000,7 +1234,7 @@ pub fn parse_sectpr(reader: &mut Reader<'_>) -> SectPr {
 }
 
 /// Reads a `w:tblPr` whose start tag was just read, through its end.
-pub fn parse_tblpr(reader: &mut Reader<'_>, theme: &Theme) -> TblPr {
+pub fn parse_tblpr(reader: &mut Reader<'_>, theme: &Palette) -> TblPr {
     let mut pr = TblPr::default();
     loop {
         let (tag, start) = match reader.next() {
@@ -1050,7 +1284,7 @@ pub fn parse_tblpr(reader: &mut Reader<'_>, theme: &Theme) -> TblPr {
                 pr.col_band = tag.int("val").and_then(|v| u32::try_from(v).ok())
             }
             "bidiVisual" => pr.bidi = tag.on("val"),
-            "tblpPr" => pr.floating = true,
+            "tblpPr" => pr.floating = Some(Frame::of_table(&tag)),
             "shd" => pr.shade = shading(&tag, theme),
             "tblBorders" if start => {
                 parse_sides(reader, theme, "tblBorders", &TABLE_SIDES, &mut pr.borders);
@@ -1097,7 +1331,7 @@ pub fn width_of(tag: &Tag<'_>) -> Width {
 }
 
 /// Reads a `w:tcPr` whose start tag was just read, through its end.
-pub fn parse_tcpr(reader: &mut Reader<'_>, theme: &Theme) -> TcPr {
+pub fn parse_tcpr(reader: &mut Reader<'_>, theme: &Palette) -> TcPr {
     let mut pr = TcPr::default();
     loop {
         let (tag, start) = match reader.next() {
@@ -1205,7 +1439,7 @@ mod tests {
     fn rpr(xml: &str) -> RPr {
         let mut reader = Reader::new(xml);
         reader.next();
-        parse_rpr(&mut reader, &Theme::default())
+        parse_rpr(&mut reader, &Palette::default())
     }
 
     #[test]
@@ -1246,7 +1480,7 @@ mod tests {
             r#"<w:pPr><w:ind w:left="720" w:hanging="360"/><w:spacing w:before="120" w:line="360" w:lineRule="auto"/><w:tabs><w:tab w:val="right" w:leader="dot" w:pos="9000"/></w:tabs><w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:cols w:num="2" w:space="720"/></w:sectPr></w:pPr>"#,
         );
         reader.next();
-        let (ppr, section) = parse_ppr(&mut reader, &Theme::default());
+        let (ppr, section) = parse_ppr(&mut reader, &Palette::default());
         assert_eq!((ppr.ind_start, ppr.hanging), (Some(36.0), Some(18.0)));
         assert_eq!((ppr.before, ppr.line), (Some(6.0), Some(1.5)));
         assert_eq!(ppr.tabs[0].pos, 450.0);

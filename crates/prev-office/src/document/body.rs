@@ -5,28 +5,31 @@
 
 use std::sync::Arc;
 
+use super::drawing::{self, Drawing};
 use super::model::*;
 use super::numbering::Numbering;
 use super::props::*;
+use super::shared::PartText;
 use super::styles::{Flat, Format, Part, Styles};
-use super::theme::Theme;
-use super::xml::{Event, Reader, Tag};
-use crate::package::{Related, Relations};
-use crate::types::Color;
+use super::xml::{Event, Reader, Tag, unescape};
+use super::{math, vml};
+use crate::color::Palette;
+use crate::package::{self, Related};
 
 const MAX_DEPTH: u8 = 8;
 const MAX_ROWS: u32 = 1_000_000;
 /// Word itself stops at 63.
 pub const MAX_COLUMNS: usize = 512;
 const MAX_TEXT: usize = 8 << 20;
-/// Points in an EMU.
-const EMU: f32 = 12700.0;
+/// Links, controls and changes inside each other in one paragraph.
+const MAX_NESTED: u32 = 64;
 
 pub struct Env<'a> {
     pub styles: &'a Styles,
     pub numbering: &'a Numbering,
-    pub theme: &'a Theme,
-    pub rels: &'a Relations,
+    pub theme: &'a Palette,
+    /// The part being read.
+    pub part: &'a Arc<PartText>,
     pub cell: Option<&'a Format>,
     pub depth: u8,
 }
@@ -37,9 +40,19 @@ impl Env<'_> {
             styles: self.styles,
             numbering: self.numbering,
             theme: self.theme,
-            rels: self.rels,
+            part: self.part,
             cell,
             depth: self.depth + 1,
+        }
+    }
+
+    /// The same for another part: a header, or the notes.
+    pub fn of_part<'b>(&'b self, part: &'b Arc<PartText>) -> Env<'b> {
+        Env {
+            part,
+            cell: None,
+            depth: 0,
+            ..*self
         }
     }
 }
@@ -68,7 +81,7 @@ fn next_item(reader: &mut Reader<'_>, env: &Env<'_>, top: bool) -> Option<TopIte
     loop {
         match reader.next() {
             Event::Start(tag) => match tag.local() {
-                "p" => return Some(TopItem::Block(Block::Para(parse_para(reader, env)))),
+                "p" => return Some(TopItem::Block(Block::Para(whole_para(reader, env)))),
                 "tbl" => {
                     if env.depth >= MAX_DEPTH {
                         reader.skip();
@@ -81,14 +94,17 @@ fn next_item(reader: &mut Reader<'_>, env: &Env<'_>, top: bool) -> Option<TopIte
                         reader, env,
                     )))));
                 }
-                "sdt" | "sdtContent" | "customXml" | "AlternateContent" | "Choice" | "ins"
-                | "moveTo" | "smartTag" | "body" | "document" | "hdr" | "ftr" => {}
+                "AlternateContent" => {
+                    enter_alternate(reader);
+                }
+                "sdt" | "sdtContent" | "customXml" | "ins" | "moveTo" | "smartTag" | "body"
+                | "document" | "hdr" | "ftr" => {}
                 _ => reader.skip(),
             },
             // `<w:p/>` is a paragraph with nothing in it.
             Event::Empty(tag) if tag.local() == "p" => {
                 let mut nothing = Reader::new("</w:p>");
-                return Some(TopItem::Block(Block::Para(parse_para(&mut nothing, env))));
+                return Some(TopItem::Block(Block::Para(parse_para(&mut nothing, env).0)));
             }
             Event::Empty(_) | Event::Text(_) => {}
             // The end of a transparent wrapper reads like the end of the
@@ -102,6 +118,7 @@ fn next_item(reader: &mut Reader<'_>, env: &Env<'_>, top: bool) -> Option<TopIte
                         | "customXml"
                         | "AlternateContent"
                         | "Choice"
+                        | "Fallback"
                         | "ins"
                         | "moveTo"
                         | "smartTag"
@@ -111,6 +128,98 @@ fn next_item(reader: &mut Reader<'_>, env: &Env<'_>, top: bool) -> Option<TopIte
             }
             Event::Eof => return None,
         }
+    }
+}
+
+/// Moves into the branch of an `mc:AlternateContent` to read: the first
+/// choice that needs nothing unknown here, or else the fallback. False when
+/// there is none, and the reader is then past all of it.
+fn enter_alternate(reader: &mut Reader<'_>) -> bool {
+    loop {
+        match reader.next() {
+            Event::Start(tag) => match tag.local() {
+                "Choice" if tag.attr("Requires").is_none_or(|names| known(&names)) => return true,
+                "Fallback" => return true,
+                _ => reader.skip(),
+            },
+            Event::End(_) | Event::Eof => return false,
+            _ => {}
+        }
+    }
+}
+
+/// Whether everything a choice requires can be read here. What Word adds to
+/// text and shapes is; ink, 3D models and the newer charts come with a
+/// picture as their fallback.
+fn known(names: &str) -> bool {
+    names.split_whitespace().all(|name| {
+        matches!(
+            name,
+            "wps" | "wpg" | "wpc" | "wp14" | "wne" | "a14" | "c14" | "v" | "o"
+        ) || name.starts_with("w14")
+            || name.starts_with("w15")
+            || name.starts_with("w16")
+    })
+}
+
+/// Reads a paragraph, and those that follow it as long as the mark between
+/// them is deleted by a tracked change: they are one once it is accepted.
+fn whole_para(reader: &mut Reader<'_>, env: &Env<'_>) -> Para {
+    let (mut para, mut joins) = parse_para(reader, env);
+    while joins && para.section.is_none() && para.text.len() < MAX_TEXT {
+        let before = reader.position();
+        let Some(next) = para_after(reader, env) else {
+            *reader = Reader::from(reader.text(), before);
+            break;
+        };
+        joins = next.1;
+        para = joined(para, next.0);
+    }
+    para
+}
+
+/// The paragraph that comes directly after the one just read.
+fn para_after(reader: &mut Reader<'_>, env: &Env<'_>) -> Option<(Para, bool)> {
+    loop {
+        match reader.next() {
+            Event::Start(tag) if tag.local() == "p" => return Some(parse_para(reader, env)),
+            Event::Empty(tag) if tag.local() == "p" => {
+                return Some(parse_para(&mut Reader::new("</w:p>"), env));
+            }
+            Event::Empty(_) | Event::Text(_) => {}
+            _ => return None,
+        }
+    }
+}
+
+/// `first` with `last` after it, which keeps its own properties.
+fn joined(mut first: Para, mut last: Para) -> Para {
+    let text = first.text.len() as u32;
+    let styles = first.styles.len() as u32;
+    for span in &mut last.spans {
+        span.start += text;
+        span.end += text;
+        span.style += styles;
+    }
+    for (start, end, _) in &mut last.links {
+        *start += text;
+        *end += text;
+    }
+    for (at, _) in &mut last.bookmarks {
+        *at += text;
+    }
+    first.text.push_str(&last.text);
+    first.spans.append(&mut last.spans);
+    first.styles.append(&mut last.styles);
+    first.objects.append(&mut last.objects);
+    first.floats.append(&mut last.floats);
+    first.links.append(&mut last.links);
+    first.bookmarks.append(&mut last.bookmarks);
+    Para {
+        props: last.props,
+        section: last.section,
+        mark: last.mark + styles,
+        ..first
     }
 }
 
@@ -201,14 +310,20 @@ fn make_props(ppr: &PPr) -> ParaProps {
         bidi: ppr.bidi.unwrap_or(false),
         snap: ppr.snap.unwrap_or(true),
         num: ppr.num.filter(|(id, _)| *id > 0),
+        frame: ppr.frame,
+        hang: ppr.hang.unwrap_or(true),
+        line_numbers: !ppr.no_line_numbers.unwrap_or(false),
     }
 }
 
+#[derive(Default)]
 struct Field {
     instr: String,
     in_result: bool,
     dynamic: Option<FieldKind>,
     link: Option<(u32, Link)>,
+    /// For a check box in an old form.
+    checked: bool,
 }
 
 struct Builder<'a, 'e> {
@@ -224,6 +339,12 @@ struct Builder<'a, 'e> {
     bookmarks: Vec<(u32, Name)>,
     fields: Vec<Field>,
     last_style: u32,
+    depth: u32,
+    /// The paragraph holds equations that stand by themselves.
+    display: bool,
+    /// The paragraph is a line of a table of contents, where Word shows links
+    /// as plain text (f-office quirks.rs, `TocLinkStyle`).
+    contents: bool,
 }
 
 impl Builder<'_, '_> {
@@ -235,6 +356,7 @@ impl Builder<'_, '_> {
         if let Some(style) = direct
             .style
             .as_ref()
+            .filter(|id| !(self.contents && self.env.styles.is_link(id)))
             .and_then(|id| self.env.styles.character(id))
         {
             rpr.toggle_over(&style);
@@ -255,8 +377,15 @@ impl Builder<'_, '_> {
     /// Whether text is shown now: not inside a field's instructions.
     fn shows(&self) -> bool {
         self.fields
-            .last()
-            .is_none_or(|f| f.in_result && f.dynamic.is_none())
+            .iter()
+            .all(|field| field.in_result && field.dynamic.is_none())
+    }
+
+    fn link(&mut self, start: u32, link: Option<Link>) {
+        let end = self.text.len() as u32;
+        if let Some(link) = link.filter(|_| end > start) {
+            self.links.push((start, end, link));
+        }
     }
 
     fn push(&mut self, text: &str, style: u32) {
@@ -309,8 +438,9 @@ fn hyperlink_of(instr: &str) -> Option<Link> {
     quoted(rest).map(Link::External)
 }
 
-/// Reads a paragraph whose `w:p` start was just read.
-pub fn parse_para(reader: &mut Reader<'_>, env: &Env<'_>) -> Para {
+/// Reads a paragraph whose `w:p` start was just read, and says whether its
+/// mark is deleted.
+fn parse_para(reader: &mut Reader<'_>, env: &Env<'_>) -> (Para, bool) {
     let mut direct = PPr::default();
     let mut section = None;
     // The properties come first; read them before the style is needed.
@@ -342,7 +472,7 @@ pub fn parse_para(reader: &mut Reader<'_>, env: &Env<'_>) -> Para {
         merged.over(&level.ppr);
     }
     merged.over(&direct);
-    let props = make_props(&merged);
+    let mut props = make_props(&merged);
     let mut builder = Builder {
         env,
         base,
@@ -356,11 +486,21 @@ pub fn parse_para(reader: &mut Reader<'_>, env: &Env<'_>) -> Para {
         bookmarks: Vec::new(),
         fields: Vec::new(),
         last_style: 0,
+        depth: 0,
+        display: false,
+        contents: direct
+            .style
+            .as_ref()
+            .is_some_and(|id| env.styles.is_contents(id)),
     };
     let mut mark_rpr = merged.mark.clone();
     mark_rpr.style = None;
     let mark = builder.style_for(&mark_rpr);
     paragraph_content(reader, &mut builder);
+    let alone = |c: char| c == OBJECT || c == BREAK || c.is_whitespace();
+    if builder.display && builder.text.chars().all(alone) {
+        props.align = Align::Center;
+    }
     let Builder {
         text,
         spans,
@@ -371,7 +511,7 @@ pub fn parse_para(reader: &mut Reader<'_>, env: &Env<'_>) -> Para {
         bookmarks,
         ..
     } = builder;
-    Para {
+    let para = Para {
         props: Arc::new(props),
         text,
         spans,
@@ -382,78 +522,123 @@ pub fn parse_para(reader: &mut Reader<'_>, env: &Env<'_>) -> Para {
         bookmarks,
         section: section.map(Box::new),
         mark,
-    }
+    };
+    (para, direct.mark.deleted)
 }
 
 fn paragraph_content(reader: &mut Reader<'_>, b: &mut Builder<'_, '_>) {
+    if b.depth >= MAX_NESTED {
+        reader.skip();
+        return;
+    }
+    b.depth += 1;
     loop {
+        let before = reader.position();
         match reader.next() {
             Event::Start(tag) => match tag.local() {
                 "r" => run(reader, b),
                 "hyperlink" => {
-                    let link = if let Some(id) = tag.attr("r:id") {
-                        match b.env.rels.get(&id) {
+                    let link = match tag.attr("r:id") {
+                        Some(id) => match b.env.part.rels.get(&id) {
                             Some(Related::External(target)) => Some(Link::External(target.clone())),
                             _ => None,
-                        }
-                    } else {
-                        tag.attr("anchor").map(|a| Link::Bookmark(a.into_owned()))
+                        },
+                        None => tag.attr("anchor").map(|a| Link::Bookmark(a.into_owned())),
                     };
-                    let at = b.text.len() as u32;
+                    let start = b.text.len() as u32;
                     paragraph_content(reader, b);
-                    if let Some(link) = link {
-                        let end = b.text.len() as u32;
-                        if end > at {
-                            b.links.push((at, end, link));
-                        }
-                    }
+                    b.link(start, link);
                 }
-                "fldSimple" => {
-                    let instr = tag
-                        .attr("instr")
-                        .map(|v| v.into_owned())
-                        .unwrap_or_default();
-                    if let Some(kind) = field_kind(&instr) {
-                        b.fields.push(Field {
-                            instr: String::new(),
-                            in_result: true,
-                            dynamic: Some(kind),
-                            link: None,
-                        });
+                "fldSimple" => simple_field(reader, b, &tag),
+                "AlternateContent" => {
+                    if enter_alternate(reader) {
                         paragraph_content(reader, b);
-                        b.fields.pop();
-                        let style = b.last_style;
-                        b.object(Inline::Field(kind), style);
-                    } else {
-                        let link = hyperlink_of(&instr);
-                        let at = b.text.len() as u32;
-                        paragraph_content(reader, b);
-                        if let Some(link) = link {
-                            let end = b.text.len() as u32;
-                            if end > at {
-                                b.links.push((at, end, link));
-                            }
-                        }
+                        reader.skip();
                     }
                 }
                 "ins" | "moveTo" | "smartTag" | "sdt" | "sdtContent" | "customXml" | "bdo"
-                | "dir" | "AlternateContent" | "Choice" => paragraph_content(reader, b),
-                "del" | "moveFrom" | "pPr" | "sdtPr" | "Fallback" | "commentRangeStart"
-                | "proofErr" | "rPrChange" => reader.skip(),
-                _ => reader.skip(),
-            },
-            Event::Empty(tag) => {
-                if tag.local() == "bookmarkStart"
-                    && let Some(name) = tag.attr("name").filter(|n| *n != "_GoBack")
-                {
-                    b.bookmarks
-                        .push((b.text.len() as u32, Arc::from(name.as_ref())));
+                | "dir" => paragraph_content(reader, b),
+                "oMath" | "oMathPara" => {
+                    reader.skip();
+                    equations(b, before, reader.position());
                 }
-            }
-            Event::End(_) | Event::Eof => return,
+                _ => {
+                    bookmark(b, &tag);
+                    reader.skip();
+                }
+            },
+            Event::Empty(tag) => bookmark(b, &tag),
+            Event::End(_) | Event::Eof => break,
             Event::Text(_) => {}
         }
     }
+    b.depth -= 1;
+}
+
+fn bookmark(b: &mut Builder<'_, '_>, tag: &Tag<'_>) {
+    if tag.local() == "bookmarkStart"
+        && let Some(name) = tag.attr("name").filter(|name| *name != "_GoBack")
+    {
+        let at = b.text.len() as u32;
+        b.bookmarks.push((at, Arc::from(name.as_ref())));
+    }
+}
+
+fn simple_field(reader: &mut Reader<'_>, b: &mut Builder<'_, '_>, tag: &Tag<'_>) {
+    let instr = tag.attr("instr").unwrap_or_default();
+    let kind = field_kind(&instr);
+    let start = b.text.len() as u32;
+    b.fields.push(Field {
+        in_result: true,
+        dynamic: kind,
+        ..Field::default()
+    });
+    paragraph_content(reader, b);
+    b.fields.pop();
+    match kind {
+        Some(kind) => b.object(Inline::Field(kind), b.last_style),
+        None => b.link(start, hyperlink_of(&instr)),
+    }
+}
+
+/// Reads the equations between two places of the part. Each is cut where a
+/// line may end.
+fn equations(b: &mut Builder<'_, '_>, start: usize, end: usize) {
+    let (xml, _) = b.env.part.element(start, end);
+    let Some(document) = package::parse(&xml) else {
+        return;
+    };
+    let Some(root) = document.root_element().first_element_child() else {
+        return;
+    };
+    let display = root.tag_name().name() == "oMathPara";
+    b.display |= display;
+    let style = equation_style(b, &xml);
+    for (n, equation) in math::read(root).into_iter().enumerate() {
+        if n > 0 {
+            b.push("\n", style);
+        }
+        let mut pieces = math::pieces(equation).into_iter().peekable();
+        while let Some(node) = pieces.next() {
+            let math = Inline::Math {
+                node: Arc::new(node),
+                display,
+                more: pieces.peek().is_some(),
+            };
+            b.object(math, style);
+        }
+    }
+}
+
+/// The formatting of an equation: that of its first run.
+fn equation_style(b: &mut Builder<'_, '_>, xml: &str) -> u32 {
+    let mut direct = RPr::default();
+    if let Some(at) = xml.find("<w:rPr>") {
+        let mut reader = Reader::from(xml, at);
+        reader.next();
+        direct = parse_rpr(&mut reader, b.env.theme);
+    }
+    b.style_for(&direct)
 }
 
 fn run_style(b: &mut Builder<'_, '_>, direct: &RPr, cache: &mut Option<u32>) -> u32 {
@@ -462,46 +647,48 @@ fn run_style(b: &mut Builder<'_, '_>, direct: &RPr, cache: &mut Option<u32>) -> 
     at
 }
 
+/// The text of the element whose start was just read.
+fn text_of(reader: &mut Reader<'_>) -> String {
+    let mut text = String::new();
+    loop {
+        match reader.next() {
+            Event::Text(raw) => text.push_str(&unescape(raw)),
+            Event::Start(_) => reader.skip(),
+            Event::Empty(_) => {}
+            Event::End(_) | Event::Eof => return text,
+        }
+    }
+}
+
 fn run(reader: &mut Reader<'_>, b: &mut Builder<'_, '_>) {
+    if b.depth >= MAX_NESTED {
+        reader.skip();
+        return;
+    }
+    b.depth += 1;
     let mut direct = RPr::default();
     let mut style = None::<u32>;
     loop {
+        let before = reader.position();
         match reader.next() {
             Event::Start(tag) => match tag.local() {
                 "rPr" => {
                     direct = parse_rpr(reader, b.env.theme);
+                    style = None;
                 }
                 "t" => {
                     let at = run_style(b, &direct, &mut style);
-                    let keep_space = tag.attr("space").is_some_and(|v| v == "preserve");
-                    let mut text = String::new();
-                    loop {
-                        match reader.next() {
-                            Event::Text(raw) => text.push_str(&super::xml::unescape(raw)),
-                            Event::End(_) | Event::Eof => break,
-                            _ => {}
-                        }
-                    }
-                    if keep_space {
+                    let text = text_of(reader);
+                    // Without `xml:space="preserve"` Word ignores the spaces
+                    // at either end.
+                    if tag.attr("space").is_some_and(|value| value == "preserve") {
                         b.push(&text, at);
                     } else {
-                        // Without `xml:space="preserve"` Word ignores the
-                        // spaces at either end.
-                        b.push(
-                            text.trim_matches(|c| c == ' ' || c == '\n' || c == '\r'),
-                            at,
-                        );
+                        b.push(text.trim_matches([' ', '\n', '\r']), at);
                     }
                 }
                 "instrText" => {
-                    let mut text = String::new();
-                    loop {
-                        match reader.next() {
-                            Event::Text(raw) => text.push_str(&super::xml::unescape(raw)),
-                            Event::End(_) | Event::Eof => break,
-                            _ => {}
-                        }
-                    }
+                    let text = text_of(reader);
                     if let Some(field) = b.fields.last_mut()
                         && !field.in_result
                     {
@@ -510,119 +697,173 @@ fn run(reader: &mut Reader<'_>, b: &mut Builder<'_, '_>) {
                 }
                 "drawing" => {
                     let at = run_style(b, &direct, &mut style);
-                    let drawing = parse_drawing(reader, b.env);
-                    place_drawing(b, drawing, at);
+                    reader.skip();
+                    if let Some(found) = drawing::read(b.env.part, before, reader.position()) {
+                        place_drawing(b, found, at);
+                    }
                 }
                 "pict" | "object" => {
                     let at = run_style(b, &direct, &mut style);
-                    for drawing in parse_pict(reader, b.env) {
-                        place_drawing(b, Some(drawing), at);
+                    reader.skip();
+                    for found in vml::read(b.env.part, before, reader.position()) {
+                        place_drawing(b, found, at);
                     }
                 }
-                "AlternateContent" | "Choice" => {}
-                "Fallback" | "delText" | "delInstrText" => reader.skip(),
-                _ => reader.skip(),
+                "AlternateContent" => {
+                    enter_alternate(reader);
+                }
+                // The words with a reading above them; the reading is left out.
+                "ruby" | "rubyBase" => {}
+                "r" => run(reader, b),
+                "fldChar" => {
+                    let at = run_style(b, &direct, &mut style);
+                    field_char(b, &tag, at);
+                    let checked = form_check(reader);
+                    if let Some(field) = b.fields.last_mut() {
+                        field.checked |= checked;
+                    }
+                }
+                _ => {
+                    let at = run_style(b, &direct, &mut style);
+                    single(b, &tag, &direct, at);
+                    reader.skip();
+                }
             },
             Event::Empty(tag) => {
                 let at = run_style(b, &direct, &mut style);
-                match tag.local() {
-                    "tab" | "ptab" => b.push("\t", at),
-                    "br" => match tag.attr("type").as_deref() {
-                        Some("page") => b.push("\u{000C}", at),
-                        Some("column") => b.push("\u{000E}", at),
-                        _ => b.push("\n", at),
-                    },
-                    "cr" => b.push("\n", at),
-                    "noBreakHyphen" => b.push("\u{2011}", at),
-                    "softHyphen" => {}
-                    "sym" => {
-                        let code = tag
-                            .attr("char")
-                            .and_then(|v| u32::from_str_radix(v.trim(), 16).ok());
-                        if let (Some(code), Some(font)) = (code, tag.attr("font")) {
-                            let mut symbol = direct.clone();
-                            symbol.fonts = [
-                                Some(Arc::from(font.as_ref())),
-                                Some(Arc::from(font.as_ref())),
-                                Some(Arc::from(font.as_ref())),
-                                Some(Arc::from(font.as_ref())),
-                            ];
-                            let own = b.style_for(&symbol);
-                            if let Some(c) = char::from_u32(code) {
-                                b.push(&c.to_string(), own);
-                            }
-                        }
-                    }
-                    "footnoteReference" | "endnoteReference" => {
-                        if let Some(id) = tag.int("id") {
-                            let note = NoteRef {
-                                id,
-                                end: tag.local() == "endnoteReference",
-                                custom: tag.attr("customMarkFollows").is_some()
-                                    && tag.on("customMarkFollows"),
-                            };
-                            b.object(Inline::Note(note), at);
-                        }
-                    }
-                    "footnoteRef" | "endnoteRef" => {
-                        b.object(Inline::NoteMark, at);
-                    }
-                    "fldChar" => field_char(b, &tag, at),
-                    _ => {}
-                }
+                single(b, &tag, &direct, at);
             }
-            Event::End(name) if name.ends_with(":r") || name == "r" => return,
-            Event::End(_) => {}
-            Event::Eof => return,
-            Event::Text(_) => {}
+            Event::End(name) if name.ends_with(":r") || name == "r" => break,
+            Event::End(_) | Event::Text(_) => {}
+            Event::Eof => break,
         }
+    }
+    b.depth -= 1;
+}
+
+/// What a run holds besides text: tabs, breaks, marks of notes and the like.
+fn single(b: &mut Builder<'_, '_>, tag: &Tag<'_>, direct: &RPr, style: u32) {
+    match tag.local() {
+        "tab" => b.push("\t", style),
+        "ptab" => {
+            let tab = Inline::Tab {
+                kind: match tag.attr("alignment").as_deref() {
+                    Some("center") => TabKind::Center,
+                    Some("right") => TabKind::Right,
+                    _ => TabKind::Left,
+                },
+                leader: tag
+                    .attr("leader")
+                    .map_or(Leader::None, |name| Leader::named(&name)),
+            };
+            b.object(tab, style);
+        }
+        "br" => match tag.attr("type").as_deref() {
+            Some("page") => b.push("\u{000C}", style),
+            Some("column") => b.push("\u{000E}", style),
+            _ => b.push("\n", style),
+        },
+        "cr" => b.push("\n", style),
+        "noBreakHyphen" => b.push("\u{2011}", style),
+        "pgNum" => b.object(Inline::Field(FieldKind::Page), style),
+        "sym" => {
+            let code = tag
+                .attr("char")
+                .and_then(|value| u32::from_str_radix(value.trim(), 16).ok())
+                .and_then(char::from_u32);
+            if let (Some(character), Some(font)) = (code, tag.attr("font")) {
+                let font: Name = Arc::from(font.as_ref());
+                let mut symbol = direct.clone();
+                symbol.fonts = [0; 4].map(|_| Some(font.clone()));
+                let own = b.style_for(&symbol);
+                b.push(&character.to_string(), own);
+            }
+        }
+        "footnoteReference" | "endnoteReference" => {
+            if let Some(id) = tag.int("id") {
+                let note = NoteRef {
+                    id,
+                    end: tag.local() == "endnoteReference",
+                    custom: tag.attr("customMarkFollows").is_some() && tag.on("customMarkFollows"),
+                };
+                b.object(Inline::Note(note), style);
+            }
+        }
+        "footnoteRef" | "endnoteRef" => b.object(Inline::NoteMark, style),
+        "fldChar" => field_char(b, tag, style),
+        _ => {}
     }
 }
 
 fn field_char(b: &mut Builder<'_, '_>, tag: &Tag<'_>, style: u32) {
     match tag.attr("fldCharType").as_deref() {
-        Some("begin") => b.fields.push(Field {
-            instr: String::new(),
-            in_result: false,
-            dynamic: None,
-            link: None,
-        }),
+        Some("begin") if b.fields.len() < 1_000 => b.fields.push(Field::default()),
         Some("separate") => {
-            let at = b.text.len() as u32;
-            let mut kind = None;
-            if let Some(field) = b.fields.last_mut() {
-                field.in_result = true;
-                field.dynamic = field_kind(&field.instr);
-                kind = field.dynamic;
-                if let Some(link) = hyperlink_of(&field.instr) {
-                    field.link = Some((at, link));
-                }
-            }
+            let start = b.text.len() as u32;
+            let Some(field) = b.fields.last_mut() else {
+                return;
+            };
+            field.in_result = true;
+            let kind = field_kind(&field.instr);
+            field.link = hyperlink_of(&field.instr).map(|link| (start, link));
             if let Some(kind) = kind {
                 // The stored result is replaced by what the page needs.
-                let inner = b.fields.pop();
                 b.object(Inline::Field(kind), style);
-                if let Some(inner) = inner {
-                    b.fields.push(inner);
+                if let Some(field) = b.fields.last_mut() {
+                    field.dynamic = Some(kind);
                 }
             }
         }
         Some("end") => {
-            if let Some(field) = b.fields.pop()
-                && let Some((start, link)) = field.link
-            {
-                let end = b.text.len() as u32;
-                if end > start {
-                    b.links.push((start, end, link));
-                }
+            let Some(field) = b.fields.pop() else { return };
+            if field.instr.trim_start().starts_with("FORMCHECKBOX") {
+                b.push(
+                    if field.checked {
+                        "\u{2612}"
+                    } else {
+                        "\u{2610}"
+                    },
+                    style,
+                );
+            } else if let (false, Some(kind)) = (field.in_result, field_kind(&field.instr)) {
+                b.object(Inline::Field(kind), style);
+            }
+            if let Some((start, link)) = field.link {
+                b.link(start, Some(link));
             }
         }
         _ => {}
     }
 }
 
-fn place_drawing(b: &mut Builder<'_, '_>, drawing: Option<Drawing>, style: u32) {
-    let Some(drawing) = drawing else { return };
+/// Reads what a `w:fldChar` holds, and says whether it is a box with a check.
+fn form_check(reader: &mut Reader<'_>) -> bool {
+    let mut checked = false;
+    let mut depth = 1;
+    loop {
+        match reader.next() {
+            Event::Start(tag) => {
+                depth += 1;
+                if matches!(tag.local(), "default" | "checked") {
+                    checked = tag.on("val");
+                }
+            }
+            Event::Empty(tag) if matches!(tag.local(), "default" | "checked") => {
+                checked = tag.on("val");
+            }
+            Event::End(_) => {
+                depth -= 1;
+                if depth == 0 {
+                    return checked;
+                }
+            }
+            Event::Eof => return checked,
+            _ => {}
+        }
+    }
+}
+
+fn place_drawing(b: &mut Builder<'_, '_>, drawing: Drawing, style: u32) {
     if !b.shows() {
         return;
     }
@@ -633,624 +874,6 @@ fn place_drawing(b: &mut Builder<'_, '_>, drawing: Option<Drawing>, style: u32) 
         b.object(Inline::Drawing(drawing), style);
     }
 }
-
-// ---------------------------------------------------------------- drawings
-
-fn emu(tag: &Tag<'_>, key: &str) -> f32 {
-    tag.num(key).map_or(0.0, |v| v / EMU)
-}
-
-fn drawing_color(reader: &mut Reader<'_>, env: &Env<'_>, end: &str) -> Option<Color> {
-    let mut found = None;
-    loop {
-        match reader.next() {
-            Event::Start(tag) | Event::Empty(tag) => match tag.local() {
-                "srgbClr" => found = tag.attr("val").and_then(|v| parse_hex(&v)),
-                "schemeClr" => {
-                    found = tag.attr("val").and_then(|v| env.theme.color(&v));
-                }
-                "sysClr" => found = tag.attr("lastClr").and_then(|v| parse_hex(&v)),
-                "prstClr" => {
-                    found = match tag.attr("val").as_deref() {
-                        Some("white") => Some(Color::WHITE),
-                        _ => Some(Color::BLACK),
-                    }
-                }
-                _ => {}
-            },
-            Event::End(name) if name.ends_with(end) => return found,
-            Event::Eof => return found,
-            _ => {}
-        }
-    }
-}
-
-struct ShapeProps {
-    xfrm: Option<([f32; 4], f32, [bool; 2])>,
-    preset: String,
-    fill: Option<Color>,
-    line: Option<(f32, Color)>,
-    child_space: Option<[f32; 4]>,
-}
-
-fn parse_spr(reader: &mut Reader<'_>, env: &Env<'_>) -> ShapeProps {
-    let mut props = ShapeProps {
-        xfrm: None,
-        preset: "rect".into(),
-        fill: None,
-        line: None,
-        child_space: None,
-    };
-    let mut depth = 1;
-    let mut in_line = false;
-    let mut line_width = 0.75;
-    let mut off = [0.0f32; 2];
-    let mut ext = [0.0f32; 2];
-    let mut rot = 0.0;
-    let mut flips = [false; 2];
-    let mut ch_off = [0.0f32; 2];
-    let mut ch_ext = [0.0f32; 2];
-    let mut has_child = false;
-    loop {
-        match reader.next() {
-            Event::Start(tag) => {
-                depth += 1;
-                match tag.local() {
-                    "xfrm" => {
-                        rot = tag.num("rot").unwrap_or(0.0) / 60_000.0;
-                        flips = [
-                            tag.attr("flipH").is_some_and(|v| v == "1" || v == "true"),
-                            tag.attr("flipV").is_some_and(|v| v == "1" || v == "true"),
-                        ];
-                    }
-                    "ln" => {
-                        in_line = true;
-                        line_width = tag.num("w").map_or(0.75, |v| v / EMU);
-                        props.line = None;
-                    }
-                    "solidFill" => {
-                        let color = drawing_color(reader, env, "solidFill");
-                        depth -= 1;
-                        if in_line {
-                            props.line = color.map(|c| (line_width, c));
-                        } else {
-                            props.fill = color;
-                        }
-                    }
-                    _ => {}
-                }
-            }
-            Event::Empty(tag) => match tag.local() {
-                "off" => off = [emu(&tag, "x"), emu(&tag, "y")],
-                "ext" => ext = [emu(&tag, "cx"), emu(&tag, "cy")],
-                "chOff" => {
-                    ch_off = [emu(&tag, "x"), emu(&tag, "y")];
-                    has_child = true;
-                }
-                "chExt" => ch_ext = [emu(&tag, "cx"), emu(&tag, "cy")],
-                "prstGeom" => {
-                    props.preset = tag.attr("prst").map(|v| v.into_owned()).unwrap_or_default()
-                }
-                "noFill" => {
-                    if in_line {
-                        props.line = None;
-                    } else {
-                        props.fill = None;
-                    }
-                }
-                _ => {}
-            },
-            Event::End(name) => {
-                if name.ends_with("ln") {
-                    in_line = false;
-                }
-                depth -= 1;
-                if depth == 0 {
-                    break;
-                }
-            }
-            Event::Eof => break,
-            Event::Text(_) => {}
-        }
-    }
-    props.xfrm = Some(([off[0], off[1], ext[0], ext[1]], rot, flips));
-    if has_child {
-        props.child_space = Some([ch_off[0], ch_off[1], ch_ext[0], ch_ext[1]]);
-    }
-    props
-}
-
-fn parse_text_box(reader: &mut Reader<'_>, env: &Env<'_>) -> Vec<Block> {
-    blocks(reader, &env.nested(env.cell))
-}
-
-fn child_of(content: Content, props: &ShapeProps) -> Child {
-    let (rect, rot, _) = props.xfrm.unwrap_or(([0.0; 4], 0.0, [false; 2]));
-    Child { rect, rot, content }
-}
-
-fn parse_wsp(reader: &mut Reader<'_>, env: &Env<'_>) -> Child {
-    let mut props = ShapeProps {
-        xfrm: None,
-        preset: "rect".into(),
-        fill: None,
-        line: None,
-        child_space: None,
-    };
-    let mut text = None;
-    let mut insets = [7.2, 3.6, 7.2, 3.6];
-    let mut anchor = 0u8;
-    let mut depth = 1;
-    loop {
-        match reader.next() {
-            Event::Start(tag) => match tag.local() {
-                "spPr" => props = parse_spr(reader, env),
-                "txbxContent" => {
-                    let blocks = parse_text_box(reader, env);
-                    text = Some(blocks);
-                }
-                "bodyPr" => {
-                    depth += 1;
-                    read_body_pr(&tag, &mut insets, &mut anchor);
-                }
-                _ => depth += 1,
-            },
-            Event::Empty(tag) => {
-                if tag.local() == "bodyPr" {
-                    read_body_pr(&tag, &mut insets, &mut anchor);
-                }
-            }
-            Event::End(_) => {
-                depth -= 1;
-                if depth == 0 {
-                    break;
-                }
-            }
-            Event::Eof => break,
-            Event::Text(_) => {}
-        }
-    }
-    let content = Content::Shape {
-        preset: props.preset.clone(),
-        fill: props.fill,
-        line: props.line,
-        text: text.map(|blocks| TextBox {
-            blocks,
-            insets,
-            vertical_anchor: anchor,
-        }),
-    };
-    child_of(content, &props)
-}
-
-fn read_body_pr(tag: &Tag<'_>, insets: &mut [f32; 4], anchor: &mut u8) {
-    for (slot, key) in insets.iter_mut().zip(["lIns", "tIns", "rIns", "bIns"]) {
-        if let Some(v) = tag.num(key) {
-            *slot = v / EMU;
-        }
-    }
-    *anchor = match tag.attr("anchor").as_deref() {
-        Some("ctr") => 1,
-        Some("b") => 2,
-        _ => 0,
-    };
-}
-
-fn parse_pic(reader: &mut Reader<'_>, env: &Env<'_>) -> Child {
-    let mut part = None;
-    let mut crop = [0.0f32; 4];
-    let mut props = None;
-    loop {
-        match reader.next() {
-            Event::Start(tag) | Event::Empty(tag) => match tag.local() {
-                "blip" => {
-                    let id = tag.attr("r:embed").or_else(|| tag.attr("r:link"));
-                    if let Some(Related::Part(name)) = id.and_then(|id| env.rels.get(&id)) {
-                        part = Some(Arc::from(name.as_str()));
-                    }
-                }
-                "srcRect" => {
-                    for (slot, key) in crop.iter_mut().zip(["l", "t", "r", "b"]) {
-                        *slot = tag.num(key).unwrap_or(0.0) / 100_000.0;
-                    }
-                }
-                "spPr" => props = Some(parse_spr(reader, env)),
-                _ => {}
-            },
-            Event::End(name) if name.ends_with("pic") => break,
-            Event::Eof => break,
-            _ => {}
-        }
-    }
-    let props = props.unwrap_or(ShapeProps {
-        xfrm: None,
-        preset: "rect".into(),
-        fill: None,
-        line: None,
-        child_space: None,
-    });
-    child_of(Content::Picture { part, crop }, &props)
-}
-
-fn parse_group(reader: &mut Reader<'_>, env: &Env<'_>) -> (Content, Option<[f32; 4]>) {
-    let mut kids = Vec::new();
-    let mut space = None;
-    loop {
-        match reader.next() {
-            Event::Start(tag) => match tag.local() {
-                "grpSpPr" => {
-                    let props = parse_spr(reader, env);
-                    space = props.child_space;
-                }
-                "wsp" => kids.push(parse_wsp(reader, env)),
-                "pic" => kids.push(parse_pic(reader, env)),
-                "grpSp" | "wgp" => {
-                    let (content, _) = parse_group(reader, env);
-                    kids.push(Child {
-                        rect: [0.0; 4],
-                        rot: 0.0,
-                        content,
-                    });
-                }
-                "AlternateContent" | "Choice" => {}
-                _ => reader.skip(),
-            },
-            Event::End(name) if name.ends_with("wgp") || name.ends_with("grpSp") => break,
-            Event::Eof => break,
-            _ => {}
-        }
-    }
-    (Content::Group(kids), space)
-}
-
-fn position(reader: &mut Reader<'_>, tag: &Tag<'_>, end: &str) -> (Relative, Place) {
-    let relative = match tag.attr("relativeFrom").as_deref() {
-        Some("page") => Relative::Page,
-        Some("margin") => Relative::Margin,
-        Some("column") => Relative::Column,
-        Some("paragraph") => Relative::Paragraph,
-        Some("line") => Relative::Line,
-        Some("character") => Relative::Character,
-        Some("leftMargin") => Relative::LeftMargin,
-        Some("rightMargin") => Relative::RightMargin,
-        Some("insideMargin") => Relative::InsideMargin,
-        Some("outsideMargin") => Relative::OutsideMargin,
-        Some("topMargin") => Relative::TopMargin,
-        Some("bottomMargin") => Relative::BottomMargin,
-        _ => Relative::Page,
-    };
-    let mut place = Place::Offset(0.0);
-    loop {
-        match reader.next() {
-            Event::Start(inner) => {
-                let mut text = String::new();
-                loop {
-                    match reader.next() {
-                        Event::Text(raw) => text.push_str(raw),
-                        Event::End(_) | Event::Eof => break,
-                        _ => {}
-                    }
-                }
-                let text = text.trim();
-                match inner.local() {
-                    "posOffset" => {
-                        place = Place::Offset(text.parse::<f32>().unwrap_or(0.0) / EMU);
-                    }
-                    "align" => {
-                        place = match text {
-                            "left" | "top" => {
-                                if text == "top" {
-                                    Place::Top
-                                } else {
-                                    Place::Start
-                                }
-                            }
-                            "center" => Place::Center,
-                            "right" | "bottom" => {
-                                if text == "bottom" {
-                                    Place::Bottom
-                                } else {
-                                    Place::End
-                                }
-                            }
-                            "inside" => Place::Inside,
-                            "outside" => Place::Outside,
-                            _ => Place::Offset(0.0),
-                        };
-                    }
-                    _ => {}
-                }
-            }
-            Event::End(name) if name.ends_with(end) => return (relative, place),
-            Event::Eof => return (relative, place),
-            _ => {}
-        }
-    }
-}
-
-/// Reads a `w:drawing` whose start was just read.
-pub fn parse_drawing(reader: &mut Reader<'_>, env: &Env<'_>) -> Option<Drawing> {
-    let mut width = 0.0;
-    let mut height = 0.0;
-    let mut anchor = None::<Anchor>;
-    let mut content = Content::Nothing;
-    let mut rot = 0.0;
-    let mut flip = [false; 2];
-    let mut space = [0.0f32; 4];
-    let mut depth = 1;
-    loop {
-        match reader.next() {
-            Event::Start(tag) => match tag.local() {
-                "inline" => {}
-                "anchor" => {
-                    let distance = ["distT", "distL", "distB", "distR"].map(|key| emu(&tag, key));
-                    anchor = Some(Anchor {
-                        h: (Relative::Page, Place::Offset(0.0)),
-                        v: (Relative::Page, Place::Offset(0.0)),
-                        wrap: Wrap::None,
-                        behind: tag
-                            .attr("behindDoc")
-                            .is_some_and(|v| v == "1" || v == "true"),
-                        distance,
-                    });
-                }
-                "positionH" => {
-                    let place = position(reader, &tag, "positionH");
-                    if let Some(a) = anchor.as_mut() {
-                        a.h = place;
-                    }
-                }
-                "positionV" => {
-                    let place = position(reader, &tag, "positionV");
-                    if let Some(a) = anchor.as_mut() {
-                        a.v = place;
-                    }
-                }
-                "wrapSquare" | "wrapTight" | "wrapThrough" => {
-                    if let Some(a) = anchor.as_mut() {
-                        a.wrap = Wrap::Square;
-                    }
-                    depth += 1;
-                }
-                "wrapTopAndBottom" => {
-                    if let Some(a) = anchor.as_mut() {
-                        a.wrap = Wrap::TopBottom;
-                    }
-                    depth += 1;
-                }
-                "pic" => {
-                    let child = parse_pic(reader, env);
-                    rot = child.rot;
-                    content = child.content;
-                }
-                "wsp" => {
-                    let child = parse_wsp(reader, env);
-                    rot = child.rot;
-                    content = child.content;
-                }
-                "wgp" => {
-                    let (group, child_space) = parse_group(reader, env);
-                    content = group;
-                    if let Some(s) = child_space {
-                        space = s;
-                    }
-                }
-                "chart" | "relIds" | "simplePos" => reader.skip(),
-                _ => depth += 1,
-            },
-            Event::Empty(tag) => match tag.local() {
-                "extent" => {
-                    width = emu(&tag, "cx");
-                    height = emu(&tag, "cy");
-                }
-                "wrapSquare" | "wrapTight" | "wrapThrough" => {
-                    if let Some(a) = anchor.as_mut() {
-                        a.wrap = Wrap::Square;
-                    }
-                }
-                "wrapTopAndBottom" => {
-                    if let Some(a) = anchor.as_mut() {
-                        a.wrap = Wrap::TopBottom;
-                    }
-                }
-                "xfrm" => {
-                    flip = [
-                        tag.attr("flipH").is_some_and(|v| v == "1"),
-                        tag.attr("flipV").is_some_and(|v| v == "1"),
-                    ];
-                }
-                _ => {}
-            },
-            Event::End(_) => {
-                depth -= 1;
-                if depth == 0 {
-                    break;
-                }
-            }
-            Event::Eof => break,
-            Event::Text(_) => {}
-        }
-    }
-    (width > 0.0 && height > 0.0).then_some(Drawing {
-        width,
-        height,
-        rot,
-        flip,
-        content,
-        anchor,
-        space,
-    })
-}
-
-// -------------------------------------------------------------------- VML
-
-fn css_length(value: &str) -> Option<f32> {
-    let value = value.trim();
-    let split = value
-        .find(|c: char| !(c.is_ascii_digit() || c == '.' || c == '-'))
-        .unwrap_or(value.len());
-    let number: f32 = value[..split].parse().ok()?;
-    let unit = &value[split..];
-    Some(match unit {
-        "pt" | "" => number,
-        "in" => number * 72.0,
-        "cm" => number * 72.0 / 2.54,
-        "mm" => number * 72.0 / 25.4,
-        "px" => number * 0.75,
-        _ => number,
-    })
-}
-
-fn vml_shape(reader: &mut Reader<'_>, env: &Env<'_>, tag: &Tag<'_>, out: &mut Vec<Drawing>) {
-    let style = tag
-        .attr("style")
-        .map(|v| v.into_owned())
-        .unwrap_or_default();
-    let get = |key: &str| -> Option<String> {
-        style.split(';').find_map(|pair| {
-            let (name, value) = pair.split_once(':')?;
-            (name.trim() == key).then(|| value.trim().to_string())
-        })
-    };
-    let width = get("width").and_then(|v| css_length(&v)).unwrap_or(0.0);
-    let height = get("height").and_then(|v| css_length(&v)).unwrap_or(0.0);
-    let absolute = get("position").as_deref() == Some("absolute");
-    let left = get("margin-left")
-        .and_then(|v| css_length(&v))
-        .unwrap_or(0.0);
-    let top = get("margin-top")
-        .and_then(|v| css_length(&v))
-        .unwrap_or(0.0);
-    let h_rel = match get("mso-position-horizontal-relative").as_deref() {
-        Some("page") => Relative::Page,
-        Some("text") | Some("column") => Relative::Column,
-        _ => Relative::Margin,
-    };
-    let v_rel = match get("mso-position-vertical-relative").as_deref() {
-        Some("page") => Relative::Page,
-        Some("margin") => Relative::Margin,
-        Some("line") => Relative::Line,
-        _ => Relative::Paragraph,
-    };
-    let h_place = match get("mso-position-horizontal").as_deref() {
-        Some("center") => Place::Center,
-        Some("right") => Place::End,
-        Some("left") => Place::Start,
-        _ => Place::Offset(left),
-    };
-    let v_place = match get("mso-position-vertical").as_deref() {
-        Some("center") => Place::Center,
-        Some("bottom") => Place::Bottom,
-        Some("top") => Place::Top,
-        _ => Place::Offset(top),
-    };
-    let wrap = Wrap::Square;
-    let behind = get("z-index").is_some_and(|z| z.starts_with('-'));
-    let fill = tag
-        .attr("fillcolor")
-        .and_then(|v| parse_hex(v.trim().trim_start_matches('#')));
-    let stroke = tag
-        .attr("strokecolor")
-        .and_then(|v| parse_hex(v.trim().trim_start_matches('#')))
-        .map(|c| {
-            (
-                tag.attr("strokeweight")
-                    .and_then(|v| css_length(&v))
-                    .unwrap_or(0.75),
-                c,
-            )
-        });
-    let mut content = Content::Nothing;
-    let mut text = None;
-    loop {
-        match reader.next() {
-            Event::Start(inner) | Event::Empty(inner) => match inner.local() {
-                "imagedata" => {
-                    let id = inner.attr("r:id").or_else(|| inner.attr("relid"));
-                    if let Some(Related::Part(name)) = id.and_then(|id| env.rels.get(&id)) {
-                        content = Content::Picture {
-                            part: Some(Arc::from(name.as_str())),
-                            crop: [0.0; 4],
-                        };
-                    }
-                }
-                "txbxContent" => text = Some(parse_text_box(reader, env)),
-                "stroke" => {}
-                _ => {}
-            },
-            Event::End(name) if name.ends_with(tag.local()) => break,
-            Event::Eof => break,
-            _ => {}
-        }
-    }
-    if matches!(content, Content::Nothing) {
-        if fill.is_none() && stroke.is_none() && text.is_none() {
-            return;
-        }
-        content = Content::Shape {
-            preset: match tag.local() {
-                "oval" => "ellipse".into(),
-                "roundrect" => "roundRect".into(),
-                _ => "rect".into(),
-            },
-            fill,
-            line: stroke,
-            text: text.map(|blocks| TextBox {
-                blocks,
-                insets: [7.2, 3.6, 7.2, 3.6],
-                vertical_anchor: 0,
-            }),
-        };
-    }
-    if width <= 0.0 || height <= 0.0 {
-        return;
-    }
-    out.push(Drawing {
-        width,
-        height,
-        rot: 0.0,
-        flip: [false; 2],
-        content,
-        anchor: absolute.then_some(Anchor {
-            h: (h_rel, h_place),
-            v: (v_rel, v_place),
-            wrap,
-            behind,
-            distance: [0.0, 9.0, 0.0, 9.0],
-        }),
-        space: [0.0; 4],
-    });
-}
-
-/// Reads a `w:pict` or `w:object` whose start was just read.
-pub fn parse_pict(reader: &mut Reader<'_>, env: &Env<'_>) -> Vec<Drawing> {
-    let mut out = Vec::new();
-    let mut depth = 1;
-    loop {
-        match reader.next() {
-            Event::Start(tag) => match tag.local() {
-                "shape" | "rect" | "roundrect" | "oval" | "line" | "image" => {
-                    vml_shape(reader, env, &tag, &mut out)
-                }
-                "group" | "AlternateContent" | "Choice" => depth += 1,
-                "Fallback" => reader.skip(),
-                _ => depth += 1,
-            },
-            Event::End(_) => {
-                depth -= 1;
-                if depth == 0 {
-                    break;
-                }
-            }
-            Event::Eof => break,
-            // An empty shape with no picture draws nothing.
-            Event::Empty(_) | Event::Text(_) => {}
-        }
-    }
-    out
-}
-
-// ------------------------------------------------------------------ tables
 
 /// Which parts of a table style a cell takes, and what it adds up to.
 pub struct CellPlace {
@@ -1586,22 +1209,13 @@ pub fn parse_table(reader: &mut Reader<'_>, env: &Env<'_>) -> Table {
 mod tests {
     use super::*;
 
-    pub fn env_parts() -> (Styles, Numbering, Theme, Relations) {
-        (
-            Styles::default(),
-            Numbering::default(),
-            Theme::default(),
-            Relations::default(),
-        )
-    }
-
     fn parse(xml: &str) -> Vec<Block> {
-        let (styles, numbering, theme, rels) = env_parts();
+        let part = Arc::new(PartText::new(xml.into(), Default::default()));
         let env = Env {
-            styles: &styles,
-            numbering: &numbering,
-            theme: &theme,
-            rels: &rels,
+            styles: &Styles::default(),
+            numbering: &Numbering::default(),
+            theme: &Palette::default(),
+            part: &part,
             cell: None,
             depth: 0,
         };
@@ -1642,6 +1256,50 @@ mod tests {
             r#"<w:body><w:p><w:ins><w:r><w:t xml:space="preserve">new </w:t></w:r></w:ins><w:del><w:r><w:delText>old </w:delText></w:r></w:del><w:r><w:t>text</w:t></w:r><w:commentRangeStart w:id="1"/></w:p></w:body>"#,
         );
         assert_eq!(only_para(&blocks).text, "new text");
+    }
+
+    #[test]
+    fn paragraphs_whose_mark_is_deleted_join_the_next() {
+        let blocks = parse(
+            r#"<w:body><w:p><w:pPr><w:jc w:val="center"/><w:rPr><w:del w:id="1"/></w:rPr></w:pPr><w:r><w:t>one</w:t></w:r></w:p><w:p><w:pPr><w:jc w:val="right"/></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t>two</w:t></w:r></w:p><w:p/></w:body>"#,
+        );
+        assert_eq!(blocks.len(), 2);
+        let para = only_para(&blocks);
+        assert_eq!(para.text, "onetwo");
+        assert_eq!(para.props.align, Align::End);
+        assert!(para.styles[para.spans[1].style as usize].bold);
+    }
+
+    #[test]
+    fn check_boxes_of_old_forms_show_their_state() {
+        let field = |state: &str| {
+            format!(
+                r#"<w:r><w:fldChar w:fldCharType="begin"><w:ffData><w:checkBox>{state}</w:checkBox></w:ffData></w:fldChar></w:r><w:r><w:instrText> FORMCHECKBOX </w:instrText></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>"#
+            )
+        };
+        let (on, off) = (
+            field(r#"<w:default w:val="1"/>"#),
+            field(r#"<w:default w:val="0"/>"#),
+        );
+        let blocks = parse(&format!("<w:body><w:p>{on}{off}</w:p></w:body>"));
+        assert_eq!(only_para(&blocks).text, "\u{2612}\u{2610}");
+    }
+
+    #[test]
+    fn a_choice_with_something_unknown_gives_way_to_the_fallback() {
+        let blocks = parse(
+            r#"<w:body><w:p><mc:AlternateContent><mc:Choice Requires="wpi"><w:r><w:t>ink</w:t></w:r></mc:Choice><mc:Fallback><w:r><w:t>picture</w:t></w:r></mc:Fallback></mc:AlternateContent><w:r><w:t>!</w:t></w:r></w:p></w:body>"#,
+        );
+        assert_eq!(only_para(&blocks).text, "picture!");
+    }
+
+    #[test]
+    fn content_nested_too_deep_is_left_out() {
+        let deep = "<w:ins>".repeat(5_000) + "<w:r><w:t>x</w:t></w:r>" + &"</w:ins>".repeat(5_000);
+        let blocks = parse(&format!(
+            "<w:body><w:p>{deep}</w:p><w:p><w:r><w:t>after</w:t></w:r></w:p></w:body>"
+        ));
+        assert_eq!(blocks.len(), 2);
     }
 
     #[test]

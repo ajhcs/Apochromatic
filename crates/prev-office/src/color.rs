@@ -213,7 +213,7 @@ fn is_color_element(name: &str) -> bool {
     )
 }
 
-fn hex(value: &str) -> Option<Color> {
+pub fn hex(value: &str) -> Option<Color> {
     let value = value.trim().trim_start_matches('#');
     if value.len() != 6 {
         return None;
@@ -401,7 +401,7 @@ snow fffafa springgreen 00ff7f steelblue 4682b4 tan d2b48c teal 008080 thistle d
 tomato ff6347 turquoise 40e0d0 violet ee82ee wheat f5deb3 white ffffff whitesmoke f5f5f5 \
 yellow ffff00 yellowgreen 9acd32";
 
-fn preset_color(name: &str) -> Option<Color> {
+pub fn preset_color(name: &str) -> Option<Color> {
     let lower = name.to_ascii_lowercase();
     let spelled = if let Some(rest) = lower.strip_prefix("dk") {
         format!("dark{rest}")

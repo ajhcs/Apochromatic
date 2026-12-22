@@ -43,6 +43,30 @@ impl<'a> Tag<'a> {
         }
     }
 
+    /// The namespaces it declares, as they are written.
+    pub fn declarations(&self) -> String {
+        let mut out = String::new();
+        let mut rest = self.attrs.trim();
+        while let Some(equals) = rest.find('=') {
+            let after = rest[equals + 1..].trim_start();
+            let Some(quote) = after.chars().next().filter(|c| matches!(c, '"' | '\'')) else {
+                break;
+            };
+            let Some(end) = after[1..].find(quote) else {
+                break;
+            };
+            let name = rest[..equals].trim();
+            if name.starts_with("xmlns") {
+                out.push_str(name);
+                out.push('=');
+                out.push_str(&after[..end + 2]);
+                out.push(' ');
+            }
+            rest = after[end + 2..].trim_start();
+        }
+        out
+    }
+
     /// An attribute as a number; hexadecimal colour values do not parse.
     pub fn num(&self, key: &str) -> Option<f32> {
         let value = self.attr(key)?;
@@ -201,6 +225,23 @@ impl<'a> Reader<'a> {
                 Event::Eof => return,
                 _ => {}
             }
+        }
+    }
+}
+
+/// Whether elements in `text` stand inside each other deeper than `limit`.
+pub fn deeper_than(text: &str, limit: usize) -> bool {
+    let mut reader = Reader::new(text);
+    let mut depth = 0usize;
+    loop {
+        match reader.next() {
+            Event::Start(_) => depth += 1,
+            Event::End(_) => depth = depth.saturating_sub(1),
+            Event::Eof => return false,
+            _ => {}
+        }
+        if depth > limit {
+            return true;
         }
     }
 }

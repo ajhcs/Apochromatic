@@ -199,6 +199,151 @@ pub fn slide(job: Job<'_>) {
     }
 }
 
+/// What drawing a picture, shape, chart or diagram of a Word document needs.
+pub struct DrawingJob<'d> {
+    pub package: &'d Package,
+    pub fonts: &'d Fonts,
+    pub palette: &'d Palette,
+    /// The text of the theme part.
+    pub theme: Option<&'d str>,
+    pub relations: Arc<Relations>,
+    pub pdf: &'d mut Pdf,
+    pub canvas: &'d mut Canvas,
+}
+
+/// Draws what the first `a:graphicData` in `root` holds into `area`. The text
+/// in shapes is left to the document: see [`text_places`].
+pub fn drawing(job: DrawingJob<'_>, root: Node<'_>, area: Rect) {
+    let Some(content) = graphic(root) else {
+        return;
+    };
+    let theme = job.theme.and_then(package::parse);
+    let scene = Scene {
+        theme: theme
+            .as_ref()
+            .map(|document| Theme::from_root(document.root_element()))
+            .unwrap_or_default(),
+        default_text: None,
+        text_styles: None,
+        layout_ph: Vec::new(),
+        master_ph: Vec::new(),
+        budget: Cell::new(MAX_SHAPES),
+        size: (area.width, area.height),
+        background: None,
+        labels: RefCell::new(None),
+        shadows: RefCell::new(HashMap::new()),
+        theme_relations: None,
+    };
+    let mut render = Render {
+        package: job.package,
+        fonts: job.fonts,
+        palette: Arc::new(job.palette.clone()),
+        pdf: job.pdf,
+        canvas: job.canvas,
+        relations: job.relations,
+        number: 0,
+        links: &mut Vec::new(),
+        slides: &HashMap::new(),
+        inherited: Vec::new(),
+    };
+    let context = Context {
+        frame: Frame::fitting(content, area),
+        group_fill: None,
+        role: Role::Slide,
+    };
+    match content.tag_name().name() {
+        "wsp" => draw_shape(&scene, &mut render, &context, content),
+        "pic" if own_place(content).is_some() => {
+            draw_picture(&scene, &mut render, &context, content);
+        }
+        "pic" => {
+            if let Some(fill) = child(content, "blipFill") {
+                draw_blip(&mut render, fill, area, None, None);
+            }
+        }
+        "wgp" | "wpc" => draw_children(&scene, &mut render, &context, content),
+        "chart" => {
+            let part = attr_ns(content, "id").and_then(|id| render.relations.part(id));
+            if let Some(part) = part.map(str::to_string) {
+                render.canvas.save();
+                render.canvas.transform(Affine::translate(area.x, area.y));
+                let local = Rect {
+                    x: 0.0,
+                    y: 0.0,
+                    ..area
+                };
+                chart::draw(&mut render, &part, local);
+                render.canvas.restore();
+            }
+        }
+        "relIds" => draw_diagram(&scene, &mut render, &context, content, &Xfrm::filling(area)),
+        _ => {}
+    }
+}
+
+/// The picture, shape, group, chart or diagram of a Word drawing.
+fn graphic<'a>(root: Node<'a>) -> Option<Node<'a>> {
+    root.descendants()
+        .find(|node| node.is_element() && node.tag_name().name() == "graphicData")?
+        .first_element_child()
+}
+
+fn own_place(node: Node<'_>) -> Option<Xfrm> {
+    let properties = child(node, "spPr").or_else(|| child(node, "grpSpPr"))?;
+    child(properties, "xfrm").and_then(Xfrm::read)
+}
+
+/// The place for text in a shape of a Word drawing.
+pub struct TextPlace<'a> {
+    pub shape: Node<'a>,
+    pub width: f32,
+    pub height: f32,
+    /// From the place's own top left to the page.
+    pub to_page: Affine,
+}
+
+/// Where the shapes of a Word drawing in `area` have room for text.
+pub fn text_places<'a>(root: Node<'a>, area: Rect) -> Vec<TextPlace<'a>> {
+    let mut found = Vec::new();
+    if let Some(content) = graphic(root) {
+        let frame = Frame::fitting(content, area);
+        if content.tag_name().name() == "wsp" {
+            found.extend(text_place(content, &frame));
+        } else {
+            places_in(content, &frame, &mut found);
+        }
+    }
+    found
+}
+
+fn places_in<'a>(tree: Node<'a>, frame: &Frame, found: &mut Vec<TextPlace<'a>>) {
+    for node in shapes(tree) {
+        if found.len() >= MAX_SHAPES {
+            return;
+        }
+        match node.tag_name().name() {
+            "wsp" => found.extend(text_place(node, frame)),
+            "grpSp" if frame.depth < MAX_GROUP_DEPTH => {
+                if let Some(place) = own_place(node) {
+                    places_in(node, &frame.inside(&place), found);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+fn text_place<'a>(shape: Node<'a>, frame: &Frame) -> Option<TextPlace<'a>> {
+    let placed = frame.place(&own_place(shape)?);
+    let text = geometry::outline(child(shape, "spPr"), placed.width, placed.height).text;
+    Some(TextPlace {
+        shape,
+        width: text.width,
+        height: text.height,
+        to_page: Affine::translate(text.x, text.y).then(placed.text_transform()),
+    })
+}
+
 fn tree_of<'a>(root: Option<Node<'a>>) -> Option<Node<'a>> {
     child(child(root?, "cSld")?, "spTree")
 }
@@ -353,6 +498,33 @@ impl Frame {
         depth: 0,
     };
 
+    /// The frame in which `content`, a Word drawing, fills `area`: a drawing
+    /// says where it goes and how large it is apart from its shapes.
+    fn fitting(content: Node<'_>, area: Rect) -> Self {
+        let whole = Xfrm::filling(area);
+        let own = own_place(content);
+        let place = match content.tag_name().name() {
+            // A group turns with everything in it.
+            "wgp" => own.map(|own| Xfrm {
+                x: whole.x,
+                y: whole.y,
+                w: whole.w,
+                h: whole.h,
+                ..own
+            }),
+            "wsp" | "pic" => own.map(|own| Xfrm {
+                child_x: own.x,
+                child_y: own.y,
+                child_w: own.w,
+                child_h: own.h,
+                ..whole
+            }),
+            "relIds" => return Self::ROOT,
+            _ => None,
+        };
+        Self::ROOT.inside(&place.unwrap_or(whole))
+    }
+
     fn mirrored(&self) -> bool {
         self.flip_h != self.flip_v
     }
@@ -498,6 +670,19 @@ struct Xfrm {
 }
 
 impl Xfrm {
+    /// A group that fills `area` with children in its own coordinates.
+    fn filling(area: Rect) -> Self {
+        Self {
+            x: area.x,
+            y: area.y,
+            w: area.width,
+            h: area.height,
+            child_w: area.width,
+            child_h: area.height,
+            ..Self::default()
+        }
+    }
+
     fn read(node: Node<'_>) -> Option<Self> {
         let off = child(node, "off")?;
         let ext = child(node, "ext")?;
@@ -548,7 +733,7 @@ fn draw_children<'a>(
             continue;
         }
         match node.tag_name().name() {
-            "sp" | "cxnSp" => draw_shape(scene, render, context, node),
+            "sp" | "cxnSp" | "wsp" => draw_shape(scene, render, context, node),
             "pic" => draw_picture(scene, render, context, node),
             "grpSp" => draw_group(scene, render, context, node),
             "graphicFrame" => draw_frame(scene, render, context, node),

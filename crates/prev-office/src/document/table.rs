@@ -6,14 +6,14 @@ use std::sync::Arc;
 
 use super::body::{MAX_COLUMNS, parse_row};
 use super::columns::{Column, fit_columns};
-use super::flow::{Engine, Placed, RowAt};
+use super::flow::{Engine, Forced, Placed, RowAt};
 use super::frag::{Ctx, Frag, border_marks};
 use super::marks::{Item, Mark};
 use super::model::*;
 use super::props::{Align, Border, TcPr, Turn, VMerge, Width};
 use super::text::Shaped;
 use super::xml::Reader;
-use crate::types::Rect;
+use crate::types::{Affine, Rect};
 
 /// Column widths are found from this many cells at the start of a table, so
 /// that a table of any length starts to show at once.
@@ -195,7 +195,12 @@ impl Engine<'_> {
 
     /// The narrowest and the widest that `blocks` can be. Where the width is
     /// `stated`, text that surely fits it is not measured.
-    fn extents(&self, blocks: &[Block], stated: Option<f32>, ctx: &mut Ctx<'_>) -> (f32, f32) {
+    pub(super) fn extents(
+        &self,
+        blocks: &[Block],
+        stated: Option<f32>,
+        ctx: &mut Ctx<'_>,
+    ) -> (f32, f32) {
         let (mut least, mut most) = (0.0f32, 0.0f32);
         for block in blocks {
             let (a, b) = match block {
@@ -460,7 +465,7 @@ impl Engine<'_> {
         ctx: &mut Ctx<'_>,
         out: &mut Frag,
         y: &mut f32,
-    ) {
+    ) -> (f32, f32) {
         let head = &table.head;
         let rows = &table.rows;
         let widths = self.table_widths(head, first_rows(rows), width, ctx);
@@ -501,6 +506,7 @@ impl Engine<'_> {
             }
             at = end;
         }
+        (x, widths.iter().sum())
     }
 
     /// The widths of the columns of the table whose first row is at
@@ -511,13 +517,13 @@ impl Engine<'_> {
         rows_start: usize,
         available: f32,
     ) -> Arc<Vec<f32>> {
-        let key = (rows_start, available.to_bits());
+        let key = (rows_start, self.in_notes(), available.to_bits());
         if let Some(found) = self.sh.widths_cached(key) {
             return found;
         }
         let mut rows = Vec::new();
         let mut cells = 0;
-        let mut reader = Reader::from(&self.sh.text, rows_start);
+        let mut reader = Reader::from(self.text(), rows_start);
         while cells < MEASURED_CELLS
             && !(head.pr.fixed && rows.len() > 8)
             && let Some(row) = parse_row(&mut reader, &self.env, head, rows.len() as u32, 0)
@@ -548,7 +554,7 @@ impl Engine<'_> {
         let headers = self.header_rows(&head, rows_start, &widths);
         let (mut index, mut band, mut cut) = match &row_at {
             Some(r) => {
-                self.reader = Reader::from(&self.sh.text, r.offset);
+                self.reader = Reader::from(self.text(), r.offset);
                 (r.index, r.band, r.cut)
             }
             None => (0, 0, 0.0),
@@ -583,7 +589,7 @@ impl Engine<'_> {
             let group = self.layout_group(&rows, &head, &widths, above, &mut ctx);
             let count = group.len() as u32;
             let height: f32 = group.iter().map(|r| r.height).sum();
-            let limit = self.pg.bottom - self.pg.notes_h - self.group_notes_height(&group);
+            let limit = self.limit() - self.group_notes_height(&group);
             let avail = limit - y;
             let top_of_page = self.pg.at_top && !any;
             let fits = height - cut <= avail + 0.01;
@@ -623,7 +629,7 @@ impl Engine<'_> {
                         cut: cut_at.unwrap_or(cut),
                     }),
                     any: any || cut_at.is_some(),
-                    forced: false,
+                    forced: Forced::No,
                 };
             }
             y += height - cut;
@@ -649,7 +655,7 @@ impl Engine<'_> {
 
     /// The rows at the start of a table that every page of it repeats.
     fn header_rows(&self, head: &TableHead, rows_start: usize, widths: &[f32]) -> Vec<RowLay> {
-        let mut reader = Reader::from(&self.sh.text, rows_start);
+        let mut reader = Reader::from(self.text(), rows_start);
         let mut rows = Vec::new();
         while rows.len() < 8 {
             let at = rows.len() as u32;
@@ -680,7 +686,7 @@ impl Engine<'_> {
                 .iter()
                 .any(|c| c.pr.vmerge == Some(VMerge::Continue));
             if !continues {
-                self.reader = Reader::from(&self.sh.text, probe_at);
+                self.reader = Reader::from(self.text(), probe_at);
                 return;
             }
             next.last = !self.more_rows();
@@ -690,7 +696,7 @@ impl Engine<'_> {
 
     /// Whether another row follows in the table being read.
     fn more_rows(&self) -> bool {
-        super::body::next_is_row(&mut Reader::from(&self.sh.text, self.reader.position()))
+        super::body::next_is_row(&mut Reader::from(self.text(), self.reader.position()))
     }
 
     fn group_notes_height(&self, group: &[RowLay]) -> f32 {
@@ -772,10 +778,9 @@ fn paint_cell(
         out.push(Item {
             top: rect.y,
             bottom: rect.y + rect.height,
-            mark: Mark::Turned {
+            mark: Mark::Placed {
                 items: cell.frag.items.clone(),
-                angle,
-                at,
+                to: Affine::rotate(angle).then(Affine::translate(at.0, at.1)),
             },
         });
         return;

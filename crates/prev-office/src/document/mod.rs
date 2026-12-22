@@ -10,28 +10,32 @@
 
 mod body;
 mod columns;
+mod drawing;
+mod floats;
 mod flow;
 mod frag;
 mod marks;
+mod math;
 mod model;
 mod numbering;
+mod page;
 mod props;
 mod render;
 mod shared;
 mod styles;
 mod table;
 mod text;
-mod theme;
-mod xml;
+mod vml;
+pub(crate) mod xml;
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use prev_fonts::FontBook;
 
-use self::flow::{Engine, Restart};
+use self::flow::{Engine, PageOut, Restart, Total};
 use self::shared::Shared;
 use crate::image::Pictures;
 use crate::package::{self, Package};
@@ -41,6 +45,9 @@ use crate::{Error, Result};
 
 /// More pages than this are not laid out.
 const MAX_PAGES: usize = 100_000;
+/// How long a page that shows the number of pages waits for the layout to be
+/// complete.
+const COMPLETE_WITHIN: Duration = Duration::from_millis(8);
 
 /// Where a link on a page goes.
 #[derive(Debug, Clone, PartialEq)]
@@ -61,9 +68,9 @@ pub struct DocPage {
     pub pdf: Vec<u8>,
     pub links: Vec<DocLink>,
     pub size: (f32, f32),
-    /// Whether the page count that `NUMPAGES` fields show was settled when
-    /// the page was made; if not, make the page again once it is.
-    pub total_exact: bool,
+    /// Whether the page will always look like this. One that shows how many
+    /// pages there are has to be made again once the layout is complete.
+    pub settled: bool,
 }
 
 /// An entry of the outline built from headings.
@@ -95,7 +102,6 @@ pub struct Document {
     shared: Arc<Shared>,
     pictures: Arc<Pictures>,
     layout: Mutex<Layout>,
-    shows_total: OnceLock<bool>,
 }
 
 pub use crate::slide::Properties;
@@ -118,7 +124,6 @@ impl Document {
             shared,
             pictures: Arc::default(),
             layout: Mutex::new(layout),
-            shows_total: OnceLock::new(),
         })
     }
 
@@ -163,7 +168,7 @@ impl Document {
             return false;
         };
         let page = layout.restarts.len() - 1;
-        let mut engine = Engine::new(&self.shared, false, self.total_hint_for(layout));
+        let mut engine = Engine::new(&self.shared, false, None);
         let out = engine.run(&start);
         for (level, title) in out.headings {
             if layout.headings.len() < MAX_PAGES * 10 {
@@ -183,11 +188,6 @@ impl Document {
                 false
             }
         }
-    }
-
-    fn total_hint_for(&self, layout: &Layout) -> (usize, bool) {
-        let stated = self.shared.stated_pages.map_or(0, |n| n as usize);
-        (layout.restarts.len().max(stated), layout.done)
     }
 
     /// Lays out pages ahead for up to `budget`, stopping early when `cancel`
@@ -217,23 +217,6 @@ impl Document {
         self.page_count()
     }
 
-    /// Whether a header, footer or the body shows the number of pages, so a
-    /// page made before the count is settled would show a wrong number.
-    fn shows_total(&self) -> bool {
-        *self.shows_total.get_or_init(|| {
-            let shared = &self.shared;
-            shared.text.contains("NUMPAGES")
-                || shared.package.names().any(|name| {
-                    let lower = name.to_ascii_lowercase();
-                    (lower.contains("header") || lower.contains("footer"))
-                        && shared
-                            .package
-                            .text(name)
-                            .is_some_and(|text| text.contains("NUMPAGES"))
-                })
-        })
-    }
-
     /// Width and height of page `index` in points, from where it starts and
     /// without making it. `None` past the pages found so far.
     pub fn page_size(&self, index: usize) -> Option<(f32, f32)> {
@@ -244,69 +227,88 @@ impl Document {
 
     /// Page `index` (from 0), or an error past the end.
     pub fn page(&self, index: usize) -> Result<DocPage> {
-        let mut pdf = Pdf::with_pictures(Arc::clone(&self.pictures));
-        let (size, links, total_exact) = self.draw_page(index, &mut pdf)?;
+        let mut pdf = self.new_pdf();
+        let mut out = self.lay_out(index)?;
+        if !out.1 {
+            // The rest of a short document takes less time than showing the
+            // page twice would.
+            self.layout_step(&AtomicBool::new(false), COMPLETE_WITHIN);
+            if self.is_complete() {
+                out = self.lay_out(index)?;
+            }
+        }
+        let (out, settled) = out;
         Ok(DocPage {
+            size: out.size,
+            links: self.draw(&out, &mut pdf),
             pdf: pdf.finish(false),
-            links,
-            size,
-            total_exact,
+            settled,
         })
     }
 
     /// One compressed PDF with these pages, in this order.
     pub fn pdf(&self, pages: &[usize]) -> Result<Vec<u8>> {
-        let mut pdf = Pdf::with_pictures(Arc::clone(&self.pictures));
+        let mut pdf = self.new_pdf();
         for &index in pages {
-            self.draw_page(index, &mut pdf)?;
+            let mut out = self.lay_out(index)?;
+            if !out.1 {
+                self.layout_all();
+                out = self.lay_out(index)?;
+            }
+            self.draw(&out.0, &mut pdf);
         }
         Ok(pdf.finish(true))
     }
 
-    fn draw_page(&self, index: usize, pdf: &mut Pdf) -> Result<((f32, f32), Vec<DocLink>, bool)> {
-        if self.shows_total() {
-            self.layout_all();
-        }
-        let (start, total, bookmarks) = {
+    fn new_pdf(&self) -> Pdf {
+        Pdf::with_pictures(Arc::clone(&self.pictures)).with_fonts(self.shared.fonts.book())
+    }
+
+    /// A page's marks, and whether they will stay as they are.
+    fn lay_out(&self, index: usize) -> Result<(PageOut, bool)> {
+        let (start, total) = {
             let mut layout = self.locked();
             while layout.restarts.len() <= index && self.advance(&mut layout) {}
             let Some(start) = layout.restarts.get(index).cloned() else {
                 return Err(Error::Invalid("no such page".into()));
             };
-            (
-                start,
-                self.total_hint_for(&layout),
-                layout.bookmarks.clone(),
-            )
+            let in_section = |other: &&Restart| other.section == start.section;
+            let total = layout.done.then(|| Total {
+                pages: layout.restarts.len(),
+                section: layout.restarts.iter().filter(in_section).count(),
+            });
+            (start, total)
         };
-        let mut engine = Engine::new(&self.shared, true, total);
-        let out = engine.run(&start);
-        let (width, height) = out.size;
-        let mut canvas = pdf.page(width, height);
-        let found = render::draw(&self.shared, pdf, &mut canvas, &out.back, &out.items);
+        let out = Engine::new(&self.shared, true, total).run(&start);
+        let settled = total.is_some() || !out.asks_total;
+        Ok((out, settled))
+    }
+
+    fn draw(&self, page: &PageOut, pdf: &mut Pdf) -> Vec<DocLink> {
+        let mut canvas = pdf.page(page.size.0, page.size.1);
+        let found = render::draw(&self.shared, pdf, &mut canvas, &page.back, &page.items);
         let mut links = Vec::new();
         let mut web = Vec::new();
+        let layout = self.locked();
         for link in found {
-            match link.target {
+            let target = match link.target {
                 model::Link::External(address) => {
                     web.push((link.area, address.clone()));
-                    links.push(DocLink {
-                        area: link.area,
-                        target: Goto::Address(address),
-                    });
+                    Goto::Address(address)
                 }
-                model::Link::Bookmark(name) => {
-                    if let Some((page, y)) = bookmarks.get(&name) {
-                        links.push(DocLink {
-                            area: link.area,
-                            target: Goto::Page(*page, *y),
-                        });
-                    }
-                }
-            }
+                model::Link::Bookmark(name) => match layout.bookmarks.get(&name) {
+                    Some((page, y)) => Goto::Page(*page, *y),
+                    None => continue,
+                },
+            };
+            links.push(DocLink {
+                area: link.area,
+                target,
+            });
         }
+        drop(layout);
         pdf.finish_page(canvas, &web);
-        Ok(((width, height), links, total.1))
+        links
     }
 
     /// Headings found so far, in order.
@@ -315,43 +317,7 @@ impl Document {
     }
 
     pub fn properties(&self) -> Properties {
-        let mut found = Properties::default();
-        let read = |part: &str, fields: &mut dyn FnMut(&str, &str)| {
-            let Some(text) = self.shared.package.text(part) else {
-                return;
-            };
-            let mut reader = xml::Reader::new(&text);
-            let mut name = String::new();
-            loop {
-                match reader.next() {
-                    xml::Event::Start(tag) => name = tag.local().to_string(),
-                    xml::Event::Text(value) => {
-                        let value = xml::unescape(value);
-                        let value = value.trim();
-                        if !value.is_empty() {
-                            fields(&name, value);
-                        }
-                    }
-                    xml::Event::Eof => return,
-                    _ => {}
-                }
-            }
-        };
-        read("docProps/core.xml", &mut |name, value| match name {
-            "title" => found.title = value.to_string(),
-            "creator" => found.author = value.to_string(),
-            "subject" => found.subject = value.to_string(),
-            "keywords" => found.keywords = value.to_string(),
-            "created" => found.created = value.to_string(),
-            "modified" => found.modified = value.to_string(),
-            _ => {}
-        });
-        read("docProps/app.xml", &mut |name, value| {
-            if name == "Application" {
-                found.application = value.to_string();
-            }
-        });
-        found
+        crate::slide::properties(&self.shared.package)
     }
 }
 
@@ -426,6 +392,19 @@ mod tests {
         let count = document.layout_step(&cancel, Duration::from_secs(60));
         assert!(!count.exact);
         assert!(document.pages_found() <= 2);
+    }
+
+    #[test]
+    fn a_page_that_shows_the_page_count_never_shows_a_wrong_one() {
+        let count =
+            r#"<w:p><w:fldSimple w:instr="NUMPAGES"><w:r><w:t>2</w:t></w:r></w:fldSimple></w:p>"#;
+        let long = open(&format!("{count}{}", paragraphs(20_000)));
+        assert!(!long.page(0).unwrap().settled);
+        long.layout_all();
+        assert!(long.page(0).unwrap().settled);
+        assert!(long.page(1).unwrap().settled);
+        let short = open(count);
+        assert!(short.page(0).unwrap().settled);
     }
 
     #[test]

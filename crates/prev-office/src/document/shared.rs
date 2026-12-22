@@ -2,6 +2,7 @@
 //! styles, numbering, theme, settings, headers, footers and notes.
 
 use std::collections::HashMap;
+use std::fmt::Write;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use prev_fonts::{Face, FontBook, Style};
@@ -9,11 +10,13 @@ use prev_fonts::{Face, FontBook, Style};
 use super::body::{Env, blocks};
 use super::model::Block;
 use super::numbering::Numbering;
-use super::props::{Name, PartKind, PartWhich, SectPr, parse_sectpr};
+use super::props::{NoteNumbers, PartKind, PartWhich, SectPr, parse_sectpr};
 use super::styles::Styles;
-use super::theme::Theme;
 use super::xml::{Event, Reader};
-use crate::package::{Package, Relations};
+use crate::color::{Palette, hex};
+use crate::package::{self, Package, Relations, attr_ns, children};
+use crate::slide::{EmbeddedFont, EmbeddedFonts, Fonts};
+use crate::types::Color;
 use crate::{Error, Result};
 
 #[derive(Debug, Clone)]
@@ -22,8 +25,9 @@ pub struct Settings {
     pub even_odd: bool,
     pub compat_mode: u32,
     /// How footnotes and endnotes are numbered.
-    pub note_format: [Name; 2],
-    pub note_restart_each_page: bool,
+    pub notes: [NoteNumbers; 2],
+    /// Pages show the document's background colour.
+    pub background: bool,
 }
 
 impl Default for Settings {
@@ -32,17 +36,13 @@ impl Default for Settings {
             default_tab: 36.0,
             even_odd: false,
             compat_mode: 12,
-            note_format: [Arc::from("decimal"), Arc::from("lowerRoman")],
-            note_restart_each_page: false,
+            notes: Default::default(),
+            background: false,
         }
     }
 }
 
 impl Settings {
-    pub fn note_formats(&self) -> [&str; 2] {
-        [&self.note_format[0], &self.note_format[1]]
-    }
-
     fn parse(text: &str) -> Self {
         let mut settings = Settings::default();
         let mut reader = Reader::new(text);
@@ -66,14 +66,11 @@ impl Settings {
                             settings.compat_mode = tag.int("val").unwrap_or(12).clamp(0, 99) as u32;
                         }
                     }
-                    "numFmt" => {
-                        if let (Some(kind), Some(v)) = (notes, tag.attr("val")) {
-                            settings.note_format[kind] = Arc::from(v.as_ref());
+                    "displayBackgroundShape" => settings.background = tag.on("val"),
+                    "numFmt" | "numStart" | "numRestart" => {
+                        if let Some(kind) = notes {
+                            settings.notes[kind].apply(&tag);
                         }
-                    }
-                    "numRestart" if notes == Some(0) => {
-                        settings.note_restart_each_page =
-                            tag.attr("val").as_deref() == Some("eachPage");
                     }
                     _ => {}
                 },
@@ -89,48 +86,133 @@ impl Settings {
     }
 }
 
-/// A header, footer or notes part with its relationships.
+/// The body, a header, a footer or the notes, with its relationships.
+#[derive(Debug)]
 pub struct PartText {
     pub text: Arc<str>,
     pub rels: Arc<Relations>,
+    /// The namespaces its root element declares.
+    namespaces: OnceLock<String>,
 }
 
-/// The faces a document has asked for.
-pub struct Fonts {
-    book: Arc<FontBook>,
-    cache: Mutex<HashMap<String, [Option<Arc<Face>>; 4]>>,
-}
-
-impl Fonts {
-    fn new(book: Arc<FontBook>) -> Self {
+impl PartText {
+    pub fn new(text: Arc<str>, rels: Arc<Relations>) -> Self {
         Self {
-            book,
-            cache: Mutex::default(),
+            text,
+            rels,
+            namespaces: OnceLock::new(),
         }
     }
 
-    pub fn face(&self, family: &str, bold: bool, italic: bool) -> Arc<Face> {
-        let slot = usize::from(bold) | usize::from(italic) << 1;
-        let cache = self.cache.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(face) = cache.get(family).and_then(|row| row[slot].clone()) {
-            return face;
+    /// The element between two places as a document of its own, inside a root
+    /// that declares the names it uses, and where in it the element starts.
+    pub fn element(&self, start: usize, end: usize) -> (String, usize) {
+        let source = self.text.get(start..end).unwrap_or("");
+        let known = self.namespaces.get_or_init(|| declared(&self.text));
+        let mut out = format!("<part {known}");
+        for prefix in prefixes(source) {
+            if !known.contains(&format!("xmlns:{prefix}=")) {
+                let _ = write!(out, " xmlns:{prefix}=\"urn:{prefix}/relationships\"");
+            }
         }
-        drop(cache);
-        let face = self.book.closest(family, Style { bold, italic });
-        let mut cache = self.cache.lock().unwrap_or_else(PoisonError::into_inner);
-        cache.entry(family.to_string()).or_default()[slot] = Some(face.clone());
-        face
+        out.push('>');
+        let offset = out.len();
+        out.push_str(source);
+        out.push_str("</part>");
+        (out, offset)
     }
+}
 
-    /// A face with `character`, `like` when it has it.
-    pub fn covering(&self, character: char, like: &Arc<Face>) -> Arc<Face> {
-        if like.has(character) {
-            return like.clone();
+/// The namespace declarations of the root element.
+fn declared(text: &str) -> String {
+    let mut reader = Reader::new(text);
+    loop {
+        match reader.next() {
+            Event::Start(tag) => return tag.declarations(),
+            Event::Eof => return String::new(),
+            _ => {}
         }
-        self.book
-            .with_character(character, like)
-            .unwrap_or_else(|| like.clone())
     }
+}
+
+/// Every name in `text` that has a colon after it, which takes in all the
+/// prefixes; what is not one does no harm.
+fn prefixes(text: &str) -> Vec<&str> {
+    let mut found: Vec<&str> = Vec::new();
+    for (at, _) in text.match_indices(':') {
+        let name = |c: char| c.is_ascii_alphanumeric() || c == '_';
+        let head = &text[..at];
+        let start = head
+            .char_indices()
+            .rev()
+            .take_while(|(_, c)| name(*c))
+            .last()
+            .map_or(at, |(start, _)| start);
+        let prefix = &head[start..];
+        let usable = prefix.starts_with(|c: char| c.is_ascii_alphabetic())
+            && !prefix.to_ascii_lowercase().starts_with("xml");
+        if usable && prefix.len() < 32 && !found.contains(&prefix) && found.len() < 64 {
+            found.push(prefix);
+        }
+    }
+    found
+}
+
+/// The fonts saved in the document, from its font table.
+fn embedded_fonts(package: &Package, part: &str) -> EmbeddedFonts {
+    let mut found = EmbeddedFonts::new();
+    let Some(text) = package.text(part).filter(|text| text.contains(":embed")) else {
+        return found;
+    };
+    let relations = package.relations(part);
+    let Some(document) = package::parse(&text) else {
+        return found;
+    };
+    for font in children(document.root_element(), "font") {
+        let value = |name: &str| {
+            font.attributes()
+                .find(|a| a.name() == name)
+                .map(|a| a.value())
+        };
+        let Some(name) = value("name") else { continue };
+        let kinds = [
+            "embedRegular",
+            "embedBold",
+            "embedItalic",
+            "embedBoldItalic",
+        ];
+        let files = kinds.map(|kind| {
+            let node = package::child(font, kind)?;
+            let key = node.attributes().find(|a| a.name() == "fontKey")?.value();
+            Some(EmbeddedFont {
+                part: relations.part(attr_ns(node, "id")?)?.to_string(),
+                key: font_key(key),
+            })
+        });
+        if files.iter().any(Option::is_some) {
+            found.insert(name.to_lowercase(), files);
+        }
+    }
+    found
+}
+
+/// The bytes a font file is mixed with: its GUID read from the end.
+fn font_key(guid: &str) -> Option<[u8; 16]> {
+    let digits: Vec<u8> = guid
+        .chars()
+        .filter_map(|c| c.to_digit(16))
+        .map(|digit| digit as u8)
+        .collect();
+    let mut key: [u8; 16] = digits
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|[high, low]| high << 4 | low)
+        .collect::<Vec<u8>>()
+        .try_into()
+        .ok()?;
+    key.reverse();
+    Some(key)
 }
 
 #[derive(Default)]
@@ -143,6 +225,10 @@ struct Scan {
 /// A notes part and where each note starts in it.
 type Notes = (Option<Arc<PartText>>, HashMap<i64, NoteAt>);
 
+/// Where a table's rows start, whether that is in the endnotes, and the width
+/// of the column it is in.
+type TableKey = (usize, bool, u32);
+
 /// A note's place in its part.
 #[derive(Clone, Copy)]
 struct NoteAt {
@@ -151,11 +237,14 @@ struct NoteAt {
 
 pub struct Shared {
     pub package: Arc<Package>,
-    pub text: Arc<str>,
-    pub rels: Arc<Relations>,
+    pub body: Arc<PartText>,
     pub styles: Styles,
     pub numbering: Numbering,
-    pub theme: Theme,
+    pub theme: Palette,
+    /// The text of the theme part, for the effects that shapes name.
+    pub theme_part: Option<Arc<str>>,
+    /// The colour of every page.
+    pub background: Option<Color>,
     pub settings: Settings,
     pub fonts: Fonts,
     pub stated_pages: Option<u32>,
@@ -163,8 +252,9 @@ pub struct Shared {
     parts: Mutex<HashMap<String, Option<Arc<PartText>>>>,
     footnotes: OnceLock<Notes>,
     endnotes: OnceLock<Notes>,
+    endnote_order: OnceLock<Vec<(i64, u32)>>,
     heights: Mutex<HashMap<(i64, bool, u32), f32>>,
-    widths: Mutex<HashMap<(usize, u32), Arc<Vec<f32>>>>,
+    widths: Mutex<HashMap<TableKey, Arc<Vec<f32>>>>,
 }
 
 impl Shared {
@@ -181,9 +271,11 @@ impl Shared {
         }
         let rels = package.relations(&main);
         let kind = |name: &str| rels.of_kind(name).map(str::to_string);
-        let theme = kind("theme")
-            .and_then(|part| package.text(&part))
-            .map(|text| Theme::parse(&text))
+        let theme_part = kind("theme").and_then(|part| package.text(&part));
+        let theme = theme_part
+            .as_deref()
+            .and_then(package::parse)
+            .map(|document| Palette::from_theme(document.root_element()))
             .unwrap_or_default();
         let styles = kind("styles")
             .and_then(|part| package.text(&part))
@@ -197,28 +289,38 @@ impl Shared {
             .and_then(|part| package.text(&part))
             .map(|text| Settings::parse(&text))
             .unwrap_or_default();
+        let embedded = kind("fontTable")
+            .map(|part| embedded_fonts(&package, &part))
+            .unwrap_or_default();
+        let background = settings.background.then(|| background_of(&text)).flatten();
         let stated_pages = package.text("docProps/app.xml").and_then(|text| {
             let at = text.find("<Pages>")? + 7;
             let end = text[at..].find('<')?;
             text[at..at + end].trim().parse().ok()
         });
         Ok(Self {
+            fonts: Fonts::new(book, package.clone(), embedded),
             package,
-            text,
-            rels,
+            body: Arc::new(PartText::new(text, rels)),
             styles,
             numbering,
             theme,
+            theme_part,
+            background,
             settings,
-            fonts: Fonts::new(book),
             stated_pages,
             scan: Mutex::default(),
             parts: Mutex::default(),
             footnotes: OnceLock::new(),
             endnotes: OnceLock::new(),
+            endnote_order: OnceLock::new(),
             heights: Mutex::default(),
             widths: Mutex::default(),
         })
+    }
+
+    pub fn face(&self, family: &str, bold: bool, italic: bool) -> Arc<Face> {
+        self.fonts.face(family, Style { bold, italic })
     }
 
     /// The properties of section `index`, found by reading ahead only as far
@@ -227,12 +329,12 @@ impl Shared {
         let mut scan = self.scan.lock().unwrap_or_else(PoisonError::into_inner);
         while scan.found.len() <= index && !scan.done {
             let from = scan.at;
-            match self.text[from..].find("<w:sectPr") {
+            match self.body.text[from..].find("<w:sectPr") {
                 Some(offset) => {
                     let at = from + offset;
-                    let mut reader = Reader::from(&self.text, at);
+                    let mut reader = Reader::from(&self.body.text, at);
                     let _ = reader.next();
-                    let props = parse_sectpr(&mut reader);
+                    let props = parse_sectpr(&mut reader, &self.theme);
                     scan.at = reader.position();
                     scan.found.push(props);
                 }
@@ -253,12 +355,10 @@ impl Shared {
         if let Some(found) = parts.get(&name) {
             return found.clone();
         }
-        let loaded = self.package.text(&name).map(|text| {
-            Arc::new(PartText {
-                text,
-                rels: self.package.relations(&name),
-            })
-        });
+        let loaded = self
+            .package
+            .text(&name)
+            .map(|text| Arc::new(PartText::new(text, self.package.relations(&name))));
         parts.insert(name, loaded.clone());
         loaded
     }
@@ -278,7 +378,7 @@ impl Shared {
                 .iter()
                 .find(|(k, w, _)| *k == kind && *w == which)
             {
-                return self.part(id, &self.rels);
+                return self.part(id, &self.body.rels);
             }
         }
         None
@@ -288,7 +388,7 @@ impl Shared {
         let cell = if end { &self.endnotes } else { &self.footnotes };
         cell.get_or_init(|| {
             let wanted = if end { "endnotes" } else { "footnotes" };
-            let Some(name) = self.rels.of_kind(wanted).map(str::to_string) else {
+            let Some(name) = self.body.rels.of_kind(wanted).map(str::to_string) else {
                 return (None, HashMap::new());
             };
             let Some(text) = self.package.text(&name) else {
@@ -310,26 +410,29 @@ impl Shared {
                     break;
                 }
             }
-            let part = Arc::new(PartText {
-                text,
-                rels: self.package.relations(&name),
-            });
+            let part = Arc::new(PartText::new(text, self.package.relations(&name)));
             (Some(part), index)
         })
     }
 
+    /// The part that holds the endnotes and where the text of the `n`th one
+    /// in the body starts in it, with the number it has: 0 when its author
+    /// typed the mark.
+    pub fn endnote(&self, n: usize) -> Option<(&Arc<PartText>, usize, u32)> {
+        let (part, index) = self.notes(true);
+        let part = part.as_ref()?;
+        let order = self
+            .endnote_order
+            .get_or_init(|| endnote_order(&self.body.text));
+        let (id, number) = order.get(n)?;
+        let mut reader = Reader::from(&part.text, index.get(id)?.start);
+        reader.next();
+        Some((part, reader.position(), *number))
+    }
+
     /// The blocks of a header or footer part.
-    pub fn part_blocks(&self, part: &PartText, env_base: &Env<'_>) -> Vec<Block> {
-        let env = Env {
-            styles: env_base.styles,
-            numbering: env_base.numbering,
-            theme: env_base.theme,
-            rels: &part.rels,
-            cell: None,
-            depth: 0,
-        };
-        let mut reader = Reader::new(&part.text);
-        blocks(&mut reader, &env)
+    pub fn part_blocks(&self, part: &Arc<PartText>, env: &Env<'_>) -> Vec<Block> {
+        blocks(&mut Reader::new(&part.text), &env.of_part(part))
     }
 
     pub fn note_height_cached(&self, key: (i64, bool, u32)) -> Option<f32> {
@@ -346,12 +449,12 @@ impl Shared {
 
     /// The column widths found for the table at a place in the text, in a
     /// column of text of some width.
-    pub fn widths_cached(&self, key: (usize, u32)) -> Option<Arc<Vec<f32>>> {
+    pub fn widths_cached(&self, key: TableKey) -> Option<Arc<Vec<f32>>> {
         let widths = self.widths.lock().unwrap_or_else(PoisonError::into_inner);
         widths.get(&key).cloned()
     }
 
-    pub fn widths_store(&self, key: (usize, u32), found: Arc<Vec<f32>>) {
+    pub fn widths_store(&self, key: TableKey, found: Arc<Vec<f32>>) {
         let mut widths = self.widths.lock().unwrap_or_else(PoisonError::into_inner);
         if widths.len() < 100_000 {
             widths.insert(key, found);
@@ -359,20 +462,71 @@ impl Shared {
     }
 
     /// The paragraphs of a footnote or endnote.
-    pub fn note(&self, id: i64, end: bool, env_base: &Env<'_>) -> Option<Vec<Block>> {
+    pub fn note(&self, id: i64, end: bool, env: &Env<'_>) -> Option<Vec<Block>> {
         let (part, index) = self.notes(end);
         let part = part.as_ref()?;
         let at = index.get(&id)?;
         let mut reader = Reader::from(&part.text, at.start);
         let _ = reader.next();
-        let env = Env {
-            styles: env_base.styles,
-            numbering: env_base.numbering,
-            theme: env_base.theme,
-            rels: &part.rels,
-            cell: None,
-            depth: 0,
-        };
-        Some(blocks(&mut reader, &env))
+        Some(blocks(&mut reader, &env.of_part(part)))
+    }
+}
+
+/// The colour of `w:background`, which stands before the body.
+fn background_of(text: &str) -> Option<Color> {
+    let mut reader = Reader::new(text);
+    loop {
+        match reader.next() {
+            Event::Start(tag) | Event::Empty(tag) if tag.local() == "background" => {
+                return tag.attr("color").and_then(|text| hex(&text));
+            }
+            Event::Start(tag) if tag.local() == "body" => return None,
+            Event::Eof => return None,
+            _ => {}
+        }
+    }
+}
+
+/// The ids of the endnotes in the order the body refers to them.
+fn endnote_order(text: &str) -> Vec<(i64, u32)> {
+    let mut found = Vec::new();
+    let mut number = 0;
+    let mut from = 0;
+    while let Some(at) = text[from..].find("<w:endnoteReference ") {
+        let mut reader = Reader::from(text, from + at);
+        if let Event::Start(tag) | Event::Empty(tag) = reader.next()
+            && let Some(id) = tag.int("id")
+        {
+            let custom = tag.attr("customMarkFollows").is_some() && tag.on("customMarkFollows");
+            number += u32::from(!custom);
+            found.push((id, if custom { 0 } else { number }));
+        }
+        from = reader.position();
+    }
+    found
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_font_key_is_its_guid_from_the_end() {
+        let key = font_key("{1DFC2C9C-0B1F-4F8A-9D77-0123456789AB}").unwrap();
+        assert_eq!(key[0], 0xAB);
+        assert_eq!(key[15], 0x1D);
+        assert!(font_key("{12}").is_none());
+    }
+
+    #[test]
+    fn an_element_is_read_with_the_names_its_part_declares() {
+        let text = r#"<w:a xmlns:w="urn:w" other="1"><w:b x:id="7">t</w:b></w:a>"#;
+        let part = PartText::new(Arc::from(text), Arc::default());
+        let start = text.find("<w:b").unwrap();
+        let (xml, offset) = part.element(start, start + 21);
+        assert_eq!(&xml[offset..offset + 4], "<w:b");
+        let document = package::parse(&xml).unwrap();
+        let node = document.root_element().first_element_child().unwrap();
+        assert_eq!(attr_ns(node, "id"), Some("7"));
     }
 }

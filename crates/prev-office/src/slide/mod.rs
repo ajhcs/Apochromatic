@@ -1,7 +1,7 @@
 //! Reads a deck and draws its slides: backgrounds, shapes, pictures, groups
 //! and what a placeholder takes from its layout and master.
 
-mod draw;
+pub(crate) mod draw;
 pub(crate) mod paint;
 mod recolor;
 mod shadow;
@@ -150,39 +150,7 @@ impl Presentation {
     }
 
     pub fn properties(&self) -> Properties {
-        let mut found = Properties::default();
-        let read = |part: &str, fields: &mut dyn FnMut(&str, &str)| {
-            let Some(text) = self.package.text(part) else {
-                return;
-            };
-            let Some(document) = package::parse(&text) else {
-                return;
-            };
-            for node in document
-                .root_element()
-                .children()
-                .filter(|n| n.is_element())
-            {
-                if let Some(value) = node.text() {
-                    fields(node.tag_name().name(), value.trim());
-                }
-            }
-        };
-        read("docProps/core.xml", &mut |name, value| match name {
-            "title" => found.title = value.to_string(),
-            "creator" => found.author = value.to_string(),
-            "subject" => found.subject = value.to_string(),
-            "keywords" => found.keywords = value.to_string(),
-            "created" => found.created = value.to_string(),
-            "modified" => found.modified = value.to_string(),
-            _ => {}
-        });
-        read("docProps/app.xml", &mut |name, value| {
-            if name == "Application" {
-                found.application = value.to_string();
-            }
-        });
-        found
+        properties(&self.package)
     }
 
     pub fn slide(&self, index: usize) -> Result<Slide> {
@@ -235,6 +203,43 @@ impl Presentation {
     }
 }
 
+/// What the file says of itself.
+pub(crate) fn properties(package: &Package) -> Properties {
+    let mut found = Properties::default();
+    let read = |part: &str, fields: &mut dyn FnMut(&str, &str)| {
+        let Some(text) = package.text(part) else {
+            return;
+        };
+        let Some(document) = package::parse(&text) else {
+            return;
+        };
+        for node in document
+            .root_element()
+            .children()
+            .filter(|n| n.is_element())
+        {
+            if let Some(value) = node.text() {
+                fields(node.tag_name().name(), value.trim());
+            }
+        }
+    };
+    read("docProps/core.xml", &mut |name, value| match name {
+        "title" => found.title = value.to_string(),
+        "creator" => found.author = value.to_string(),
+        "subject" => found.subject = value.to_string(),
+        "keywords" => found.keywords = value.to_string(),
+        "created" => found.created = value.to_string(),
+        "modified" => found.modified = value.to_string(),
+        _ => {}
+    });
+    read("docProps/app.xml", &mut |name, value| {
+        if name == "Application" {
+            found.application = value.to_string();
+        }
+    });
+    found
+}
+
 /// The type of the placeholder a shape stands for, if it is one.
 fn placeholder_type(shape: Node<'_>) -> Option<&str> {
     let properties = shape
@@ -244,7 +249,16 @@ fn placeholder_type(shape: Node<'_>) -> Option<&str> {
     Some(placeholder.attribute("type").unwrap_or("obj"))
 }
 
-type EmbeddedFonts = HashMap<String, [Option<String>; 4]>;
+/// Font parts by the family's name in lowercase: regular, bold, italic and
+/// both.
+pub(crate) type EmbeddedFonts = HashMap<String, [Option<EmbeddedFont>; 4]>;
+
+#[derive(Debug, Clone)]
+pub(crate) struct EmbeddedFont {
+    pub part: String,
+    /// What the start of the file is scrambled with, as Word does.
+    pub key: Option<[u8; 16]>,
+}
 
 fn embedded_fonts(root: Node<'_>, relations: &Relations) -> EmbeddedFonts {
     let mut found = EmbeddedFonts::new();
@@ -264,7 +278,10 @@ fn embedded_fonts(root: Node<'_>, relations: &Relations) -> EmbeddedFonts {
                 .and_then(|node| attr_ns(node, "id"))
                 .and_then(|id| relations.part(id))
             {
-                slots[slot] = Some(part.to_string());
+                slots[slot] = Some(EmbeddedFont {
+                    part: part.to_string(),
+                    key: None,
+                });
             }
         }
     }
@@ -311,11 +328,16 @@ pub struct Fonts {
     book: Arc<FontBook>,
     package: Arc<Package>,
     embedded: EmbeddedFonts,
-    cache: Mutex<HashMap<(String, Style), Arc<Face>>>,
+    /// By family as it was asked for, then by style as [`slot_of`] says.
+    cache: Mutex<HashMap<String, [Option<Arc<Face>>; 4]>>,
+}
+
+fn slot_of(style: Style) -> usize {
+    usize::from(style.bold) + 2 * usize::from(style.italic)
 }
 
 impl Fonts {
-    fn new(book: Arc<FontBook>, package: Arc<Package>, embedded: EmbeddedFonts) -> Self {
+    pub(crate) fn new(book: Arc<FontBook>, package: Arc<Package>, embedded: EmbeddedFonts) -> Self {
         Self {
             book,
             package,
@@ -329,32 +351,30 @@ impl Fonts {
     }
 
     pub fn face(&self, family: &str, style: Style) -> Arc<Face> {
-        let key = (family.to_lowercase(), style);
-        if let Some(found) = self
-            .cache
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .get(&key)
-        {
-            return found.clone();
+        let cache = || self.cache.lock().unwrap_or_else(PoisonError::into_inner);
+        let slot = slot_of(style);
+        if let Some(found) = cache().get(family).and_then(|faces| faces[slot].clone()) {
+            return found;
         }
         let face = self
-            .embedded_face(&key.0, family, style)
+            .embedded_face(family, style)
             .unwrap_or_else(|| self.book.closest(family, style));
-        self.cache
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(key, face.clone());
+        cache().entry(family.to_string()).or_default()[slot] = Some(face.clone());
         face
     }
 
-    fn embedded_face(&self, lower: &str, family: &str, style: Style) -> Option<Arc<Face>> {
-        let slots = self.embedded.get(lower)?;
-        let slot = usize::from(style.bold) + 2 * usize::from(style.italic);
-        let part = slots[slot].as_ref()?;
-        let bytes = self.package.bytes(part)?;
-        let font = font_from_embedded(&bytes)?;
-        Face::from_bytes(family, font, style)
+    fn embedded_face(&self, family: &str, style: Style) -> Option<Arc<Face>> {
+        let slots = self.embedded.get(&family.to_lowercase())?;
+        let font = slots[slot_of(style)].as_ref()?;
+        let mut bytes = self.package.bytes(&font.part)?.to_vec();
+        if let Some(key) = font.key {
+            // The first 32 bytes are mixed with the key (ECMA-376 part 4,
+            // 17.8.1).
+            for (at, byte) in bytes.iter_mut().take(32).enumerate() {
+                *byte ^= key[at % 16];
+            }
+        }
+        Face::from_bytes(family, font_from_embedded(&bytes)?, style)
     }
 
     /// A face that has `character`, starting with `like` itself.

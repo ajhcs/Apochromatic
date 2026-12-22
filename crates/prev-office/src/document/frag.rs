@@ -2,15 +2,19 @@
 //! footers, notes and text boxes: no page to break, so everything is
 //! measured and positioned from the top left of the box.
 
+use std::cell::Cell;
+use std::rc::Rc;
 use std::sync::Arc;
 
+use super::drawing::{Drawing, TextBox};
+use super::floats::{Excl, beside};
 use super::marks::{Item, Mark, shift_all};
 use super::model::*;
 use super::numbering::{Counters, Label};
 use super::props::{Border, Name};
 use super::shared::Shared;
 use super::text::{Dynamic, ParaGeom, Shaped};
-use crate::types::{Color, Rect};
+use crate::types::{Affine, Color, Rect};
 
 /// Strings the fields of one page need.
 #[derive(Clone, Default)]
@@ -19,6 +23,8 @@ pub struct Texts {
     pub pages: String,
     pub section: String,
     pub section_pages: String,
+    /// Set when anything on the page shows how many pages there are.
+    pub asked: Rc<Cell<bool>>,
 }
 
 /// What a laid out box carries with it.
@@ -32,6 +38,8 @@ pub struct Frag {
     /// Heights at which the box may be cut, between lines and rows.
     pub cuts: Vec<f32>,
     pub notes: Vec<NoteRef>,
+    /// What text goes around.
+    floats: Vec<Excl>,
 }
 
 pub struct Ctx<'a> {
@@ -40,11 +48,14 @@ pub struct Ctx<'a> {
     pub texts: Texts,
     pub counters: Counters,
     pub note_base: [u32; 2],
-    pub note_format: [&'a str; 2],
+    pub note_format: [Name; 2],
     pub note_mark: String,
     pub grid: Option<f32>,
     pub default_tab: f32,
     pub depth: u8,
+    /// Where on the page the box is, for the box of a header or footer:
+    /// what floats there may be placed from the page.
+    pub origin: Option<(f32, f32)>,
 }
 
 impl Ctx<'_> {
@@ -59,8 +70,9 @@ impl Ctx<'_> {
             pages: &self.texts.pages,
             section: &self.texts.section,
             section_pages: &self.texts.section_pages,
+            asked: &self.texts.asked,
             note_base: base,
-            note_format: self.note_format,
+            note_format: [&self.note_format[0], &self.note_format[1]],
             note_mark: &self.note_mark,
         }
     }
@@ -200,6 +212,9 @@ impl super::flow::Engine<'_> {
         let mut previous: Option<Previous> = None;
         for block in blocks {
             match block {
+                Block::Para(para) if para.props.frame.is_some() => {
+                    self.frag_frame(para, width, y, ctx, &mut out);
+                }
                 Block::Para(para) => {
                     y += gap(previous.as_ref(), &para.props);
                     self.frag_para(para, width, ctx, &mut out, &mut y);
@@ -217,6 +232,11 @@ impl super::flow::Engine<'_> {
         }
         // The last paragraph's space after counts in a box that grows.
         out.tail = previous.as_ref().map_or(0.0, Previous::space);
+        // A box grows around what floats in it, but a header does not.
+        if ctx.origin.is_none() {
+            let low = |float: &Excl| float.rect.y + float.rect.height;
+            y = out.floats.iter().map(low).fold(y, f32::max);
+        }
         out.height = y;
         out
     }
@@ -228,17 +248,25 @@ impl super::flow::Engine<'_> {
         let mut shaped = Shaped::new(ctx.shared, para, 0, label.as_ref(), &dynamic, &geom);
         *y += super::flow::border_pad(&para.props, 0);
         let top = *y;
+        for float in &para.floats {
+            self.frag_float(&float.drawing, top, width, ctx, out);
+        }
         let first_item = out.items.len();
-        while let Some(line) = shaped.next_line(0.0, width, ctx.emit) {
+        let mut reach = 12.0;
+        while let Some((line, at)) =
+            beside(&out.floats, &mut shaped, (0.0, width), *y, reach, ctx.emit)
+        {
+            reach = line.fit;
             let mut marks = line.marks;
-            shift_all(&mut marks, 0.0, *y);
+            shift_all(&mut marks, 0.0, at);
+            *y = at + line.height;
             for item in &mut marks {
-                item.top = *y;
-                item.bottom = *y + line.height;
+                item.top = at;
+                item.bottom = *y;
             }
+            self.fill_drawings(&mut marks, ctx);
             out.items.extend(marks);
             out.notes.extend(line.notes);
-            *y += line.height;
             out.cuts.push(*y);
             if out.items.len() > 2_000_000 {
                 break;
@@ -250,95 +278,149 @@ impl super::flow::Engine<'_> {
             out.items.splice(first_item..first_item, decor);
         }
         *y += super::flow::border_pad(&para.props, 2);
-        for float in &para.floats {
-            self.draw_float(float, 0.0, top, width, ctx, out);
-        }
     }
 
-    /// Draws an anchored object into a box, anchored to the paragraph at
-    /// `top`.
-    pub fn draw_float(
+    /// Puts an anchored drawing into a box, by the paragraph at `top` or, in
+    /// a header, by the page.
+    fn frag_float(
         &self,
-        float: &Float,
-        x: f32,
+        drawing: &Arc<Drawing>,
         top: f32,
         width: f32,
         ctx: &mut Ctx<'_>,
         out: &mut Frag,
     ) {
-        let drawing = &float.drawing;
-        let Some(anchor) = drawing.anchor else { return };
-        let rect = Rect {
-            x: x + match anchor.h.1 {
-                Place::Offset(o) => o,
-                Place::Center => (width - drawing.width) / 2.0,
-                Place::End => width - drawing.width,
-                _ => 0.0,
-            },
-            y: top
-                + match anchor.v.1 {
-                    Place::Offset(o) => o,
-                    _ => 0.0,
-                },
-            width: drawing.width,
-            height: drawing.height,
+        let Some(anchor) = &drawing.anchor else {
+            return;
         };
-        self.draw_drawing(drawing, rect, ctx, &mut out.items);
-    }
-
-    /// The marks of a drawing in `rect`, with the text of its text box.
-    pub fn draw_drawing(
-        &self,
-        drawing: &Arc<Drawing>,
-        rect: Rect,
-        ctx: &mut Ctx<'_>,
-        out: &mut Vec<Item>,
-    ) {
+        let size = (drawing.width, drawing.height);
+        let rect = match ctx.origin {
+            Some((x, y)) => {
+                let column = (x, x + width);
+                let on_page = self.anchored(anchor.h, anchor.v, size, column, y + top);
+                Rect {
+                    x: on_page.x - x,
+                    y: on_page.y - y,
+                    ..on_page
+                }
+            }
+            None => in_box(anchor.h.1, anchor.v.1, size, top, width),
+        };
+        if let Some(excl) = Excl::around(rect, anchor.wrap, anchor.distance) {
+            out.floats.push(excl);
+        }
         if !ctx.emit {
             return;
         }
-        super::text::draw_content(drawing, rect, out);
-        self.draw_text_boxes(&drawing.content, rect, ctx, out);
+        let mut items = vec![Item {
+            top: rect.y,
+            bottom: rect.y + rect.height,
+            mark: Mark::Drawing {
+                drawing: drawing.clone(),
+                rect,
+                text: Vec::new(),
+            },
+        }];
+        self.fill_drawings(&mut items, ctx);
+        if anchor.behind {
+            out.items.splice(0..0, items);
+        } else {
+            out.items.extend(items);
+        }
     }
 
-    fn draw_text_boxes(
-        &self,
-        content: &Content,
-        rect: Rect,
-        ctx: &mut Ctx<'_>,
-        out: &mut Vec<Item>,
-    ) {
-        match content {
-            Content::Shape {
-                text: Some(text), ..
-            } if ctx.depth < 4 => {
-                let [left, top, right, bottom] = text.insets;
-                let inner = (rect.width - left - right).max(1.0);
-                let mut sub = Ctx {
-                    shared: ctx.shared,
-                    emit: true,
-                    texts: ctx.texts.clone(),
-                    counters: ctx.counters.clone(),
-                    note_base: ctx.note_base,
-                    note_format: ctx.note_format,
-                    note_mark: String::new(),
-                    grid: None,
-                    default_tab: ctx.default_tab,
-                    depth: ctx.depth + 1,
-                };
-                let frag = self.frag(&text.blocks, inner, &mut sub);
-                let room = (rect.height - top - bottom).max(0.0);
-                let shift = match text.vertical_anchor {
-                    1 => ((room - frag.height) / 2.0).max(0.0),
-                    2 => (room - frag.height).max(0.0),
-                    _ => 0.0,
-                };
-                let mut items = frag.items;
-                shift_all(&mut items, rect.x + left, rect.y + top + shift);
-                out.extend(items);
-            }
-            _ => {}
+    /// Puts a paragraph with a frame beside the others: page numbers in older
+    /// headers stand in one.
+    fn frag_frame(&self, para: &Para, width: f32, y: f32, ctx: &mut Ctx<'_>, out: &mut Frag) {
+        let Some(frame) = para.props.frame else {
+            return;
+        };
+        let made = self.frame_box(std::slice::from_ref(para), &frame, width, ctx);
+        let rect = in_box(frame.h.1, frame.v.1, made.size, y, width);
+        out.notes.extend(made.frag.notes);
+        let mut items = made.frag.items;
+        shift_all(&mut items, rect.x, rect.y);
+        out.items.extend(items);
+    }
+
+    /// Lays out the text of the shapes among `items`.
+    pub fn fill_drawings(&self, items: &mut [Item], ctx: &Ctx<'_>) {
+        if !ctx.emit || ctx.depth >= 4 {
+            return;
         }
+        for item in items {
+            if let Mark::Drawing {
+                drawing,
+                rect,
+                text,
+            } = &mut item.mark
+            {
+                for place in drawing.text_boxes(&self.env, *rect) {
+                    text.push(self.text_box(place, ctx));
+                }
+            }
+        }
+    }
+
+    fn text_box(&self, place: TextBox, ctx: &Ctx<'_>) -> Item {
+        let [left, top, right, bottom] = place.insets;
+        let across = place.width - left - right;
+        let down = place.height - top - bottom;
+        let (length, room) = if place.turns == 0 {
+            (across, down)
+        } else {
+            (down, across)
+        };
+        let mut inner = Ctx {
+            shared: ctx.shared,
+            emit: true,
+            texts: ctx.texts.clone(),
+            counters: ctx.counters.clone(),
+            note_base: ctx.note_base,
+            note_format: ctx.note_format.clone(),
+            note_mark: String::new(),
+            grid: None,
+            default_tab: ctx.default_tab,
+            depth: ctx.depth + 1,
+            origin: None,
+        };
+        let frag = self.frag(&place.blocks, length.max(1.0), &mut inner);
+        let shift = match place.anchor {
+            1 => ((room - frag.height) / 2.0).max(0.0),
+            2 => (room - frag.height).max(0.0),
+            _ => 0.0,
+        };
+        let to_box = match place.turns {
+            0 => Affine::translate(left, top + shift),
+            1 => Affine::rotate(90.0).then(Affine::translate(place.width - right - shift, top)),
+            _ => Affine::rotate(-90.0).then(Affine::translate(left + shift, top + down)),
+        };
+        Item {
+            top: 0.0,
+            bottom: 0.0,
+            mark: Mark::Placed {
+                items: frag.items,
+                to: to_box.then(place.to_page),
+            },
+        }
+    }
+}
+
+/// Where something goes in a box `width` wide, by the paragraph at `top`.
+fn in_box(h: Place, v: Place, (wide, tall): (f32, f32), top: f32, width: f32) -> Rect {
+    Rect {
+        x: match h {
+            Place::Offset(offset) => offset,
+            Place::Center => (width - wide) / 2.0,
+            Place::End | Place::Outside => width - wide,
+            _ => 0.0,
+        },
+        y: match v {
+            Place::Offset(offset) => top + offset,
+            _ => top,
+        },
+        width: wide,
+        height: tall,
     }
 }
 

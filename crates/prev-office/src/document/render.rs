@@ -1,10 +1,14 @@
 //! Marks on a page written into a one page PDF.
 
+use super::drawing::{Content, Drawing};
 use super::marks::{Item, Mark};
 use super::model::Link;
 use super::shared::Shared;
+use super::vml;
 use crate::geometry::preset_outline;
+use crate::package;
 use crate::pdf::{Canvas, Pdf};
+use crate::slide::draw::{self, DrawingJob};
 use crate::types::{Affine, Cap, Color, Join, Paint, Path, Point, Rect, Segment, Stroke};
 
 /// A link found on a page, to follow.
@@ -94,31 +98,38 @@ fn draw_mark(
                 canvas.stroke(&path, &solid(*color, width, &pattern));
             }
         }
-        Mark::Image {
-            part,
+        Mark::Drawing {
+            drawing,
             rect,
-            crop,
-            rot,
-            flip,
-        } => draw_image(shared, pdf, canvas, part, *rect, *crop, *rot, *flip),
-        Mark::Shape {
-            preset,
-            rect,
-            fill,
-            line,
-            rot,
-        } => draw_shape(canvas, preset, *rect, *fill, *line, *rot),
-        Mark::Turned { items, angle, at } => {
-            let turn = Affine::rotate(*angle).then(Affine::translate(at.0, at.1));
+            text,
+        } => {
+            if !finite(rect) {
+                return;
+            }
+            draw_drawing(shared, pdf, canvas, drawing, *rect);
+            for item in text {
+                draw_mark(shared, pdf, canvas, &item.mark, links);
+            }
+            if let Some(target) = &drawing.link {
+                links.push(Found {
+                    area: *rect,
+                    target: target.clone(),
+                });
+            }
+        }
+        Mark::Placed { items, to } => {
+            if !to.0.iter().all(|v| v.is_finite()) {
+                return;
+            }
             canvas.save();
-            canvas.transform(turn);
+            canvas.transform(*to);
             let first = links.len();
             for item in items {
                 draw_mark(shared, pdf, canvas, &item.mark, links);
             }
             canvas.restore();
             for link in &mut links[first..] {
-                link.area = turned(link.area, turn);
+                link.area = turned(link.area, *to);
             }
         }
         Mark::Link { rect, target } => {
@@ -163,7 +174,89 @@ fn about(rect: Rect, rot: f32, flip: [bool; 2]) -> Affine {
         .then(Affine::translate(cx, cy))
 }
 
-#[allow(clippy::too_many_arguments)]
+fn draw_drawing(
+    shared: &Shared,
+    pdf: &mut Pdf,
+    canvas: &mut Canvas,
+    drawing: &Drawing,
+    area: Rect,
+) {
+    let Content::Vml(shapes) = &drawing.content else {
+        let (xml, _) = drawing.part.element(drawing.start, drawing.end);
+        if let Some(document) = package::parse(&xml) {
+            let job = DrawingJob {
+                package: &shared.package,
+                fonts: &shared.fonts,
+                palette: &shared.theme,
+                theme: shared.theme_part.as_deref(),
+                relations: drawing.part.rels.clone(),
+                pdf,
+                canvas,
+            };
+            draw::drawing(job, document.root_element(), area);
+        }
+        return;
+    };
+    // The drawing may have been made smaller to fit its column.
+    let scale = |to: f32, from: f32| if from > 0.0 { to / from } else { 1.0 };
+    let (sx, sy) = (
+        scale(area.width, drawing.width),
+        scale(area.height, drawing.height),
+    );
+    for shape in shapes {
+        let rect = Rect {
+            x: area.x + shape.rect.x * sx,
+            y: area.y + shape.rect.y * sy,
+            width: if drawing.whole_line {
+                area.width
+            } else {
+                shape.rect.width * sx
+            },
+            height: shape.rect.height * sy,
+        };
+        if finite(&rect) && rect.width >= 0.0 && rect.height >= 0.0 {
+            canvas.save();
+            canvas.transform(about(rect, shape.rotation, shape.flip));
+            draw_vml(shared, pdf, canvas, &shape.kind, rect);
+            canvas.restore();
+        }
+    }
+}
+
+fn draw_vml(shared: &Shared, pdf: &mut Pdf, canvas: &mut Canvas, kind: &vml::Kind, rect: Rect) {
+    match kind {
+        vml::Kind::Picture { part, crop } => draw_image(shared, pdf, canvas, part, rect, *crop),
+        vml::Kind::Outline { preset, fill, line } => draw_shape(canvas, preset, rect, *fill, *line),
+        vml::Kind::Words {
+            text,
+            family,
+            bold,
+            italic,
+            color,
+        } => {
+            // The words are stretched to fill their box from the height of a
+            // capital to just below the line.
+            let face = shared.face(family, *bold, *italic);
+            let glyphs = face.shape_plain(text, false);
+            let width: f32 = glyphs.iter().map(|g| g.advance).sum();
+            if width <= 0.0 {
+                return;
+            }
+            let deep = text.chars().any(|c| "gjpqy,;()".contains(c));
+            let (rise, drop) = (0.72, if deep { 0.22 } else { 0.02 });
+            let size = 100.0;
+            canvas.transform(
+                Affine::scale(
+                    rect.width / (width * size),
+                    rect.height / ((rise + drop) * size),
+                )
+                .then(Affine::translate(rect.x, rect.y)),
+            );
+            canvas.glyphs(&face, size, 0.0, rise * size, &glyphs, text, *color);
+        }
+    }
+}
+
 fn draw_image(
     shared: &Shared,
     pdf: &mut Pdf,
@@ -171,12 +264,7 @@ fn draw_image(
     part: &str,
     rect: Rect,
     crop: [f32; 4],
-    rot: f32,
-    flip: [bool; 2],
 ) {
-    if !finite(&rect) || rect.width <= 0.0 || rect.height <= 0.0 {
-        return;
-    }
     let Some(bytes) = shared.package.bytes(part) else {
         return;
     };
@@ -184,13 +272,7 @@ fn draw_image(
         return;
     };
     // The visible part is `rect`; the whole picture is larger by the crop.
-    let [l, t, r, b] = crop.map(|v| {
-        if v.is_finite() {
-            v.clamp(-1.0, 0.95)
-        } else {
-            0.0
-        }
-    });
+    let [l, t, r, b] = crop.map(|v| v.clamp(-1.0, 0.95));
     let kept_w = (1.0 - l - r).max(0.05);
     let kept_h = (1.0 - t - b).max(0.05);
     let whole = Rect {
@@ -199,13 +281,10 @@ fn draw_image(
         width: rect.width / kept_w,
         height: rect.height / kept_h,
     };
-    canvas.save();
-    canvas.transform(about(rect, rot, flip));
     if crop != [0.0; 4] {
         canvas.clip(&Path::rect(rect));
     }
     canvas.picture(picture, whole, 1.0);
-    canvas.restore();
 }
 
 fn draw_shape(
@@ -214,14 +293,8 @@ fn draw_shape(
     rect: Rect,
     fill: Option<Color>,
     line: Option<(f32, Color)>,
-    rot: f32,
 ) {
-    if !finite(&rect) || rect.width < 0.0 || rect.height < 0.0 {
-        return;
-    }
     let outline = preset_outline(preset, &[], rect.width, rect.height);
-    canvas.save();
-    canvas.transform(about(rect, rot, [false; 2]));
     canvas.transform(Affine::translate(rect.x, rect.y));
     for part in &outline.parts {
         if let (Some(color), Some(_)) = (fill, part.fill) {
@@ -231,5 +304,4 @@ fn draw_shape(
             canvas.stroke(&part.path, &solid(color, width.clamp(0.1, 50.0), &[]));
         }
     }
-    canvas.restore();
 }
