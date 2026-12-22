@@ -1,4 +1,4 @@
-"""Builds the font Apochromatic bundles itself in crates/prev/assets/fonts.
+"""Builds the font Apochromatic bundles itself in crates/apochromatic/assets/fonts.
 
 Run with: uv run --with fonttools scripts/build-fonts.py
 
@@ -23,7 +23,7 @@ DANCING_SCRIPT = (
 DANCING_SCRIPT_LICENSE = f"https://github.com/google/fonts/raw/{FONTS_COMMIT}/ofl/dancingscript/OFL.txt"
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "crates/prev/assets/fonts"
+OUT = ROOT / "crates/apochromatic/assets/fonts"
 
 
 def fetch(url: str, into: Path) -> Path:

@@ -82,24 +82,24 @@ Planned or considered, but not in Apochromatic today:
 
 ```
 crates/
-  prev/          the app: iced windows, tools, dialogs, platform code
-  prev-pdf/      engine trait and MuPDF implementation: rendering, text,
-                 annotations, forms, page operations, redaction, export
-  prev-image/    decoding (including RAW and HEIC), editing, metadata, export
-  prev-store/    settings, file locations, atomic writes, version history,
-                 signatures, bookmarks
-  prev-fonts/    installed fonts, substitutes, embedded fonts, subsets
-  prev-office/   Word, PowerPoint, Pages and Keynote, laid out as pages
-  prev-sheet/    delimited text, Excel, Numbers and datasets, as rows
-  prev-iwork/    the files of Pages, Keynote and Numbers
+  apochromatic/          the app: iced windows, tools, dialogs, platform code
+  apochromatic-pdf/      engine trait and MuPDF implementation: rendering, text,
+                         annotations, forms, page operations, redaction, export
+  apochromatic-image/    decoding (including RAW and HEIC), editing, metadata, export
+  apochromatic-store/    settings, file locations, atomic writes, version history,
+                         signatures, bookmarks
+  apochromatic-fonts/    installed fonts, substitutes, embedded fonts, subsets
+  apochromatic-office/   Word, PowerPoint, Pages and Keynote, laid out as pages
+  apochromatic-sheet/    delimited text, Excel, Numbers and datasets, as rows
+  apochromatic-iwork/    the files of Pages, Keynote and Numbers
 ```
 
-SVG and Markdown are small enough to live in `crates/prev`.
+SVG and Markdown are small enough to live in `crates/apochromatic`.
 
 ### PDF engine
 
 All PDF access goes through the `Engine` and `Document` traits in
-`prev-pdf`. MuPDF is the only implementation; a PDFium one could be added
+`apochromatic-pdf`. MuPDF is the only implementation; a PDFium one could be added
 without touching the interface if MuPDF's license ever became a problem.
 
 - MuPDF documents are not `Send`, so each open document lives on its own
@@ -183,7 +183,7 @@ files dropped on the same disk.
 Material 3 components come from
 [scramble-ui](https://github.com/scrambletools/scramble-ui), shared by
 Scramble Tools apps and pinned by commit in the root `Cargo.toml`;
-`crates/prev/src/ui` re-exports it beside Apochromatic's export dialog. It has
+`crates/apochromatic/src/ui` re-exports it beside Apochromatic's export dialog. It has
 toolbars that move
 groups that do not fit into a "More" menu, side sheets, dialogs over a
 scrim, snackbars, tabs, M3 sliders and fields, state layers and spring
@@ -209,7 +209,7 @@ notches into short eased glides.
 ## Performance
 
 Targets, with the last measurement (Linux, release build, RTX 4080 SUPER,
-3840x1080 at 120 Hz). `cargo run --release -p prev-pdf --example
+3840x1080 at 120 Hz). `cargo run --release -p apochromatic-pdf --example
 open_bench -- <file>` times opening; `APOCHROMATIC_BENCH=<seconds> Apochromatic <file>`
 runs a scripted scroll and zoom and prints frame, CPU, memory and tile
 statistics.
@@ -260,7 +260,7 @@ driver mappings.
 
 | Risk | Mitigation |
 |---|---|
-| `mupdf-rs` lacks an API Apochromatic needs | What Apochromatic uses is covered (`crates/prev-pdf/tests/mupdf_capabilities.rs`); stamp appearances are built with the object API. Contribute missing wrappers upstream |
+| `mupdf-rs` lacks an API Apochromatic needs | What Apochromatic uses is covered (`crates/apochromatic-pdf/tests/mupdf_capabilities.rs`); stamp appearances are built with the object API. Contribute missing wrappers upstream |
 | MuPDF is weaker on JBIG2 refinement and halftone scans | Keep such files in the regression corpus; follow jbig2dec upstream |
 | Artifex relicenses MuPDF | Released AGPL versions stay usable; the engine trait allows another engine |
 | mupdf-sys builds MuPDF with MSBuild only for x86 and x64 | CI patches its build script for ARM64 (`packaging/windows/mupdf-sys-arm64.ps1`), which fails loudly when mupdf-sys changes; offer the change upstream |

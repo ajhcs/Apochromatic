@@ -4,7 +4,7 @@ Date: 2026-12-21. Status: accepted.
 
 ## Decision
 
-Read PowerPoint files with a renderer of our own, `prev-office`, that turns
+Read PowerPoint files with a renderer of our own, `apochromatic-office`, that turns
 each slide into a one page PDF in memory when it is first shown. The PDF
 viewer displays it. Presentations are view only; the file is never written.
 
@@ -25,7 +25,7 @@ viewer displays it. Presentations are view only; the file is never written.
   they are drawn, and a JPEG at reduced size.
 - Thumbnails, zoom, search, copying text, links, printing and export come
   from the PDF viewer.
-- Fonts are looked up in an index kept between runs (`prev-fonts`), in this
+- Fonts are looked up in an index kept between runs (`apochromatic-fonts`), in this
   order: fonts inside the deck, installed ones, one with the same metrics,
   one of the same kind. Text with characters a font lacks takes another font
   for those. PDFs that name fonts without embedding them use the same index.
@@ -36,5 +36,5 @@ viewer displays it. Presentations are view only; the file is never written.
   decks.
 - Effects PDF cannot express, such as blur, are approximated. Animations,
   transitions, audio and video are not shown.
-- `prev-office` knows nothing of MuPDF or the interface and can be tested
+- `apochromatic-office` knows nothing of MuPDF or the interface and can be tested
   alone.

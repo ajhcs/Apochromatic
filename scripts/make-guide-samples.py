@@ -19,7 +19,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from PIL.TiffImagePlugin import IFDRational
 
-FONTS = Path(__file__).resolve().parents[1] / "crates/prev/assets/fonts"
+FONTS = Path(__file__).resolve().parents[1] / "crates/apochromatic/assets/fonts"
 GREEN, RED, GOLD, PAPER = "#2f6b3a", "#a02c3c", "#d99a2b", "#f3f7f1"
 A4 = fitz.paper_rect("a4")
 

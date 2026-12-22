@@ -11,13 +11,13 @@ license = "AGPL-3.0-or-later"
 repository = "https://github.com/ajhcs/Apochromatic"
 
 [workspace.dependencies]
-prev-fonts = { path = "crates/prev-fonts", version = "2.2.2" }
-prev-image = { path = "crates/prev-image", version = "2.2.2" }
-prev-iwork = { path = "crates/prev-iwork", version = "2.2.2" }
-prev-office = { path = "crates/prev-office", version = "2.2.2" }
-prev-sheet = { path = "crates/prev-sheet", version = "2.2.2" }
-prev-pdf = { path = "crates/prev-pdf", version = "2.2.2" }
-prev-store = { path = "crates/prev-store", version = "2.2.2" }
+apochromatic-fonts = { path = "crates/apochromatic-fonts", version = "2.2.2" }
+apochromatic-image = { path = "crates/apochromatic-image", version = "2.2.2" }
+apochromatic-iwork = { path = "crates/apochromatic-iwork", version = "2.2.2" }
+apochromatic-office = { path = "crates/apochromatic-office", version = "2.2.2" }
+apochromatic-sheet = { path = "crates/apochromatic-sheet", version = "2.2.2" }
+apochromatic-pdf = { path = "crates/apochromatic-pdf", version = "2.2.2" }
+apochromatic-store = { path = "crates/apochromatic-store", version = "2.2.2" }
 # Material Design 3 for iced, shared by Scramble Tools apps.
 scramble-ui = { path = "vendor/scramble-ui" }
 

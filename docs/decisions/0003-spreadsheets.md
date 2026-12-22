@@ -4,7 +4,7 @@ Date: 2026-12-21. Status: accepted.
 
 ## Decision
 
-Read CSV, TSV and Excel files with an engine of our own, `prev-sheet`, and
+Read CSV, TSV and Excel files with an engine of our own, `apochromatic-sheet`, and
 show them in a grid drawn by the app. The file stays on disk: the engine keeps
 a small map of where rows are, and reads the rows on screen when they are
 needed. Sheets are view only.

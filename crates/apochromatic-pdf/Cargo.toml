@@ -1,0 +1,39 @@
+[package]
+name = "apochromatic-pdf"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+djvu-rs = "=1.0.0-rc.3"
+# Japanese fonts of TeX go by JIS codes.
+encoding-index-japanese = "1"
+flate2 = "1"
+futures-channel = "0.3"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+mupdf = { version = "0.8", default-features = false, features = ["base14-fonts", "brotli", "epub", "html", "svg"] }
+apochromatic-fonts.workspace = true
+apochromatic-office.workspace = true
+roxmltree = "0.20"
+zip = { version = "9.10", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+# PostScript, without stet's viewer and rasterizer: MuPDF draws the pages.
+# How much memory a program takes, which the interpreter counts in part.
+memory-stats = "1"
+stet-core = "=0.13.0"
+stet-engine = "=0.13.0"
+stet-fonts = "=0.13.0"
+stet-graphics = "=0.13.0"
+stet-ops = "=0.13.0"
+stet-pdf = "=0.13.0"
+
+[dev-dependencies]
+futures = "0.3"
+image = { version = "0.25", default-features = false, features = ["png"] }
+png = "0.18"
+tempfile = "3"

@@ -22,7 +22,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 INK, VIOLET, BLUE, ORANGE, PINK, MIST = "17194A", "5B45D6", "2C6FE0", "F26B43", "D0306F", "EEECFB"
 SERIF, SANS = "Georgia", "Segoe UI"
 CLUB = "Comet Hill Observing Club"
-FONTS = Path(__file__).resolve().parents[1] / "crates/prev/assets"
+FONTS = Path(__file__).resolve().parents[1] / "crates/apochromatic/assets"
 
 
 # The photo

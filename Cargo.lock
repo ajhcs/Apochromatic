@@ -135,6 +135,11 @@ checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
 name = "apochromatic"
 version = "2.6.1"
 dependencies = [
+ "apochromatic-fonts",
+ "apochromatic-image",
+ "apochromatic-pdf",
+ "apochromatic-sheet",
+ "apochromatic-store",
  "ashpd",
  "bytes",
  "chrono",
@@ -150,11 +155,6 @@ dependencies = [
  "objc2 0.6.4",
  "objc2-app-kit 0.3.2",
  "objc2-foundation 0.3.2",
- "prev-fonts",
- "prev-image",
- "prev-pdf",
- "prev-sheet",
- "prev-store",
  "pulldown-cmark",
  "raw-window-handle",
  "resvg",
@@ -175,6 +175,119 @@ dependencies = [
  "winit",
  "winresource",
  "zbus",
+]
+
+[[package]]
+name = "apochromatic-fonts"
+version = "2.6.1"
+dependencies = [
+ "memmap2",
+ "rustybuzz",
+ "tempfile",
+]
+
+[[package]]
+name = "apochromatic-image"
+version = "2.6.1"
+dependencies = [
+ "bytes",
+ "crc32fast",
+ "dicom-core",
+ "dicom-object",
+ "dicom-pixeldata",
+ "fdeflate",
+ "flate2",
+ "image",
+ "img-parts",
+ "jxl-oxide",
+ "kamadak-exif",
+ "libloading 0.9.0",
+ "mermaid-rs-renderer",
+ "moxcms",
+ "mupdf",
+ "rawler",
+ "rayon",
+ "resvg",
+ "roxmltree 0.20.0",
+ "tempfile",
+ "tiny-skia",
+ "usvg",
+ "zip",
+ "zune-core",
+ "zune-jpeg",
+]
+
+[[package]]
+name = "apochromatic-iwork"
+version = "2.6.1"
+dependencies = [
+ "flate2",
+ "roxmltree 0.20.0",
+ "zip",
+]
+
+[[package]]
+name = "apochromatic-office"
+version = "2.6.1"
+dependencies = [
+ "apochromatic-fonts",
+ "apochromatic-iwork",
+ "flate2",
+ "image",
+ "roxmltree 0.20.0",
+ "tiny-skia",
+ "unicode-bidi",
+ "unicode-linebreak",
+ "usvg",
+ "zip",
+]
+
+[[package]]
+name = "apochromatic-pdf"
+version = "2.6.1"
+dependencies = [
+ "apochromatic-fonts",
+ "apochromatic-office",
+ "djvu-rs",
+ "encoding-index-japanese",
+ "flate2",
+ "futures",
+ "futures-channel",
+ "image",
+ "memory-stats",
+ "mupdf",
+ "png 0.18.0",
+ "roxmltree 0.20.0",
+ "stet-core",
+ "stet-engine",
+ "stet-fonts",
+ "stet-graphics",
+ "stet-ops",
+ "stet-pdf",
+ "tempfile",
+ "zip",
+]
+
+[[package]]
+name = "apochromatic-sheet"
+version = "2.6.1"
+dependencies = [
+ "apochromatic-iwork",
+ "brotli-decompressor",
+ "encoding",
+ "flate2",
+ "memchr",
+ "miniz_oxide 0.8.9",
+ "ruzstd",
+]
+
+[[package]]
+name = "apochromatic-store"
+version = "2.6.1"
+dependencies = [
+ "serde",
+ "tempfile",
+ "toml 1.1.6+spec-1.1.0",
 ]
 
 [[package]]
@@ -4039,119 +4152,6 @@ name = "presser"
 version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e8cf8e6a8aa66ce33f63993ffc4ea4271eb5b0530a9002db8455ea6050c77bfa"
-
-[[package]]
-name = "prev-fonts"
-version = "2.6.1"
-dependencies = [
- "memmap2",
- "rustybuzz",
- "tempfile",
-]
-
-[[package]]
-name = "prev-image"
-version = "2.6.1"
-dependencies = [
- "bytes",
- "crc32fast",
- "dicom-core",
- "dicom-object",
- "dicom-pixeldata",
- "fdeflate",
- "flate2",
- "image",
- "img-parts",
- "jxl-oxide",
- "kamadak-exif",
- "libloading 0.9.0",
- "mermaid-rs-renderer",
- "moxcms",
- "mupdf",
- "rawler",
- "rayon",
- "resvg",
- "roxmltree 0.20.0",
- "tempfile",
- "tiny-skia",
- "usvg",
- "zip",
- "zune-core",
- "zune-jpeg",
-]
-
-[[package]]
-name = "prev-iwork"
-version = "2.6.1"
-dependencies = [
- "flate2",
- "roxmltree 0.20.0",
- "zip",
-]
-
-[[package]]
-name = "prev-office"
-version = "2.6.1"
-dependencies = [
- "flate2",
- "image",
- "prev-fonts",
- "prev-iwork",
- "roxmltree 0.20.0",
- "tiny-skia",
- "unicode-bidi",
- "unicode-linebreak",
- "usvg",
- "zip",
-]
-
-[[package]]
-name = "prev-pdf"
-version = "2.6.1"
-dependencies = [
- "djvu-rs",
- "encoding-index-japanese",
- "flate2",
- "futures",
- "futures-channel",
- "image",
- "memory-stats",
- "mupdf",
- "png 0.18.0",
- "prev-fonts",
- "prev-office",
- "roxmltree 0.20.0",
- "stet-core",
- "stet-engine",
- "stet-fonts",
- "stet-graphics",
- "stet-ops",
- "stet-pdf",
- "tempfile",
- "zip",
-]
-
-[[package]]
-name = "prev-sheet"
-version = "2.6.1"
-dependencies = [
- "brotli-decompressor",
- "encoding",
- "flate2",
- "memchr",
- "miniz_oxide 0.8.9",
- "prev-iwork",
- "ruzstd",
-]
-
-[[package]]
-name = "prev-store"
-version = "2.6.1"
-dependencies = [
- "serde",
- "tempfile",
- "toml 1.1.6+spec-1.1.0",
-]
 
 [[package]]
 name = "proc-macro-crate"

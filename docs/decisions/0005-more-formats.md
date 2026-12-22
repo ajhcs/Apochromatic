@@ -15,9 +15,9 @@ export from the window, and no controls of its own.
 |---|---|---|
 | EPUB, MOBI, AZW, FB2 | MuPDF's own, already part of the app | Pages |
 | HTML | MuPDF's own, without scripts or the network | Pages, or its source |
-| Pages, Keynote | Ours, onto the page canvas of `prev-office` | Pages |
-| Numbers | Ours, as a sheet of `prev-sheet` | Rows |
-| RTF | Ours, into the Word document model of `prev-office` | Pages |
+| Pages, Keynote | Ours, onto the page canvas of `apochromatic-office` | Pages |
+| Numbers | Ours, as a sheet of `apochromatic-sheet` | Rows |
+| RTF | Ours, into the Word document model of `apochromatic-office` | Pages |
 | PostScript, EPS | `stet` (MIT or Apache-2.0) | Pages |
 | DjVu | `djvu-rs` (MIT) | Pages |
 | DVI | Ours | Pages |

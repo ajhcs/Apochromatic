@@ -2,7 +2,7 @@
 
 ## scramble-ui 0.1.0
 
-A copy of [scramble-ui](https://github.com/scrambletools/scramble-ui) with this app's flat look: neutral greys, one fill for each state of a control, and no motion in the controls. The colors are in `src/scheme.rs` and the fills in `src/style.rs`. `src/motion.rs` keeps the spring that documents glide on. A drop-down's menu keeps 8 px from the window's edge (`src/dropdown.rs`). The contrast test is `crates/prev/src/app/bar_contrast_test.rs`.
+A copy of [scramble-ui](https://github.com/scrambletools/scramble-ui) with this app's flat look: neutral greys, one fill for each state of a control, and no motion in the controls. The colors are in `src/scheme.rs` and the fills in `src/style.rs`. `src/motion.rs` keeps the spring that documents glide on. A drop-down's menu keeps 8 px from the window's edge (`src/dropdown.rs`). The contrast test is `crates/apochromatic/src/app/bar_contrast_test.rs`.
 
 The icons are this app's own drawings instead of Material Symbols, so the two icon fonts are gone. `src/icon.rs` holds the drawings as path data and `src/symbol.rs` reads and paints them. `cargo test --bin Apochromatic icon_sheet -- --ignored` draws them all on a sheet.
 
@@ -179,7 +179,7 @@ keeps to itself:
   three letter rows.
 - `src/platform/keyboard_layout.rs` (new): `letters()` returns those
   letters. Apochromatic tells the layout's direction from their script
-  (`crates/prev/src/input.rs`), so it needs no list of layout names.
+  (`crates/apochromatic/src/input.rs`), so it needs no list of layout names.
 - `src/platform_impl/linux/wayland/window/mod.rs` and
   `event_loop/mod.rs`: when `request_inner_size` changes a floating
   window's size at once, the window is flagged, and the event loop sends
@@ -206,7 +206,7 @@ keeps to itself:
   `NSWindow` and the `NSDraggingInfo` to a hook in
   `src/platform/drag_drop.rs` (new) when Apochromatic has set one, and return
   its drag operation; without a hook they behave as before. Apochromatic reads
-  the drag's pasteboard with its own bindings (`crates/prev/src/dnd_macos.rs`).
+  the drag's pasteboard with its own bindings (`crates/apochromatic/src/dnd_macos.rs`).
 - `src/platform/mod.rs`: the new modules.
 - `src/platform_impl/macos/app_state.rs`: winit's default menu goes up
   only when the application has none, since iced starts Apochromatic, which puts

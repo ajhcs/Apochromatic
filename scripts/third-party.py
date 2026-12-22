@@ -52,7 +52,7 @@ BUNDLED = [
     ("libaom", "BSD-2-Clause", "AV1 decoder for libheif; bundled on Windows and macOS", "https://aomedia.googlesource.com/aom"),
     ("Microsoft Visual C++ runtime", "Microsoft Visual Studio license, distributable code", "MSVCP140.dll and VCRUNTIME140 DLLs that Apochromatic.exe and libheif load, bundled on Windows as Microsoft signs them", "https://learn.microsoft.com/cpp/windows/redistributing-visual-cpp-files"),
     ("wl-clipboard", "GPL-3.0-or-later", "clipboard images on Wayland, run as a separate program; bundled in the Flatpak", "https://github.com/bugaevc/wl-clipboard"),
-    ("stet start-up files", "MIT OR Apache-2.0", "the part of the PostScript interpreter written in PostScript, with changes marked in crates/prev-pdf/resources/postscript", "https://github.com/AndyCappDev/stet"),
+    ("stet start-up files", "MIT OR Apache-2.0", "the part of the PostScript interpreter written in PostScript, with changes marked in crates/apochromatic-pdf/resources/postscript", "https://github.com/AndyCappDev/stet"),
     ("Rough Notation", "MIT", "mark layout and animation adapted to native Rust and PDF ink", "https://github.com/rough-stuff/rough-notation/tree/668ba82ac89c903d6f59c9351b9b85855da9882c"),
     ("bat syntaxes and themes", "MIT, BSD, Apache-2.0 and others, one for each", "syntax definitions and color themes for code, through the two-face crate", "https://github.com/sharkdp/bat"),
     ("DCMTK data dictionary", "BSD-3-Clause", "names of DICOM elements, through the dicom-dictionary-std crate", "https://github.com/DCMTK/dcmtk"),
@@ -72,7 +72,7 @@ BUNDLED = [
     ("smithay-clipboard", "MIT", "vendored with a drag and drop patch, see vendor/PATCHES.md", "https://github.com/Smithay/smithay-clipboard"),
 ]
 
-# What MuPDF brings with it, for the features crates/prev-pdf asks for.
+# What MuPDF brings with it, for the features crates/apochromatic-pdf asks for.
 # Its sources also hold MuJS, extract, Tesseract, Leptonica, zint,
 # ZXing-C++, curl and freeglut. The features that use them are off, so they
 # are not in Apochromatic, and neither are MuPDF's Noto and Han fonts.
@@ -108,11 +108,11 @@ NOTICES = [
     ("libheif and libde265 (the LGPL-3.0 adds to the GPL-3.0, which is here too)", ["docs/licenses/LGPL-3.0.txt"]),
     ("wl-clipboard, FreeType, and the GPL-3.0 that the LGPL-3.0 adds to", ["docs/licenses/GPL-3.0.txt"]),
     ("libaom", ["docs/licenses/aom.txt", "docs/licenses/aom-PATENTS.txt"]),
-    ("Rough Notation", ["crates/prev/src/pdf/LICENSE-rough-notation.txt"]),
-    ("Roboto Flex", ["crates/prev/assets/fonts/OFL.txt"]),
-    ("Dancing Script", ["crates/prev/assets/fonts/OFL-DancingScript.txt"]),
-    ("Patrick Hand", ["crates/prev/assets/fonts/OFL-PatrickHand.txt"]),
-    ("DM Serif Display", ["crates/prev/assets/OFL-DMSerifDisplay.txt"]),
+    ("Rough Notation", ["crates/apochromatic/src/pdf/LICENSE-rough-notation.txt"]),
+    ("Roboto Flex", ["crates/apochromatic/assets/fonts/OFL.txt"]),
+    ("Dancing Script", ["crates/apochromatic/assets/fonts/OFL-DancingScript.txt"]),
+    ("Patrick Hand", ["crates/apochromatic/assets/fonts/OFL-PatrickHand.txt"]),
+    ("DM Serif Display", ["crates/apochromatic/assets/OFL-DMSerifDisplay.txt"]),
 ]
 
 # Fonts that carry their copyright inside the font file, under the same
@@ -335,7 +335,7 @@ def licenses(crates):
     for name, sources in NOTICES:
         for source in sources:
             texts.add((ROOT / source).read_text(encoding="utf-8"), name)
-    ofl = (ROOT / "crates/prev/assets/fonts/OFL.txt").read_text(encoding="utf-8").partition("\n")[2]
+    ofl = (ROOT / "crates/apochromatic/assets/fonts/OFL.txt").read_text(encoding="utf-8").partition("\n")[2]
     for name, notice in FONT_HOLDERS:
         texts.add(ofl, name, notice)
     mupdf = folder(by_name["mupdf-sys"]) / "mupdf"

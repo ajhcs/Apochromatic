@@ -40,7 +40,7 @@ install -Dm644 "$root/docs/THIRD-PARTY.md" "$share/licenses/Apochromatic/THIRD-P
 install -Dm644 "$root/docs/THIRD-PARTY-LICENSES.txt" \
     "$share/licenses/Apochromatic/THIRD-PARTY-LICENSES.txt"
 for font_license in OFL.txt OFL-DancingScript.txt; do
-    install -Dm644 "$root/crates/prev/assets/fonts/$font_license" \
+    install -Dm644 "$root/crates/apochromatic/assets/fonts/$font_license" \
         "$share/licenses/Apochromatic/fonts/$font_license"
 done
 install -Dm644 "$root/README.md" "$share/doc/Apochromatic/README.md"

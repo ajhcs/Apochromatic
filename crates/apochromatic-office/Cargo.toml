@@ -1,0 +1,22 @@
+[package]
+name = "apochromatic-office"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+flate2 = "1"
+image = { version = "0.25", default-features = false, features = ["bmp", "gif", "jpeg", "png", "tiff", "webp"] }
+apochromatic-fonts.workspace = true
+apochromatic-iwork.workspace = true
+roxmltree = "0.20"
+tiny-skia = { version = "0.11", default-features = false, features = ["std"] }
+unicode-bidi = "0.3"
+unicode-linebreak = "0.1"
+usvg = "0.46"
+zip = { version = "9.10", default-features = false, features = ["deflate-flate2-zlib-rs"] }

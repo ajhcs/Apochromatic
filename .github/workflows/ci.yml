@@ -30,7 +30,7 @@ jobs:
       - name: Render regression
         run: |
           scripts/fetch-render-corpus.sh "$RUNNER_TEMP/corpus"
-          cargo test -p prev-pdf --test render_regression
+          cargo test -p apochromatic-pdf --test render_regression
         env:
           APOCHROMATIC_CORPUS: ${{ runner.temp }}/corpus
           APOCHROMATIC_CORPUS_REQUIRED: 1

@@ -57,7 +57,7 @@ rest.
 
 ## For developers
 
-- Show text with `crate::fl!("key")`, or `prev::fl!("key")` in the app's
+- Show text with `crate::fl!("key")`, or `apochromatic::fl!("key")` in the app's
   binary, and pass values as `fl!("key", count = pages)`. The macro fails
   the build when the key is missing from the English file.
 - Add new keys to `i18n/en/apochromatic.ftl`, in the section for that part of the
@@ -66,7 +66,7 @@ rest.
   one message with variables.
 - Text that goes into files (PDF annotation subjects, form values, file
   names on disk) stays in English, as do log messages.
-- Apochromatic's libraries (`prev-pdf`, `prev-image`, `prev-store`) have no text
+- Apochromatic's libraries (`apochromatic-pdf`, `apochromatic-image`, `apochromatic-store`) have no text
   of their own for the interface: they return typed errors and data, and
   the app words them. Show a library error with
   `i18n::Describe::describe()`, not `to_string()`, which stays English

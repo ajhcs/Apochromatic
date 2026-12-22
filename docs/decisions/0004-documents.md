@@ -4,7 +4,7 @@ Date: 2026-12-21. Status: accepted.
 
 ## Decision
 
-Read Word files (`.docx`, `.docm`, `.dotx`) with `prev-office`, the renderer
+Read Word files (`.docx`, `.docm`, `.dotx`) with `apochromatic-office`, the renderer
 that shows presentations. It lays the text out into pages and turns each page
 into a one page PDF when it is shown. Documents are view only.
 

@@ -6,7 +6,7 @@
 Each build starts with settings, state and an instance name of its own in a
 temporary folder, so a running Apochromatic is never touched. The first round
 is not counted. For each step the best and the median time since the process
-was asked for are printed; for a build without `prev::startup` nothing is.
+was asked for are printed; for a build without `apochromatic::startup` nothing is.
 
 A launch over 3 s is printed with its steps, so a rare wait can be found.
 Needs psutil.

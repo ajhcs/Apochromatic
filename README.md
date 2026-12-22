@@ -92,7 +92,7 @@ Apochromatic began as a fork of [prev](https://github.com/scrambletools/prev) by
 
 ## Contribute
 
-- **Open one more format.** Start with [file detection](crates/prev/src/filetype.rs). Add a small, shareable test case and show how the viewer handles a damaged file.
+- **Open one more format.** Start with [file detection](crates/apochromatic/src/filetype.rs). Add a small, shareable test case and show how the viewer handles a damaged file.
 - **Make a file open faster.** Measure the time from opening a file to seeing its first page or image. Include the file size, hardware, and before-and-after timings. Report cold starts separately from repeat opens. See [how we measure previews](docs/PREVIEW-PERFORMANCE.md).
 - **Refine the experience.** Try a file on your platform. Pay attention to keyboard navigation, small windows, and light and dark themes. [Translation help](docs/TRANSLATING.md) is welcome too.
 
