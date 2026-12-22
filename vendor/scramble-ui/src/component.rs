@@ -373,15 +373,6 @@ pub fn tabs<'a, Message: Clone + 'a>(tabs: Vec<Tab<'a, Message>>) -> Element<'a,
         .into()
 }
 
-/// A docked side sheet with a title, a close button and content.
-pub fn side_sheet<'a, Message: Clone + 'a>(
-    title: impl text::IntoFragment<'a>,
-    on_close: Message,
-    content: impl Into<Element<'a, Message>>,
-) -> Element<'a, Message> {
-    side_sheet_sized(title, on_close, content, SIDE_SHEET_WIDTH)
-}
-
 /// A side sheet of the given width, such as the whole window's on a phone.
 pub fn side_sheet_sized<'a, Message: Clone + 'a>(
     title: impl text::IntoFragment<'a>,
@@ -408,25 +399,6 @@ pub fn side_sheet_resizable<'a, Message: Clone + 'a>(
         content.into(),
         width.into(),
         Some(Box::new(on_resize)),
-    )
-}
-
-/// A docked side sheet with `tabs` under its title, which stay in place
-/// as the content scrolls.
-pub fn side_sheet_tabbed<'a, Message: Clone + 'a>(
-    title: impl text::IntoFragment<'a>,
-    on_close: Message,
-    tabs: impl Into<Element<'a, Message>>,
-    content: impl Into<Element<'a, Message>>,
-    width: impl Into<Length>,
-) -> Element<'a, Message> {
-    sheet(
-        title,
-        on_close,
-        Some(tabs.into()),
-        content.into(),
-        width.into(),
-        None,
     )
 }
 
@@ -580,20 +552,6 @@ pub fn snackbar_above_bar<'a, Message: Clone + 'a>(
 
 /// The room a [`text_field`] keeps above its box for its label.
 pub const FIELD_LABEL_ROOM: f32 = 20.0;
-
-/// `content` beside a [`text_field`] in a row centred across, such as the
-/// field's button: with the room above it the field keeps for its label,
-/// it centres on the field's box rather than a little above it.
-pub fn beside_field<'a, Message: 'a>(
-    content: impl Into<Element<'a, Message>>,
-) -> Element<'a, Message> {
-    container(content)
-        .padding(Padding {
-            top: FIELD_LABEL_ROOM,
-            ..Padding::ZERO
-        })
-        .into()
-}
 
 /// A text field with its label above it.
 pub fn text_field<'a, Message: Clone + 'a>(

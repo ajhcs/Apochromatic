@@ -1,6 +1,5 @@
 //! Flat styles for iced's built-in widgets.
 
-use iced::overlay::menu;
 use iced::widget::{
     checkbox as checkbox_widget, container, pick_list, rule, scrollable, slider as slider_widget,
     text_input, toggler,
@@ -217,20 +216,6 @@ pub fn select(theme: &Theme, status: pick_list::Status) -> pick_list::Style {
         handle_color: scheme.on_surface,
         background: Background::Color(fill),
         border: field_border(&scheme, open),
-    }
-}
-
-/// The list a drop-down field opens.
-pub fn select_menu(theme: &Theme) -> menu::Style {
-    let scheme = Scheme::of(theme);
-    let look = menu(theme);
-    menu::Style {
-        background: Background::Color(scheme.menu),
-        border: look.border,
-        text_color: scheme.on_surface,
-        selected_text_color: scheme.on_surface,
-        selected_background: Background::Color(scheme.hover),
-        shadow: look.shadow,
     }
 }
 

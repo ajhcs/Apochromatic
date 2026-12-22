@@ -31,7 +31,7 @@ Material Design 3.
 | Text editing | scramble-ui's source editor on iced's `text_editor`: fixed width fonts only, Markdown highlighting, undo history and optional Vim motions; every text file opens in it |
 | Windows | One window per document; images opened together share one window with a thumbnail sidebar; one running instance |
 | Saving | Autosave in place, with the original kept as a version ("Revert To"); Export for copies |
-| Design | Material Design 3 Expressive, drawn with scramble-ui's iced styles and widgets |
+| Design | Flat and neutral, with one fill for each state and no motion in the controls, drawn with scramble-ui's iced styles and widgets |
 | Colors | M3 dynamic color from a seed: the system's accent color (the desktop theme's on Linux, through the settings portal; Windows' and macOS's own), prev's blue otherwise or when turned off; light or dark and the accent follow the system as they change. On Windows and macOS, toolbars, panels and dialogs take the system's title bar color |
 | Fonts | Roboto Flex (OFL-1.1), bundled. The icons are our own drawings |
 | Interface languages | Fluent files in `i18n/`, one per language, 38 languages; the layout mirrors inside panels, dialogs and menus for right to left languages ([TRANSLATING.md](TRANSLATING.md)) |
