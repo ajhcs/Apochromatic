@@ -316,10 +316,7 @@ impl<'a> Unpacker<'a> {
             left -= 1;
         }
         // The last value may lie past the end of a file cut short.
-        if self.place.value > self.sav.data.len {
-            return Ok(false);
-        }
-        Ok(true)
+        Ok(self.place.value <= self.sav.data.len)
     }
 }
 

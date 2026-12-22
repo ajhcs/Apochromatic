@@ -19,7 +19,7 @@ apochromatic-sheet = { path = "crates/apochromatic-sheet", version = "2.2.2" }
 apochromatic-pdf = { path = "crates/apochromatic-pdf", version = "2.2.2" }
 apochromatic-store = { path = "crates/apochromatic-store", version = "2.2.2" }
 # Material Design 3 for iced, shared by Scramble Tools apps.
-scramble-ui = { path = "vendor/scramble-ui" }
+scramble-ui = { path = "vendor/scramble-ui", version = "0.1.0" }
 
 [workspace.lints.rust]
 unsafe_code = "deny"
