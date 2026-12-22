@@ -127,6 +127,21 @@ impl Reader {
         made
     }
 
+    /// Whether an object attached to text stands in it like a letter: its
+    /// wrap type is 0.
+    pub fn is_in_line(&self, id: Option<u64>) -> bool {
+        let Some(object) = id.and_then(|id| self.objects.get(id)) else {
+            return true;
+        };
+        let msg = object.msg();
+        let common = match object.kind {
+            7 => msg.at(&[1, 1, 1]),
+            2011 | 3009 => msg.at(&[1, 1]),
+            _ => msg.msg(1),
+        };
+        common.msg(3).int(1).unwrap_or(0) == 0
+    }
+
     pub fn drawable(&self, id: Option<u64>, depth: usize) -> Option<Drawable> {
         if depth > MAX_DEPTH {
             return None;

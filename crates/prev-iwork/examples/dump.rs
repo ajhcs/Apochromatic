@@ -22,14 +22,20 @@ fn show(items: &[Drawable], depth: usize) {
             Content::Shape(shape) => {
                 let text = shape.text.as_ref().map(|t| t.story.plain());
                 let text: String = text.unwrap_or_default().chars().take(70).collect();
-                println!("shape {:?} {:?} {text:?}", shape.fill, shape.stroke.is_some());
+                println!(
+                    "shape {:?} {:?} {text:?}",
+                    shape.fill,
+                    shape.stroke.is_some()
+                );
             }
             Content::Picture(picture) => println!("picture {:?}", picture.name),
             Content::Group(items) => {
                 println!("group");
                 show(items, depth + 1);
             }
-            Content::Table(table) => println!("table {} {}x{}", table.name, table.rows(), table.columns()),
+            Content::Table(table) => {
+                println!("table {} {}x{}", table.name, table.rows(), table.columns())
+            }
             Content::Chart(chart) => println!("chart {:?} {:?}", chart.kind, chart.categories),
             Content::Nothing => println!("nothing"),
         }
@@ -54,7 +60,13 @@ fn main() {
                 }
             }
             Ok(Document::Pages(pages)) => {
-                println!("{}x{} {:?} {} sections", pages.width, pages.height, pages.margins, pages.sections.len());
+                println!(
+                    "{}x{} {:?} {} sections",
+                    pages.width,
+                    pages.height,
+                    pages.margins,
+                    pages.sections.len()
+                );
                 for paragraph in pages.body.iter().flat_map(|story| &story.paragraphs) {
                     let label = paragraph.label.as_ref().map(|label| &label.kind);
                     println!("{:?} {label:?} {:?}", paragraph.before, paragraph.text);
@@ -67,7 +79,12 @@ fn main() {
             Ok(Document::Numbers(book)) => {
                 for (index, (sheet, name)) in book.names().into_iter().enumerate() {
                     let table = book.table(index).unwrap_or_default();
-                    println!("# {sheet} - {name} {}x{} merges {:?}", table.rows(), table.columns(), table.merges);
+                    println!(
+                        "# {sheet} - {name} {}x{} merges {:?}",
+                        table.rows(),
+                        table.columns(),
+                        table.merges
+                    );
                     for row in 0..table.rows().min(60) {
                         let mut line = String::new();
                         for cell in table.row_cells(row) {

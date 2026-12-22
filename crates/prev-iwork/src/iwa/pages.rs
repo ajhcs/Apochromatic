@@ -82,7 +82,11 @@ impl Reader {
         let settings = settings.as_ref().map(|s| s.msg()).unwrap_or_default();
         let length = |field: u32, usual: f32| {
             let value = document.float(field).unwrap_or(usual);
-            if value.is_finite() { value.clamp(0.0, 20_000.0) } else { usual }
+            if value.is_finite() {
+                value.clamp(0.0, 20_000.0)
+            } else {
+                usual
+            }
         };
         let body = document.id(4);
         let mut sections: Vec<Section> = Vec::new();

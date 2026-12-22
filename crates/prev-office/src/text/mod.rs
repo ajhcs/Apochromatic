@@ -2,10 +2,10 @@
 //! layout and master, bullets, wrapping, alignment and both directions.
 
 mod bullets;
-mod layout;
-mod lines;
+pub(crate) mod layout;
+pub(crate) mod lines;
 mod read;
-mod style;
+pub(crate) mod style;
 
 use crate::package::{Node, child, flag, number};
 use crate::slide::{Link, Render};
@@ -248,7 +248,7 @@ fn anchor_shift(anchor: Anchor, room: f32, text: f32) -> f32 {
     }
 }
 
-fn paint(render: &mut Render<'_>, laid: Laid, matrix: Affine) {
+pub(crate) fn paint(render: &mut Render<'_>, laid: Laid, matrix: Affine) {
     let plain = matrix.0[..4] == [1.0, 0.0, 0.0, 1.0];
     let (dx, dy) = if plain {
         (matrix.0[4], matrix.0[5])
@@ -457,6 +457,8 @@ fn line_of(text: &str, typeface: &str, size: f32, bold: bool, color: Color) -> P
         },
         level: 0,
         end_style: 0,
+        objects: Vec::new(),
+        exact: false,
     }
 }
 

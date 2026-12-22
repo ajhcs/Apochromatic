@@ -4,7 +4,7 @@
 mod draw;
 pub(crate) mod paint;
 mod recolor;
-mod shadow;
+pub(crate) mod shadow;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -315,7 +315,7 @@ pub struct Fonts {
 }
 
 impl Fonts {
-    fn new(book: Arc<FontBook>, package: Arc<Package>, embedded: EmbeddedFonts) -> Self {
+    pub(crate) fn new(book: Arc<FontBook>, package: Arc<Package>, embedded: EmbeddedFonts) -> Self {
         Self {
             book,
             package,

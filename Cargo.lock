@@ -3932,6 +3932,7 @@ dependencies = [
  "flate2",
  "image",
  "prev-fonts",
+ "prev-iwork",
  "roxmltree 0.20.0",
  "tiny-skia",
  "unicode-bidi",
@@ -3957,6 +3958,9 @@ dependencies = [
 [[package]]
 name = "prev-sheet"
 version = "2.6.1"
+dependencies = [
+ "prev-iwork",
+]
 
 [[package]]
 name = "prev-store"

@@ -52,8 +52,12 @@ fn apply_character(style: &mut CharStyle, props: Msg<'_>) {
     if let Some(color) = props.get(26) {
         style.highlight = look::some_color(color);
     }
+    // Newer files give letters a fill, which may be more than a color.
     if let Some(fill) = props.get(46) {
-        style.highlight = fill.get(1).and_then(look::some_color);
+        let ramp = || fill.msg(2).all(2).next().and_then(|stop| stop.get(1));
+        if let Some(color) = fill.get(1).or_else(ramp).filter(|c| !c.is_empty()) {
+            style.color = look::color(color);
+        }
     }
 }
 
@@ -141,6 +145,17 @@ impl Runs {
             next: 0,
             now: None,
         }
+    }
+
+    /// The same, where a row that names nothing means what the last one did.
+    fn read_on(storage: Msg<'_>, field: u32) -> Self {
+        let mut runs = Self::read(storage, field);
+        let mut last = None;
+        for row in &mut runs.rows {
+            row.1 = row.1.or(last);
+            last = row.1;
+        }
+        runs
     }
 
     /// What holds at `at`, and whether a row starts there.
@@ -370,8 +385,11 @@ impl Reader {
                 return None;
             }
         };
-        let (scale, offset, with_text) =
-            list.geometries.get(level).copied().unwrap_or((1.0, 0.0, true));
+        let (scale, offset, with_text) = list
+            .geometries
+            .get(level)
+            .copied()
+            .unwrap_or((1.0, 0.0, true));
         let at = list.label_indents.get(level).copied().unwrap_or(0.0);
         let hang = list.text_indents.get(level).copied().unwrap_or(0.0);
         let hang = if with_text { hang * size } else { hang };
@@ -402,9 +420,9 @@ impl Reader {
         let mut flow = Flow {
             reader: self,
             depth,
-            paragraph_styles: Runs::read(storage, 5),
+            paragraph_styles: Runs::read_on(storage, 5),
             levels: numbers(storage, 6),
-            lists: Runs::read(storage, 7),
+            lists: Runs::read_on(storage, 7),
             characters: Runs::read(storage, 8),
             attachments: Runs::read(storage, 9),
             fields: Runs::read(storage, 10),
@@ -430,20 +448,27 @@ impl Reader {
             }),
             2003 => {
                 let drawable = self.drawable(msg.id(1), depth + 1)?;
-                // Kind 0 sits in the line; others hang from the paragraph.
-                let (across, down) = (msg.int(2).unwrap_or(0), msg.int(4).unwrap_or(0));
-                if across == 0 && down == 0 {
+                if self.is_in_line(msg.id(1)) {
                     return Some(Inline::Object(Arc::new(drawable)));
                 }
+                let place = |field: u32, usual: f32| {
+                    msg.float(field)
+                        .filter(|at| at.is_finite())
+                        .unwrap_or(usual)
+                };
                 let moved = Drawable {
                     frame: Frame {
-                        x: msg.float(3).unwrap_or(drawable.frame.x),
-                        y: msg.float(5).unwrap_or(drawable.frame.y),
+                        x: place(3, 0.0),
+                        y: place(5, 0.0),
                         ..drawable.frame
                     },
                     ..drawable
                 };
-                Some(Inline::Floating(Arc::new(moved)))
+                Some(Inline::Floating {
+                    object: Arc::new(moved),
+                    page_x: msg.int(2) == Some(1),
+                    page_y: msg.int(4) == Some(1),
+                })
             }
             2008 => Some(Inline::Footnote {
                 mark: (note + 1).to_string(),
@@ -536,7 +561,8 @@ impl Flow<'_> {
             let length = piece.encode_utf16().count() as u32;
             let last = piece.chars().next_back().unwrap_or('\n');
             let ends = matches!(last, '\n' | '\u{2029}');
-            let body = piece.trim_end_matches(['\n', '\u{2029}', '\u{4}', '\u{5}', '\u{e}', '\u{c}']);
+            let body =
+                piece.trim_end_matches(['\n', '\u{2029}', '\u{4}', '\u{5}', '\u{e}', '\u{c}']);
             if !body.is_empty() || ends {
                 self.paragraph(body, at, before);
                 before = Break::None;
@@ -605,8 +631,7 @@ impl Flow<'_> {
                     let (note, noted) = self.notes.at(at);
                     let id = object.filter(|_| here).or(note.filter(|_| noted));
                     let count = self.story.footnotes.len();
-                    if let Some(inline) =
-                        id.and_then(|id| reader.attachment(id, self.depth, count))
+                    if let Some(inline) = id.and_then(|id| reader.attachment(id, self.depth, count))
                     {
                         if matches!(inline, Inline::Footnote { .. }) {
                             let story = id.map(|id| self.note(id)).unwrap_or_default();

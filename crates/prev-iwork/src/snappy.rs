@@ -21,9 +21,10 @@ pub fn unpack(mut data: &[u8]) -> Vec<u8> {
 fn take(data: &mut &[u8], count: usize) -> Option<usize> {
     let (bytes, rest) = data.split_at_checked(count)?;
     *data = rest;
-    let value = bytes.iter().rev().fold(0, |value, byte| {
-        (value << 8) | usize::from(*byte)
-    });
+    let value = bytes
+        .iter()
+        .rev()
+        .fold(0, |value, byte| (value << 8) | usize::from(*byte));
     Some(value)
 }
 

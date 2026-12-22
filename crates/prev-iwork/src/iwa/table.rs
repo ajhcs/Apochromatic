@@ -6,9 +6,7 @@ use std::sync::Arc;
 
 use super::{Reader, look, text};
 use crate::format::{Compare, Format, FormatKind};
-use crate::model::{
-    Cell, CellStyle, CellValue, Fill, LineRun, Lines, Merge, Stroke, Table,
-};
+use crate::model::{Cell, CellStyle, CellValue, Fill, LineRun, Lines, Merge, Stroke, Table};
 use crate::objects::Object;
 use crate::wire::Msg;
 
@@ -148,12 +146,7 @@ fn offsets(bytes: &[u8], wide: bool) -> impl Iterator<Item = (u32, usize)> {
         .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
         .enumerate()
         .filter(|(_, at)| *at != u16::MAX)
-        .map(move |(column, at)| {
-            (
-                column as u32,
-                usize::from(at) * if wide { 4 } else { 1 },
-            )
-        })
+        .map(move |(column, at)| (column as u32, usize::from(at) * if wide { 4 } else { 1 }))
 }
 
 fn format_kind(kind: u64) -> Option<FormatKind> {
@@ -284,7 +277,11 @@ impl Making<'_> {
         if let Some(known) = self.known_formats.get(&(key, old)) {
             return *known;
         }
-        let list = if old { &self.old_formats } else { &self.formats };
+        let list = if old {
+            &self.old_formats
+        } else {
+            &self.formats
+        };
         let Some(entry) = list.entry(key).and_then(|entry| entry.get(6)) else {
             return NONE;
         };
@@ -311,7 +308,9 @@ impl Making<'_> {
         let number = stored.number.unwrap_or(0.0);
         let value = match stored.kind {
             2 | 10 => CellValue::Number(number),
-            3 => stored.string.map_or(CellValue::Empty, |key| self.string(key)),
+            3 => stored
+                .string
+                .map_or(CellValue::Empty, |key| self.string(key)),
             5 => CellValue::Date(stored.seconds.unwrap_or(0.0)),
             6 => CellValue::Truth(number != 0.0),
             7 => CellValue::Duration(stored.number.or(stored.seconds).unwrap_or(0.0)),
@@ -455,7 +454,9 @@ impl Reader {
         self.custom.get_or_init(|| {
             let list = self.objects.get(1).and_then(|document| {
                 let msg = document.msg();
-                [8, 15, 3].into_iter().find_map(|number| msg.msg(number).id(12))
+                [8, 15, 3]
+                    .into_iter()
+                    .find_map(|number| msg.msg(number).id(12))
             });
             let Some(list) = self.objects.of(list, &[222]) else {
                 return HashMap::new();
@@ -527,9 +528,7 @@ impl Reader {
                 }
             }
         }
-        let get = |number: usize, visible: bool| {
-            strokes[number - 46].clone().filter(|_| visible)
-        };
+        let get = |number: usize, visible: bool| strokes[number - 46].clone().filter(|_| visible);
         let lines = Lines {
             outer: get(47, shows[38]),
             // The order of `Part`: body, header row, header column, footer.
@@ -722,7 +721,12 @@ fn group(table: &mut Table, root: Msg<'_>) {
             Planned::Row(old) => {
                 heights.push(table.heights[*old as usize]);
                 places[*old as usize] = row;
-                cells.extend(table.row_cells(*old).iter().map(|cell| Cell { row, ..*cell }));
+                cells.extend(
+                    table
+                        .row_cells(*old)
+                        .iter()
+                        .map(|cell| Cell { row, ..*cell }),
+                );
             }
             Planned::Group(name) => {
                 heights.push(20.0);
@@ -784,7 +788,10 @@ fn plan_group(
     if children.is_empty() || depth > 8 {
         for range in node.msg(9).all(1) {
             let from = range.small(1).unwrap_or(0);
-            let to = range.small(2).unwrap_or(from).min(table.rows().saturating_sub(1));
+            let to = range
+                .small(2)
+                .unwrap_or(from)
+                .min(table.rows().saturating_sub(1));
             for row in from..=to {
                 if row >= table.header_rows
                     && let Some(seen) = seen.get_mut(row as usize)
@@ -813,7 +820,11 @@ fn group_name(value: Msg<'_>, out: &mut String) {
     } else if let Some(date) = value.get(3) {
         plain_format(date.msg(2)).date(date.double(1).unwrap_or(0.0), out);
     } else if let Some(truth) = value.get(2) {
-        out.push_str(if truth.flag(1) == Some(true) { "TRUE" } else { "FALSE" });
+        out.push_str(if truth.flag(1) == Some(true) {
+            "TRUE"
+        } else {
+            "FALSE"
+        });
     }
     if out.len() == at {
         out.push_str("(none)");

@@ -312,9 +312,13 @@ pub enum Inline {
     /// The mark a footnote itself starts with.
     Mark(String),
     Object(Arc<Drawable>),
-    /// An object that moves with the text without being part of a line: its
-    /// place from the paragraph's corner.
-    Floating(Arc<Drawable>),
+    /// An object that moves with the text without being part of a line. Its
+    /// place is from the line's corner, or from the page's where said.
+    Floating {
+        object: Arc<Drawable>,
+        page_x: bool,
+        page_y: bool,
+    },
 }
 
 /// The bullet or number of a paragraph in a list.
@@ -742,6 +746,10 @@ pub struct ChartAxis {
     pub max: Option<f64>,
     pub hidden: bool,
     pub grid: Option<Stroke>,
+    /// The line the bars stand on.
+    pub base: Option<Stroke>,
+    /// Into how many equal steps it is divided.
+    pub steps: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -753,11 +761,15 @@ pub struct Chart {
     pub series: Vec<Series>,
     pub categories: Vec<String>,
     pub title: Option<String>,
-    /// Where the legend is, in the chart's own frame.
+    /// Where the legend is, from the corner of the chart's frame, which holds
+    /// the bars and lines but not what is written around them.
     pub legend: Option<Frame>,
     pub values: ChartAxis,
     pub across: ChartAxis,
+    /// How the axes' labels, the legend and the title look.
     pub text: CharStyle,
+    pub legend_text: CharStyle,
+    pub title_text: CharStyle,
     /// Percent of a bar's width between bars and between groups of them.
     pub bar_gap: f32,
     pub group_gap: f32,

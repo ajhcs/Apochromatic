@@ -154,13 +154,7 @@ pub fn chevron(depth: f32, width: f32, height: f32) -> Vec<Segment> {
 }
 
 /// Shapes with one handle at `at`, in a shape of size `natural`.
-pub fn by_point(
-    kind: Point,
-    at: At,
-    natural: (f32, f32),
-    width: f32,
-    height: f32,
-) -> Vec<Segment> {
+pub fn by_point(kind: Point, at: At, natural: (f32, f32), width: f32, height: f32) -> Vec<Segment> {
     let across = if natural.0 > 0.0 {
         width / natural.0
     } else {

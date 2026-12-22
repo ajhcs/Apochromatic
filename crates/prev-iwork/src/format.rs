@@ -366,16 +366,16 @@ impl Format {
         let bare = pattern[from..to].starts_with('.');
         // Without places before the point, those after it are never spaces,
         // and there is at least one.
-        let zeros = if bare { self.filled.0.max(1) } else { self.filled.1 };
+        let zeros = if bare {
+            self.filled.0.max(1)
+        } else {
+            self.filled.1
+        };
         let kept = fraction.trim_end_matches('0').len();
         let end = kept.max(zeros).min(fraction.len());
         // Zero alone gives way to the spaces its place is filled with.
         let spaced = self.width.0 > 0 || self.filled.0 > self.filled.1;
-        let number = if number == "0" && spaced {
-            ""
-        } else {
-            number
-        };
+        let number = if number == "0" && spaced { "" } else { number };
         let mut shown = String::new();
         let zeros = self.width.1.min(64).saturating_sub(number.len());
         let padded: String = std::iter::repeat_n('0', zeros)
@@ -668,7 +668,10 @@ mod tests {
         assert_eq!(number(&make("#.00", (0, 0), (2, 2), false), 2.3), "2.30");
         assert_eq!(number(&make("0,000", (4, 0), (0, 0), true), 23.0), "   23");
         assert_eq!(number(&make("0,000", (4, 4), (0, 0), true), 23.0), "0,023");
-        assert_eq!(number(&make("#.0000", (0, 0), (4, 0), false), 0.23), ".23  ");
+        assert_eq!(
+            number(&make("#.0000", (0, 0), (4, 0), false), 0.23),
+            ".23  "
+        );
     }
 
     #[test]

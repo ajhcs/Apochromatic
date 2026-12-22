@@ -162,6 +162,8 @@ pub fn paragraphs(render: &Render<'_>, body: &Body<'_>, settings: &Settings) -> 
             style,
             level,
             end_style,
+            objects: Vec::new(),
+            exact: false,
         });
         if total > MAX_TEXT {
             break;

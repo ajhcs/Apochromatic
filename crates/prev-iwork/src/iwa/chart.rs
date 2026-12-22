@@ -10,7 +10,8 @@ const MAX_POINTS: usize = 200_000;
 const CHART: u32 = 10000;
 
 fn double(msg: Msg<'_>, number: u32) -> Option<f64> {
-    msg.double(number).or_else(|| msg.float(number).map(f64::from))
+    msg.double(number)
+        .or_else(|| msg.float(number).map(f64::from))
 }
 
 impl Reader {
@@ -80,14 +81,22 @@ impl Reader {
         let points = matches!(kind, ChartKind::Scatter | ChartKind::Bubble);
         let step = if kind == ChartKind::Bubble { 3 } else { 2 };
         // Points come as rows of x and rows of y, in turn.
-        let count = if points { rows.len() / step } else { rows.len() };
+        let count = if points {
+            rows.len() / step
+        } else {
+            rows.len()
+        };
         for index in 0..count {
             let row = |at: usize| rows.get(at).cloned().unwrap_or_default();
             let mut one = if points {
                 Series {
                     xs: row(index * step),
                     values: row(index * step + 1),
-                    sizes: if step == 3 { row(index * step + 2) } else { Vec::new() },
+                    sizes: if step == 3 {
+                        row(index * step + 2)
+                    } else {
+                        Vec::new()
+                    },
                     name: names.get(index * step + 1).cloned().unwrap_or_default(),
                     symbol: true,
                     ..Series::default()
@@ -118,7 +127,6 @@ impl Reader {
                     if let Some(stroke) = props.get(48).or_else(|| props.get(51)) {
                         one.stroke = look::stroke(stroke);
                     }
-                    one.symbol = true;
                 }
             }
             if mixed && index % 2 == 1 {
@@ -130,14 +138,21 @@ impl Reader {
 
         let own = |id: Option<u64>| id.and_then(|id| self.objects.get(id));
         let nonstyle = own(chart.id(10));
-        let look_of_all = nonstyle.as_ref().map(|o| o.msg().msg(CHART)).unwrap_or_default();
+        let look_of_all = nonstyle
+            .as_ref()
+            .map(|o| o.msg().msg(CHART))
+            .unwrap_or_default();
         let title = look_of_all
             .text(23)
             .filter(|_| look_of_all.flag(21) == Some(true))
             .map(str::to_owned);
-        let legend = (look_of_all.flag(22) != Some(false)).then(|| {
+        let own_frame = super::drawables::frame(drawable.msg(1).msg(1));
+        let legend = (look_of_all.flag(20) == Some(true)).then(|| {
+            // Its place is from the middle of the chart.
             let frame = super::drawables::frame(chart.msg(3));
             Frame {
+                x: frame.x + own_frame.width / 2.0,
+                y: frame.y + own_frame.height / 2.0,
                 width: frame.width.max(1.0),
                 height: frame.height.max(1.0),
                 ..frame
@@ -156,6 +171,7 @@ impl Reader {
                     .filter(|_| shows)
                     .map(str::to_owned);
                 made.max = props.get(17).and_then(|limit| double(limit, 1));
+                made.steps = props.small(5).filter(|steps| (1..=100).contains(steps));
                 made.min = props.get(18).and_then(|limit| double(limit, 1));
             }
             for object in self.chain(style, &[1]) {
@@ -164,17 +180,24 @@ impl Reader {
                 if let Some(stroke) = props.get(field) {
                     made.grid = look::stroke(stroke);
                 }
+                if let Some(stroke) = props.get(23).filter(|_| value) {
+                    made.base = look::stroke(stroke);
+                }
                 if props.flag(shown) == Some(false) {
                     made.grid = None;
                 }
             }
             made
         };
-        let text = chart
-            .ids(20)
-            .next()
-            .map(|id| (*self.paragraph_style(Some(id)).1).clone())
-            .unwrap_or_default();
+        // The texts' styles are in one list, which the parts point into.
+        let styles: Vec<u64> = chart.ids(20).take(200).collect();
+        let text = |part: Option<u64>, field: u32| {
+            let at = own(part).and_then(|o| o.msg().msg(CHART).int(field));
+            styles
+                .get(at.unwrap_or(0) as usize)
+                .map(|id| (*self.paragraph_style(Some(*id)).1).clone())
+                .unwrap_or_default()
+        };
         Some(Chart {
             kind,
             horizontal,
@@ -185,9 +208,11 @@ impl Reader {
             legend,
             values: axis(chart.id(13), chart.id(14), true),
             across: axis(chart.id(15), chart.id(16), false),
-            text,
+            text: text(chart.id(13), 39),
+            legend_text: text(chart.id(11), 2),
+            title_text: text(None, 0),
             bar_gap: 10.0,
-            group_gap: 50.0,
+            group_gap: 40.0,
         })
     }
 }

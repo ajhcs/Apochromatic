@@ -1,6 +1,7 @@
 //! PDF engine interface and its MuPDF implementation.
 
 pub mod annotation;
+mod apple_engine;
 pub mod engine;
 pub mod fonts;
 pub mod geometry;

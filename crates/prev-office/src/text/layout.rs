@@ -1,6 +1,8 @@
 //! Turns styled paragraphs into lines of glyphs: items of one style, face
 //! and direction are shaped once, broken over their clusters and placed.
 
+pub mod set;
+
 use std::collections::HashMap;
 use std::ops::Range;
 use std::sync::Arc;
@@ -17,6 +19,9 @@ use crate::package::Related;
 use crate::slide::{Render, Target};
 use crate::types::{Color, Rect};
 
+/// Starts the action of a link that holds its address itself.
+pub const ADDRESS: &str = "address:";
+
 /// A paragraph with its styles settled.
 pub struct ParaIn {
     /// Its text; a line break is a `\n`.
@@ -28,6 +33,11 @@ pub struct ParaIn {
     pub level: usize,
     /// The style of an empty line.
     pub end_style: usize,
+    /// Objects that stand in the text like letters: where, in bytes, and how
+    /// wide and tall. In order.
+    pub objects: Vec<(usize, f32, f32)>,
+    /// Letters are as wide as the font says, not on PowerPoint's grid.
+    pub exact: bool,
 }
 
 /// The room text flows into.
@@ -305,7 +315,12 @@ impl Builder<'_, '_, '_> {
         let rtl = open.level % 2 == 1;
         let mut glyphs = open.face.shape(&open.text, rtl);
         for glyph in glyphs.iter_mut().filter(|glyph| glyph.advance > 0.0) {
-            glyph.advance = on_grid(glyph.advance + style.spacing / size, size);
+            let advance = glyph.advance + style.spacing / size;
+            glyph.advance = if self.para.exact {
+                advance
+            } else {
+                on_grid(advance, size)
+            };
         }
         let item = self.segment.items.len();
         for cluster in clusters(&glyphs, open.text.len(), rtl) {
@@ -341,10 +356,11 @@ impl Builder<'_, '_, '_> {
         });
     }
 
-    fn tab(&mut self, at: usize, style: usize, level: u8) {
+    /// A tab, or an object `width` wide.
+    fn tab(&mut self, at: Range<usize>, style: usize, level: u8, width: Option<f32>) {
         let item = self.segment.items.len();
         self.segment.items.push(Item {
-            start: at,
+            start: at.start,
             style,
             level,
             size: self.para.styles[style].size,
@@ -352,16 +368,16 @@ impl Builder<'_, '_, '_> {
             glyphs: Vec::new(),
         });
         self.segment.units.push(Unit {
-            width: 0.0,
+            width: width.unwrap_or(0.0),
             hang: false,
-            tab: true,
+            tab: width.is_none(),
             allow_break: false,
         });
         self.segment.infos.push(Info {
             item,
             glyphs: 0..0,
-            start: at,
-            end: at + 1,
+            start: at.start,
+            end: at.end,
         });
     }
 
@@ -417,11 +433,17 @@ fn items<'a>(
             .as_ref()
             .and_then(|levels| levels.get(offset))
             .map_or(base_level, Level::number);
-        if character == '\t' {
+        let object = para
+            .objects
+            .binary_search_by_key(&absolute, |object| object.0)
+            .ok()
+            .map(|index| para.objects[index].1);
+        if character == '\t' || object.is_some() {
             if let Some(done) = open.take() {
                 builder.close(done);
             }
-            builder.tab(offset, style, level);
+            let range = offset..offset + character.len_utf8();
+            builder.tab(range, style, level, object);
             continue;
         }
         let run = &para.styles[style];
@@ -1256,6 +1278,9 @@ fn emit_bullet(bullet: &Bullet, frame: &Frame, x: f32, marks: &mut Vec<Mark>) {
 }
 
 fn link_target(render: &Render<'_>, link: &HyperRef) -> Option<Target> {
+    if let Some(address) = link.action.strip_prefix(ADDRESS) {
+        return Some(Target::Address(address.to_string()));
+    }
     if let Some(jump) = link.action.strip_prefix("ppaction://hlinkshowjump?jump=") {
         return match jump {
             "nextslide" => Some(Target::Slide(render.number)),

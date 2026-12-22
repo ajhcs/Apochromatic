@@ -43,7 +43,9 @@ pub fn color(msg: Msg<'_>) -> Color {
 
 /// A stated color; an empty message states that there is none.
 pub fn some_color(msg: Msg<'_>) -> Option<Color> {
-    (!msg.is_empty()).then(|| color(msg)).filter(|c| c.alpha > 0.0)
+    (!msg.is_empty())
+        .then(|| color(msg))
+        .filter(|c| c.alpha > 0.0)
 }
 
 /// `TSP.Path`.
@@ -222,10 +224,7 @@ fn gradient(msg: Msg<'_>) -> Fill {
         _ => Fill::Gradient(Gradient {
             stops,
             radial: msg.int(1) == Some(1),
-            angle: msg
-                .msg(5)
-                .float(2)
-                .unwrap_or(-std::f32::consts::FRAC_PI_2),
+            angle: msg.msg(5).float(2).unwrap_or(-std::f32::consts::FRAC_PI_2),
             ends: msg.get(6).map(|ends| {
                 let size = point(ends.msg(3));
                 (point(ends.msg(1)), point(ends.msg(2)), size.x, size.y)

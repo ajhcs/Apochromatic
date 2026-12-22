@@ -43,7 +43,7 @@ impl PageSource for Presentation {
     }
 }
 
-fn outline(titles: impl Iterator<Item = Option<String>>) -> Vec<OutlineItem> {
+pub(crate) fn outline(titles: impl Iterator<Item = Option<String>>) -> Vec<OutlineItem> {
     titles
         .enumerate()
         .filter_map(|(index, title)| {

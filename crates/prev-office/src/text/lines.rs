@@ -80,7 +80,8 @@ fn dropped(units: &[Unit], start: usize, index: usize, wrapped: bool) -> bool {
     wrapped && units[start..index].iter().all(|unit| unit.tab)
 }
 
-fn fit(units: &[Unit], start: usize, span: Span, tabs: &Tabs, wrapped: bool) -> usize {
+/// Where the line from unit `start` ends.
+pub fn fit(units: &[Unit], start: usize, span: Span, tabs: &Tabs, wrapped: bool) -> usize {
     let mut x = span.start;
     let mut candidate = None;
     for (index, unit) in units.iter().enumerate().skip(start) {
