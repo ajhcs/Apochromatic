@@ -59,6 +59,10 @@ pub struct NoteRef {
 pub struct Line {
     pub marks: Vec<Item>,
     pub height: f32,
+    /// How much of the line must fit above the foot of the page: the single
+    /// line when spacing above single only adds room below the text (f-office
+    /// quirks.rs, `LowMultipleFoot`).
+    pub fit: f32,
     /// Where in the paragraph's text the next line starts.
     pub text_end: u32,
     pub end: LineEnd,
@@ -318,7 +322,7 @@ impl<'p> Shaped<'p> {
     }
 
     fn push_owned_item(&mut self, face: Arc<Face>, style: &RunStyle, text: String) -> u32 {
-        let glyphs = face.shape(&text, false);
+        let glyphs = face.shape_plain(&text, false);
         self.items.push(ItemData {
             face,
             size: style.size,
@@ -606,7 +610,7 @@ impl<'p> Shaped<'p> {
         let face = shared.fonts.face(family, bold, italic);
         let rtl = level % 2 == 1;
         let shown = shown.into_owned();
-        let glyphs = face.shape(&shown, rtl);
+        let glyphs = face.shape_plain(&shown, rtl);
         if glyphs.iter().any(|g| g.id == 0)
             && shown.chars().any(|c| !face.has(c) && !c.is_whitespace())
         {
@@ -659,7 +663,7 @@ impl<'p> Shaped<'p> {
         }
         for (a, b, run_face) in runs {
             let piece = shown[a..b].to_string();
-            let glyphs = run_face.shape(&piece, rtl);
+            let glyphs = run_face.shape_plain(&piece, rtl);
             self.push_shaped(
                 run_face,
                 style,
@@ -1025,6 +1029,15 @@ impl<'p> Shaped<'p> {
                 gap = gap.max(item.gap());
             }
         }
+        // The paragraph mark sits on the last line and counts toward its
+        // height, which a line holding only a picture takes its descent from.
+        if end >= self.atoms.len() && object_asc > 0.0 && content_end > begin {
+            let (a, d, g) = self.mark_metrics;
+            text_asc = text_asc.max(a);
+            asc = asc.max(a);
+            desc = desc.max(d);
+            gap = gap.max(g);
+        }
         if content_end == begin {
             // Nothing visible: a break or an empty paragraph keeps the height
             // of the text it ends.
@@ -1046,8 +1059,11 @@ impl<'p> Shaped<'p> {
             LineRule::Auto => {
                 let mut height = natural * props.line;
                 if props.line > 1.0 && object_asc > 0.0 {
-                    let text = (text_asc + desc + gap) * props.line;
-                    height = text.max(object_asc + desc + gap);
+                    // The extra the multiple adds goes below, and is worked out
+                    // from the text, not from the picture.
+                    let text = text_asc + desc + gap;
+                    height = (text * props.line)
+                        .max(object_asc + desc + gap + text * (props.line - 1.0));
                 }
                 let baseline = if props.line < 1.0 {
                     (asc - (natural - height)).max(0.0)
@@ -1142,9 +1158,15 @@ impl<'p> Shaped<'p> {
                 &mut marks,
             );
         }
+        let fit = if props.rule == LineRule::Auto && props.line >= 1.0 && self.grid.is_none() {
+            natural.min(height)
+        } else {
+            height
+        };
         Line {
             marks,
             height,
+            fit,
             text_end,
             end: if end >= self.atoms.len() && end_kind == LineEnd::Wrap {
                 LineEnd::Last
@@ -1270,7 +1292,7 @@ impl<'p> Shaped<'p> {
             Leader::MiddleDot => '·',
         };
         let item = &self.items[atom.item as usize];
-        let glyphs = item.face.shape(&character.to_string(), false);
+        let glyphs = item.face.shape_plain(&character.to_string(), false);
         let Some(glyph) = glyphs.first().copied() else {
             return;
         };

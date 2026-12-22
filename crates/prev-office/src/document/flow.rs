@@ -880,7 +880,7 @@ impl<'a> Engine<'a> {
                 lines.iter().map(|(l, _)| l.notes.len()).sum::<usize>(),
             );
             let limit = self.pg.bottom - self.pg.notes_h - extra_notes;
-            let fits = y + line.height <= limit + 0.01;
+            let fits = y + line.fit <= limit + 0.01;
             let nothing_here =
                 lines.is_empty() && self.pg.at_top && !committed_any && col_index == self.pg.col;
             if fits || nothing_here {
