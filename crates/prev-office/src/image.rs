@@ -713,43 +713,70 @@ fn resize(
         let row: &[u8] = match alpha {
             Some(alpha) => {
                 let opacity = &alpha[y * from_w..(y + 1) * from_w];
-                for ((pixel, &a), slot) in source
-                    .chunks_exact(colors)
-                    .zip(opacity)
-                    .zip(weighted.chunks_exact_mut(channels))
-                {
-                    for (value, slot) in pixel.iter().zip(slot.iter_mut()) {
-                        *slot = ((u16::from(*value) * u16::from(a) + 127) / 255) as u8;
-                    }
-                    slot[colors] = a;
+                match colors {
+                    1 => weigh::<1, 2>(source, opacity, &mut weighted),
+                    3 => weigh::<3, 4>(source, opacity, &mut weighted),
+                    _ => return None,
                 }
                 &weighted
             }
             None => source,
         };
-        for (span, pixel) in across.iter().zip(out.chunks_exact_mut(channels)) {
-            for (channel, slot) in pixel.iter_mut().enumerate() {
-                let mut sum = 0u32;
-                for (offset, weight) in span.1.iter().enumerate() {
-                    sum += u32::from(row[(span.0 + offset) * channels + channel]) * weight;
-                }
-                *slot = (sum >> 8) as u16;
-            }
+        match channels {
+            1 => shrink_row::<1>(row, &across, out),
+            2 => shrink_row::<2>(row, &across, out),
+            3 => shrink_row::<3>(row, &across, out),
+            4 => shrink_row::<4>(row, &across, out),
+            _ => return None,
         }
     }
     let mut out = vec![0u8; to_h * to_w * channels];
-    for (y, row) in out.chunks_exact_mut(to_w * channels).enumerate() {
-        let span = &down[y];
-        for (at, slot) in row.iter_mut().enumerate() {
-            let mut sum = 0u64;
-            for (offset, weight) in span.1.iter().enumerate() {
-                sum += u64::from(middle[(span.0 + offset) * to_w * channels + at])
-                    * u64::from(*weight);
+    // Whole rows are added up, which runs through memory in order. The shares
+    // of a pixel add up to 65536, so a sum stays within 32 bits.
+    let mut sums = vec![0u32; to_w * channels];
+    for (row, (first, weights)) in out.chunks_exact_mut(to_w * channels).zip(&down) {
+        sums.fill(1 << 23);
+        let rows = middle.chunks_exact(to_w * channels).skip(*first);
+        for (source, weight) in rows.zip(weights) {
+            for (sum, value) in sums.iter_mut().zip(source) {
+                *sum = sum.wrapping_add(u32::from(*value) * weight);
             }
-            *slot = ((sum + (1 << 23)) >> 24).min(255) as u8;
+        }
+        for (slot, sum) in row.iter_mut().zip(&sums) {
+            *slot = (sum >> 24) as u8;
         }
     }
     Some(out)
+}
+
+/// Multiplies the colors of a row by its opacity, which becomes the last
+/// channel.
+fn weigh<const COLORS: usize, const ALL: usize>(row: &[u8], opacity: &[u8], out: &mut [u8]) {
+    let (pixels, _) = row.as_chunks::<COLORS>();
+    let (out, _) = out.as_chunks_mut::<ALL>();
+    for ((pixel, &a), slot) in pixels.iter().zip(opacity).zip(out) {
+        for (value, slot) in pixel.iter().zip(slot.iter_mut()) {
+            *slot = ((u32::from(*value) * u32::from(a) + 127) / 255) as u8;
+        }
+        slot[COLORS] = a;
+    }
+}
+
+/// Averages the pixels of one row that each new pixel covers.
+fn shrink_row<const N: usize>(row: &[u8], across: &[(usize, Vec<u32>)], out: &mut [u16]) {
+    let (pixels, _) = row.as_chunks::<N>();
+    let (out, _) = out.as_chunks_mut::<N>();
+    for ((first, weights), slot) in across.iter().zip(out) {
+        let mut sums = [0u32; N];
+        for (pixel, weight) in pixels.iter().skip(*first).zip(weights) {
+            for (sum, value) in sums.iter_mut().zip(pixel) {
+                *sum += u32::from(*value) * weight;
+            }
+        }
+        for (slot, sum) in slot.iter_mut().zip(sums) {
+            *slot = (sum >> 8) as u16;
+        }
+    }
 }
 
 /// For each of `to` new pixels along a side of `from`, the first old pixel it

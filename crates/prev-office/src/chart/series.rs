@@ -223,8 +223,8 @@ pub fn bars(
             } else {
                 bar_face(sheet, rect, &look);
             }
-            if labelled < MAX_LABELS {
-                if bar_label(
+            if labelled < MAX_LABELS
+                && bar_label(
                     env,
                     plot,
                     series,
@@ -235,9 +235,9 @@ pub fn bars(
                     stacked,
                     fill,
                     pending,
-                ) {
-                    labelled += 1;
-                }
+                )
+            {
+                labelled += 1;
             }
         }
     }
