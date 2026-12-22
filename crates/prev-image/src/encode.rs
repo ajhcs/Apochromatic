@@ -5,13 +5,15 @@ use std::io::Cursor;
 
 use bytes::Bytes;
 use image::codecs::jpeg::JpegEncoder;
-use image::codecs::png::{CompressionType, FilterType, PngEncoder};
+use image::codecs::png::PngEncoder;
 use image::codecs::webp::WebPEncoder;
 use image::{DynamicImage, ExtendedColorType, ImageBuffer, ImageEncoder, Rgba};
 use img_parts::{DynImage, ImageEXIF, ImageICC};
 
 use crate::ImageFormat;
+use crate::color;
 use crate::decode::Frame;
+use crate::png::{self, Channels};
 
 pub const DEFAULT_JPEG_QUALITY: u8 = 92;
 
@@ -136,17 +138,34 @@ fn srgb_to_linear(value: u8) -> f32 {
 pub fn display_png(width: u32, height: u32, rgba: &[u8]) -> Result<Vec<u8>, EncodeError> {
     validate_rgba(width, height, rgba)?;
     let pixels = rgba.as_chunks::<4>().0;
-    let mut out = Vec::new();
-    let encoder = PngEncoder::new_with_quality(&mut out, CompressionType::Fast, FilterType::Sub);
-    if pixels
+    let gray = pixels
         .iter()
-        .all(|&[r, g, b, a]| r == g && g == b && a == 255)
-    {
-        let gray: Vec<_> = pixels.iter().map(|p| p[0]).collect();
-        encoder.write_image(&gray, width, height, ExtendedColorType::L8)?;
-    } else {
-        encoder.write_image(rgba, width, height, ExtendedColorType::Rgba8)?;
+        .all(|&[r, g, b, a]| r == g && g == b && a == 255);
+    if !gray {
+        return color_png(width, height, rgba);
     }
+    if let Some(out) = png::encode(width, height, rgba, Channels::Gray) {
+        return Ok(out);
+    }
+    let gray: Vec<_> = pixels.iter().map(|p| p[0]).collect();
+    let mut out = Vec::new();
+    PngEncoder::new(&mut out).write_image(&gray, width, height, ExtendedColorType::L8)?;
+    Ok(out)
+}
+
+/// A PNG in color, without an alpha channel when every pixel is opaque.
+fn color_png(width: u32, height: u32, rgba: &[u8]) -> Result<Vec<u8>, EncodeError> {
+    let opaque = rgba.as_chunks::<4>().0.iter().all(|pixel| pixel[3] == 255);
+    let channels = if opaque {
+        Channels::Rgb
+    } else {
+        Channels::Rgba
+    };
+    if let Some(out) = png::encode(width, height, rgba, channels) {
+        return Ok(out);
+    }
+    let mut out = Vec::new();
+    PngEncoder::new(&mut out).write_image(rgba, width, height, ExtendedColorType::Rgba8)?;
     Ok(out)
 }
 
@@ -199,13 +218,9 @@ pub fn encode_rgba(
             DynamicImage::ImageRgba32F(linear)
                 .write_to(&mut Cursor::new(&mut out), image::ImageFormat::OpenExr)?;
         }
-        SaveFormat::Png
-        | SaveFormat::Tiff
-        | SaveFormat::Bmp
-        | SaveFormat::Tga
-        | SaveFormat::Qoi => {
+        SaveFormat::Png => out = color_png(width, height, pixels)?,
+        SaveFormat::Tiff | SaveFormat::Bmp | SaveFormat::Tga | SaveFormat::Qoi => {
             let target = match format {
-                SaveFormat::Png => image::ImageFormat::Png,
                 SaveFormat::Tiff => image::ImageFormat::Tiff,
                 SaveFormat::Bmp => image::ImageFormat::Bmp,
                 SaveFormat::Tga => image::ImageFormat::Tga,
@@ -217,7 +232,7 @@ pub fn encode_rgba(
     Ok(out)
 }
 
-/// Copies EXIF, the ICC color profile and XMP from `original` into
+/// Copies EXIF, an sRGB color profile and XMP from `original` into
 /// `encoded`, and resets the EXIF orientation because edits apply to the
 /// upright image. JPEG, PNG, WebP and TIFF; other formats keep none.
 pub fn carry_metadata(original: &[u8], encoded: Vec<u8>) -> Vec<u8> {
@@ -243,10 +258,16 @@ fn carry_metadata_bytes(original: Cow<'_, [u8]>, encoded: Vec<u8>) -> Vec<u8> {
     };
     drop(encoded);
     let jpeg = matches!(target, DynImage::Jpeg(_));
-    target.set_icc_profile(source.icc_profile());
+    // The pixels are sRGB by now, so a profile of other colors stays behind.
+    let profile = source.icc_profile();
+    let spent = profile.as_deref().is_some_and(color::is_spent);
+    target.set_icc_profile(profile.filter(|_| !spent));
     target.set_exif(source.exif().map(|exif| {
         let mut exif = exif.to_vec();
         crate::exif_edit::reset_orientation(&mut exif);
+        if spent {
+            crate::exif_edit::set_srgb(&mut exif);
+        }
         Bytes::from(exif)
     }));
     let packet = crate::xmp::extract_image(&source);
@@ -435,6 +456,34 @@ mod tests {
             Some(&b"<x:xmpmeta/>"[..])
         );
         assert!(decode(&saved, ImageFormat::Jpeg).is_ok());
+    }
+
+    #[test]
+    fn converted_pictures_leave_their_profile_behind() {
+        let shown = |bytes: &[u8]| decode(bytes, ImageFormat::Png).unwrap().frames[0].clone();
+        let tagged = |profile: Vec<u8>| {
+            let bytes = Bytes::from(encode(&frame(), SaveFormat::Png).unwrap());
+            let mut png = DynImage::from_bytes(bytes).unwrap().unwrap();
+            png.set_icc_profile(Some(profile.into()));
+            png.encoder().bytes().to_vec()
+        };
+        for (profile, kept) in [
+            (color::tests::display_p3(), false),
+            (color::tests::srgb(), true),
+        ] {
+            let original = tagged(profile);
+            let before = shown(&original);
+            assert_eq!(before.pixels == frame().pixels, kept);
+            // Saved twice, the picture still looks as it did when opened.
+            let mut saved = original;
+            for _ in 0..2 {
+                let edited = encode(&shown(&saved), SaveFormat::Png).unwrap();
+                saved = carry_metadata(&saved, edited);
+                assert!(shown(&saved) == before);
+            }
+            let png = DynImage::from_bytes(saved.into()).unwrap().unwrap();
+            assert_eq!(png.icc_profile().is_some(), kept);
+        }
     }
 
     #[test]
