@@ -613,11 +613,13 @@ impl Vim {
                 };
                 let start = at(first, 0);
                 let end = at(last, cells.len(last));
+                drop(cells);
                 if self.cursor.line < self.anchor.line {
-                    (start, end)
+                    buffer.set_lines(start, end);
                 } else {
-                    (end, start)
+                    buffer.set_lines(end, start);
                 }
+                return;
             }
             Mode::Visual => {
                 if buffer::before(self.cursor, self.anchor) {

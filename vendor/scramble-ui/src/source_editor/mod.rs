@@ -617,6 +617,11 @@ impl Buffer for Adapter<'_> {
         }
     }
 
+    fn set_lines(&mut self, position: Position, anchor: Position) {
+        self.set_cursor(position, Some(anchor));
+        self.content.perform(Action::SelectLine);
+    }
+
     fn replace(&mut self, start: Position, end: Position, text: &str) {
         self.edits += 1;
         self.content.move_to(Cursor {

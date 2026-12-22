@@ -17,6 +17,8 @@ mod source;
 mod table;
 mod tex;
 mod viewer;
+#[cfg(test)]
+mod vim_lines_test;
 
 pub use source::Editing;
 
