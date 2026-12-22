@@ -10,6 +10,8 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
+djvu-rs = "=1.0.0-rc.3"
+flate2 = "1"
 futures-channel = "0.3"
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
 mupdf = { version = "0.8", default-features = false, features = ["base14-fonts", "brotli", "html"] }
@@ -19,4 +21,5 @@ roxmltree = "0.20"
 
 [dev-dependencies]
 futures = "0.3"
+png = "0.18"
 tempfile = "3"

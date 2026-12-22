@@ -28,6 +28,7 @@ pub use prev_image::ImageFormat;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Pages {
     PowerPoint,
+    DjVu,
 }
 
 /// How a kind of file is named and recognized.
@@ -46,16 +47,26 @@ pub struct Naming {
 
 const ZIP: &[&[u8]] = &[b"PK\x03\x04"];
 
-pub const PAGES: &[Naming] = &[Naming {
-    pages: Pages::PowerPoint,
-    name: "PowerPoint",
-    mime_types: PRESENTATION_MIME_TYPES,
-    // Presentations, slideshows and templates, with or without macros,
-    // which are never run.
-    extensions: PRESENTATION_EXTENSIONS,
-    magic: ZIP,
-    magic_is_proof: false,
-}];
+pub const PAGES: &[Naming] = &[
+    Naming {
+        pages: Pages::PowerPoint,
+        name: "PowerPoint",
+        mime_types: PRESENTATION_MIME_TYPES,
+        // Presentations, slideshows and templates, with or without macros,
+        // which are never run.
+        extensions: PRESENTATION_EXTENSIONS,
+        magic: ZIP,
+        magic_is_proof: false,
+    },
+    Naming {
+        pages: Pages::DjVu,
+        name: "DjVu",
+        mime_types: &["image/vnd.djvu", "image/vnd.djvu+multipage", "image/x-djvu"],
+        extensions: &["djvu", "djv"],
+        magic: &[b"AT&TFORM"],
+        magic_is_proof: true,
+    },
+];
 
 impl Pages {
     pub fn naming(self) -> &'static Naming {
@@ -196,7 +207,7 @@ pub const EXTENSIONS: &[&str] = &[
     "dicom", "jxl", "psd", "ff", "cbz", "mmd", "mermaid", "svg", "svgz", "md", "markdown", "pptx",
     "pptm", "ppsx", "ppsm", "potx", "potm", "3fr", "arw", "cr2", "cr3", "crw", "dcr", "dng", "erf",
     "iiq", "kdc", "mef", "mos", "mrw", "nef", "nrw", "orf", "pef", "raf", "rw2", "rwl", "sr2",
-    "srf", "srw", "x3f",
+    "srf", "srw", "x3f", "djvu", "djv",
 ];
 
 pub fn detect_path(path: &Path) -> io::Result<Option<FileKind>> {
