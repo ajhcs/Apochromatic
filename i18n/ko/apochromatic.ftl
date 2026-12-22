@@ -795,6 +795,7 @@ editor-vim-visual-line = 비주얼 라인
 editor-vim-unknown = 편집기 명령이 아닙니다: { $command }
 editor-vim-not-found = 찾을 수 없음: { $text }
 editor-too-large = 이 파일은 너무 커서 텍스트로 열 수 없습니다.
+editor-read-only = 읽기 전용: 편집하기에 너무 긴 줄이 있습니다
 editor-changed-elsewhere = 다른 앱이 이 파일을 변경했습니다. 저장하면 편집한 내용이 파일의 텍스트를 대체하며, 이전 텍스트는 “되돌릴 버전”에 보관됩니다.
 editor-save-failed = 파일을 저장할 수 없습니다: { $error }
 editor-keep-failed = 파일의 이전 버전을 보관할 수 없습니다: { $error }

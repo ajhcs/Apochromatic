@@ -2068,7 +2068,6 @@ dependencies = [
 [[package]]
 name = "iced_graphics"
 version = "0.14.0"
-source = "git+https://github.com/scrambletools/scramble-ui?rev=aee5b74ac65bf184c61c0eaa8975b11df521d432#aee5b74ac65bf184c61c0eaa8975b11df521d432"
 dependencies = [
  "bitflags 2.13.2",
  "bytemuck",

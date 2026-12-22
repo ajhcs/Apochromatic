@@ -1,5 +1,6 @@
 //! Editing a file's text: saving a moment after the typing stops, and keeping the original for Revert To.
 
+use std::cell::RefCell;
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -91,7 +92,7 @@ pub struct Source {
     /// The last save failed; the next change tries again.
     failed: bool,
     /// The text prev last wrote, to tell its own writes from changes made elsewhere.
-    pub written: Option<String>,
+    pub written: Option<Arc<str>>,
     /// The file as it was is kept for Revert To.
     pub kept: bool,
     changed_at: Instant,
@@ -102,6 +103,8 @@ pub struct Source {
     /// Matches of the search, found for the revision and query in `matched`.
     matches: Vec<(Position, Position)>,
     matched: Option<(u64, String)>,
+    /// The editor's text at a revision, so it is put together only once.
+    text: RefCell<Option<(u64, Arc<str>)>>,
 }
 
 impl Source {
@@ -121,6 +124,28 @@ impl Source {
             said: None,
             matches: Vec::new(),
             matched: None,
+            text: RefCell::default(),
+        }
+    }
+
+    /// The start of a text, to look at while the rest is read.
+    pub fn head(text: &str, vim: bool) -> Self {
+        let mut source = Self::new(text, vim);
+        source.editor.set_read_only();
+        source
+    }
+
+    /// The text as edited, with the file's line endings.
+    pub fn text(&self) -> Arc<str> {
+        let revision = self.editor.revision();
+        let mut known = self.text.borrow_mut();
+        match &*known {
+            Some((at, text)) if *at == revision => text.clone(),
+            _ => {
+                let text: Arc<str> = self.editor.text().into();
+                *known = Some((revision, text.clone()));
+                text
+            }
         }
     }
 
@@ -131,6 +156,7 @@ impl Source {
     /// Takes in the file's text read again, which matches the editor's.
     pub fn reload(&mut self, text: &str) {
         self.editor.reload(text);
+        self.text.take();
         self.saved = self.editor.revision();
         self.saving = None;
         self.matched = None;
@@ -173,8 +199,8 @@ impl Source {
     }
 
     /// Starts a save, returning the text, its revision, and whether to keep the original first.
-    pub fn start_save(&mut self) -> (String, u64, bool) {
-        let text = self.editor.text();
+    pub fn start_save(&mut self) -> (Arc<str>, u64, bool) {
+        let text = self.text();
         let revision = self.editor.revision();
         self.saving = Some(revision);
         self.written = Some(text.clone());
@@ -244,10 +270,12 @@ impl Source {
     }
 
     /// The line under the editor: vim's mode, its `:` line or what it said, and where the cursor is.
-    pub fn status_line<'a, Message: 'a>(&self) -> Element<'a, Message> {
+    /// With `loading`, only the start of the text is here.
+    pub fn status_line<'a, Message: 'a>(&self, loading: bool) -> Element<'a, Message> {
         let _fixed = ui::dir::fixed();
         let (line, column) = self.editor.cursor();
         let place = crate::fl!("editor-position", line = line, column = column);
+        let read_only = self.editor.read_only() && !loading;
         let vim = self.editor.vim().map(|vim| {
             if let Some(prompt) = vim.prompt {
                 return prompt;
@@ -272,6 +300,10 @@ impl Source {
                 ui::styled(vim.unwrap_or_default(), Type::LabelMedium)
                     .style(style::on_surface_variant)
                     .font(Font::MONOSPACE),
+                read_only.then(|| {
+                    ui::styled(crate::fl!("editor-read-only"), Type::LabelMedium)
+                        .style(style::on_surface_variant)
+                }),
                 space::horizontal(),
                 ui::styled(place, Type::LabelMedium).style(style::on_surface_variant),
             ]
@@ -308,7 +340,7 @@ mod tests {
         assert!(source.wait().is_some_and(|wait| wait <= PREVIEW_DELAY));
         assert!(!source.save_due());
         let (text, revision, keep) = source.start_save();
-        assert_eq!(text, "xone\ntwo");
+        assert_eq!(&*text, "xone\ntwo");
         assert!(keep);
         // A save under way is not started again.
         assert!(source.save_due_in().is_none());

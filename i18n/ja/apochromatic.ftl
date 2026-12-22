@@ -774,6 +774,7 @@ editor-vim-visual-line = ビジュアル 行
 editor-vim-unknown = エディタのコマンドではありません：{ $command }
 editor-vim-not-found = 見つかりません：{ $text }
 editor-too-large = このファイルは大きすぎるため、テキストとして開けません。
+editor-read-only = 読み取り専用: 編集するには長すぎる行があります
 editor-changed-elsewhere = 別のアプリがこのファイルを変更しました。保存すると、編集内容でそのテキストが置き換えられます。元のテキストは「バージョンを戻す」に保持されます。
 editor-save-failed = ファイルを保存できませんでした：{ $error }
 editor-keep-failed = ファイルの以前のバージョンを保持できませんでした：{ $error }

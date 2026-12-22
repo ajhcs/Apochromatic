@@ -544,6 +544,9 @@ impl Prev {
         }
         let text = match kind {
             Ok(Some(FileKind::Markdown)) => Some(markdown::Kind::Markdown),
+            Ok(Some(FileKind::Rst)) => Some(markdown::Kind::Rst),
+            Ok(Some(FileKind::Asciidoc)) => Some(markdown::Kind::Asciidoc),
+            Ok(Some(FileKind::Tex)) => Some(markdown::Kind::Tex),
             Ok(Some(FileKind::Text)) => Some(markdown::Kind::Text),
             _ => None,
         };
@@ -2076,6 +2079,9 @@ fn kind_name(kind: FileKind) -> String {
         FileKind::Comic => "CBZ".into(),
         FileKind::Pages(pages) => pages.naming().name.into(),
         FileKind::Markdown => prev::fl!("app-kind-markdown"),
+        FileKind::Rst => "reStructuredText".into(),
+        FileKind::Asciidoc => "AsciiDoc".into(),
+        FileKind::Tex => "TeX".into(),
         FileKind::Text => prev::fl!("app-kind-text"),
     }
 }

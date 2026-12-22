@@ -804,6 +804,7 @@ editor-vim-visual-line = VISUALE RIGA
 editor-vim-unknown = Non è un comando dell'editor: { $command }
 editor-vim-not-found = Non trovato: { $text }
 editor-too-large = Questo file è troppo grande per essere aperto come testo.
+editor-read-only = Sola lettura: una riga è troppo lunga per essere modificata
 editor-changed-elsewhere = Un'altra app ha modificato questo file. Al salvataggio le tue modifiche ne sostituiscono il testo; il testo precedente resta in “Ripristina a”.
 editor-save-failed = Impossibile salvare il file: { $error }
 editor-keep-failed = Impossibile conservare la versione precedente del file: { $error }

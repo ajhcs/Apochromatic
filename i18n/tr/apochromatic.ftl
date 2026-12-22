@@ -804,6 +804,7 @@ editor-vim-visual-line = GÖRSEL SATIR
 editor-vim-unknown = Bir düzenleyici komutu değil: { $command }
 editor-vim-not-found = Bulunamadı: { $text }
 editor-too-large = Bu dosya metin olarak açılamayacak kadar büyük.
+editor-read-only = Salt okunur: bir satır düzenlenemeyecek kadar uzun
 editor-changed-elsewhere = Başka bir uygulama bu dosyayı değiştirdi. Düzenlemeleriniz kaydedildiğinde dosyadaki metnin yerini alır; dosyanın önceki metni “Şu Sürüme Geri Döndür” içinde saklanır.
 editor-save-failed = Dosya kaydedilemedi: { $error }
 editor-keep-failed = Dosyanın önceki sürümü saklanamadı: { $error }

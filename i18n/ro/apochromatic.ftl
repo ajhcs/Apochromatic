@@ -682,6 +682,7 @@ editor-vim-visual-line = VISUAL LINE
 editor-vim-unknown = Nu este o comandă a editorului: { $command }
 editor-vim-not-found = Nu s-a găsit: { $text }
 editor-too-large = Acest fișier este prea mare pentru a fi deschis ca text.
+editor-read-only = Doar citire: o linie este prea lungă pentru a fi editată
 editor-changed-elsewhere = O altă aplicație a modificat acest fișier. La salvare, modificările tale îi înlocuiesc textul; textul pe care îl avea este păstrat în Revino la.
 editor-save-failed = Fișierul nu a putut fi salvat: { $error }
 editor-keep-failed = Versiunea anterioară a fișierului nu a putut fi păstrată: { $error }

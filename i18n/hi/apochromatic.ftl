@@ -812,6 +812,7 @@ editor-vim-visual-line = VISUAL LINE
 editor-vim-unknown = यह संपादक कमांड नहीं है: { $command }
 editor-vim-not-found = नहीं मिला: { $text }
 editor-too-large = यह फ़ाइल टेक्स्ट के रूप में खोलने के लिए बहुत बड़ी है।
+editor-read-only = केवल पढ़ने के लिए: एक पंक्ति संपादन के लिए बहुत लंबी है
 editor-changed-elsewhere = किसी दूसरे ऐप ने यह फ़ाइल बदल दी है। सहेजने पर आपके बदलाव उसके टेक्स्ट की जगह ले लेते हैं; उसका पिछला टेक्स्ट “पिछले संस्करण पर लौटें” में रखा जाता है।
 editor-save-failed = फ़ाइल सहेजी नहीं जा सकी: { $error }
 editor-keep-failed = फ़ाइल का पिछला संस्करण रखा नहीं जा सका: { $error }

@@ -692,6 +692,7 @@ editor-vim-visual-line = VISUAL LINE
 editor-vim-unknown = Není příkazem editoru: { $command }
 editor-vim-not-found = Nenalezeno: { $text }
 editor-too-large = Tento soubor je příliš velký na to, aby se dal otevřít jako text.
+editor-read-only = Jen pro čtení: některý řádek je na úpravy příliš dlouhý
 editor-changed-elsewhere = Tento soubor změnila jiná aplikace. Při uložení vaše úpravy nahradí jeho text; dosavadní text zůstane zachován v části Vrátit k verzi.
 editor-save-failed = Soubor se nepodařilo uložit: { $error }
 editor-keep-failed = Starší verzi souboru se nepodařilo zachovat: { $error }

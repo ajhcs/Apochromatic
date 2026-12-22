@@ -667,6 +667,7 @@ editor-vim-visual-line = VISUAL LINE
 editor-vim-unknown = Nem szerkesztőparancs: { $command }
 editor-vim-not-found = Nincs találat: { $text }
 editor-too-large = Ez a fájl túl nagy ahhoz, hogy szövegként meg lehessen nyitni.
+editor-read-only = Csak olvasható: az egyik sor túl hosszú a szerkesztéshez
 editor-changed-elsewhere = Egy másik alkalmazás módosította ezt a fájlt. Mentéskor a szerkesztései felülírják a szövegét; a korábbi szöveg a „Visszaállítás korábbi változatra” alatt megmarad.
 editor-save-failed = Nem sikerült menteni a fájlt: { $error }
 editor-keep-failed = Nem sikerült megtartani a fájl korábbi változatát: { $error }
