@@ -178,7 +178,7 @@ impl editor::Editor for Editor {
                 // Apochromatic: only the part in view, as lines out of it are not laid out.
                 let first = start.line.max(buffer.scroll().line);
                 let selected_lines = (end.line + 1).saturating_sub(first);
-                // prev: a selection of whole lines shows the last one as wide as the others.
+                // Apochromatic: a selection of whole lines shows the last one as wide as the others.
                 let whole = matches!(
                     internal.editor.selection(),
                     cosmic_text::Selection::Line(_)
@@ -379,7 +379,7 @@ impl editor::Editor for Editor {
                     editor.set_selection(cosmic_text::Selection::Word(cursor));
                 }
                 Action::SelectLine => {
-                    // prev: a selection over several lines becomes one of all of them.
+                    // Apochromatic: a selection over several lines becomes one of all of them.
                     let anchor = match editor.selection() {
                         cosmic_text::Selection::Normal(anchor) => anchor,
                         _ => editor.cursor(),
