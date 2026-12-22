@@ -331,6 +331,69 @@ pub(crate) fn pixels(bytes: &[u8]) -> Option<Embedded> {
     }
 }
 
+/// A small picture file as pixels; `None` for one with more than `most`, or
+/// that is no picture file.
+pub(crate) fn small_rgba(bytes: &[u8], most: u64) -> Option<image::RgbaImage> {
+    let reader = image::ImageReader::new(Cursor::new(bytes))
+        .with_guessed_format()
+        .ok()?;
+    let decoder = reader.into_decoder().ok()?;
+    let (width, height) = decoder.dimensions();
+    if u64::from(width) * u64::from(height) > most {
+        return None;
+    }
+    catch_unwind(AssertUnwindSafe(|| DynamicImage::from_decoder(decoder)))
+        .ok()?
+        .ok()
+        .map(|picture| picture.to_rgba8())
+}
+
+/// Pixels to the inch, across and down, when a PNG or JPEG file states them.
+pub(crate) fn density(bytes: &[u8]) -> Option<(f32, f32)> {
+    let (across, down) = match bytes {
+        [0x89, b'P', b'N', b'G', ..] => png_density(bytes)?,
+        [0xFF, 0xD8, ..] => jpeg_density(bytes)?,
+        _ => return None,
+    };
+    let sane = |value: f32| (10.0..=4800.0).contains(&value);
+    (sane(across) && sane(down)).then_some((across, down))
+}
+
+/// The `pHYs` chunk, in pixels to the meter, which comes before the data.
+fn png_density(bytes: &[u8]) -> Option<(f32, f32)> {
+    let mut at = 8usize;
+    for _ in 0..64 {
+        let length = u32::from_be_bytes(bytes.get(at..at + 4)?.try_into().ok()?) as usize;
+        let data = at + 8;
+        match bytes.get(at + 4..data)? {
+            b"pHYs" => {
+                let [a, b, c, d, e, f, g, h, 1] = *bytes.get(data..data + 9)? else {
+                    return None;
+                };
+                let inch = |value: [u8; 4]| u32::from_be_bytes(value) as f32 * 0.0254;
+                return Some((inch([a, b, c, d]), inch([e, f, g, h])));
+            }
+            b"IDAT" => return None,
+            _ => at = data.checked_add(length)?.checked_add(4)?,
+        }
+    }
+    None
+}
+
+/// The density of the JFIF header.
+fn jpeg_density(bytes: &[u8]) -> Option<(f32, f32)> {
+    let [b'J', b'F', b'I', b'F', 0, _, _, unit, xh, xl, yh, yl] = *bytes.get(6..18)? else {
+        return None;
+    };
+    let to_inch = match unit {
+        1 => 1.0,
+        2 => 2.54,
+        _ => return None,
+    };
+    let value = |high, low| f32::from(u16::from_be_bytes([high, low])) * to_inch;
+    Some((value(xh, xl), value(yh, yl)))
+}
+
 /// A picture as the caller handed it over, kept in the cheapest form that
 /// can still be written.
 pub(crate) enum Source {
@@ -1105,6 +1168,28 @@ mod tests {
         chunk(&mut out, b"IDAT", b"def");
         chunk(&mut out, b"IEND", b"");
         out
+    }
+
+    #[test]
+    fn the_density_a_file_states_is_read() {
+        let mut physical = Vec::new();
+        physical.extend_from_slice(&11811u32.to_be_bytes());
+        physical.extend_from_slice(&2835u32.to_be_bytes());
+        physical.push(1);
+        let png = png_bytes(2, 8, 0, &[(b"pHYs", &physical)]);
+        let (across, down) = density(&png).expect("density");
+        assert!((across - 300.0).abs() < 0.1 && (down - 72.0).abs() < 0.1);
+        assert_eq!(density(&png_bytes(2, 8, 0, &[])), None);
+        let jpeg = |unit| {
+            [
+                &b"\xFF\xD8\xFF\xE0\0\x10JFIF\0\x01\x01"[..],
+                &[unit, 0, 75, 0, 75],
+            ]
+            .concat()
+        };
+        assert_eq!(density(&jpeg(1)), Some((75.0, 75.0)));
+        // Only a ratio, no density.
+        assert_eq!(density(&jpeg(0)), None);
     }
 
     #[test]

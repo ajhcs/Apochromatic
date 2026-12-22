@@ -353,9 +353,11 @@ fn transform(mut color: Color, element: Node<'_>) -> Color {
             }
             "inv" => color = per_channel(color, &|c| 1.0 - c),
             "comp" => color = hsl(color, &|h, s, l| (h + 180.0, s, l)),
-            // They bracket tint and shade, which already work on linear
-            // values here; doing the conversion twice darkened too far.
-            "gamma" | "invGamma" => {}
+            // Decks from before 2007 bracket a tint or shade with these, which
+            // cancels its conversion to linear light: a shade of 46% then
+            // takes 46% of the stored value, as those versions drew it.
+            "gamma" => color = per_channel(color, &linear_to_srgb),
+            "invGamma" => color = per_channel(color, &srgb_to_linear),
             name @ ("red" | "green" | "blue") => channel(&mut color, name, &|_| amount),
             name @ ("redMod" | "greenMod" | "blueMod") => {
                 channel(&mut color, &name[..name.len() - 3], &|c| c * amount)
@@ -510,15 +512,14 @@ mod tests {
     }
 
     #[test]
-    fn gamma_pairs_around_shade_change_nothing() {
-        let plain =
-            color_of(r#"<a:srgbClr xmlns:a="x" val="4080C0"><a:shade val="46000"/></a:srgbClr>"#);
+    fn gamma_pairs_around_shade_take_a_share_of_the_stored_value() {
         let wrapped = color_of(
             r#"<a:srgbClr xmlns:a="x" val="4080C0"><a:gamma/><a:shade val="46000"/><a:invGamma/></a:srgbClr>"#,
         );
+        let share = |value: u8| f32::from(value) / 255.0 * 0.46;
         assert!(
-            close(wrapped, plain.red, plain.green, plain.blue),
-            "{wrapped:?} {plain:?}"
+            close(wrapped, share(0x40), share(0x80), share(0xC0)),
+            "{wrapped:?}"
         );
     }
 
