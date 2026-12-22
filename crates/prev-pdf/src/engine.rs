@@ -64,6 +64,18 @@ pub enum Growth {
     Finished,
 }
 
+/// How a document is meant to be looked at, for the window's first view.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Form {
+    /// Pages of paper, one below the other.
+    #[default]
+    Paper,
+    /// One slide at a time.
+    Slides,
+    /// Small pages of text, a whole one in view.
+    Book,
+}
+
 /// An open document. Not `Send`: it lives on its document thread.
 pub trait Document {
     fn needs_password(&self) -> bool;
@@ -71,6 +83,9 @@ pub trait Document {
     /// nothing is ever written back to its file.
     fn read_only(&self) -> bool {
         false
+    }
+    fn form(&self) -> Form {
+        Form::Paper
     }
     /// Whether `prepare` saves the reader time, because a page costs
     /// noticeable work to make the first time it is shown.
@@ -87,7 +102,9 @@ pub trait Document {
     /// Lays out a little more of a document whose pages are not all known
     /// when it opens, for a few milliseconds at most. Called again and again
     /// while nothing else waits, until it is finished. Pages only ever join
-    /// at the end, and those already counted keep their sizes.
+    /// at the end, and those already counted keep their sizes. Links and
+    /// the outline are asked for again once it is finished, as they may
+    /// lead to pages not known before. Only read only documents grow.
     fn grow(&mut self) -> Growth {
         Growth::Finished
     }
