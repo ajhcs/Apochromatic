@@ -465,8 +465,9 @@ fn legend_block(ctx: &Ctx<'_>, area: &mut Rect) -> Option<LegendBlock> {
         None => position(legend.side, *area, width, height),
     };
     if !legend.overlay {
-        let (wide, tall) = room_taken(legend.side, *area, rect);
-        shrink(area, legend.side, wide, tall);
+        let side = side_of(legend.side, *area, rect);
+        let (wide, tall) = room_taken(side, *area, rect);
+        shrink(area, side, wide, tall);
     }
     // In a larger box the lines spread out evenly.
     let lines = ((height - 2.0 * pad) / line_height).round().max(1.0);
@@ -518,6 +519,32 @@ fn position(side: LegendSide, area: Rect, width: f32, height: f32) -> Rect {
         width,
         height,
     }
+}
+
+/// The side a legend at `rect` takes its room from: the stated one, unless the
+/// author moved it so that another edge gives up much less of the plot.
+fn side_of(stated: LegendSide, area: Rect, rect: Rect) -> LegendSide {
+    // All of the area from the legend's inner edge to that side.
+    let share = |side: LegendSide| {
+        let (wide, tall) = (area.width.max(1.0), area.height.max(1.0));
+        match side {
+            LegendSide::Top => (rect.y + rect.height - area.y) / tall,
+            LegendSide::Bottom => (area.y + area.height - rect.y) / tall,
+            LegendSide::Left => (rect.x + rect.width - area.x) / wide,
+            _ => (area.x + area.width - rect.x) / wide,
+        }
+    };
+    let sides = [
+        LegendSide::Right,
+        LegendSide::Bottom,
+        LegendSide::Left,
+        LegendSide::Top,
+    ];
+    let best = sides
+        .into_iter()
+        .min_by(|a, b| share(*a).total_cmp(&share(*b)));
+    best.filter(|best| share(*best) * 2.0 < share(stated))
+        .unwrap_or(stated)
 }
 
 /// How much of `area` a legend at `rect` takes on its side: all up to its
@@ -806,6 +833,20 @@ pub(crate) mod tests {
                 .iter()
                 .all(|name| words.iter().any(|w| w == name))
         );
+        let corner = Rect {
+            x: 330.0,
+            y: 150.0,
+            width: 60.0,
+            height: 140.0,
+        };
+        let whole = Rect {
+            x: 0.0,
+            y: 0.0,
+            width: 400.0,
+            height: 300.0,
+        };
+        let side = side_of(LegendSide::Bottom, whole, corner);
+        assert!(matches!(side, LegendSide::Right));
         assert!(bars_end(put, 0) < 240.0);
         assert!(bars_end(put, 1) > 300.0);
     }

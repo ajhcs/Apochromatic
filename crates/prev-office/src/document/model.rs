@@ -204,7 +204,8 @@ pub struct Para {
     pub objects: Vec<Inline>,
     pub floats: Vec<Float>,
     pub links: Vec<(u32, u32, Link)>,
-    pub guides: Vec<Guide>,
+    /// Few paragraphs have any, so they take little room when empty.
+    pub guides: Box<[Guide]>,
     pub bookmarks: Vec<(u32, Name)>,
     pub section: Option<Box<SectPr>>,
     /// The style of the paragraph mark, for an empty paragraph's height.

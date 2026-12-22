@@ -219,9 +219,9 @@ fn joined(mut first: Para, mut last: Para) -> Para {
     first.objects.append(&mut last.objects);
     first.floats.append(&mut last.floats);
     first.links.append(&mut last.links);
-    first.guides.append(&mut last.guides);
     first.bookmarks.append(&mut last.bookmarks);
     Para {
+        guides: first.guides.into_iter().chain(last.guides).collect(),
         props: last.props,
         section: last.section,
         mark: last.mark + styles,
@@ -535,7 +535,7 @@ fn parse_para(reader: &mut Reader<'_>, env: &Env<'_>) -> (Para, bool) {
         objects,
         floats,
         links,
-        guides,
+        guides: guides.into_boxed_slice(),
         bookmarks,
         section: section.map(Box::new),
         mark,
@@ -964,7 +964,7 @@ impl<'a> OldReading<'a> {
         let reading = raised.and_then(|raised| {
             let (height, reading) = raised.strip_suffix(')')?.split_once('(')?;
             let height: f32 = height.trim().parse().ok()?;
-            Some((reading, height)).filter(|_| height.abs() < 500.0)
+            (height.abs() < 500.0).then_some((reading, height))
         });
         if reading.is_none() && !switches.contains("\\ac") {
             return None;

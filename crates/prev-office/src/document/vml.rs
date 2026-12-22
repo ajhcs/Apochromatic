@@ -398,7 +398,7 @@ fn form_of(part: &PartText, node: Node<'_>) -> Option<Form> {
     // which of Office's shapes they mean.
     let stated = type_of(&part.text, kind).and_then(|(start, end)| {
         let tag = part.text.get(start..end)?.split('>').next()?;
-        Some(tag.split_once("o:spt=\"")?.1.split('"').next()?)
+        tag.split_once("o:spt=\"")?.1.split('"').next()
     });
     let preset = match stated {
         Some(number) => preset_of(number),
