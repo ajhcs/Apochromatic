@@ -1,5 +1,5 @@
 //! The one place a file becomes sheets: the engines of `prev-sheet` for
-//! delimited text and Excel, and, for development, `PREV_FAKE_SHEET`, which
+//! delimited text, Excel, Numbers and datasets, and, for development, `PREV_FAKE_SHEET`, which
 //! stands in for them with a made-up sheet (see `fake`).
 
 use std::path::Path;
@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use prev_sheet::{
     DelimitedOptions, Error, NamedSheet, Result, Sheet, SheetKind, Unshown, Visibility,
-    open_delimited, open_dta, open_parquet, open_por, open_sav, open_workbook,
+    open_delimited, open_dta, open_numbers, open_parquet, open_por, open_sav, open_workbook,
 };
 
 use super::fake::{self, Fake};
@@ -108,6 +108,22 @@ pub fn open(path: &Path, kind: Sheets) -> Result<Workbook> {
         Sheets::Spss => Ok(datasets(open_sav(path)?)),
         Sheets::SpssPortable => Ok(datasets(open_por(path)?)),
         Sheets::Stata => Ok(datasets(open_dta(path)?)),
+        Sheets::Numbers => {
+            let book = open_numbers(path)?
+                .ok_or_else(|| Error::Unsupported("this is not a Numbers document".to_owned()))?;
+            if book.names().is_empty() {
+                return Err(Error::Unsupported(
+                    "the document has no table that can be shown".to_owned(),
+                ));
+            }
+            Ok(Workbook {
+                tabs: book.names().iter().map(Tab::cells).collect(),
+                hidden: 0,
+                first: 0,
+                counter: Box::new(|_| None),
+                opener: Box::new(move |index| book.sheet(index)),
+            })
+        }
         Sheets::Excel => {
             let workbook = Arc::new(open_workbook(path)?);
             // Tabs for the sheets that are not hidden.

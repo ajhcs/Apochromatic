@@ -582,6 +582,11 @@ image-file = קובץ
 image-format = פורמט
 image-dimensions-label = ממדים
 image-pixels = { $width } × { $height } פיקסלים
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = התמונה המוצגת
+image-raw-camera = תצוגה מקדימה מהמצלמה
+image-raw-developed = פותחה מ-RAW
 image-no-camera = אין מידע על המצלמה.
 image-location = מיקום
 image-remove-location = הסרת פרטי המיקום
@@ -748,6 +753,7 @@ editor-vim-visual-line = VISUAL LINE
 editor-vim-unknown = זו לא פקודה של העורך: { $command }
 editor-vim-not-found = לא נמצא: { $text }
 editor-too-large = הקובץ הזה גדול מדי לפתיחה כטקסט.
+editor-read-only = לקריאה בלבד: יש שורה ארוכה מדי לעריכה
 editor-changed-elsewhere = אפליקציה אחרת שינתה את הקובץ הזה. בשמירה, העריכות שלך יחליפו את הטקסט שלו; הטקסט הקודם נשמר תחת "שחזור לגרסה".
 editor-save-failed = לא ניתן לשמור את הקובץ: { $error }
 editor-keep-failed = לא ניתן לשמור את הגרסה הקודמת של הקובץ: { $error }

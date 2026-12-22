@@ -92,6 +92,12 @@ impl ImageWindow {
             self.notice = Some(crate::fl!("image-cannot-mark-up"));
             return Task::none();
         }
+        if let Some(task) = self.wait_for_full(super::stages::Awaited::Markup) {
+            return task;
+        }
+        let Some(shown) = self.shown() else {
+            return Task::none();
+        };
         if shown
             .editor
             .as_ref()
@@ -128,8 +134,9 @@ impl ImageWindow {
             return Task::none();
         }
         let task = self.toggle_markup();
+        let waits = self.shown().is_some_and(super::Shown::waits_for_full);
         let item = &mut self.items[index];
-        if item.markup_starting {
+        if item.markup_starting || waits {
             item.on_open = Some(OnOpen::Paste);
         }
         task

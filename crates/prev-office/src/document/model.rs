@@ -1,0 +1,263 @@
+//! What the reader makes of the body: paragraphs with their text and run
+//! styles settled, tables, and drawings. Nothing here refers back to the XML,
+//! so a block can be laid out and dropped.
+
+use std::sync::Arc;
+
+use super::props::{Align, Border, LineRule, Name, SectPr, TabStop, TblPr, TcPr, TrPr, Underline};
+use super::styles::TableStyle;
+use crate::types::Color;
+
+/// Marks inside a paragraph's text.
+pub const TAB: char = '\t';
+pub const BREAK: char = '\n';
+pub const PAGE_BREAK: char = '\u{000C}';
+pub const COLUMN_BREAK: char = '\u{000E}';
+/// Stands for the next entry of the paragraph's `objects`.
+pub const OBJECT: char = '\u{FFFC}';
+
+/// A run's formatting, settled.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RunStyle {
+    /// Families for Latin, high ANSI, East Asian and complex script text.
+    pub fonts: [Name; 4],
+    pub size: f32,
+    pub size_cs: f32,
+    pub bold: bool,
+    pub bold_cs: bool,
+    pub italic: bool,
+    pub italic_cs: bool,
+    pub caps: bool,
+    pub small_caps: bool,
+    pub strike: bool,
+    pub dstrike: bool,
+    pub hidden: bool,
+    pub underline: Underline,
+    pub underline_color: Option<Color>,
+    /// `None` for automatic.
+    pub color: Option<Color>,
+    pub highlight: Option<Color>,
+    pub shade: Option<Color>,
+    pub vert: i8,
+    pub spacing: f32,
+    pub position: f32,
+    pub scale: f32,
+    pub rtl: bool,
+    pub force_cs: bool,
+}
+
+/// A paragraph's formatting, settled.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ParaProps {
+    pub style: Option<Name>,
+    pub align: Align,
+    pub ind_start: f32,
+    pub ind_end: f32,
+    /// First line relative to the start indent: negative when hanging.
+    pub first: f32,
+    pub before: f32,
+    pub after: f32,
+    pub before_auto: bool,
+    pub after_auto: bool,
+    pub line: f32,
+    pub rule: LineRule,
+    pub contextual: bool,
+    pub keep_next: bool,
+    pub keep_lines: bool,
+    pub page_break_before: bool,
+    pub widow: bool,
+    pub tabs: Vec<TabStop>,
+    pub shade: Option<Color>,
+    /// Top, left, bottom, right, between, bar.
+    pub borders: [Option<Border>; 6],
+    pub outline: Option<u8>,
+    pub bidi: bool,
+    pub snap: bool,
+    pub num: Option<(i64, u8)>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FieldKind {
+    Page,
+    NumPages,
+    SectionPages,
+    Section,
+}
+
+#[derive(Debug, Clone)]
+pub enum Link {
+    External(String),
+    Bookmark(String),
+}
+
+#[derive(Debug, Clone)]
+pub enum Inline {
+    Drawing(Arc<Drawing>),
+    Field(FieldKind),
+    /// A reference to a footnote or endnote body.
+    Note {
+        id: i64,
+        end: bool,
+    },
+    /// The number at the start of a note's own text.
+    NoteMark,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Span {
+    pub start: u32,
+    pub end: u32,
+    pub style: u32,
+}
+
+#[derive(Debug, Clone)]
+pub struct Float {
+    pub drawing: Arc<Drawing>,
+}
+
+#[derive(Debug, Clone)]
+pub struct Para {
+    pub props: Arc<ParaProps>,
+    pub text: String,
+    pub spans: Vec<Span>,
+    pub styles: Vec<Arc<RunStyle>>,
+    pub objects: Vec<Inline>,
+    pub floats: Vec<Float>,
+    pub links: Vec<(u32, u32, Link)>,
+    pub bookmarks: Vec<(u32, Name)>,
+    pub section: Option<Box<SectPr>>,
+    /// The style of the paragraph mark, for an empty paragraph's height.
+    pub mark: u32,
+}
+
+#[derive(Debug, Clone)]
+pub enum Block {
+    Para(Para),
+    Table(Box<Table>),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Wrap {
+    /// In front of or behind the text, which ignores it.
+    None,
+    Square,
+    TopBottom,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Relative {
+    Page,
+    Margin,
+    Column,
+    Paragraph,
+    Line,
+    Character,
+    LeftMargin,
+    RightMargin,
+    InsideMargin,
+    OutsideMargin,
+    TopMargin,
+    BottomMargin,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Place {
+    Offset(f32),
+    Start,
+    Center,
+    End,
+    Inside,
+    Outside,
+    Top,
+    Bottom,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Anchor {
+    pub h: (Relative, Place),
+    pub v: (Relative, Place),
+    pub wrap: Wrap,
+    pub behind: bool,
+    /// Distance of the text from the object: top, left, bottom, right.
+    pub distance: [f32; 4],
+}
+
+#[derive(Debug, Clone)]
+pub struct TextBox {
+    pub blocks: Vec<Block>,
+    /// Left, top, right and bottom insets.
+    pub insets: [f32; 4],
+    pub vertical_anchor: u8,
+}
+
+#[derive(Debug, Clone)]
+pub enum Content {
+    Picture {
+        part: Option<Name>,
+        /// How much each side is cut off, as shares of the picture.
+        crop: [f32; 4],
+    },
+    Shape {
+        preset: String,
+        fill: Option<Color>,
+        line: Option<(f32, Color)>,
+        text: Option<TextBox>,
+    },
+    Group(Vec<Child>),
+    Nothing,
+}
+
+#[derive(Debug, Clone)]
+pub struct Child {
+    /// Left, top, width and height in the group's own units.
+    pub rect: [f32; 4],
+    pub rot: f32,
+    pub content: Content,
+}
+
+#[derive(Debug, Clone)]
+pub struct Drawing {
+    pub width: f32,
+    pub height: f32,
+    pub rot: f32,
+    pub flip: [bool; 2],
+    pub content: Content,
+    pub anchor: Option<Anchor>,
+    /// Left, top, width and height of the group's own coordinate space.
+    pub space: [f32; 4],
+}
+
+#[derive(Debug, Clone)]
+pub struct TableHead {
+    pub grid: Vec<f32>,
+    pub pr: TblPr,
+    pub style: Option<Arc<TableStyle>>,
+    /// Top, left, bottom, right, inside horizontal, inside vertical, from
+    /// the style and the table itself.
+    pub borders: [Option<Border>; 6],
+    pub margins: [f32; 4],
+}
+
+#[derive(Debug, Clone)]
+pub struct Cell {
+    pub pr: TcPr,
+    /// The grid column it starts at.
+    pub column: usize,
+    pub span: usize,
+    pub blocks: Vec<Block>,
+}
+
+#[derive(Debug, Clone)]
+pub struct Row {
+    pub pr: TrPr,
+    pub cells: Vec<Cell>,
+    pub index: u32,
+    /// The last row of its table, when that is known.
+    pub last: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct Table {
+    pub head: TableHead,
+    pub rows: Vec<Row>,
+}

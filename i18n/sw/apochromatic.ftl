@@ -583,6 +583,11 @@ image-file = Faili
 image-format = Umbizo
 image-dimensions-label = Vipimo
 image-pixels = pikseli { $width } × { $height }
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Picha inayoonyeshwa
+image-raw-camera = Onyesho la awali la kamera
+image-raw-developed = Imetengenezwa kutoka RAW
 image-no-camera = Hakuna taarifa za kamera.
 image-location = Mahali
 image-remove-location = Ondoa Taarifa za Mahali
@@ -737,6 +742,7 @@ editor-vim-visual-line = VISUAL LINE
 editor-vim-unknown = Si amri ya kihariri: { $command }
 editor-vim-not-found = Haikupatikana: { $text }
 editor-too-large = Faili hii ni kubwa mno kuweza kufunguliwa kama maandishi.
+editor-read-only = Kusoma tu: mstari mmoja ni mrefu mno kuhaririwa
 editor-changed-elsewhere = Programu nyingine imebadilisha faili hii. Mabadiliko yako yakihifadhiwa yatachukua nafasi ya maandishi yake; maandishi iliyokuwa nayo yanabaki katika Rejesha Hadi.
 editor-save-failed = Imeshindwa kuhifadhi faili: { $error }
 editor-keep-failed = Imeshindwa kuhifadhi toleo la awali la faili: { $error }

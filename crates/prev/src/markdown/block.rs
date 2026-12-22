@@ -2,9 +2,8 @@
 
 use std::ops::Range;
 
-use iced::widget::markdown;
-
 use super::inline::{Change, EMPTY, escape_line};
+use super::page::Item;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum List {
@@ -48,69 +47,60 @@ pub struct Part {
 }
 
 /// What each paragraph and line of code is, in the order `inline::leaves` lists them.
-pub fn kinds(items: &[markdown::Item]) -> Vec<Kind> {
-    fn walk(items: &[markdown::Item], within: Kind, out: &mut Vec<Kind>) {
+pub fn kinds(items: &[Item]) -> Vec<Kind> {
+    fn walk(items: &[Item], within: Kind, out: &mut Vec<Kind>) {
         for item in items {
             match item {
-                markdown::Item::Heading(level, _) => {
-                    let level = match level {
-                        markdown::HeadingLevel::H1 => 1,
-                        markdown::HeadingLevel::H2 => 2,
-                        markdown::HeadingLevel::H3 => 3,
-                        markdown::HeadingLevel::H4 => 4,
-                        markdown::HeadingLevel::H5 => 5,
-                        markdown::HeadingLevel::H6 => 6,
-                    };
-                    out.push(Kind {
-                        heading: Some(level),
-                        ..within
-                    });
-                }
-                markdown::Item::Paragraph(_) => out.push(within),
-                markdown::Item::CodeBlock { lines, .. } => {
+                Item::Heading(level, _) => out.push(Kind {
+                    heading: Some(*level),
+                    ..within
+                }),
+                Item::Paragraph(_) | Item::Caption(_) => out.push(within),
+                Item::CodeBlock { lines, .. } => {
                     out.extend(lines.iter().map(|_| Kind {
                         code: true,
                         ..within
                     }));
                 }
-                markdown::Item::List { start, bullets } => {
+                Item::List { start, bullets } => {
                     for bullet in bullets {
-                        let list = match bullet {
-                            markdown::Bullet::Task { .. } => List::Task,
-                            markdown::Bullet::Point { .. } if start.is_some() => List::Numbered,
-                            markdown::Bullet::Point { .. } => List::Bullet,
+                        let list = match bullet.task {
+                            Some(_) => List::Task,
+                            None if start.is_some() => List::Numbered,
+                            None => List::Bullet,
                         };
-                        let (markdown::Bullet::Point { items }
-                        | markdown::Bullet::Task { items, .. }) = bullet;
                         let within = Kind {
                             list: Some(list),
                             ..within
                         };
-                        walk(items, within, out);
+                        walk(&bullet.items, within, out);
                     }
                 }
-                markdown::Item::Quote(items) => {
+                Item::Quote(items) | Item::Note { items, .. } => {
                     let within = Kind {
                         quote: true,
                         ..within
                     };
                     walk(items, within, out);
                 }
-                markdown::Item::Table { columns, rows } => {
-                    let cell = Kind {
+                Item::Table { columns, rows } => {
+                    let within = Kind {
                         table: true,
                         ..within
                     };
-                    for column in columns {
-                        walk(&column.header, cell, out);
-                    }
-                    for row in rows {
-                        for items in row.cells() {
-                            walk(items, cell, out);
-                        }
+                    let header = columns.iter().map(|column| &column.header);
+                    let cells = rows.iter().flat_map(|row| &row.cells);
+                    for cell in header.chain(cells.map(|cell| &cell.items)) {
+                        walk(cell, within, out);
                     }
                 }
-                markdown::Item::Rule | markdown::Item::Image { .. } => out.push(Kind {
+                Item::Definitions(entries) => {
+                    for entry in entries {
+                        out.extend(entry.terms.iter().map(|_| within));
+                        walk(&entry.items, within, out);
+                    }
+                }
+                Item::Rule(_) | Item::Image { .. } => out.push(Kind {
                     whole: true,
                     ..within
                 }),
@@ -1217,6 +1207,7 @@ fn code_off(markdown: &str, parts: &[Part]) -> Option<Change> {
 mod tests {
     use super::*;
 
+    use crate::markdown::commonmark;
     use crate::markdown::inline::{Leaf, leaves};
 
     #[test]
@@ -1275,7 +1266,7 @@ mod tests {
     }
 
     fn parts(markdown: &str, from: usize, to: usize) -> Vec<Part> {
-        let items: Vec<markdown::Item> = markdown::parse(markdown).collect();
+        let items = commonmark::parse(markdown);
         let kinds = kinds(&items);
         let found = leaves(&items);
         assert!(
@@ -1310,7 +1301,7 @@ mod tests {
     }
 
     fn kinds_of(markdown: &str) -> Vec<Kind> {
-        let items: Vec<markdown::Item> = markdown::parse(markdown).collect();
+        let items = commonmark::parse(markdown);
         kinds(&items)
     }
 
@@ -1625,7 +1616,7 @@ mod tests {
     #[test]
     fn formats_pass_over_rules() {
         let markdown = "A\n\n---\n\n> B\n>\n> ***\n\n- c\n";
-        let items: Vec<markdown::Item> = markdown::parse(markdown).collect();
+        let items = commonmark::parse(markdown);
         let kinds = kinds(&items);
         assert_eq!(kinds.len(), leaves(&items).len());
         assert_eq!(rules(markdown).len(), 2);

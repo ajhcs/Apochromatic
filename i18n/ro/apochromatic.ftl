@@ -593,6 +593,11 @@ image-file = Fișier
 image-format = Format
 image-dimensions-label = Dimensiuni
 image-pixels = { $width } × { $height } pixeli
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Imaginea afișată
+image-raw-camera = Previzualizarea camerei
+image-raw-developed = Developată din RAW
 image-no-camera = Nicio informație despre cameră.
 image-location = Locație
 image-remove-location = Elimină informațiile de locație
@@ -753,6 +758,7 @@ editor-vim-visual-line = VISUAL LINE
 editor-vim-unknown = Nu este o comandă a editorului: { $command }
 editor-vim-not-found = Nu s-a găsit: { $text }
 editor-too-large = Acest fișier este prea mare pentru a fi deschis ca text.
+editor-read-only = Doar citire: o linie este prea lungă pentru a fi editată
 editor-changed-elsewhere = O altă aplicație a modificat acest fișier. La salvare, modificările tale îi înlocuiesc textul; textul pe care îl avea este păstrat în Revino la.
 editor-save-failed = Fișierul nu a putut fi salvat: { $error }
 editor-keep-failed = Versiunea anterioară a fișierului nu a putut fi păstrată: { $error }

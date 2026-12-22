@@ -576,6 +576,11 @@ image-file = Tiedosto
 image-format = Tiedostomuoto
 image-dimensions-label = Mitat
 image-pixels = { $width } × { $height } pikseliä
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Näytettävä kuva
+image-raw-camera = Kameran esikatselukuva
+image-raw-developed = Kehitetty RAW-tiedostosta
 image-no-camera = Ei kameratietoja.
 image-location = Sijainti
 image-remove-location = Poista sijaintitiedot
@@ -730,6 +735,7 @@ editor-vim-visual-line = VALINTARIVI
 editor-vim-unknown = Ei ole editorikomento: { $command }
 editor-vim-not-found = Ei löytynyt: { $text }
 editor-too-large = Tämä tiedosto on liian suuri avattavaksi tekstinä.
+editor-read-only = Vain luku: rivi on liian pitkä muokattavaksi
 editor-changed-elsewhere = Toinen sovellus muutti tätä tiedostoa. Muokkauksesi korvaavat sen tekstin tallennettaessa; aiempi teksti säilyy kohdassa ”Palauta versioon”.
 editor-save-failed = Tiedoston tallentaminen epäonnistui: { $error }
 editor-keep-failed = Tiedoston aiemman version säilyttäminen epäonnistui: { $error }

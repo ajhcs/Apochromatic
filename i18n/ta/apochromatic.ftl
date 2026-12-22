@@ -580,6 +580,11 @@ image-file = கோப்பு
 image-format = வடிவமைப்பு
 image-dimensions-label = பரிமாணங்கள்
 image-pixels = { $width } × { $height } பிக்சல்கள்
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = காட்டப்படும் படம்
+image-raw-camera = கேமராவின் முன்னோட்டம்
+image-raw-developed = RAW இலிருந்து உருவாக்கப்பட்டது
 image-no-camera = கேமரா தகவல் இல்லை.
 image-location = இருப்பிடம்
 image-remove-location = இருப்பிடத் தகவலை அகற்று
@@ -734,6 +739,7 @@ editor-vim-visual-line = VISUAL LINE
 editor-vim-unknown = திருத்தியின் கட்டளை அல்ல: { $command }
 editor-vim-not-found = கிடைக்கவில்லை: { $text }
 editor-too-large = இந்தக் கோப்பு உரையாகத் திறக்க முடியாத அளவுக்குப் பெரியது.
+editor-read-only = படிக்க மட்டும்: ஒரு வரி திருத்த முடியாத அளவுக்கு நீளமானது
 editor-changed-elsewhere = வேறொரு பயன்பாடு இந்தக் கோப்பை மாற்றியுள்ளது. உங்கள் திருத்தங்கள் சேமிக்கப்படும்போது அதன் உரைக்குப் பதிலாக அமையும்; அதில் முன்பு இருந்த உரை “முந்தைய பதிப்புக்கு மீட்டமை” என்பதில் வைக்கப்படும்.
 editor-save-failed = கோப்பைச் சேமிக்க முடியவில்லை: { $error }
 editor-keep-failed = கோப்பின் முந்தைய பதிப்பை வைத்திருக்க முடியவில்லை: { $error }

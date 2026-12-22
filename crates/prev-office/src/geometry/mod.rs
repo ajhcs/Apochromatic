@@ -76,6 +76,13 @@ pub fn preset_outline(name: &str, overrides: &[(&str, &str)], width: f32, height
     }
 }
 
+/// The name of a preset's adjustment by its place, counted from one.
+pub fn adjust_name(preset: &str, place: usize) -> Option<&'static str> {
+    let text = presets::definition(preset)?;
+    let adjust = parsed(preset, text).adjusts.get(place.checked_sub(1)?)?;
+    Some(adjust.name)
+}
+
 /// A preset read once, the first time it is drawn. There are fewer than
 /// two hundred, so keeping them all costs little.
 fn parsed(name: &str, text: &'static str) -> &'static Definition<'static> {

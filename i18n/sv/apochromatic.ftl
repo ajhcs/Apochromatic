@@ -575,6 +575,11 @@ image-file = Fil
 image-format = Filformat
 image-dimensions-label = Mått
 image-pixels = { $width } × { $height } pixlar
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Visad bild
+image-raw-camera = Kamerans förhandsvisning
+image-raw-developed = Framkallad från RAW
 image-no-camera = Ingen kamerainformation.
 image-location = Plats
 image-remove-location = Ta bort platsinformation
@@ -729,6 +734,7 @@ editor-vim-visual-line = VISUELL RAD
 editor-vim-unknown = Inte ett redigerarkommando: { $command }
 editor-vim-not-found = Hittades inte: { $text }
 editor-too-large = Filen är för stor för att öppnas som text.
+editor-read-only = Skrivskyddad: en rad är för lång för att redigeras
 editor-changed-elsewhere = En annan app har ändrat filen. Dina ändringar ersätter filens text när de sparas; texten den hade behålls under Återställ till.
 editor-save-failed = Det gick inte att spara filen: { $error }
 editor-keep-failed = Det gick inte att behålla filens tidigare version: { $error }

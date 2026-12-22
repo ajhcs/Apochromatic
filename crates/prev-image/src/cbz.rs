@@ -6,10 +6,10 @@ use std::io::{BufReader, Cursor, Read, Seek, SeekFrom};
 use std::path::Path;
 use std::sync::Mutex;
 
-use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader, Limits};
+use image::{ImageDecoder, ImageFormat, ImageReader, Limits};
 use zip::ZipArchive;
 
-use crate::decode::{DecodeError, Frame, Result, to_frame};
+use crate::decode::{DecodeError, Frame, Result, read_still};
 
 const MAX_ENTRIES: usize = 4096;
 const MAX_DIRECTORY_BYTES: u32 = 4 * 1024 * 1024;
@@ -177,17 +177,14 @@ fn decode_still(bytes: &[u8]) -> Result<Frame> {
     limits.max_image_height = Some(16384);
     limits.max_alloc = Some(MAX_PIXELS * 4);
     reader.limits(limits);
-    let mut decoder = reader.into_decoder()?;
+    let decoder = reader.into_decoder()?;
     let (w, h) = decoder.dimensions();
     if !(1..=MAX_PIXELS).contains(&(u64::from(w) * u64::from(h)))
         || decoder.total_bytes() > MAX_PIXELS * 4
     {
         return Err(invalid("CBZ image is too large"));
     }
-    let orientation = decoder.orientation()?;
-    let mut image = DynamicImage::from_decoder(decoder)?;
-    image.apply_orientation(orientation);
-    Ok(to_frame(image))
+    read_still(decoder)
 }
 
 // Compare digit runs by value without parsing integers or allocating sort keys.

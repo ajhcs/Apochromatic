@@ -362,15 +362,16 @@ mod scheduling {
     use std::sync::{Arc, Condvar, Mutex};
     use std::time::{Duration, Instant};
 
+    use futures::StreamExt;
     use futures::executor::block_on;
     use prev_pdf::annotation::{Annotation, Field, Removed, StampContent};
     use prev_pdf::engine::{
-        CropBox, Document, Engine, Error, ExportOptions, Lifted, Link, Metadata, OutlineItem,
-        PageDisplay, RemovedPage, Result,
+        CropBox, Document, Engine, Error, ExportOptions, Growth, Lifted, Link, Metadata,
+        OutlineItem, PageDisplay, RemovedPage, Result,
     };
     use prev_pdf::geometry::{PixelRect, Quad, Rect, Size};
     use prev_pdf::text::TextLayout;
-    use prev_pdf::worker::{DocumentHandle, Edit, Opened, flatten};
+    use prev_pdf::worker::{DocumentHandle, Edit, Opened, SearchEvent, Ticket, flatten};
 
     type Log = Arc<Mutex<Vec<String>>>;
 
@@ -417,6 +418,8 @@ mod scheduling {
         log: Log,
         gate: Gate,
         prefetches: bool,
+        /// Pages laid out so far, and in the end.
+        pages: (usize, usize),
     }
 
     impl Engine for Scripted {
@@ -425,6 +428,7 @@ mod scheduling {
                 log: Arc::clone(&self.log),
                 gate: self.gate.clone(),
                 prefetches: self.prefetches,
+                pages: self.pages,
             }))
         }
     }
@@ -453,7 +457,20 @@ mod scheduling {
             self.note(format!("prepare {page}"));
         }
         fn page_count(&self) -> Result<usize> {
-            Ok(8)
+            Ok(self.pages.0)
+        }
+        fn read_only(&self) -> bool {
+            self.pages.0 < self.pages.1
+        }
+        fn grow(&mut self) -> Growth {
+            self.gate.wait();
+            self.note("grow");
+            self.pages.0 += 1;
+            if self.pages.0 < self.pages.1 {
+                Growth::More
+            } else {
+                Growth::Finished
+            }
         }
         fn page_size(&self, _: usize) -> Result<Size> {
             Ok(Size::new(1.0, 1.0))
@@ -565,17 +582,22 @@ mod scheduling {
             refused()
         }
         fn export(&mut self, _: &ExportOptions) -> Result<Vec<u8>> {
-            refused()
+            Ok(vec![self.pages.0 as u8])
         }
     }
 
     fn open(prefetches: bool) -> (DocumentHandle, Log, Gate) {
+        open_growing(prefetches, (8, 8))
+    }
+
+    fn open_growing(prefetches: bool, pages: (usize, usize)) -> (DocumentHandle, Log, Gate) {
         let log = Log::default();
         let gate = Gate::default();
         let engine = Arc::new(Scripted {
             log: Arc::clone(&log),
             gate: gate.clone(),
             prefetches,
+            pages,
         });
         let (handle, opened) = DocumentHandle::open(engine, "deck".into());
         assert!(matches!(flatten(block_on(opened)), Ok(Opened::Ready(_))));
@@ -664,5 +686,77 @@ mod scheduling {
         flatten(block_on(handle.display(1))).unwrap();
         std::thread::sleep(Duration::from_millis(30));
         assert_eq!(entries(&log), ["display 0", "display 1"]);
+    }
+
+    #[test]
+    fn new_pages_are_told_in_order_and_an_ordinary_document_says_nothing() {
+        let (handle, _, gate) = open_growing(false, (2, 9));
+        let growth = handle.growth(2);
+        gate.open();
+        let grown: Vec<_> = block_on(growth.collect());
+        assert!(!grown[0].finished, "the first says there is more to come");
+        let mut count = 2;
+        for (index, step) in grown.iter().enumerate() {
+            assert_eq!(step.first, count);
+            count += step.page_sizes.len();
+            assert_eq!(step.finished, index + 1 == grown.len());
+        }
+        assert_eq!(count, 9);
+        // Asked for late, all of them come at once.
+        let late: Vec<_> = block_on(handle.growth(2).collect());
+        assert_eq!((late.len(), late[0].page_sizes.len()), (1, 7));
+
+        let (handle, log, _gate) = open(false);
+        assert!(block_on(handle.growth(8).collect::<Vec<_>>()).is_empty());
+        assert!(entries(&log).is_empty());
+    }
+
+    #[test]
+    fn a_page_waits_for_one_step_of_layout_at_most() {
+        let (handle, log, gate) = open_growing(false, (2, 300));
+        // The thread is inside its first step while these arrive.
+        std::thread::sleep(Duration::from_millis(20));
+        let export = handle.export(ExportOptions::default(), Box::new(|_| Ok(())));
+        let page = handle.display(1);
+        std::thread::sleep(Duration::from_millis(20));
+        gate.open();
+        flatten(block_on(page)).unwrap();
+        assert_eq!(entries(&log)[..2], ["grow", "display 1"]);
+        flatten(block_on(export)).unwrap();
+    }
+
+    #[test]
+    fn search_and_export_cover_pages_laid_out_later() {
+        let (handle, _, gate) = open_growing(false, (2, 40));
+        let written = Arc::new(Mutex::new(Vec::new()));
+        let target = Arc::clone(&written);
+        let export = handle.export(
+            ExportOptions::default(),
+            Box::new(move |bytes| {
+                target.lock().unwrap().extend_from_slice(bytes);
+                Ok(())
+            }),
+        );
+        let settled = handle.settled();
+        let search = handle.search("word".into(), Ticket::new());
+        gate.open();
+        flatten(block_on(export)).unwrap();
+        assert_eq!(*written.lock().unwrap(), [40]);
+        assert_eq!(flatten(block_on(settled)), Ok(40));
+        let events: Vec<_> = block_on(
+            search
+                .take_while(|event| std::future::ready(*event != SearchEvent::Finished))
+                .collect(),
+        );
+        assert_eq!(events.len(), 40, "one step of progress for each page");
+    }
+
+    #[test]
+    fn an_export_is_finished_after_the_window_closes() {
+        let (handle, _, gate) = open_growing(false, (2, 40));
+        let export = handle.export(ExportOptions::default(), Box::new(|_| Ok(())));
+        drop(handle);
+        gate.open();
+        flatten(block_on(export)).unwrap();
     }
 }

@@ -12,7 +12,7 @@ use prev_office::Properties;
 
 use crate::annotation::{Annotation, Field, Removed, StampContent};
 use crate::engine::{
-    CropBox, Document, Error, ExportOptions, Growth, Lifted, Link, Metadata, OutlineItem,
+    CropBox, Document, Error, ExportOptions, Form, Growth, Lifted, Link, Metadata, OutlineItem,
     PageDisplay, RemovedPage, Result,
 };
 use crate::geometry::{Rect, Size};
@@ -28,17 +28,27 @@ const FALLBACK_SIZE: Size = Size {
     height: 540.0,
 };
 
+/// A page as MuPDF draws it, with its links.
+pub(crate) type Shown = (Arc<dyn PageDisplay>, Vec<Link>);
+
 /// A reader that makes pages. Its methods may be slow or panic on a damaged
 /// file; `MadeDocument` keeps the pages made and turns a panic into a blank
 /// page.
 pub(crate) trait PageSource {
     /// What the file is, for its information panel: "PowerPoint".
     fn format(&self) -> &str;
+    fn form(&self) -> Form {
+        Form::Paper
+    }
     /// Pages known so far. Asked for often, so it must be cheap.
     fn count(&self) -> usize;
     /// Width and height in points. It must not make the page.
     fn size(&self, page: usize) -> (f32, f32);
     fn page(&self, page: usize) -> prev_office::Result<MadePage>;
+    /// The page and its links from a reader that has them without a PDF.
+    fn display(&self, _page: usize) -> Option<prev_office::Result<Shown>> {
+        None
+    }
     /// One PDF with these pages, in this order, to print, export or copy.
     fn pdf(&self, pages: &[usize]) -> prev_office::Result<Vec<u8>>;
 
@@ -82,6 +92,8 @@ pub(crate) struct MadeDocument<S: PageSource> {
     /// Links of pages made, which are small: thumbnails make many pages,
     /// and the one shown later still finds its links without a new layout.
     links: RefCell<HashMap<usize, Vec<Link>>>,
+    /// Whether it has been laid out in more than one go.
+    grew: bool,
 }
 
 impl<S: PageSource> MadeDocument<S> {
@@ -93,6 +105,7 @@ impl<S: PageSource> MadeDocument<S> {
             source,
             kept: RefCell::new(Vec::new()),
             links: RefCell::new(HashMap::new()),
+            grew: false,
         })
     }
 
@@ -146,6 +159,9 @@ impl<S: PageSource> MadeDocument<S> {
     }
 
     fn make(&self, page: usize) -> Result<Prepared> {
+        if let Some(Some(Ok((display, links)))) = guard(|| self.source.display(page)) {
+            return Ok(Prepared { display, links });
+        }
         let made = guard(|| self.source.page(page));
         if let Some(Ok(page)) = &made
             && let Ok(document) = PdfDocument::from_bytes(&page.pdf)
@@ -199,6 +215,10 @@ impl<S: PageSource> Document for MadeDocument<S> {
         true
     }
 
+    fn form(&self) -> Form {
+        self.source.form()
+    }
+
     fn prefetches(&self) -> bool {
         true
     }
@@ -229,7 +249,17 @@ impl<S: PageSource> Document for MadeDocument<S> {
     }
 
     fn grow(&mut self) -> Growth {
-        guard(|| self.source.grow()).unwrap_or(Growth::Finished)
+        let growth = guard(|| self.source.grow()).unwrap_or(Growth::Finished);
+        match growth {
+            Growth::More => self.grew = true,
+            // Pages made earlier could not link to pages not yet known.
+            Growth::Finished if self.grew => {
+                self.links.borrow_mut().clear();
+                self.kept.borrow_mut().clear();
+            }
+            Growth::Finished => {}
+        }
+        growth
     }
 
     fn title(&self) -> Option<String> {
@@ -464,12 +494,14 @@ fn blank_pdf(size: Size) -> Vec<u8> {
 }
 
 /// A PDF of these objects, numbered from 1, the first being the catalog.
-fn assemble(objects: &[String]) -> Vec<u8> {
+pub(crate) fn assemble(objects: &[impl AsRef<[u8]>]) -> Vec<u8> {
     let mut out = b"%PDF-1.4\n".to_vec();
     let mut offsets = Vec::new();
     for (index, body) in objects.iter().enumerate() {
         offsets.push(out.len());
-        out.extend_from_slice(format!("{} 0 obj\n{body}\nendobj\n", index + 1).as_bytes());
+        out.extend_from_slice(format!("{} 0 obj\n", index + 1).as_bytes());
+        out.extend_from_slice(body.as_ref());
+        out.extend_from_slice(b"\nendobj\n");
     }
     let xref = out.len();
     out.extend_from_slice(

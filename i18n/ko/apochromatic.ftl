@@ -689,6 +689,11 @@ image-file = 파일
 image-format = 포맷
 image-dimensions-label = 치수
 image-pixels = { $width } × { $height }픽셀
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = 표시된 이미지
+image-raw-camera = 카메라 미리보기
+image-raw-developed = RAW에서 현상됨
 image-no-camera = 카메라 정보가 없습니다.
 image-location = 위치
 image-remove-location = 위치 정보 제거
@@ -860,6 +865,7 @@ editor-vim-visual-line = 비주얼 라인
 editor-vim-unknown = 편집기 명령이 아닙니다: { $command }
 editor-vim-not-found = 찾을 수 없음: { $text }
 editor-too-large = 이 파일은 너무 커서 텍스트로 열 수 없습니다.
+editor-read-only = 읽기 전용: 편집하기에 너무 긴 줄이 있습니다
 editor-changed-elsewhere = 다른 앱이 이 파일을 변경했습니다. 저장하면 편집한 내용이 파일의 텍스트를 대체하며, 이전 텍스트는 “되돌릴 버전”에 보관됩니다.
 editor-save-failed = 파일을 저장할 수 없습니다: { $error }
 editor-keep-failed = 파일의 이전 버전을 보관할 수 없습니다: { $error }

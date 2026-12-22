@@ -9,7 +9,7 @@
 mod cartesian;
 mod format;
 mod layout;
-mod model;
+pub(crate) mod model;
 mod pie;
 mod radar;
 mod scale;
@@ -59,6 +59,17 @@ pub fn draw(render: &mut Render<'_>, part: &str, area: Rect) {
     replay(render, &prims, area);
 }
 
+/// Draws a chart that another reader made.
+pub fn draw_model(render: &mut Render<'_>, chart: &model::Chart, area: Rect) {
+    if !(area.width > 1.0 && area.height > 1.0 && area.width.is_finite() && area.height.is_finite())
+    {
+        return;
+    }
+    let measure = Fonts { render: &*render };
+    let prims = layout::layout(chart, area.width, area.height, &measure);
+    replay(render, &prims, area);
+}
+
 /// A picture or texture behind the whole chart, stretched or tiled to the
 /// chart's frame.
 fn backdrop(render: &mut Render<'_>, part: &str, xml: &str, area: Rect) {
@@ -90,8 +101,9 @@ fn backdrop(render: &mut Render<'_>, part: &str, xml: &str, area: Rect) {
     if let Some(tile) = crate::package::child(fill, "tile") {
         let scale =
             |name: &str| crate::package::number(tile, name).unwrap_or(100_000.0) / 100_000.0;
-        let width = (picture.width as f32 * 0.75 * scale("sx")).max(4.0);
-        let height = (picture.height as f32 * 0.75 * scale("sy")).max(4.0);
+        let (across, down) = crate::image::density(&bytes).unwrap_or((96.0, 96.0));
+        let width = (picture.width as f32 * 72.0 / across * scale("sx")).max(4.0);
+        let height = (picture.height as f32 * 72.0 / down * scale("sy")).max(4.0);
         let columns = (area.width / width).ceil().min(50.0) as usize;
         let rows = (area.height / height).ceil().min(50.0) as usize;
         for row in 0..rows {

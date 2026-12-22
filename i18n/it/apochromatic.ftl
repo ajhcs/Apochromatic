@@ -697,6 +697,11 @@ image-file = File
 image-format = Formato
 image-dimensions-label = Dimensioni
 image-pixels = { $width } × { $height } pixel
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Immagine mostrata
+image-raw-camera = Anteprima della fotocamera
+image-raw-developed = Sviluppata dal RAW
 image-no-camera = Nessuna informazione sulla fotocamera.
 image-location = Posizione
 image-remove-location = Rimuovi informazioni sulla posizione
@@ -875,6 +880,7 @@ editor-vim-visual-line = VISUALE RIGA
 editor-vim-unknown = Non è un comando dell'editor: { $command }
 editor-vim-not-found = Non trovato: { $text }
 editor-too-large = Questo file è troppo grande per essere aperto come testo.
+editor-read-only = Sola lettura: una riga è troppo lunga per essere modificata
 editor-changed-elsewhere = Un'altra app ha modificato questo file. Al salvataggio le tue modifiche ne sostituiscono il testo; il testo precedente resta in “Ripristina a”.
 editor-save-failed = Impossibile salvare il file: { $error }
 editor-keep-failed = Impossibile conservare la versione precedente del file: { $error }

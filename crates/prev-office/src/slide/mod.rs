@@ -4,7 +4,8 @@
 mod draw;
 pub(crate) mod paint;
 mod recolor;
-mod shadow;
+pub(crate) mod shadow;
+mod tile;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -315,7 +316,7 @@ pub struct Fonts {
 }
 
 impl Fonts {
-    fn new(book: Arc<FontBook>, package: Arc<Package>, embedded: EmbeddedFonts) -> Self {
+    pub(crate) fn new(book: Arc<FontBook>, package: Arc<Package>, embedded: EmbeddedFonts) -> Self {
         Self {
             book,
             package,
@@ -407,10 +408,16 @@ mod tests {
 
     /// A small PNG, for parts that hold a picture.
     pub(crate) fn tiny_png() -> Vec<u8> {
+        png(&image::RgbaImage::from_pixel(
+            2,
+            2,
+            image::Rgba([200, 30, 30, 255]),
+        ))
+    }
+
+    fn png(pixels: &image::RgbaImage) -> Vec<u8> {
         let mut out = std::io::Cursor::new(Vec::new());
-        image::RgbaImage::from_pixel(2, 2, image::Rgba([200, 30, 30, 255]))
-            .write_to(&mut out, image::ImageFormat::Png)
-            .unwrap();
+        pixels.write_to(&mut out, image::ImageFormat::Png).unwrap();
         out.into_inner()
     }
 
@@ -562,19 +569,135 @@ mod tests {
     }
 
     #[test]
+    fn a_control_without_a_picture_shows_the_one_in_its_vml() {
+        let slide = r#"<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree><p:controls><p:control spid="7" name="c"/></p:controls></p:cSld>"#;
+        let slide_rels = format!(
+            r#"{RELS}<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/vmlDrawing" Target="../drawings/vml1.vml"/></Relationships>"#
+        );
+        let vml_rels = format!(
+            r#"{RELS}<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/a.png"/></Relationships>"#
+        );
+        let vml = r#"<xml><v:shape id="c" o:spid="_x0000_s7" style='left:10pt;top:20pt;width:30pt;height:40pt'><v:imagedata o:relid="rId1"/></v:shape></xml>"#;
+        let text = drawn_full(
+            slide,
+            &[
+                ("ppt/slides/_rels/slide1.xml.rels", &slide_rels),
+                ("ppt/drawings/vml1.vml", vml),
+                ("ppt/drawings/_rels/vml1.vml.rels", &vml_rels),
+            ],
+            &[("ppt/media/a.png", tiny_png())],
+            "",
+        );
+        assert!(text.contains("30 0 0 -40 10 60 cm"), "{text}");
+    }
+
+    #[test]
+    fn round_dots_keep_their_pitch_and_do_not_touch() {
+        let dash = |cap: &str| {
+            let text = drawn(
+                &format!(
+                    r#"<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:cxnSp><p:nvCxnSpPr><p:cNvPr id="2" name="l"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr><p:spPr><a:xfrm><a:off x="0" y="127000"/><a:ext cx="1270000" cy="0"/></a:xfrm><a:prstGeom prst="line"><a:avLst/></a:prstGeom><a:ln w="50800" cap="{cap}"><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill><a:prstDash val="sysDash"/></a:ln></p:spPr></p:cxnSp></p:spTree></p:cSld>"#
+                ),
+                &[],
+            );
+            let dashes = |line: &&str| line.contains('[') && line.ends_with(" d");
+            text.lines().find(dashes).unwrap_or("none").to_string()
+        };
+        assert!(dash("flat").contains("[12 4]"), "{}", dash("flat"));
+        assert!(dash("rnd").contains("[8 8]"), "{}", dash("rnd"));
+    }
+
+    /// A slide with one text box of these paragraphs.
+    fn text_box(body: &str) -> String {
+        drawn(
+            &format!(
+                r#"<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:sp><p:nvSpPr><p:cNvPr id="2" name="b"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1270000" cy="1270000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr><p:txBody>{body}</p:txBody></p:sp></p:spTree></p:cSld>"#
+            ),
+            &[],
+        )
+    }
+
+    /// Where each run of letters starts.
+    fn starts(text: &str) -> Vec<(f32, f32)> {
+        text.lines()
+            .filter_map(|line| line.strip_suffix(" Tm"))
+            .filter_map(|line| {
+                let mut back = line.rsplit(' ').map(|value| value.parse::<f32>().ok());
+                let y = back.next()??;
+                Some((back.next()??, y))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_hanging_bullet_goes_with_centered_text() {
+        let paragraph = |align: &str| {
+            text_box(&format!(
+                r#"<a:bodyPr/><a:p><a:pPr marL="127000" indent="-127000" algn="{align}"><a:buChar char="-"/></a:pPr><a:r><a:t>Hi</a:t></a:r></a:p>"#
+            ))
+        };
+        let gap = |text: &str| {
+            let at = starts(text);
+            assert_eq!(at.len(), 2, "{at:?}");
+            (at[0].0 - at[1].0).abs()
+        };
+        assert!((gap(&paragraph("l")) - 10.0).abs() < 0.1);
+        assert!((gap(&paragraph("ctr")) - 10.0).abs() < 0.1);
+    }
+
+    #[test]
+    fn a_large_bullet_leaves_the_lines_where_they_are() {
+        let lowest = |size: u32| {
+            let paragraph = format!(
+                r#"<a:p><a:pPr marL="254000" indent="-254000"><a:buSzPct val="{size}"/><a:buChar char="-"/></a:pPr><a:r><a:t>Hi</a:t></a:r></a:p>"#
+            );
+            let text = text_box(&format!("<a:bodyPr/>{paragraph}{paragraph}"));
+            starts(&text).iter().map(|at| at.1).fold(0.0, f32::max)
+        };
+        assert_eq!(lowest(100_000), lowest(200_000));
+    }
+
+    #[test]
+    fn word_art_is_shapes_with_the_text_unseen_beside_them() {
+        let body = |shape: &str| {
+            text_box(&format!(
+                r#"<a:bodyPr><a:prstTxWarp prst="{shape}"><a:avLst/></a:prstTxWarp></a:bodyPr><a:p><a:r><a:t>Hi</a:t></a:r></a:p>"#
+            ))
+        };
+        for shape in ["textWave1", "textArchUp"] {
+            let text = body(shape);
+            assert!(text.contains("3 Tr") && text.contains(" Tm"), "{shape}");
+            assert!(text.matches("\nf\n").count() >= 2, "{shape}");
+        }
+        assert!(!body("textNoShape").contains("3 Tr"));
+    }
+
+    #[test]
     fn duotone_recolors_a_picture_fill() {
         let slide = r#"<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:sp><p:nvSpPr><p:cNvPr id="2" name="s"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="635000" cy="635000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:blipFill><a:blip r:embed="rId1"><a:duotone><a:srgbClr val="000000"/><a:srgbClr val="00FF00"/></a:duotone></a:blip><a:stretch><a:fillRect/></a:stretch></a:blipFill></p:spPr></p:sp></p:spTree></p:cSld>"#;
         let rels = format!(
             r#"{RELS}<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/a.png"/></Relationships>"#
         );
+        let checks = image::RgbaImage::from_fn(2, 2, |x, y| {
+            image::Rgba([((x + y) % 2 * 200) as u8, 30, 30, 255])
+        });
         let text = drawn_full(
             slide,
             &[("ppt/slides/_rels/slide1.xml.rels", &rels)],
-            &[("ppt/media/a.png", tiny_png())],
+            &[("ppt/media/a.png", png(&checks))],
             "",
         );
         assert!(text.contains(" Do"));
-        // The recolored copy is its own picture, 2x2 pixels, kept apart from the source.
+        // Two pixels over fifty points would show as blocks.
+        assert!(!text.contains("/Width 2 ") && !text.contains("/Width 2\n"));
+        // A picture of one color stays as small as it is.
+        let plain = image::RgbaImage::from_pixel(2, 2, image::Rgba([200, 30, 30, 255]));
+        let text = drawn_full(
+            slide,
+            &[("ppt/slides/_rels/slide1.xml.rels", &rels)],
+            &[("ppt/media/a.png", png(&plain))],
+            "",
+        );
         assert!(text.contains("/Width 2"));
     }
 
@@ -700,7 +823,7 @@ mod tests {
 
     #[test]
     fn a_control_shows_its_saved_picture() {
-        let slide = r#"<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld><p:controls><mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice Requires="v"><p:control spid="1" r:id="rId9"/></mc:Choice><mc:Fallback><p:control r:id="rId9"><p:pic><p:nvPicPr><p:cNvPr id="5" name="c"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="635000" cy="635000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic></p:control></mc:Fallback></mc:AlternateContent></p:controls>"#;
+        let slide = r#"<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree><p:controls><mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice Requires="v"><p:control spid="1" r:id="rId9"/></mc:Choice><mc:Fallback><p:control r:id="rId9"><p:pic><p:nvPicPr><p:cNvPr id="5" name="c"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="635000" cy="635000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic></p:control></mc:Fallback></mc:AlternateContent></p:controls></p:cSld>"#;
         let rels = format!(
             r#"{RELS}<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/a.png"/></Relationships>"#
         );

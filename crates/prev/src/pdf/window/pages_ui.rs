@@ -661,11 +661,8 @@ impl PdfWindow {
             self.notice = Some(crate::fl!("pages-export-same-file"));
             return Task::none();
         }
-        let pages = if export.selected_only {
-            viewer.target_pages()
-        } else {
-            (0..viewer.page_count()).collect()
-        };
+        // All of them when `None`, with those not laid out yet.
+        let pages = export.selected_only.then(|| viewer.target_pages());
         let name = target
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
@@ -675,7 +672,7 @@ impl PdfWindow {
             let options = ExportOptions {
                 password: export.encrypt.then(|| export.password.clone()),
                 reduce: export.reduce.then_some(Reduce::DEFAULT),
-                pages: export.selected_only.then_some(pages),
+                pages,
                 flatten: export.flatten,
             };
             let destination = target.clone();
@@ -694,13 +691,18 @@ impl PdfWindow {
                 ))
             });
         }
-        let displays: Vec<_> = pages
-            .iter()
-            .map(|page| viewer.handle.display(*page))
-            .collect();
+        let handle = viewer.handle.clone();
         let (format, dpi, quality) = (export.format, export.dpi, export.quality);
         Task::perform(
             async move {
+                let pages = match pages {
+                    Some(pages) => pages,
+                    None => {
+                        let count = flatten(handle.settled().await);
+                        (0..count.map_err(|error| error.describe())?).collect()
+                    }
+                };
+                let displays: Vec<_> = pages.iter().map(|page| handle.display(*page)).collect();
                 let mut rendered: Vec<Arc<dyn PageDisplay>> = Vec::new();
                 for display in displays {
                     rendered.push(flatten(display.await).map_err(|error| error.describe())?);

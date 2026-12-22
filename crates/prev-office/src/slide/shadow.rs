@@ -91,10 +91,81 @@ fn place_image(
     shadow: &Shadow,
     sigma: f32,
 ) -> bool {
-    let margin = outline.map_or(0.0, |width| width.max(0.0) * 0.75) + 3.0 * sigma;
-    let Some(found) = bounds(paths.iter()) else {
-        return false;
+    let edge = outline.map_or(Edge::Filled, Edge::Line);
+    match image(pdf, made, paths, edge, shadow.color, sigma) {
+        Some((picture, area)) => {
+            canvas.picture(picture, area, 1.0);
+            true
+        }
+        None => false,
+    }
+}
+
+/// Lets everything drawn until the canvas is restored fade out toward the
+/// edges of `paths` over `radius`.
+pub fn soften(canvas: &mut Canvas, pdf: &mut Pdf, made: &mut Made, paths: &[&Path], radius: f32) {
+    if let Some((picture, area)) = soft(pdf, made, paths, Color::WHITE, radius) {
+        canvas.mask(picture, area);
+    }
+}
+
+/// Fills `paths` with one color that fades out toward their edges over
+/// `radius`, which takes no mask.
+pub fn fill_softly(
+    canvas: &mut Canvas,
+    pdf: &mut Pdf,
+    made: &mut Made,
+    paths: &[&Path],
+    color: Color,
+    radius: f32,
+) {
+    if let Some((picture, area)) = soft(pdf, made, paths, color, radius) {
+        canvas.picture(picture, area, 1.0);
+    }
+}
+
+fn soft(
+    pdf: &mut Pdf,
+    made: &mut Made,
+    paths: &[&Path],
+    color: Color,
+    radius: f32,
+) -> Option<(Picture, Rect)> {
+    let paths: Vec<Path> = paths.iter().map(|path| (*path).clone()).collect();
+    // Half gone about `radius` inside the edge, as PowerPoint shows it; the
+    // middle of a small shape stays.
+    let found = bounds(paths.iter())?;
+    let radius = radius.min(found.width.min(found.height) / 5.0);
+    image(pdf, made, &paths, Edge::Within, color, radius)
+}
+
+/// What the blurred picture shows of the paths.
+#[derive(Clone, Copy)]
+enum Edge {
+    /// Their inside, the blur reaching out as far as in.
+    Filled,
+    /// The paths stroked this wide.
+    Line(f32),
+    /// Their inside, the blur only reaching in.
+    Within,
+}
+
+/// The blurred picture of `paths`, and where it goes.
+fn image(
+    pdf: &mut Pdf,
+    made: &mut Made,
+    paths: &[Path],
+    edge: Edge,
+    color: Color,
+    sigma: f32,
+) -> Option<(Picture, Rect)> {
+    let outline = match edge {
+        Edge::Line(width) => Some(width),
+        Edge::Filled | Edge::Within => None,
     };
+    let within = matches!(edge, Edge::Within);
+    let margin = outline.map_or(0.0, |width| width.max(0.0) * 0.75) + 3.0 * sigma;
+    let found = bounds(paths.iter())?;
     let area = Rect {
         x: found.x - margin,
         y: found.y - margin,
@@ -103,7 +174,7 @@ fn place_image(
     };
     if !(area.width > 0.0 && area.height > 0.0 && area.width.is_finite() && area.height.is_finite())
     {
-        return false;
+        return None;
     }
     let fit = (MAX_SIDE / area.width)
         .min(MAX_SIDE / area.height)
@@ -123,11 +194,11 @@ fn place_image(
     for value in [
         sigma,
         scale,
-        outline.unwrap_or(-1.0),
-        shadow.color.red,
-        shadow.color.green,
-        shadow.color.blue,
-        shadow.color.alpha,
+        outline.unwrap_or(if within { -2.0 } else { -1.0 }),
+        color.red,
+        color.green,
+        color.blue,
+        color.alpha,
     ] {
         ((value * 256.0).round() as i64).hash(&mut key);
     }
@@ -135,19 +206,16 @@ fn place_image(
     let picture = match made.get(&name) {
         Some(known) => *known,
         None => {
-            let Some(picture) = silhouette(paths, outline, area, scale, width, height)
+            let picture = silhouette(paths, outline, area, scale, width, height)
                 .map(|coverage| blur(coverage, width as usize, height as usize, sigma * scale))
-                .and_then(|blurred| encode(&blurred, width, height, shadow.color))
-                .and_then(|png| pdf.picture(&name, &png))
-            else {
-                return false;
-            };
+                .map(|blurred| if within { inner(blurred) } else { blurred })
+                .and_then(|blurred| encode(&blurred, width, height, color))
+                .and_then(|png| pdf.picture(&name, &png))?;
             made.insert(name, picture);
             picture
         }
     };
-    canvas.picture(picture, area, 1.0);
-    true
+    Some((picture, area))
 }
 
 /// How much of each pixel the shape covers, 0 to 1.
@@ -212,6 +280,15 @@ fn silhouette(
             .map(|pixel| f32::from(pixel[3]) / 255.0)
             .collect(),
     )
+}
+
+/// Keeps the inner half of a blurred edge: nothing at the edge itself, where
+/// the blur is half way, and all of it where the blur ends.
+fn inner(mut values: Vec<f32>) -> Vec<f32> {
+    for value in &mut values {
+        *value = (*value * 2.0 - 1.0).max(0.0);
+    }
+    values
 }
 
 /// Three box passes each way, which come close to a Gaussian of `sigma`
@@ -356,6 +433,12 @@ mod tests {
         assert!(at(70, 70) > 0.999);
         assert!((at(20, 70) - 0.5).abs() < 0.05);
         assert!(at(2, 70) < 0.02 && at(0, 0) < 0.001);
+    }
+
+    #[test]
+    fn soft_edges_only_reach_inward() {
+        let faded = inner(vec![0.0, 0.5, 0.75, 1.0]);
+        assert_eq!(faded, vec![0.0, 0.0, 0.5, 1.0]);
     }
 
     #[test]

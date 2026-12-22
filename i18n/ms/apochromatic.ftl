@@ -568,6 +568,11 @@ image-file = Fail
 image-format = Format fail
 image-dimensions-label = Dimensi
 image-pixels = { $width } × { $height } piksel
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Imej yang dipaparkan
+image-raw-camera = Pratonton kamera
+image-raw-developed = Diproses daripada RAW
 image-no-camera = Tiada maklumat kamera.
 image-location = Lokasi
 image-remove-location = Alih Keluar Maklumat Lokasi
@@ -721,6 +726,7 @@ editor-vim-visual-line = VISUAL LINE
 editor-vim-unknown = Bukan arahan penyunting: { $command }
 editor-vim-not-found = Tidak ditemui: { $text }
 editor-too-large = Fail ini terlalu besar untuk dibuka sebagai teks.
+editor-read-only = Baca sahaja: ada baris yang terlalu panjang untuk diedit
 editor-changed-elsewhere = Apl lain telah mengubah fail ini. Perubahan anda menggantikan teksnya apabila disimpan; teks sebelumnya dikekalkan dalam Kembali kepada.
 editor-save-failed = Tidak dapat menyimpan fail: { $error }
 editor-keep-failed = Tidak dapat mengekalkan versi terdahulu fail: { $error }

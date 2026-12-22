@@ -578,6 +578,11 @@ image-file = Αρχείο
 image-format = Μορφή
 image-dimensions-label = Διαστάσεις
 image-pixels = { $width } × { $height } εικονοστοιχεία
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Εικόνα που εμφανίζεται
+image-raw-camera = Προεπισκόπηση κάμερας
+image-raw-developed = Επεξεργασμένη από RAW
 image-no-camera = Δεν υπάρχουν πληροφορίες κάμερας.
 image-location = Τοποθεσία
 image-remove-location = Αφαίρεση πληροφοριών τοποθεσίας
@@ -732,6 +737,7 @@ editor-vim-visual-line = VISUAL LINE
 editor-vim-unknown = Δεν είναι εντολή του επεξεργαστή: { $command }
 editor-vim-not-found = Δεν βρέθηκε: { $text }
 editor-too-large = Αυτό το αρχείο είναι πολύ μεγάλο για να ανοίξει ως κείμενο.
+editor-read-only = Μόνο για ανάγνωση: μια γραμμή είναι πολύ μεγάλη για επεξεργασία
 editor-changed-elsewhere = Μια άλλη εφαρμογή άλλαξε αυτό το αρχείο. Κατά την αποθήκευση, οι αλλαγές σας αντικαθιστούν το κείμενό του· το κείμενο που είχε διατηρείται στην «Επαναφορά σε έκδοση».
 editor-save-failed = Δεν ήταν δυνατή η αποθήκευση του αρχείου: { $error }
 editor-keep-failed = Δεν ήταν δυνατή η διατήρηση της προηγούμενης έκδοσης του αρχείου: { $error }

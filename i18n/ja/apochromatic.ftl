@@ -670,6 +670,11 @@ image-file = ファイル
 image-format = フォーマット
 image-dimensions-label = 寸法
 image-pixels = { $width } × { $height }ピクセル
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = 表示中の画像
+image-raw-camera = カメラのプレビュー
+image-raw-developed = RAWから現像
 image-no-camera = カメラ情報はありません。
 image-location = 位置情報
 image-remove-location = 位置情報を削除
@@ -839,6 +844,7 @@ editor-vim-visual-line = ビジュアル 行
 editor-vim-unknown = エディタのコマンドではありません：{ $command }
 editor-vim-not-found = 見つかりません：{ $text }
 editor-too-large = このファイルは大きすぎるため、テキストとして開けません。
+editor-read-only = 読み取り専用: 編集するには長すぎる行があります
 editor-changed-elsewhere = 別のアプリがこのファイルを変更しました。保存すると、編集内容でそのテキストが置き換えられます。元のテキストは「バージョンを戻す」に保持されます。
 editor-save-failed = ファイルを保存できませんでした：{ $error }
 editor-keep-failed = ファイルの以前のバージョンを保持できませんでした：{ $error }

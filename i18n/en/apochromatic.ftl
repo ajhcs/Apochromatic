@@ -231,7 +231,8 @@ pdf-unlock = Unlock
 
 # Toolbar tooltips and labels.
 pdf-sidebar = Sidebar
-# After the page number box: "3 of 12". $count is the number of pages.
+# After the page number box: "3 of 12". $count is the number of pages, with a
+# plus while more are being laid out: "3 of 412+".
 pdf-page-of = of { $count }
 pdf-zoom-out = Zoom out
 pdf-zoom-in = Zoom in
@@ -710,6 +711,11 @@ image-file = File
 image-format = Format
 image-dimensions-label = Dimensions
 image-pixels = { $width } × { $height } pixels
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Picture shown
+image-raw-camera = Camera's preview
+image-raw-developed = Developed from RAW
 image-no-camera = No camera information.
 image-location = Location
 image-remove-location = Remove Location Info
@@ -895,6 +901,8 @@ sheet-missing-sheets =
 
 # The inspector heading over a text file's counts.
 editor-text = Text
+# Over the source of a web page that is all script, which Apochromatic does not run.
+editor-page-shows-nothing = This page shows nothing without its scripts, so here is its source.
 # Where the cursor is, under the editor: line and column numbers.
 editor-position = Ln { $line }, Col { $column }
 # Vim's modes, shown under the editor as vim shows them.
@@ -906,6 +914,7 @@ editor-vim-visual-line = VISUAL LINE
 editor-vim-unknown = Not an editor command: { $command }
 editor-vim-not-found = Not found: { $text }
 editor-too-large = This file is too large to open as text.
+editor-read-only = Read only: a line is too long to edit
 editor-changed-elsewhere = Another app changed this file. Your edits replace its text when saved; the text it had is kept in Revert To.
 editor-save-failed = Could not save the file: { $error }
 editor-keep-failed = Could not keep the file's earlier version: { $error }

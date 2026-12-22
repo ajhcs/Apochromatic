@@ -601,6 +601,11 @@ image-file = Soubor
 image-format = Formát
 image-dimensions-label = Rozměry
 image-pixels = { $width } × { $height } pixelů
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Zobrazený obrázek
+image-raw-camera = Náhled z fotoaparátu
+image-raw-developed = Vyvoláno z RAW
 image-no-camera = Žádné informace o fotoaparátu.
 image-location = Poloha
 image-remove-location = Odstranit informace o poloze
@@ -769,6 +774,7 @@ editor-vim-visual-line = VISUAL LINE
 editor-vim-unknown = Není příkazem editoru: { $command }
 editor-vim-not-found = Nenalezeno: { $text }
 editor-too-large = Tento soubor je příliš velký na to, aby se dal otevřít jako text.
+editor-read-only = Jen pro čtení: některý řádek je na úpravy příliš dlouhý
 editor-changed-elsewhere = Tento soubor změnila jiná aplikace. Při uložení vaše úpravy nahradí jeho text; dosavadní text zůstane zachován v části Vrátit k verzi.
 editor-save-failed = Soubor se nepodařilo uložit: { $error }
 editor-keep-failed = Starší verzi souboru se nepodařilo zachovat: { $error }

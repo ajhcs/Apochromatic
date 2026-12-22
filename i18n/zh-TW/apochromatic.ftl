@@ -670,6 +670,11 @@ image-file = 檔案
 image-format = 格式
 image-dimensions-label = 尺寸
 image-pixels = { $width } × { $height } 像素
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = 顯示的圖片
+image-raw-camera = 相機預覽圖
+image-raw-developed = 由 RAW 顯影
 image-no-camera = 沒有相機資訊。
 image-location = 位置
 image-remove-location = 移除位置資訊
@@ -823,6 +828,7 @@ editor-vim-visual-line = [行]
 editor-vim-unknown = 不是編輯器的命令：{ $command }
 editor-vim-not-found = 找不到：{ $text }
 editor-too-large = 此檔案太大，無法以文字形式開啟。
+editor-read-only = 唯讀：有一行太長，無法編輯
 editor-changed-elsewhere = 另一個 App 變更了此檔案。儲存時，你的編輯會取代其中的文字；原有的文字會保留在「回復成」中。
 editor-save-failed = 無法儲存檔案：{ $error }
 editor-keep-failed = 無法保留檔案先前的版本：{ $error }

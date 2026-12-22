@@ -584,6 +584,11 @@ image-file = Fitxer
 image-format = Format
 image-dimensions-label = Dimensions
 image-pixels = { $width } × { $height } píxels
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Imatge mostrada
+image-raw-camera = Previsualització de la càmera
+image-raw-developed = Revelada a partir del RAW
 image-no-camera = No hi ha informació de la càmera.
 image-location = Ubicació
 image-remove-location = Elimina la informació d'ubicació
@@ -739,6 +744,7 @@ editor-vim-visual-line = VISUAL LÍNIA
 editor-vim-unknown = No és una ordre d'edició: { $command }
 editor-vim-not-found = No s'ha trobat: { $text }
 editor-too-large = Aquest fitxer és massa gran per obrir-lo com a text.
+editor-read-only = Només lectura: una línia és massa llarga per editar-la
 editor-changed-elsewhere = Una altra aplicació ha canviat aquest fitxer. En desar, els teus canvis substitueixen el text del fitxer; el text anterior es conserva a «Reverteix a».
 editor-save-failed = No s'ha pogut desar el fitxer: { $error }
 editor-keep-failed = No s'ha pogut conservar la versió anterior del fitxer: { $error }

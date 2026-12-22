@@ -62,8 +62,9 @@ impl ImageWindow {
                 None => {
                     // The markup opens first, then takes the drop.
                     let task = self.toggle_markup();
+                    let waits = self.shown().is_some_and(super::Shown::waits_for_full);
                     let item = &mut self.items[index];
-                    if item.markup_starting {
+                    if item.markup_starting || waits {
                         item.on_open = Some(OnOpen::Drop(x, y, dropped));
                     }
                     (task, Vec::new())

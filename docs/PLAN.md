@@ -64,6 +64,8 @@ Planned or considered, but not in prev today:
   shows its own drag cursor).
 - On macOS, copying files in Finder to paste them into prev.
 - Further review of the translations other than English.
+- 3D models, medical scans, whole slides, signals, simulations and molecules,
+  in the order of [ADR 0006](decisions/0006-scenes-volumes-signals.md).
 
 ## Next
 

@@ -568,6 +568,11 @@ image-file = Tệp
 image-format = Định dạng
 image-dimensions-label = Kích thước ảnh
 image-pixels = { $width } × { $height } pixel
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Ảnh đang hiển thị
+image-raw-camera = Ảnh xem trước của máy ảnh
+image-raw-developed = Xử lý từ RAW
 image-no-camera = Không có thông tin máy ảnh.
 image-location = Vị trí
 image-remove-location = Xóa thông tin vị trí
@@ -705,6 +710,7 @@ editor-vim-visual-line = DÒNG VISUAL
 editor-vim-unknown = Không phải là câu lệnh của trình soạn thảo: { $command }
 editor-vim-not-found = Không tìm thấy: { $text }
 editor-too-large = Tệp này quá lớn để mở dưới dạng văn bản.
+editor-read-only = Chỉ đọc: có dòng quá dài để chỉnh sửa
 editor-changed-elsewhere = Một ứng dụng khác đã thay đổi tệp này. Khi được lưu, các chỉnh sửa của bạn sẽ thay thế văn bản của tệp; văn bản trước đó được giữ trong “Khôi phục về”.
 editor-save-failed = Không thể lưu tệp: { $error }
 editor-keep-failed = Không thể giữ phiên bản trước của tệp: { $error }

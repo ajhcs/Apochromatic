@@ -2,10 +2,15 @@
 //! layout and master, bullets, wrapping, alignment and both directions.
 
 mod bullets;
-mod layout;
-mod lines;
+pub(crate) mod layout;
+pub(crate) mod lines;
 mod read;
-mod style;
+pub(crate) mod style;
+mod warp;
+
+use std::sync::Arc;
+
+pub use layout::WrapPiece;
 
 use crate::package::{Node, child, flag, number};
 use crate::slide::{Link, Render};
@@ -68,6 +73,8 @@ struct Props {
     scale: f32,
     reduction: f32,
     edge_spacing: bool,
+    /// The shape of WordArt.
+    warp: Option<Arc<warp::Warp>>,
 }
 
 impl Props {
@@ -84,6 +91,7 @@ impl Props {
             scale: 1.0,
             reduction: 0.0,
             edge_spacing: false,
+            warp: None,
         };
         let own = child(body.node, "bodyPr");
         for node in body.properties.iter().copied().chain(own) {
@@ -130,6 +138,10 @@ impl Props {
         }
         if let Some(rotation) = number(node, "rot") {
             self.rotation = rotation / 60_000.0;
+        }
+        if let Some(preset) = child(node, "prstTxWarp") {
+            let old = flag(node, "fromWordArt") == Some(true);
+            self.warp = warp::Warp::read(preset, old).map(Arc::new);
         }
         if let Some(fit) = child(node, "normAutofit") {
             self.scale = number(fit, "fontScale").map_or(1.0, |v| (v / 100_000.0).clamp(0.05, 1.0));
@@ -224,6 +236,18 @@ pub fn draw(render: &mut Render<'_>, body: &Body<'_>, area: Rect) {
         return;
     }
     let plan = plan(&props, area);
+    if let Some(warp) = &props.warp {
+        // Warped text is stretched to its box and never wraps.
+        let flow = Flow {
+            wrap: false,
+            columns: 1,
+            ..flow(&props, &plan, true)
+        };
+        let laid = layout::run(render, &paragraphs, &flow);
+        let align = paragraphs[0].style.align;
+        warp::draw(render, warp, laid, align, &plan);
+        return;
+    }
     let laid = layout::run(render, &paragraphs, &flow(&props, &plan, true));
     let shift_y = if props.columns > 1 {
         0.0
@@ -248,7 +272,7 @@ fn anchor_shift(anchor: Anchor, room: f32, text: f32) -> f32 {
     }
 }
 
-fn paint(render: &mut Render<'_>, laid: Laid, matrix: Affine) {
+pub(crate) fn paint(render: &mut Render<'_>, laid: Laid, matrix: Affine) {
     let plain = matrix.0[..4] == [1.0, 0.0, 0.0, 1.0];
     let (dx, dy) = if plain {
         (matrix.0[4], matrix.0[5])
@@ -423,6 +447,15 @@ pub fn height(render: &Render<'_>, body: &Body<'_>, width: f32) -> f32 {
     layout::run(render, &paragraphs, &inner).height + top + bottom
 }
 
+/// The pieces of every paragraph of `body`, by its line breaks.
+pub fn pieces(render: &Render<'_>, body: &Body<'_>) -> Vec<Vec<Vec<WrapPiece>>> {
+    let props = Props::read(body);
+    read::paragraphs(render, body, &props.settings())
+        .iter()
+        .map(|paragraph| layout::pieces(render, paragraph))
+        .collect()
+}
+
 /// One line of plain text, as a paragraph.
 fn line_of(text: &str, typeface: &str, size: f32, bold: bool, color: Color) -> ParaIn {
     let style = RunStyle {
@@ -457,6 +490,8 @@ fn line_of(text: &str, typeface: &str, size: f32, bold: bool, color: Color) -> P
         },
         level: 0,
         end_style: 0,
+        objects: Vec::new(),
+        exact: false,
     }
 }
 
