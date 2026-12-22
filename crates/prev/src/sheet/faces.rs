@@ -27,7 +27,7 @@ const MOST_LINE: f32 = 20.0 * 72.0 / (11.0 * 96.0);
 /// The advances of a face: the interface's are there once for the program.
 enum Measured {
     Shared(&'static Advances),
-    Own(Advances),
+    Own(Box<Advances>),
 }
 
 pub struct Typeface {
@@ -110,11 +110,11 @@ impl Typeface {
         let face = Self {
             font,
             plain,
-            advances: Measured::Own(Advances::of(
+            advances: Measured::Own(Box::new(Advances::of(
                 Arc::clone(found),
                 (!same).then_some(font),
                 bold,
-            )),
+            ))),
             doubled: found.fake_bold,
             line: found.ascent + found.descent + found.line_gap,
             baseline: (found.ascent - found.descent) / 2.0 + 0.02,

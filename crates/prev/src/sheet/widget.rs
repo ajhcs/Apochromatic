@@ -1063,7 +1063,7 @@ impl<Message> Grid<'_, Message> {
         let pad = viewer.widths.pad() * z;
         let inner = (w - pad * 2.0).max(1.0);
         let (shown, vertical) = if style.wrap {
-            wrapped(text, (inner, h), size, line, &resolved, z)
+            wrapped(text, (inner, h), size, line, resolved, z)
         } else {
             let whole = measure::one_line(text);
             (
@@ -1088,7 +1088,7 @@ impl<Message> Grid<'_, Message> {
         if style.underline || style.strike {
             self.draw_strokes(
                 painter,
-                &resolved,
+                resolved,
                 &look,
                 &shown,
                 (left + pad, top, inner, h),
