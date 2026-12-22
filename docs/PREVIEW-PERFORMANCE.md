@@ -267,14 +267,24 @@ The stress folder led to these changes. Old and new optimized builds of the deco
 | JPEG XL logo, 218 bytes | 241 | 173 | 241 | 173 | 107 | 107 | 107 |
 | JPEG XL, 1 MP with alpha | 78 | 53 | 78 | 53 | not measured | not measured | not measured |
 
+Opening a RAW file in the release app and leaving it alone for 6 to 8 seconds, middle of four runs. "Before" developed every RAW file after opening it.
+
+| File | CPU seconds, before | CPU seconds, now | Peak working set MiB, before | Peak MiB, now |
+|---|---:|---:|---:|---:|
+| Canon CR2 (three runs before) | 7.0 | 1.7 | 533 | 332 |
+| Nikon NEF | 6.7 | 1.6 | 475 | 303 |
+
+After that both versions rest at about 0 CPU.
+
 | PNG export | Before, ms | Now, ms | Before, MB | Now, MB |
 |---|---:|---:|---:|---:|
 | 45 MP photo | 509 | 75 | 69.5 | 59.6 |
 | 4K texture | 110 | 17 | 9.20 | 9.20 |
 
 * **First picture.** `preview::first` reads a JPEG of 6 MP or more at 1/2, 1/4 or 1/8 of its size. A baseline file keeps only the low frequencies of each block and unpacks its codes on all threads: every thread starts at a guessed bit, falls into step after a few blocks, and goes on until it meets the next thread's work. Progressive and CMYK files are read whole. A RAW file shows the JPEG the camera stored, trimmed and turned like the developed picture, unless its shape differs by more than 1.5 percent.
-* **All pixels.** `window/stages.rs` swaps them in only once they are on the GPU. A JPEG reads them when the zoom, an edit, an export, a print or markup needs them, so a photo that is only looked at never holds its full RGBA copy. A RAW file is developed at once, one file at a time. Placement goes by the full size from the start. At actual size a reduced JPEG lies at most a few pixels off until it sharpens, because its last column stands for less than a whole block. If the full pixels cannot be read, the first picture stays and a notice says why. An edit, export or print asked for before the pixels are there is carried out on its own picture, even if another one is on screen by then.
-* **RAW development** runs in bands of 64 rows with 8 rows of margin and looks the sRGB and curve step up in a table. Against the old output, 0.61 percent of the CR2's bytes and 0.34 percent of the NEF's differ, all by one level. The camera's JPEG and the development agree within one level in mean brightness and do not shift against each other. Single colors differ a little more, because the camera renders some hues differently: on the CR2, bright blues turn visibly toward cyan when the development comes in.
+* **All pixels.** `window/stages.rs` swaps them in only once they are on the GPU. A JPEG reads them when the zoom, an edit, an export, a print or markup needs them, so a photo that is only looked at never holds its full RGBA copy. A RAW file is not developed just to be looked at, see below. Placement goes by the full size from the start. At actual size a reduced JPEG lies at most a few pixels off until it sharpens, because its last column stands for less than a whole block. If the full pixels cannot be read, the first picture stays and a notice says why. An edit, export or print asked for before the pixels are there is carried out on its own picture, even if another one is on screen by then.
+* **RAW files show the camera's picture.** The JPEG stored in the file is the picture for as long as it has the pixels the view needs. When it does not, the largest stored JPEG is read. The RAW data is developed only if that is too small as well, or for an edit, an export, a print or markup. A JPEG up to 1.5 percent smaller than the developed picture counts as full size. Once developed, a picture keeps showing the development until the window lets go of it, two files further on. The inspector says which of the two is on screen.
+* **RAW development** runs in bands of 64 rows with 8 rows of margin and looks the sRGB and curve step up in a table. Against the old output, 0.61 percent of the CR2's bytes and 0.34 percent of the NEF's differ, all by one level. The camera's JPEG and the development agree within one level in mean brightness and do not shift against each other. Single colors differ a little more, because the camera renders some hues differently: on the CR2, bright blues turn visibly toward cyan in the development.
 * **PNG export** compresses bands of about 1 MiB on all threads and joins them into one zlib stream. Pillow reads the same pixels back.
 * **Color profiles** of JPEG, PNG, WebP, TIFF, HEIC and comic pages are applied when the file is read. An sRGB profile is recognized and leaves the pixels alone. Against Little CMS, the large table profile differs by 0.3 levels on average (7 at most) and a CMYK JPEG by 0.5 (4 at most). A CMYK file without a profile looks as before. A saved copy leaves the old profile behind when its pixels were converted, and its EXIF names sRGB.
 * **JPEG 2000** is unchanged. MuPDF's image call has no way to ask for a lower resolution. The OpenJPEG inside it has one, so it would take an unsafe call to that library or a patch to the MuPDF wrapper. The pure Rust decoder hayro-jpeg2000 took 690 ms for the half size picture under load, no better than MuPDF's whole decode.

@@ -568,6 +568,11 @@ image-file = Fail
 image-format = Format fail
 image-dimensions-label = Dimensi
 image-pixels = { $width } × { $height } piksel
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Imej yang dipaparkan
+image-raw-camera = Pratonton kamera
+image-raw-developed = Diproses daripada RAW
 image-no-camera = Tiada maklumat kamera.
 image-location = Lokasi
 image-remove-location = Alih Keluar Maklumat Lokasi

@@ -568,6 +568,11 @@ image-file = Tệp
 image-format = Định dạng
 image-dimensions-label = Kích thước ảnh
 image-pixels = { $width } × { $height } pixel
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Ảnh đang hiển thị
+image-raw-camera = Ảnh xem trước của máy ảnh
+image-raw-developed = Xử lý từ RAW
 image-no-camera = Không có thông tin máy ảnh.
 image-location = Vị trí
 image-remove-location = Xóa thông tin vị trí

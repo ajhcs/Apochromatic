@@ -601,6 +601,11 @@ image-file = Soubor
 image-format = Formát
 image-dimensions-label = Rozměry
 image-pixels = { $width } × { $height } pixelů
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Zobrazený obrázek
+image-raw-camera = Náhled z fotoaparátu
+image-raw-developed = Vyvoláno z RAW
 image-no-camera = Žádné informace o fotoaparátu.
 image-location = Poloha
 image-remove-location = Odstranit informace o poloze

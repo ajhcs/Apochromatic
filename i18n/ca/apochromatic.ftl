@@ -584,6 +584,11 @@ image-file = Fitxer
 image-format = Format
 image-dimensions-label = Dimensions
 image-pixels = { $width } × { $height } píxels
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Imatge mostrada
+image-raw-camera = Previsualització de la càmera
+image-raw-developed = Revelada a partir del RAW
 image-no-camera = No hi ha informació de la càmera.
 image-location = Ubicació
 image-remove-location = Elimina la informació d'ubicació

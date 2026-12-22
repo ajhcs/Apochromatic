@@ -581,6 +581,11 @@ image-file = فائل
 image-format = فارمیٹ
 image-dimensions-label = ابعاد
 image-pixels = { $width } × { $height } پکسلز
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = دکھائی گئی تصویر
+image-raw-camera = کیمرے کا پیش منظر
+image-raw-developed = RAW سے تیار کردہ
 image-no-camera = کیمرے کی کوئی معلومات نہیں۔
 image-location = مقام
 image-remove-location = مقام کی معلومات ہٹائیں

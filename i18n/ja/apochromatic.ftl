@@ -670,6 +670,11 @@ image-file = ファイル
 image-format = フォーマット
 image-dimensions-label = 寸法
 image-pixels = { $width } × { $height }ピクセル
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = 表示中の画像
+image-raw-camera = カメラのプレビュー
+image-raw-developed = RAWから現像
 image-no-camera = カメラ情報はありません。
 image-location = 位置情報
 image-remove-location = 位置情報を削除

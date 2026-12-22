@@ -697,6 +697,11 @@ image-file = Dosya
 image-format = Biçim
 image-dimensions-label = Boyutlar
 image-pixels = { $width } × { $height } piksel
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Gösterilen görüntü
+image-raw-camera = Kameranın önizlemesi
+image-raw-developed = RAW'dan işlendi
 image-no-camera = Kamera bilgisi yok.
 image-location = Konum
 image-remove-location = Konum Bilgisini Kaldır
