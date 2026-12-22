@@ -88,8 +88,7 @@ impl Cache {
     }
 
     pub fn text(&self, row: Row, column: Column) -> Option<&str> {
-        self.cell(row, column)
-            .map(|(block, cell)| block.text(cell))
+        self.cell(row, column).map(|(block, cell)| block.text(cell))
     }
 
     /// Whether the rows of this place were read, even if it holds nothing.
@@ -143,7 +142,7 @@ impl Cache {
 
     /// The blocks of `wanted` that are not here, if they are not the ones
     /// already asked for: the new request, in the order they matter.
-    pub fn to_request(&mut self, wanted: &[Key]) -> Option<Vec<Key>> {
+    pub fn missing_of(&mut self, wanted: &[Key]) -> Option<Vec<Key>> {
         let missing: Vec<Key> = wanted
             .iter()
             .copied()
@@ -172,9 +171,13 @@ mod tests {
         let mut block = Block::default();
         let rows = key.rows();
         block.begin(rows.start);
-        block.push(rows.start, key.band * BAND + 1, Kind::Text, StyleId(0), |out| {
-            out.push_str(text)
-        });
+        block.push(
+            rows.start,
+            key.band * BAND + 1,
+            Kind::Text,
+            StyleId(0),
+            |out| out.push_str(text),
+        );
         block.set_height(rows.start, 40.0);
         block.finish(rows.end);
         Arc::new(block)
@@ -197,12 +200,18 @@ mod tests {
         let mut cache = Cache::default();
         let focus = Key::of(0, 0);
         for index in 0..(CAPACITY as u64 + 10) {
-            let key = Key { block: index, band: 0 };
+            let key = Key {
+                block: index,
+                band: 0,
+            };
             cache.insert(key, block(key, "x"), focus);
         }
         assert_eq!(cache.len(), CAPACITY);
         assert!(cache.has(Key { block: 0, band: 0 }));
-        assert!(!cache.has(Key { block: CAPACITY as u64 + 9, band: 0 }));
+        assert!(!cache.has(Key {
+            block: CAPACITY as u64 + 9,
+            band: 0
+        }));
         assert!(!cache.take_spare().is_empty());
     }
 
@@ -210,12 +219,15 @@ mod tests {
     fn only_a_changed_want_makes_a_request() {
         let mut cache = Cache::default();
         let (a, b) = (Key::of(0, 0), Key::of(64, 0));
-        assert_eq!(cache.to_request(&[a, b]), Some(vec![a, b]));
-        assert_eq!(cache.to_request(&[a, b]), None);
+        assert_eq!(cache.missing_of(&[a, b]), Some(vec![a, b]));
+        assert_eq!(cache.missing_of(&[a, b]), None);
         cache.insert(a, block(a, "x"), a);
         // `a` arrived: what is left is what was already asked for.
-        assert_eq!(cache.to_request(&[a, b]), None);
-        assert_eq!(cache.to_request(&[b, Key::of(128, 0)]), Some(vec![b, Key::of(128, 0)]));
+        assert_eq!(cache.missing_of(&[a, b]), None);
+        assert_eq!(
+            cache.missing_of(&[b, Key::of(128, 0)]),
+            Some(vec![b, Key::of(128, 0)])
+        );
     }
 
     #[test]

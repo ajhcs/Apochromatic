@@ -43,9 +43,7 @@ pub fn open(path: &Path, kind: Sheets) -> Result<Workbook> {
     if let Some(rows) = fake_rows() {
         let sizes = [rows, 300, 5_000];
         return Ok(Workbook {
-            names: ["Accounts", "Small", "Notes"]
-                .map(str::to_owned)
-                .to_vec(),
+            names: ["Accounts", "Small", "Notes"].map(str::to_owned).to_vec(),
             first: 0,
             opener: Box::new(move |index| {
                 let rows = sizes

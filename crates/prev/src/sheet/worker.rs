@@ -55,7 +55,10 @@ pub enum Command {
         path: PathBuf,
         kind: Sheets,
     },
-    Use { epoch: u64, index: usize },
+    Use {
+        epoch: u64,
+        index: usize,
+    },
     Read(ReadRequest),
     Find {
         epoch: u64,
@@ -88,7 +91,10 @@ pub enum CopyFailure {
 
 #[derive(Debug, Clone)]
 pub enum Event {
-    Workbook { names: Vec<String>, first: usize },
+    Workbook {
+        names: Vec<String>,
+        first: usize,
+    },
     /// A sheet is open; its map is being made.
     Ready {
         epoch: u64,
@@ -100,15 +106,24 @@ pub enum Event {
         shape: Shape,
         layout: Option<Arc<Layout>>,
     },
-    Mapped { epoch: u64 },
+    Mapped {
+        epoch: u64,
+    },
     Block {
         epoch: u64,
         key: Key,
         block: Arc<Block>,
         styles: Vec<(StyleId, Style)>,
     },
-    Hits { epoch: u64, id: u64, hits: Vec<Hit> },
-    Searched { epoch: u64, id: u64 },
+    Hits {
+        epoch: u64,
+        id: u64,
+        hits: Vec<Hit>,
+    },
+    Searched {
+        epoch: u64,
+        id: u64,
+    },
     Copied {
         epoch: u64,
         id: u64,
@@ -163,6 +178,8 @@ struct State {
     /// Styles already sent for this sheet.
     sent: HashSet<StyleId>,
     map: Option<Cancel>,
+    /// The column count last told to the window.
+    columns: u32,
 }
 
 fn run(commands: &Receiver<Command>, events: &UnboundedSender<Event>) {
@@ -259,6 +276,7 @@ impl State {
         self.epoch = epoch;
         self.sheet = None;
         self.sent.clear();
+        self.columns = 0;
         let Some(workbook) = self.workbook.clone() else {
             return;
         };
@@ -322,9 +340,7 @@ impl State {
             let Some(sheet) = self.current(current.epoch) else {
                 continue;
             };
-            let total = sheet.shape().columns;
-            let mut keys = current.keys.into_iter();
-            while let Some(key) = keys.next() {
+            for key in current.keys {
                 if let Some(newer) = take_newer(commands, queued) {
                     request = Some(newer);
                     break;
@@ -333,15 +349,23 @@ impl State {
                     break;
                 }
                 let mut block = spare.pop().unwrap_or_default();
-                let result = sheet.read(
-                    key.rows(),
-                    key.columns(total),
-                    &current.cancel,
-                    &mut block,
-                );
+                let total = sheet.shape().columns;
+                let result =
+                    sheet.read(key.rows(), key.columns(total), &current.cancel, &mut block);
                 match result {
                     Ok(()) => {
                         let styles = self.new_styles(&*sheet, &block);
+                        // A read can find columns the first rows did not show.
+                        let shape = sheet.shape();
+                        if shape.columns != self.columns {
+                            self.columns = shape.columns;
+                            let layout = sheet.layout();
+                            let _ = events.unbounded_send(Event::Shape {
+                                epoch: current.epoch,
+                                shape,
+                                layout: Some(layout),
+                            });
+                        }
                         let sent = events.unbounded_send(Event::Block {
                             epoch: current.epoch,
                             key,
@@ -376,10 +400,7 @@ impl State {
 
 /// The newest read request waiting, if there is one. Other commands are put
 /// aside for after the read.
-fn take_newer(
-    commands: &Receiver<Command>,
-    queued: &mut VecDeque<Command>,
-) -> Option<ReadRequest> {
+fn take_newer(commands: &Receiver<Command>, queued: &mut VecDeque<Command>) -> Option<ReadRequest> {
     let mut newest = None;
     loop {
         match commands.try_recv() {
@@ -542,7 +563,11 @@ fn edge(
     let mut filled = |at: u64| line.filled(at);
     let found = if forward {
         let here = filled(position)?;
-        let next = if position < bound { filled(position + 1)? } else { false };
+        let next = if position < bound {
+            filled(position + 1)?
+        } else {
+            false
+        };
         if here && next {
             let mut at = position + 1;
             while at < bound && filled(at + 1)? {
@@ -563,7 +588,11 @@ fn edge(
         }
     } else {
         let here = filled(position)?;
-        let next = if position > bound { filled(position - 1)? } else { false };
+        let next = if position > bound {
+            filled(position - 1)?
+        } else {
+            false
+        };
         if here && next {
             let mut at = position - 1;
             while at > bound && filled(at - 1)? {
@@ -625,10 +654,14 @@ impl<'a> Line<'a> {
                 self.sheet
                     .read(start..end, column..column + 1, self.cancel, &mut self.block)
             } else {
-                let columns = Column::try_from(start).ok()?
-                    ..Column::try_from(end).unwrap_or(Column::MAX);
-                self.sheet
-                    .read(self.fixed..self.fixed + 1, columns, self.cancel, &mut self.block)
+                let columns =
+                    Column::try_from(start).ok()?..Column::try_from(end).unwrap_or(Column::MAX);
+                self.sheet.read(
+                    self.fixed..self.fixed + 1,
+                    columns,
+                    self.cancel,
+                    &mut self.block,
+                )
             };
             result.ok()?;
             self.window = start..end;
@@ -639,7 +672,11 @@ impl<'a> Line<'a> {
             self.block.row(self.fixed)
         };
         Some(cells.iter().any(|cell| {
-            let place = if self.vertical { 0 } else { u64::from(cell.column) };
+            let place = if self.vertical {
+                0
+            } else {
+                u64::from(cell.column)
+            };
             (self.vertical || place == at) && !self.block.text(cell).is_empty()
         }))
     }
@@ -692,12 +729,7 @@ mod tests {
             block.finish(end);
             Ok(())
         }
-        fn find(
-            &self,
-            _: &Query,
-            _: &Cancel,
-            _: &mut dyn FnMut(&[Hit]),
-        ) -> prev_sheet::Result<()> {
+        fn find(&self, _: &Query, _: &Cancel, _: &mut dyn FnMut(&[Hit])) -> prev_sheet::Result<()> {
             Ok(())
         }
     }
@@ -725,7 +757,9 @@ mod tests {
 
     #[test]
     fn copies_are_tab_separated_and_quoted_where_needed() {
-        let text = copy(&Grid, 2..4, 0..3, &Cancel::default()).unwrap().unwrap();
+        let text = copy(&Grid, 2..4, 0..3, &Cancel::default())
+            .unwrap()
+            .unwrap();
         assert_eq!(text, "x\t\t\nx\tx\tx\n");
         let mut quoted = String::new();
         push_field(&mut quoted, "a\t\"b\"");

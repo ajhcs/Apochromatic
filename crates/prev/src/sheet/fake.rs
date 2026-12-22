@@ -24,12 +24,34 @@ const FIRST: &[&str] = &[
     "Garnet", "Harbor", "Indigo", "Juniper", "Kelp", "Lumen", "Meridian",
 ];
 const SECOND: &[&str] = &[
-    "Holdings", "Partners", "Logistics", "Systems", "Works", "Trading", "Labs", "Group",
-    "Industries", "Freight",
+    "Holdings",
+    "Partners",
+    "Logistics",
+    "Systems",
+    "Works",
+    "Trading",
+    "Labs",
+    "Group",
+    "Industries",
+    "Freight",
 ];
 const WORDS: &[&str] = &[
-    "quarterly", "review", "pending", "approved", "shipment", "delayed", "invoice", "renewal",
-    "escalated", "forecast", "variance", "reconciled", "backlog", "supplier", "audit", "export",
+    "quarterly",
+    "review",
+    "pending",
+    "approved",
+    "shipment",
+    "delayed",
+    "invoice",
+    "renewal",
+    "escalated",
+    "forecast",
+    "variance",
+    "reconciled",
+    "backlog",
+    "supplier",
+    "audit",
+    "export",
 ];
 
 fn mix(mut value: u64) -> u64 {
@@ -40,7 +62,9 @@ fn mix(mut value: u64) -> u64 {
 }
 
 fn seed(row: Row, column: Column) -> u64 {
-    mix(row.wrapping_mul(0x1000_0001).wrapping_add(u64::from(column)))
+    mix(row
+        .wrapping_mul(0x1000_0001)
+        .wrapping_add(u64::from(column)))
 }
 
 pub struct Fake {
@@ -60,6 +84,7 @@ impl Fake {
             columns,
         };
         let layout = Layout {
+            fields: Default::default(),
             column_width: None,
             row_height: None,
             widths: vec![
@@ -100,7 +125,7 @@ impl Fake {
     }
 
     fn height(row: Row) -> Option<f32> {
-        (row > 0 && row % 5 == 0).then_some(56.0)
+        (row > 0 && row.is_multiple_of(5)).then_some(56.0)
     }
 
     /// What the cell holds, if anything. `write` gets the text.
@@ -141,7 +166,7 @@ impl Fake {
                     SECOND[((hash >> 8) % SECOND.len() as u64) as usize],
                     (hash >> 20) % 1000
                 );
-                let style = match (row % 97 == 0, row % 1013 == 0) {
+                let style = match (row.is_multiple_of(97), row.is_multiple_of(1013)) {
                     (_, true) => style(4),
                     (true, _) => style(3),
                     _ => style(0),
@@ -188,12 +213,8 @@ impl Fake {
                     }
                     text.push_str(WORDS[((hash >> (step * 4)) % WORDS.len() as u64) as usize]);
                 }
-                let wrapped = row % 5 == 0 && column == 6;
-                (
-                    Kind::Text,
-                    if wrapped { style(6) } else { style(0) },
-                    text,
-                )
+                let wrapped = row.is_multiple_of(5) && column == 6;
+                (Kind::Text, if wrapped { style(6) } else { style(0) }, text)
             }
             _ => match hash % 9 {
                 0 => (Kind::Error, style(0), "#DIV/0!".to_owned()),
@@ -205,7 +226,7 @@ impl Fake {
             },
         };
         // A scattering of empty cells, where text overflows into.
-        if hash % 11 == 0 && column % 8 != 0 && column != 1 {
+        if hash.is_multiple_of(11) && !column.is_multiple_of(8) && column != 1 {
             return None;
         }
         Some(some)
@@ -236,12 +257,7 @@ impl Sheet for Fake {
     }
 
     fn style(&self, id: StyleId) -> Style {
-        let edge = |color| {
-            Some(Edge {
-                width: 1.0,
-                color,
-            })
-        };
+        let edge = |color| Some(Edge { width: 1.0, color });
         match id.0 {
             1 => Style {
                 bold: true,

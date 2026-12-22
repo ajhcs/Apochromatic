@@ -13,8 +13,8 @@ use prev::dnd::DragEvent;
 use prev::filetype::{self, FileKind};
 use prev::image::window::{self as image_window, ImageWindow, Source};
 use prev::markdown::{self, MarkdownWindow};
-use prev::sheet::{self, SheetWindow};
 use prev::pdf::window::{self as pdf_window, Effect, PdfWindow};
+use prev::sheet::{self, SheetWindow};
 use prev::shortcuts::{self, Action};
 use prev::ui::{Icon, component, style};
 use prev::{dialog, omarchy, portal, ui};
@@ -914,9 +914,7 @@ impl Prev {
             Message::Pdf(id, pdf_window::Message::ToggleFullscreen)
             | Message::Image(id, image_window::Message::ToggleFullscreen)
             | Message::Markdown(id, markdown::Message::ToggleFullscreen)
-            | Message::Sheet(id, sheet::Message::ToggleFullscreen) => {
-                self.set_fullscreen(id, None)
-            }
+            | Message::Sheet(id, sheet::Message::ToggleFullscreen) => self.set_fullscreen(id, None),
             Message::Pdf(id, pdf_window::Message::CloseWindow)
             | Message::Image(id, image_window::Message::CloseWindow)
             | Message::Markdown(id, markdown::Message::CloseWindow)

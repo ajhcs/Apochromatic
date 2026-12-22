@@ -24,9 +24,7 @@ use prev_sheet::{Align, Cell, Column, Hit, Kind, Merged, Row, VerticalAlign};
 
 use super::cache::Key;
 use super::colors::{self, Palette};
-use super::model::{
-    DEFAULT_WIDTH, Frame, HEADER_SIZE, PAD, ROW_HEIGHT, Slot, TEXT_SIZE, Viewer,
-};
+use super::model::{DEFAULT_WIDTH, Frame, HEADER_SIZE, PAD, ROW_HEIGHT, Slot, TEXT_SIZE, Viewer};
 use super::text as measure;
 use crate::ui::Scheme;
 use crate::ui::motion::{Motion, Spring};
@@ -45,7 +43,10 @@ const EDGE: f32 = 4.0;
 pub enum Input {
     Resized(Size),
     /// Pixels to scroll by.
-    Wheel { dx: f32, dy: f32 },
+    Wheel {
+        dx: f32,
+        dy: f32,
+    },
     Press {
         point: Point,
         shift: bool,
@@ -68,11 +69,7 @@ pub struct Hits {
 
 impl Hits {
     pub fn contains(&self, row: Row, column: Column) -> bool {
-        !self.list.is_empty()
-            && self
-                .list
-                .binary_search(&Hit { row, column })
-                .is_ok()
+        !self.list.is_empty() && self.list.binary_search(&Hit { row, column }).is_ok()
     }
 }
 
@@ -85,8 +82,12 @@ pub enum Spot {
     Corner,
     /// The right edge of a column's name, to drag.
     ColumnEdge(Column),
-    Vertical { thumb: bool },
-    Horizontal { thumb: bool },
+    Vertical {
+        thumb: bool,
+    },
+    Horizontal {
+        thumb: bool,
+    },
     Outside,
 }
 
@@ -113,7 +114,10 @@ pub fn bars(viewer: &Viewer, frame: &Frame, size: Size) -> Bars {
     if more_rows {
         let track = Rectangle::new(
             Point::new(size.width - BAR, frame.top),
-            Size::new(BAR, (size.height - frame.top - if more_columns { BAR } else { 0.0 }).max(0.0)),
+            Size::new(
+                BAR,
+                (size.height - frame.top - if more_columns { BAR } else { 0.0 }).max(0.0),
+            ),
         );
         let share = shown_rows as f64 / viewer.rows().max(1) as f64;
         let length = (f64::from(track.height) * share).max(f64::from(THUMB_LEAST)) as f32;
@@ -127,7 +131,10 @@ pub fn bars(viewer: &Viewer, frame: &Frame, size: Size) -> Bars {
     if more_columns {
         let track = Rectangle::new(
             Point::new(frame.left, size.height - BAR),
-            Size::new((size.width - frame.left - if more_rows { BAR } else { 0.0 }).max(0.0), BAR),
+            Size::new(
+                (size.width - frame.left - if more_rows { BAR } else { 0.0 }).max(0.0),
+                BAR,
+            ),
         );
         let share = shown_columns as f64 / viewer.columns().max(1) as f64;
         let length = (f64::from(track.width) * share).max(f64::from(THUMB_LEAST)) as f32;
@@ -202,7 +209,7 @@ fn note_draw(started: Instant, texts: u64) {
     DRAW_NANOS.fetch_add(nanos, Ordering::Relaxed);
     WORST_NANOS.fetch_max(nanos, Ordering::Relaxed);
     TEXTS.fetch_add(texts, Ordering::Relaxed);
-    if draws % 60 == 0 {
+    if draws.is_multiple_of(60) {
         let total = DRAW_NANOS.swap(0, Ordering::Relaxed);
         let worst = WORST_NANOS.swap(0, Ordering::Relaxed);
         let texts = TEXTS.swap(0, Ordering::Relaxed);
@@ -339,7 +346,14 @@ impl Painter<'_> {
         )
     }
 
-    fn layer(&mut self, x: f32, y: f32, width: f32, height: f32, draw: impl FnOnce(&mut Painter<'_>)) {
+    fn layer(
+        &mut self,
+        x: f32,
+        y: f32,
+        width: f32,
+        height: f32,
+        draw: impl FnOnce(&mut Painter<'_>),
+    ) {
         if width <= 0.0 || height <= 0.0 {
             return;
         }
@@ -517,7 +531,11 @@ fn extent<T: Copy + Into<u64>>(
     let end_slot = slots.get(before.checked_sub(1)?)?;
     let start_index: u64 = start_slot.index.into();
     let end_index: u64 = end_slot.index.into();
-    if start_index > last || end_index < first || start_index.saturating_sub(first) > 4000 || last.saturating_sub(end_index) > 4000 {
+    if start_index > last
+        || end_index < first
+        || start_index.saturating_sub(first) > 4000
+        || last.saturating_sub(end_index) > 4000
+    {
         return None;
     }
     let start = start_slot.start - (first..start_index).map(&size_of).sum::<f32>();
@@ -526,7 +544,14 @@ fn extent<T: Copy + Into<u64>>(
 }
 
 impl<Message> Grid<'_, Message> {
-    fn draw_all(&self, painter: &mut Painter<'_>, pal: &Palette, fade: f32, flash: f32, bounds: Rectangle) {
+    fn draw_all(
+        &self,
+        painter: &mut Painter<'_>,
+        pal: &Palette,
+        fade: f32,
+        flash: f32,
+        bounds: Rectangle,
+    ) {
         let viewer = self.viewer;
         let size = bounds.size();
         let frame = viewer.frame_in(size);
@@ -556,22 +581,58 @@ impl<Message> Grid<'_, Message> {
                 if row_slots.is_empty() || column_slots.is_empty() {
                     continue;
                 }
-                let x0 = if frozen_columns { frame.left } else { frame.scroll_left };
-                let x1 = if frozen_columns { frame.scroll_left } else { size.width };
-                let y0 = if frozen_rows { frame.top } else { frame.scroll_top };
-                let y1 = if frozen_rows { frame.scroll_top } else { size.height };
+                let x0 = if frozen_columns {
+                    frame.left
+                } else {
+                    frame.scroll_left
+                };
+                let x1 = if frozen_columns {
+                    frame.scroll_left
+                } else {
+                    size.width
+                };
+                let y0 = if frozen_rows {
+                    frame.top
+                } else {
+                    frame.scroll_top
+                };
+                let y1 = if frozen_rows {
+                    frame.scroll_top
+                } else {
+                    size.height
+                };
                 painter.layer(x0, y0, x1 - x0, y1 - y0, |painter| {
-                    self.draw_part(painter, pal, row_slots, column_slots, (x0, y0, x1, y1), fade, z);
+                    self.draw_part(
+                        painter,
+                        pal,
+                        row_slots,
+                        column_slots,
+                        (x0, y0, x1, y1),
+                        fade,
+                        z,
+                    );
                 });
             }
         }
 
         // The line under what is frozen.
         if frame.frozen_rows > 0 {
-            painter.fill(frame.left, frame.scroll_top - 1.0, size.width - frame.left, 1.0, pal.line_strong);
+            painter.fill(
+                frame.left,
+                frame.scroll_top - 1.0,
+                size.width - frame.left,
+                1.0,
+                pal.line_strong,
+            );
         }
         if frame.frozen_columns > 0 {
-            painter.fill(frame.scroll_left - 1.0, frame.top, 1.0, size.height - frame.top, pal.line_strong);
+            painter.fill(
+                frame.scroll_left - 1.0,
+                frame.top,
+                1.0,
+                size.height - frame.top,
+                pal.line_strong,
+            );
         }
 
         self.draw_selection_ring(painter, pal, &frame, flash, size);
@@ -659,7 +720,8 @@ impl<Message> Grid<'_, Message> {
                     continue;
                 };
                 for cell in block.row(row) {
-                    if let Ok(found) = column_slots.binary_search_by_key(&cell.column, |s| s.index) {
+                    if let Ok(found) = column_slots.binary_search_by_key(&cell.column, |s| s.index)
+                    {
                         known[found] = Known::Cell(block, cell);
                     }
                 }
@@ -670,9 +732,17 @@ impl<Message> Grid<'_, Message> {
                 let (x, y, w, h) = (column.start, slot.start, column.size, slot.size);
                 let Known::Cell(block, cell) = place else {
                     if matches!(place, Known::Missing) && viewer.rows() > 0 {
-                        let share = [0.34, 0.5, 0.62, 0.42, 0.56][((row * 31 + u64::from(column.index) * 17) % 5) as usize];
+                        let share = [0.34, 0.5, 0.62, 0.42, 0.56]
+                            [((row * 31 + u64::from(column.index) * 17) % 5) as usize];
                         let bar = (w - pad * 2.0).max(0.0) * share;
-                        painter.rounded(x + pad, y + (h - 8.0 * z) / 2.0, bar, 8.0 * z, 4.0 * z, pal.placeholder);
+                        painter.rounded(
+                            x + pad,
+                            y + (h - 8.0 * z) / 2.0,
+                            bar,
+                            8.0 * z,
+                            4.0 * z,
+                            pal.placeholder,
+                        );
                     }
                     if self.hits.contains(row, column.index) {
                         painter.fill(x, y, w, h, colors::fade(pal.hit, fade));
@@ -692,7 +762,11 @@ impl<Message> Grid<'_, Message> {
                     painter.fill(x, y, w, h, colors::fade(pal.hit, fade));
                 }
                 add_borders(&mut borders, style, (x, y, w, h), pal, z);
-                let text = block.text(cell);
+                let text = match (block.text(cell), cell.kind) {
+                    // A mark, clearly not empty text.
+                    ("", Kind::Missing) => "\u{2013}",
+                    (text, _) => text,
+                };
                 if text.is_empty() {
                     continue;
                 }
@@ -703,11 +777,10 @@ impl<Message> Grid<'_, Message> {
                 } else {
                     (x, x + w)
                 };
-                let ink = colors::fade(
-                    colors::ink(style.color, fill, pal),
-                    fade,
-                );
-                let ink = if cell.kind == Kind::Error && style.color.is_none() {
+                let ink = colors::fade(colors::ink(style.color, fill, pal), fade);
+                let ink = if cell.kind == Kind::Missing {
+                    colors::fade(pal.header_ink, fade * 0.8)
+                } else if cell.kind == Kind::Error && style.color.is_none() {
                     colors::fade(pal.error, fade)
                 } else {
                     ink
@@ -718,12 +791,29 @@ impl<Message> Grid<'_, Message> {
                     line: line_height * resolved.scale,
                     font: resolved.font,
                     align: alignment,
-                    vertical: vertical(style.vertical, h, line_height * resolved.scale, z, style.wrap),
+                    vertical: vertical(
+                        style.vertical,
+                        h,
+                        line_height * resolved.scale,
+                        z,
+                        style.wrap,
+                    ),
                     wrap: style.wrap,
-                    clip: (reach_left.max(x0), y.max(y0), (reach_right.min(x1) - reach_left.max(x0)).max(0.0), (y + h).min(y1) - y.max(y0)),
+                    clip: (
+                        reach_left.max(x0),
+                        y.max(y0),
+                        (reach_right.min(x1) - reach_left.max(x0)).max(0.0),
+                        (y + h).min(y1) - y.max(y0),
+                    ),
                 };
                 let indent = f32::from(style.indent) * 9.0 * z;
-                let left = reach_left + pad + if alignment == Alignment::Left { indent } else { 0.0 };
+                let left = reach_left
+                    + pad
+                    + if alignment == Alignment::Left {
+                        indent
+                    } else {
+                        0.0
+                    };
                 let inner = ((reach_right - pad) - left).max(1.0);
                 if reach_left < x - 0.5 || reach_right > x + w + 0.5 {
                     // Text running into its neighbours hides the lines it crosses.
@@ -741,6 +831,7 @@ impl<Message> Grid<'_, Message> {
                     text.chars().take(measure::WRAPPED_CHARS).collect()
                 } else if cell.kind == Kind::Number
                     && measure::width(text, text_size, style.bold) > w - pad * 2.0 + 1.0
+                    && measure::parse_number(text).is_some()
                 {
                     "###".to_owned()
                 } else {
@@ -763,12 +854,27 @@ impl<Message> Grid<'_, Message> {
                         painter.fill(start, baseline - text_size * 0.3, used, 1.0, ink);
                     }
                 }
-                painter.text(shown, (left, box_y, inner, box_height), look.clip, look, ink);
+                painter.text(
+                    shown,
+                    (left, box_y, inner, box_height),
+                    look.clip,
+                    look,
+                    ink,
+                );
             }
         }
 
         for m in &merged {
-            self.draw_merged(painter, pal, (row_slots, column_slots), m, (x0, y0, x1, y1), fade, z, &mut borders);
+            self.draw_merged(
+                painter,
+                pal,
+                (row_slots, column_slots),
+                m,
+                (x0, y0, x1, y1),
+                fade,
+                z,
+                &mut borders,
+            );
         }
 
         for (x, y, w, h, color) in borders {
@@ -791,14 +897,25 @@ impl<Message> Grid<'_, Message> {
         borders: &mut Vec<(f32, f32, f32, f32, Color)>,
     ) {
         let viewer = self.viewer;
-        let last_row = merged.row.saturating_add(u64::from(merged.rows)).saturating_sub(1);
-        let last_column = merged.column.saturating_add(merged.columns).saturating_sub(1);
-        let Some((top, bottom)) = extent(row_slots, merged.row, last_row, |row| viewer.row_height(row)) else {
+        let last_row = merged
+            .row
+            .saturating_add(u64::from(merged.rows))
+            .saturating_sub(1);
+        let last_column = merged
+            .column
+            .saturating_add(merged.columns)
+            .saturating_sub(1);
+        let Some((top, bottom)) = extent(row_slots, merged.row, last_row, |row| {
+            viewer.row_height(row)
+        }) else {
             return;
         };
-        let Some((left, right)) = extent(column_slots, u64::from(merged.column), u64::from(last_column), |column| {
-            viewer.column_width(Column::try_from(column).unwrap_or(Column::MAX))
-        }) else {
+        let Some((left, right)) = extent(
+            column_slots,
+            u64::from(merged.column),
+            u64::from(last_column),
+            |column| viewer.column_width(Column::try_from(column).unwrap_or(Column::MAX)),
+        ) else {
             return;
         };
         let (w, h) = (right - left, bottom - top);
@@ -806,7 +923,16 @@ impl<Message> Grid<'_, Message> {
         let resolved = anchor.map(|(_, cell)| viewer.style(cell.style));
         let fill = resolved.as_ref().and_then(|resolved| resolved.style.fill);
         // Merged cells always have a fill, which also hides the lines inside.
-        painter.fill(left, top, w, h, colors::fade(fill.map_or(pal.surface, colors::from_rgb), 1.0f32.min(fade.max(0.0) + 0.0).max(fade)));
+        painter.fill(
+            left,
+            top,
+            w,
+            h,
+            colors::fade(
+                fill.map_or(pal.surface, colors::from_rgb),
+                1.0f32.min(fade.max(0.0) + 0.0).max(fade),
+            ),
+        );
         if self.hits.contains(merged.row, merged.column) {
             painter.fill(left, top, w, h, colors::fade(pal.hit, fade));
         }
@@ -831,14 +957,25 @@ impl<Message> Grid<'_, Message> {
             align: alignment,
             vertical: vertical(style.vertical, h, line, z, style.wrap),
             wrap: style.wrap,
-            clip: (left.max(x0), top.max(y0), (right.min(x1) - left.max(x0)).max(0.0), (bottom.min(y1) - top.max(y0)).max(0.0)),
+            clip: (
+                left.max(x0),
+                top.max(y0),
+                (right.min(x1) - left.max(x0)).max(0.0),
+                (bottom.min(y1) - top.max(y0)).max(0.0),
+            ),
         };
         let shown = if style.wrap {
             text.chars().take(measure::WRAPPED_CHARS).collect()
         } else {
             measure::one_line(text).into_owned()
         };
-        painter.text(shown, (left + pad, top, (w - pad * 2.0).max(1.0), h), look.clip, look, ink);
+        painter.text(
+            shown,
+            (left + pad, top, (w - pad * 2.0).max(1.0), h),
+            look.clip,
+            look,
+            ink,
+        );
     }
 
     /// The tint over the selected cells, and the border of the one that
@@ -855,14 +992,16 @@ impl<Message> Grid<'_, Message> {
         let range = |slots: &[Slot<Row>]| -> Option<(f32, f32)> {
             let from = slots.partition_point(|slot| slot.index < area.top);
             let to = slots.partition_point(|slot| slot.index <= area.bottom);
-            Some((slots.get(from)?.start, slots.get(to.checked_sub(1)?)?.end())).filter(|_| from < to)
+            (from < to).then_some((slots.get(from)?.start, slots.get(to.checked_sub(1)?)?.end()))
         };
         let column_range = |slots: &[Slot<Column>]| -> Option<(f32, f32)> {
             let from = slots.partition_point(|slot| slot.index < area.left);
             let to = slots.partition_point(|slot| slot.index <= area.right);
-            Some((slots.get(from)?.start, slots.get(to.checked_sub(1)?)?.end())).filter(|_| from < to)
+            (from < to).then_some((slots.get(from)?.start, slots.get(to.checked_sub(1)?)?.end()))
         };
-        let (Some((top, bottom)), Some((left, right))) = (range(row_slots), column_range(column_slots)) else {
+        let (Some((top, bottom)), Some((left, right))) =
+            (range(row_slots), column_range(column_slots))
+        else {
             return;
         };
         if area.cells() > 1 {
@@ -872,7 +1011,14 @@ impl<Message> Grid<'_, Message> {
 
     /// The border of the active cell, drawn above every part so it is whole
     /// across the lines between them, and the ring a jump leaves.
-    fn draw_selection_ring(&self, painter: &mut Painter<'_>, pal: &Palette, frame: &Frame, flash: f32, size: Size) {
+    fn draw_selection_ring(
+        &self,
+        painter: &mut Painter<'_>,
+        pal: &Palette,
+        frame: &Frame,
+        flash: f32,
+        size: Size,
+    ) {
         let viewer = self.viewer;
         let area = viewer.area();
         let z = viewer.scale();
@@ -895,8 +1041,22 @@ impl<Message> Grid<'_, Message> {
         );
         let clip = |x: f32, y: f32, w: f32, h: f32| -> Option<(f32, f32, f32, f32)> {
             // Cells under the frozen parts or the headers are not drawn on.
-            let left = if frame.column(column).is_some_and(|slot| frame.column_index_frozen(slot.index)) { frame.left } else { frame.scroll_left };
-            let top = if frame.row(row).is_some_and(|slot| frame.row_index_frozen(slot.index)) { frame.top } else { frame.scroll_top };
+            let left = if frame
+                .column(column)
+                .is_some_and(|slot| frame.column_index_frozen(slot.index))
+            {
+                frame.left
+            } else {
+                frame.scroll_left
+            };
+            let top = if frame
+                .row(row)
+                .is_some_and(|slot| frame.row_index_frozen(slot.index))
+            {
+                frame.top
+            } else {
+                frame.scroll_top
+            };
             let (x0, y0) = (x.max(left), y.max(top));
             let (x1, y1) = ((x + w).min(size.width), (y + h).min(size.height));
             (x1 > x0 && y1 > y0).then_some((x0, y0, x1 - x0, y1 - y0))
@@ -907,15 +1067,27 @@ impl<Message> Grid<'_, Message> {
             painter.ring(x, y, w, h, 2.0, pal.primary);
             if flash > 0.01 {
                 let grow = (1.0 - flash) * 10.0 * z;
-                painter.ring(x - grow - 2.0, y - grow - 2.0, w + 2.0 * grow + 4.0, h + 2.0 * grow + 4.0, 2.0, colors::fade(pal.primary, flash * 0.6));
+                painter.ring(
+                    x - grow - 2.0,
+                    y - grow - 2.0,
+                    w + 2.0 * grow + 4.0,
+                    h + 2.0 * grow + 4.0,
+                    2.0,
+                    colors::fade(pal.primary, flash * 0.6),
+                );
             }
         }
         // The edge of a range of several cells.
         if area.cells() > 1 {
-            let range_rows = extent(&frame.rows, area.top, area.bottom, |index| viewer.row_height(index));
-            let range_columns = extent(&frame.columns, u64::from(area.left), u64::from(area.right), |index| {
-                viewer.column_width(Column::try_from(index).unwrap_or(Column::MAX))
+            let range_rows = extent(&frame.rows, area.top, area.bottom, |index| {
+                viewer.row_height(index)
             });
+            let range_columns = extent(
+                &frame.columns,
+                u64::from(area.left),
+                u64::from(area.right),
+                |index| viewer.column_width(Column::try_from(index).unwrap_or(Column::MAX)),
+            );
             if let (Some((top, bottom)), Some((left, right))) = (range_rows, range_columns) {
                 let left_edge = frame.scroll_left.min(frame.left.max(left));
                 let top_edge = frame.scroll_top.min(frame.top.max(top));
@@ -925,15 +1097,28 @@ impl<Message> Grid<'_, Message> {
                 let w = right.min(size.width) - x;
                 let h = bottom.min(size.height) - y;
                 if w > 0.0 && h > 0.0 {
-                    painter.layer(frame.left, frame.top, size.width - frame.left, size.height - frame.top, |painter| {
-                        painter.ring(x, y, w, h, 1.0, colors::fade(pal.primary, 0.75));
-                    });
+                    painter.layer(
+                        frame.left,
+                        frame.top,
+                        size.width - frame.left,
+                        size.height - frame.top,
+                        |painter| {
+                            painter.ring(x, y, w, h, 1.0, colors::fade(pal.primary, 0.75));
+                        },
+                    );
                 }
             }
         }
     }
 
-    fn draw_headers(&self, painter: &mut Painter<'_>, pal: &Palette, frame: &Frame, z: f32, size: Size) {
+    fn draw_headers(
+        &self,
+        painter: &mut Painter<'_>,
+        pal: &Palette,
+        frame: &Frame,
+        z: f32,
+        size: Size,
+    ) {
         let viewer = self.viewer;
         let area = viewer.area();
         let named = viewer.layout.header;
@@ -951,31 +1136,68 @@ impl<Message> Grid<'_, Message> {
         };
 
         // Row numbers.
-        painter.layer(0.0, frame.top, frame.left, size.height - frame.top, |painter| {
-            painter.fill(0.0, frame.top, frame.left, size.height - frame.top, pal.header);
-            for (at, slot) in frame.rows.iter().enumerate() {
-                let selected = (area.top..=area.bottom).contains(&slot.index);
-                let start = if at < frame.frozen_rows { slot.start } else { slot.start.max(frame.scroll_top) };
-                if selected {
-                    painter.fill(0.0, start, frame.left, slot.end() - start, pal.selection);
-                }
-                painter.fill(0.0, slot.end() - 1.0, frame.left, 1.0, pal.line);
-                let ink = if selected { pal.primary } else { pal.header_ink };
-                painter.text(
-                    (slot.index + 1).to_string(),
-                    (0.0, slot.start, frame.left - PAD * z, slot.size),
-                    (0.0, start, frame.left, slot.end() - start),
-                    look(Alignment::Right, (0.0, start, frame.left, slot.end() - start)),
-                    ink,
+        painter.layer(
+            0.0,
+            frame.top,
+            frame.left,
+            size.height - frame.top,
+            |painter| {
+                painter.fill(
+                    0.0,
+                    frame.top,
+                    frame.left,
+                    size.height - frame.top,
+                    pal.header,
                 );
-            }
-            painter.fill(frame.left - 1.0, frame.top, 1.0, size.height - frame.top, pal.line);
-        });
+                for (at, slot) in frame.rows.iter().enumerate() {
+                    let selected = (area.top..=area.bottom).contains(&slot.index);
+                    let start = if at < frame.frozen_rows {
+                        slot.start
+                    } else {
+                        slot.start.max(frame.scroll_top)
+                    };
+                    if selected {
+                        painter.fill(0.0, start, frame.left, slot.end() - start, pal.selection);
+                    }
+                    painter.fill(0.0, slot.end() - 1.0, frame.left, 1.0, pal.line);
+                    let ink = if selected {
+                        pal.primary
+                    } else {
+                        pal.header_ink
+                    };
+                    painter.text(
+                        (slot.index + 1).to_string(),
+                        (0.0, slot.start, frame.left - PAD * z, slot.size),
+                        (0.0, start, frame.left, slot.end() - start),
+                        look(
+                            Alignment::Right,
+                            (0.0, start, frame.left, slot.end() - start),
+                        ),
+                        ink,
+                    );
+                }
+                painter.fill(
+                    frame.left - 1.0,
+                    frame.top,
+                    1.0,
+                    size.height - frame.top,
+                    pal.line,
+                );
+            },
+        );
 
         // Column names, the frozen ones and the ones that scroll.
         for frozen in [false, true] {
-            let (from, to) = if frozen { (0, frame.frozen_columns) } else { (frame.frozen_columns, frame.columns.len()) };
-            let (x0, x1) = if frozen { (frame.left, frame.scroll_left) } else { (frame.scroll_left, size.width) };
+            let (from, to) = if frozen {
+                (0, frame.frozen_columns)
+            } else {
+                (frame.frozen_columns, frame.columns.len())
+            };
+            let (x0, x1) = if frozen {
+                (frame.left, frame.scroll_left)
+            } else {
+                (frame.scroll_left, size.width)
+            };
             painter.layer(x0, 0.0, x1 - x0, frame.top, |painter| {
                 painter.fill(x0, 0.0, x1 - x0, frame.top, pal.header);
                 for slot in &frame.columns[from..to] {
@@ -984,8 +1206,15 @@ impl<Message> Grid<'_, Message> {
                         painter.fill(slot.start, 0.0, slot.size, frame.top, pal.selection);
                     }
                     painter.fill(slot.end() - 1.0, 0.0, 1.0, frame.top, pal.line);
-                    let name = if named {
-                        viewer.cache.text(0, slot.index).filter(|text| !text.is_empty()).map(|text| measure::one_line(text).into_owned())
+                    let field = viewer.layout.fields.get(slot.index as usize);
+                    let name = if let Some(field) = field.filter(|field| !field.name.is_empty()) {
+                        Some(measure::one_line(&field.name).into_owned())
+                    } else if named {
+                        viewer
+                            .cache
+                            .text(0, slot.index)
+                            .filter(|text| !text.is_empty())
+                            .map(|text| measure::one_line(text).into_owned())
                     } else {
                         None
                     };
@@ -993,11 +1222,58 @@ impl<Message> Grid<'_, Message> {
                         Some(name) => (name, true),
                         None => (measure::column_name(slot.index), false),
                     };
-                    let ink = if selected { pal.primary } else { pal.header_ink };
-                    let font = if strong { crate::ui::Type::LabelMedium.font(true) } else { font };
+                    let ink = if selected {
+                        pal.primary
+                    } else {
+                        pal.header_ink
+                    };
+                    let font = if strong {
+                        crate::ui::Type::LabelMedium.font(true)
+                    } else {
+                        font
+                    };
                     let mut look = look(Alignment::Center, (x0, 0.0, x1 - x0, frame.top));
                     look.font = font;
-                    painter.text(label, (slot.start + PAD * z * 0.5, 0.0, slot.size - PAD * z, frame.top), look.clip, look, ink);
+                    let described = field.filter(|field| !field.label.is_empty());
+                    match described {
+                        // A longer description under the name, quieter.
+                        Some(field) => {
+                            let half = frame.top / 2.0;
+                            let wide = slot.size - PAD * z;
+                            let mut upper = look;
+                            upper.clip = (x0, 0.0, x1 - x0, half + 2.0);
+                            painter.text(
+                                label,
+                                (slot.start + PAD * z * 0.5, 2.0, wide, half),
+                                upper.clip,
+                                upper,
+                                ink,
+                            );
+                            let mut lower = look;
+                            lower.font = crate::ui::Type::LabelMedium.font(false);
+                            lower.size = look.size - 1.0;
+                            lower.clip = (x0, half - 2.0, x1 - x0, half + 2.0);
+                            painter.text(
+                                measure::one_line(&field.label).into_owned(),
+                                (slot.start + PAD * z * 0.5, half, wide, half - 2.0),
+                                lower.clip,
+                                lower,
+                                colors::fade(pal.header_ink, 0.75),
+                            );
+                        }
+                        None => painter.text(
+                            label,
+                            (
+                                slot.start + PAD * z * 0.5,
+                                0.0,
+                                slot.size - PAD * z,
+                                frame.top,
+                            ),
+                            look.clip,
+                            look,
+                            ink,
+                        ),
+                    }
                 }
                 painter.fill(x0, frame.top - 1.0, x1 - x0, 1.0, pal.line);
             });
@@ -1018,9 +1294,23 @@ impl<Message> Grid<'_, Message> {
             let side = if lit { THUMB_HOVER } else { THUMB };
             let color = colors::fade(pal.thumb, alpha);
             if vertical {
-                painter.rounded(bar.thumb.x + (BAR - side) / 2.0, bar.thumb.y, side, bar.thumb.height, side / 2.0, color);
+                painter.rounded(
+                    bar.thumb.x + (BAR - side) / 2.0,
+                    bar.thumb.y,
+                    side,
+                    bar.thumb.height,
+                    side / 2.0,
+                    color,
+                );
             } else {
-                painter.rounded(bar.thumb.x, bar.thumb.y + (BAR - side) / 2.0, bar.thumb.width, side, side / 2.0, color);
+                painter.rounded(
+                    bar.thumb.x,
+                    bar.thumb.y + (BAR - side) / 2.0,
+                    bar.thumb.width,
+                    side,
+                    side / 2.0,
+                    color,
+                );
             }
         };
         if let Some(bar) = &bars.vertical {
@@ -1032,7 +1322,8 @@ impl<Message> Grid<'_, Message> {
                 let width = measure::width(&label, size, false) + 24.0;
                 let height = 28.0;
                 let x = bar.track.x - width - 6.0;
-                let y = (bar.thumb.y + (bar.thumb.height - height) / 2.0).clamp(frame.top, (frame.size.height - height).max(frame.top));
+                let y = (bar.thumb.y + (bar.thumb.height - height) / 2.0)
+                    .clamp(frame.top, (frame.size.height - height).max(frame.top));
                 painter.rounded(x, y, width, height, 8.0, pal.bubble);
                 painter.text(
                     label,
@@ -1064,7 +1355,7 @@ fn resolve_align(align: Align, kind: Kind, right_to_left: bool) -> Alignment {
         Align::Right => Alignment::Right,
         Align::General => match kind {
             Kind::Text if right_to_left => Alignment::Right,
-            Kind::Text => Alignment::Left,
+            Kind::Text | Kind::Missing => Alignment::Left,
             Kind::Number => Alignment::Right,
             Kind::Truth | Kind::Error => Alignment::Center,
         },
@@ -1073,7 +1364,13 @@ fn resolve_align(align: Align, kind: Kind, right_to_left: bool) -> Alignment {
 
 /// Where in the cell the text sits. Text that has the usual bottom
 /// alignment in a row of the usual height is centered, as a viewer shows it.
-fn vertical(align: VerticalAlign, height: f32, line: f32, z: f32, wrap: bool) -> alignment::Vertical {
+fn vertical(
+    align: VerticalAlign,
+    height: f32,
+    line: f32,
+    z: f32,
+    wrap: bool,
+) -> alignment::Vertical {
     match align {
         VerticalAlign::Top => alignment::Vertical::Top,
         VerticalAlign::Middle => alignment::Vertical::Center,
@@ -1262,7 +1559,11 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Grid<'_, Message> {
             {
                 if let Some(position) = cursor.position() {
                     let point = self.unmirror(bounds, position);
-                    let click = iced::advanced::mouse::Click::new(position, mouse::Button::Left, state.click);
+                    let click = iced::advanced::mouse::Click::new(
+                        position,
+                        mouse::Button::Left,
+                        state.click,
+                    );
                     state.click = Some(click);
                     state.pressed = true;
                     let clicks = match click.kind() {
@@ -1281,7 +1582,9 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Grid<'_, Message> {
             }
             Event::Mouse(mouse::Event::CursorMoved { .. }) if state.pressed => {
                 if let Some(position) = cursor.position() {
-                    shell.publish((self.on_input)(Input::Move(self.unmirror(bounds, position))));
+                    shell.publish((self.on_input)(Input::Move(
+                        self.unmirror(bounds, position),
+                    )));
                     shell.capture_event();
                 }
             }
@@ -1344,7 +1647,13 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Grid<'_, Message> {
             texts: 0,
         };
         painter.layer(0.0, 0.0, bounds.width, bounds.height, |painter| {
-            self.draw_all(painter, &pal, state.fade.value.clamp(0.0, 1.0), state.flash.value.clamp(0.0, 1.0), bounds);
+            self.draw_all(
+                painter,
+                &pal,
+                state.fade.value.clamp(0.0, 1.0),
+                state.flash.value.clamp(0.0, 1.0),
+                bounds,
+            );
         });
         if stats_enabled() {
             note_draw(started, painter.texts);

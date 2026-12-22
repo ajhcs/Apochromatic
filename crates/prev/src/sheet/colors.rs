@@ -131,9 +131,15 @@ mod tests {
         assert_eq!(on_blue, Color::WHITE);
         // A stated color is kept on a fill when it reads there.
         let white = Rgb(255, 255, 255);
-        assert_eq!(ink(Some(white), Some(Rgb(31, 56, 100)), &light), from_rgb(white));
+        assert_eq!(
+            ink(Some(white), Some(Rgb(31, 56, 100)), &light),
+            from_rgb(white)
+        );
         // And replaced when it does not.
-        assert_eq!(ink(Some(white), Some(Rgb(255, 242, 153)), &light), on_yellow);
+        assert_eq!(
+            ink(Some(white), Some(Rgb(255, 242, 153)), &light),
+            on_yellow
+        );
     }
 
     #[test]

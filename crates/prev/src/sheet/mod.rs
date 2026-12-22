@@ -74,9 +74,17 @@ pub enum Effect {
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Drag {
     Select(Extent),
-    Resize { column: Column, from: f32, width: f32 },
-    Vertical { grab: f32 },
-    Horizontal { grab: f32 },
+    Resize {
+        column: Column,
+        from: f32,
+        width: f32,
+    },
+    Vertical {
+        grab: f32,
+    },
+    Horizontal {
+        grab: f32,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -84,7 +92,10 @@ enum Phase {
     Opening,
     Ready,
     /// The file cannot be shown; `changed` when another program altered it.
-    Failed { error: String, changed: bool },
+    Failed {
+        error: String,
+        changed: bool,
+    },
 }
 
 pub struct SheetWindow {
@@ -335,7 +346,9 @@ impl SheetWindow {
                 styles,
             } if epoch == self.epoch => {
                 for (id, style) in styles {
-                    self.viewer.styles.insert(id, Arc::new(Resolved::new(style)));
+                    self.viewer
+                        .styles
+                        .insert(id, Arc::new(Resolved::new(style)));
                 }
                 self.measure(key, &block);
                 let focus = Key::of(self.viewer.anchor.row, self.viewer.anchor.column);
@@ -430,7 +443,7 @@ impl SheetWindow {
             return;
         }
         let wanted = self.wanted();
-        let Some(keys) = self.viewer.cache.to_request(&wanted) else {
+        let Some(keys) = self.viewer.cache.missing_of(&wanted) else {
             return;
         };
         self.read.cancel();
@@ -527,14 +540,11 @@ impl SheetWindow {
                 .collect()
         };
         let edge = if self.heading.1 >= 0 { last } else { first };
-        for block in ahead(edge, self.heading.1, 3)
-            .into_iter()
-            .chain(ahead(
-                if self.heading.1 >= 0 { first } else { last },
-                -self.heading.1,
-                1,
-            ))
-        {
+        for block in ahead(edge, self.heading.1, 3).into_iter().chain(ahead(
+            if self.heading.1 >= 0 { first } else { last },
+            -self.heading.1,
+            1,
+        )) {
             for band in &visible_bands {
                 push(Key { block, band: *band });
             }
@@ -559,7 +569,10 @@ impl SheetWindow {
         // Merged cells show the text of their first cell, wherever it is.
         let (first_row, last_row) = (first * cache::ROW_BLOCK, (last + 1) * cache::ROW_BLOCK);
         let widest_column = visible_bands.iter().copied().max().unwrap_or(0);
-        for merged in viewer.merged.touching(first_row..last_row, 0..(widest_column + 1) * cache::BAND) {
+        for merged in viewer
+            .merged
+            .touching(first_row..last_row, 0..(widest_column + 1) * cache::BAND)
+        {
             push(Key::of(merged.row, merged.column));
         }
         keys
@@ -713,7 +726,9 @@ impl SheetWindow {
                 width,
             } => {
                 let scale = self.viewer.scale();
-                self.viewer.widths.set(column, width + (point.x - from) / scale);
+                self.viewer
+                    .widths
+                    .set(column, width + (point.x - from) / scale);
                 self.viewer.clamp();
             }
             Drag::Vertical { grab } => {
@@ -871,13 +886,17 @@ impl SheetWindow {
                         Direction::Left => (0, -1),
                         Direction::Right => (0, 1),
                     };
-                    self.heading = (columns as i8 * 1, rows as i8 * 1);
+                    self.heading = (columns as i8, rows as i8);
                     self.viewer.step(rows, columns, extend);
                     self.after_move();
                 }
             }
             Named::PageUp | Named::PageDown if command && !extend => {
-                let step = if named == Named::PageDown { 1 } else { usize::MAX };
+                let step = if named == Named::PageDown {
+                    1
+                } else {
+                    usize::MAX
+                };
                 let count = self.names.len();
                 if count > 1 {
                     let next = if step == 1 {
@@ -1150,15 +1169,19 @@ impl SheetWindow {
                 };
                 let message = component::empty_state(Icon::Error, headline, supporting);
                 let reload = container(
-                    button::button(Kind::Tonal, crate::fl!("sheet-reload")).on_press(Message::Reload),
+                    button::button(Kind::Tonal, crate::fl!("sheet-reload"))
+                        .on_press(Message::Reload),
                 )
                 .center_x(Fill)
                 .padding(Padding::default().bottom(48));
-                container(iced::widget::stack![message, container(reload).align_bottom(Fill)])
-                    .width(Fill)
-                    .height(Fill)
-                    .style(style::surface)
-                    .into()
+                container(iced::widget::stack![
+                    message,
+                    container(reload).align_bottom(Fill)
+                ])
+                .width(Fill)
+                .height(Fill)
+                .style(style::surface)
+                .into()
             }
             _ => self.grid_view(),
         };
@@ -1168,7 +1191,10 @@ impl SheetWindow {
             body,
             self.pointer_inside || self.overflow_open,
         );
-        let page = container(bars).width(Fill).height(Fill).style(style::surface);
+        let page = container(bars)
+            .width(Fill)
+            .height(Fill)
+            .style(style::surface);
         match &self.notice {
             Some(notice) => component::snackbar(page, notice, Message::DismissNotice),
             None => page.into(),
@@ -1176,7 +1202,7 @@ impl SheetWindow {
     }
 
     fn grid_view(&self) -> Element<'_, Message> {
-                let grid = Grid::new(&self.viewer, &self.hits, Message::Input, &label_for)
+        let grid = Grid::new(&self.viewer, &self.hits, Message::Input, &label_for)
             .right_to_left(self.viewer.layout.right_to_left)
             .switched(self.switched)
             .jumped(self.jumped.0, self.jumped.1, self.jumped.2)
@@ -1184,7 +1210,9 @@ impl SheetWindow {
             .resizing(matches!(self.drag, Some(Drag::Resize { .. })));
         let (top, _) = component::bar_insets(false);
         column![
-            container(Element::from(grid)).padding(Padding::default().top(top)).height(Fill),
+            container(Element::from(grid))
+                .padding(Padding::default().top(top))
+                .height(Fill),
             self.strip()
         ]
         .into()
@@ -1213,9 +1241,13 @@ impl SheetWindow {
             .style(style::on_surface_variant)
             .wrapping(iced::widget::text::Wrapping::None);
         let strip = iced::widget::row![
-            iced::widget::scrollable(tabs).direction(iced::widget::scrollable::Direction::Horizontal(
-                iced::widget::scrollable::Scrollbar::new().width(0).scroller_width(0)
-            )).width(Fill),
+            iced::widget::scrollable(tabs)
+                .direction(iced::widget::scrollable::Direction::Horizontal(
+                    iced::widget::scrollable::Scrollbar::new()
+                        .width(0)
+                        .scroller_width(0)
+                ))
+                .width(Fill),
             status
         ]
         .spacing(16)
@@ -1236,7 +1268,9 @@ impl SheetWindow {
         if self.phase == Phase::Ready || rows > 0 {
             let shown = text::grouped(rows);
             parts.push(match viewer.shape.rows {
-                prev_sheet::Count::Exact(_) => crate::fl!("sheet-rows", count = rows, shown = shown),
+                prev_sheet::Count::Exact(_) => {
+                    crate::fl!("sheet-rows", count = rows, shown = shown)
+                }
                 prev_sheet::Count::Estimate(_) => {
                     crate::fl!("sheet-rows-estimate", shown = shown)
                 }

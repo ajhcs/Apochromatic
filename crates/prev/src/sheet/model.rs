@@ -141,9 +141,7 @@ impl Frame {
             return Some(column);
         }
         if x < self.scroll_left {
-            self.columns
-                .get(self.frozen_columns)
-                .map(|slot| slot.index)
+            self.columns.get(self.frozen_columns).map(|slot| slot.index)
         } else {
             self.columns.last().map(|slot| slot.index)
         }
@@ -179,7 +177,9 @@ impl Widths {
     }
 
     fn stated(&self, column: Column) -> Option<f32> {
-        let after = self.stated.partition_point(|(start, _, _)| *start <= column);
+        let after = self
+            .stated
+            .partition_point(|(start, _, _)| *start <= column);
         // Ranges may overlap a little; the latest one that starts before wins.
         self.stated[..after]
             .iter()
@@ -212,7 +212,8 @@ impl Widths {
     /// Takes the width of text found in `column`, once.
     pub fn measure(&mut self, column: Column, content_width: f32) {
         self.measured.insert(column);
-        if self.stated(column).is_none() && self.usual.is_none() && !self.user.contains_key(&column) {
+        if self.stated(column).is_none() && self.usual.is_none() && !self.user.contains_key(&column)
+        {
             let width = (content_width + PAD * 2.0 + 2.0).clamp(MIN_AUTO, MAX_AUTO);
             self.auto.insert(column, width);
         }
@@ -482,7 +483,18 @@ impl Viewer {
     }
 
     pub fn header_height(&self) -> f32 {
-        HEADER_HEIGHT * self.scale()
+        // A second line, for the descriptions some datasets keep with names.
+        let lines = if self
+            .layout
+            .fields
+            .iter()
+            .any(|field| !field.label.is_empty())
+        {
+            1.7
+        } else {
+            1.0
+        };
+        HEADER_HEIGHT * lines * self.scale()
     }
 
     /// The height of a row that states none, at 100%.

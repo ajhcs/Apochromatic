@@ -180,7 +180,10 @@ pub fn parse_number(shown: &str) -> Option<f64> {
     if shown.is_empty() || shown.len() > 40 {
         return None;
     }
-    let (negative, body) = match shown.strip_prefix('(').and_then(|rest| rest.strip_suffix(')')) {
+    let (negative, body) = match shown
+        .strip_prefix('(')
+        .and_then(|rest| rest.strip_suffix(')'))
+    {
         Some(inside) => (true, inside),
         None => (false, shown),
     };
@@ -200,9 +203,7 @@ pub fn parse_number(shown: &str) -> Option<f64> {
     let decimal_comma = match (digits.rfind(','), digits.rfind('.')) {
         (Some(comma), Some(point)) => comma > point,
         // One comma that does not stand before exactly three digits.
-        (Some(comma), None) => {
-            digits.matches(',').count() == 1 && digits.len() - comma - 1 != 3
-        }
+        (Some(comma), None) => digits.matches(',').count() == 1 && digits.len() - comma - 1 != 3,
         _ => false,
     };
     let normal = if decimal_comma {
@@ -225,7 +226,7 @@ pub fn grouped(count: u64) -> String {
     let digits = count.to_string();
     let mut out = String::with_capacity(digits.len() + digits.len() / 3);
     for (index, digit) in digits.chars().enumerate() {
-        if index > 0 && (digits.len() - index) % 3 == 0 {
+        if index > 0 && (digits.len() - index).is_multiple_of(3) {
             out.push(',');
         }
         out.push(digit);
@@ -236,15 +237,21 @@ pub fn grouped(count: u64) -> String {
 /// A cell's text as one line: line breaks and tabs are spaces, and what
 /// cannot be seen is cut off.
 pub fn one_line(shown: &str) -> std::borrow::Cow<'_, str> {
-    let clipped = shown.len() > SHOWN_CHARS * 4
-        || shown.chars().take(SHOWN_CHARS + 1).count() > SHOWN_CHARS;
+    let clipped =
+        shown.len() > SHOWN_CHARS * 4 || shown.chars().take(SHOWN_CHARS + 1).count() > SHOWN_CHARS;
     if !clipped && !shown.chars().any(char::is_control) {
         return shown.into();
     }
     shown
         .chars()
         .take(SHOWN_CHARS)
-        .map(|character| if character.is_control() { ' ' } else { character })
+        .map(|character| {
+            if character.is_control() {
+                ' '
+            } else {
+                character
+            }
+        })
         .collect::<String>()
         .into()
 }
@@ -314,6 +321,9 @@ mod tests {
     fn cells_show_one_line() {
         assert_eq!(one_line("plain"), "plain");
         assert_eq!(one_line("a\nb\tc"), "a b c");
-        assert_eq!(one_line(&"x".repeat(SHOWN_CHARS * 3)).chars().count(), SHOWN_CHARS);
+        assert_eq!(
+            one_line(&"x".repeat(SHOWN_CHARS * 3)).chars().count(),
+            SHOWN_CHARS
+        );
     }
 }

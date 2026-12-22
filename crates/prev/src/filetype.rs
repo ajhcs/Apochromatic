@@ -256,13 +256,12 @@ pub fn default_mime_types() -> impl Iterator<Item = &'static str> {
 /// The extensions the "make default" button counts; see
 /// [`default_mime_types`].
 pub fn default_extensions() -> impl Iterator<Item = &'static str> {
-    EXTENSIONS
-        .iter()
-        .copied()
-        .filter(|extension| {
-            !PAGES.iter().any(|kind| kind.extensions.contains(extension))
-                && !SHEETS.iter().any(|kind| kind.extensions.contains(extension))
-        })
+    EXTENSIONS.iter().copied().filter(|extension| {
+        !PAGES.iter().any(|kind| kind.extensions.contains(extension))
+            && !SHEETS
+                .iter()
+                .any(|kind| kind.extensions.contains(extension))
+    })
 }
 
 pub const MARKDOWN_EXTENSIONS: &[&str] = &["md", "markdown", "mdown", "mkd", "mkdn"];
@@ -272,9 +271,9 @@ pub const TEXT_MIME_TYPES: &[&str] = &["text/plain"];
 
 /// Text files the Open dialog shows, where it filters by extension.
 pub const TEXT_EXTENSIONS: &[&str] = &[
-    "txt", "text", "log", "conf", "cfg", "ini", "toml", "yaml", "yml", "json", "xml",
-    "html", "css", "js", "ts", "rs", "py", "rb", "go", "c", "h", "cpp", "hpp", "java", "kt",
-    "swift", "sh", "bash", "zsh", "fish", "ps1", "bat", "sql", "lua", "tex", "rst", "org", "adoc",
+    "txt", "text", "log", "conf", "cfg", "ini", "toml", "yaml", "yml", "json", "xml", "html",
+    "css", "js", "ts", "rs", "py", "rb", "go", "c", "h", "cpp", "hpp", "java", "kt", "swift", "sh",
+    "bash", "zsh", "fish", "ps1", "bat", "sql", "lua", "tex", "rst", "org", "adoc",
 ];
 
 /// Every file extension prev opens, as the Windows installer registers
@@ -283,9 +282,9 @@ pub const EXTENSIONS: &[&str] = &[
     "pdf", "png", "jpg", "jpeg", "jpe", "jfif", "gif", "webp", "avif", "heic", "heif", "bmp",
     "ico", "tif", "tiff", "tga", "pnm", "pbm", "pgm", "ppm", "qoi", "hdr", "exr", "jp2", "dcm",
     "dicom", "jxl", "psd", "ff", "cbz", "mmd", "mermaid", "svg", "svgz", "md", "markdown", "pptx",
-    "pptm", "ppsx", "ppsm", "potx", "potm", "csv", "tsv", "tab", "xlsx", "xlsm", "xltx", "xltm", "3fr", "arw", "cr2", "cr3", "crw", "dcr", "dng", "erf",
-    "iiq", "kdc", "mef", "mos", "mrw", "nef", "nrw", "orf", "pef", "raf", "rw2", "rwl", "sr2",
-    "srf", "srw", "x3f",
+    "pptm", "ppsx", "ppsm", "potx", "potm", "csv", "tsv", "tab", "xlsx", "xlsm", "xltx", "xltm",
+    "3fr", "arw", "cr2", "cr3", "crw", "dcr", "dng", "erf", "iiq", "kdc", "mef", "mos", "mrw",
+    "nef", "nrw", "orf", "pef", "raf", "rw2", "rwl", "sr2", "srf", "srw", "x3f",
 ];
 
 pub fn detect_path(path: &Path) -> io::Result<Option<FileKind>> {
@@ -563,6 +562,33 @@ mod tests {
         assert_eq!(detect(b"# Title\n", Some("md")), Some(Markdown));
         assert_eq!(detect(b"# Title\n", Some("MARKDOWN")), Some(Markdown));
         assert_eq!(detect(&[0, 0, 2, 0], Some("tga")), Some(Image(Tga)));
+    }
+
+    #[test]
+    fn sheets_are_named_by_extension_and_content() {
+        for naming in SHEETS {
+            for extension in naming.extensions {
+                let shouted = extension.to_uppercase();
+                let header: &[u8] = if naming.magic.is_empty() {
+                    b"a,b\n1,2\n"
+                } else {
+                    b"PK\x03\x04\0"
+                };
+                assert_eq!(
+                    detect(header, Some(&shouted)),
+                    Some(Sheet(naming.sheets)),
+                    "{extension}"
+                );
+            }
+        }
+        assert_eq!(detect(b"", Some("csv")), Some(Sheet(Sheets::Csv)));
+        assert_eq!(detect(b"a\tb\n", Some("tab")), Some(Sheet(Sheets::Tsv)));
+        // Only a ZIP is a workbook, and only text is a table.
+        assert_eq!(detect(b"not a workbook", Some("xlsx")), Some(Text));
+        assert_eq!(detect(b"\0\x01\x02", Some("csv")), None);
+        // They are shown, never made the default.
+        assert!(default_extensions().all(|extension| !["csv", "xlsx"].contains(&extension)));
+        assert!(default_mime_types().all(|mime| mime != "text/csv"));
     }
 
     #[test]

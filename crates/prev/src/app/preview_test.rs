@@ -110,6 +110,7 @@ fn gpu_previews() {
         pdf: Some(Box::new(pdf)),
         images: None,
         markdown: None,
+        sheet: None,
     });
     // Exercise the same open, resize, and close paths used by a reader.
     use ui::resize::Drag;
