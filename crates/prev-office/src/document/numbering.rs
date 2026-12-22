@@ -5,8 +5,8 @@
 use std::collections::HashMap;
 
 use super::props::{Align, PPr, RPr, parse_ppr, parse_rpr};
-use super::theme::Theme;
 use super::xml::{Event, Reader};
+use crate::color::Palette;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Suffix {
@@ -75,7 +75,7 @@ pub struct Label {
 const MAX_LISTS: usize = 20_000;
 
 impl Numbering {
-    pub fn parse(text: &str, theme: &Theme) -> Self {
+    pub fn parse(text: &str, theme: &Palette) -> Self {
         let mut numbering = Numbering::default();
         let mut reader = Reader::new(text);
         loop {
@@ -102,7 +102,7 @@ impl Numbering {
     fn parse_level(
         reader: &mut Reader<'_>,
         tag: &super::xml::Tag<'_>,
-        theme: &Theme,
+        theme: &Palette,
     ) -> (u8, Level) {
         let index = tag
             .int("ilvl")
@@ -165,7 +165,7 @@ impl Numbering {
         }
     }
 
-    fn parse_abstract(reader: &mut Reader<'_>, theme: &Theme) -> Abstract {
+    fn parse_abstract(reader: &mut Reader<'_>, theme: &Palette) -> Abstract {
         let mut found = Abstract::default();
         loop {
             match reader.next() {
@@ -181,7 +181,7 @@ impl Numbering {
         }
     }
 
-    fn parse_num(reader: &mut Reader<'_>, theme: &Theme) -> Num {
+    fn parse_num(reader: &mut Reader<'_>, theme: &Palette) -> Num {
         let mut found = Num::default();
         let mut current = 0u8;
         loop {
@@ -308,12 +308,8 @@ fn expand(numbering: &Numbering, id: i64, own: &Level, values: &[u32; 9]) -> Str
                     values[index]
                 };
                 let format = match &level {
-                    Some(l) if own.legal => {
-                        let _ = l;
-                        "decimal"
-                    }
-                    Some(l) => l.format.as_str(),
-                    None => "decimal",
+                    Some(l) if !own.legal => l.format.as_str(),
+                    _ => "decimal",
                 };
                 out.push_str(&number_text(format, count));
                 rest = &after[1..];
@@ -504,7 +500,7 @@ mod tests {
 
     #[test]
     fn counts_levels_and_restarts_the_ones_below() {
-        let numbering = Numbering::parse(XML, &Theme::default());
+        let numbering = Numbering::parse(XML, &Palette::default());
         let mut counters = Counters::default();
         let mut label = |level| counters.next(&numbering, 1, level).unwrap().text;
         assert_eq!(label(0), "1.");
@@ -516,7 +512,7 @@ mod tests {
 
     #[test]
     fn a_list_with_a_start_override_counts_apart_from_its_sibling() {
-        let numbering = Numbering::parse(XML, &Theme::default());
+        let numbering = Numbering::parse(XML, &Palette::default());
         let mut counters = Counters::default();
         assert_eq!(counters.next(&numbering, 1, 0).unwrap().text, "1.");
         assert_eq!(counters.next(&numbering, 2, 0).unwrap().text, "5.");

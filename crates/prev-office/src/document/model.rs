@@ -4,7 +4,12 @@
 
 use std::sync::Arc;
 
-use super::props::{Align, Border, LineRule, Name, SectPr, TabStop, TblPr, TcPr, TrPr, Underline};
+use super::drawing::Drawing;
+use super::math::Node;
+use super::props::{
+    Align, Border, Frame, Leader, LineRule, Name, SectPr, TabKind, TabStop, TblPr, TcPr, TrPr,
+    Underline,
+};
 use super::styles::TableStyle;
 use crate::types::Color;
 
@@ -74,6 +79,9 @@ pub struct ParaProps {
     pub bidi: bool,
     pub snap: bool,
     pub num: Option<(i64, u8)>,
+    pub frame: Option<Frame>,
+    pub hang: bool,
+    pub line_numbers: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -90,15 +98,33 @@ pub enum Link {
     Bookmark(String),
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NoteRef {
+    pub id: i64,
+    pub end: bool,
+    /// The author typed the mark, and the note is not counted.
+    pub custom: bool,
+}
+
 #[derive(Debug, Clone)]
 pub enum Inline {
     Drawing(Arc<Drawing>),
-    Field(FieldKind),
-    /// A reference to a footnote or endnote body.
-    Note {
-        id: i64,
-        end: bool,
+    /// A piece of an equation; a line may end after one that has more to
+    /// follow.
+    Math {
+        node: Arc<Node>,
+        /// Standing by itself, not in a line of text.
+        display: bool,
+        more: bool,
     },
+    /// A tab to the middle or the end of the line, whatever its stops are.
+    Tab {
+        kind: TabKind,
+        leader: Leader,
+    },
+    Field(FieldKind),
+    /// A reference to a footnote or endnote.
+    Note(NoteRef),
     /// The number at the start of a note's own text.
     NoteMark,
 }
@@ -113,6 +139,35 @@ pub struct Span {
 #[derive(Debug, Clone)]
 pub struct Float {
     pub drawing: Arc<Drawing>,
+    /// Where in the text its anchor is.
+    pub at: u32,
+}
+
+impl Para {
+    /// Whether it shows nothing and only carries the end of a section.
+    pub fn only_ends_section(&self) -> bool {
+        self.section.is_some() && self.text.is_empty() && self.floats.is_empty()
+    }
+
+    /// Whether the text that goes on at `from` does so where the paragraph
+    /// starts or where its author asked for a new page or column.
+    pub fn starts_at(&self, from: u32) -> bool {
+        let before = self.text.get(..from as usize).unwrap_or("");
+        before.is_empty() || before.ends_with([PAGE_BREAK, COLUMN_BREAK])
+    }
+
+    /// What is anchored between `from` and the next break its author made.
+    pub fn floats_from(&self, from: u32) -> impl Iterator<Item = &Float> {
+        let rest = self.text.get(from as usize..).unwrap_or("");
+        // What follows a break that ends the text stays before it.
+        let end = rest
+            .find([PAGE_BREAK, COLUMN_BREAK])
+            .filter(|at| at + 1 < rest.len())
+            .map_or(u32::MAX, |at| from.saturating_add(at as u32));
+        self.floats
+            .iter()
+            .filter(move |float| float.at >= from && float.at <= end)
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -140,7 +195,10 @@ pub enum Block {
 pub enum Wrap {
     /// In front of or behind the text, which ignores it.
     None,
+    /// Text on both sides, where there is room.
     Square,
+    /// Text on one side only.
+    OneSide,
     TopBottom,
 }
 
@@ -160,6 +218,26 @@ pub enum Relative {
     BottomMargin,
 }
 
+impl Relative {
+    /// From the names DrawingML uses.
+    pub fn named(name: &str) -> Self {
+        match name {
+            "margin" => Self::Margin,
+            "column" => Self::Column,
+            "paragraph" => Self::Paragraph,
+            "line" => Self::Line,
+            "character" => Self::Character,
+            "leftMargin" => Self::LeftMargin,
+            "rightMargin" => Self::RightMargin,
+            "insideMargin" => Self::InsideMargin,
+            "outsideMargin" => Self::OutsideMargin,
+            "topMargin" => Self::TopMargin,
+            "bottomMargin" => Self::BottomMargin,
+            _ => Self::Page,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Place {
     Offset(f32),
@@ -172,59 +250,31 @@ pub enum Place {
     Bottom,
 }
 
+impl Place {
+    pub fn named(name: &str) -> Option<Self> {
+        Some(match name {
+            "left" => Self::Start,
+            "right" => Self::End,
+            "top" => Self::Top,
+            "bottom" => Self::Bottom,
+            "center" => Self::Center,
+            "inside" => Self::Inside,
+            "outside" => Self::Outside,
+            _ => return None,
+        })
+    }
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct Anchor {
     pub h: (Relative, Place),
     pub v: (Relative, Place),
     pub wrap: Wrap,
     pub behind: bool,
+    /// Which of the drawings that meet is on top: the higher.
+    pub level: i64,
     /// Distance of the text from the object: top, left, bottom, right.
     pub distance: [f32; 4],
-}
-
-#[derive(Debug, Clone)]
-pub struct TextBox {
-    pub blocks: Vec<Block>,
-    /// Left, top, right and bottom insets.
-    pub insets: [f32; 4],
-    pub vertical_anchor: u8,
-}
-
-#[derive(Debug, Clone)]
-pub enum Content {
-    Picture {
-        part: Option<Name>,
-        /// How much each side is cut off, as shares of the picture.
-        crop: [f32; 4],
-    },
-    Shape {
-        preset: String,
-        fill: Option<Color>,
-        line: Option<(f32, Color)>,
-        text: Option<TextBox>,
-    },
-    Group(Vec<Child>),
-    Nothing,
-}
-
-#[derive(Debug, Clone)]
-pub struct Child {
-    /// Left, top, width and height in the group's own units.
-    pub rect: [f32; 4],
-    pub rot: f32,
-    pub content: Content,
-}
-
-#[derive(Debug, Clone)]
-pub struct Drawing {
-    pub width: f32,
-    pub height: f32,
-    pub rot: f32,
-    pub flip: [bool; 2],
-    pub content: Content,
-    pub anchor: Option<Anchor>,
-    /// Left, top, width and height of the group's own coordinate space.
-    pub space: [f32; 4],
 }
 
 #[derive(Debug, Clone)]

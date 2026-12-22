@@ -43,10 +43,34 @@ impl<'a> Tag<'a> {
         }
     }
 
+    /// The namespaces it declares, as they are written.
+    pub fn declarations(&self) -> String {
+        let mut out = String::new();
+        let mut rest = self.attrs.trim();
+        while let Some(equals) = rest.find('=') {
+            let after = rest[equals + 1..].trim_start();
+            let Some(quote) = after.chars().next().filter(|c| matches!(c, '"' | '\'')) else {
+                break;
+            };
+            let Some(end) = after[1..].find(quote) else {
+                break;
+            };
+            let name = rest[..equals].trim();
+            if name.starts_with("xmlns") {
+                out.push_str(name);
+                out.push('=');
+                out.push_str(&after[..end + 2]);
+                out.push(' ');
+            }
+            rest = after[end + 2..].trim_start();
+        }
+        out
+    }
+
     /// An attribute as a number; hexadecimal colour values do not parse.
     pub fn num(&self, key: &str) -> Option<f32> {
         let value = self.attr(key)?;
-        let number: f32 = value.trim().parse().ok()?;
+        let number = value.trim().parse().ok().or_else(|| measured(&value))?;
         number.is_finite().then_some(number)
     }
 
@@ -57,6 +81,7 @@ impl<'a> Tag<'a> {
             .parse::<i64>()
             .ok()
             .or_else(|| value.parse::<f64>().ok().map(|v| v as i64))
+            .or_else(|| measured(value).map(|v| v.round() as i64))
     }
 
     /// An on/off attribute (`w:val`), true when absent or not false.
@@ -179,11 +204,29 @@ impl<'a> Reader<'a> {
             name: &inner[..split],
             attrs: &inner[split..],
         };
-        if empty {
+        if empty || self.closes(tag) {
             Event::Empty(tag)
         } else {
             Event::Start(tag)
         }
+    }
+
+    /// Whether the end tag of `tag` follows at once, and if so passes it:
+    /// some programs write every empty element so. Space between the two is
+    /// only text where it can be the text of a run.
+    fn closes(&mut self, tag: Tag<'_>) -> bool {
+        let mut rest = &self.text[self.at..];
+        if !matches!(tag.local(), "t" | "delText" | "instrText") {
+            rest = rest.trim_ascii_start();
+        }
+        let after = rest
+            .strip_prefix("</")
+            .and_then(|rest| rest.strip_prefix(tag.name))
+            .and_then(|rest| rest.trim_ascii_start().strip_prefix('>'));
+        if let Some(after) = after {
+            self.at = self.text.len() - after.len();
+        }
+        after.is_some()
     }
 
     /// Skips to just after the end of the element whose start tag was read.
@@ -201,6 +244,23 @@ impl<'a> Reader<'a> {
                 Event::Eof => return,
                 _ => {}
             }
+        }
+    }
+}
+
+/// Whether elements in `text` stand inside each other deeper than `limit`.
+pub fn deeper_than(text: &str, limit: usize) -> bool {
+    let mut reader = Reader::new(text);
+    let mut depth = 0usize;
+    loop {
+        match reader.next() {
+            Event::Start(_) => depth += 1,
+            Event::End(_) => depth = depth.saturating_sub(1),
+            Event::Eof => return false,
+            _ => {}
+        }
+        if depth > limit {
+            return true;
         }
     }
 }
@@ -256,8 +316,34 @@ pub fn unescape(raw: &str) -> Cow<'_, str> {
     Cow::Owned(out)
 }
 
+/// A length with its unit in twips, and a share in fiftieths of a percent:
+/// files of the strict kind write `72pt` and `50%` for 1440 and 2500.
+fn measured(value: &str) -> Option<f32> {
+    let value = value.trim();
+    let units = [
+        ("pt", 20.0),
+        ("in", 1440.0),
+        ("cm", 1440.0 / 2.54),
+        ("mm", 144.0 / 2.54),
+        ("pc", 240.0),
+        ("pi", 240.0),
+        ("%", 50.0),
+    ];
+    let (number, twips) = units
+        .iter()
+        .find_map(|(unit, twips)| Some((value.strip_suffix(unit)?, twips)))?;
+    Some(number.trim().parse::<f32>().ok()? * twips)
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn lengths_may_have_units() {
+        assert_eq!(super::measured("72pt"), Some(1440.0));
+        assert_eq!(super::measured("50%"), Some(2500.0));
+        assert_eq!(super::measured("a5"), None);
+    }
+
     use super::*;
 
     #[test]
@@ -281,6 +367,15 @@ mod tests {
         assert!(matches!(reader.next(), Event::Empty(_)));
         assert!(matches!(reader.next(), Event::End("w:p")));
         assert!(matches!(reader.next(), Event::Eof));
+    }
+
+    #[test]
+    fn an_element_closed_at_once_is_an_empty_one() {
+        let mut reader = Reader::new("<a x=\"1\"></a><b>\n </b><w:t> </w:t>");
+        assert!(matches!(reader.next(), Event::Empty(tag) if tag.int("x") == Some(1)));
+        assert!(matches!(reader.next(), Event::Empty(tag) if tag.name == "b"));
+        assert!(matches!(reader.next(), Event::Start(tag) if tag.name == "w:t"));
+        assert!(matches!(reader.next(), Event::Text(" ")));
     }
 
     #[test]

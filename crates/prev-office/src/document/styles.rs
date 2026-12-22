@@ -5,8 +5,8 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use super::props::{Name, PPr, RPr, TblPr, TcPr, parse_ppr, parse_rpr, parse_tblpr, parse_tcpr};
-use super::theme::Theme;
 use super::xml::{Event, Reader};
+use crate::color::Palette;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
@@ -122,7 +122,7 @@ fn locked<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 const MAX_STYLES: usize = 20_000;
 
 impl Styles {
-    pub fn parse(text: &str, theme: &Theme) -> Self {
+    pub fn parse(text: &str, theme: &Palette) -> Self {
         let mut styles = Styles::default();
         let mut reader = Reader::new(text);
         loop {
@@ -172,7 +172,7 @@ impl Styles {
         }
     }
 
-    fn first_rpr(reader: &mut Reader<'_>, theme: &Theme) -> Option<RPr> {
+    fn first_rpr(reader: &mut Reader<'_>, theme: &Palette) -> Option<RPr> {
         let mut found = None;
         loop {
             match reader.next() {
@@ -183,7 +183,7 @@ impl Styles {
         }
     }
 
-    fn first_ppr(reader: &mut Reader<'_>, theme: &Theme) -> Option<PPr> {
+    fn first_ppr(reader: &mut Reader<'_>, theme: &Palette) -> Option<PPr> {
         let mut found = None;
         loop {
             match reader.next() {
@@ -196,7 +196,7 @@ impl Styles {
         }
     }
 
-    fn parse_style(reader: &mut Reader<'_>, theme: &Theme) -> Style {
+    fn parse_style(reader: &mut Reader<'_>, theme: &Palette) -> Style {
         let mut style = Style::default();
         loop {
             let (tag, start) = match reader.next() {
@@ -313,6 +313,20 @@ impl Styles {
     }
 
     /// A character style's properties, with what it is based on.
+    /// Whether this is a paragraph style of a table of contents.
+    pub fn is_contents(&self, id: &Name) -> bool {
+        self.map
+            .get(id)
+            .is_some_and(|style| style.name.starts_with("toc "))
+    }
+
+    /// Whether this is the style of links.
+    pub fn is_link(&self, id: &Name) -> bool {
+        self.map
+            .get(id)
+            .is_some_and(|style| style.name == "hyperlink")
+    }
+
     pub fn character(&self, id: &Name) -> Option<Arc<RPr>> {
         if let Some(found) = locked(&self.characters).get(id) {
             return Some(found.clone());
@@ -347,14 +361,9 @@ impl Styles {
                 }
             }
         }
-        if let Some(whole) = result.parts.iter().position(|(p, _)| *p == Part::Whole) {
-            let (_, format) = result.parts.remove(whole);
-            let mut merged = format;
-            let base = std::mem::take(&mut result.whole);
-            let mut combined = base;
-            combined.over(&merged);
-            merged = combined;
-            result.whole = merged;
+        if let Some(at) = result.parts.iter().position(|(p, _)| *p == Part::Whole) {
+            let (_, format) = result.parts.remove(at);
+            result.whole.over(&format);
         }
         let result = Arc::new(result);
         locked(&self.tables).insert(wanted.clone(), result.clone());
@@ -378,7 +387,7 @@ mod tests {
 
     #[test]
     fn styles_inherit_through_based_on_over_the_defaults() {
-        let styles = Styles::parse(XML, &Theme::default());
+        let styles = Styles::parse(XML, &Palette::default());
         let h2 = styles.paragraph(Some(&Arc::from("H2")));
         assert_eq!(h2.rpr.size, Some(13.0));
         assert_eq!(h2.rpr.bold, Some(true));
@@ -391,7 +400,7 @@ mod tests {
 
     #[test]
     fn table_styles_keep_their_conditional_formats() {
-        let styles = Styles::parse(XML, &Theme::default());
+        let styles = Styles::parse(XML, &Palette::default());
         let table = styles.table(Some(&Arc::from("T"))).unwrap();
         assert!(table.whole.tbl.borders[0].is_some());
         let first = table.part(Part::FirstRow).unwrap();

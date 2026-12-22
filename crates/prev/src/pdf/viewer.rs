@@ -218,6 +218,10 @@ pub struct PdfViewer {
     pub current: usize,
     displays: HashMap<usize, Arc<dyn PageDisplay>>,
     displays_requested: HashSet<usize>,
+    /// Pages asked for before they changed, whose answer may be the old one.
+    displays_late: HashSet<usize>,
+    /// Pages whose thumbnail shows them as they were.
+    previews_outdated: HashSet<usize>,
     pub previews: HashMap<usize, Handle>,
     previews_requested: HashSet<usize>,
     /// Sidebar thumbnails waiting for their page to load.
@@ -304,6 +308,8 @@ impl PdfViewer {
             current: 0,
             displays: HashMap::new(),
             displays_requested: HashSet::new(),
+            displays_late: HashSet::new(),
+            previews_outdated: HashSet::new(),
             previews: HashMap::new(),
             previews_requested: HashSet::new(),
             thumbnails_waiting: HashSet::new(),
@@ -538,13 +544,20 @@ impl PdfViewer {
                     self.displays_requested.remove(&page);
                     return Task::none();
                 };
+                if self.displays_late.remove(&page) {
+                    self.displays_requested.remove(&page);
+                    return self.ensure_display(page);
+                }
                 self.displays.insert(page, Arc::clone(&display));
                 let copy_text = if self.pending_copy {
                     self.request_text(page, &display)
                 } else {
                     Task::none()
                 };
-                let thumbnail = if self.thumbnails_waiting.remove(&page) {
+                let waiting = self.thumbnails_waiting.remove(&page);
+                let thumbnail = if self.previews_outdated.remove(&page) {
+                    self.refresh_preview(page, &display)
+                } else if waiting {
                     self.request_preview(page, &display, 12)
                 } else {
                     Task::none()
@@ -695,6 +708,9 @@ impl PdfViewer {
     fn grown(&mut self, grown: Grown) -> Task<PdfMessage> {
         let before = self.page_count();
         self.growing = !grown.finished;
+        for page in grown.changed {
+            self.outdate(page);
+        }
         if grown.first != before {
             return Task::none();
         }
@@ -744,6 +760,23 @@ impl PdfViewer {
         match arrived {
             Some((page, point)) => self.go_to(page, point),
             None => self.schedule(),
+        }
+    }
+
+    /// Asks for `page` again: it looks different now. What is on screen stays
+    /// until the new look is there.
+    fn outdate(&mut self, page: usize) {
+        if self.displays.remove(&page).is_none() && self.displays_requested.contains(&page) {
+            // The answer on its way may show the page as it was.
+            self.displays_late.insert(page);
+        } else {
+            self.displays_requested.remove(&page);
+        }
+        *self.generations.entry(page).or_insert(0) += 1;
+        self.texts.remove(&page);
+        self.texts_requested.remove(&page);
+        if self.previews_requested.remove(&page) {
+            self.previews_outdated.insert(page);
         }
     }
 
@@ -1491,8 +1524,27 @@ mod tests {
             first,
             page_labels: vec![None; sizes.len()],
             page_sizes: sizes,
+            changed: Vec::new(),
             finished,
         }));
+    }
+
+    #[test]
+    fn a_changed_page_is_asked_for_again() {
+        let mut viewer = viewer(3);
+        let _ = viewer.ensure_display(0);
+        let generation = viewer.generation(0);
+        let _ = viewer.update(PdfMessage::Grown(Grown {
+            first: 3,
+            page_sizes: Vec::new(),
+            page_labels: Vec::new(),
+            changed: vec![0],
+            finished: true,
+        }));
+        assert!(viewer.generation(0) > generation);
+        // The answer that was on its way may still show the old page.
+        assert!(viewer.displays_late.contains(&0));
+        assert!(viewer.displays_requested.contains(&0));
     }
 
     fn scrolls(viewer: &mut PdfViewer) -> bool {

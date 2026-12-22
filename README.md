@@ -22,7 +22,7 @@ That’s our vision for Apochromatic, a native Rust viewer for **Windows, Linux,
 | Documents | PDF, Markdown, reStructuredText, AsciiDoc, TeX source, UTF-8 text |
 | Books and web pages | EPUB, MOBI and Kindle (`.mobi`, `.azw`, `.azw3`), FictionBook (`.fb2`), HTML, view only (HTML source can be edited) |
 | Presentations | PowerPoint (`.pptx`, `.pptm`, `.ppsx`, `.ppsm`, `.potx`, `.potm`) and Keynote (`.key`), view only |
-| Text documents | Pages (`.pages`), view only |
+| Text documents | Word (`.docx`, `.docm`, `.dotx`, `.dotm`) and Pages (`.pages`), view only |
 | DjVu | `.djvu`, `.djv`, view only |
 | PostScript | `.ps`, `.eps`, view only |
 | TeX output | `.dvi`, view only |

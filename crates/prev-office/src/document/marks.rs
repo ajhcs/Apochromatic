@@ -5,9 +5,9 @@ use std::sync::Arc;
 
 use prev_fonts::{Face, Glyph};
 
+use super::drawing::Drawing;
 use super::model::Link;
-use super::props::Name;
-use crate::types::{Color, Rect};
+use crate::types::{Affine, Color, Rect};
 
 #[derive(Debug, Clone)]
 pub enum Mark {
@@ -32,19 +32,18 @@ pub enum Mark {
         color: Color,
         dash: u8,
     },
-    Image {
-        part: Name,
+    /// A drawing, and the text in its shapes once the page has laid it out.
+    Drawing {
+        drawing: Arc<Drawing>,
         rect: Rect,
-        crop: [f32; 4],
-        rot: f32,
-        flip: [bool; 2],
+        text: Vec<Item>,
     },
-    Shape {
-        preset: String,
-        rect: Rect,
-        fill: Option<Color>,
-        line: Option<(f32, Color)>,
-        rot: f32,
+    /// Marks laid out in a box of their own, and the way from it to the page.
+    Placed {
+        items: Vec<Item>,
+        to: Affine,
+        /// The part of the box its marks show in, when not all do.
+        cut: Option<Rect>,
     },
     Link {
         rect: Rect,
@@ -70,13 +69,16 @@ impl Item {
                 *x += dx;
                 *y += dy;
             }
-            Mark::Rect { rect, .. }
-            | Mark::Image { rect, .. }
-            | Mark::Shape { rect, .. }
-            | Mark::Link { rect, .. } => {
+            Mark::Rect { rect, .. } | Mark::Link { rect, .. } => {
                 rect.x += dx;
                 rect.y += dy;
             }
+            Mark::Drawing { rect, text, .. } => {
+                rect.x += dx;
+                rect.y += dy;
+                shift_all(text, dx, dy);
+            }
+            Mark::Placed { to, .. } => *to = to.then(Affine::translate(dx, dy)),
             Mark::Line { from, to, .. } => {
                 from.0 += dx;
                 from.1 += dy;

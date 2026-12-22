@@ -30,6 +30,7 @@ impl PageSource for Presentation {
         Ok(MadePage {
             pdf: slide.pdf,
             links: links(&slide.links, self.slide_count()),
+            settled: true,
         })
     }
 

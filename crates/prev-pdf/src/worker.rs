@@ -202,6 +202,8 @@ pub struct Grown {
     pub first: usize,
     pub page_sizes: Vec<Size>,
     pub page_labels: Vec<Option<String>>,
+    /// Pages known before that look different now.
+    pub changed: Vec<usize>,
     /// Every page is known now. Links and the outline may be more complete
     /// than before.
     pub finished: bool,
@@ -542,6 +544,8 @@ struct DocumentThread {
     prefetch: Option<usize>,
     /// There may be pages not laid out yet.
     growing: bool,
+    /// Pages the window has to ask for again.
+    changed: Vec<usize>,
     watcher: Option<Watcher>,
 }
 
@@ -549,6 +553,7 @@ impl DocumentThread {
     fn new(document: Box<dyn Document>, engine: Arc<dyn Engine>, path: PathBuf) -> Self {
         Self {
             growing: document.read_only(),
+            changed: Vec::new(),
             watcher: None,
             document,
             engine,
@@ -805,6 +810,13 @@ impl DocumentThread {
 
     fn grow(&mut self) {
         self.growing = self.document.grow() == Growth::More;
+        if !self.growing {
+            for page in self.document.outdated() {
+                self.displays.remove(&page);
+                self.recent.retain(|recent| *recent != page);
+                self.changed.push(page);
+            }
+        }
         self.tell_watcher();
     }
 
@@ -815,7 +827,8 @@ impl DocumentThread {
             return;
         };
         let count = self.document.page_count().unwrap_or(watcher.known);
-        let nothing_new = watcher.told.is_none() && count <= watcher.known;
+        let nothing_new =
+            watcher.told.is_none() && count <= watcher.known && self.changed.is_empty();
         if !self.growing && nothing_new {
             return;
         }
@@ -835,6 +848,7 @@ impl DocumentThread {
                 page_labels: (first..last)
                     .map(|page| self.document.page_label(page))
                     .collect(),
+                changed: std::mem::take(&mut self.changed),
                 finished: !self.growing,
             });
             if sent.is_err() {
