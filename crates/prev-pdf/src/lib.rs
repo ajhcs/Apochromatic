@@ -15,4 +15,5 @@ pub mod pages;
 mod readers;
 pub mod rich;
 pub mod text;
+mod word_engine;
 pub mod worker;

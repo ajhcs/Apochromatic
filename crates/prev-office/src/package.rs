@@ -121,6 +121,11 @@ impl Package {
         })
     }
 
+    /// The names of the parts, as the archive keys them.
+    pub fn names(&self) -> impl Iterator<Item = &str> {
+        self.names.keys().map(String::as_str)
+    }
+
     fn find(&self, part: &str) -> Option<usize> {
         let key = normalize(part);
         if let Some(&index) = self.names.get(&key) {

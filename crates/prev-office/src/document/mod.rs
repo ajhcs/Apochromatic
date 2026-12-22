@@ -25,7 +25,7 @@ mod xml;
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
 use prev_fonts::FontBook;
@@ -94,6 +94,7 @@ pub struct Document {
     shared: Arc<Shared>,
     pictures: Arc<Pictures>,
     layout: Mutex<Layout>,
+    shows_total: OnceLock<bool>,
 }
 
 pub use crate::slide::Properties;
@@ -116,6 +117,7 @@ impl Document {
             shared,
             pictures: Arc::default(),
             layout: Mutex::new(layout),
+            shows_total: OnceLock::new(),
         })
     }
 
@@ -214,8 +216,56 @@ impl Document {
         self.page_count()
     }
 
+    /// Whether a header, footer or the body shows the number of pages, so a
+    /// page made before the count is settled would show a wrong number.
+    fn shows_total(&self) -> bool {
+        *self.shows_total.get_or_init(|| {
+            let shared = &self.shared;
+            shared.text.contains("NUMPAGES")
+                || shared.package.names().any(|name| {
+                    let lower = name.to_ascii_lowercase();
+                    (lower.contains("header") || lower.contains("footer"))
+                        && shared
+                            .package
+                            .text(name)
+                            .is_some_and(|text| text.contains("NUMPAGES"))
+                })
+        })
+    }
+
+    /// Width and height of page `index` in points, from where it starts and
+    /// without making it. `None` past the pages found so far.
+    pub fn page_size(&self, index: usize) -> Option<(f32, f32)> {
+        let section = self.locked().restarts.get(index)?.section as usize;
+        let sect = self.shared.section(section);
+        Some((sect.width, sect.height))
+    }
+
     /// Page `index` (from 0), or an error past the end.
     pub fn page(&self, index: usize) -> Result<DocPage> {
+        let mut pdf = Pdf::with_pictures(Arc::clone(&self.pictures));
+        let (size, links, total_exact) = self.draw_page(index, &mut pdf)?;
+        Ok(DocPage {
+            pdf: pdf.finish(false),
+            links,
+            size,
+            total_exact,
+        })
+    }
+
+    /// One compressed PDF with these pages, in this order.
+    pub fn pdf(&self, pages: &[usize]) -> Result<Vec<u8>> {
+        let mut pdf = Pdf::with_pictures(Arc::clone(&self.pictures));
+        for &index in pages {
+            self.draw_page(index, &mut pdf)?;
+        }
+        Ok(pdf.finish(true))
+    }
+
+    fn draw_page(&self, index: usize, pdf: &mut Pdf) -> Result<((f32, f32), Vec<DocLink>, bool)> {
+        if self.shows_total() {
+            self.layout_all();
+        }
         let (start, total, bookmarks) = {
             let mut layout = self.locked();
             while layout.restarts.len() <= index && self.advance(&mut layout) {}
@@ -230,10 +280,9 @@ impl Document {
         };
         let mut engine = Engine::new(&self.shared, true, total);
         let out = engine.run(&start);
-        let mut pdf = Pdf::with_pictures(Arc::clone(&self.pictures));
         let (width, height) = out.size;
         let mut canvas = pdf.page(width, height);
-        let found = render::draw(&self.shared, &mut pdf, &mut canvas, &out.back, &out.items);
+        let found = render::draw(&self.shared, pdf, &mut canvas, &out.back, &out.items);
         let mut links = Vec::new();
         let mut web = Vec::new();
         for link in found {
@@ -256,12 +305,7 @@ impl Document {
             }
         }
         pdf.finish_page(canvas, &web);
-        Ok(DocPage {
-            pdf: pdf.finish(false),
-            links,
-            size: (width, height),
-            total_exact: total.1,
-        })
+        Ok(((width, height), links, total.1))
     }
 
     /// Headings found so far, in order.
