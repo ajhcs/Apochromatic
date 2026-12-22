@@ -989,10 +989,6 @@
   "page": "guide.html",
   "text": "<strong>Storage</strong>: where Apochromatic keeps signatures, version history and bookmarks."
  },
- "9601a66820d2": {
-  "page": "guide.html",
-  "text": "None, some and all of Apochromatic's file types opening with Apochromatic."
- },
  "59aeec384449": {
   "page": "guide.html",
   "text": "Keyboard shortcuts can be changed in the <code>[keys]</code> table of the settings file, <code>Apochromatic.toml</code>; the Settings dialog has no place for them. The <a1>README</a1> lists the actions and how to write a shortcut. Menus on macOS and the hints Apochromatic shows name the shortcuts in effect."
@@ -1181,14 +1177,9 @@
   "text": "Apochromatic in Japanese",
   "attribute": true
  },
- "d410b00072a7": {
+ "5d0b749bbdde": {
   "page": "guide.html",
-  "text": "The General tab of Settings, with the languages and Default app: a green dot beside Make Default and the line 41 of 41 file types open with Apochromatic",
-  "attribute": true
- },
- "9350b9c5b839": {
-  "page": "guide.html",
-  "text": "The Default app row three times: a red dot with 0 of 41 file types, an amber dot with 3 of 41, and a green dot with 41 of 41",
+  "text": "The General tab of Settings, with the languages and Default app",
   "attribute": true
  },
  "ccc645e1c69b": {
