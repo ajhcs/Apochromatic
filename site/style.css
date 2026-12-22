@@ -128,17 +128,17 @@ body:has(#download:target) .top nav a[href$="#download"] { color: var(--on-surfa
   margin: 0;
   padding: 8px;
   list-style: none;
-  columns: 3;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
   column-gap: 8px;
-  width: max-content;
-  max-width: min(640px, calc(100vw - 32px));
+  width: min(560px, calc(100vw - 32px));
   max-height: min(70vh, 560px);
   overflow-y: auto;
   background: var(--surface-container-high);
   border-radius: 16px;
   box-shadow: var(--shadow);
 }
-.languages li { break-inside: avoid; }
+.languages:not([open]) ul { display: none; }
 @media (max-width: 640px) {
   /* Across the screen, under the button, as the header wraps. */
   .languages ul {
@@ -148,7 +148,7 @@ body:has(#download:target) .top nav a[href$="#download"] { color: var(--on-surfa
     margin-top: 8px;
     width: auto;
     max-width: none;
-    columns: 2;
+    grid-template-columns: repeat(2, 1fr);
   }
 }
 .languages ul a {
