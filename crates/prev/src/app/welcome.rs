@@ -112,6 +112,45 @@ fn place(
         .into()
 }
 
+/// What `lens.wgsl` does to the art in the dark, for as long as the start
+/// window is drawn without the GPU. Its picture covers this later, so the
+/// two have to look the same.
+fn shade() -> gradient::Linear {
+    let navy = Color::from_rgb8(21, 25, 49);
+    [
+        (0.49, 0.90),
+        (0.55, 0.65),
+        (0.61, 0.39),
+        (0.66, 0.18),
+        (0.72, 0.05),
+        (0.78, 0.),
+    ]
+    .into_iter()
+    .fold(
+        gradient::Linear::new(std::f32::consts::FRAC_PI_2),
+        |shade, (at, share)| shade.add_stop(at, ui::faded(navy, share)),
+    )
+}
+
+/// The light a glass pane lets through, likewise until the GPU draws it.
+fn stand_in(pane: Rectangle, dark: bool) -> Element<'static, Message> {
+    let (upper, lower) = if dark { (0.04, 0.02) } else { (0.55, 0.68) };
+    let glass = gradient::Linear::new(std::f32::consts::PI)
+        .add_stop(0., ui::faded(Color::WHITE, upper))
+        .add_stop(1., ui::faded(Color::WHITE, lower));
+    place(
+        pane,
+        container(iced::widget::space())
+            .width(pane.width)
+            .height(pane.height)
+            .style(move |_| container::Style {
+                background: Some(Background::Gradient(glass.into())),
+                border: Border::default().rounded(60),
+                ..Default::default()
+            }),
+    )
+}
+
 fn tool(glyph: Icon, hint: String, event: Message, dark: bool) -> Element<'static, Message> {
     component::tip(
         ui::glass::on_hover(
@@ -319,6 +358,7 @@ pub(super) fn view(id: window::Id, size: Size, dark: bool) -> Element<'static, M
         ),
     );
 
+    let stand_ins: Vec<_> = panes.iter().map(|pane| stand_in(*pane, dark)).collect();
     let mut content = stack![
         image(lens::background())
             .width(Fill)
@@ -328,21 +368,12 @@ pub(super) fn view(id: window::Id, size: Size, dark: bool) -> Element<'static, M
             .width(Fill)
             .height(Fill)
             .style(move |_| {
-                let shade = if dark {
-                    ui::faded(INK, 0.90)
-                } else {
-                    Color::TRANSPARENT
-                };
                 container::Style {
-                    background: Some(Background::Gradient(
-                        gradient::Linear::new(std::f32::consts::FRAC_PI_2)
-                            .add_stop(0.49, shade)
-                            .add_stop(0.78, Color::TRANSPARENT)
-                            .into(),
-                    )),
+                    background: dark.then(|| Background::Gradient(shade().into())),
                     ..Default::default()
                 }
             }),
+        stack(stand_ins).width(Fill).height(Fill),
         lens::backdrop(dark, panes),
     ];
     if narrow {
