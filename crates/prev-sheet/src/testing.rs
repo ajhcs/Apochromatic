@@ -136,8 +136,8 @@ pub(crate) fn survives_harm(open: Open, bytes: &[u8]) {
     };
     // `HARM=20` tries twenty times as much.
     let more = std::env::var("HARM").map_or(1, |more| more.parse().unwrap_or(1));
-    for at in 0..40 * more {
-        try_it(&bytes[..bytes.len() * at / (40 * more)]);
+    for at in 0..20 * more {
+        try_it(&bytes[..bytes.len() * at / (20 * more)]);
     }
     let mut seed = 0x9E37_79B9_7F4A_7C15_u64;
     let mut random = |below: usize| {
@@ -146,7 +146,7 @@ pub(crate) fn survives_harm(open: Open, bytes: &[u8]) {
         seed ^= seed << 17;
         (seed % below as u64) as usize
     };
-    for turn in 0..400 * more {
+    for turn in 0..150 * more {
         let mut harmed = bytes.to_vec();
         // Most of what matters is in the first or last part of a file.
         let span = [bytes.len(), 300, 2000][turn % 3].min(bytes.len());

@@ -6,9 +6,12 @@
 
 mod block;
 mod delimited;
+mod encoding;
 mod excel;
 mod parquet;
+mod records;
 mod source;
+mod spss;
 mod style;
 #[cfg(test)]
 mod testing;
@@ -22,6 +25,7 @@ pub use block::{Block, Cell, Kind};
 pub use delimited::{DelimitedOptions, Encoding, open_delimited};
 pub use excel::{SheetInfo, SheetKind, Unshown, Visibility, Workbook, open_workbook};
 pub use parquet::open_parquet;
+pub use spss::open_sav;
 pub use style::{Align, Borders, Edge, Rgb, Style, StyleId, VerticalAlign};
 
 /// Rows are counted from 0. Excel stops at 1,048,576; text files do not.

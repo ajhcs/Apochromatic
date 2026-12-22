@@ -3950,6 +3950,7 @@ name = "prev-sheet"
 version = "2.6.1"
 dependencies = [
  "brotli-decompressor",
+ "encoding",
  "flate2",
  "memchr",
  "miniz_oxide 0.8.9",

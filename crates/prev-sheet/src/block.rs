@@ -87,6 +87,18 @@ impl Block {
         });
     }
 
+    /// Adds a cell without a style, whose kind is known once it is written.
+    pub fn push_with(&mut self, row: Row, column: Column, write: impl FnOnce(&mut String) -> Kind) {
+        let mut kind = Kind::Text;
+        let count = self.cells.len();
+        self.push(row, column, kind, StyleId::default(), |out| {
+            kind = write(out);
+        });
+        if let Some(cell) = self.cells.get_mut(count) {
+            cell.kind = kind;
+        }
+    }
+
     /// `height` is in logical pixels at 100%; 0 hides the row.
     pub fn set_height(&mut self, row: Row, height: f32) {
         self.heights.push((row, height));

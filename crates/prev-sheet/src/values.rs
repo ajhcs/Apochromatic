@@ -6,6 +6,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use crate::delimited::{CELL_CHARS, CUT};
+use crate::source::Source;
 use crate::{Cancel, Error, Kind, Result};
 
 /// Seconds in a day.
@@ -26,7 +27,6 @@ pub(crate) fn civil(days: i64) -> (i64, u32, u32) {
     (year, month as u32, day as u32)
 }
 
-#[cfg(test)]
 /// The day a date falls on, counted from 1970-01-01.
 pub(crate) fn days_of(year: i64, month: u32, day: u32) -> i64 {
     let year = year - i64::from(month <= 2);
@@ -74,6 +74,36 @@ pub(crate) fn write_f64(value: f64, out: &mut String) {
     } else {
         write!(out, "{value}")
     };
+}
+
+/// With `decimals` digits after the point, or more where the number has them,
+/// up to the 15 digits a 64-bit float is good for. `group` goes between
+/// thousands.
+pub(crate) fn write_padded(value: f64, decimals: usize, group: Option<char>, out: &mut String) {
+    let size = value.abs();
+    if !size.is_finite() || size >= 1e17 || (size != 0.0 && size < 1e-5) {
+        return write_f64(value, out);
+    }
+    // Adding nothing turns -0 into 0.
+    let value: f64 = format!("{:.14e}", value + 0.0).parse().unwrap_or(value);
+    let start = out.len();
+    let _ = write!(out, "{value}");
+    let point = out[start..].find('.').map_or(out.len(), |at| start + at);
+    if decimals > 0 {
+        if point == out.len() {
+            out.push('.');
+        }
+        let have = out.len() - point - 1;
+        out.extend(std::iter::repeat_n('0', decimals.saturating_sub(have)));
+    }
+    if let Some(group) = group {
+        let first = start + usize::from(value < 0.0);
+        let mut at = point;
+        while at > first + 3 {
+            at -= 3;
+            out.insert(at, group);
+        }
+    }
 }
 
 pub(crate) fn write_f32(value: f32, out: &mut String) {
@@ -165,6 +195,42 @@ pub(crate) fn in_parallel<T: Send>(
         Err(Error::Damaged(
             "a part of the file could not be read".into(),
         ))
+    }
+}
+
+/// Reads a file from front to back in small steps without asking the system
+/// for each.
+#[derive(Debug, Default)]
+pub(crate) struct Window {
+    start: u64,
+    bytes: Vec<u8>,
+}
+
+impl Window {
+    /// `size` bytes at `at`; none if the file ends before.
+    pub fn get(&mut self, source: &Source, at: u64, size: usize) -> Result<Option<&[u8]>> {
+        if at
+            .checked_add(size as u64)
+            .is_none_or(|end| end > source.len())
+        {
+            return Ok(None);
+        }
+        let inside = |window: &Self| {
+            let from = usize::try_from(at.checked_sub(window.start)?).ok()?;
+            let end = from.checked_add(size)?;
+            (end <= window.bytes.len()).then_some(from..end)
+        };
+        let range = if let Some(range) = inside(self) {
+            range
+        } else {
+            let left = source.len() - at;
+            let whole = left.min(size.max(64 << 10) as u64) as usize;
+            self.bytes.resize(whole, 0);
+            self.start = at;
+            source.read_at(at, &mut self.bytes)?;
+            0..size
+        };
+        Ok(Some(&self.bytes[range]))
     }
 }
 

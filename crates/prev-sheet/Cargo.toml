@@ -21,4 +21,7 @@ miniz_oxide = { version = "0.8", default-features = false, features = ["with-all
 # crates already; ruzstd is in Rust, small, and only decodes.
 brotli-decompressor = { version = "5", default-features = false, features = ["std"] }
 flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
+# For the character sets of old datasets and Excel files. Medical images bring
+# it in already.
+encoding = "0.2"
 ruzstd = { version = "0.9", default-features = false, features = ["std"] }
