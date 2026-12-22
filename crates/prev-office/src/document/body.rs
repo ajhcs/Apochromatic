@@ -933,6 +933,79 @@ fn single(b: &mut Builder<'_, '_>, tag: &Tag<'_>, direct: &RPr, style: u32) {
     }
 }
 
+/// One word over another as `EQ \o(\s\up 9(reading),words)` writes it, which
+/// is how Word has kept readings since before `w:ruby`. With `\ac` the first
+/// is a circle around the words, of which only the words are shown.
+struct OldReading<'a> {
+    reading: Option<(&'a str, f32)>,
+    words: &'a str,
+    size: Option<f32>,
+    align: GuideAlign,
+}
+
+impl<'a> OldReading<'a> {
+    fn of(instr: &'a str) -> Option<Self> {
+        let rest = instr.trim();
+        let rest = rest.get(2..).filter(|_| {
+            let name = rest.get(..2);
+            name.is_some_and(|name| name.eq_ignore_ascii_case("eq"))
+        })?;
+        let (switches, inside) = rest.split_once('(')?;
+        let (first, words) = inside.trim_end().strip_suffix(')')?.rsplit_once(',')?;
+        if !switches.contains("\\o") || words.is_empty() || words.contains(['\\', '(', ')']) {
+            return None;
+        }
+        let number = |name: &str| {
+            let digits = switches.split_once(name)?.1;
+            let end = digits.find(|c: char| !c.is_ascii_digit());
+            digits.get(..end.unwrap_or(digits.len()))?.parse().ok()
+        };
+        let raised = first.trim().strip_prefix("\\s\\up");
+        let reading = raised.and_then(|raised| {
+            let (height, reading) = raised.strip_suffix(')')?.split_once('(')?;
+            let height: f32 = height.trim().parse().ok()?;
+            Some((reading, height)).filter(|_| height.abs() < 500.0)
+        });
+        if reading.is_none() && !switches.contains("\\ac") {
+            return None;
+        }
+        Some(OldReading {
+            reading,
+            words,
+            size: number("hps").map(|size: f32| size / 2.0),
+            align: match number("jc") {
+                Some(1.0) => GuideAlign::Letters,
+                Some(2.0) => GuideAlign::Spaced,
+                Some(3.0) => GuideAlign::Left,
+                Some(4.0) => GuideAlign::Right,
+                _ => GuideAlign::Center,
+            },
+        })
+    }
+
+    fn put(&self, b: &mut Builder<'_, '_>, style: u32) {
+        let start = b.text.len() as u32;
+        b.push(self.words, style);
+        let end = b.text.len() as u32;
+        let Some((reading, raise)) = self.reading.filter(|_| end > start) else {
+            return;
+        };
+        let Some(made) = b.styles.get(style as usize) else {
+            return;
+        };
+        let mut made = (**made).clone();
+        made.size = self.size.filter(|s| *s > 0.0).unwrap_or(made.size / 2.0);
+        b.guides.push(Guide {
+            start,
+            end,
+            text: reading.trim().chars().take(200).collect(),
+            style: Arc::new(made),
+            align: self.align,
+            raise,
+        });
+    }
+}
+
 fn field_char(b: &mut Builder<'_, '_>, tag: &Tag<'_>, style: u32) {
     match tag.attr("fldCharType").as_deref() {
         Some("begin") if b.fields.len() < 1_000 => b.fields.push(Field::default()),
@@ -965,6 +1038,8 @@ fn field_char(b: &mut Builder<'_, '_>, tag: &Tag<'_>, style: u32) {
                 );
             } else if let (Some(choice), false) = (&field.choice, field.in_result) {
                 b.push(choice, style);
+            } else if let (false, Some(old)) = (field.in_result, OldReading::of(&field.instr)) {
+                old.put(b, style);
             } else if let (false, Some(kind)) = (field.in_result, field_kind(&field.instr)) {
                 b.object(Inline::Field(kind), style);
             }
@@ -1602,6 +1677,22 @@ mod tests {
         assert_eq!(guide.align, GuideAlign::Spaced);
         let last = p.spans.last().unwrap();
         assert_eq!(p.styles[last.style as usize].emphasis, Emphasis::Dot);
+
+        let old = |instr: &str| {
+            parse(&format!(
+                r#"<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText>{instr}</w:instrText></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#
+            ))
+        };
+        let blocks = old(r"EQ \* jc2 \* hps10 \o(\s\up 9(read),bc)");
+        let p = only_para(&blocks);
+        let guide = &p.guides[0];
+        assert_eq!((p.text.as_str(), guide.text.as_str()), ("bc", "read"));
+        assert_eq!((guide.style.size, guide.raise), (5.0, 9.0));
+        assert_eq!(guide.align, GuideAlign::Spaced);
+        assert_eq!(only_para(&old(r"eq \o\ac(O,b)")).text, "b");
+        for bad in ["EQ", "EQ \\o(", "EQ \\o(\\s\\up (,", "eq \\f(1,2)", "é"] {
+            assert_eq!(only_para(&old(bad)).text, "");
+        }
     }
 
     #[test]

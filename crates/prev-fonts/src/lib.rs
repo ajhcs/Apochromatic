@@ -612,7 +612,12 @@ impl Face {
 
     /// How wide a glyph is by itself, as a share of the font size.
     pub fn advance(&self, glyph: u16) -> Option<f32> {
-        let units = self.with_parsed(|face| face.glyph_hor_advance(GlyphId(glyph)))??;
+        let of = |face: &rustybuzz::ttf_parser::Face<'_>| face.glyph_hor_advance(GlyphId(glyph));
+        // What shaping needs is dear to read, and this is asked for each glyph.
+        let units = match (&self.source, &self.shaper) {
+            (Source::Fixed(_), Some(shaper)) => of(shaper),
+            _ => of(&rustybuzz::ttf_parser::Face::parse(self.source.bytes(), self.index).ok()?),
+        }?;
         Some(f32::from(units) / f32::from(self.units_per_em.max(1)))
     }
 

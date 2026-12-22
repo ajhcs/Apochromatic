@@ -394,10 +394,16 @@ fn legend_block(ctx: &Ctx<'_>, area: &mut Rect) -> Option<LegendBlock> {
     };
     let own_width = stated(|m| m.width, ctx.width);
     let own_height = stated(|m| m.height, ctx.height);
+    // In a wide and low box the names stand beside each other.
+    let widest = widths.iter().copied().fold(0.0, f32::max) + 14.0;
+    let column = list.len() as f32 * line_height;
+    let wide = own_width.is_some_and(|w| w >= 2.0 * widest)
+        && own_height.is_some_and(|height| height < column);
+    let vertical = vertical && !wide;
     let mut placed = Vec::new();
     let (mut width, mut height);
     if vertical {
-        let tall = own_height.unwrap_or(area.height);
+        let tall = own_height.unwrap_or(0.0).max(area.height);
         let rows = ((tall - 2.0 * pad) / line_height).floor().max(1.0) as usize;
         let shown = list.len().min(rows);
         list.truncate(shown);
@@ -443,7 +449,7 @@ fn legend_block(ctx: &Ctx<'_>, area: &mut Rect) -> Option<LegendBlock> {
         }
         width = widest + 2.0 * pad;
         height = (row + 1) as f32 * line_height + 2.0 * pad;
-        let most = own_height.unwrap_or(area.height * 0.4);
+        let most = own_height.unwrap_or(0.0).max(area.height * 0.4);
         if height > most {
             height = most;
             placed.retain(|(_, _, y)| *y + line_height <= height);
@@ -790,6 +796,16 @@ pub(crate) mod tests {
             bars.map(|r| r.x + r.width).fold(0.0, f32::max)
         };
         let put = r#"<c:x val="0.6"/><c:y val="0.4"/><c:w val="0.3"/><c:h val="0.3"/>"#;
+        let low = r#"<c:x val="0.6"/><c:y val="0.1"/><c:w val="0.35"/><c:h val="0.07"/>"#;
+        let legend = format!(
+            r#"<c:legend><c:legendPos val="r"/><c:layout><c:manualLayout>{low}</c:manualLayout></c:layout></c:legend>"#
+        );
+        let words = texts(&layout(&column_chart("", 2, &legend), 400.0, 300.0, &Half));
+        assert!(
+            ["A", "B"]
+                .iter()
+                .all(|name| words.iter().any(|w| w == name))
+        );
         assert!(bars_end(put, 0) < 240.0);
         assert!(bars_end(put, 1) > 300.0);
     }
