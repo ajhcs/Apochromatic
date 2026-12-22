@@ -3,7 +3,7 @@
 //! exports like any other page. They are view only.
 
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 
@@ -65,6 +65,9 @@ pub(crate) trait PageSource {
 pub(crate) struct MadePage {
     pub pdf: Vec<u8>,
     pub links: Vec<Link>,
+    /// `false` when it will look different once the source has grown to its
+    /// end.
+    pub settled: bool,
 }
 
 /// Runs `work`, turning a panic in it into `None`, so one bad page cannot
@@ -87,6 +90,8 @@ pub(crate) struct MadeDocument<S: PageSource> {
     links: RefCell<HashMap<usize, Vec<Link>>>,
     /// Whether it has been laid out in more than one go.
     grew: bool,
+    /// Pages made that will look different once it is finished.
+    unsettled: RefCell<BTreeSet<usize>>,
 }
 
 impl<S: PageSource> MadeDocument<S> {
@@ -99,6 +104,7 @@ impl<S: PageSource> MadeDocument<S> {
             kept: RefCell::new(Vec::new()),
             links: RefCell::new(HashMap::new()),
             grew: false,
+            unsettled: RefCell::default(),
         })
     }
 
@@ -151,12 +157,15 @@ impl<S: PageSource> MadeDocument<S> {
         Ok(prepared)
     }
 
-    fn make(&self, page: usize) -> Result<Prepared> {
-        let made = guard(|| self.source.page(page));
+    fn make(&self, index: usize) -> Result<Prepared> {
+        let made = guard(|| self.source.page(index));
         if let Some(Ok(page)) = &made
             && let Ok(document) = PdfDocument::from_bytes(&page.pdf)
             && let Ok(display) = page_display(&document, false)
         {
+            if !page.settled {
+                self.unsettled.borrow_mut().insert(index);
+            }
             return Ok(Prepared {
                 display,
                 links: page.links.clone(),
@@ -167,8 +176,8 @@ impl<S: PageSource> MadeDocument<S> {
             Some(Ok(_)) => "the reader made an invalid page".into(),
             None => "drawing the page failed".into(),
         };
-        eprintln!("Apochromatic: page {}: {message}", page + 1);
-        let blank = blank_pdf(self.size(page));
+        eprintln!("Apochromatic: page {}: {message}", index + 1);
+        let blank = blank_pdf(self.size(index));
         let document = PdfDocument::from_bytes(&blank).map_err(engine_error)?;
         Ok(Prepared {
             display: page_display(&document, false)?,
@@ -250,6 +259,12 @@ impl<S: PageSource> Document for MadeDocument<S> {
             Growth::Finished => {}
         }
         growth
+    }
+
+    fn outdated(&mut self) -> Vec<usize> {
+        std::mem::take(self.unsettled.get_mut())
+            .into_iter()
+            .collect()
     }
 
     fn title(&self) -> Option<String> {
@@ -592,6 +607,7 @@ mod tests {
                         point: None,
                     },
                 }],
+                settled: true,
             })
         }
 
@@ -649,6 +665,53 @@ mod tests {
         assert_eq!(document.source.made.get(), 6, "the newest is kept");
         document.display(0).unwrap();
         assert_eq!(document.source.made.get(), 7, "the oldest was let go");
+    }
+
+    #[test]
+    fn pages_that_wait_for_the_end_are_made_again_once_it_is_known() {
+        struct Growing(usize);
+        impl PageSource for Growing {
+            fn format(&self) -> &str {
+                "Growing"
+            }
+            fn count(&self) -> usize {
+                self.0
+            }
+            fn size(&self, _: usize) -> (f32, f32) {
+                (400.0, 300.0)
+            }
+            fn page(&self, index: usize) -> prev_office::Result<MadePage> {
+                let total = if self.0 < 3 { "many" } else { "3" };
+                Ok(MadePage {
+                    pdf: text_pdf(&format!("page {index} of {total}")),
+                    links: Vec::new(),
+                    settled: index != 0 || self.0 == 3,
+                })
+            }
+            fn pdf(&self, _: &[usize]) -> prev_office::Result<Vec<u8>> {
+                Err(prev_office::Error::Encrypted)
+            }
+            fn grow(&mut self) -> Growth {
+                self.0 += 1;
+                if self.0 < 3 {
+                    Growth::More
+                } else {
+                    Growth::Finished
+                }
+            }
+        }
+        let shown = |document: &MadeDocument<Growing>| {
+            let text = document.display(0).unwrap().text().unwrap();
+            format!("{:?}", text.lines).contains("3")
+        };
+        let mut document = MadeDocument::new(Growing(1)).unwrap();
+        document.display(0).unwrap();
+        assert_eq!(document.grow(), Growth::More);
+        document.display(1).unwrap();
+        assert_eq!(document.grow(), Growth::Finished);
+        assert_eq!(document.outdated(), vec![0]);
+        assert!(shown(&document));
+        assert!(document.outdated().is_empty());
     }
 
     #[test]

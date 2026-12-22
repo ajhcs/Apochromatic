@@ -38,6 +38,7 @@ impl PageSource for WordSource {
         Ok(MadePage {
             pdf: made.pdf,
             links: links(&made.links),
+            settled: made.settled,
         })
     }
 

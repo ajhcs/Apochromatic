@@ -1811,7 +1811,7 @@ impl PdfViewer {
 
     /// Renders a new thumbnail for a changed page, keeping the old one
     /// until it arrives.
-    fn refresh_preview(
+    pub(super) fn refresh_preview(
         &mut self,
         page: usize,
         display: &Arc<dyn prev_pdf::engine::PageDisplay>,

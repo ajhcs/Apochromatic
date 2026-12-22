@@ -108,6 +108,12 @@ pub trait Document {
     fn grow(&mut self) -> Growth {
         Growth::Finished
     }
+    /// Pages shown while the document grew that look different now it is
+    /// finished: "page 1 of 7" cannot be shown before the seventh is there.
+    /// Each is told once.
+    fn outdated(&mut self) -> Vec<usize> {
+        Vec::new()
+    }
     /// Page size in points after the page's own rotation.
     fn page_size(&self, index: usize) -> Result<Size>;
     /// Every page's size; engines can do this faster than page by page.
