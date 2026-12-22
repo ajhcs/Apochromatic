@@ -447,7 +447,7 @@ mod tests {
     fn a_long_table_takes_no_longer_for_its_length() {
         let cell = |at: usize| {
             let (row, column) = (at / 100, at % 100);
-            let color = if at % 2 == 0 { DARK } else { LIGHT };
+            let color = if at.is_multiple_of(2) { DARK } else { LIGHT };
             fill(column as f32 * 9.1, row as f32 * 7.3, 9.1, 7.3, color)
         };
         let cells: Vec<Fill> = (0..50_000).map(cell).collect();
