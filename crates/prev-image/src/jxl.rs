@@ -52,16 +52,22 @@ pub(super) fn decode_reader(reader: impl std::io::Read) -> Result<Decoded> {
     };
     image.request_color_encoding(encoding);
     let render = image.render_frame(0).map_err(invalid)?;
-    if let Some(pixels) = planes(&image, &render)
-        .and_then(|planes| interleave(&planes, width, height, render.orientation(), associated))
-    {
-        return Ok(still(width, height, pixels));
-    }
     // stream() applies codestream orientation. Do not rotate again from EXIF.
     let mut stream = render.stream();
     let channels = stream.channels() as usize;
     if (stream.width(), stream.height()) != (width, height) || !(1..=4).contains(&channels) {
         return Err(invalid("unexpected JPEG XL pixel layout"));
+    }
+    if let Some(planes) = planes(&image, &render) {
+        let orientation = render.orientation();
+        let mut row = vec![0.0f32; width as usize * channels];
+        render.stream().write_to_buffer(&mut row);
+        if planes.len() == channels
+            && starts_with(&planes, &row, (width, height), orientation)
+            && let Some(pixels) = interleave(&planes, width, height, orientation, associated)
+        {
+            return Ok(still(width, height, pixels));
+        }
     }
     let mut pixels = vec![0u8; count as usize * 4];
     if channels == 4 && !associated {
@@ -125,11 +131,19 @@ struct Plane<'a> {
     grid: Cow<'a, [f32]>,
     width: usize,
     height: usize,
+    /// Where the picture begins.
+    left: usize,
+    top: usize,
     /// How whole numbers stand for samples; `None` for samples from 0 to 1.
     whole: Option<BitDepth>,
 }
 
 impl Plane<'_> {
+    /// Where the pixel at a column and row of the picture is.
+    fn place(&self, (column, line): (usize, usize)) -> usize {
+        (line + self.top) * self.width + column + self.left
+    }
+
     fn sample(&self, at: usize) -> f32 {
         let value = self.grid.get(at).copied().unwrap_or(0.0);
         self.whole
@@ -160,6 +174,11 @@ fn planes<'a>(image: &JxlImage, render: &'a Render) -> Option<Vec<Plane<'a>>> {
     }) {
         return None;
     }
+    // A frame may stick out of the picture on every side. One that begins
+    // inside of it does not cover it all.
+    let frame = image.frame_header(0)?;
+    let left = usize::try_from(frame.x0.checked_neg()?).ok()?;
+    let top = usize::try_from(frame.y0.checked_neg()?).ok()?;
     let alpha = extra
         .iter()
         .zip(extra_grids)
@@ -193,10 +212,43 @@ fn planes<'a>(image: &JxlImage, render: &'a Render) -> Option<Vec<Plane<'a>>> {
                 grid,
                 width,
                 height,
+                left,
+                top,
                 whole,
             })
         })
         .collect()
+}
+
+/// Where the pixel at `x` and `y` of the upright picture is stored, as a
+/// column and a row.
+fn place(orientation: u32, (wide, high): (usize, usize), x: usize, y: usize) -> (usize, usize) {
+    match orientation {
+        2 => (wide - x - 1, y),
+        3 => (wide - x - 1, high - y - 1),
+        4 => (x, high - y - 1),
+        5 => (y, x),
+        6 => (y, wide - x - 1),
+        7 => (high - y - 1, wide - x - 1),
+        8 => (high - y - 1, x),
+        _ => (x, y),
+    }
+}
+
+/// Whether the channels, which may be larger than the picture, begin where
+/// it does. The decoder does not tell, so its own first row must agree with what
+/// the frame's header says.
+fn starts_with(planes: &[Plane], row: &[f32], size: (u32, u32), orientation: u32) -> bool {
+    let size = (size.0 as usize, size.1 as usize);
+    row.chunks_exact(planes.len())
+        .enumerate()
+        .all(|(x, pixel)| {
+            let place = place(orientation, size, x, 0);
+            planes
+                .iter()
+                .zip(pixel)
+                .all(|(plane, value)| plane.sample(plane.place(place)) == *value)
+        })
 }
 
 /// Puts channels together as upright RGBA rows, on all threads.
@@ -213,10 +265,16 @@ fn interleave(
     } else {
         (wide, high)
     };
-    if planes
-        .iter()
-        .any(|plane| (plane.width, plane.height) != stored)
-    {
+    if planes.iter().any(|plane| {
+        plane.width < plane.left.saturating_add(stored.0)
+            || plane.height < plane.top.saturating_add(stored.1)
+    }) {
+        return None;
+    }
+    // All channels are stored alike, so that one place serves them all.
+    let first = planes.first()?;
+    let layout = |plane: &Plane| (plane.width, plane.left, plane.top);
+    if planes.iter().any(|plane| layout(plane) != layout(first)) {
         return None;
     }
     let (colors, alpha) = match planes {
@@ -226,28 +284,13 @@ fn interleave(
         [red, green, blue, alpha] => ([red, green, blue], Some(alpha)),
         _ => return None,
     };
-    let across = stored.0;
-    // Where the pixel at x and y is stored.
-    let place = |x: usize, y: usize| {
-        let (x, y) = match orientation {
-            2 => (wide - x - 1, y),
-            3 => (wide - x - 1, high - y - 1),
-            4 => (x, high - y - 1),
-            5 => (y, x),
-            6 => (y, wide - x - 1),
-            7 => (high - y - 1, wide - x - 1),
-            8 => (high - y - 1, x),
-            _ => (x, y),
-        };
-        y * across + x
-    };
     let mut pixels = vec![0u8; wide * high * 4];
     pixels
         .par_chunks_exact_mut(wide * 4)
         .enumerate()
         .for_each(|(y, row)| {
             for (x, out) in row.as_chunks_mut::<4>().0.iter_mut().enumerate() {
-                let at = place(x, y);
+                let at = first.place(place(orientation, (wide, high), x, y));
                 let [red, green, blue] = if let (true, Some(alpha)) = (associated, alpha) {
                     let alpha = alpha.sample(at);
                     let scale = if alpha > 0.0 { 255.0 / alpha } else { 0.0 };
@@ -301,12 +344,16 @@ mod tests {
 
     #[test]
     fn every_orientation_is_turned_upright() {
-        // Stored as 1 2 3 over 4 5 6.
-        let grid: Vec<f32> = (1..=6u8).map(f32::from).collect();
+        // Stored as 1 2 3 over 4 5 6 in the corner of a larger frame.
+        let grid: Vec<f32> = [99u8, 99, 99, 99, 99, 1, 2, 3, 99, 4, 5, 6]
+            .map(f32::from)
+            .to_vec();
         let plane = Plane {
             grid: Cow::Borrowed(&grid),
-            width: 3,
-            height: 2,
+            width: 4,
+            height: 3,
+            left: 1,
+            top: 1,
             whole: Some(BitDepth::IntegerSample { bits_per_sample: 8 }),
         };
         for (orientation, expected) in [
@@ -324,6 +371,12 @@ mod tests {
             let pixels = interleave(planes, width, height, orientation, false).unwrap();
             let levels: Vec<u8> = pixels.iter().step_by(4).copied().collect();
             assert_eq!(levels, expected, "orientation {orientation}");
+            let row: Vec<f32> = expected[..width as usize]
+                .iter()
+                .map(|level| *level as f32 / 255.0)
+                .collect();
+            assert!(starts_with(planes, &row, (width, height), orientation));
+            assert!(!starts_with(planes, &[0.5], (width, height), orientation));
         }
     }
 
