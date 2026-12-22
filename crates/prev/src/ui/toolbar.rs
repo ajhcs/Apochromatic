@@ -1,13 +1,14 @@
-//! Shared, responsive action bar for document windows. The viewport controls
-//! stay at the start and edit actions at the end, even as groups move to More.
+//! Shared, responsive action bar for document windows. What opens and finds
+//! the way is at the start, the view in the middle and what is done with the
+//! document at the end, even as groups move to More.
 
 use std::cell::Cell;
 
-use iced::widget::{container, space, text, text_input};
+use iced::widget::{column, container, space, text, text_input};
 use iced::{Center, Element, Fill};
 
-use super::button::{self, Kind, Size};
-use super::component::{self, TOOL_WIDTH, TOOLBAR_GAP};
+use super::button::{self, Kind};
+use super::component::{self, DIVIDER_WIDTH, GROUP_GAP, TOOL_WIDTH};
 use super::{Icon, Type, font, style};
 
 /// Groups move to More in this order. Keep navigation and editing available
@@ -15,8 +16,6 @@ use super::{Icon, Type, font, style};
 #[derive(Clone, Copy)]
 pub(crate) enum Priority {
     Details,
-    Display,
-    Flip,
     Rotate,
     Options,
     Inspect,
@@ -32,19 +31,102 @@ pub(crate) enum Priority {
     Open,
 }
 
-const SEARCH_WIDTH: f32 = 204.0;
-const SEARCH_MAX: f32 = 350.0;
-const GROUP_GAP: f32 = 4.0;
-const ZOOM_LABEL: f32 = 54.0;
+const SEARCH_WIDTH: f32 = 210.0;
+const SEARCH_MAX: f32 = 260.0;
+const ZOOM_LABEL: f32 = 50.0;
+/// The widest a group in More that is not a list of commands gets.
+const MENU_FIELD: f32 = 260.0;
 
 fn group_width(count: usize) -> f32 {
     TOOL_WIDTH * count as f32 + GROUP_GAP * count.saturating_sub(1) as f32
 }
 
+/// A command: an icon with a tooltip on the bar, and a named row in More.
+pub(crate) struct Tool<Message> {
+    icon: Icon,
+    label: String,
+    selected: bool,
+    /// Without its tooltip.
+    untold: bool,
+    message: Option<Message>,
+}
+
+impl<Message: Clone> Tool<Message> {
+    pub fn new(icon: Icon, label: impl Into<String>, message: Option<Message>) -> Self {
+        Self {
+            icon,
+            label: label.into(),
+            selected: false,
+            untold: false,
+            message,
+        }
+    }
+
+    pub fn selected(mut self, selected: bool) -> Self {
+        self.selected = selected;
+        self
+    }
+
+    /// Leaves the tooltip out, for buttons beside an open menu, which it
+    /// would cover.
+    pub fn untold(mut self, untold: bool) -> Self {
+        self.untold = untold;
+        self
+    }
+
+    fn on_bar<'a>(self) -> Element<'a, Message>
+    where
+        Message: 'a,
+    {
+        let button = super::icon_button(self.icon)
+            .selected(self.selected)
+            .on_press_maybe(self.message);
+        if self.untold {
+            button.into()
+        } else {
+            component::tip(button, self.label)
+        }
+    }
+
+    /// The width of its row in More: the label, the icon and the space
+    /// around both.
+    fn row_width(&self) -> f32 {
+        font::measure(&self.label, Type::LabelLarge).ceil() + TOOL_WIDTH + 28.0
+    }
+
+    fn in_menu<'a>(self) -> Element<'a, Message>
+    where
+        Message: 'a,
+    {
+        component::list_row(
+            Some(self.icon),
+            self.label,
+            0.0,
+            self.selected,
+            self.message,
+        )
+        .into()
+    }
+}
+
+/// The command every toolbar starts with.
+pub(crate) fn open_file<Message: Clone>(message: Message) -> Tool<Message> {
+    Tool::new(Icon::FolderOpen, crate::fl!("action-open"), Some(message))
+}
+
+enum Content<'a, Message> {
+    Tools(Vec<Tool<Message>>),
+    /// A command that shows its name on the bar too.
+    Named(Tool<Message>),
+    Custom(Element<'a, Message>),
+}
+
 struct Slot<'a, Message> {
-    content: Option<Element<'a, Message>>,
+    content: Content<'a, Message>,
     width: f32,
     priority: Priority,
+    /// Told from what is before it by a hairline.
+    divided: bool,
 }
 
 struct Search<'a, Message: Clone> {
@@ -58,36 +140,38 @@ struct Search<'a, Message: Clone> {
 impl<'a, Message: Clone + 'a> Search<'a, Message> {
     fn view(self, width: f32) -> Element<'a, Message> {
         // Leave the entire field available to type until there are results.
-        let mut end = Vec::new();
-        if !self.status.is_empty() {
-            end.push(
-                super::styled(self.status, Type::LabelMedium)
-                    .style(style::on_surface_variant)
-                    .wrapping(text::Wrapping::None)
-                    .into(),
-            );
+        if self.status.is_empty() && self.navigate.is_none() {
+            return component::search_bar(self.input, None, width);
         }
+        let mut room = font::measure(&self.status, Type::LabelMedium).ceil() + 8.0;
+        let mut end = crate::row![
+            super::styled(self.status, Type::LabelMedium)
+                .style(style::on_surface_variant)
+                .wrapping(text::Wrapping::None)
+        ]
+        .align_y(Center);
         if let Some((previous, next)) = self.navigate {
             for (icon, message) in [
                 (Icon::KeyboardArrowUp, previous),
                 (Icon::KeyboardArrowDown, next),
             ] {
-                end.push(
-                    super::icon_button(icon)
-                        .size(Size::ExtraSmall)
-                        .on_press(message)
-                        .into(),
-                );
+                end = end.push(super::icon_button(icon).width(26).on_press(message));
+                room += 26.0;
             }
         }
-        component::search_bar(self.input, end, width)
+        let end = container(end).width(room).align_right(room);
+        component::search_bar(self.input, Some((end.into(), room)), width)
     }
 }
 
 pub(crate) struct Toolbar<'a, Message: Clone> {
     width: f32,
     slots: Vec<Slot<'a, Message>>,
+    /// Where the groups in the middle and those at the end begin.
+    view_start: Option<usize>,
     actions_start: usize,
+    /// Commands kept in More whatever the width.
+    menu: Vec<Vec<Tool<Message>>>,
     search: Option<Search<'a, Message>>,
     window_buttons: Option<Element<'a, Message>>,
 }
@@ -97,13 +181,10 @@ impl<'a, Message: Clone + 'a> Toolbar<'a, Message> {
         let window_buttons = super::window_buttons(fullscreen, toggle, close);
         let reserved = window_buttons
             .as_ref()
-            .map_or(0.0, |_| super::WINDOW_BUTTONS_WIDTH + TOOLBAR_GAP);
+            .map_or(0.0, |_| group_width(2) + GROUP_GAP);
         Self {
-            width: width - reserved,
-            slots: Vec::new(),
-            actions_start: 0,
-            search: None,
             window_buttons,
+            ..Self::secondary(width - reserved)
         }
     }
 
@@ -111,32 +192,56 @@ impl<'a, Message: Clone + 'a> Toolbar<'a, Message> {
         Self {
             width,
             slots: Vec::new(),
+            view_start: None,
             actions_start: 0,
+            menu: Vec::new(),
             search: None,
             window_buttons: None,
         }
     }
 
-    pub fn push(&mut self, content: Element<'a, Message>, width: f32, priority: Priority) {
+    fn slot(&mut self, content: Content<'a, Message>, width: f32, priority: Priority) {
         self.slots.push(Slot {
-            content: Some(content),
+            content,
             width,
             priority,
+            divided: false,
         });
     }
 
-    pub fn group(
-        &mut self,
-        items: impl IntoIterator<Item = Element<'a, Message>>,
-        priority: Priority,
-    ) {
-        let buttons: Vec<_> = items.into_iter().collect();
-        let width = group_width(buttons.len());
-        self.push(component::glass_group(buttons), width, priority);
+    pub fn push(&mut self, content: Element<'a, Message>, width: f32, priority: Priority) {
+        self.slot(Content::Custom(content), width, priority);
     }
 
-    pub fn tool(&mut self, content: Element<'a, Message>, priority: Priority) {
-        self.push(component::glass_tool(content), TOOL_WIDTH, priority);
+    pub fn group(&mut self, tools: impl IntoIterator<Item = Tool<Message>>, priority: Priority) {
+        let tools: Vec<_> = tools.into_iter().collect();
+        let width = group_width(tools.len());
+        self.slot(Content::Tools(tools), width, priority);
+    }
+
+    pub fn tool(&mut self, tool: Tool<Message>, priority: Priority) {
+        self.group([tool], priority);
+    }
+
+    /// Sets the last group off from the one before it with a hairline.
+    pub fn divided(&mut self) {
+        if let Some(slot) = self.slots.last_mut() {
+            slot.divided = true;
+            slot.width += DIVIDER_WIDTH + GROUP_GAP;
+        }
+    }
+
+    /// Commands that are only in More.
+    pub fn in_more(&mut self, tools: impl IntoIterator<Item = Tool<Message>>) {
+        let tools: Vec<_> = tools.into_iter().collect();
+        if !tools.is_empty() {
+            self.menu.push(tools);
+        }
+    }
+
+    /// Start the controls of the view, in the middle of the bar.
+    pub fn view(&mut self) {
+        self.view_start = Some(self.slots.len());
     }
 
     /// Start the actions aligned with the trailing edge.
@@ -155,7 +260,7 @@ impl<'a, Message: Clone + 'a> Toolbar<'a, Message> {
     ) {
         let reset = component::tip(
             button::custom(
-                Kind::Standard,
+                Kind::Plain,
                 super::styled(percent, Type::LabelLarge)
                     .align_x(Center)
                     .wrapping(text::Wrapping::None),
@@ -166,7 +271,7 @@ impl<'a, Message: Clone + 'a> Toolbar<'a, Message> {
             reset.0,
         );
         self.push(
-            component::glass_group([
+            component::group([
                 component::tool(Icon::ZoomOut, out.0, out.1),
                 reset,
                 component::tool(Icon::ZoomIn, zoom_in.0, zoom_in.1),
@@ -176,62 +281,43 @@ impl<'a, Message: Clone + 'a> Toolbar<'a, Message> {
         );
     }
 
-    /// Markup has its own undo and redo. Reserve the same width either way
-    /// so opening markup leaves its toggle exactly under the pointer.
+    /// Undo and redo, once there is something to undo. The markup bar has
+    /// its own.
     pub fn history(
         &mut self,
         markup: bool,
         undo: (String, Option<Message>),
         redo: (String, Option<Message>),
     ) {
-        self.slots.push(Slot {
-            content: (!markup).then(|| {
-                component::glass_group([
-                    component::tool(Icon::Undo, undo.0, undo.1),
-                    component::tool(Icon::Redo, redo.0, redo.1),
-                ])
-            }),
-            width: group_width(2),
-            priority: Priority::History,
-        });
-    }
-
-    pub fn edit(&mut self, label: String, active: bool, toggle: Option<Message>) {
-        // Label, horizontal padding, leading icon and gap. In narrow windows
-        // and for long translations, retain the icon and a full tooltip.
-        let width = font::measure(&label, Type::LabelLarge).ceil() + 32.0 + 20.0 + 8.0;
-        if width <= self.width * 0.17 {
-            self.push(
-                component::glass_tool(
-                    button::with_icon(Kind::Tonal, Icon::EditDocument, label)
-                        .selected(active)
-                        .on_press_maybe(toggle),
-                ),
-                width,
-                Priority::Edit,
-            );
-        } else {
-            self.tool(
-                component::tip(
-                    super::icon_button(Icon::EditDocument)
-                        .kind(Kind::Tonal)
-                        .selected(active)
-                        .on_press_maybe(toggle),
-                    label,
-                ),
-                Priority::Edit,
+        if !markup && (undo.1.is_some() || redo.1.is_some()) {
+            self.group(
+                [
+                    Tool::new(Icon::Undo, undo.0, undo.1),
+                    Tool::new(Icon::Redo, redo.0, redo.1),
+                ],
+                Priority::History,
             );
         }
     }
 
+    pub fn edit(&mut self, label: String, active: bool, toggle: Option<Message>) {
+        // Label, side padding, icon and gap. In narrow windows and for long
+        // translations, retain the icon and a full tooltip.
+        let width = font::measure(&label, Type::LabelLarge).ceil() + 18.0 + 27.0 + 1.0;
+        let tool = Tool::new(Icon::EditDocument, label, toggle).selected(active);
+        if width <= self.width * 0.17 {
+            self.slot(Content::Named(tool), width, Priority::Edit);
+        } else {
+            self.tool(tool, Priority::Edit);
+        }
+    }
+
     pub fn options(&mut self, floating: Message, settings: (String, Message)) {
-        self.group(
-            [
-                component::floating_bars_toggle(floating),
-                component::tool(Icon::Settings, settings.0, Some(settings.1)),
-            ],
-            Priority::Options,
-        );
+        let (icon, label) = component::floating_bars_command();
+        self.in_more([
+            Tool::new(icon, label, Some(floating)),
+            Tool::new(Icon::Settings, settings.0, Some(settings.1)),
+        ]);
     }
 
     pub fn search(
@@ -258,7 +344,15 @@ impl<'a, Message: Clone + 'a> Toolbar<'a, Message> {
             .iter()
             .map(|slot| (slot.width, Some(slot.priority as u8)))
             .collect();
-        let shown = component::fitting_slots(self.width, &widths);
+        // With commands of its own, More is always there.
+        let more = TOOL_WIDTH + GROUP_GAP;
+        let always = !self.menu.is_empty();
+        let room = self.width - if always { more } else { 0.0 };
+        let shown = if always {
+            fitting_beside_more(room, &widths)
+        } else {
+            component::fitting_slots(room, &widths)
+        };
         if let Some(search) = self.search {
             let index = search.index;
             search.in_more.set(!shown[index]);
@@ -267,41 +361,85 @@ impl<'a, Message: Clone + 'a> Toolbar<'a, Message> {
                     .iter()
                     .zip(&shown)
                     .filter(|(_, shown)| **shown)
-                    .map(|((width, _), _)| width + TOOLBAR_GAP)
+                    .map(|((width, _), _)| width + GROUP_GAP)
                     .sum();
-                let more = if shown.contains(&false) {
-                    TOOL_WIDTH + TOOLBAR_GAP
+                let more = if shown.contains(&false) && !always {
+                    more
                 } else {
                     0.0
                 };
-                (SEARCH_WIDTH + self.width - used - more).clamp(SEARCH_WIDTH, SEARCH_MAX)
+                (SEARCH_WIDTH + room - used - more).clamp(SEARCH_WIDTH, SEARCH_MAX)
             } else {
-                // The menu has its own horizontal padding.
-                (self.width - 32.0).clamp(SEARCH_WIDTH, 288.0)
+                MENU_FIELD
             };
-            self.slots[index].content = Some(search.view(width));
+            self.slots[index].content = Content::Custom(search.view(width));
+            self.slots[index].width = width;
         }
-        let mut bar = crate::line![].spacing(TOOLBAR_GAP).align_y(Center);
+        let mut bar = crate::line![].spacing(GROUP_GAP).align_y(Center);
         let mut hidden = Vec::new();
+        let mut menu_width: f32 = 0.0;
+        let mut first = true;
         for (index, (slot, visible)) in self.slots.into_iter().zip(shown).enumerate() {
-            if index == self.actions_start {
+            if index == self.actions_start || Some(index) == self.view_start {
                 bar = bar.push(space::horizontal());
+                first = true;
             }
-            let Some(content) = slot.content else {
-                continue;
-            };
             if visible {
-                bar = bar.push(content);
+                if slot.divided && !first {
+                    bar = bar.push(component::toolbar_divider());
+                }
+                first = false;
+                bar = bar.push(match slot.content {
+                    Content::Tools(tools) => component::group(tools.into_iter().map(Tool::on_bar)),
+                    Content::Named(tool) => button::with_icon(Kind::Plain, tool.icon, tool.label)
+                        .selected(tool.selected)
+                        .on_press_maybe(tool.message)
+                        .into(),
+                    Content::Custom(content) => content,
+                });
             } else {
-                hidden.push(content);
+                match slot.content {
+                    Content::Tools(tools) => hidden.push(command_rows(tools, &mut menu_width)),
+                    Content::Named(tool) => {
+                        hidden.push(command_rows(vec![tool], &mut menu_width));
+                    }
+                    Content::Custom(content) => {
+                        menu_width = menu_width.max(slot.width.min(MENU_FIELD));
+                        hidden.push(content);
+                    }
+                }
             }
+        }
+        for tools in self.menu {
+            hidden.push(command_rows(tools, &mut menu_width));
         }
         if !hidden.is_empty() {
-            bar = bar.push(component::overflow(hidden, open, toggle, close));
+            bar = bar.push(component::overflow(hidden, menu_width, open, toggle, close));
         }
         if let Some(buttons) = self.window_buttons {
             bar = bar.push(buttons);
         }
         container(bar).height(Fill).align_y(Center).into()
     }
+}
+
+/// [`component::fitting_slots`] for a bar whose "More" button is there
+/// anyway, and not in `room`.
+fn fitting_beside_more(room: f32, slots: &[(f32, Option<u8>)]) -> Vec<bool> {
+    let all: f32 = slots.iter().map(|(width, _)| width + GROUP_GAP).sum();
+    if all <= room {
+        return vec![true; slots.len()];
+    }
+    component::fitting_slots(room + TOOL_WIDTH + GROUP_GAP, slots)
+}
+
+/// Commands as the rows of a menu, which is made wide enough for them.
+fn command_rows<'a, Message: Clone + 'a>(
+    tools: Vec<Tool<Message>>,
+    width: &mut f32,
+) -> Element<'a, Message> {
+    for tool in &tools {
+        *width = width.max(tool.row_width());
+    }
+    column(tools.into_iter().map(Tool::in_menu)).into()
 }

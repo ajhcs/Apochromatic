@@ -20,8 +20,8 @@ use crate::i18n::Describe;
 use crate::image::editor::spawn;
 use crate::pdf::export::{self, Format};
 use crate::pdf::viewer::{PdfMessage, PdfViewer, Pick};
-use crate::ui::button::{self, Kind as ButtonKind};
-use crate::ui::component::{self, Backdrop};
+use crate::ui::button::Kind as ButtonKind;
+use crate::ui::component;
 use crate::ui::dropdown::{self, Entry};
 use crate::ui::{self, Icon, Type, style};
 
@@ -522,7 +522,6 @@ impl PdfWindow {
 
     fn pages_dropdown<'a>(&'a self, items: Vec<Entry<Message>>) -> Element<'a, Message> {
         dropdown::icon_menu(Icon::Stacks, items)
-            .size(button::Size::Small)
             .tip(crate::fl!("pages-menu"))
             .open(self.menu == Some(Menu::Pages), |open| {
                 Message::Menu(open.then_some(Menu::Pages))
@@ -570,7 +569,7 @@ impl PdfWindow {
             crate::fl!("pages-redact-title"),
             crate::fl!("pages-redact-body", count = count),
             vec![
-                ui::button(ButtonKind::Text, crate::fl!("common-cancel"))
+                ui::button(ButtonKind::Outlined, crate::fl!("common-cancel"))
                     .on_press(Message::ConfirmRedactions(false))
                     .into(),
                 ui::button(ButtonKind::Filled, crate::fl!("pages-redact-apply"))
@@ -733,17 +732,11 @@ impl PdfWindow {
             return base;
         };
         let send = |message: ExportMessage| Message::Export(message);
-        let formats = component::connected(
-            Format::ALL
-                .iter()
-                .map(|format| {
-                    ui::button(ButtonKind::Tonal, format.label())
-                        .size(button::Size::ExtraSmall)
-                        .selected(export.format == *format)
-                        .on_press(send(ExportMessage::Format(*format)))
-                })
-                .collect(),
-        );
+        let formats = component::group(Format::ALL.iter().map(|format| {
+            ui::button(ButtonKind::Plain, format.label())
+                .selected(export.format == *format)
+                .on_press(send(ExportMessage::Format(*format)))
+        }));
         let check = |label: String, checked: bool, message: fn(bool) -> ExportMessage| {
             iced::widget::checkbox(checked)
                 .label(label)
@@ -753,7 +746,7 @@ impl PdfWindow {
         let selected = viewer.target_pages().len();
         let pages_label = crate::fl!("pages-export-selected-only", count = selected);
         let mut body = column![
-            ui::styled(crate::fl!("pages-export-title"), Type::HeadlineSmall),
+            ui::styled(crate::fl!("pages-export-title"), Type::TitleLarge),
             component::section(crate::fl!("pages-export-format")),
             formats,
         ]
@@ -785,7 +778,6 @@ impl PdfWindow {
                 body = body.push(component::text_field(
                     crate::i18n::lasting(crate::fl!("pages-export-password")),
                     &export.password,
-                    Backdrop::ContainerHigh,
                     |input| {
                         input
                             .secure(true)
@@ -795,7 +787,6 @@ impl PdfWindow {
                 body = body.push(component::text_field(
                     crate::i18n::lasting(crate::fl!("pages-export-verify-password")),
                     &export.confirm,
-                    Backdrop::ContainerHigh,
                     |input| {
                         input
                             .secure(true)
@@ -806,33 +797,23 @@ impl PdfWindow {
             }
         } else {
             body = body.push(component::section(crate::fl!("pages-export-resolution")));
-            body = body.push(component::connected(
-                export::RESOLUTIONS
-                    .iter()
-                    .map(|dpi| {
-                        ui::button(
-                            ButtonKind::Tonal,
-                            crate::fl!("pages-export-dpi", dpi = (dpi.round() as i64)),
-                        )
-                        .size(button::Size::ExtraSmall)
-                        .selected(export.dpi == *dpi)
-                        .on_press(send(ExportMessage::Dpi(*dpi)))
-                    })
-                    .collect(),
-            ));
+            body = body.push(component::group(export::RESOLUTIONS.iter().map(|dpi| {
+                ui::button(
+                    ButtonKind::Plain,
+                    crate::fl!("pages-export-dpi", dpi = (dpi.round() as i64)),
+                )
+                .selected(export.dpi == *dpi)
+                .on_press(send(ExportMessage::Dpi(*dpi)))
+            })));
             if export.format == Format::Jpeg {
                 body = body.push(component::section(crate::fl!("pages-export-quality")));
-                body = body.push(component::connected(
-                    export::qualities()
-                        .into_iter()
-                        .map(|(label, quality)| {
-                            ui::button(ButtonKind::Tonal, label)
-                                .size(button::Size::ExtraSmall)
-                                .selected(export.quality == quality)
-                                .on_press(send(ExportMessage::Quality(quality)))
-                        })
-                        .collect(),
-                ));
+                body = body.push(component::group(export::qualities().into_iter().map(
+                    |(label, quality)| {
+                        ui::button(ButtonKind::Plain, label)
+                            .selected(export.quality == quality)
+                            .on_press(send(ExportMessage::Quality(quality)))
+                    },
+                )));
             }
             let note = if export.format.is_multipage() {
                 crate::fl!("pages-export-one-file")
@@ -857,7 +838,7 @@ impl PdfWindow {
         body = body.push(
             row![
                 space::horizontal(),
-                ui::button(ButtonKind::Text, crate::fl!("common-cancel"))
+                ui::button(ButtonKind::Outlined, crate::fl!("common-cancel"))
                     .on_press(send(ExportMessage::Cancel)),
                 ui::button(ButtonKind::Filled, crate::fl!("pages-export-choose"))
                     .on_press(send(ExportMessage::Choose)),
@@ -868,11 +849,7 @@ impl PdfWindow {
         let card = container(body).padding(24).style(style::dialog);
         iced::widget::stack![
             base,
-            iced::widget::opaque(
-                container(ui::enter::grow(card))
-                    .center(Fill)
-                    .style(style::scrim)
-            )
+            iced::widget::opaque(container(card).center(Fill).style(style::scrim))
         ]
         .into()
     }

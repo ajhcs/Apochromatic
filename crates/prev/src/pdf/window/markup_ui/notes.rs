@@ -137,12 +137,7 @@ impl canvas::Program<Message> for Paper {
 }
 
 fn note_button(glyph: Icon, message: Message, label: String) -> Element<'static, Message> {
-    component::tip_above(
-        ui::icon_button(glyph)
-            .size(button::Size::ExtraSmall)
-            .on_press(message),
-        label,
-    )
+    component::tip_above(ui::icon_button(glyph).on_press(message), label)
 }
 
 pub(super) fn note_card<'a>(
@@ -285,7 +280,6 @@ pub(super) fn note_entry<'a>(
         row![marker, labels].spacing(10).align_y(Center),
     )
     .selected(selected)
-    .shape(button::Shape::Square)
     .height(64.0)
     .width(Fill)
     .on_press(Message::ShowAnnotation(page, annotation.id.clone()))

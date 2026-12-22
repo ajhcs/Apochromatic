@@ -396,7 +396,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
             let shadow = if self.backdrop.is_some() {
                 Shadow::default()
             } else {
-                crate::ui::elevation::shadow(&crate::ui::Scheme::of(theme), 2)
+                crate::ui::elevation::page(&crate::ui::Scheme::of(theme))
             };
             // Quads soften their edges over about a pixel, so the white
             // backing sits a device pixel inside the page, where the tiles

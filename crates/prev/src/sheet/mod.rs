@@ -37,7 +37,7 @@ use worker::{Command, CopyFailure, Direction, Event, ReadRequest, Worker};
 
 use crate::filetype::Sheets;
 use crate::shortcuts::Action;
-use crate::ui::button::{self, Kind, Shape};
+use crate::ui::button::{self, Kind};
 use crate::ui::dropdown::{self, Entry};
 use crate::ui::motion::{Motion, Spring};
 use crate::ui::{self, Icon, Type, component, style};
@@ -93,6 +93,10 @@ pub enum Effect {
     /// Replace this window's grid with the text editor on the same file.
     OpenAsText(PathBuf),
 }
+
+/// The width of the box for a cell to go to, and the height of a tab.
+const GOTO: f32 = 84.0;
+const TAB: f32 = 28.0;
 
 /// What the pointer holds.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -1622,7 +1626,7 @@ impl SheetWindow {
                 };
                 let message = component::empty_state(Icon::Error, headline, supporting);
                 let reload = container(
-                    button::button(Kind::Tonal, crate::fl!("sheet-reload"))
+                    button::button(Kind::Outlined, crate::fl!("sheet-reload"))
                         .on_press(Message::Reload),
                 )
                 .center_x(Fill)
@@ -1716,7 +1720,7 @@ impl SheetWindow {
         container(iced::widget::responsive(|size| self.strip_at(size.width)))
             .height(STRIP)
             .width(Fill)
-            .style(style::surface_container_low)
+            .style(style::side)
             .into()
     }
 
@@ -1766,7 +1770,7 @@ impl SheetWindow {
     fn tab_strip(&self) -> Element<'_, Message> {
         let tabs = self.tabs.iter().enumerate().map(|(index, tab)| {
             let selected = index == self.active;
-            let body = button::custom(
+            button::custom(
                 Kind::Tab,
                 container(
                     ui::styled(tab.name.as_str(), Type::LabelLarge)
@@ -1774,23 +1778,10 @@ impl SheetWindow {
                 )
                 .padding([0.0, TAB_SIDE - 4.0]),
             )
-            .shape(Shape::Flat)
             .selected(selected)
-            .height(STRIP)
-            .on_press(Message::SelectSheet(index));
-            // The indicator hangs from the grid's edge, on the side of the
-            // sheet it names.
-            let indicator = container(space().height(3))
-                .width(Fill)
-                .style(move |theme: &Theme| {
-                    let mut look = container::Style::default();
-                    if selected {
-                        look.background = Some(ui::Scheme::of(theme).primary.into());
-                        look.border = iced::border::rounded(iced::border::bottom(3));
-                    }
-                    look
-                });
-            iced::widget::stack![body, container(indicator).padding([0.0, TAB_SIDE])].into()
+            .height(TAB)
+            .on_press(Message::SelectSheet(index))
+            .into()
         });
         let (offset, width, full) = self.tabs_at;
         let scroll = iced::widget::scrollable(iced::widget::row(tabs).spacing(2).align_y(Center))
@@ -1815,7 +1806,7 @@ impl SheetWindow {
                     .height(Fill),
             )
             .style(move |theme: &Theme| {
-                let color = ui::Scheme::of(theme).surface_container_low;
+                let color = ui::Scheme::of(theme).side;
                 container::Style {
                     background: Some(
                         iced::gradient::Linear::new(iced::Degrees(angle))
@@ -1964,51 +1955,28 @@ impl SheetWindow {
             Message::ToggleFullscreen,
             Message::CloseWindow,
         );
-        bar.group([ui::open_file(Message::Open)], Priority::Open);
+        bar.group([ui::toolbar::open_file(Message::Open)], Priority::Open);
 
         let reference = self.viewer.reference();
         let goto = text_input("", self.goto_input.as_deref().unwrap_or(&reference))
             .id(self.goto_field.clone())
             .on_input(Message::GoToChanged)
             .on_submit(Message::GoToSubmitted)
-            .style(style::bare_field)
+            .style(style::field)
             .align_x(Center)
             .size(14)
-            .padding([5, 4])
-            .width(84);
+            .line_height(iced::widget::text::LineHeight::Absolute(20.0.into()))
+            .padding(component::FIELD_PADDING)
+            .width(GOTO);
         bar.push(
             {
                 let _reading = ui::dir::reading();
-                // The search field's quiet pill, smaller: a place to type.
-                let field = container(goto)
-                    .padding([0, 8])
-                    .height(30)
-                    .align_y(Center)
-                    .style(|theme: &Theme| {
-                        let scheme = ui::Scheme::of(theme);
-                        container::Style {
-                            background: Some(
-                                ui::faded(scheme.surface_container_lowest, 0.22).into(),
-                            ),
-                            border: iced::Border {
-                                radius: 15.0.into(),
-                                width: 1.0,
-                                color: ui::faded(scheme.outline, 0.24),
-                            },
-                            ..container::Style::default()
-                        }
-                    });
-                component::glass_tool(component::tip(
-                    container(field)
-                        .padding([0, 6])
-                        .height(component::TOOL_WIDTH)
-                        .align_y(Center),
-                    crate::fl!("sheet-go-to"),
-                ))
+                component::tip(goto, crate::fl!("sheet-go-to"))
             },
-            84.0 + 28.0,
+            GOTO,
             Priority::Page,
         );
+        bar.view();
         bar.zoom(
             (
                 crate::fl!("sheet-smaller"),
@@ -2047,17 +2015,16 @@ impl SheetWindow {
                         .icon(Icon::FileExport),
                 ],
             )
-            .size(button::Size::Small)
             .tip(crate::fl!("export-title"))
             .open(self.export_menu, Message::ExportMenu)
             .into()
         } else {
             component::tip(
-                ui::icon_button(Icon::FileExport).kind(Kind::Tonal),
+                ui::icon_button(Icon::FileExport),
                 crate::fl!("export-title"),
             )
         };
-        bar.tool(export, Priority::Export);
+        bar.push(export, component::TOOL_WIDTH, Priority::Export);
         bar.options(
             Message::ToggleFloatingBars,
             (crate::fl!("sheet-settings"), Message::OpenSettings),

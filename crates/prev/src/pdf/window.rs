@@ -29,8 +29,8 @@ use crate::i18n::Describe;
 use crate::image::editor::spawn;
 use crate::portal;
 use crate::shortcuts::Action;
-use crate::ui::button::{self, Kind};
-use crate::ui::component::{self, Backdrop};
+use crate::ui::button::Kind;
+use crate::ui::component;
 use crate::ui::resize::{self, Drag, Width};
 use crate::ui::{self, Icon, Type, icon, style};
 pub use markup_ui::{LoadedSignature, Menu, SignatureTab};
@@ -1522,13 +1522,12 @@ impl PdfWindow {
                 let (sidebar, handle): (Element<'_, Message>, Element<'_, Message>) =
                     match self.sidebar {
                         Some(sidebar) => (
-                            ui::enter::from_left(
-                                container(self.sidebar_view(viewer, sidebar))
-                                    .clip(true)
-                                    .width(self.sidebar_width.value)
-                                    .height(Fill)
-                                    .style(style::chrome),
-                            ),
+                            container(self.sidebar_view(viewer, sidebar))
+                                .clip(true)
+                                .width(self.sidebar_width.value)
+                                .height(Fill)
+                                .style(style::side)
+                                .into(),
                             resize::handle(Message::SidebarResized).into(),
                         ),
                         None => (space().into(), space().into()),
@@ -1560,7 +1559,7 @@ impl PdfWindow {
         let body = container(body)
             .width(Fill)
             .height(Fill)
-            .style(style::surface_container);
+            .style(style::ground);
         // Stacks take their size from the first layer.
         let full = || Element::from(space().width(Fill).height(Fill));
         // Layers over the document are always in the tree, empty when not
@@ -1603,7 +1602,6 @@ impl PdfWindow {
             container(component::text_field(
                 crate::i18n::lasting(crate::fl!("pdf-password")),
                 password,
-                Backdrop::Surface,
                 |input| input
                     .secure(true)
                     .on_input(Message::PasswordChanged)
@@ -1682,19 +1680,20 @@ impl PdfWindow {
 
     fn toolbar_at<'a>(&'a self, viewer: &'a PdfViewer, width: f32) -> Element<'a, Message> {
         let _fixed = ui::dir::fixed();
-        let sidebar_toggle = component::toggle_tool(
+        use ui::toolbar::{Priority, Tool, Toolbar};
+        let sidebar_toggle = Tool::new(
             if self.sidebar.is_some() {
                 Icon::LeftPanelClose
             } else {
                 Icon::LeftPanelOpen
             },
             crate::fl!("pdf-sidebar"),
-            self.sidebar.is_some(),
-            Message::ShowSidebar(match self.sidebar {
+            Some(Message::ShowSidebar(match self.sidebar {
                 Some(_) => None,
                 None => Some(Sidebar::Thumbnails),
-            }),
-        );
+            })),
+        )
+        .selected(self.sidebar.is_some());
         let page_label = viewer.page_label(viewer.current);
         let page_box = text_input("", self.page_input.as_deref().unwrap_or(&page_label))
             .id(self.page_input_id.clone())
@@ -1705,19 +1704,15 @@ impl PdfWindow {
                 let focused = matches!(status, text_input::Status::Focused { .. });
                 let hovered = matches!(status, text_input::Status::Hovered);
                 if focused || hovered {
-                    field.background = ui::faded(Color::WHITE, 0.13).into();
-                    field.border = iced::Border {
-                        radius: 16.0.into(),
-                        width: 1.0,
-                        color: ui::faded(field.value, if focused { 0.44 } else { 0.16 }),
-                    };
+                    field.background = ui::Scheme::of(theme).hover.into();
+                    field.border = style::field_border(&ui::Scheme::of(theme), focused);
                 }
                 field
             })
             .align_x(Center)
             .size(14)
             .padding([5, 4])
-            .width(48);
+            .width(PAGE_BOX);
         // A plus says that pages are still being laid out.
         let pages_label = if viewer.growing {
             crate::fl!("pdf-page-of", count = format!("{}+", viewer.page_count()))
@@ -1727,20 +1722,16 @@ impl PdfWindow {
         let pages_width = ui::font::measure(&pages_label, Type::BodyMedium).ceil();
         let pages = ui::styled(pages_label, Type::BodyMedium).style(style::on_surface_variant);
         let fit = |glyph: Icon, label: String, selected: bool, zoom: Zoom| {
-            component::tip(
-                ui::icon_button(glyph)
-                    .selected(selected)
-                    .on_press(Message::Viewer(PdfMessage::Zoom(zoom))),
-                label,
-            )
+            Tool::new(glyph, label, Some(Message::Viewer(PdfMessage::Zoom(zoom))))
+                .selected(selected)
         };
         let modes = MODES.iter().map(|mode| {
-            component::tip(
-                ui::icon_button(mode.icon())
-                    .selected(viewer.mode == mode.0)
-                    .on_press(Message::ModeSelected(*mode)),
+            Tool::new(
+                mode.icon(),
                 mode.label(),
+                Some(Message::ModeSelected(*mode)),
             )
+            .selected(viewer.mode == mode.0)
         });
 
         let search = &viewer.search;
@@ -1760,7 +1751,6 @@ impl PdfWindow {
             }
         };
         let has_matches = !search.matches.is_empty();
-        use ui::toolbar::{Priority, Toolbar};
         let mut bar = Toolbar::new(
             width,
             self.fullscreen,
@@ -1768,23 +1758,23 @@ impl PdfWindow {
             Message::CloseWindow,
         );
         bar.group(
-            [ui::open_file(Message::Open), sidebar_toggle],
+            [ui::toolbar::open_file(Message::Open), sidebar_toggle],
             Priority::Open,
         );
         // Keep the page number and count in the interface's reading direction.
         bar.push(
             {
                 let _reading = ui::dir::reading();
-                component::glass_tool(
-                    container(row![page_box, pages].spacing(2).align_y(Center))
-                        .padding([0, 8])
-                        .height(component::TOOL_WIDTH)
-                        .align_y(Center),
-                )
+                container(row![page_box, pages].spacing(4).align_y(Center))
+                    .padding([0, 6])
+                    .height(component::TOOL_WIDTH)
+                    .align_y(Center)
+                    .into()
             },
-            48.0 + pages_width + 2.0 + 16.0,
+            PAGE_BOX + pages_width + 4.0 + 12.0,
             Priority::Page,
         );
+        bar.view();
         let zoom = |level| Message::Viewer(PdfMessage::Zoom(level));
         bar.zoom(
             (crate::fl!("pdf-zoom-out"), Some(zoom(Zoom::Out))),
@@ -1812,23 +1802,28 @@ impl PdfWindow {
             ],
             Priority::Fit,
         );
-        bar.group(modes, Priority::Display);
+        bar.divided();
+        bar.in_more(modes);
         bar.actions();
-        let mut page_tools = Vec::new();
         if !self.read_only {
-            page_tools.push(component::tool(
-                Icon::RotateLeft,
-                crate::fl!("pdf-rotate-left"),
-                Some(Message::PageAction(PageAction::RotateLeft)),
-            ));
-            page_tools.push(component::tool(
-                Icon::RotateRight,
-                crate::fl!("pdf-rotate-right"),
-                Some(Message::PageAction(PageAction::RotateRight)),
-            ));
+            bar.in_more([
+                Tool::new(
+                    Icon::RotateLeft,
+                    crate::fl!("pdf-rotate-left"),
+                    Some(Message::PageAction(PageAction::RotateLeft)),
+                ),
+                Tool::new(
+                    Icon::RotateRight,
+                    crate::fl!("pdf-rotate-right"),
+                    Some(Message::PageAction(PageAction::RotateRight)),
+                ),
+            ]);
         }
-        page_tools.push(self.pages_menu(viewer));
-        bar.group(page_tools, Priority::Rotate);
+        bar.push(
+            self.pages_menu(viewer),
+            component::TOOL_WIDTH,
+            Priority::Rotate,
+        );
         bar.search(
             text_input(
                 crate::i18n::lasting(crate::fl!("pdf-search")),
@@ -1871,7 +1866,7 @@ impl PdfWindow {
                 Some(Message::ShowSource),
             );
         }
-        bar.tool(
+        bar.push(
             ui::export::menu(
                 crate::fl!("pdf-export"),
                 Some(Message::PageAction(PageAction::Export)),
@@ -1879,15 +1874,16 @@ impl PdfWindow {
                 self.menu == Some(Menu::Export),
                 |open| Message::Menu(open.then_some(Menu::Export)),
             ),
+            component::TOOL_WIDTH,
             Priority::Export,
         );
         bar.tool(
-            component::toggle_tool(
+            Tool::new(
                 Icon::Info,
                 crate::fl!("pdf-inspector"),
-                self.inspector.is_some(),
-                Message::ToggleInspector,
-            ),
+                Some(Message::ToggleInspector),
+            )
+            .selected(self.inspector.is_some()),
             Priority::Inspect,
         );
         bar.options(
@@ -2112,7 +2108,6 @@ impl PdfWindow {
                         ),
                         component::tip(
                             ui::icon_button(Icon::Close)
-                                .size(button::Size::ExtraSmall)
                                 .on_press(Message::ToggleBookmark(bookmark.page)),
                             crate::fl!("pdf-remove-bookmark")
                         ),
@@ -2180,7 +2175,7 @@ fn thumbnail<'a>(
         .style(move |theme: &iced::Theme| style::thumbnail(theme, selected));
     let label = ui::styled(viewer.page_label(page), Type::LabelMedium);
     let label = if current {
-        label.style(style::primary_text)
+        label
     } else {
         label.style(style::on_surface_variant)
     };
@@ -2196,9 +2191,8 @@ fn thumbnail<'a>(
     .into()
 }
 
-/// The height of an outline entry: 15% less from one line to the next
-/// than other list rows, which are 40 tall with 2 between.
-const OUTLINE_ROW_HEIGHT: f32 = 34.0;
+/// The width of the box the page number is typed in.
+const PAGE_BOX: f32 = 40.0;
 
 fn outline_entries<'a>(
     items: &'a [OutlineItem],
@@ -2222,7 +2216,6 @@ fn outline_entries<'a>(
                 message,
             )
             // Closer than other lists, as the contents run long.
-            .height(OUTLINE_ROW_HEIGHT)
             .into(),
         );
         outline_entries(&item.children, depth + 1, current, entries);

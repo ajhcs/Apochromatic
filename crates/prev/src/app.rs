@@ -25,7 +25,6 @@ use crate::External;
 
 #[cfg(test)]
 mod bar_contrast_test;
-mod lens;
 #[cfg(test)]
 mod preview_test;
 mod settings_view;
@@ -298,7 +297,6 @@ pub enum Message {
     Pointer(window::Id, bool),
     CloseSettings(window::Id),
     CornerRadius(f32),
-    OverlayTransparency(f32),
     AnimationsToggled(bool),
     SliderReleased,
     StorageDraft(Storage, String),
@@ -310,7 +308,6 @@ pub enum Message {
     StorageChosen(Storage, Result<Option<PathBuf>, String>),
     AutoHideToolbarToggled(bool),
     Perform(window::Id, Action),
-    OpenFormat(window::Id, dialog::Format),
     Practice(window::Id),
     DialogFinished(window::Id, Result<Vec<PathBuf>, String>),
     AppearanceSelected(Appearance),
@@ -396,7 +393,6 @@ impl Prev {
         };
         ui::component::set_floating_bars(prev.settings.auto_hide_toolbar);
         ui::shape::set_surface(prev.settings.corner_radius);
-        ui::component::set_floating_transparency(prev.settings.overlay_transparency);
         prev.apply_motion();
         prev.apply_input_direction();
         #[cfg(target_os = "macos")]
@@ -935,7 +931,6 @@ impl Prev {
             }
             Message::MonitorSize(_, None) => Task::none(),
             Message::ScaleFactor(id, scale) => {
-                // Sliding bars and sheets step by whole pixels of it.
                 ui::motion::set_scale_factor(scale);
                 Task::batch([
                     self.with_pdf(id, |pdf| pdf.set_device_scale(scale)),
@@ -1257,11 +1252,6 @@ impl Prev {
                 self.save_settings();
                 Task::none()
             }
-            Message::OverlayTransparency(percent) => {
-                self.settings.overlay_transparency = percent;
-                ui::component::set_floating_transparency(percent);
-                Task::none()
-            }
             Message::CornerRadius(radius) => {
                 self.settings.corner_radius = radius;
                 ui::shape::set_surface(radius);
@@ -1306,11 +1296,6 @@ impl Prev {
                 _ => Task::none(),
             },
             Message::Perform(id, action) => self.perform(id, action),
-            Message::OpenFormat(id, format) => {
-                Task::perform(dialog::open_format(format), move |result| {
-                    Message::DialogFinished(id, result)
-                })
-            }
             Message::Practice(id) => match welcome::practice_file() {
                 Ok(path) => {
                     let path = prev_store::paths::canonical(&path);
@@ -1816,15 +1801,15 @@ impl Prev {
         } else {
             full()
         };
-        // Room for a transparent system title bar, in the chrome color, so
-        // the bar shows prev's toolbar color behind its buttons and title.
+        // Room for a transparent system title bar, colored as
+        // the title strip of any other window.
         let body = if window.title_bar > 0.0 {
             iced::widget::column![
                 iced::widget::mouse_area(
                     container(space())
                         .width(Fill)
                         .height(window.title_bar)
-                        .style(style::chrome)
+                        .style(style::side)
                 )
                 .on_double_click(Message::TitleBarDoubleClicked(id)),
                 body
@@ -1900,6 +1885,7 @@ impl Prev {
         ui::dropdown::pick(choices, Some(selected), |choice: LanguageChoice| {
             Message::LanguageSelected(choice.tag)
         })
+        .look(ui::dropdown::Look::Field)
         .width(Fill)
         .into()
     }
@@ -1923,6 +1909,7 @@ impl Prev {
         ui::dropdown::pick(choices, Some(selected), |choice: LanguageChoice| {
             Message::InputLanguageSelected(choice.tag)
         })
+        .look(ui::dropdown::Look::Field)
         .width(Fill)
         .into()
     }
@@ -2195,8 +2182,7 @@ fn platform_settings() -> PlatformSpecific {
     }
 }
 
-/// On macOS, the title bar is transparent over prev's own chrome, which
-/// runs up behind it; see `title_bar`.
+/// On macOS, the title bar is transparent over a strip of prev's own; see `title_bar`.
 #[cfg(target_os = "macos")]
 fn platform_settings() -> PlatformSpecific {
     PlatformSpecific {

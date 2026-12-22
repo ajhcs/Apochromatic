@@ -1,17 +1,16 @@
-//! Settings stay over the current document. At desktop sizes the navigation
-//! rail sits on the refracting sheet. Small windows keep the same destinations
-//! in an icon strip and let the preference rows use the entire width.
+//! Settings stay over the current document. At desktop sizes the sections
+//! are listed down the side. Small windows keep the same destinations in an
+//! icon strip and let the preference rows use the entire width.
 
 use iced::widget::{
     Column, container, image, keyed_column, mouse_area, opaque, space, text_input, toggler,
 };
-use iced::{Border, Center, Color, Element, Fill, Font, Length, Size, Theme, border, window};
+use iced::{Center, Color, Element, Fill, Font, Length, Size, Theme, border, window};
 use prev::default_app;
 use prev::ui::button::{self, Kind};
 use prev::ui::dir::row;
-use prev::ui::glass::controls;
 use prev::ui::pane::separator;
-use prev::ui::{self, Icon, Scheme, Type, component, style};
+use prev::ui::{self, Icon, Type, component, style};
 use prev::{column, row};
 use prev_store::settings::Appearance;
 
@@ -54,69 +53,29 @@ impl SettingsTab {
     }
 }
 
-/// The rail is the glass surface. The reading pane meets it flush, and
-/// remains legible even when a photograph or dense text sits behind it.
-fn sheet(theme: &Theme) -> container::Style {
-    let s = Scheme::of(theme);
-    let tint = if s.dark {
-        Color::from_rgba8(28, 29, 32, 0.80)
-    } else {
-        Color::from_rgba8(241, 242, 244, 0.76)
-    };
-    container::Style {
-        background: Some(tint.into()),
-        border: Border {
-            color: ui::faded(Color::WHITE, if s.dark { 0.14 } else { 0.60 }),
-            width: 1.,
-            radius: ui::shape::surface().into(),
-        },
-        text_color: Some(s.on_surface),
-        ..Default::default()
-    }
-}
-
-fn pane(theme: &Theme, compact: bool) -> container::Style {
+/// The list of sections, in the color of a window's side panel. Its corners
+/// follow the dialog's, inside its hairline.
+fn rail_ground(theme: &Theme) -> container::Style {
     let radius = (ui::shape::surface() - 1.).max(0.);
-    let corners = if compact {
-        border::bottom(radius)
-    } else if ui::dir::mirrored() {
-        border::left(radius)
-    } else {
+    let mut look = style::side(theme);
+    look.border.radius = if ui::dir::mirrored() {
         border::right(radius)
+    } else {
+        border::left(radius)
     };
-    let mut surface = ui::pane::surface(theme);
-    surface.border.radius = corners;
-    surface
-}
-
-fn well(theme: &Theme) -> container::Style {
-    let s = Scheme::of(theme);
-    container::Style {
-        background: Some(ui::faded(s.on_surface, if s.dark { 0.045 } else { 0.012 }).into()),
-        border: Border {
-            color: ui::faded(s.on_surface, 0.13),
-            width: 1.,
-            radius: 8.0.into(),
-        },
-        ..Default::default()
-    }
+    look
 }
 
 /// The shared row button keeps tab focus, Enter, Space and touch handling.
-/// Pass the selected state to the lens without adding another painted layer.
 fn choice<'a>(
     content: impl Into<Element<'a, Message>>,
     selected: bool,
     message: Message,
     width: Length,
-    segment: bool,
 ) -> Element<'a, Message> {
     button::custom(Kind::Row, content)
         .unpadded()
-        .shape(button::Shape::Square)
-        .size(button::Size::ExtraSmall)
         .width(width)
-        .height(if segment { 32. } else { 36. })
         .selected(selected)
         .on_press(message)
         .into()
@@ -142,18 +101,14 @@ fn switch_row<'a>(
 ) -> Element<'a, Message> {
     row![
         column![title(label), note(detail)].spacing(3).width(Fill),
-        ui::glass::thumb(
-            toggler(on).on_toggle(toggled).size(21).style(style::switch),
-            f32::from(on)
-        ),
+        toggler(on).on_toggle(toggled).size(21).style(style::switch),
     ]
     .spacing(18)
     .align_y(Center)
     .into()
 }
 
-/// Repeated explanatory text is available on hover. Controls retain their
-/// native focus and drag feedback outside the glass button groups.
+/// Explanatory text is available on hover.
 fn preference<'a>(
     label: String,
     detail: String,
@@ -181,15 +136,14 @@ fn slider<'a>(
     changed: fn(f32) -> Message,
     stacked: bool,
 ) -> Element<'a, Message> {
-    let fraction = (value - *range.start()) / (*range.end() - *range.start()).max(f32::EPSILON);
     let track = iced::widget::slider(range, value, changed)
         .step(step)
         .on_release(Message::SliderReleased)
         .width(if stacked { Fill } else { Length::Fixed(150.) })
         .height(28)
-        .style(|theme: &Theme, status| style::slider(Scheme::of(theme).surface)(theme, status));
+        .style(style::slider);
     row![
-        ui::glass::thumb(track, fraction),
+        track,
         container(ui::styled(value_label, Type::LabelLarge).style(style::on_surface_variant))
             .width(54)
     ]
@@ -199,7 +153,7 @@ fn slider<'a>(
 }
 
 fn field<'a>(label: String, input: Element<'a, Message>, stacked: bool) -> Element<'a, Message> {
-    let value = container(input).style(well);
+    let value = container(input);
     if stacked {
         column![title(label), value].spacing(6).width(Fill).into()
     } else {
@@ -224,14 +178,10 @@ fn font_row<'a>(
         .font(font)
         .style(style::on_surface_variant);
     let caption = row![title(label), sample].spacing(10).align_y(Center);
-    column![
-        caption,
-        container(input).width(Fill).style(well),
-        note(detail),
-    ]
-    .spacing(5)
-    .width(Fill)
-    .into()
+    column![caption, container(input).width(Fill), note(detail),]
+        .spacing(5)
+        .width(Fill)
+        .into()
 }
 
 fn build_info<'a>() -> Element<'a, Message> {
@@ -258,18 +208,12 @@ fn build_info<'a>() -> Element<'a, Message> {
     .spacing(6)
     .align_y(Center);
     component::tip_above(
-        controls(
-            button::custom(Kind::Row, link)
-                .size(button::Size::ExtraSmall)
-                .shape(button::Shape::Square)
-                .on_press(Message::OpenReleases),
-        ),
+        button::custom(Kind::Row, link).on_press(Message::OpenReleases),
         build,
     )
 }
 
-/// Equal hit areas prevent the selected segment from moving its neighbours.
-/// Narrow displays keep all three options, showing their labels on hover.
+/// The three are equally wide. Narrow displays keep all three options, showing their labels on hover.
 fn appearance_modes<'a>(active: Appearance, width: f32) -> Element<'a, Message> {
     let modes = [
         (
@@ -309,7 +253,6 @@ fn appearance_modes<'a>(active: Appearance, width: f32) -> Element<'a, Message> 
             active == mode,
             Message::AppearanceSelected(mode),
             Fill,
-            true,
         );
         if compact {
             component::tip(segment, label)
@@ -317,14 +260,8 @@ fn appearance_modes<'a>(active: Appearance, width: f32) -> Element<'a, Message> 
             segment
         }
     });
-    container(controls(row(items).spacing(4).width(Fill)))
-        .padding(3)
+    container(row(items).spacing(component::GROUP_GAP).width(Fill))
         .width(span)
-        .style(|theme: &Theme| container::Style {
-            background: Some(ui::faded(Scheme::of(theme).on_surface, 0.048).into()),
-            border: Border::default().rounded(14),
-            ..Default::default()
-        })
         .into()
 }
 
@@ -335,41 +272,31 @@ impl Prev {
         let icon = ui::icon::symbol(tab.icon(), 20.);
         if compact {
             let control = choice(
-                container(icon).center(36),
+                container(icon).center(button::HEIGHT),
                 selected,
                 msg,
-                Length::Fixed(36.),
-                false,
+                Length::Fixed(button::HEIGHT),
             );
             return component::tip(control, tab.label());
         }
-        let label = ui::styled(
-            tab.label(),
-            if selected {
-                Type::LabelLarge
-            } else {
-                Type::BodyMedium
-            },
-        );
+        let label = ui::styled(tab.label(), Type::LabelLarge);
         let contents = row![icon, ui::aligned(label)].spacing(10).align_y(Center);
         choice(
-            container(contents).padding([0, 14]).width(Fill),
+            container(contents).padding([0, 8]).width(Fill),
             selected,
             msg,
             Fill,
-            false,
         )
     }
 
     fn navigation_rail<'a>(&self, width: f32) -> Element<'a, Message> {
         let title = ui::styled(prev::fl!("settings-title"), Type::TitleSmall)
             .style(style::on_surface_variant);
-        let links = controls(
-            ui::dir::column(SettingsTab::ALL.map(|tab| self.navigation(tab, false))).spacing(5),
-        );
+        let links = ui::dir::column(SettingsTab::ALL.map(|tab| self.navigation(tab, false)))
+            .spacing(component::GROUP_GAP);
         container(
             column![
-                container(ui::aligned(title)).padding([0, 14]),
+                container(ui::aligned(title)).padding([0, 8]),
                 links,
                 space().height(Fill),
                 build_info(),
@@ -378,13 +305,14 @@ impl Prev {
             .height(Fill),
         )
         .padding(iced::Padding {
-            top: 24.,
-            right: 10.,
-            bottom: 12.,
-            left: 10.,
+            top: 20.,
+            right: 8.,
+            bottom: 8.,
+            left: 8.,
         })
         .width(width)
         .height(Fill)
+        .style(rail_ground)
         .into()
     }
 
@@ -448,8 +376,7 @@ impl Prev {
             .width(Fill),
         )
         .height(Fill)
-        .width(Fill)
-        .style(move |theme| pane(theme, compact));
+        .width(Fill);
         let inner: Element<'_, Message> = if compact && body < 185. {
             // Some document windows can be resized below the welcome
             // window's minimum width. Keep all four targets accessible.
@@ -464,7 +391,7 @@ impl Prev {
             let links = row(SettingsTab::ALL.map(|tab| self.navigation(tab, true)))
                 .spacing(6)
                 .align_y(Center);
-            column![container(controls(links)).padding(4).center_x(Fill), page]
+            column![container(links).padding(4).center_x(Fill), page]
                 .spacing(6)
                 .into()
         } else {
@@ -474,9 +401,8 @@ impl Prev {
             .padding(1)
             .width(width)
             .height(height)
-            .style(sheet);
-        let glass = ui::glass::sheet(card, ui::shape::surface());
-        mouse_area(container(opaque(glass)).center(Fill).style(style::scrim))
+            .style(style::dialog);
+        mouse_area(container(opaque(card)).center(Fill).style(style::scrim))
             .on_press(Message::CloseSettings(id))
             .into()
     }
@@ -534,21 +460,16 @@ impl Prev {
                 + ui::font::measure(&label, Type::TitleMedium)
                 + 96.;
         let action = component::tip(
-            container(controls(
-                button::custom(
-                    Kind::Row,
-                    row![
-                        ui::styled(button, Type::LabelLarge),
-                        ui::icon::symbol(Icon::OpenInNew, 16.)
-                    ]
-                    .spacing(7)
-                    .align_y(Center),
-                )
-                .shape(button::Shape::Square)
-                .size(button::Size::ExtraSmall)
-                .on_press(Message::MakeDefaultApp),
-            ))
-            .style(well),
+            button::custom(
+                Kind::Outlined,
+                row![
+                    ui::styled(button, Type::LabelLarge),
+                    ui::icon::symbol(Icon::OpenInNew, 16.)
+                ]
+                .spacing(7)
+                .align_y(Center),
+            )
+            .on_press(Message::MakeDefaultApp),
             explanation,
         );
         let mut rows = column![].spacing(5);
@@ -623,13 +544,10 @@ impl Prev {
         let follows_system =
             self.settings.system_accent && (self.omarchy.is_some() || self.system_accent.is_some());
         let switch = |on: bool, callback: fn(bool) -> Message| {
-            ui::glass::thumb(
-                toggler(on)
-                    .on_toggle(callback)
-                    .size(21)
-                    .style(style::switch),
-                f32::from(on),
-            )
+            toggler(on)
+                .on_toggle(callback)
+                .size(21)
+                .style(style::switch)
         };
         let mut rows = column![
             modes,
@@ -699,22 +617,6 @@ impl Prev {
                 ),
                 stacked,
             ),
-            preference(
-                prev::fl!("settings-overlay"),
-                prev::fl!("settings-overlay-note"),
-                slider(
-                    prev::fl!(
-                        "settings-overlay-value",
-                        percent = format!("{:.0}", self.settings.overlay_transparency)
-                    ),
-                    0.0..=90.,
-                    self.settings.overlay_transparency,
-                    5.,
-                    Message::OverlayTransparency,
-                    stacked,
-                ),
-                stacked,
-            ),
         ]
         .spacing(12)
         .width(Fill);
@@ -733,18 +635,11 @@ impl Prev {
                 .width(Fill)
                 .font(Type::BodyMedium.font(false))
                 .size(Type::BodyMedium.size())
-                .padding([8, 11])
-                .style(|theme, status| {
-                    let mut field = style::outlined_field(theme, status);
-                    field.border.radius = 8.0.into();
-                    field
-                });
+                .line_height(iced::widget::text::LineHeight::Absolute(20.0.into()))
+                .padding(component::FIELD_PADDING)
+                .style(style::field);
             let picker = component::tip(
-                controls(
-                    ui::icon_button(Icon::FolderOpen)
-                        .size(button::Size::ExtraSmall)
-                        .on_press(Message::StorageChoose(storage)),
-                ),
+                ui::icon_button(Icon::FolderOpen).on_press(Message::StorageChoose(storage)),
                 prev::fl!("settings-storage-choose"),
             );
             let mut entry = prev::line![container(input).width(Fill)]
@@ -752,11 +647,7 @@ impl Prev {
                 .align_y(Center);
             if changed {
                 entry = entry.push(component::tip(
-                    controls(
-                        ui::icon_button(Icon::Check)
-                            .size(button::Size::ExtraSmall)
-                            .on_press(Message::StorageApply(storage)),
-                    ),
+                    ui::icon_button(Icon::Check).on_press(Message::StorageApply(storage)),
                     prev::fl!("settings-storage-apply"),
                 ));
             }

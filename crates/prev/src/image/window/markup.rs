@@ -431,10 +431,10 @@ impl ImageWindow {
             crate::fl!("image-close-title"),
             crate::fl!("image-close-body", count = marked),
             vec![
-                ui::button(Kind::Text, crate::fl!("common-cancel"))
+                ui::button(Kind::Outlined, crate::fl!("common-cancel"))
                     .on_press(Message::Close(CloseChoice::Cancel))
                     .into(),
-                ui::button(Kind::Text, crate::fl!("image-close-anyway"))
+                ui::button(Kind::Outlined, crate::fl!("image-close-anyway"))
                     .on_press(Message::Close(CloseChoice::Discard))
                     .into(),
                 ui::button(Kind::Filled, crate::fl!("export-choose"))

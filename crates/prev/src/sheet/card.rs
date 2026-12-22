@@ -7,8 +7,6 @@ use iced::{Center, Element, Fill, Padding, Shrink};
 use prev_sheet::{Column, Detail, Row};
 
 use super::text;
-use crate::ui::button::{Kind, Size};
-use crate::ui::enter::{From, enter};
 use crate::ui::{self, Icon, Type, component, style};
 
 /// Characters laid out in the card. More would hold the window up; they are
@@ -175,13 +173,7 @@ impl Card {
             title = title.push(quiet(naming.kind, Type::BodySmall));
         }
         let button = |glyph, message, label| {
-            component::tip_above(
-                ui::icon_button(glyph)
-                    .kind(Kind::Text)
-                    .size(Size::ExtraSmall)
-                    .on_press(message),
-                label,
-            )
+            component::tip_above(ui::icon_button(glyph).on_press(message), label)
         };
         let header = crate::row![
             container(title).clip(true).width(Fill),
@@ -250,17 +242,12 @@ impl Card {
             })
             .max_width(WIDTH)
             .width(Fill)
-            .style(solid);
-        // The whole width takes the motion, only the card takes the pointer.
+            .style(style::menu);
         let placed = container(opaque(card))
             .padding(MARGIN)
             .center_x(Fill)
             .height(Shrink);
-        column![
-            space().height(Fill),
-            Element::from(enter(placed, From::Offset(0.0, 1.0)))
-        ]
-        .into()
+        column![space().height(Fill), placed].into()
     }
 }
 
@@ -278,20 +265,12 @@ fn keys<Message>(
     }
 }
 
-/// The dialogs' surface without the glass, since cells under a text make both
-/// hard to read.
-fn solid(theme: &iced::Theme) -> container::Style {
-    let mut look = style::dialog(theme);
-    look.background = Some(ui::Scheme::of(theme).surface_container_high.into());
-    look
-}
-
 fn plain(theme: &iced::Theme, _status: text_editor::Status) -> text_editor::Style {
     let scheme = ui::Scheme::of(theme);
     text_editor::Style {
         background: iced::Color::TRANSPARENT.into(),
         border: iced::Border::default(),
-        placeholder: scheme.outline,
+        placeholder: scheme.on_surface_variant,
         value: scheme.on_surface,
         selection: ui::faded(scheme.primary, 0.4),
     }

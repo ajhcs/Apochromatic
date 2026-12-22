@@ -38,12 +38,10 @@ pub struct Settings {
     /// Float the toolbar over the document and hide it while the pointer
     /// is outside the window.
     pub auto_hide_toolbar: bool,
-    /// Corner radius of dialogs and floating toolbars, 0 to 32 pixels.
+    /// Corner radius of dialogs, 0 to 32 pixels.
     pub corner_radius: f32,
-    /// How see-through floating toolbars are, in percent, 0 to 90.
-    pub overlay_transparency: f32,
-    /// Interface motion: springs, slides and growing dialogs. Off, or the
-    /// system's reduced motion setting, makes changes happen at once.
+    /// Documents glide while they are scrolled and zoomed. Off, or with the
+    /// system's reduced motion setting, they move at once.
     pub animations: bool,
     /// Family name of the font for raw text: code, text files and Markdown's source; the system's monospace font
     /// when unset or not installed.
@@ -87,7 +85,6 @@ impl Default for Settings {
             accent_color: None,
             auto_hide_toolbar: false,
             corner_radius: DEFAULT_CORNER_RADIUS,
-            overlay_transparency: 25.0,
             animations: false,
             editor_font: None,
             document_font: None,
@@ -255,7 +252,6 @@ mod tests {
         assert!(text.contains("corner-radius = 20"), "{text}");
         assert!(text.contains("animations = false"), "{text}");
         assert_eq!(Settings::load_from(&path).unwrap(), settings);
-        assert!(text.contains("overlay-transparency = 25"), "{text}");
         assert!(text.contains("signatures = \"/srv/signatures\""), "{text}");
         assert!(text.contains("versions = "), "{text}");
         assert!(text.contains("bookmarks = "), "{text}");
@@ -274,6 +270,18 @@ mod tests {
         for key in ["outside-control", "assistant-model", "ask-before"] {
             assert!(!text.contains(key));
         }
+    }
+
+    #[test]
+    fn a_file_from_when_bars_were_see_through_still_loads() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Apochromatic.toml");
+        std::fs::write(&path, "overlay-transparency = 40.0\nanimations = true\n").unwrap();
+        let settings = Settings::load_or_create(&path, None).unwrap();
+        assert!(settings.animations);
+        settings.save_to(&path).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(!text.contains("overlay-transparency"), "{text}");
     }
 
     #[test]

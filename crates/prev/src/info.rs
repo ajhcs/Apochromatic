@@ -8,7 +8,7 @@ use chrono::{DateTime, Local, NaiveDate, NaiveDateTime, TimeZone};
 use iced::widget::{container, image, rule, text};
 use iced::{Center, Element, Fill, Padding};
 
-use crate::dialog::Format;
+use crate::ui::file_icons::Format;
 
 use crate::ui::{self, Type, component, style};
 
@@ -118,13 +118,13 @@ pub fn inspector<'a, Message: Clone + 'a>(
     .height(Fill);
     // The dock and resize target stay on the right in either reading direction.
     let panel = container(iced::widget::row![
-        rule::vertical(1).style(ui::pane::divider),
+        rule::vertical(1).style(style::divider),
         column![heading, body].width(Fill),
     ])
     .width(width)
     .height(Fill)
-    .style(ui::pane::surface);
-    ui::enter::from_right(ui::resize::on_left_edge(panel, on_resize))
+    .style(style::surface);
+    ui::resize::on_left_edge(panel, on_resize)
 }
 
 /// Give the file an identity above its details. Keep size and page count

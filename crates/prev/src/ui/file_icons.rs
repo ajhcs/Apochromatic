@@ -1,9 +1,16 @@
-//! File artwork shared by the welcome dock and the document inspector.
+//! The pictures of common kinds of file, for the document inspector.
 use std::sync::LazyLock;
 
 use iced::widget::image;
 
-use crate::dialog::Format;
+#[derive(Debug, Clone, Copy)]
+pub enum Format {
+    Pdf,
+    Png,
+    Jpeg,
+    Svg,
+    Text,
+}
 
 pub fn texture(bytes: &'static [u8]) -> image::Handle {
     let pixels = ::image::load_from_memory(bytes)

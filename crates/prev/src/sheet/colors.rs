@@ -36,7 +36,7 @@ impl Palette {
         Self {
             surface: scheme.surface,
             ink: scheme.on_surface,
-            header: scheme.surface_container_low,
+            header: scheme.side,
             header_ink: scheme.on_surface_variant,
             line: faded(scheme.outline_variant, if dark { 0.55 } else { 0.5 }),
             line_strong: faded(scheme.outline, 0.7),
@@ -45,7 +45,7 @@ impl Palette {
             hit: faded(scheme.tertiary, if dark { 0.34 } else { 0.28 }),
             error: scheme.error,
             placeholder: faded(scheme.on_surface_variant, 0.09),
-            bubble: scheme.inverse_surface,
+            bubble: scheme.on_surface,
             bubble_ink: scheme.inverse_on_surface,
             thumb: scheme.on_surface_variant,
         }

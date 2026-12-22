@@ -1,6 +1,5 @@
-//! prev's interface: scramble-ui, the Material Design 3 components and
-//! desktop integration shared by Scramble Tools apps, and prev's own
-//! export dialog.
+//! prev's interface: scramble-ui, the controls and desktop integration, and
+//! prev's own toolbar and export dialog.
 
 pub use scramble_ui::*;
 
@@ -10,11 +9,6 @@ pub mod pane;
 pub mod toolbar;
 
 use iced::Element;
-
-/// The open button a window's toolbar starts with.
-pub fn open_file<'a, Message: Clone + 'a>(message: Message) -> Element<'a, Message> {
-    component::tool(Icon::FolderOpen, crate::fl!("action-open"), Some(message))
-}
 
 /// The close button for a window without a toolbar, where the window
 /// manager draws no title bar to close it from, such as on Hyprland or
@@ -41,6 +35,3 @@ pub fn window_buttons<'a, Message: Clone + 'a>(
         close_window(close)?,
     ]))
 }
-
-/// The width of [`window_buttons`] in a toolbar.
-pub const WINDOW_BUTTONS_WIDTH: f32 = component::TOOL_WIDTH * 2.0 + 4.0;

@@ -4,7 +4,10 @@ use super::*;
 use iced::advanced::renderer::Headless;
 use iced::futures::{StreamExt, executor::block_on};
 use iced::mouse::Cursor;
-use iced_runtime::{Action as RuntimeAction, UserInterface, user_interface::Cache};
+use iced_runtime::{
+    Action as RuntimeAction, UserInterface,
+    user_interface::{self, Cache},
+};
 use std::{env, fs, process::Command};
 
 #[test]
@@ -40,7 +43,7 @@ fn gpu_previews() {
             .status()
             .unwrap();
         assert!(result.success());
-        assert!(out.join("pdf-light.png").is_file());
+        assert!(out.join("markdown-narrow-dark.png").is_file());
         return;
     }
     fs::create_dir_all(&out).unwrap();
@@ -60,7 +63,7 @@ fn gpu_previews() {
             fonts.load_font(std::borrow::Cow::Borrowed(bytes));
         }
     }
-    let mut renderer = block_on(iced::Renderer::new(
+    let renderer = block_on(iced::Renderer::new(
         ui::font::TEXT,
         ui::font::DEFAULT_SIZE.into(),
         Some("wgpu"),
@@ -71,120 +74,77 @@ fn gpu_previews() {
     let (mut app, _) = Prev::boot(Vec::new(), None);
     prev::i18n::set_language(Some("en"));
     ui::motion::set_reduced(true);
-    let id = *app.windows.keys().next().unwrap();
     app.settings_tab = settings_view::SettingsTab::Appearance;
+    let samples = tempfile::tempdir().unwrap();
+    let mut shots = Shots {
+        renderer,
+        app,
+        out: out.clone(),
+    };
+
+    let start = *shots.app.windows.keys().next().unwrap();
     let normal = Size::new(1120., 800.);
-    let start = app.windows[&id].size;
-    for (mode, file, size, settings) in [
-        (Appearance::Light, "welcome-light", start, false),
-        (Appearance::Dark, "welcome-dark", start, false),
-        (
-            Appearance::Light,
-            "appearance-compact",
-            Size::new(570., 480.),
-            true,
-        ),
-        (Appearance::Light, "appearance-light", normal, true),
-        (Appearance::Dark, "appearance-dark", normal, true),
-    ] {
-        let window = app.windows.get_mut(&id).unwrap();
-        window.size = size;
-        window.settings_open = settings;
-        app.settings.appearance = mode;
-        app.refresh_theme();
-        capture(&mut renderer, &app, id, Cursor::Unavailable, 1., &out, file);
-    }
+    let narrow = Size::new(480., 640.);
+    shots.both(start, "start", None);
+    let keep = shots.app.windows[&start].size;
+    shots.resize(start, narrow);
+    shots.both(start, "start-narrow", None);
+    shots.resize(start, normal);
+    shots.app.windows.get_mut(&start).unwrap().settings_open = true;
+    shots.both(start, "settings", None);
+    shots.app.settings_tab = settings_view::SettingsTab::General;
+    shots.both(start, "settings-general", None);
+    shots.app.settings_tab = settings_view::SettingsTab::Appearance;
+    shots.resize(start, narrow);
+    shots.both(start, "settings-narrow", None);
+    shots.app.windows.get_mut(&start).unwrap().settings_open = false;
+    shots.resize(start, keep);
 
-    let path = welcome::practice_file().unwrap();
-    let (mut pdf, opened) = PdfWindow::open(path.clone());
-    pdf.prepare_practice();
-    settle(&mut pdf, opened);
-    assert!(pdf.document().is_some(), "the practice PDF could not open");
-    let markup = pdf.update(pdf_window::Message::ToggleMarkupBar);
-    settle(&mut pdf, markup);
-    let window = app.windows.get_mut(&id).unwrap();
-    window.settings_open = false;
-    window.content = Content::Document(Document {
-        path,
-        kind: Ok(Some(FileKind::Pdf)),
-        pdf: Some(Box::new(pdf)),
-        images: None,
-        markdown: None,
-        sheet: None,
-    });
-    // Exercise the same open, resize, and close paths used by a reader.
-    use ui::resize::Drag;
-    let idle = Cursor::Unavailable;
-    let over_close = Cursor::Available(iced::Point::new(normal.width - 28., 30.));
-    for (mode, file, scale, cursor, resize) in [
-        (Appearance::Light, "pdf-light", 1., idle, None),
-        (Appearance::Light, "inspector-light", 1., idle, Some(0.)),
-        (
-            Appearance::Light,
-            "inspector-compact",
-            1.,
-            over_close,
-            Some(40.),
-        ),
-        (Appearance::Dark, "inspector-dark", 1., idle, Some(-40.)),
-        (
-            Appearance::Dark,
-            "pdf-dark-hover-2x",
-            2.,
-            Cursor::Available(iced::Point::new(28., 28.)),
-            None,
-        ),
-    ] {
-        app.settings.appearance = mode;
-        app.refresh_theme();
-        let pdf = app.pdf_mut(id).unwrap();
-        if pdf.inspector_shown() != resize.is_some() {
-            let task = pdf.update(pdf_window::Message::ToggleInspector);
-            settle(pdf, task);
-            assert_eq!(pdf.inspector_shown(), resize.is_some());
-        }
-        if let Some(offset) = resize.filter(|offset| *offset != 0.) {
-            for drag in [Drag::Started, Drag::Moved(offset), Drag::Ended] {
-                let task = pdf.update(pdf_window::Message::InspectorResized(drag));
-                settle(pdf, task);
-            }
-        }
-        let task = pdf.set_device_scale(scale);
-        settle(pdf, task);
-        // Let the real viewport report its geometry and request its page tiles.
-        let messages = frame(&mut renderer, &app, id, cursor, |_, _| {});
-        let pdf = app.pdf_mut(id).unwrap();
-        for message in messages {
-            if let Message::Pdf(_, action) = message {
-                let task = pdf.update(action);
-                settle(pdf, task);
-            }
-        }
-        capture(&mut renderer, &app, id, cursor, scale, &out, file);
-    }
-
-    use pdf_window::Message::{Edit, Menu, Viewer};
+    use pdf_window::Message::{Edit, Menu, Overflow, ShowSidebar, ToggleInspector, Viewer};
     use prev::pdf::{
         markup::Tool,
         viewer::{PdfMessage, editing::EditMessage},
     };
-    let pdf = app.pdf_mut(id).unwrap();
-    let action = pdf.update(Menu(Some(pdf_window::Menu::Notation)));
-    settle(pdf, action);
-    capture(
-        &mut renderer,
-        &app,
-        id,
-        Cursor::Unavailable,
-        1.,
-        &out,
-        "mark-menu",
+    let pdf = shots.open(welcome::practice_file().unwrap());
+    let tell = |shots: &mut Shots, message| shots.tell(Message::Pdf(pdf, message));
+    shots.resize(pdf, normal);
+    assert!(
+        shots.app.pdf_mut(pdf).unwrap().document().is_some(),
+        "the practice PDF could not open"
     );
+    let over_tool = Some(iced::Point::new(60., 22.));
+    shots.both(pdf, "pdf-plain", over_tool);
+    tell(&mut shots, pdf_window::Message::ToggleMarkupBar);
+    shots.both(pdf, "pdf", None);
+    tell(&mut shots, Menu(Some(pdf_window::Menu::Notation)));
+    shots.both(pdf, "menu", None);
+    tell(&mut shots, Menu(Some(pdf_window::Menu::Shapes)));
+    shots.both(pdf, "menu-shapes", None);
+    tell(&mut shots, Menu(None));
+    tell(&mut shots, Overflow(Some(pdf_window::Bar::Main)));
+    shots.both(pdf, "more", None);
+    tell(&mut shots, Overflow(None));
+    tell(
+        &mut shots,
+        ShowSidebar(Some(pdf_window::Sidebar::Thumbnails)),
+    );
+    tell(&mut shots, ToggleInspector);
+    shots.both(pdf, "panels", None);
+    tell(&mut shots, ToggleInspector);
+    tell(&mut shots, ShowSidebar(None));
+    shots.resize(pdf, narrow);
+    shots.both(pdf, "pdf-narrow", None);
+    tell(&mut shots, Overflow(Some(pdf_window::Bar::Main)));
+    shots.both(pdf, "more-narrow", None);
+    tell(&mut shots, Overflow(None));
+    shots.resize(pdf, normal);
+    component::set_floating_bars(true);
+    shots.tell(Message::Pointer(pdf, true));
+    shots.both(pdf, "floating", None);
+    component::set_floating_bars(false);
 
     // A note is made only on this test's temporary copy of the practice PDF.
-    let pdf = app.pdf_mut(id).unwrap();
     for action in [
-        Menu(None),
         Edit(EditMessage::SetTool(Tool::Note)),
         Viewer(PdfMessage::Press {
             x: 530.,
@@ -198,204 +158,148 @@ fn gpu_previews() {
             )),
         )),
     ] {
-        let task = pdf.update(action);
-        settle(pdf, task);
+        tell(&mut shots, action);
     }
-    app.settings.appearance = Appearance::Light;
-    app.refresh_theme();
-    capture(
-        &mut renderer,
-        &app,
-        id,
-        Cursor::Unavailable,
-        1.,
-        &out,
-        "note",
-    );
+    shots.both(pdf, "note", None);
 
-    // Write both comparisons before checking the optics so failures are inspectable.
-    component::set_floating_bars(false);
-    let results = [
-        (Appearance::Light, "lens-light"),
-        (Appearance::Dark, "lens-dark"),
-    ]
-    .map(|(appearance, name)| {
-        app.settings.appearance = appearance;
-        app.refresh_theme();
-        let (changed, neighbor) = lens_probe(&mut renderer, &app.theme, &out, name);
-        (name, changed, neighbor)
-    });
-    for (name, changed, neighbor) in results {
-        assert!(
-            changed > 0,
-            "{name}: peripheral defocus did not respond to the glyph"
-        );
-        assert_eq!(
-            neighbor, 0,
-            "{name}: edge blur leaked into the adjacent lens"
+    let table = samples.path().join("Planets.csv");
+    let mut rows = String::from("Planet,Moons,Day (h),Distance (AU),Seen on\n");
+    for index in 0..60 {
+        let (name, moons, day, distance) = [
+            ("Mercury", 0, 4222.6, 0.39),
+            ("Venus", 0, 2802.0, 0.72),
+            ("Mars", 2, 24.7, 1.52),
+            ("Jupiter", 95, 9.9, 5.2),
+            ("Saturn", 146, 10.7, 9.54),
+        ][index % 5];
+        rows += &format!(
+            "{name},{moons},{day},{distance},2026-06-{:02}\n",
+            index % 30 + 1
         );
     }
-}
+    fs::write(&table, rows).unwrap();
+    let sheet = shots.open(table);
+    shots.resize(sheet, normal);
+    shots.both(sheet, "sheet", None);
+    shots.resize(sheet, narrow);
+    shots.both(sheet, "sheet-narrow", None);
 
-/// Compare the same selected toolbar twice, changing only the central icon.
-fn lens_probe(
-    renderer: &mut iced::Renderer,
-    theme: &Theme,
-    out: &Path,
-    name: &str,
-) -> (usize, usize) {
-    use component::{BAR_PADDING, TOOL_WIDTH, TOOLBAR_GAP, TOOLBAR_HEIGHT};
-    const SCALE: f32 = 4.;
-    let stride = TOOL_WIDTH + TOOLBAR_GAP;
-    let size = Size::new(2. * BAR_PADDING + 7. * stride - TOOLBAR_GAP, TOOLBAR_HEIGHT);
-    let pixels = Size::new((size.width * SCALE) as u32, (size.height * SCALE) as u32);
-    let scheme = ui::Scheme::of(theme);
-    let mut render = |middle, cursor, oversized: bool| {
-        let icons = [
-            Icon::FolderOpen,
-            Icon::EditDocument,
-            Icon::ArrowSelector,
-            middle,
-            Icon::Settings,
-            Icon::InkHighlighter,
-            Icon::Undo,
-        ];
-        let buttons = icons.into_iter().map(|glyph| {
-            if oversized && glyph == middle {
-                // Reach into the rim deliberately to test that the glass
-                // still samples actual content at its outer edge.
-                ui::button::custom(ui::button::Kind::Standard, ui::icon::symbol(glyph, 32.))
-                    .unpadded()
-                    .width(TOOL_WIDTH)
-                    .selected(true)
-                    .on_press(())
-                    .into()
-            } else {
-                component::toggle_tool(glyph, "", true, ())
-            }
-        });
-        let bar = component::toolbar(
-            iced::widget::row(buttons)
-                .spacing(TOOLBAR_GAP)
-                .align_y(iced::Center),
-        );
-        let mut interface = UserInterface::build(bar, size, Cache::default(), renderer);
-        let _ = interface.update(
-            &[Event::Window(window::Event::RedrawRequested(
-                iced::time::Instant::now(),
-            ))],
-            cursor,
-            renderer,
-            &mut iced::advanced::clipboard::Null,
-            &mut Vec::new(),
-        );
-        interface.draw(
-            renderer,
-            theme,
-            &iced::advanced::renderer::Style {
-                text_color: scheme.on_surface,
-            },
-            cursor,
-        );
-        renderer.screenshot(pixels, SCALE, scheme.surface)
-    };
-    let crop = render(Icon::Crop, Cursor::Unavailable, false);
-    let oversized = render(Icon::Crop, Cursor::Unavailable, true);
-    let play = render(Icon::PlayArrow, Cursor::Unavailable, false);
-    let center_x = BAR_PADDING + TOOL_WIDTH / 2. + 3. * stride;
-    let tilt = render(
-        Icon::Crop,
-        Cursor::Available(iced::Point::new(center_x - 10., size.height / 2. + 7.)),
-        false,
-    );
-    let mut center_changes = 0;
-    let mut optical_changes = 0;
-    for (i, (a, b)) in crop
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .zip(tilt.as_chunks::<4>().0.iter())
-        .enumerate()
-    {
-        if a == b {
-            continue;
+    let photo = samples.path().join("Dusk.png");
+    image::RgbImage::from_fn(1800, 1200, |x, y| {
+        let height = y as f32 / 1200.;
+        let hill = 0.72 + 0.08 * (x as f32 / 260.).sin() + 0.04 * (x as f32 / 90.).cos();
+        if height > hill {
+            image::Rgb([18, 22, 38])
+        } else {
+            image::Rgb([
+                (40. + 200. * height) as u8,
+                (50. + 90. * height) as u8,
+                (120. - 20. * height) as u8,
+            ])
         }
-        let x = (i % pixels.width as usize) as f32 + 0.5;
-        let y = (i / pixels.width as usize) as f32 + 0.5;
-        let radius = (x / SCALE - center_x).hypot(y / SCALE - size.height / 2.);
-        if radius < 11.5 {
-            center_changes += 1;
-        }
-        if (12.0..16.0).contains(&radius) {
-            optical_changes += 1;
-        }
-    }
-    println!(
-        "{name}: pointer tilt changed {optical_changes} peripheral pixels, {center_changes} center pixels"
-    );
-    assert_eq!(center_changes, 0, "pointer motion shifted the center");
-    assert!(optical_changes > 0, "peripheral focus was fixed");
+    })
+    .save(&photo)
+    .unwrap();
+    let photo = shots.open(photo);
+    shots.resize(photo, normal);
+    shots.both(photo, "photo", None);
+    shots.tell(Message::Image(photo, image_window::Message::ToggleMarkup));
+    shots.both(photo, "photo-markup", None);
+    shots.tell(Message::Image(photo, image_window::Message::ToggleMarkup));
+    shots.resize(photo, narrow);
+    shots.both(photo, "photo-narrow", None);
 
-    // Match the selected lens inset and lift in focus.rs and focus.wgsl.
-    // Sample the curved outer zone, clear of the printed glyph.
-    let rim_changes = |source: &[u8], slot: f32| {
-        let cx = BAR_PADDING + TOOL_WIDTH / 2. + slot * stride;
-        let cy = size.height / 2. - 0.8;
-        let radius = TOOL_WIDTH / 2. - 0.5 - 2.65;
-        let mut changed = 0;
-        let width = pixels.width as usize;
-        for (i, (a, b)) in source
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .zip(play.as_chunks::<4>().0.iter())
-            .enumerate()
-        {
-            let x = (i % width) as f32 + 0.5;
-            let y = (i / width) as f32 + 0.5;
-            let depth = radius - (x / SCALE - cx).hypot(y / SCALE - cy);
-            if (0.0..=4.0).contains(&depth) && a[..3] != b[..3] {
-                changed += 1;
-            }
-        }
-        changed
-    };
-    let bleed = rim_changes(&crop, 3.);
-    let changed = rim_changes(&oversized, 3.);
-    let neighbor = rim_changes(&oversized, 4.);
-    println!("{name}: {bleed} normal glyph rim pixels, {changed} oversized, {neighbor} adjacent");
-    assert_eq!(bleed, 0, "normal icon ink spread into the rim");
-    image::save_buffer(
-        out.join(format!("{name}.png")),
-        &[crop, play].concat(),
-        pixels.width,
-        pixels.height * 2,
-        image::ColorType::Rgba8,
+    let notes = samples.path().join("Observing.md");
+    fs::write(
+        &notes,
+        "# Observing list\n\nA clear night in **June**, with a [chart](https://example.org) at hand.\n\n\
+         - [x] Pack the red torch\n- [ ] Align the mount\n\n> Give your eyes twenty minutes.\n\n\
+         | Object | Magnitude |\n|---|---:|\n| Saturn | 0.6 |\n| M13 | 5.8 |\n\n\
+         ## Exposure\n\n```rust\nlet seconds = 30 * frames;\n```\n",
     )
     .unwrap();
-    (changed, neighbor)
+    let notes = shots.open(notes);
+    shots.resize(notes, normal);
+    shots.both(notes, "markdown", None);
+    shots.resize(notes, narrow);
+    shots.both(notes, "markdown-narrow", None);
 }
 
-fn settle(pdf: &mut PdfWindow, task: Task<pdf_window::Message>) {
-    let mut tasks = vec![task];
-    while let Some(task) = tasks.pop() {
-        if let Some(mut stream) = iced_runtime::task::into_stream(task) {
-            while let Some(action) = block_on(stream.next()) {
-                if let RuntimeAction::Output(message) = action {
-                    tasks.push(pdf.update(message));
+/// The app without windows on the screen, and where its pictures go.
+struct Shots {
+    renderer: iced::Renderer,
+    app: Prev,
+    out: PathBuf,
+}
+
+impl Shots {
+    /// Handles `message` and everything that follows from it.
+    fn tell(&mut self, message: Message) {
+        let task = self.app.update(message);
+        self.settle(task);
+    }
+
+    fn settle(&mut self, task: Task<Message>) {
+        let mut tasks = std::collections::VecDeque::from([task]);
+        while let Some(task) = tasks.pop_front() {
+            if let Some(mut stream) = iced_runtime::task::into_stream(task) {
+                // What asks something of a window gets no answer, and ends.
+                while let Some(action) = block_on(stream.next()) {
+                    if let RuntimeAction::Output(message) = action {
+                        tasks.push_back(self.app.update(message));
+                    }
                 }
             }
         }
     }
+
+    fn open(&mut self, path: PathBuf) -> window::Id {
+        let task = self.app.open_paths(vec![path.clone()]);
+        self.settle(task);
+        let path = prev_store::paths::canonical(&path);
+        self.app.window_showing(&path).unwrap()
+    }
+
+    fn resize(&mut self, id: window::Id, size: Size) {
+        self.app.windows.get_mut(&id).unwrap().size = size;
+        self.look(id, Cursor::Unavailable);
+    }
+
+    /// Lets the views report their sizes and ask for what they show.
+    fn look(&mut self, id: window::Id, cursor: Cursor) {
+        for _ in 0..3 {
+            let (messages, _) = frame(&mut self.renderer, &self.app, id, cursor, |_, _| {});
+            if messages.is_empty() {
+                break;
+            }
+            for message in messages {
+                self.tell(message);
+            }
+        }
+    }
+
+    /// Pictures of a window in light and dark.
+    fn both(&mut self, id: window::Id, name: &str, pointer: Option<iced::Point>) {
+        let cursor = pointer.map_or(Cursor::Unavailable, Cursor::Available);
+        for (appearance, suffix) in [(Appearance::Light, "light"), (Appearance::Dark, "dark")] {
+            self.app.settings.appearance = appearance;
+            self.app.refresh_theme();
+            self.look(id, cursor);
+            let file = self.out.join(format!("{name}-{suffix}.png"));
+            capture(&mut self.renderer, &self.app, id, cursor, &file);
+        }
+    }
 }
 
+/// Builds a window and has it draw one frame. Returns its messages, and
+/// when it wants the next frame, once the pointer has rested.
 fn frame(
     renderer: &mut iced::Renderer,
     app: &Prev,
     id: window::Id,
     cursor: Cursor,
     draw: impl FnOnce(&mut UserInterface<'_, Message, iced::Theme, iced::Renderer>, &mut iced::Renderer),
-) -> Vec<Message> {
+) -> (Vec<Message>, window::RedrawRequest) {
     let mut interface = UserInterface::build(
         app.view(id),
         app.windows[&id].size,
@@ -403,32 +307,34 @@ fn frame(
         renderer,
     );
     let mut messages = Vec::new();
-    let _ = interface.update(
-        &[Event::Window(window::Event::RedrawRequested(
-            iced::time::Instant::now(),
-        ))],
-        cursor,
-        renderer,
-        &mut iced::advanced::clipboard::Null,
-        &mut messages,
-    );
+    let mut next = window::RedrawRequest::Wait;
+    // The second frame changes nothing, so nothing may ask for a third.
+    for _ in 0..2 {
+        let (state, _) = interface.update(
+            &[Event::Window(window::Event::RedrawRequested(
+                iced::time::Instant::now(),
+            ))],
+            cursor,
+            renderer,
+            &mut iced::advanced::clipboard::Null,
+            &mut messages,
+        );
+        next = match state {
+            user_interface::State::Updated { redraw_request, .. } => redraw_request,
+            user_interface::State::Outdated => window::RedrawRequest::Wait,
+        };
+    }
     draw(&mut interface, renderer);
-    messages
+    (messages, next)
 }
 
-fn capture(
-    renderer: &mut iced::Renderer,
-    app: &Prev,
-    id: window::Id,
-    cursor: Cursor,
-    scale: f32,
-    out: &Path,
-    name: &str,
-) {
+fn capture(renderer: &mut iced::Renderer, app: &Prev, id: window::Id, cursor: Cursor, file: &Path) {
     let size = app.windows[&id].size;
+    // Twice the size, as on a sharp screen, so that hairlines can be judged.
+    let scale = 2.;
     let pixels = Size::new((size.width * scale) as u32, (size.height * scale) as u32);
     let scheme = ui::Scheme::of(&app.theme);
-    frame(renderer, app, id, cursor, |interface, renderer| {
+    let (_, next) = frame(renderer, app, id, cursor, |interface, renderer| {
         interface.draw(
             renderer,
             &app.theme,
@@ -439,7 +345,7 @@ fn capture(
         );
         let bytes = renderer.screenshot(pixels, scale, scheme.surface);
         image::save_buffer(
-            out.join(format!("{name}.png")),
+            file,
             &bytes,
             pixels.width,
             pixels.height,
@@ -447,4 +353,10 @@ fn capture(
         )
         .unwrap();
     });
+    assert_ne!(
+        next,
+        window::RedrawRequest::NextFrame,
+        "{} keeps drawing while nothing happens",
+        file.display()
+    );
 }

@@ -290,10 +290,10 @@ impl PdfWindow {
             crate::fl!("drop-pdf-title"),
             body,
             vec![
-                ui::button(ButtonKind::Text, crate::fl!("common-cancel"))
+                ui::button(ButtonKind::Outlined, crate::fl!("common-cancel"))
                     .on_press(Message::DroppedPdfs(PdfDropChoice::Cancel))
                     .into(),
-                ui::button(ButtonKind::Text, crate::fl!("drop-pdf-open"))
+                ui::button(ButtonKind::Outlined, crate::fl!("drop-pdf-open"))
                     .on_press(Message::DroppedPdfs(PdfDropChoice::Open))
                     .into(),
                 ui::button(ButtonKind::Filled, crate::fl!("drop-pdf-add"))

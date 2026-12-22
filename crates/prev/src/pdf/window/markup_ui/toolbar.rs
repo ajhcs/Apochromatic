@@ -15,16 +15,16 @@ use crate::pdf::viewer::editing::{
     EditMessage, FONT_SIZES, HIGHLIGHT_COLORS, LINE_WIDTHS, SWATCHES, StyleChange,
 };
 use crate::pdf::window::Bar;
-use crate::ui::button::{self, Kind as ButtonKind};
+use crate::ui::button::Kind as ButtonKind;
 use crate::ui::component::{self, GROUP_GAP, TOOL_WIDTH};
 use crate::ui::dropdown::{self, Entry, Segment};
-use crate::ui::toolbar::{Priority, Toolbar};
+use crate::ui::toolbar::{Priority, Tool as Command, Toolbar};
 use crate::ui::{self, Icon, Type};
 
 /// Labelled menus keep the same hit box while a style is selected.
 /// Collapse a long translation to its icon before it can crowd the next tool.
 fn label_width(label: &str, room: f32) -> Option<f32> {
-    let width = ui::font::measure(label, Type::LabelLarge).ceil() + 80.0;
+    let width = ui::font::measure(label, Type::LabelLarge).ceil() + 60.0;
     (width <= room).then_some(width)
 }
 
@@ -372,7 +372,7 @@ impl PdfWindow {
     /// from an adjacent tool must never cover an open menu.
     fn hint<'a>(
         &self,
-        control: button::Button<'a, Message>,
+        control: ui::button::Button<'a, Message>,
         label: String,
     ) -> Element<'a, Message> {
         if self.menu.is_some() {
@@ -418,7 +418,6 @@ impl PdfWindow {
         };
         (
             control
-                .size(button::Size::Small)
                 .selected(selected)
                 .menu_width(menu_width)
                 .open(open, move |show| Message::Menu(show.then_some(menu)))
@@ -434,12 +433,9 @@ impl PdfWindow {
     ) -> Element<'a, Message> {
         let tool = viewer.edit.tool;
         let toggle = |glyph: Icon, label: String, this: Tool| {
-            self.hint(
-                ui::icon_button(glyph)
-                    .selected(tool == this)
-                    .on_press(edit(EditMessage::SetTool(this))),
-                label,
-            )
+            Command::new(glyph, label, Some(edit(EditMessage::SetTool(this))))
+                .selected(tool == this)
+                .untold(self.menu.is_some())
         };
         let mut bar = Toolbar::secondary(width);
         let _fixed = ui::dir::fixed();
@@ -479,8 +475,13 @@ impl PdfWindow {
             },
             || shapes(tool),
         );
-        let drawing = component::glass_group([
-            toggle(Icon::Draw, crate::fl!("markup-tool-draw"), Tool::Draw),
+        let drawing = component::group([
+            self.hint(
+                ui::icon_button(Icon::Draw)
+                    .selected(tool == Tool::Draw)
+                    .on_press(edit(EditMessage::SetTool(Tool::Draw))),
+                crate::fl!("markup-tool-draw"),
+            ),
             mark,
             shape,
         ]);
@@ -489,6 +490,7 @@ impl PdfWindow {
             TOOL_WIDTH + mark_width + shape_width + 2. * GROUP_GAP,
             Priority::Edit,
         );
+        bar.divided();
         bar.group(
             [
                 toggle(
@@ -501,7 +503,7 @@ impl PdfWindow {
             Priority::Page,
         );
 
-        let mut actions = vec![
+        bar.push(
             self.picker(
                 Menu::Signatures,
                 Icon::Signature,
@@ -511,21 +513,25 @@ impl PdfWindow {
                 || self.signature_menu(),
             )
             .0,
-        ];
+            TOOL_WIDTH,
+            Priority::Options,
+        );
         if !self.image_mode {
-            actions.push(toggle(
-                Icon::RemoveSelection,
-                crate::fl!("markup-tool-redact"),
-                Tool::Redact,
-            ));
+            bar.tool(
+                toggle(
+                    Icon::RemoveSelection,
+                    crate::fl!("markup-tool-redact"),
+                    Tool::Redact,
+                ),
+                Priority::Options,
+            );
         }
-        bar.group(actions, Priority::Options);
         if !self.image_mode && self.redaction_count() > 0 {
             let apply = crate::fl!("markup-apply");
             let width = ui::font::measure(&apply, Type::LabelLarge).ceil() + 32.;
             bar.push(
                 self.hint(
-                    ui::button(ButtonKind::Standard, apply)
+                    ui::button(ButtonKind::Plain, apply)
                         .width(width)
                         .on_press(Message::ConfirmRedactions(true)),
                     crate::fl!("markup-apply-redactions"),
@@ -539,7 +545,6 @@ impl PdfWindow {
         let selected = viewer
             .selected_annotation()
             .map(|(_, annotation)| annotation);
-        let mut context = Vec::new();
         if let Some(inspector) = Inspector::for_target(tool, selected.map(|a| &a.kind), self.menu) {
             let (glyph, title) = match inspector {
                 Inspector::Type => (Icon::TextFormat, crate::fl!("markup-text-style")),
@@ -548,7 +553,7 @@ impl PdfWindow {
                 }
                 _ => (Icon::Tune, crate::fl!("markup-shape-style")),
             };
-            context.push(
+            bar.push(
                 self.picker(inspector.menu(), glyph, title, false, 0., || {
                     let style = selected.map_or(viewer.edit.style, |a| a.style);
                     let text_style = selected
@@ -560,29 +565,35 @@ impl PdfWindow {
                     inspector.entries(style, text_style, highlight)
                 })
                 .0,
+                TOOL_WIDTH,
+                Priority::Adjust,
             );
         }
+        let command = |glyph: Icon, label: String, does: Option<EditMessage>| {
+            Command::new(glyph, label, does.map(edit)).untold(self.menu.is_some())
+        };
         if selected.is_some() {
-            context.push(self.hint(
-                ui::icon_button(Icon::Delete).on_press(edit(EditMessage::Delete)),
-                crate::fl!("markup-delete"),
-            ));
-        }
-        if !context.is_empty() {
-            bar.group(context, Priority::Adjust);
+            bar.tool(
+                command(
+                    Icon::Delete,
+                    crate::fl!("markup-delete"),
+                    Some(EditMessage::Delete),
+                ),
+                Priority::Adjust,
+            );
         }
         let history = &viewer.edit.history;
         bar.group(
             [
-                self.hint(
-                    ui::icon_button(Icon::Undo)
-                        .on_press_maybe(history.can_undo().then(|| edit(EditMessage::Undo))),
+                command(
+                    Icon::Undo,
                     crate::fl!("markup-undo"),
+                    history.can_undo().then_some(EditMessage::Undo),
                 ),
-                self.hint(
-                    ui::icon_button(Icon::Redo)
-                        .on_press_maybe(history.can_redo().then(|| edit(EditMessage::Redo))),
+                command(
+                    Icon::Redo,
                     crate::fl!("markup-redo"),
+                    history.can_redo().then_some(EditMessage::Redo),
                 ),
             ],
             Priority::History,

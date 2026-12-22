@@ -3278,13 +3278,12 @@ impl MarkdownWindow {
         // Hidden contents leave an empty slot, so the document keeps its place among the widgets.
         let (contents, handle): (Element<'_, Message>, Element<'_, Message>) = if self.contents {
             (
-                ui::enter::from_left(
-                    container(self.contents_view())
-                        .clip(true)
-                        .width(self.contents_width.value)
-                        .height(Fill)
-                        .style(style::chrome),
-                ),
+                container(self.contents_view())
+                    .clip(true)
+                    .width(self.contents_width.value)
+                    .height(Fill)
+                    .style(style::side)
+                    .into(),
                 ui::resize::handle(Message::ContentsResized).into(),
             )
         } else {
@@ -3805,29 +3804,30 @@ impl MarkdownWindow {
             )
         };
         let has_matches = found > 0;
-        use ui::toolbar::{Priority, Toolbar};
+        use ui::toolbar::{Priority, Tool, Toolbar};
         let mut bar = Toolbar::new(
             width,
             self.fullscreen,
             Message::ToggleFullscreen,
             Message::CloseWindow,
         );
-        bar.group([ui::open_file(Message::Open)], Priority::Open);
+        bar.group([ui::toolbar::open_file(Message::Open)], Priority::Open);
         if self.kind != Kind::Text {
             bar.tool(
-                component::toggle_tool(
+                Tool::new(
                     if self.contents {
                         Icon::LeftPanelClose
                     } else {
                         Icon::LeftPanelOpen
                     },
                     crate::fl!("pdf-tab-contents"),
-                    self.contents,
-                    Message::ToggleContents,
-                ),
+                    Some(Message::ToggleContents),
+                )
+                .selected(self.contents),
                 Priority::Inspect,
             );
         }
+        bar.view();
         bar.zoom(
             (
                 crate::fl!("markdown-smaller-text"),
@@ -3845,14 +3845,15 @@ impl MarkdownWindow {
         );
         if self.kind.laid_out() {
             bar.tool(
-                component::tip(
-                    ui::icon_button(Icon::WidthNormal)
-                        .selected(!self.full_width)
-                        .on_press(Message::ToggleFullWidth),
+                Tool::new(
+                    Icon::WidthNormal,
                     crate::fl!("markdown-limit-width"),
-                ),
+                    Some(Message::ToggleFullWidth),
+                )
+                .selected(!self.full_width),
                 Priority::Fit,
             );
+            bar.divided();
         }
 
         bar.actions();
@@ -3873,7 +3874,7 @@ impl MarkdownWindow {
                 self.source_shown,
                 (!self.loading).then_some(Message::ToggleSource),
             );
-            bar.tool(
+            bar.push(
                 ui::export::menu(
                     crate::fl!("markdown-export"),
                     printable.then_some(Message::Export),
@@ -3881,6 +3882,7 @@ impl MarkdownWindow {
                     self.export_menu,
                     Message::ExportMenu,
                 ),
+                component::TOOL_WIDTH,
                 Priority::Export,
             );
         }
@@ -3892,12 +3894,12 @@ impl MarkdownWindow {
             );
         }
         bar.tool(
-            component::toggle_tool(
+            Tool::new(
                 Icon::Info,
                 crate::fl!("markdown-inspector"),
-                self.inspector,
-                Message::ToggleInspector,
-            ),
+                Some(Message::ToggleInspector),
+            )
+            .selected(self.inspector),
             Priority::Inspect,
         );
         bar.options(
@@ -3959,7 +3961,7 @@ impl MarkdownWindow {
                             .style(style::on_surface_variant),
                     ]
                     .width(Fill),
-                    ui::button(button::Kind::Text, crate::fl!("editor-revert"))
+                    ui::button(button::Kind::Outlined, crate::fl!("editor-revert"))
                         .on_press(Message::Revert(version.clone())),
                 ]
                 .spacing(12)
@@ -4208,21 +4210,13 @@ fn table_bar<'a>(here: TableBar) -> Element<'a, Message> {
     bar_box(bar)
 }
 
-/// The format bar's raised box.
+/// The box of a format bar, which lies over the page.
 fn bar_box<'a>(content: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
     container(content)
-        .height(40)
+        .height(component::SECONDARY_HEIGHT)
         .padding([0, 4])
         .align_y(Center)
-        .style(|theme: &Theme| {
-            let scheme = ui::Scheme::of(theme);
-            container::Style {
-                background: Some(scheme.chrome.into()),
-                border: iced::border::rounded(ui::shape::LARGE),
-                shadow: ui::elevation::shadow(&scheme, 2),
-                ..Default::default()
-            }
-        })
+        .style(style::menu)
         .into()
 }
 
@@ -4282,7 +4276,7 @@ fn settings(theme: &Theme, size: f32, editing: &source::Editing) -> markdown::Se
         inline_code_font: editing.font,
         code_block_font: editing.font,
         inline_code_highlight: iced::advanced::text::Highlight {
-            background: scheme.surface_container_highest.into(),
+            background: scheme.raised.into(),
             border: iced::border::rounded(ui::shape::EXTRA_SMALL),
         },
         inline_code_color: scheme.on_surface,
@@ -4419,7 +4413,6 @@ fn picture_bar<'a>(here: PictureBar) -> Element<'a, Message> {
 
 fn go_button<'b>() -> Element<'b, ()> {
     ui::button(button::Kind::Filled, crate::fl!("markdown-link-go"))
-        .size(button::Size::ExtraSmall)
         .height(24.0)
         .on_press(())
         .into()

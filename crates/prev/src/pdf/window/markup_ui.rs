@@ -26,7 +26,7 @@ use crate::pdf::viewer::PdfMessage;
 use crate::pdf::viewer::PdfViewer;
 use crate::pdf::viewer::editing::{EditMessage, SWATCHES};
 use crate::ui::button::{self, Kind as ButtonKind};
-use crate::ui::component::{self, Backdrop};
+use crate::ui::component;
 use crate::ui::dropdown::{self, Entry, Swatch};
 use crate::ui::{self, Icon, Scheme, Type, shape, style};
 
@@ -269,13 +269,17 @@ fn page_face(font: Font) -> Face {
     }
 }
 
+/// Around the buttons of the bar over a text being edited.
+const RUN_BAR_PADDING: f32 = 4.;
+
 /// Keep the editor on the exact PDF baseline, even if the formatting
 /// controls need to move below the text or away from the right edge.
 fn run_bar_position(origin: (f32, f32), field_height: f32, viewport: (f32, f32)) -> (f32, f32) {
     use component::{GROUP_GAP, TOOL_WIDTH};
-    let bar_width = 3. * TOOL_WIDTH + 2. * GROUP_GAP;
+    let bar_width = 3. * TOOL_WIDTH + 2. * GROUP_GAP + 2. * RUN_BAR_PADDING;
+    let bar_height = TOOL_WIDTH + 2. * RUN_BAR_PADDING;
     let gap = 6.;
-    let top = origin.1 - TOOL_WIDTH - gap;
+    let top = origin.1 - bar_height - gap;
     let y = if top >= 0. {
         top
     } else {
@@ -283,7 +287,7 @@ fn run_bar_position(origin: (f32, f32), field_height: f32, viewport: (f32, f32))
     };
     (
         origin.0.clamp(0., (viewport.0 - bar_width).max(0.)),
-        y.clamp(0., (viewport.1 - TOOL_WIDTH).max(0.)),
+        y.clamp(0., (viewport.1 - bar_height).max(0.)),
     )
 }
 
@@ -307,10 +311,9 @@ fn text_run_bar<'a>() -> Element<'a, Message> {
             .icon(Icon::Close),
         ],
     )
-    .size(button::Size::Small)
     .tip(crate::fl!("markup-menu-color"));
-    // This bar floats above the document and needs its own reading surface.
-    ui::glass::panel(component::group([
+    // This bar lies over the document and needs a surface of its own.
+    container(component::group([
         tool(
             Icon::FormatBold,
             crate::fl!("markup-text-bold"),
@@ -323,6 +326,9 @@ fn text_run_bar<'a>() -> Element<'a, Message> {
         ),
         palette.into(),
     ]))
+    .padding(RUN_BAR_PADDING)
+    .style(style::menu)
+    .into()
 }
 
 fn edit(message: EditMessage) -> Message {
@@ -904,12 +910,9 @@ impl PdfWindow {
             .spacing(8)
             .into(),
             SignatureTab::Type => column![
-                component::text_field(
-                    &dialog.text.your_name,
-                    &dialog.typed,
-                    Backdrop::ContainerHigh,
-                    |input| { input.on_input(Message::SignatureText) }
-                ),
+                component::text_field(&dialog.text.your_name, &dialog.typed, |input| {
+                    input.on_input(Message::SignatureText)
+                }),
                 container(
                     text(if dialog.typed.is_empty() {
                         dialog.text.your_name.clone()
@@ -962,7 +965,7 @@ impl PdfWindow {
                             ..Default::default()
                         }),
                     ui::with_icon(
-                        ButtonKind::Tonal,
+                        ButtonKind::Outlined,
                         Icon::Upload,
                         crate::fl!("signature-choose-image"),
                     )
@@ -973,19 +976,15 @@ impl PdfWindow {
             }
         };
         let mut body = column![
-            ui::styled(crate::fl!("signature-dialog-title"), Type::HeadlineSmall),
+            ui::styled(crate::fl!("signature-dialog-title"), Type::TitleLarge),
             component::tabs(vec![
                 tab(&dialog.text.draw, SignatureTab::Draw),
                 tab(&dialog.text.type_, SignatureTab::Type),
                 tab(&dialog.text.image, SignatureTab::Image),
             ]),
             surface,
-            component::text_field(
-                &dialog.text.description,
-                &dialog.description,
-                Backdrop::ContainerHigh,
-                |input| input.on_input(Message::SignatureDescription)
-            ),
+            component::text_field(&dialog.text.description, &dialog.description, |input| input
+                .on_input(Message::SignatureDescription)),
         ]
         .spacing(16)
         .width(PAD.width);
@@ -996,10 +995,10 @@ impl PdfWindow {
         }
         body = body.push(
             row![
-                ui::button(ButtonKind::Text, crate::fl!("signature-clear"))
+                ui::button(ButtonKind::Outlined, crate::fl!("signature-clear"))
                     .on_press(Message::ClearSignature),
                 space::horizontal(),
-                ui::button(ButtonKind::Text, crate::fl!("common-cancel"))
+                ui::button(ButtonKind::Outlined, crate::fl!("common-cancel"))
                     .on_press(Message::CancelSignature),
                 ui::button(ButtonKind::Filled, crate::fl!("common-save"))
                     .on_press_maybe((!dialog.saving).then_some(Message::SaveSignature)),
@@ -1009,11 +1008,7 @@ impl PdfWindow {
         let card = container(body).padding(24).style(style::dialog);
         stack![
             base,
-            iced::widget::opaque(
-                container(ui::enter::grow(card))
-                    .center(Fill)
-                    .style(style::scrim)
-            )
+            iced::widget::opaque(container(card).center(Fill).style(style::scrim))
         ]
         .into()
     }
@@ -1037,9 +1032,6 @@ fn pen_controls<'a>(dialog: &SignatureDialog, width: bool) -> Element<'a, Messag
     .spacing(8)
     .align_y(Center);
     if width {
-        let backdrop = |theme: &Theme, status| {
-            style::slider(Backdrop::ContainerHigh.color(&Scheme::of(theme)))(theme, status)
-        };
         controls = controls.push(space::horizontal()).push(
             row![
                 ui::styled(crate::fl!("signature-thickness"), Type::LabelLarge)
@@ -1052,7 +1044,7 @@ fn pen_controls<'a>(dialog: &SignatureDialog, width: bool) -> Element<'a, Messag
                 .step(0.5_f32)
                 .width(120)
                 .height(style::SLIDER_HEIGHT)
-                .style(backdrop),
+                .style(style::slider),
             ]
             .spacing(8)
             .align_y(Center),

@@ -35,7 +35,7 @@ use crate::pdf::viewer::{PdfMessage, Zoom};
 use crate::pdf::window::{self as pdf_window, PdfWindow};
 use crate::shortcuts::Action;
 use crate::ui::button::Kind;
-use crate::ui::component::{self, Backdrop};
+use crate::ui::component;
 use crate::ui::resize::{self, Drag, Width};
 use crate::ui::{self, Icon, Type, icon, style};
 
@@ -2248,13 +2248,12 @@ impl ImageWindow {
         if self.sidebar && self.items.len() > 1 {
             content = content
                 .push(below_bars(
-                    ui::enter::from_left(
-                        container(self.sidebar_view())
-                            .clip(true)
-                            .width(self.sidebar_width.value)
-                            .height(Fill)
-                            .style(style::chrome),
-                    ),
+                    container(self.sidebar_view())
+                        .clip(true)
+                        .width(self.sidebar_width.value)
+                        .height(Fill)
+                        .style(style::side)
+                        .into(),
                     bottom,
                 ))
                 .push(below_bars(
@@ -2280,7 +2279,7 @@ impl ImageWindow {
         let page = container(window)
             .width(Fill)
             .height(Fill)
-            .style(style::surface_container);
+            .style(style::ground);
         let page: Element<'_, Message> = match &self.notice {
             Some(notice) => {
                 component::snackbar_above_bar(page, notice, Message::DismissNotice, bottom)
@@ -2377,10 +2376,10 @@ impl ImageWindow {
             crate::fl!("image-name-mismatch-title"),
             body,
             vec![
-                ui::button(Kind::Text, crate::fl!("image-choose-again"))
+                ui::button(Kind::Outlined, crate::fl!("image-choose-again"))
                     .on_press(Message::ExportChooseAgain)
                     .into(),
-                ui::button(Kind::Text, crate::fl!("image-save-as-is"))
+                ui::button(Kind::Outlined, crate::fl!("image-save-as-is"))
                     .on_press(Message::ExportAsIs)
                     .into(),
             ],
@@ -2433,50 +2432,64 @@ impl ImageWindow {
         let editor = shown
             .and_then(|shown| shown.editor.as_ref())
             .filter(|_| !marked);
+        use ui::toolbar::{Priority, Tool, Toolbar};
         let when = |glyph: Icon, label: String, enabled: bool, message: Message| {
-            component::tool(glyph, label, enabled.then_some(message))
+            Tool::new(glyph, label, enabled.then_some(message))
         };
         let panel = |glyph: Icon, label: String, which: Panel| {
-            component::toggle_tool(
-                glyph,
-                label,
-                self.panel == Some(which),
-                Message::TogglePanel(which),
-            )
+            Tool::new(glyph, label, Some(Message::TogglePanel(which)))
+                .selected(self.panel == Some(which))
         };
         // Tools that change pixels, for images that can be edited.
         let edit_panel = |glyph: Icon, label: String, which: Panel| {
             if markable {
                 panel(glyph, label, which)
             } else {
-                component::tool(glyph, label, None)
+                Tool::new(glyph, label, None)
             }
         };
         let is_svg = matches!(
             self.items[self.current].source,
             Source::Svg | Source::Mermaid
         );
-        use ui::toolbar::{Priority, Toolbar};
         let mut bar = Toolbar::new(
             width,
             self.fullscreen,
             Message::ToggleFullscreen,
             Message::CloseWindow,
         );
-        let mut start = vec![ui::open_file(Message::Open)];
+        let mut start = vec![ui::toolbar::open_file(Message::Open)];
         if self.items.len() > 1 {
-            start.push(component::toggle_tool(
-                if self.sidebar {
-                    Icon::LeftPanelClose
-                } else {
-                    Icon::LeftPanelOpen
-                },
-                crate::fl!("image-sidebar"),
-                self.sidebar,
-                Message::ToggleSidebar,
-            ));
+            start.push(
+                Tool::new(
+                    if self.sidebar {
+                        Icon::LeftPanelClose
+                    } else {
+                        Icon::LeftPanelOpen
+                    },
+                    crate::fl!("image-sidebar"),
+                    Some(Message::ToggleSidebar),
+                )
+                .selected(self.sidebar),
+            );
         }
         bar.group(start, Priority::Open);
+        if !details.is_empty() {
+            let details_width = ui::font::measure(&details, Type::BodyMedium).ceil() + 12.0;
+            bar.push(
+                container(
+                    ui::styled(details, Type::BodyMedium)
+                        .style(style::on_surface_variant)
+                        .wrapping(text::Wrapping::None),
+                )
+                .padding([0, 6])
+                .into(),
+                details_width,
+                Priority::Details,
+            );
+        }
+
+        bar.view();
         let zoom = self.markup_zoom().unwrap_or(self.zoom());
         bar.zoom(
             (crate::fl!("image-zoom-out"), Some(Message::ZoomOut)),
@@ -2489,73 +2502,23 @@ impl ImageWindow {
             None => self.fit == Fit::Fit,
         };
         bar.tool(
-            component::toggle_tool(
+            Tool::new(
                 Icon::FitPage,
                 crate::fl!("image-fit"),
-                fitted,
-                Message::FitToWindow,
-            ),
+                Some(Message::FitToWindow),
+            )
+            .selected(fitted),
             Priority::Fit,
         );
-        if !details.is_empty() {
-            let details_width = ui::font::measure(&details, Type::BodyMedium).ceil() + 8.0;
-            bar.push(
-                ui::styled(details, Type::BodyMedium)
-                    .style(style::on_surface_variant)
-                    .wrapping(text::Wrapping::None)
-                    .into(),
-                details_width,
-                Priority::Details,
-            );
-        }
-
-        bar.actions();
+        bar.divided();
         bar.group(
             [
-                when(
-                    Icon::RotateLeft,
-                    crate::fl!("image-rotate-left"),
-                    editable,
-                    Message::Edit(Edit::RotateLeft),
-                ),
-                when(
-                    Icon::RotateRight,
-                    crate::fl!("image-rotate-right"),
-                    editable,
-                    Message::Edit(Edit::RotateRight),
-                ),
-            ],
-            Priority::Rotate,
-        );
-        bar.group(
-            [
-                when(
-                    Icon::Flip,
-                    crate::fl!("image-flip-horizontal"),
-                    editable,
-                    Message::Edit(Edit::FlipHorizontal),
-                ),
-                when(
-                    Icon::FlipVertical,
-                    crate::fl!("image-flip-vertical"),
-                    editable,
-                    Message::Edit(Edit::FlipVertical),
-                ),
-            ],
-            Priority::Flip,
-        );
-        bar.group(
-            [
-                if markable {
-                    component::toggle_tool(
-                        Icon::HighlightAlt,
-                        crate::fl!("image-select"),
-                        self.selecting,
-                        Message::ToggleSelecting,
-                    )
-                } else {
-                    component::tool(Icon::HighlightAlt, crate::fl!("image-select"), None)
-                },
+                Tool::new(
+                    Icon::HighlightAlt,
+                    crate::fl!("image-select"),
+                    markable.then_some(Message::ToggleSelecting),
+                )
+                .selected(markable && self.selecting),
                 when(
                     Icon::Crop,
                     crate::fl!("image-crop"),
@@ -2565,21 +2528,51 @@ impl ImageWindow {
             ],
             Priority::Select,
         );
-        bar.group(
-            [
-                edit_panel(
-                    Icon::Resize,
-                    crate::fl!("image-adjust-size-tool"),
-                    Panel::AdjustSize,
-                ),
-                edit_panel(
-                    Icon::Tune,
-                    crate::fl!("image-adjust-color-tool"),
-                    Panel::AdjustColor,
-                ),
-            ],
+        bar.divided();
+        bar.tool(
+            when(
+                Icon::RotateRight,
+                crate::fl!("image-rotate-right"),
+                editable,
+                Message::Edit(Edit::RotateRight),
+            ),
+            Priority::Rotate,
+        );
+        bar.tool(
+            edit_panel(
+                Icon::Tune,
+                crate::fl!("image-adjust-color-tool"),
+                Panel::AdjustColor,
+            ),
             Priority::Adjust,
         );
+        bar.in_more([
+            when(
+                Icon::RotateLeft,
+                crate::fl!("image-rotate-left"),
+                editable,
+                Message::Edit(Edit::RotateLeft),
+            ),
+            when(
+                Icon::Flip,
+                crate::fl!("image-flip-horizontal"),
+                editable,
+                Message::Edit(Edit::FlipHorizontal),
+            ),
+            when(
+                Icon::FlipVertical,
+                crate::fl!("image-flip-vertical"),
+                editable,
+                Message::Edit(Edit::FlipVertical),
+            ),
+            edit_panel(
+                Icon::Resize,
+                crate::fl!("image-adjust-size-tool"),
+                Panel::AdjustSize,
+            ),
+        ]);
+
+        bar.actions();
         let markup_bar = self
             .markup()
             .is_some_and(|markup| markup.window.markup_bar_shown());
@@ -2600,7 +2593,7 @@ impl ImageWindow {
             markup_bar,
             markable.then_some(Message::ToggleMarkup),
         );
-        bar.tool(
+        bar.push(
             ui::export::menu(
                 crate::fl!("image-export"),
                 (markable || is_svg || (self.comic.is_some() && shown.is_some()))
@@ -2609,6 +2602,7 @@ impl ImageWindow {
                 self.export_menu,
                 Message::ExportMenu,
             ),
+            component::TOOL_WIDTH,
             Priority::Export,
         );
         bar.tool(
@@ -2655,10 +2649,6 @@ impl ImageWindow {
                        range: std::ops::RangeInclusive<f32>,
                        value: f32,
                        set: fn(ColorAdjust, f32) -> ColorAdjust| {
-            let backdrop = move |theme: &iced::Theme, status| {
-                let scheme = ui::Scheme::of(theme);
-                style::slider(Backdrop::ContainerLow.color(&scheme))(theme, status)
-            };
             column![
                 row![
                     ui::aligned(ui::styled(label, Type::BodyMedium)),
@@ -2670,7 +2660,7 @@ impl ImageWindow {
                 ))))
                 .step(0.01_f32)
                 .height(style::SLIDER_HEIGHT)
-                .style(backdrop)
+                .style(style::slider)
                 .on_release(Message::Edit(Edit::ColorCommitted)),
             ]
             .spacing(0)
@@ -2774,18 +2764,11 @@ impl ImageWindow {
                 Type::BodyMedium
             )
             .style(style::on_surface_variant),
-            component::text_field(
-                crate::fl!("image-width"),
-                &self.size_input.0,
-                Backdrop::ContainerLow,
-                |input| input.on_input(Message::SizeWidth),
-            ),
-            component::text_field(
-                crate::fl!("image-height"),
-                &self.size_input.1,
-                Backdrop::ContainerLow,
-                |input| input.on_input(Message::SizeHeight),
-            ),
+            component::text_field(crate::fl!("image-width"), &self.size_input.0, |input| input
+                .on_input(Message::SizeWidth),),
+            component::text_field(crate::fl!("image-height"), &self.size_input.1, |input| {
+                input.on_input(Message::SizeHeight)
+            },),
             row![
                 ui::aligned(ui::styled(
                     crate::fl!("image-scale-proportionally"),
@@ -2896,18 +2879,16 @@ impl ImageWindow {
             .push(component::text_field(
                 crate::fl!("image-keywords-hint"),
                 &inspector.keywords,
-                Backdrop::ContainerLow,
                 |input| input.on_input(Message::KeywordsChanged),
             ))
             .push(component::text_field(
                 crate::fl!("image-description"),
                 &inspector.description,
-                Backdrop::ContainerLow,
                 |input| input.on_input(Message::DescriptionChanged),
             ))
             .push(
                 container(
-                    ui::button(Kind::Tonal, crate::fl!("common-save"))
+                    ui::button(Kind::Outlined, crate::fl!("common-save"))
                         .on_press_maybe(inspector.writable_xmp.then_some(Message::SaveMetadata)),
                 )
                 .padding(Padding {
@@ -2938,7 +2919,7 @@ impl ImageWindow {
                             .style(style::on_surface_variant),
                     ]
                     .width(Fill),
-                    ui::button(Kind::Text, crate::fl!("image-revert"))
+                    ui::button(Kind::Outlined, crate::fl!("image-revert"))
                         .on_press(Message::Revert(version.clone())),
                 ]
                 .spacing(12)
@@ -2985,7 +2966,7 @@ impl ImageWindow {
                 .unwrap_or_default();
             let label = ui::styled(name, Type::LabelMedium).wrapping(text::Wrapping::None);
             let label = if selected {
-                label.style(style::primary_text)
+                label
             } else {
                 label.style(style::on_surface_variant)
             };

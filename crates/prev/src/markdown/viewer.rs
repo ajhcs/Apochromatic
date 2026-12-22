@@ -818,9 +818,7 @@ impl<'a> Viewer<'a> {
                                 0.0
                             };
                             container::Style {
-                                background: Some(
-                                    ui::Scheme::of(theme).surface_container_high.into(),
-                                ),
+                                background: Some(ui::Scheme::of(theme).raised.into()),
                                 border: iced::border::rounded(iced::border::top(corner)),
                                 ..container::Style::default()
                             }
