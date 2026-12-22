@@ -10,6 +10,8 @@ mod warp;
 
 use std::sync::Arc;
 
+pub use layout::WrapPiece;
+
 use crate::package::{Node, child, flag, number};
 use crate::slide::{Link, Render};
 use crate::types::{Affine, Color, EMU, Paint, Path, Point, Rect, Segment};
@@ -443,6 +445,15 @@ pub fn height(render: &Render<'_>, body: &Body<'_>, width: f32) -> f32 {
         emit: false,
     };
     layout::run(render, &paragraphs, &inner).height + top + bottom
+}
+
+/// The pieces of every paragraph of `body`, by its line breaks.
+pub fn pieces(render: &Render<'_>, body: &Body<'_>) -> Vec<Vec<Vec<WrapPiece>>> {
+    let props = Props::read(body);
+    read::paragraphs(render, body, &props.settings())
+        .iter()
+        .map(|paragraph| layout::pieces(render, paragraph))
+        .collect()
 }
 
 /// One line of plain text, as a paragraph.
