@@ -2,6 +2,7 @@
 
 pub mod annotation;
 mod djvu;
+mod dvi;
 pub mod engine;
 pub mod fonts;
 pub mod geometry;

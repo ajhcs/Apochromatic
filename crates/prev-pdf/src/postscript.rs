@@ -44,6 +44,19 @@ pub(crate) fn open(path: &Path, head: &[u8]) -> Result<Option<Box<dyn Document>>
     Ok(Some(Box::new(MadeDocument::new(source)?)))
 }
 
+/// The first page of an EPS file as a PDF, for a document it is part of.
+pub(crate) fn picture(bytes: &[u8]) -> Option<Vec<u8>> {
+    if !is_postscript(bytes) {
+        return None;
+    }
+    let limits = Limits {
+        page: Duration::from_secs(5),
+        ..Limits::default()
+    };
+    let source = PostScript::open(bytes, true, limits).ok()?;
+    source.pages.into_iter().next().map(|page| page.pdf)
+}
+
 /// The start of a program, after what print drivers put before it, or of an
 /// EPS file with a picture of itself for programs that cannot run it.
 fn is_postscript(head: &[u8]) -> bool {

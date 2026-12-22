@@ -13,6 +13,7 @@ const READERS: &[Reader] = &[
     crate::office_engine::open_presentation,
     crate::djvu::open,
     crate::postscript::open,
+    crate::dvi::open,
 ];
 
 /// As much as any reader needs to know its files by.

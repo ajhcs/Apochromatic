@@ -4110,6 +4110,7 @@ name = "prev-pdf"
 version = "2.6.1"
 dependencies = [
  "djvu-rs",
+ "encoding-index-japanese",
  "flate2",
  "futures",
  "futures-channel",

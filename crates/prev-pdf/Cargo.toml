@@ -11,6 +11,8 @@ workspace = true
 
 [dependencies]
 djvu-rs = "=1.0.0-rc.3"
+# Japanese fonts of TeX go by JIS codes.
+encoding-index-japanese = "1"
 flate2 = "1"
 futures-channel = "0.3"
 image = { version = "0.25", default-features = false, features = ["jpeg"] }

@@ -13,13 +13,13 @@ mod emf;
 mod geometry;
 mod image;
 mod package;
-mod pdf;
+pub mod pdf;
 mod slide;
 mod smartart;
 mod svg;
 mod table;
 mod text;
-mod types;
+pub mod types;
 mod wmf;
 
 pub use slide::{Link, Presentation, Properties, Target};

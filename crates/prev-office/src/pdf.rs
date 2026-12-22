@@ -40,6 +40,19 @@ pub struct Pdf {
     pages: Vec<PageData>,
     forms: Vec<FormData>,
     fonts: BTreeMap<u64, FontEntry>,
+    coded: Vec<(Arc<CodedFont>, u32)>,
+}
+
+/// A Type 1 font drawn by its own character codes, as TeX does.
+pub struct CodedFont {
+    /// The parts of the program: plain text, encrypted, and the zeros.
+    pub program: [Vec<u8>; 3],
+    /// As shares of the font size.
+    pub widths: Vec<f32>,
+    /// What each code stands for; empty when nothing does.
+    pub text: Vec<String>,
+    /// The glyph each code draws, where it is not the program's own choice.
+    pub glyphs: Option<Vec<String>>,
 }
 
 /// A picture in the PDF, `width` by `height` pixels.
@@ -49,6 +62,13 @@ pub struct Picture {
     pub height: u32,
     #[allow(dead_code)]
     pub(crate) object: u32,
+}
+
+impl Picture {
+    /// What a page calls it among its pictures.
+    pub fn name(&self) -> String {
+        format!("Im{}", self.object)
+    }
 }
 
 struct StoredImage {
@@ -79,6 +99,7 @@ pub struct Canvas {
     /// The largest size in points each picture was placed at.
     uses: HashMap<u32, [f32; 2]>,
     fonts: BTreeMap<u64, FontUse>,
+    coded: Vec<Arc<CodedFont>>,
 }
 
 enum GState {
@@ -269,7 +290,7 @@ impl Pdf {
         for mask in &canvas.masks {
             extras.push(mask_form(self.allocate(1), mask));
         }
-        let resources = canvas.resources(&extras, &font_objects);
+        let resources = canvas.resources(&extras, &font_objects, &[]);
         let pixels = |points: f32| (points / 0.75).round().clamp(1.0, 1.0e6) as u32;
         let picture = Picture {
             width: pixels(canvas.width),
@@ -323,6 +344,27 @@ impl Pdf {
         Canvas::new(clean(width), clean(height))
     }
 
+    fn register_coded(&mut self, canvas: &Canvas) -> Vec<u32> {
+        let mut objects = Vec::new();
+        for font in &canvas.coded {
+            let known = self
+                .coded
+                .iter()
+                .find(|(known, _)| Arc::ptr_eq(known, font));
+            let object = match known {
+                Some((_, object)) => *object,
+                None => {
+                    // The font, its descriptor, its file and what it says.
+                    let object = self.allocate(4);
+                    self.coded.push((Arc::clone(font), object));
+                    object
+                }
+            };
+            objects.push(object);
+        }
+        objects
+    }
+
     /// Puts a drawn page at the end, with links to web addresses.
     pub fn finish_page(&mut self, mut canvas: Canvas, links: &[(Rect, String)]) {
         while canvas.saved.pop().is_some() {
@@ -335,7 +377,8 @@ impl Pdf {
             extras.push(mask_form(self.allocate(1), mask));
         }
         let font_objects = self.register_fonts(&mut canvas);
-        let resources = canvas.resources(&extras, &font_objects);
+        let coded = self.register_coded(&canvas);
+        let resources = canvas.resources(&extras, &font_objects, &coded);
         let annotations = annotations(links, canvas.height);
         self.pages.push(PageData {
             object,
@@ -422,6 +465,9 @@ impl Pdf {
             .extend_from_slice(b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n");
         for (id, entry) in &self.fonts {
             write_font(&mut out, *id, entry, compress);
+        }
+        for (font, object) in &self.coded {
+            write_coded(&mut out, font, *object, compress);
         }
         self.write_images(&mut out, compress);
         for form in &self.forms {
@@ -953,6 +999,7 @@ impl Canvas {
             masks: Vec::new(),
             images: Vec::new(),
             uses: HashMap::new(),
+            coded: Vec::new(),
             fonts: BTreeMap::new(),
         }
     }
@@ -1285,6 +1332,51 @@ impl Canvas {
         self.show(face, size, (x, y), glyphs, text, Some(color), bold);
     }
 
+    /// Draws characters of a Type 1 font by their codes, each at its own
+    /// place along the line at `y`.
+    pub fn codes(
+        &mut self,
+        font: &Arc<CodedFont>,
+        size: f32,
+        y: f32,
+        codes: &[(f32, u8)],
+        color: Color,
+    ) {
+        let finite = size.is_finite() && y.is_finite() && codes.iter().all(|(x, _)| x.is_finite());
+        if codes.is_empty() || !finite || size <= 0.0 {
+            return;
+        }
+        self.drawn = true;
+        let known = self.coded.iter().position(|known| Arc::ptr_eq(known, font));
+        let at = known.unwrap_or_else(|| {
+            self.coded.push(Arc::clone(font));
+            self.coded.len() - 1
+        });
+        self.ops.extend_from_slice(b"q\n");
+        color_operator(&mut self.ops, color, "rg");
+        let _ = write!(self.ops, "BT\n/T{at} ");
+        num(&mut self.ops, size);
+        self.ops.extend_from_slice(b" Tf\n1 0 0 -1 ");
+        num(&mut self.ops, codes[0].0);
+        self.ops.push(b' ');
+        num(&mut self.ops, y);
+        self.ops.extend_from_slice(b" Tm\n[<");
+        let mut pen = codes[0].0;
+        for (x, code) in codes {
+            let gap = (pen - x) / size * 1000.0;
+            // Less than a pixel at any zoom.
+            if gap.abs() > 1.0 {
+                self.ops.push(b'>');
+                fixed(&mut self.ops, gap, 1);
+                self.ops.push(b'<');
+                pen = *x;
+            }
+            let _ = write!(self.ops, "{code:02X}");
+            pen += font.widths.get(usize::from(*code)).copied().unwrap_or(0.0) * size;
+        }
+        self.ops.extend_from_slice(b">] TJ\nET\nQ\n");
+    }
+
     /// Like [`Canvas::glyphs`], but with an outline `width` points wide in
     /// `line`. `fill` is `None` for a transparent inside; the text can still
     /// be found and copied.
@@ -1422,7 +1514,7 @@ impl Canvas {
         at
     }
 
-    fn resources(&self, masks: &[Extra], fonts: &[(u64, u32)]) -> Vec<u8> {
+    fn resources(&self, masks: &[Extra], fonts: &[(u64, u32)], coded: &[u32]) -> Vec<u8> {
         let mut out = Vec::with_capacity(256);
         out.extend_from_slice(b"<<");
         if !self.gstates.is_empty() {
@@ -1457,8 +1549,11 @@ impl Canvas {
         }
         put_named(&mut out, b"Shading", b"S", &self.shadings);
         put_named(&mut out, b"Pattern", b"P", &self.patterns);
-        if !fonts.is_empty() {
+        if !fonts.is_empty() || !coded.is_empty() {
             out.extend_from_slice(b" /Font <<");
+            for (at, object) in coded.iter().enumerate() {
+                let _ = write!(out, " /T{at} {object} 0 R");
+            }
             for (id, object) in fonts {
                 let _ = write!(out, " /F{id} {object} 0 R");
             }
@@ -1594,6 +1689,73 @@ fn finite_or_zero(value: f32) -> f32 {
 fn take(next: &mut u32) -> u32 {
     *next += 1;
     *next - 1
+}
+
+fn write_coded(out: &mut Out, font: &CodedFont, base: u32, compress: bool) {
+    out.begin(base);
+    let _ = write!(
+        out.buffer,
+        "<< /Type /Font /Subtype /Type1 /BaseFont /TeX{base} /FirstChar 0 /LastChar 255 \
+         /FontDescriptor {} 0 R /ToUnicode {} 0 R /Widths [",
+        base + 1,
+        base + 3
+    );
+    for code in 0..256 {
+        let width = font.widths.get(code).copied().unwrap_or(0.0);
+        num(&mut out.buffer, width * 1000.0);
+        out.buffer.push(b' ');
+    }
+    out.buffer.extend_from_slice(b"]");
+    if let Some(glyphs) = &font.glyphs {
+        out.buffer
+            .extend_from_slice(b" /Encoding << /Type /Encoding /Differences [0");
+        for glyph in glyphs.iter().take(256) {
+            let plain = |byte: u8| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_');
+            let glyph = if glyph.bytes().all(plain) {
+                glyph
+            } else {
+                ".notdef"
+            };
+            let _ = write!(out.buffer, " /{glyph}");
+        }
+        out.buffer.extend_from_slice(b"] >>");
+    }
+    out.buffer.extend_from_slice(b" >>\nendobj\n");
+    out.begin(base + 1);
+    let _ = write!(
+        out.buffer,
+        "<< /Type /FontDescriptor /FontName /TeX{base} /Flags 4 /FontBBox [-300 -1000 1500 1000] \
+         /ItalicAngle 0 /Ascent 750 /Descent -250 /CapHeight 700 /StemV 80 /FontFile {} 0 R >>\nendobj\n",
+        base + 2
+    );
+    let [plain, hidden, zeros] = &font.program;
+    let lengths = format!(
+        "/Length1 {} /Length2 {} /Length3 {}",
+        plain.len(),
+        hidden.len(),
+        zeros.len()
+    );
+    out.stream(
+        base + 2,
+        lengths.as_bytes(),
+        &font.program.concat(),
+        compress,
+    );
+    let mut cmap = b"/CIDInit /ProcSet findresource begin 12 dict begin begincmap \
+        /CMapName /TeX def /CMapType 2 def\n\
+        1 begincodespacerange <00> <FF> endcodespacerange\n"
+        .to_vec();
+    for (code, text) in font.text.iter().enumerate().take(256) {
+        if !text.is_empty() {
+            let _ = write!(cmap, "1 beginbfchar <{code:02X}> <");
+            for unit in text.encode_utf16() {
+                let _ = write!(cmap, "{unit:04X}");
+            }
+            cmap.extend_from_slice(b"> endbfchar\n");
+        }
+    }
+    cmap.extend_from_slice(b"endcmap end end\n");
+    out.stream(base + 3, b"", &cmap, compress);
 }
 
 fn write_font(out: &mut Out, id: u64, entry: &FontEntry, compress: bool) {
