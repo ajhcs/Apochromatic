@@ -8,14 +8,14 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Condvar, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use futures_channel::{mpsc as stream, oneshot};
 
 use crate::annotation::{Annotation, Field, Removed, StampContent};
 use crate::engine::{
-    Bitmap, CropBox, Document, Engine, Error, ExportOptions, Lifted, Link, Metadata, OutlineItem,
-    PageDisplay, RemovedPage, Result,
+    Bitmap, CropBox, Document, Engine, Error, ExportOptions, Form, Growth, Lifted, Link, Metadata,
+    OutlineItem, PageDisplay, RemovedPage, Result,
 };
 use crate::geometry::{PixelRect, Quad, Rect, Size};
 use crate::text::TextLayout;
@@ -23,6 +23,8 @@ use crate::text::TextLayout;
 const DISPLAY_CACHE_PAGES: usize = 48;
 /// How long a slow request waits for a page request to overtake it.
 const SLOW_GRACE: Duration = Duration::from_millis(2);
+/// How often the window hears of pages laid out after opening.
+const GROWN_EVERY: Duration = Duration::from_millis(250);
 
 /// Marks work as no longer wanted. Cancelled jobs are skipped and their
 /// futures resolve to `Err(Canceled)`.
@@ -181,6 +183,7 @@ pub struct DocumentInfo {
     pub title: Option<String>,
     /// The document can only be looked at; every edit fails.
     pub read_only: bool,
+    pub form: Form,
     /// Empty until loaded with `DocumentHandle::outline`, which can be slow
     /// for large documents.
     pub outline: Vec<OutlineItem>,
@@ -190,6 +193,18 @@ pub struct DocumentInfo {
 pub enum Opened {
     Ready(DocumentInfo),
     NeedsPassword,
+}
+
+/// Pages laid out since the document opened, or since the last of these.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Grown {
+    /// The index of the first of them.
+    pub first: usize,
+    pub page_sizes: Vec<Size>,
+    pub page_labels: Vec<Option<String>>,
+    /// Every page is known now. Links and the outline may be more complete
+    /// than before.
+    pub finished: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -326,6 +341,8 @@ enum Request {
     Display(usize, oneshot::Sender<Result<Arc<dyn PageDisplay>>>),
     Links(usize, oneshot::Sender<Result<Vec<Link>>>),
     Outline(oneshot::Sender<Result<Vec<OutlineItem>>>),
+    Growth(usize, stream::UnboundedSender<Grown>),
+    Settled(oneshot::Sender<Result<usize>>),
     Search {
         needle: String,
         ticket: Ticket,
@@ -404,6 +421,19 @@ impl DocumentHandle {
 
     pub fn outline(&self) -> oneshot::Receiver<Result<Vec<OutlineItem>>> {
         self.request(Request::Outline)
+    }
+
+    /// The pages laid out after the first `known`, as they come. Ends once
+    /// every page is known; without a word when those were all of them.
+    pub fn growth(&self, known: usize) -> stream::UnboundedReceiver<Grown> {
+        let (events, receiver) = stream::unbounded();
+        let _ = self.requests.send(Request::Growth(known, events));
+        receiver
+    }
+
+    /// The number of pages, once every page is laid out.
+    pub fn settled(&self) -> oneshot::Receiver<Result<usize>> {
+        self.request(Request::Settled)
     }
 
     pub fn markup(&self, page: usize) -> oneshot::Receiver<Result<PageMarkup>> {
@@ -488,7 +518,14 @@ struct ActiveSearch {
     ticket: Ticket,
     events: stream::UnboundedSender<SearchEvent>,
     next_page: usize,
-    total: usize,
+}
+
+/// Who hears of new pages, and how many they know of.
+struct Watcher {
+    events: stream::UnboundedSender<Grown>,
+    known: usize,
+    /// When they were last told anything.
+    told: Option<Instant>,
 }
 
 struct DocumentThread {
@@ -503,11 +540,16 @@ struct DocumentThread {
     /// A page to prepare once nothing else waits: the one after the last
     /// page shown.
     prefetch: Option<usize>,
+    /// There may be pages not laid out yet.
+    growing: bool,
+    watcher: Option<Watcher>,
 }
 
 impl DocumentThread {
     fn new(document: Box<dyn Document>, engine: Arc<dyn Engine>, path: PathBuf) -> Self {
         Self {
+            growing: document.read_only(),
+            watcher: None,
             document,
             engine,
             path,
@@ -529,6 +571,7 @@ impl DocumentThread {
                 .collect(),
             title: self.document.title(),
             read_only: self.document.read_only(),
+            form: self.document.form(),
             outline: Vec::new(),
         })
     }
@@ -693,6 +736,8 @@ impl DocumentThread {
 
     fn run(&mut self, requests: mpsc::Receiver<Request>) {
         let mut waiting = VecDeque::new();
+        // Requests about the whole document, until all of it is laid out.
+        let mut held = VecDeque::new();
         let mut closed = false;
         loop {
             // Everything that has arrived, so what to serve first can be
@@ -706,6 +751,16 @@ impl DocumentThread {
                         break;
                     }
                 }
+            }
+            if self.growing {
+                let (whole, rest) = waiting
+                    .into_iter()
+                    .partition(|request: &Request| request.needs_every_page());
+                waiting = rest;
+                held.extend::<VecDeque<Request>>(whole);
+            } else if !held.is_empty() {
+                held.append(&mut waiting);
+                waiting = std::mem::take(&mut held);
             }
             // A slow request on its own gets a moment for the page the reader
             // is about to ask for to arrive behind it.
@@ -723,18 +778,73 @@ impl DocumentThread {
             }
             if let Some(request) = next_request(&mut waiting) {
                 self.handle(request);
-            } else if closed {
+            } else if closed && held.is_empty() {
                 return;
-            } else if self.search.is_some() {
+            } else if self.can_search() {
                 self.search_next_page();
             } else if let Some(page) = self.prefetch.take() {
                 self.prepare(page);
+            } else if self.growing {
+                self.grow();
             } else {
                 match requests.recv() {
                     Ok(request) => waiting.push_back(request),
                     Err(_) => closed = true,
                 }
             }
+        }
+    }
+
+    /// Whether a search has a page to look at now. One that has seen every
+    /// page known so far waits for more, and ends when there are none.
+    fn can_search(&self) -> bool {
+        self.search.as_ref().is_some_and(|search| {
+            !self.growing || search.next_page < self.document.page_count().unwrap_or(0)
+        })
+    }
+
+    fn grow(&mut self) {
+        self.growing = self.document.grow() == Growth::More;
+        self.tell_watcher();
+    }
+
+    /// Tells the window about new pages: at once the first time, so it knows
+    /// there are more to come, then a few times a second.
+    fn tell_watcher(&mut self) {
+        let Some(mut watcher) = self.watcher.take() else {
+            return;
+        };
+        let count = self.document.page_count().unwrap_or(watcher.known);
+        let nothing_new = watcher.told.is_none() && count <= watcher.known;
+        if !self.growing && nothing_new {
+            return;
+        }
+        let due = watcher
+            .told
+            .is_none_or(|told| told.elapsed() >= GROWN_EVERY);
+        if due || !self.growing {
+            let first = watcher.known;
+            let sizes: Result<Vec<Size>> = (first..count)
+                .map(|page| self.document.page_size(page))
+                .collect();
+            let page_sizes = sizes.unwrap_or_default();
+            let last = first + page_sizes.len();
+            let sent = watcher.events.unbounded_send(Grown {
+                first,
+                page_sizes,
+                page_labels: (first..last)
+                    .map(|page| self.document.page_label(page))
+                    .collect(),
+                finished: !self.growing,
+            });
+            if sent.is_err() {
+                return;
+            }
+            watcher.known = last;
+            watcher.told = Some(Instant::now());
+        }
+        if self.growing {
+            self.watcher = Some(watcher);
         }
     }
 
@@ -769,6 +879,19 @@ impl DocumentThread {
             }
             Request::Outline(reply) => {
                 let _ = reply.send(self.document.outline());
+            }
+            Request::Growth(known, events) => {
+                self.watcher = Some(Watcher {
+                    events,
+                    known,
+                    told: None,
+                });
+                if !self.growing {
+                    self.tell_watcher();
+                }
+            }
+            Request::Settled(reply) => {
+                let _ = reply.send(self.document.page_count());
             }
             Request::Markup(page, reply) => {
                 let _ = reply.send(self.markup(page));
@@ -821,13 +944,11 @@ impl DocumentThread {
                 if let Some(previous) = self.search.take() {
                     previous.ticket.cancel();
                 }
-                let total = self.document.page_count().unwrap_or(0);
                 self.search = Some(ActiveSearch {
                     needle,
                     ticket,
                     events,
                     next_page: 0,
-                    total,
                 });
             }
         }
@@ -840,7 +961,8 @@ impl DocumentThread {
         if search.ticket.is_cancelled() || search.events.is_closed() {
             return;
         }
-        if search.next_page >= search.total {
+        let total = self.document.page_count().unwrap_or(0);
+        if search.next_page >= total {
             let _ = search.events.unbounded_send(SearchEvent::Finished);
             return;
         }
@@ -857,7 +979,7 @@ impl DocumentThread {
         }
         let _ = search.events.unbounded_send(SearchEvent::Progress {
             searched: search.next_page,
-            total: search.total,
+            total,
         });
         self.search = Some(search);
     }
@@ -890,6 +1012,15 @@ impl Request {
             self,
             Self::Outline(_) | Self::AllAnnotations(_) | Self::Metadata(_)
         )
+    }
+
+    /// Whether its answer is wrong before every page is laid out.
+    fn needs_every_page(&self) -> bool {
+        match self {
+            Self::AllAnnotations(_) | Self::Settled(_) => true,
+            Self::Export(options, ..) => options.pages.is_none(),
+            _ => false,
+        }
     }
 
     /// What the reader waits for when a page comes on screen.

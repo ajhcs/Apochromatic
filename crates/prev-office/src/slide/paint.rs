@@ -86,7 +86,10 @@ fn gradient(
         y: height / 2.0,
     };
     let kind = if let Some(path) = child(node, "path") {
-        let rect = child(path, "fillToRect");
+        // An empty `a:tileRect` makes PowerPoint ignore the focus and centre
+        // the ramp (measured in Oxi's PowerPoint experiments).
+        let centred = child(node, "tileRect").is_some_and(|rect| rect.attributes().len() == 0);
+        let rect = child(path, "fillToRect").filter(|_| !centred);
         let share =
             |name: &str| rect.and_then(|rect| number(rect, name)).unwrap_or(50_000.0) / 100_000.0;
         let cx = width * (share("l") + (1.0 - share("r"))) / 2.0;
@@ -607,6 +610,33 @@ pub fn shadow(palette: &Palette, effects: Node<'_>, placeholder: Option<Color>) 
             _ => (0.5, 1.0),
         },
     })
+}
+
+/// How far in `a:softEdge` fades a shape's edge, in points.
+pub fn soft_edge(effects: Node<'_>) -> Option<f32> {
+    let radius = number(child(effects, "softEdge")?, "rad")? / EMU;
+    (radius.is_finite() && radius > 0.0).then_some(radius)
+}
+
+/// The `a:glow` of an `a:effectLst`: a halo, which is a shadow with no
+/// offset, and how far out it reaches.
+pub fn glow(palette: &Palette, effects: Node<'_>) -> Option<(Shadow, f32)> {
+    let node = child(effects, "glow")?;
+    let radius = number(node, "rad")? / EMU;
+    if !radius.is_finite() || radius <= 0.0 {
+        return None;
+    }
+    let color = palette.color(node, None)?;
+    let halo = Shadow {
+        color,
+        dx: 0.0,
+        dy: 0.0,
+        blur: radius,
+        sx: 1.0,
+        sy: 1.0,
+        align: (0.5, 0.5),
+    };
+    Some((halo, radius * 2.0))
 }
 
 /// The theme's fill or line for a style reference, with its color.

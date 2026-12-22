@@ -16,6 +16,9 @@ const MAX_PART: u64 = 256 << 20;
 const MAX_TOTAL: u64 = 1 << 30;
 const OLE_MAGIC: [u8; 8] = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
 
+/// The largest derived part that is kept.
+const MAX_DERIVED: usize = 8 << 20;
+
 pub struct Package {
     archive: Mutex<ZipArchive<Cursor<Vec<u8>>>>,
     /// Lowercase part name to its index in the archive.
@@ -24,6 +27,9 @@ pub struct Package {
     expanded: Mutex<HashMap<usize, u64>>,
     texts: Mutex<HashMap<String, Option<Arc<str>>>>,
     relations: Mutex<HashMap<String, Arc<Relations>>>,
+    /// Things made from parts, such as recolored pictures, kept for the
+    /// slides that come after.
+    derived: Mutex<HashMap<String, Option<Arc<Vec<u8>>>>>,
 }
 
 /// Where a relationship leads.
@@ -111,6 +117,7 @@ impl Package {
             expanded: Mutex::default(),
             texts: Mutex::default(),
             relations: Mutex::default(),
+            derived: Mutex::default(),
         })
     }
 
@@ -155,6 +162,21 @@ impl Package {
         let text = self.bytes(part).map(|bytes| decode_text(&bytes));
         lock(&self.texts).insert(key, text.clone());
         text
+    }
+
+    /// Bytes made from the file's parts, made once under `key`.
+    pub fn derived(
+        &self,
+        key: &str,
+        make: impl FnOnce() -> Option<Vec<u8>>,
+    ) -> Option<Arc<Vec<u8>>> {
+        if let Some(found) = lock(&self.derived).get(key) {
+            return found.clone();
+        }
+        let made = make().map(Arc::new);
+        let keep = made.clone().filter(|bytes| bytes.len() <= MAX_DERIVED);
+        lock(&self.derived).insert(key.to_string(), keep);
+        made
     }
 
     pub fn relations(&self, part: &str) -> Arc<Relations> {

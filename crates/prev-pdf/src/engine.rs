@@ -56,6 +56,26 @@ pub trait Engine: Send + Sync + 'static {
     fn open(&self, path: &Path) -> Result<Box<dyn Document>>;
 }
 
+/// What is left to do after [`Document::grow`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Growth {
+    /// There may be more pages than before, and more to come.
+    More,
+    Finished,
+}
+
+/// How a document is meant to be looked at, for the window's first view.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Form {
+    /// Pages of paper, one below the other.
+    #[default]
+    Paper,
+    /// One slide at a time.
+    Slides,
+    /// Small pages of text, a whole one in view.
+    Book,
+}
+
 /// An open document. Not `Send`: it lives on its document thread.
 pub trait Document {
     fn needs_password(&self) -> bool;
@@ -63,6 +83,9 @@ pub trait Document {
     /// nothing is ever written back to its file.
     fn read_only(&self) -> bool {
         false
+    }
+    fn form(&self) -> Form {
+        Form::Paper
     }
     /// Whether `prepare` saves the reader time, because a page costs
     /// noticeable work to make the first time it is shown.
@@ -76,6 +99,15 @@ pub trait Document {
     /// Returns whether the password was accepted.
     fn authenticate(&mut self, password: &str) -> bool;
     fn page_count(&self) -> Result<usize>;
+    /// Lays out a little more of a document whose pages are not all known
+    /// when it opens, for a few milliseconds at most. Called again and again
+    /// while nothing else waits, until it is finished. Pages only ever join
+    /// at the end, and those already counted keep their sizes. Links and
+    /// the outline are asked for again once it is finished, as they may
+    /// lead to pages not known before. Only read only documents grow.
+    fn grow(&mut self) -> Growth {
+        Growth::Finished
+    }
     /// Page size in points after the page's own rotation.
     fn page_size(&self, index: usize) -> Result<Size>;
     /// Every page's size; engines can do this faster than page by page.

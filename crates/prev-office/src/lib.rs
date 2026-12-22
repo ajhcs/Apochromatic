@@ -5,19 +5,23 @@
 //! each slide is laid out when it is first shown. See
 //! docs/decisions/0002-presentations.md.
 
+mod charset;
 mod chart;
 mod color;
 mod document;
+mod effects;
 mod emf;
 mod geometry;
 mod image;
 mod package;
 mod pdf;
 mod slide;
+mod smartart;
 mod svg;
 mod table;
 mod text;
 mod types;
+mod wmf;
 
 pub use document::{Count, DocLink, DocPage, Document, Goto, Heading};
 pub use slide::{Link, Presentation, Properties, Target};

@@ -4,14 +4,16 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use super::paint::{self, Fill, LineBuilder, StyleRef};
+use super::paint::{self, Fill, LineBuilder, Shadow, StyleRef};
+use super::recolor::recolored;
 use super::shadow;
 use super::{Fonts, Link, Render, Target};
 use crate::color::{Palette, Theme};
+use crate::effects::Effects;
 use crate::geometry;
 use crate::package::{self, Node, Package, Relations, attr_ns, child, number};
 use crate::pdf::{Canvas, Pdf};
-use crate::types::{Affine, Color, EMU, Paint, Path, Point, Rect};
+use crate::types::{Affine, Color, EMU, GradientKind, Paint, Path, Point, Rect};
 use crate::{chart, table, text};
 
 const MAX_GROUP_DEPTH: u32 = 32;
@@ -128,6 +130,7 @@ pub fn slide(job: Job<'_>) {
         background: background.clone(),
         labels: RefCell::new(None),
         shadows: RefCell::new(HashMap::new()),
+        theme_relations: theme_part.as_deref().map(|part| package.relations(part)),
     };
 
     let mut render = Render {
@@ -182,6 +185,17 @@ pub fn slide(job: Job<'_>) {
             ..root
         };
         draw_children(&scene, &mut render, &on_slide, tree);
+        // ActiveX controls follow the shapes, each as its saved picture.
+        if let Some(controls) = child(slide_root, "controls") {
+            let pictures: Vec<Node<'_>> = controls
+                .descendants()
+                .filter(|node| node.is_element() && node.tag_name().name() == "pic")
+                .take(MAX_SHAPES)
+                .collect();
+            for picture in pictures {
+                draw_picture(&scene, &mut render, &on_slide, picture);
+            }
+        }
     }
 }
 
@@ -204,6 +218,8 @@ struct Scene<'a> {
     /// While a diagram is drawn: the text color its data gives each shape.
     labels: RefCell<Option<HashMap<String, Color>>>,
     shadows: RefCell<shadow::Made>,
+    /// The relationships of the theme part.
+    theme_relations: Option<Arc<Relations>>,
 }
 
 struct Placeholder<'a> {
@@ -640,12 +656,13 @@ fn draw_shape<'a>(
         .iter()
         .filter_map(|node| child(*node, "spPr"))
         .collect();
-    let Some(xfrm) = properties
+    let Some(mut xfrm) = properties
         .iter()
         .find_map(|properties| child(*properties, "xfrm").and_then(Xfrm::read))
     else {
         return;
     };
+    xfrm.rotation += camera_turn(&properties);
     let placed = context.frame.place(&xfrm);
     if !(placed.width.is_finite() && placed.height.is_finite()) {
         return;
@@ -705,22 +722,71 @@ fn draw_shape<'a>(
         let mut made = scene.shadows.borrow_mut();
         shadow::draw(render.canvas, render.pdf, &mut made, &parts, width, shadow);
     }
+    if let Some((halo, reach)) = effects.and_then(|effects| paint::glow(&palette, effects)) {
+        let parts: Vec<&Path> = outline
+            .parts
+            .iter()
+            .filter(|part| {
+                if painted {
+                    part.fill.is_some()
+                } else {
+                    part.stroked
+                }
+            })
+            .map(|part| &part.path)
+            .collect();
+        let width = reach + line.as_ref().map_or(0.0, |line| line.stroke.width);
+        let mut made = scene.shadows.borrow_mut();
+        shadow::draw(
+            render.canvas,
+            render.pdf,
+            &mut made,
+            &parts,
+            Some(width),
+            &halo,
+        );
+    }
+    // A solid shape with soft edges is drawn as a shrunken, blurred copy.
+    let feathered = match (&fill, effects.and_then(|effects| paint::soft_edge(effects))) {
+        (Fill::Paint(Paint::Solid(color)), Some(radius)) => {
+            let parts: Vec<&Path> = outline
+                .parts
+                .iter()
+                .filter(|part| part.fill.is_some())
+                .map(|part| &part.path)
+                .collect();
+            let blur = Shadow {
+                color: *color,
+                dx: 0.0,
+                dy: 0.0,
+                blur: radius,
+                sx: ((placed.width - 2.0 * radius) / placed.width.max(0.01)).max(0.05),
+                sy: ((placed.height - 2.0 * radius) / placed.height.max(0.01)).max(0.05),
+                align: (0.5, 0.5),
+            };
+            let mut made = scene.shadows.borrow_mut();
+            shadow::draw(render.canvas, render.pdf, &mut made, &parts, None, &blur);
+            true
+        }
+        _ => false,
+    };
     for part in &outline.parts {
         if use_background && part.fill.is_some() {
             draw_background_in(scene, render, &part.path, placed.transform());
         }
         match (&fill, part.fill) {
+            _ if feathered => {}
             (Fill::Paint(paint), Some(shift)) => {
                 render
                     .canvas
                     .fill(&part.path, &paint::shade(paint, shift), false);
             }
             (Fill::Blip(blip), Some(_)) => {
-                draw_blip(render, *blip, placed.local(), Some(&part.path));
+                draw_blip(render, *blip, placed.local(), Some(&part.path), None);
             }
             _ => {}
         }
-        if let (Some(line), true) = (&line, part.stroked) {
+        if let (Some(line), true, false) = (&line, part.stroked, feathered) {
             let path = trimmed_if_open(&part.path, line);
             render.canvas.stroke(&path, &line.stroke);
             if is_open(&part.path) {
@@ -811,6 +877,53 @@ impl TextBox {
     }
 }
 
+/// A gradient that does not turn with its shape (`rotWithShape` off) is
+/// laid out again against the slide, which is the shape's own frame turned
+/// back by the shape's rotation.
+fn unspun<'a>(fill: Fill<'a>, element: Node<'_>, placed: Placed) -> Fill<'a> {
+    let fixed = matches!(element.attribute("rotWithShape"), Some("0" | "false"));
+    let Fill::Paint(Paint::Gradient(mut gradient)) = fill else {
+        return fill;
+    };
+    if !fixed || placed.rotation.abs() < 0.01 {
+        return Fill::Paint(Paint::Gradient(gradient));
+    }
+    let turn = Affine::rotate(-placed.rotation);
+    let (half_w, half_h) = (placed.width / 2.0, placed.height / 2.0);
+    gradient.kind = match gradient.kind {
+        GradientKind::Linear { from, to } => {
+            // The ramp keeps its slide direction and spans the box in it.
+            let step = turn.apply(Point {
+                x: to.x - from.x,
+                y: to.y - from.y,
+            });
+            let origin = turn.apply(Point { x: 0.0, y: 0.0 });
+            let (dx, dy) = (step.x - origin.x, step.y - origin.y);
+            let length = dx.hypot(dy).max(f32::EPSILON);
+            let (dx, dy) = (dx / length, dy / length);
+            let reach = (half_w * dx).abs() + (half_h * dy).abs();
+            GradientKind::Linear {
+                from: Point {
+                    x: half_w - dx * reach,
+                    y: half_h - dy * reach,
+                },
+                to: Point {
+                    x: half_w + dx * reach,
+                    y: half_h + dy * reach,
+                },
+            }
+        }
+        GradientKind::Radial { center, radius } => GradientKind::Radial {
+            center: Affine::translate(-half_w, -half_h)
+                .then(turn)
+                .then(Affine::translate(half_w, half_h))
+                .apply(center),
+            radius,
+        },
+    };
+    Fill::Paint(Paint::Gradient(gradient))
+}
+
 fn shape_fill<'a>(
     scene: &Scene<'a>,
     palette: &Palette,
@@ -832,9 +945,18 @@ fn shape_fill<'a>(
         .enumerate()
         .find_map(|(at, node)| Some((at, paint::fill_element(*node)?)))
         .filter(|(at, element)| !(*at > 0 && styled && element.tag_name().name() == "noFill"))
-        .map(|(_, element)| element);
+        .map(|(_, element)| element)
+        // A gradient with no stops says nothing; the style's fill is meant.
+        .filter(|element| {
+            element.tag_name().name() != "gradFill"
+                || child(*element, "gsLst").is_some_and(|list| child(list, "gs").is_some())
+        });
     let fill = match own {
-        Some(element) => paint::resolve_fill(palette, element, None, w, h),
+        Some(element) => unspun(
+            paint::resolve_fill(palette, element, None, w, h),
+            element,
+            placed,
+        ),
         None => {
             let reference = style
                 .and_then(|style| child(style, "fillRef"))
@@ -1005,6 +1127,26 @@ fn draw_text<'a>(
     render.canvas.restore();
 }
 
+/// A camera that only spins the picture plane (`rev` with no latitude or
+/// longitude) turns the shape about its centre. Real 3-D views are not drawn.
+fn camera_turn(properties: &[Node<'_>]) -> f32 {
+    let rotation = properties
+        .iter()
+        .find_map(|properties| child(*properties, "scene3d"))
+        .and_then(|scene| child(scene, "camera"))
+        .and_then(|camera| child(camera, "rot"));
+    let Some(rotation) = rotation else {
+        return 0.0;
+    };
+    let flat = |name: &str| number(rotation, name).is_none_or(|value| value == 0.0);
+    if !(flat("lat") && flat("lon")) {
+        return 0.0;
+    }
+    number(rotation, "rev")
+        .filter(|value| value.is_finite())
+        .map_or(0.0, |value| value / 60_000.0)
+}
+
 fn draw_picture<'a>(
     scene: &Scene<'a>,
     render: &mut Render<'_>,
@@ -1017,12 +1159,13 @@ fn draw_picture<'a>(
         .iter()
         .filter_map(|node| child(*node, "spPr"))
         .collect();
-    let Some(xfrm) = properties
+    let Some(mut xfrm) = properties
         .iter()
         .find_map(|properties| child(*properties, "xfrm").and_then(Xfrm::read))
     else {
         return;
     };
+    xfrm.rotation += camera_turn(&properties);
     let placed = context.frame.place(&xfrm);
     let palette = render.palette.clone();
     let geometry_node = properties
@@ -1053,7 +1196,18 @@ fn draw_picture<'a>(
         );
     }
     if let Some(part) = outline.parts.first() {
-        draw_blip(render, blip_fill, placed.local(), Some(&part.path));
+        // The shape's own fill lies behind the picture and shows through its
+        // transparent parts.
+        let behind = properties
+            .first()
+            .and_then(|properties| paint::fill_element(*properties))
+            .map(|element| {
+                paint::resolve_fill(&palette, element, None, placed.width, placed.height)
+            });
+        if let Some(Fill::Paint(paint)) = behind {
+            render.canvas.fill(&part.path, &paint, false);
+        }
+        draw_blip(render, blip_fill, placed.local(), Some(&part.path), None);
     }
     if let Some(line) = &line {
         for part in outline.parts.iter().filter(|part| part.stroked) {
@@ -1082,18 +1236,26 @@ fn blip_parts(render: &Render<'_>, blip: Node<'_>) -> Vec<String> {
         .collect()
 }
 
-fn draw_blip(render: &mut Render<'_>, fill: Node<'_>, area: Rect, clip: Option<&Path>) {
+fn draw_blip(
+    render: &mut Render<'_>,
+    fill: Node<'_>,
+    area: Rect,
+    clip: Option<&Path>,
+    placeholder: Option<Color>,
+) {
     let Some(blip) = child(fill, "blip") else {
         return;
     };
     // The ordinary picture first; a vector one that PowerPoint adds beside
     // it, or alone, when that cannot be drawn.
     let mut found = None;
+    let effects = Effects::from_blip(blip, &|node| render.palette.color(node, placeholder));
     for part in blip_parts(render, blip) {
         let Some(bytes) = render.package.bytes(&part) else {
             continue;
         };
-        if let Some(picture) = render.pdf.picture(&part, &bytes) {
+        let tiled = child(fill, "tile").is_some();
+        if let Some(picture) = recolored(render, &effects, &part, &bytes, tiled) {
             found = Some(picture);
             break;
         }
@@ -1163,32 +1325,8 @@ fn draw_blip(render: &mut Render<'_>, fill: Node<'_>, area: Rect, clip: Option<&
             height: dest.height / kept_y,
         };
         canvas.picture(picture, full, opacity);
-        brighten(canvas, blip, dest);
     }
     canvas.restore();
-}
-
-/// `a:lum` brightness as a translucent white or black layer over the picture.
-/// That is close to what PowerPoint does for brightness and ignores contrast;
-/// grayscale and duotone are not applied.
-fn brighten(canvas: &mut Canvas, blip: Node<'_>, area: Rect) {
-    let Some(amount) = child(blip, "lum")
-        .and_then(|node| number(node, "bright"))
-        .map(|value| (value / 100_000.0).clamp(-1.0, 1.0))
-        .filter(|value| value.is_finite() && *value != 0.0)
-    else {
-        return;
-    };
-    let layer = if amount > 0.0 {
-        Color::WHITE
-    } else {
-        Color::BLACK
-    };
-    let layer = Color {
-        alpha: amount.abs(),
-        ..layer
-    };
-    canvas.fill(&Path::rect(area), &Paint::Solid(layer), false);
 }
 
 /// The slide's background inside a shape: the fill is laid out on the slide,
@@ -1240,15 +1378,21 @@ fn draw_background<'a>(scene: &Scene<'a>, render: &mut Render<'_>, bg: Node<'a>)
         width,
         height,
     };
+    let mut themed = false;
+    let mut colored = None;
     let fill = if let Some(properties) = child(bg, "bgPr") {
         paint::fill_element(properties).map_or(Fill::None, |element| {
             paint::resolve_fill(&palette, element, None, width, height)
         })
     } else if let Some(reference) = child(bg, "bgRef") {
+        themed = true;
         match StyleRef::of(&palette, reference)
             .and_then(|reference| Some((reference.fill(&scene.theme)?, reference.color)))
         {
-            Some((element, color)) => paint::resolve_fill(&palette, element, color, width, height),
+            Some((element, color)) => {
+                colored = color;
+                paint::resolve_fill(&palette, element, color, width, height)
+            }
             None => Fill::None,
         }
     } else {
@@ -1256,7 +1400,18 @@ fn draw_background<'a>(scene: &Scene<'a>, render: &mut Render<'_>, bg: Node<'a>)
     };
     match fill {
         Fill::Paint(paint) => render.canvas.fill(&Path::rect(area), &paint, false),
-        Fill::Blip(blip) => draw_blip(render, blip, area, None),
+        Fill::Blip(blip) => {
+            // A picture in the theme's background styles is named by the
+            // theme part's own relationships.
+            let saved = themed
+                .then(|| scene.theme_relations.clone())
+                .flatten()
+                .map(|relations| std::mem::replace(&mut render.relations, relations));
+            draw_blip(render, blip, area, None, colored);
+            if let Some(saved) = saved {
+                render.relations = saved;
+            }
+        }
         _ => {}
     }
 }
@@ -1321,7 +1476,13 @@ fn draw_frame<'a>(
     if let Some(table) = find("tbl") {
         render.canvas.save();
         render.canvas.transform(placed.transform());
-        table::draw(render, table, placed.local(), scene.default_text);
+        table::draw(
+            render,
+            table,
+            placed.local(),
+            scene.default_text,
+            &scene.theme,
+        );
         render.canvas.restore();
     } else if let Some(chart_node) = find("chart") {
         let Some(part) = attr_ns(chart_node, "id").and_then(|id| render.relations.part(id)) else {
@@ -1336,10 +1497,65 @@ fn draw_frame<'a>(
         draw_diagram(scene, render, context, ids, &xfrm);
     } else if let Some(picture) = find("pic") {
         draw_picture(scene, render, context, picture);
+    } else if let Some(object) = find("oleObj") {
+        // An old-style object keeps its preview in the slide's VML.
+        let Some(part) = object
+            .attribute("spid")
+            .and_then(|spid| vml_picture(render, spid))
+        else {
+            return;
+        };
+        let Some(bytes) = render.package.bytes(&part) else {
+            return;
+        };
+        let Some(picture) = render.pdf.picture(&part, &bytes) else {
+            return;
+        };
+        render.canvas.save();
+        render.canvas.transform(placed.transform());
+        render.canvas.picture(picture, placed.local(), 1.0);
+        render.canvas.restore();
     }
 }
 
-/// A diagram is drawn from the shapes saved beside its data.
+/// The picture part that the VML shape `spid` shows, found through the
+/// slide's legacy drawing. The VML is searched as text, since it is often
+/// not well formed XML.
+fn vml_picture(render: &Render<'_>, spid: &str) -> Option<String> {
+    let drawing = render
+        .relations
+        .of_kind("vmlDrawing")
+        .or_else(|| render.relations.of_kind("legacyDrawing"))?
+        .to_string();
+    let text = render.package.text(&drawing)?;
+    let relation = vml_relation(&text, spid)?;
+    render
+        .package
+        .relations(&drawing)
+        .part(&relation)
+        .map(str::to_string)
+}
+
+/// The `o:relid` of the VML shape whose id is `spid`.
+fn vml_relation(text: &str, spid: &str) -> Option<String> {
+    let start = ["id=\"", "id='"]
+        .iter()
+        .find_map(|quote| text.find(&format!("{quote}{spid}{}", &quote[3..])))?;
+    let rest = &text[start..];
+    // The shape ends at the next shape or the end of the drawing.
+    let end = rest[1..].find("<v:shape ").map_or(rest.len(), |at| at + 1);
+    let shape = &rest[..end];
+    let at = shape.find("relid=")? + "relid=".len();
+    let quote = shape[at..]
+        .chars()
+        .next()
+        .filter(|c| *c == '"' || *c == '\'')?;
+    let tail = &shape[at + 1..];
+    Some(tail[..tail.find(quote)?].to_string())
+}
+
+/// A diagram is drawn from the shapes saved beside its data; when there are
+/// none, from its layout definition.
 fn draw_diagram<'a>(
     scene: &Scene<'a>,
     render: &mut Render<'_>,
@@ -1364,21 +1580,16 @@ fn draw_diagram<'a>(
             .of_kind("diagramDrawing")
             .map(str::to_string)
     });
-    let Some(part) = part else {
-        return;
-    };
-    let Some(text) = render.package.text(&part) else {
-        return;
-    };
-    let Some(document) = package::parse(&text) else {
-        return;
-    };
-    let Some(tree) = document
-        .descendants()
-        .find(|node| node.is_element() && node.tag_name().name() == "spTree")
-    else {
-        return;
-    };
+    let saved_text = part.as_deref().and_then(|part| render.package.text(part));
+    let saved = saved_text.as_deref().and_then(package::parse);
+    let saved_tree = saved.as_ref().and_then(|document| {
+        let tree = document
+            .descendants()
+            .find(|node| node.is_element() && node.tag_name().name() == "spTree")?;
+        tree.children()
+            .any(|node| node.is_element() && node.tag_name().name() == "sp")
+            .then_some(tree)
+    });
     let origin = Affine::translate(xfrm.x, xfrm.y).then(context.frame.affine);
     let inner = Context {
         frame: Frame {
@@ -1388,12 +1599,93 @@ fn draw_diagram<'a>(
         group_fill: None,
         role: Role::Slide,
     };
-    let labels = diagram_text_colors(render, ids);
-    let saved = std::mem::replace(&mut render.relations, render.package.relations(&part));
-    let outer = scene.labels.replace(Some(labels));
+    if let (Some(tree), Some(part)) = (saved_tree, part.as_deref()) {
+        let labels = diagram_text_colors(render, ids);
+        let before = std::mem::replace(&mut render.relations, render.package.relations(part));
+        let outer = scene.labels.replace(Some(labels));
+        draw_children(scene, render, &inner, tree);
+        scene.labels.replace(outer);
+        render.relations = before;
+        return;
+    }
+    let Some((generated, data_part)) = laid_out_diagram(render, ids, xfrm) else {
+        return;
+    };
+    let Some(document) = package::parse(&generated) else {
+        return;
+    };
+    let Some(tree) = document
+        .descendants()
+        .find(|node| node.is_element() && node.tag_name().name() == "spTree")
+    else {
+        return;
+    };
+    let before = std::mem::replace(&mut render.relations, render.package.relations(&data_part));
+    let outer = scene.labels.replace(Some(HashMap::new()));
     draw_children(scene, render, &inner, tree);
     scene.labels.replace(outer);
-    render.relations = saved;
+    render.relations = before;
+}
+
+/// Sets text out for the layout code of the diagram, with the real fonts.
+struct DiagramText<'r, 'd> {
+    render: &'r Render<'d>,
+}
+
+impl crate::smartart::Measure for DiagramText<'_, '_> {
+    fn height(&self, xml: &str, size: f32, width: f32) -> f32 {
+        let declared = xml.replacen(
+            "<a:txBody>",
+            r#"<a:txBody xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">"#,
+            1,
+        );
+        let Some(document) = package::parse(&declared) else {
+            return 0.0;
+        };
+        let body = text::Body {
+            node: document.root_element(),
+            properties: Vec::new(),
+            lists: Vec::new(),
+            color: None,
+            typeface: Some("+mn-lt".to_string()),
+            bold: None,
+            italic: None,
+            size,
+            insets: None,
+            anchor: None,
+        };
+        text::height(self.render, &body, width)
+    }
+}
+
+/// The drawing for a diagram laid out from its definition, and the part its
+/// links resolve against.
+fn laid_out_diagram(render: &Render<'_>, ids: Node<'_>, xfrm: &Xfrm) -> Option<(String, String)> {
+    let part_of = |name: &str| {
+        render
+            .relations
+            .part(attr_ns(ids, name)?)
+            .map(str::to_string)
+    };
+    let data_part = part_of("dm")?;
+    let load = |name: &str| part_of(name).and_then(|part| render.package.text(&part));
+    let data = render.package.text(&data_part)?;
+    let layout = load("lo")?;
+    let (colors, quick) = (load("cs"), load("qs"));
+    let palette = render.palette.clone();
+    let resolve = move |node: Node<'_>| palette.color(node, None);
+    let measure = DiagramText { render };
+    let input = crate::smartart::Input {
+        data: &data,
+        layout: &layout,
+        colors: colors.as_deref(),
+        quick: quick.as_deref(),
+        width: xfrm.w,
+        height: xfrm.h,
+        resolve: &resolve,
+        measure: &measure,
+    };
+    Some((crate::smartart::drawing(&input)?, data_part))
 }
 
 /// The text color of each diagram shape, by the shape's model id. The
@@ -1451,6 +1743,14 @@ fn label_colors(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_vml_shape_gives_its_picture_relation() {
+        let vml = "<xml><v:shape id=\"_x0000_s1\" type=\"#t\"><v:imagedata o:relid=\"rId9\"/></v:shape>\n<v:shape id='_x0000_s12' style='a'>\n <v:imagedata o:relid='rId2' o:title=''/></v:shape></xml>";
+        assert_eq!(vml_relation(vml, "_x0000_s1").as_deref(), Some("rId9"));
+        assert_eq!(vml_relation(vml, "_x0000_s12").as_deref(), Some("rId2"));
+        assert_eq!(vml_relation(vml, "_x0000_s2"), None);
+    }
 
     fn parsed(xml: &str) -> roxmltree::Document<'_> {
         roxmltree::Document::parse(xml).unwrap()

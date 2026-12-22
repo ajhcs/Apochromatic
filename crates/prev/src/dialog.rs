@@ -111,10 +111,6 @@ mod portal {
                     filetype::SVG_MIME_TYPES.iter().copied(),
                 ),
                 filter(
-                    "PowerPoint",
-                    filetype::PRESENTATION_MIME_TYPES.iter().copied(),
-                ),
-                filter(
                     &crate::fl!("dialog-filter-markdown"),
                     filetype::MARKDOWN_MIME_TYPES.iter().copied(),
                 ),
@@ -123,6 +119,13 @@ mod portal {
                     filetype::TEXT_MIME_TYPES.iter().copied(),
                 ),
             ]
+            .into_iter()
+            .chain(
+                filetype::PAGES
+                    .iter()
+                    .map(|kind| filter(kind.name, kind.mime_types.iter().copied())),
+            )
+            .collect()
         };
         let current = filters[0].clone();
         let request = SelectedFiles::open_file()
@@ -269,9 +272,6 @@ mod native {
     ];
     const SVG: &[&str] = &["svg", "svgz"];
 
-    /// A brand name, so not translated.
-    const POWERPOINT: &str = "PowerPoint";
-
     /// The folder the last dialog ended in, where the next one starts;
     /// Documents until then, rather than wherever prev was started from.
     static LAST_FOLDER: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);
@@ -315,15 +315,15 @@ mod native {
     }
 
     async fn pick(format: Option<super::Format>) -> Result<Vec<PathBuf>, String> {
-        let all: Vec<&str> = [
+        let mut all: Vec<&str> = [
             PDF,
             IMAGES,
             SVG,
-            filetype::PRESENTATION_EXTENSIONS,
             filetype::MARKDOWN_EXTENSIONS,
             filetype::TEXT_EXTENSIONS,
         ]
         .concat();
+        all.extend(filetype::PAGES.iter().flat_map(|kind| kind.extensions));
         let dialog = starting(AsyncFileDialog::new()).set_title(crate::fl!("dialog-open"));
         let dialog = if let Some(format) = format {
             dialog
@@ -335,13 +335,15 @@ mod native {
                 .add_filter(crate::fl!("dialog-filter-pdf"), PDF)
                 .add_filter(crate::fl!("dialog-filter-images"), IMAGES)
                 .add_filter(crate::fl!("dialog-filter-svg"), SVG)
-                .add_filter(POWERPOINT, filetype::PRESENTATION_EXTENSIONS)
                 .add_filter(
                     crate::fl!("dialog-filter-markdown"),
                     filetype::MARKDOWN_EXTENSIONS,
                 )
                 .add_filter(crate::fl!("dialog-filter-text"), filetype::TEXT_EXTENSIONS)
         };
+        let dialog = filetype::PAGES.iter().fold(dialog, |dialog, kind| {
+            dialog.add_filter(kind.name, kind.extensions)
+        });
         let files = dialog.pick_files().await;
         let files: Vec<PathBuf> = files
             .unwrap_or_default()
