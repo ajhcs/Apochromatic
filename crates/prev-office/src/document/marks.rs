@@ -42,8 +42,8 @@ pub enum Mark {
     Placed {
         items: Vec<Item>,
         to: Affine,
-        /// From where to where down the box its marks show, when not all do.
-        cut: Option<(f32, f32)>,
+        /// The part of the box its marks show in, when not all do.
+        cut: Option<Rect>,
     },
     Link {
         rect: Rect,

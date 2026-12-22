@@ -499,6 +499,43 @@ mod tests {
     }
 
     #[test]
+    fn a_row_that_is_only_too_high_moves_on_whole() {
+        let row = |height: i64, header: &str| {
+            format!(
+                r#"<w:tr><w:trPr>{header}<w:trHeight w:val="{height}"/></w:trPr><w:tc><w:p><w:r><w:t>row</w:t></w:r></w:p></w:tc></w:tr>"#
+            )
+        };
+        let pages = |rows: String| open(&format!("<w:tbl>{rows}</w:tbl>")).layout_all().pages;
+        // Split rows would need one page less.
+        assert_eq!(pages(row(1800, "").repeat(3)), 3);
+        // One that no page has room for does not leave the header row alone.
+        let header = row(300, "<w:tblHeader/>");
+        assert_eq!(pages(header + &row(3200, "")), 1);
+    }
+
+    /// The end of a section in a paragraph of its own.
+    const SECTION_END: &str = r#"<w:p><w:pPr><w:sectPr><w:pgSz w:w="4000" w:h="4000"/><w:pgMar w:top="1000" w:bottom="1000"/></w:sectPr></w:pPr></w:p>"#;
+
+    #[test]
+    fn the_end_of_a_section_makes_no_page_of_its_own() {
+        let broken = r#"<w:p><w:r><w:br w:type="page"/></w:r></w:p>"#;
+        let document = open(&format!("{broken}{SECTION_END}{}", paragraphs(1)));
+        assert_eq!(document.layout_all().pages, 2);
+        let full = r#"<w:tbl><w:tr><w:trPr><w:trHeight w:val="1980"/></w:trPr><w:tc><w:p/></w:tc></w:tr></w:tbl>"#;
+        let document = open(&format!("{full}{SECTION_END}{}", paragraphs(1)));
+        assert_eq!(document.layout_all().pages, 2);
+    }
+
+    #[test]
+    fn text_above_the_anchor_goes_around_a_drawing_at_a_fixed_place() {
+        let drawing = r#"<w:p><w:r><w:drawing><wp:anchor xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" behindDoc="0"><wp:positionH relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:positionH><wp:positionV relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="2000000" cy="1900000"/><wp:wrapTopAndBottom/><wp:docPr id="1"/></wp:anchor></w:drawing></w:r></w:p>"#;
+        let text = paragraphs(4);
+        assert_eq!(open(&text).layout_all().pages, 1);
+        // The text and the drawing do not fit one page together.
+        assert_eq!(open(&format!("{text}{drawing}")).layout_all().pages, 2);
+    }
+
+    #[test]
     fn a_section_reads_on_after_columns_written_out() {
         let first = r#"<w:p><w:pPr><w:sectPr><w:pgSz w:w="4000" w:h="4000"/><w:cols w:num="1"><w:col w:w="100"/></w:cols><w:titlePg></w:titlePg></w:sectPr></w:pPr></w:p>"#;
         let document = open(&(first.to_string() + &paragraphs(1)));

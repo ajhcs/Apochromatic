@@ -22,9 +22,6 @@ pub struct Found {
     pub target: Link,
 }
 
-/// Farther than any page is wide, for what is cut only above and below.
-const SIDEWAYS: f32 = 5_000.0;
-
 fn finite(rect: &Rect) -> bool {
     [rect.x, rect.y, rect.width, rect.height]
         .iter()
@@ -130,13 +127,8 @@ fn draw_mark(
             }
             canvas.save();
             canvas.transform(*to);
-            if let Some((from, until)) = cut {
-                canvas.clip(&Path::rect(Rect {
-                    x: -SIDEWAYS,
-                    y: *from,
-                    width: 2.0 * SIDEWAYS,
-                    height: until - from,
-                }));
+            if let Some(cut) = cut {
+                canvas.clip(&Path::rect(*cut));
             }
             let first = links.len();
             for item in items {
@@ -224,10 +216,16 @@ fn draw_vml(shared: &Shared, pdf: &mut Pdf, canvas: &mut Canvas, kind: &vml::Kin
             draw_image(shared, pdf, canvas, part, (rect, *crop), *alpha);
         }
         vml::Kind::Outline { form, fill, line } => {
-            if let Some(vml::Fill::Picture { id, tiled, rels }) = fill {
+            if let Some(vml::Fill::Picture {
+                id,
+                tiled,
+                rels,
+                inks,
+            }) = fill
+            {
                 canvas.save();
                 canvas.clip(&whole_path(form, rect));
-                draw_filling(shared, pdf, canvas, (id, *tiled, rels), rect);
+                draw_filling(shared, pdf, canvas, (id, *tiled, rels, *inks), rect);
                 canvas.restore();
             }
             let fill = fill.as_ref().and_then(|fill| paint_of(fill, rect));
@@ -353,15 +351,23 @@ fn draw_filling(
     shared: &Shared,
     pdf: &mut Pdf,
     canvas: &mut Canvas,
-    (id, tiled, rels): (&str, bool, &Arc<Relations>),
+    (id, tiled, rels, inks): (&str, bool, &Arc<Relations>, Option<[Color; 2]>),
     rect: Rect,
 ) {
     if id.contains(['"', '<', '&']) {
         return;
     }
+    let byte = |share: f32| (share.clamp(0.0, 1.0) * 255.0).round() as u8;
+    let ink = |c: Color| {
+        let [r, g, b] = [c.red, c.green, c.blue].map(byte);
+        format!(r#"<srgbClr val="{r:02X}{g:02X}{b:02X}"/>"#)
+    };
+    let inks = inks.map_or(String::new(), |[dark, light]| {
+        format!("<duotone>{}{}</duotone>", ink(dark), ink(light))
+    });
     let way = if tiled { "tile" } else { "stretch" };
     let xml = format!(
-        r#"<d xmlns:r="urn:r/relationships"><graphicData><wsp><spPr><xfrm><off x="0" y="0"/><ext cx="100" cy="100"/></xfrm><prstGeom prst="rect"/><blipFill><blip r:embed="{id}"/><{way}/></blipFill></spPr></wsp></graphicData></d>"#
+        r#"<d xmlns:r="urn:r/relationships"><graphicData><wsp><spPr><xfrm><off x="0" y="0"/><ext cx="100" cy="100"/></xfrm><prstGeom prst="rect"/><blipFill><blip r:embed="{id}">{inks}</blip><{way}/></blipFill></spPr></wsp></graphicData></d>"#
     );
     if let Some(document) = package::parse(&xml) {
         let job = job(shared, rels.clone(), pdf, canvas);

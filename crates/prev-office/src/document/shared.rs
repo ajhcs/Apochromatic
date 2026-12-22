@@ -28,6 +28,9 @@ pub struct Settings {
     pub compat_mode: u32,
     /// How footnotes and endnotes are numbered.
     pub notes: [NoteNumbers; 2],
+    /// The languages whose fonts of the theme East Asian text and complex
+    /// scripts take.
+    pub languages: [String; 2],
     /// Pages show the document's background colour.
     pub background: bool,
 }
@@ -39,6 +42,7 @@ impl Default for Settings {
             even_odd: false,
             compat_mode: 12,
             notes: Default::default(),
+            languages: Default::default(),
             background: false,
         }
     }
@@ -61,6 +65,10 @@ impl Settings {
                         if let Some(v) = tag.num("val").filter(|v| *v > 0.0) {
                             settings.default_tab = v / 20.0;
                         }
+                    }
+                    "themeFontLang" => {
+                        settings.languages = ["eastAsia", "bidi"]
+                            .map(|key| tag.attr(key).unwrap_or_default().trim().to_string());
                     }
                     "evenAndOddHeaders" => settings.even_odd = tag.on("val"),
                     "compatSetting" => {
@@ -322,11 +330,19 @@ impl Shared {
         }
         let rels = package.relations(&main);
         let kind = |name: &str| rels.of_kind(name).map(str::to_string);
+        let settings = kind("settings")
+            .and_then(|part| package.text(&part))
+            .map(|text| Settings::parse(&text))
+            .unwrap_or_default();
         let theme_part = kind("theme").and_then(|part| package.text(&part));
         let theme = theme_part
             .as_deref()
             .and_then(package::parse)
-            .map(|document| Palette::from_theme(document.root_element()))
+            .map(|document| {
+                let [east, complex] = &settings.languages;
+                let root = document.root_element();
+                Palette::from_theme(root).with_languages(root, east, complex)
+            })
             .unwrap_or_default();
         let styles = kind("styles")
             .and_then(|part| package.text(&part))
@@ -335,10 +351,6 @@ impl Shared {
         let numbering = kind("numbering")
             .and_then(|part| package.text(&part))
             .map(|text| Numbering::parse(&text, &theme))
-            .unwrap_or_default();
-        let settings = kind("settings")
-            .and_then(|part| package.text(&part))
-            .map(|text| Settings::parse(&text))
             .unwrap_or_default();
         let font_table = kind("fontTable");
         let embedded = font_table

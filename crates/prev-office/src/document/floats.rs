@@ -1,16 +1,31 @@
 //! What stands out of the text and has text around it: anchored drawings,
 //! framed paragraphs, large first letters and floating tables.
 
-use super::body::{next_block, next_top};
+use super::body::{TopItem, next_block, next_top};
 use super::drawing::Drawing;
 use super::flow::{Engine, Forced, Placed};
 use super::frag::{Ctx, Frag, gap};
 use super::marks::{Item, Mark, shift_all};
 use super::model::*;
-use super::props::{Drop, Frame};
+use super::props::{BreakKind, Drop, Frame};
 use super::text::{Line, Shaped};
 use super::xml::Reader;
 use crate::types::Rect;
+
+/// The most drawings of a page that text above their anchors goes around.
+const MAX_EARLY: usize = 40;
+
+/// The least height worth starting a long floating table in: about two lines.
+const LEAST_PART: f32 = 36.0;
+
+/// A drawing at a fixed place that text above its anchor goes around.
+#[derive(Debug, Clone)]
+pub(super) struct Early {
+    pub rect: Rect,
+    pub around: Vec<Excl>,
+    /// Where its paragraph starts in the text.
+    pub at: usize,
+}
 
 /// A column narrower than this beside an object holds no text.
 const NARROWEST: f32 = 24.0;
@@ -359,15 +374,22 @@ impl Engine<'_> {
             &mut frag,
             &mut height,
         );
-        if height > self.pg.bottom - self.pg.body_top {
-            return None;
-        }
         let space = self.pg.prev.as_ref().map_or(0.0, |prev| prev.space());
         let rect = self.anchored(frame.h, frame.v, (width, height), column, self.pg.y + space);
+        if height > self.pg.bottom - self.pg.body_top {
+            // It starts where the author put it if there is room for a part.
+            let top = rect.y - space;
+            if self.limit() - top > LEAST_PART {
+                self.pg.y = self.pg.y.max(top);
+            }
+            return None;
+        }
         if self.no_room(&rect, frame) {
             // A table whose first rows still fit is split like any other.
             let left = self.limit() - rect.y;
             if frag.cuts.iter().any(|cut| *cut > 1.0 && *cut <= left) {
+                // It starts where the whole one would.
+                self.pg.y = self.pg.y.max(rect.y - space);
                 return None;
             }
             return Some(Placed::Break {
@@ -381,6 +403,33 @@ impl Engine<'_> {
         self.st.counters = ctx.counters.clone();
         self.put_float(frag, rect, Excl::around(rect, Wrap::Square, frame.distance));
         Some(Placed::Done)
+    }
+
+    /// Notes the drawings of a paragraph whose first line is at `top` that
+    /// stand at a fixed place beside or over the text above it: that text goes
+    /// around them too, so the page is laid out again.
+    pub(super) fn note_early(&mut self, para: &Para, from: u32, places: &[Rect], top: f32) {
+        let floats = para.floats_from(from);
+        let anchored = floats.filter_map(|float| float.drawing.anchor);
+        for (anchor, rect) in anchored.zip(places) {
+            let fixed = !matches!(anchor.v.0, Relative::Paragraph | Relative::Line);
+            let above = rect.y < top - 1.0 && rect.y + rect.height > self.pg.body_top + 1.0;
+            let text = top > self.pg.body_top + 1.0;
+            let around = Excl::around(*rect, anchor.wrap, anchor.distance);
+            let full = self.early.len() + self.seen_early.len() >= MAX_EARLY;
+            if !(fixed && above && text) || full || around.is_none() {
+                continue;
+            }
+            let known = self.early.iter().chain(&self.seen_early);
+            if known.into_iter().any(|early| early.rect == *rect) {
+                continue;
+            }
+            self.seen_early.push(Early {
+                rect: *rect,
+                around: around.into_iter().collect(),
+                at: self.para_at,
+            });
+        }
     }
 
     /// How large a drawing is here: some take a share of the page.
@@ -430,9 +479,12 @@ impl Engine<'_> {
                 // `MARGIN_KEEPING_MODE`).
                 rect.y = rect.y.max(self.pg.sect.top);
             }
-            self.pg
-                .floats
-                .extend(Excl::around(rect, anchor.wrap, anchor.distance));
+            let known = self.early.iter().any(|early| early.rect == rect);
+            if !known {
+                self.pg
+                    .floats
+                    .extend(Excl::around(rect, anchor.wrap, anchor.distance));
+            }
             found.push(rect);
         }
         found
@@ -465,6 +517,16 @@ impl Engine<'_> {
     pub(super) fn more_follows(&self) -> bool {
         let mut probe = Reader::from(self.text(), self.reader.position());
         next_top(&mut probe, &self.env).is_some()
+    }
+
+    /// Whether an empty paragraph follows that only ends its section, before
+    /// one that starts a page of its own: it needs no page.
+    pub(super) fn section_ends_next(&mut self) -> bool {
+        let mut probe = Reader::from(self.text(), self.reader.position());
+        matches!(
+            next_top(&mut probe, &self.env),
+            Some(TopItem::Block(Block::Para(para))) if para.only_ends_section()
+        ) && self.section_props(self.st.section as usize + 1).kind != BreakKind::Continuous
     }
 }
 

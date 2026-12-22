@@ -98,6 +98,35 @@ impl Palette {
         palette
     }
 
+    /// This palette with the fonts the theme has for East Asian text and for
+    /// complex scripts in these languages, as in `ja-JP`, where it names none
+    /// for all of them.
+    pub fn with_languages(mut self, theme: Node<'_>, east: &str, complex: &str) -> Self {
+        let fonts = child(theme, "themeElements").and_then(|node| child(node, "fontScheme"));
+        for (list, name) in [
+            (&mut self.major, "majorFont"),
+            (&mut self.minor, "minorFont"),
+        ] {
+            let Some(font) = fonts.and_then(|fonts| child(fonts, name)) else {
+                continue;
+            };
+            for (slot, kind, language) in [(1, "ea", east), (2, "cs", complex)] {
+                let own = child(font, kind).and_then(|node| node.attribute("typeface"));
+                let script = script_of(language);
+                if own.is_some_and(|own| !own.is_empty()) || script.is_none() {
+                    continue;
+                }
+                let face = children(font, "font")
+                    .find(|node| node.attribute("script") == script)
+                    .and_then(|node| node.attribute("typeface"));
+                if let Some(face) = face {
+                    list[slot] = face.to_string();
+                }
+            }
+        }
+        self
+    }
+
     /// This palette with a `p:clrMap` or `a:overrideClrMapping` applied.
     pub fn with_map(&self, map: Option<Node<'_>>) -> Self {
         let mut palette = self.clone();
@@ -192,6 +221,27 @@ impl Palette {
         let found = list[slot].as_str();
         if found.is_empty() { &list[0] } else { found }
     }
+}
+
+/// The script, as themes name it, of a language other than Latin ones.
+fn script_of(language: &str) -> Option<&'static str> {
+    let language = language.to_ascii_lowercase();
+    let traditional = ["tw", "hk", "mo", "hant"];
+    Some(match language.split('-').next()? {
+        "ja" => "Jpan",
+        "ko" => "Hang",
+        "zh" if traditional.iter().any(|place| language.ends_with(place)) => "Hant",
+        "zh" => "Hans",
+        "ar" | "fa" | "ur" | "ps" | "ku" => "Arab",
+        "he" | "yi" => "Hebr",
+        "th" => "Thai",
+        "hi" | "mr" | "ne" | "sa" => "Deva",
+        "bn" => "Beng",
+        "ta" => "Taml",
+        "te" => "Telu",
+        "vi" => "Viet",
+        _ => return None,
+    })
 }
 
 /// Lighter by `amount` (0 to 1) toward white, mixed in linear light as
@@ -489,6 +539,20 @@ mod tests {
         (color.red - red).abs() < 0.01
             && (color.green - green).abs() < 0.01
             && (color.blue - blue).abs() < 0.01
+    }
+
+    #[test]
+    fn a_theme_has_a_font_for_each_language() {
+        let xml = r#"<t><themeElements><fontScheme><majorFont/><minorFont><latin typeface="A"/><ea typeface=""/><cs typeface="C"/><font script="Jpan" typeface="J"/><font script="Hant" typeface="T"/><font script="Hebr" typeface="H"/></minorFont></fontScheme></themeElements></t>"#;
+        let document = roxmltree::Document::parse(xml).unwrap();
+        let root = document.root_element();
+        let font = |east, complex| {
+            let palette = Palette::from_theme(root).with_languages(root, east, complex);
+            ["+mn-ea", "+mn-cs"].map(|name| palette.typeface(name).to_string())
+        };
+        assert_eq!(font("ja-JP", "he-IL"), ["J", "C"]);
+        assert_eq!(font("zh-TW", ""), ["T", "C"]);
+        assert_eq!(font("", ""), ["A", "C"]);
     }
 
     #[test]

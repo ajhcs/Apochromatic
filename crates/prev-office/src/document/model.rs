@@ -144,6 +144,11 @@ pub struct Float {
 }
 
 impl Para {
+    /// Whether it shows nothing and only carries the end of a section.
+    pub fn only_ends_section(&self) -> bool {
+        self.section.is_some() && self.text.is_empty() && self.floats.is_empty()
+    }
+
     /// Whether the text that goes on at `from` does so where the paragraph
     /// starts or where its author asked for a new page or column.
     pub fn starts_at(&self, from: u32) -> bool {

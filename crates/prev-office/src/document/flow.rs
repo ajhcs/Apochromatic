@@ -10,7 +10,7 @@
 //! the font's header and Windows lines. The code is our own.
 
 use super::body::{Env, TopItem, next_top};
-use super::floats::{Beside, Excl};
+use super::floats::{Beside, Early, Excl};
 use super::frag::{Ctx, Previous, Texts, decor, gap};
 use super::marks::{Item, shift_all};
 use super::model::*;
@@ -202,6 +202,10 @@ struct Cursor {
     row: Option<RowAt>,
 }
 
+/// How often a page is laid out again for drawings that text above their
+/// anchors goes around.
+const MAX_AGAIN: usize = 4;
+
 pub struct Engine<'a> {
     pub sh: &'a Shared,
     pub env: Env<'a>,
@@ -216,6 +220,14 @@ pub struct Engine<'a> {
     mark: String,
     section_break: bool,
     balance: Option<Balance>,
+    /// Drawings the text of this page goes around from its top on.
+    pub(super) early: Vec<Early>,
+    /// Such drawings met since, which ask for the page to be laid out again.
+    pub(super) seen_early: Vec<Early>,
+    /// Where the block being placed starts in the text.
+    pub(super) para_at: usize,
+    /// Where the page ends, for the drawing there has no room on it.
+    stop: Option<usize>,
 }
 
 /// A saved place, to go back to when a chain of kept paragraphs cannot stay
@@ -279,6 +291,10 @@ impl<'a> Engine<'a> {
             mark: String::new(),
             section_break: false,
             balance: None,
+            early: Vec::new(),
+            seen_early: Vec::new(),
+            para_at: 0,
+            stop: None,
         }
     }
 
@@ -359,7 +375,48 @@ impl<'a> Engine<'a> {
 
     /// Lays out the page `start` begins and says where the next one begins.
     pub fn run(&mut self, start: &Restart) -> PageOut {
+        self.early.clear();
+        self.stop = None;
+        let mut out = self.lay_out(start);
+        // Drawings change where the text above their anchors goes, and with
+        // it which anchors are on the page.
+        for _ in 0..MAX_AGAIN {
+            if self.seen_early.is_empty() {
+                break;
+            }
+            let found = std::mem::take(&mut self.seen_early);
+            self.early.extend(found);
+            out = self.lay_out(start);
+            let reached = self.pg_end(&out);
+            if let Some(lost) = self.early.iter().position(|early| early.at >= reached) {
+                // Its anchor has no room beside it: both go on to the next
+                // page, and the text above stays as it was.
+                self.stop = Some(self.early[lost].at);
+                self.early.truncate(lost);
+                self.seen_early.clear();
+                out = self.lay_out(start);
+                self.seen_early.clear();
+                break;
+            }
+        }
+        self.seen_early.clear();
+        out
+    }
+
+    /// Where in the text the page after `page` starts.
+    fn pg_end(&self, page: &PageOut) -> usize {
+        page.next.as_ref().map_or(usize::MAX, |next| {
+            if next.resume > 0 {
+                next.offset + 1
+            } else {
+                next.offset
+            }
+        })
+    }
+
+    fn lay_out(&mut self, start: &Restart) -> PageOut {
         self.st = start.clone();
+        self.section_break = false;
         let next = if start.blank {
             self.pg = Pg::new(self.sh.section(start.section as usize));
             Some(Restart {
@@ -370,6 +427,11 @@ impl<'a> Engine<'a> {
             })
         } else {
             self.begin_page();
+            let early = self
+                .early
+                .iter()
+                .flat_map(|early| early.around.iter().cloned());
+            self.pg.floats.extend(early);
             if let Some(n) = start.endnote {
                 self.open_endnote(n);
                 let begins = n == 0 && start.offset == self.reader.position() && start.resume == 0;
@@ -404,6 +466,14 @@ impl<'a> Engine<'a> {
         let mut chain = 0;
         loop {
             let at = self.reader.position();
+            if self.stop == Some(at) && !self.pg.at_top && cursor.resume == 0 {
+                let here = Cursor {
+                    offset: at,
+                    ..Cursor::default()
+                };
+                return Some(self.restart_at(here, None));
+            }
+            self.para_at = at;
             let row_at = cursor.row.take();
             if let Some(row) = &row_at {
                 self.reader = Reader::from(self.text(), row.table);
@@ -695,8 +765,7 @@ impl<'a> Engine<'a> {
         // An empty paragraph that only carries the end of a section before a
         // continuous one shows nothing, and the spacing carries on (f-office
         // quirks.rs, `ContinuousSectionEnd`).
-        let nothing = para.text.is_empty() && para.floats.is_empty();
-        if para.section.is_some() && nothing && !self.pg.at_top {
+        if para.only_ends_section() && !self.pg.at_top {
             let next = self.section_props(self.st.section as usize + 1);
             if next.kind == BreakKind::Continuous {
                 return Placed::Done;
@@ -776,6 +845,11 @@ impl<'a> Engine<'a> {
             let limit = self.limit() - self.notes_height_of(earlier.chain(&line.notes));
             let alone = lines.is_empty() && self.pg.at_top;
             if !alone && at + line.fit > limit + 0.01 {
+                if para.only_ends_section() {
+                    // Word makes no page for it alone.
+                    self.pg.floats.truncate(floats);
+                    return Placed::Done;
+                }
                 let last = line.end == LineEnd::Last && shaped.done();
                 let kept = cut_after(props, lines, last, resume, !self.pg.at_top);
                 flowing.lines.truncate(kept);
@@ -808,7 +882,9 @@ impl<'a> Engine<'a> {
             if forced != Forced::No {
                 let more = !shaped.done();
                 self.commit(flowing);
-                if !more && para.section.is_some() || !more && !self.more_follows() {
+                let needless = !more
+                    && (para.section.is_some() || !self.more_follows() || self.section_ends_next());
+                if needless {
                     return Placed::Done;
                 }
                 return Placed::Break {
@@ -867,6 +943,9 @@ impl<'a> Engine<'a> {
         }
         if self.emit && para.starts_at(flowing.resume) {
             self.draw_anchored(para, flowing.resume, &flowing.places);
+        }
+        if para.starts_at(flowing.resume) && !flowing.places.is_empty() {
+            self.note_early(para, flowing.resume, &flowing.places, top);
         }
         self.pg.y = bottom;
         self.pg.low = self.pg.low.max(bottom);

@@ -348,6 +348,8 @@ struct Builder<'a, 'e> {
     /// The paragraph is a line of a table of contents, where Word shows links
     /// as plain text (f-office quirks.rs, `TocLinkStyle`).
     contents: bool,
+    /// Word began a page with what follows when it last saved the file.
+    page_began: bool,
 }
 
 impl Builder<'_, '_> {
@@ -491,6 +493,7 @@ fn parse_para(reader: &mut Reader<'_>, env: &Env<'_>) -> (Para, bool) {
         last_style: 0,
         depth: 0,
         display: false,
+        page_began: false,
         contents: direct
             .style
             .as_ref()
@@ -806,6 +809,7 @@ fn single(b: &mut Builder<'_, '_>, tag: &Tag<'_>, direct: &RPr, style: u32) {
             Some("column") => b.push("\u{000E}", style),
             _ => b.push("\n", style),
         },
+        "lastRenderedPageBreak" => b.page_began = true,
         "cr" => b.push("\n", style),
         "noBreakHyphen" => b.push("\u{2011}", style),
         "pgNum" => b.object(Inline::Field(FieldKind::Page), style),
@@ -934,6 +938,11 @@ fn place_drawing(b: &mut Builder<'_, '_>, drawing: Drawing, style: u32) {
     }
     let drawing = Arc::new(drawing);
     if drawing.anchor.is_some() {
+        // A break that ends the text keeps what is anchored after it on its
+        // own page, unless Word went on to the next one there.
+        if b.page_began && b.text.ends_with('\u{000C}') {
+            b.push("\u{200B}", style);
+        }
         let at = b.text.len() as u32;
         b.floats.push(Float { drawing, at });
     } else {

@@ -506,8 +506,27 @@ impl super::flow::Engine<'_> {
             None => (0.0, room),
         };
         // Text that does not fit is cut off at the edge of the room for it.
-        let cut = (start.is_some() || !place.fits && frag.height > room + 1.0 && room > 1.0)
-            .then_some((from, until));
+        let tall = !place.fits && frag.height > room + 1.0 && room > 1.0;
+        let wide = frag.items.iter().any(|item| match &item.mark {
+            Mark::Drawing { rect, .. } => rect.x + rect.width > length + 1.0,
+            _ => false,
+        });
+        let (before, after) = if place.turns == 0 {
+            (left, right)
+        } else {
+            (top, bottom)
+        };
+        let until = if start.is_some() || tall {
+            until
+        } else {
+            until.max(frag.height)
+        };
+        let cut = (start.is_some() || tall || wide).then_some(Rect {
+            x: -before,
+            y: from,
+            width: length + before + after,
+            height: until - from,
+        });
         let shift = match place.anchor {
             _ if start.is_some() => -from,
             1 => ((room - frag.height) / 2.0).max(0.0),

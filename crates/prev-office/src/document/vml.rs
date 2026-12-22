@@ -84,6 +84,8 @@ pub enum Fill {
         id: String,
         tiled: bool,
         rels: Arc<Relations>,
+        /// What a pattern has for black and for white.
+        inks: Option<[Color; 2]>,
     },
 }
 
@@ -372,7 +374,7 @@ fn kind_of(part: &PartText, node: Node<'_>) -> Option<Kind> {
     });
     let open = matches!(form, Form::Preset("line"));
     let shaded =
-        fill_node.and_then(|node| picture_fill(part, node).or_else(|| gradient(node, fill)));
+        fill_node.and_then(|node| picture_fill(part, node, fill).or_else(|| gradient(node, fill)));
     Some(Kind::Outline {
         form,
         fill: (filled && !open).then(|| shaded.unwrap_or(Fill::Plain(fill))),
@@ -422,8 +424,9 @@ fn type_of(text: &str, id: &str) -> Option<(usize, usize)> {
     None
 }
 
-fn picture_fill(part: &PartText, node: Node<'_>) -> Option<Fill> {
-    let tiled = match node.attribute("type")? {
+fn picture_fill(part: &PartText, node: Node<'_>, from: Color) -> Option<Fill> {
+    let kind = node.attribute("type")?;
+    let tiled = match kind {
         "frame" => false,
         "tile" | "pattern" => true,
         _ => return None,
@@ -434,6 +437,10 @@ fn picture_fill(part: &PartText, node: Node<'_>) -> Option<Fill> {
         id: id.to_string(),
         tiled,
         rels: part.rels.clone(),
+        inks: (kind == "pattern").then(|| {
+            let other = color(node.attribute("color2")).unwrap_or(Color::WHITE);
+            [other, from]
+        }),
     })
 }
 

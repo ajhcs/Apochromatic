@@ -55,6 +55,16 @@ pub(super) struct RowLay {
     pub rule: f32,
 }
 
+impl RowLay {
+    /// How far down the row its text comes.
+    fn text_end(&self) -> f32 {
+        let cells = self.cells.iter().filter(|cell| !cell.covered);
+        cells
+            .map(|cell| self.rule + cell.margins[1] + cell.frag.height.max(cell.length))
+            .fold(0.0, f32::max)
+    }
+}
+
 /// The grid the file states, with what the cells of `rows` ask for where it
 /// says nothing, brought to the table's width: for tables of fixed layout.
 fn grid_widths(head: &TableHead, rows: &[Row], count: usize, available: f32) -> Vec<f32> {
@@ -342,18 +352,15 @@ impl Engine<'_> {
             cells.push(made);
         }
         height += rule + foot;
-        // A least height leaves out the margins of the cells and the line
-        // above, an exact one the margin below (f-office's quirks.rs,
-        // `ExactRowMargin`).
+        // A least height takes in the margins of the cells but not the line
+        // above; an exact one leaves out the margin below (f-office's
+        // quirks.rs, `ExactRowMargin`).
         let mut stated = row.pr.height;
-        if stated > 0.0 {
-            let most = |room: fn(&CellLay) -> f32| cells.iter().map(room).fold(0.0, f32::max);
-            if row.pr.exact {
-                stated += most(|cell| cell.margins[3]);
-                height = stated;
-            } else {
-                stated += most(|cell| cell.margins[1] + cell.margins[3]) + rule;
-            }
+        if stated > 0.0 && row.pr.exact {
+            stated += cells.iter().map(|c| c.margins[3]).fold(0.0, f32::max);
+            height = stated;
+        } else if stated > 0.0 {
+            stated += rule;
         }
         RowLay {
             cells,
@@ -610,9 +617,15 @@ impl Engine<'_> {
             let height: f32 = group.iter().map(|r| r.height).sum();
             let limit = self.limit() - self.group_notes_height(&group);
             let avail = limit - y;
-            let top_of_page = self.pg.at_top && !any;
+            // The header rows alone are no reason to leave a page.
+            let begins = !any || index <= headers.len() as u32;
+            let top_of_page = self.pg.at_top && begins;
             let fits = height - cut <= avail + 0.01;
-            let splittable = group.len() == 1 && !group[0].cant_split && !group[0].exact;
+            // A row whose text all fits is only too high: it is not split.
+            let splittable = group.len() == 1
+                && !group[0].cant_split
+                && !group[0].exact
+                && (cut > 0.0 || group[0].text_end() > avail);
             let cut_at = if fits || !splittable {
                 None
             } else {
