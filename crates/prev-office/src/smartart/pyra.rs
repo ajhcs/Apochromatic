@@ -78,7 +78,12 @@ pub fn place(s: &mut Solver<'_, '_>, n: usize, size: [f32; 2]) {
                 } else {
                     let slope = shorter(width);
                     let sides = if before { [0.0, slope] } else { [slope, 0.0] };
-                    put(s, k, [reach[0], 0.0, width, height], vec![(1, sides[0]), (2, sides[1])]);
+                    put(
+                        s,
+                        k,
+                        [reach[0], 0.0, width, height],
+                        vec![(1, sides[0]), (2, sides[1])],
+                    );
                 }
             } else {
                 let share = s

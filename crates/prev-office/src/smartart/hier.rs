@@ -42,10 +42,12 @@ impl Block {
     }
 
     fn span(&self, axis: usize) -> [f32; 2] {
-        self.items.iter().fold([f32::INFINITY, f32::NEG_INFINITY], |[low, high], item| {
-            let start = item.rect[axis];
-            [low.min(start), high.max(start + item.rect[axis + 2])]
-        })
+        self.items
+            .iter()
+            .fold([f32::INFINITY, f32::NEG_INFINITY], |[low, high], item| {
+                let start = item.rect[axis];
+                [low.min(start), high.max(start + item.rect[axis + 2])]
+            })
     }
 
     /// Halfway from the near edge of the first root to the far one of the
@@ -75,7 +77,8 @@ fn is_tree(s: &Solver<'_, '_>, n: usize) -> bool {
 
 fn is_space(s: &Solver<'_, '_>, n: usize) -> bool {
     let node = s.node(n);
-    node.alg == AlgKind::Conn || node.alg == AlgKind::Sp && node.shape.as_ref().is_none_or(|p| p.kind.is_none())
+    node.alg == AlgKind::Conn
+        || node.alg == AlgKind::Sp && node.shape.as_ref().is_none_or(|p| p.kind.is_none())
 }
 
 /// Applies the constraints of the tree from the top down.
@@ -157,9 +160,7 @@ fn own_size(s: &Solver<'_, '_>, n: usize) -> [f32; 2] {
 
 /// How far the author moved a box or what is in it.
 fn moved(s: &Solver<'_, '_>, n: usize) -> [f32; 2] {
-    let shift = |n: usize| {
-        s.node(n).tweak.moved(s.size(n))
-    };
+    let shift = |n: usize| s.node(n).tweak.moved(s.size(n));
     let children = s.node(n).children.iter().map(|c| shift(*c));
     std::iter::once(shift(n))
         .chain(children)
@@ -199,9 +200,11 @@ fn root(s: &mut Solver<'_, '_>, n: usize, depth: u32) -> Block {
     let mut parts = Vec::new();
     for &c in &node.children {
         if s.node(c).alg == AlgKind::HierChild {
-            let assists = s.node(c).children.iter().any(|k| {
-                is_tree(s, *k) && s.model.kind(s.node(*k).point) == Kind::Asst
-            });
+            let assists = s
+                .node(c)
+                .children
+                .iter()
+                .any(|k| is_tree(s, *k) && s.model.kind(s.node(*k).point) == Kind::Asst);
             parts.push((c, assists));
         } else if block.items.is_empty() && !is_space(s, c) {
             block = box_of(s, c);

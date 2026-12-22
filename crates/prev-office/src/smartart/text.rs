@@ -120,7 +120,11 @@ impl<'a> TextBody<'a> {
             let level = level + u32::from(bullet && first_bullet == 1);
             for paragraph in paragraphs_of(text).filter(|p| has_words(*p)) {
                 let line = number(if level == 0 { "lnSpPar" } else { "lnSpCh" });
-                let after = number(if level == 0 { "lnSpAfParP" } else { "lnSpAfChP" });
+                let after = number(if level == 0 {
+                    "lnSpAfParP"
+                } else {
+                    "lnSpAfChP"
+                });
                 paragraphs.push(Paragraph {
                     source: paragraph,
                     level,
@@ -274,13 +278,13 @@ impl<'a> TextBody<'a> {
     fn write(&self, out: &mut String, paragraph: &Paragraph<'_>, source: &str, size: f32) {
         let own = child(paragraph.source, "pPr");
         let rtl = own.and_then(|p| flag(p, "rtl")) == Some(true);
-        let align = own.and_then(|p| p.attribute("algn")).unwrap_or_else(|| {
-            match (self.align, rtl) {
-                ("l", true) => "r",
-                ("r", true) => "l",
-                (align, _) => align,
-            }
-        });
+        let align =
+            own.and_then(|p| p.attribute("algn"))
+                .unwrap_or_else(|| match (self.align, rtl) {
+                    ("l", true) => "r",
+                    ("r", true) => "l",
+                    (align, _) => align,
+                });
         let (margin, indent) = if paragraph.bullet {
             let step = (hang(size) * 12_700.0) as i64;
             (step * i64::from(paragraph.level), -step)

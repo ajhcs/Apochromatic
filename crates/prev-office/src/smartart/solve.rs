@@ -106,7 +106,10 @@ impl St {
     }
 
     fn limited(&self) -> bool {
-        [self.least, self.most].iter().flatten().any(|v| !v.is_nan())
+        [self.least, self.most]
+            .iter()
+            .flatten()
+            .any(|v| !v.is_nan())
     }
 
     /// Forgets sizes, but not type sizes nor what makes equals equal.
@@ -221,7 +224,11 @@ impl<'a, 'm> Solver<'a, 'm> {
     /// for everything in `n`.
     fn search(&mut self, n: usize, rule: &Constraint<'a>) {
         let free = |t: &usize| self.body[*t].as_ref().is_some_and(|b| b.fixed.is_none());
-        let targets: Vec<usize> = self.scope(n, &rule.target).into_iter().filter(free).collect();
+        let targets: Vec<usize> = self
+            .scope(n, &rule.target)
+            .into_iter()
+            .filter(free)
+            .collect();
         let top = targets.iter().map(|t| self.font(*t)).fold(0.0, f32::max);
         let floor = rule.value.filter(|v| v.is_finite()).unwrap_or(5.0);
         if targets.is_empty() || top <= floor || self.roomy(n, &targets) {
@@ -660,7 +667,11 @@ impl<'a, 'm> Solver<'a, 'm> {
             let have = st.v[c.prop];
             let Some(value) = value else {
                 // A bare constraint only declares its property, as zero.
-                if (own || c.prop <= CTR_Y) && have.is_nan() && c.op != Op::Equal && !is_type(c.prop) {
+                if (own || c.prop <= CTR_Y)
+                    && have.is_nan()
+                    && c.op != Op::Equal
+                    && !is_type(c.prop)
+                {
                     st.v[c.prop] = 0.0;
                 }
                 continue;
@@ -737,16 +748,19 @@ impl<'a, 'm> Solver<'a, 'm> {
     /// those it names, and those whose length goes by theirs.
     pub fn yielding(&self, n: usize, kids: &[usize], axis: usize) -> Vec<bool> {
         let node = self.node(n);
-        let rule = node.rules.iter().find(|r| {
-            r.prop == axis && r.target.reach == Reach::Children && r.value == Some(0.0)
-        });
+        let rule = node
+            .rules
+            .iter()
+            .find(|r| r.prop == axis && r.target.reach == Reach::Children && r.value == Some(0.0));
         let Some(rule) = rule else {
             return vec![true; kids.len()];
         };
         let follows = |c: &usize| {
             node.constraints.iter().any(|k| {
                 let refers = k.reference.is_some_and(|(prop, target)| {
-                    prop == axis && target.reach == Reach::Children && target.name == rule.target.name
+                    prop == axis
+                        && target.reach == Reach::Children
+                        && target.name == rule.target.name
                 });
                 k.prop == axis && refers && self.scope(n, &k.target).contains(c)
             })
@@ -863,7 +877,11 @@ impl<'a, 'm> Solver<'a, 'm> {
     fn set_spare(&mut self, parent: usize, c: usize) {
         for axis in 0..2 {
             let line = self.along(parent, axis) && !(self.texts[c] && axis == 0);
-            let room = if line { 0.0 } else { self.st[parent].inner[axis] };
+            let room = if line {
+                0.0
+            } else {
+                self.st[parent].inner[axis]
+            };
             self.st[c].spare[axis] = room / self.st[c].mult[axis].max(1e-6);
         }
     }

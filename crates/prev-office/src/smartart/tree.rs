@@ -181,7 +181,13 @@ fn reach(model: &Model<'_>, axis: Axis, from: usize, types: Types) -> Vec<usize>
             }
             Types::Any => points
                 .iter()
-                .flat_map(|p| [trans(*p, Kind::ParTrans), Some(*p), trans(*p, Kind::SibTrans)])
+                .flat_map(|p| {
+                    [
+                        trans(*p, Kind::ParTrans),
+                        Some(*p),
+                        trans(*p, Kind::SibTrans),
+                    ]
+                })
                 .flatten()
                 .collect(),
             _ => points.to_vec(),

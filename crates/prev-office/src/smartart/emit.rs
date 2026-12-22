@@ -180,15 +180,12 @@ fn turned_within(rect: [f32; 4], rot: f32) -> [f32; 4] {
 
 /// Words without a shape of their own go on the nearest shape before them
 /// that shows the same, or stand alone.
-fn ride(
-    s: &Solver<'_, '_>,
-    slots: &mut [(usize, Option<Out>)],
-    i: usize,
-    rects: &[[f32; 4]],
-) {
+fn ride(s: &Solver<'_, '_>, slots: &mut [(usize, Option<Out>)], i: usize, rects: &[[f32; 4]]) {
     let first = s.node(i).shows.first();
     let mut rect = s.text_area(i, rects[i]);
-    let shapes = slots.iter_mut().filter_map(|(n, out)| Some((*n, out.as_mut()?)));
+    let shapes = slots
+        .iter_mut()
+        .filter_map(|(n, out)| Some((*n, out.as_mut()?)));
     let fit = shapes.filter(|(n, o)| {
         let shows = s.node(*n).shows.first() == first;
         o.text.is_none() && shows && !o.bare && s.body[*n].is_none()
@@ -246,7 +243,9 @@ pub fn adjustments(prst: &str, adjust: &[(i32, f32)]) -> Vec<(&'static str, Stri
     let angle = |place: i32| match prst {
         "pie" | "arc" | "chord" => true,
         "blockArc" => place <= 2,
-        "circularArrow" | "leftCircularArrow" | "leftRightCircularArrow" => (2..=4).contains(&place),
+        "circularArrow" | "leftCircularArrow" | "leftRightCircularArrow" => {
+            (2..=4).contains(&place)
+        }
         _ => false,
     };
     adjust

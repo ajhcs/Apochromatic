@@ -129,7 +129,11 @@ fn leave(rect: [f32; 4], round: bool, to: [f32; 2]) -> [f32; 2] {
     } else {
         share(0).max(share(1))
     };
-    let t = if across > 0.0 { (1.0 / across).min(1.0) } else { 0.0 };
+    let t = if across > 0.0 {
+        (1.0 / across).min(1.0)
+    } else {
+        0.0
+    };
     [from[0] + d[0] * t, from[1] + d[1] * t]
 }
 
@@ -178,9 +182,11 @@ fn ends(s: &Solver<'_, '_>, n: usize, rects: &[[f32; 4]]) -> Option<[([f32; 2], 
 
 /// The space a connector leaves at an end of a gap of `dist`.
 fn pad(s: &Solver<'_, '_>, n: usize, prop: usize, dist: f32) -> f32 {
-    let own = s.node(n).constraints.iter().rfind(|c| {
-        c.prop == prop && c.reference.is_some_and(|r| r.0 == CONN_DIST)
-    });
+    let own = s
+        .node(n)
+        .constraints
+        .iter()
+        .rfind(|c| c.prop == prop && c.reference.is_some_and(|r| r.0 == CONN_DIST));
     match own {
         Some(c) => dist * c.factor.unwrap_or(1.0),
         None => s.stated(n, prop).unwrap_or(0.0),
@@ -240,11 +246,7 @@ pub fn drawn(s: &Solver<'_, '_>, n: usize, rects: &[[f32; 4]]) -> Option<Drawn> 
         _ => "rect",
     };
     let rect = [at[0] - length / 2.0, at[1] - thick / 2.0, length, thick];
-    Some(Drawn::Arrow(
-        kind,
-        rect,
-        way[1].atan2(way[0]).to_degrees(),
-    ))
+    Some(Drawn::Arrow(kind, rect, way[1].atan2(way[0]).to_degrees()))
 }
 
 /// The arrow round the circle whose width `diam` states: with the clock where
@@ -257,7 +259,10 @@ fn ring(
     rects: &[[f32; 4]],
 ) -> Option<Drawn> {
     let stated = s.stated(n, DIAM).filter(|d| d.abs() > 0.1);
-    let cycle = s.node(n).parent.filter(|p| s.node(*p).alg == AlgKind::Cycle);
+    let cycle = s
+        .node(n)
+        .parent
+        .filter(|p| s.node(*p).alg == AlgKind::Cycle);
     let [mut from, mut to] = ends;
     let (middle, radius, mut clockwise) = match (stated, cycle) {
         (Some(diam), None) => {
@@ -288,7 +293,9 @@ fn ring(
         (from, to) = (to, from);
         clockwise = !clockwise;
     }
-    let thick = Some(s.size(n)[1]).filter(|h| *h > 0.0).unwrap_or(radius * 0.2);
+    let thick = Some(s.size(n)[1])
+        .filter(|h| *h > 0.0)
+        .unwrap_or(radius * 0.2);
     let around = |p: [f32; 2]| (p[1] - middle[1]).atan2(p[0] - middle[0]).to_degrees();
     let head = (0.5 * thick / radius.max(0.1)).to_degrees();
     let sign = if clockwise { 1.0 } else { -1.0 };
@@ -302,7 +309,11 @@ fn ring(
     if !side.is_finite() || side <= 0.0 {
         return None;
     }
-    let name = if clockwise { "circularArrow" } else { "leftCircularArrow" };
+    let name = if clockwise {
+        "circularArrow"
+    } else {
+        "leftCircularArrow"
+    };
     let adjust = vec![
         (1, 0.6 * thick / side),
         (2, head),
@@ -342,7 +353,11 @@ fn bent(s: &Solver<'_, '_>, n: usize, ends: [([f32; 2], [f32; 2]); 2]) -> Vec<[f
     }
     if upright(out) != upright(into) {
         // One corner, straight out of the first and into the second.
-        let corner = if upright(out) { [a[0], b[1]] } else { [b[0], a[1]] };
+        let corner = if upright(out) {
+            [a[0], b[1]]
+        } else {
+            [b[0], a[1]]
+        };
         return vec![a, corner, b];
     }
     let axis = usize::from(upright(out));

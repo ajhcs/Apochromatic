@@ -20,8 +20,8 @@ pub fn place(s: &mut Solver<'_, '_>, n: usize, kids: &[usize], size: [f32; 2]) -
     for &c in kids {
         s.st[c].rect = [size[0] / 2.0, size[1] / 2.0, 0.0, 0.0];
     }
-    let middle = (node.param("ctrShpMap") == Some("fNode") && !ring.is_empty())
-        .then(|| ring.remove(0));
+    let middle =
+        (node.param("ctrShpMap") == Some("fNode") && !ring.is_empty()).then(|| ring.remove(0));
     if ring.is_empty() && middle.is_none() {
         return false;
     }

@@ -27,10 +27,7 @@ pub fn room(node: &PNode<'_>, size: [f32; 2]) -> ([f32; 2], [f32; 2]) {
         align(node.param("horzAlign"), "ctr"),
         align(node.param("vertAlign"), "mid"),
     ];
-    (
-        [0, 1].map(|a| (size[a] - inner[a]) * share[a]),
-        inner,
-    )
+    ([0, 1].map(|a| (size[a] - inner[a]) * share[a]), inner)
 }
 
 pub fn place(
@@ -51,13 +48,7 @@ pub fn place(
     }
 }
 
-fn composite(
-    s: &mut Solver<'_, '_>,
-    n: usize,
-    kids: &[usize],
-    size: [f32; 2],
-    open: [bool; 2],
-) {
+fn composite(s: &mut Solver<'_, '_>, n: usize, kids: &[usize], size: [f32; 2], open: [bool; 2]) {
     let node = s.node(n);
     let (offset, _) = room(node, size);
     let mut low = [f32::INFINITY; 2];
@@ -114,13 +105,7 @@ pub fn align(value: Option<&str>, default: &'static str) -> f32 {
     }
 }
 
-fn lin(
-    s: &mut Solver<'_, '_>,
-    n: usize,
-    kids: &[usize],
-    size: [f32; 2],
-    open: [bool; 2],
-) -> bool {
+fn lin(s: &mut Solver<'_, '_>, n: usize, kids: &[usize], size: [f32; 2], open: [bool; 2]) -> bool {
     let node = s.node(n);
     let dir = node.param("linDir").unwrap_or("fromL");
     let main = usize::from(matches!(dir, "fromT" | "fromB"));

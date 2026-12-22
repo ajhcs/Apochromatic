@@ -164,17 +164,10 @@ mod tests {
         })
     }
 
-    fn offsets(xml: &str) -> Vec<i64> {
-        xml.split("<a:off x=\"")
-            .skip(1)
-            .filter_map(|rest| rest.split('"').next()?.parse().ok())
-            .collect()
-    }
-
     #[test]
     fn a_row_places_children_left_to_right() {
         let xml = run(&data(&["one", "two", "three"]), &layout("lin")).expect("laid out");
-        let xs = offsets(&xml);
+        let xs: Vec<f64> = boxes(&xml).iter().map(|(_, r)| r[0]).collect();
         assert_eq!(xs.len(), 3);
         assert!(xs.windows(2).all(|w| w[0] < w[1]), "{xs:?}");
         assert!(xml.contains("one") && xml.contains("three"));
@@ -189,8 +182,7 @@ mod tests {
     #[test]
     fn broken_layouts_fall_back_to_a_list() {
         let xml = run(&data(&["alpha", "beta"]), "<not-xml").expect("fallback");
-        let ys: Vec<_> = xml.split("<a:off ").skip(1).collect();
-        assert_eq!(ys.len(), 2);
+        assert_eq!(boxes(&xml).len(), 2);
         assert!(xml.contains("alpha"));
     }
 
@@ -228,7 +220,9 @@ mod tests {
                 continue;
             };
             let read = |name: &str, key: &str| -> f64 {
-                find(name).and_then(|n| n.attribute(key)?.parse().ok()).unwrap_or(f64::NAN)
+                find(name)
+                    .and_then(|n| n.attribute(key)?.parse().ok())
+                    .unwrap_or(f64::NAN)
             };
             let rect = [
                 read("off", "x"),
@@ -282,7 +276,11 @@ mod tests {
     fn the_background_of_the_diagram_is_drawn() {
         let fill = r#"<dgm:bg><a:solidFill><a:srgbClr val="123456"/></a:solidFill></dgm:bg>"#;
         let data = data(&["a"]).replace("</dgm:dataModel>", &format!("{fill}</dgm:dataModel>"));
-        assert!(run(&data, &layout("lin")).expect("drawn").contains("123456"));
+        assert!(
+            run(&data, &layout("lin"))
+                .expect("drawn")
+                .contains("123456")
+        );
     }
 
     #[test]
@@ -290,7 +288,17 @@ mod tests {
         let ring = family(&[("a", "b"), ("b", "a"), ("c", "doc")], "");
         let own = r#"<dgm:pt modelId="x" type="pres"><dgm:prSet presAssocID="a" presName="box" custScaleX="-9999999999" custScaleY="NaN" custLinFactX="1e39"/></dgm:pt>"#;
         let odd = family(&[("a", "doc")], own);
-        for alg in ["lin", "snake", "cycle", "composite", "conn", "hierRoot", "hierChild", "pyra", "tx"] {
+        for alg in [
+            "lin",
+            "snake",
+            "cycle",
+            "composite",
+            "conn",
+            "hierRoot",
+            "hierChild",
+            "pyra",
+            "tx",
+        ] {
             for fact in ["0", "-1", "1e38", "NaN", "INF"] {
                 let layout = layout(alg).replace("0.25", fact);
                 for data in [&ring, &odd] {
