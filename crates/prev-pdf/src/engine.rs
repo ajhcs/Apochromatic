@@ -128,6 +128,11 @@ pub trait Document {
     /// on, with dates as the PDF stores them (`D:YYYYMMDDHHmmSS…`).
     fn metadata(&self) -> Metadata;
     fn outline(&self) -> Result<Vec<OutlineItem>>;
+    /// Whether the document seems to have an outline, told without reading
+    /// all of it. A reader makes room for it before the first page shows.
+    fn has_outline(&self) -> bool {
+        false
+    }
     fn links(&self, index: usize) -> Result<Vec<Link>>;
     /// A parsed page that can be rendered on any thread, any number of times.
     fn display(&self, index: usize) -> Result<Arc<dyn PageDisplay>>;

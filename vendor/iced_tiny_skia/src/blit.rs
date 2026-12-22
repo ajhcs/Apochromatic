@@ -8,8 +8,10 @@ use crate::core::Rectangle;
 use std::ops::Range;
 use std::thread;
 
-/// Pixels under which threads are not worth starting.
+/// Pixels under which threads are not worth starting, which takes about as
+/// long as mixing this many, or copying some times more.
 const SMALL: usize = 128 * 1024;
+const SMALL_COPY: usize = 8 * SMALL;
 const MAX_THREADS: usize = 8;
 
 /// Premultiplied pixels, a row after the other.
@@ -63,7 +65,7 @@ pub fn draw(
     };
 
     let size = columns.samples.len() * rows.len();
-    let threads = if size < SMALL {
+    let threads = if size < if copies { SMALL_COPY } else { SMALL } {
         1
     } else {
         thread::available_parallelism()
@@ -107,6 +109,13 @@ fn draw_rows(
     {
         let (first, second) = (line(first), line(second));
         let out = &mut out[columns.across.clone()];
+        if columns.copies
+            && let Some(row) = in_a_row(first, columns.samples)
+            && row.iter().all(|color| color >> 24 == 255)
+        {
+            out.copy_from_slice(row);
+            continue;
+        }
         for (&(left, right, across), out) in columns.samples.iter().zip(out) {
             let color = if columns.copies {
                 first[left]
@@ -120,6 +129,12 @@ fn draw_rows(
             *out = over(color, *out);
         }
     }
+}
+
+/// The pixels of `line` that `samples` copies, when they follow each other.
+fn in_a_row<'a>(line: &'a [u32], samples: &[Sample]) -> Option<&'a [u32]> {
+    let (first, last) = (samples.first()?.0, samples.last()?.0);
+    (last + 1 - first == samples.len()).then(|| &line[first..=last])
 }
 
 /// The first pixel drawn along one axis, and what each one is made of.

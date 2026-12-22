@@ -100,6 +100,8 @@ Also for starting quickly, see docs/PREVIEW-PERFORMANCE.md:
   lines with the target `startup`.
 - `iced_graphics/src/text.rs`: a font that is part of the program is read
   where it is, not from a copy in memory.
+- `iced_graphics/src/viewport.rs`: `latest_scale` tells the scale of a window
+  that has just opened without a round through the event loop.
 - `iced_wgpu/src/window/compositor.rs`: Windows tries Vulkan alone before
   all backends, and lists adapters only for a logger that wants them.
 - `iced_wgpu/src/image/cache.rs`: the upload thread frees its buffers when
@@ -117,7 +119,8 @@ window moves over once the GPU holds the pictures it shows; others never do.
 When the last of them has closed, the primary compositor is let go. If the
 GPU fails, the secondary renderer stays. Other systems start as before.
 
-- `src/warming.rs` (new): the threads, and the pictures a window needs.
+- `src/warming.rs` (new): the threads, and the pictures a window needs. The
+  driver starts a moment late, as loading it can block the window's thread.
 - `src/fallback.rs`: the `Paired` compositor and the move in `present`.
 
 **Updating:** drop the copy if iced comes to do this itself.
@@ -131,6 +134,12 @@ The crates.io release with these changes, marked `Apochromatic:` in the source:
   each damaged part, which left dark rectangles over PDF pages.
 - `src/blit.rs` (new), `src/raster.rs`: upright, opaque pictures go to whole
   pixels as on the GPU, on several threads.
+- `src/engine.rs`: that shadow is worked out only around what the quad covers,
+  as looking at every pixel under a page took 80 ms. Large plain rectangles
+  are filled directly. Every upright picture takes the way of `src/blit.rs`,
+  whether it asks for whole pixels or not.
+- `src/blit.rs`, `src/raster.rs`: opaque pictures are taken over a row at a
+  time when they are drawn in their own size.
 - `src/window/compositor.rs`: log lines with the target `startup`.
 
 ## winit 0.30.13

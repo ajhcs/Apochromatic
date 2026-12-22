@@ -45,6 +45,7 @@ fn opens_with_layout_info() {
     );
     assert_eq!(info.page_labels[1].as_deref(), Some("ii"));
     assert!(info.outline.is_empty(), "loaded separately");
+    assert!(info.has_outline);
     assert_eq!(flatten(block_on(handle.outline())).unwrap().len(), 2);
     let links = flatten(block_on(handle.links(0))).unwrap();
     assert!(

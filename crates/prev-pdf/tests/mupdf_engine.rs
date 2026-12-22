@@ -53,6 +53,7 @@ fn page_geometry_labels_and_title() {
 #[test]
 fn outline_with_targets() {
     let (_dir, document) = open_navigation();
+    assert!(document.has_outline());
     let outline = document.outline().unwrap();
     let titles: Vec<_> = outline.iter().map(|item| item.title.as_str()).collect();
     assert_eq!(titles, ["Chapter One", "Chapter Two"]);

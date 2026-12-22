@@ -138,16 +138,19 @@ impl Cache {
                 return Err(raster::Error::Empty);
             }
 
-            let mut buffer =
-                vec![0u32; image.width() as usize * image.height() as usize];
-
-            for (i, pixel) in image.pixels().enumerate() {
-                let [r, g, b, a] = pixel.0;
-
-                buffer[i] = bytemuck::cast(
-                    tiny_skia::ColorU8::from_rgba(b, g, r, a).premultiply(),
-                );
-            }
+            // Apochromatic: a page or a photo is opaque, which leaves only the order
+            // of the colors to change.
+            let buffer = image
+                .as_raw()
+                .chunks_exact(4)
+                .map(|pixel| match *pixel {
+                    [r, g, b, 255] => bytemuck::cast([b, g, r, 255u8]),
+                    [r, g, b, a] => bytemuck::cast(
+                        tiny_skia::ColorU8::from_rgba(b, g, r, a).premultiply(),
+                    ),
+                    _ => 0,
+                })
+                .collect();
 
             let _ = entry.insert(Some(Entry {
                 width: image.width(),

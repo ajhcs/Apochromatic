@@ -392,6 +392,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
 
         // Previews and tiles share the linear filter: iced batches images by
         // filter method, which would otherwise reorder them.
+        let mut whole = !pages.is_empty();
         for &(page, page_rect) in &pages {
             let shadow = if self.backdrop.is_some() {
                 Shadow::default()
@@ -436,6 +437,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
             // While tiles render, as after a zoom, the page's tiles from the
             // zooms before stand in, over its preview for what they miss.
             if tiles.iter().any(|(_, handle)| handle.is_none()) {
+                whole = false;
                 if let Some(preview) = viewer.previews.get(&page) {
                     renderer.draw_image(
                         Image::new(preview.clone()).filter_method(FilterMethod::Linear),
@@ -497,6 +499,10 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
                     );
                 }
             }
+        }
+
+        if whole {
+            crate::startup::mark("pages whole");
         }
 
         // Quads draw before images within a layer, so highlights need their own.

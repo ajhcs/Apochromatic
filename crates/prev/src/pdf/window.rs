@@ -41,6 +41,8 @@ const SIDEBAR_WIDTH: Width = Width::new(264.0, 248.0, 480.0);
 const THUMBNAIL_INSET: f32 = 64.0;
 const THUMBNAIL_SPACING: f32 = 41.0;
 const LINE_SCROLL: f32 = 48.0;
+/// How long the outline waits for the first page at most.
+const OUTLINE_WAITS: std::time::Duration = std::time::Duration::from_millis(500);
 /// Quiet time after an edit before the document is written.
 const AUTOSAVE_DELAY: std::time::Duration = std::time::Duration::from_millis(1500);
 
@@ -103,6 +105,8 @@ pub enum Message {
     PageInputSubmitted,
     ModeSelected(ModeChoice),
     ToggleBookmark(usize),
+    /// Time to read the outline.
+    OutlineDue,
     OutlineLoaded(Vec<OutlineItem>),
     BenchIdleDone,
     Print,
@@ -259,9 +263,13 @@ pub struct PdfWindow {
     page_input: Option<String>,
     /// View mode and fit to restore after a slideshow.
     slideshow: Option<(ViewMode, Fit)>,
-    device_scale: f32,
+    /// Physical pixels per logical one, once the window has said.
+    device_scale: Option<f32>,
     bookmarks: Vec<Bookmark>,
     outline_loaded: bool,
+    /// Whether the outline has yet to be asked for, once the first page is on
+    /// screen: laying out a long one would hold the page up.
+    outline_waits: bool,
     bench: Option<Bench>,
     notice: Option<String>,
     effects: Vec<Effect>,
@@ -362,9 +370,10 @@ impl PdfWindow {
             page_input_id: Id::unique(),
             page_input: None,
             slideshow: None,
-            device_scale: 1.0,
+            device_scale: None,
             bookmarks: Vec::new(),
             outline_loaded: false,
+            outline_waits: false,
             bench: Bench::from_env(),
             notice: None,
             effects: Vec::new(),
@@ -613,8 +622,16 @@ impl PdfWindow {
     }
 
     pub fn set_device_scale(&mut self, scale: f32) -> Task<Message> {
-        self.device_scale = scale;
+        self.device_scale = Some(scale);
         self.viewer_update(PdfMessage::DeviceScale(scale))
+    }
+
+    /// Has the pages in view read, before it is known how large to draw them.
+    fn load_pages(&mut self) -> Task<Message> {
+        match &mut self.state {
+            State::Ready(viewer) => viewer.schedule().map(Message::Viewer),
+            _ => Task::none(),
+        }
     }
 
     fn viewer_update(&mut self, message: PdfMessage) -> Task<Message> {
@@ -649,7 +666,13 @@ impl PdfWindow {
         let page_before = viewer.current;
         let text_before = viewer.edit.text.is_some();
         let field_before = viewer.edit.field.as_ref().map(|field| field.field.id);
-        let task = viewer.update(message).map(Message::Viewer);
+        let mut task = viewer.update(message).map(Message::Viewer);
+        if self.outline_waits && viewer.is_shown() {
+            task = Task::batch([task, Task::done(Message::OutlineDue)]);
+        }
+        let State::Ready(viewer) = &mut self.state else {
+            return task;
+        };
         let mut focus = Vec::new();
         if !text_before && viewer.edit.text.is_some() {
             focus.push(operation::focus(self.text_editor_id.clone()));
@@ -916,16 +939,24 @@ impl PdfWindow {
                 // Any change starts the redraws that drive the run.
                 self.viewer_update(PdfMessage::ScrollBy { dx: 0.0, dy: 1.0 })
             }
+            Message::OutlineDue => self.load_outline(),
             Message::OutlineLoaded(outline) => {
                 // A document still being laid out loads its outline again,
                 // which must not bring back a sidebar closed since.
                 let again = std::mem::replace(&mut self.outline_loaded, true) && self.read_only;
                 if let State::Ready(viewer) = &mut self.state {
-                    if !outline.is_empty()
-                        && self.sidebar.is_none()
-                        && !again
-                        && viewer.info.form != Form::Slides
-                    {
+                    let slides = viewer.info.form == Form::Slides;
+                    if viewer.info.has_outline {
+                        // It is open since the document is, or closed by
+                        // the reader. Nothing to show closes it.
+                        if outline.is_empty()
+                            && !again
+                            && !slides
+                            && self.sidebar == Some(Sidebar::Contents)
+                        {
+                            self.sidebar = None;
+                        }
+                    } else if !outline.is_empty() && self.sidebar.is_none() && !again && !slides {
                         self.sidebar = Some(Sidebar::Contents);
                     }
                     viewer.info.outline = outline;
@@ -1077,6 +1108,19 @@ impl PdfWindow {
         }
     }
 
+    /// Asks for the outline, the first time.
+    fn load_outline(&mut self) -> Task<Message> {
+        let State::Ready(viewer) = &self.state else {
+            return Task::none();
+        };
+        if !std::mem::take(&mut self.outline_waits) {
+            return Task::none();
+        }
+        Task::perform(viewer.handle.outline(), |result| {
+            Message::OutlineLoaded(flatten(result).unwrap_or_default())
+        })
+    }
+
     fn ready(&mut self, info: DocumentInfo) -> Task<Message> {
         let handle = match &self.state {
             State::Opening(handle) | State::Locked { handle, .. } => handle.clone(),
@@ -1092,11 +1136,25 @@ impl PdfWindow {
             // A deck shows its slides, one at a time, not a table of
             // contents.
             self.sidebar = Some(Sidebar::Thumbnails);
+        } else if info.has_outline && self.sidebar.is_none() {
+            // Open before the first page is drawn, which would otherwise
+            // move over and change its size once the outline is read.
+            self.sidebar = Some(Sidebar::Contents);
         }
         if let Some(store) = bookmarks::default_path() {
             self.bookmarks = BookmarkStore::load_from(&store).get(&self.path).to_vec();
         }
-        let outline = handle.outline();
+        self.outline_waits = true;
+        // A page that takes long, or cannot be shown, does not keep the
+        // outline away.
+        let outline = if info.has_outline {
+            Task::perform(
+                crate::image::editor::spawn(|| std::thread::sleep(OUTLINE_WAITS)),
+                |_| Message::OutlineDue,
+            )
+        } else {
+            Task::done(Message::OutlineDue)
+        };
         let growth = if info.read_only {
             Task::run(handle.growth(info.page_sizes.len()), |grown| {
                 Message::Viewer(PdfMessage::Grown(grown))
@@ -1105,9 +1163,6 @@ impl PdfWindow {
             Task::none()
         };
         self.state = State::Ready(Box::new(PdfViewer::new(handle, info, render_pool())));
-        let outline = Task::perform(outline, |result| {
-            Message::OutlineLoaded(flatten(result).unwrap_or_default())
-        });
         let scale = self.device_scale;
         let bench = match &mut self.bench {
             Some(bench) => {
@@ -1138,7 +1193,10 @@ impl PdfWindow {
             Task::none()
         };
         Task::batch([
-            self.viewer_update(PdfMessage::DeviceScale(scale)),
+            match scale {
+                Some(scale) => self.viewer_update(PdfMessage::DeviceScale(scale)),
+                None => self.load_pages(),
+            },
             self.thumbnails_for(0.0, 1000.0),
             outline,
             growth,
@@ -2079,6 +2137,8 @@ impl PdfWindow {
                     &self.thumbnails_bounds,
                 )
             }
+            // Nothing yet, as a word would only flash by.
+            Sidebar::Contents if self.outline_waits => space().into(),
             Sidebar::Contents if !self.outline_loaded => {
                 component::empty_state(Icon::Toc, crate::fl!("pdf-loading"), "")
             }

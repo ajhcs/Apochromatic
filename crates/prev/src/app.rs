@@ -238,6 +238,10 @@ enum Content {
     Document(Document),
 }
 
+/// How long a new window waits before it takes drops.
+#[cfg(windows)]
+const DROPS_AFTER: std::time::Duration = std::time::Duration::from_millis(300);
+
 impl Content {
     /// Whether the window scrolls or zooms something. The start window and
     /// one that says a file cannot be opened do not.
@@ -268,6 +272,9 @@ pub enum Message {
     External(External),
     WindowOpened(window::Id),
     SurfaceKnown(window::Id, Option<usize>),
+    /// Time for a new window to take what is dropped on it.
+    #[cfg(windows)]
+    TakeDrops(window::Id),
     /// The user double-clicked Apochromatic's strip under a transparent title bar.
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     TitleBarDoubleClicked(window::Id),
@@ -924,10 +931,15 @@ impl Prev {
             Message::External(External::Drag(event)) => self.handle_drag(event),
             Message::WindowOpened(id) => {
                 prev::font_index::warm();
+                // The answer to the question below comes after the frames
+                // that wait already, and pages are not made before it.
+                let likely = iced::advanced::graphics::latest_scale()
+                    .map(|scale| self.update(Message::ScaleFactor(id, scale)));
                 Task::batch([
+                    likely.unwrap_or_else(Task::none),
+                    window::scale_factor(id).map(move |scale| Message::ScaleFactor(id, scale)),
                     window::run(id, wayland_surface)
                         .map(move |surface| Message::SurfaceKnown(id, surface)),
-                    window::scale_factor(id).map(move |scale| Message::ScaleFactor(id, scale)),
                     fit_to_monitor(id),
                 ])
             }
@@ -1067,8 +1079,23 @@ impl Prev {
                 }
                 // Drops on Windows go to a target registered on each window;
                 // on macOS each window registers the types it takes.
-                #[cfg(any(windows, target_os = "macos"))]
+                #[cfg(target_os = "macos")]
                 if let Some(handle) = surface {
+                    prev::dnd::register(handle);
+                }
+                // The first time this takes Windows 25 ms, which the
+                // document on its way to the screen would wait for.
+                #[cfg(windows)]
+                return Task::perform(
+                    prev::image::editor::spawn(|| std::thread::sleep(DROPS_AFTER)),
+                    move |_| Message::TakeDrops(id),
+                );
+                #[cfg(not(windows))]
+                Task::none()
+            }
+            #[cfg(windows)]
+            Message::TakeDrops(id) => {
+                if let Some(handle) = self.windows.get(&id).and_then(|window| window.surface) {
                     prev::dnd::register(handle);
                 }
                 Task::none()
