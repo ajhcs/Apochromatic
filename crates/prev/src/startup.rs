@@ -6,6 +6,14 @@
 //! one check of a number. `scripts/startup-time.py` launches the app this
 //! way and sums many launches up.
 //!
+//! To measure without disturbing whoever uses the computer, set
+//! `APOCHROMATIC_HIDDEN` to an existing folder, by its full path (Windows
+//! only, not for users). No window or dialog is then shown, listed in the
+//! taskbar or focused (`hidden.rs` in the vendored winit), settings and
+//! caches live in that folder, and only launches with the same folder talk
+//! to each other. Redraws are posted instead of asked of Windows, which
+//! paints no hidden window, so the times of presenting may differ.
+//!
 //! Also here: what `main` starts ahead of the first window.
 
 use std::future::Future;

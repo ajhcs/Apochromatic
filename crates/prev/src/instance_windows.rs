@@ -36,7 +36,10 @@ pub fn pipe_name() -> String {
     // Never the user's own instance; see `hidden_run`.
     if let Some(folder) = prev_store::paths::hidden_run() {
         let folder = folder.to_string_lossy();
-        return format!("Apochromatic-hidden-{}", folder.replace(['\\', '/', ':'], "-"));
+        return format!(
+            "Apochromatic-hidden-{}",
+            folder.replace(['\\', '/', ':'], "-")
+        );
     }
     let app = if prev_store::paths::PRODUCTION {
         "Apochromatic"

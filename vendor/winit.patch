@@ -641,3 +641,217 @@ diff -ruN '--exclude=hand_cursors' a/src/window.rs b/src/window.rs
          let _span = tracing::debug_span!("winit::Window::set_cursor",).entered();
          self.window.maybe_queue_on_main(move |w| w.set_cursor(cursor))
      }
+diff -ruN a/src/platform_impl/windows/event_loop.rs b/src/platform_impl/windows/event_loop.rs
+--- a/src/platform_impl/windows/event_loop.rs
++++ b/src/platform_impl/windows/event_loop.rs
+@@ -92,7 +92,7 @@ use crate::window::{
+ use runner::{EventLoopRunner, EventLoopRunnerShared};
+ 
+ use super::window::set_skip_taskbar;
+-use super::SelectedCursor;
++use super::{hidden, SelectedCursor};
+ 
+ /// some backends like macos uses an uninhabited `Never` type,
+ /// on windows, `UserEvent`s are also dispatched through the
+@@ -957,7 +957,8 @@ fn create_event_target_window() -> HWND {
+             // The window technically has to be visible to receive WM_PAINT messages (which are
+             // used for delivering events during resizes), but it isn't displayed to
+             // the user because of the LAYERED style.
+-            (WS_VISIBLE | WS_POPUP) as isize,
++            // prev: not even that for an app that is to show nothing.
++            (if hidden::is_on() { WS_POPUP } else { WS_VISIBLE | WS_POPUP }) as isize,
+         );
+         window
+     }
+@@ -1274,13 +1275,14 @@ unsafe fn public_window_callback_inner(
+         },
+ 
+         WM_PAINT => {
+-            userdata.window_state_lock().redraw_requested =
+-                userdata.event_loop_runner.should_buffer();
++            // prev: read once, as a hidden window is asked again below only if it was buffered.
++            let buffered = userdata.event_loop_runner.should_buffer();
++            userdata.window_state_lock().redraw_requested = buffered;
+ 
+             // We'll buffer only in response to `UpdateWindow`, if win32 decides to redraw the
+             // window outside the normal flow of the event loop. This way mark event as handled
+             // and request a normal redraw with `RedrawWindow`.
+-            if !userdata.event_loop_runner.should_buffer() {
++            if !buffered {
+                 userdata.send_event(Event::WindowEvent {
+                     window_id: RootWindowId(WindowId(window)),
+                     event: WindowEvent::RedrawRequested,
+@@ -1292,11 +1294,18 @@ unsafe fn public_window_callback_inner(
+             // user asked for redraw during `RedrawRequested` event handling and request it again
+             // after marking `WM_PAINT` as handled.
+             result = ProcResult::Value(unsafe { DefWindowProcW(window, msg, wparam, lparam) });
+-            if std::mem::take(&mut userdata.window_state_lock().redraw_requested) {
++            if hidden::is_on() {
++                // A redraw asked for while drawing has posted its message already.
++                if buffered {
++                    hidden::post_redraw(window);
++                }
++            } else if std::mem::take(&mut userdata.window_state_lock().redraw_requested) {
+                 unsafe { RedrawWindow(window, ptr::null(), 0, RDW_INTERNALPAINT) };
+             }
+         },
+         WM_WINDOWPOSCHANGING => {
++            // prev: a window made to stay hidden does.
++            hidden::refuse(unsafe { &mut *(lparam as *mut WINDOWPOS) });
+             let mut window_state = userdata.window_state_lock();
+             if let Some(ref mut fullscreen) = window_state.fullscreen {
+                 let window_pos = unsafe { &mut *(lparam as *mut WINDOWPOS) };
+diff -ruN a/src/platform_impl/windows/hidden.rs b/src/platform_impl/windows/hidden.rs
+--- /dev/null
++++ b/src/platform_impl/windows/hidden.rs
+@@ -0,0 +1,39 @@
++//! prev: windows that are made but never shown, to measure the app on a computer someone is using.
++//!
++//! While `APOCHROMATIC_HIDDEN` is set, whatever its value, nothing here shows, focuses or flashes a
++//! window, sends keys or opens a menu. Windows does not paint a hidden window, so a redraw is
++//! posted to it as a message instead.
++
++use std::sync::OnceLock;
++
++use windows_sys::Win32::Foundation::HWND;
++use windows_sys::Win32::UI::WindowsAndMessaging::{
++    PostMessageW, SWP_NOACTIVATE, SWP_SHOWWINDOW, WINDOWPOS, WM_PAINT,
++};
++
++use super::window_state::WindowFlags;
++
++pub(super) fn is_on() -> bool {
++    static ON: OnceLock<bool> = OnceLock::new();
++    *ON.get_or_init(|| std::env::var_os("APOCHROMATIC_HIDDEN").is_some())
++}
++
++/// Takes out the flags whose change calls `ShowWindow` with anything but `SW_HIDE`. Restoring and
++/// maximizing a hidden window would show it.
++pub(super) fn limit(flags: &mut WindowFlags) {
++    if is_on() {
++        flags.remove(WindowFlags::VISIBLE | WindowFlags::MAXIMIZED | WindowFlags::MINIMIZED);
++    }
++}
++
++/// Every way to show a window asks it here first, so this refuses also what `limit` did not see.
++pub(super) fn refuse(position: &mut WINDOWPOS) {
++    if is_on() {
++        position.flags &= !SWP_SHOWWINDOW;
++        position.flags |= SWP_NOACTIVATE;
++    }
++}
++
++pub(super) fn post_redraw(window: HWND) {
++    unsafe { PostMessageW(window, WM_PAINT, 0, 0) };
++}
+diff -ruN a/src/platform_impl/windows/mod.rs b/src/platform_impl/windows/mod.rs
+--- a/src/platform_impl/windows/mod.rs
++++ b/src/platform_impl/windows/mod.rs
+@@ -186,6 +186,7 @@ mod definitions;
+ mod dpi;
+ mod drop_handler;
+ mod event_loop;
++mod hidden;
+ mod icon;
+ mod ime;
+ mod keyboard;
+diff -ruN a/src/platform_impl/windows/window.rs b/src/platform_impl/windows/window.rs
+--- a/src/platform_impl/windows/window.rs
++++ b/src/platform_impl/windows/window.rs
+@@ -67,7 +67,7 @@ use crate::platform_impl::platform::monitor::{self, MonitorHandle};
+ use crate::platform_impl::platform::window_state::{
+     CursorFlags, SavedWindow, WindowFlags, WindowState,
+ };
+-use crate::platform_impl::platform::{util, Fullscreen, SelectedCursor, WindowId};
++use crate::platform_impl::platform::{hidden, util, Fullscreen, SelectedCursor, WindowId};
+ use crate::window::{
+     CursorGrabMode, ImePurpose, ResizeDirection, Theme, UserAttentionType, WindowAttributes,
+     WindowButtons, WindowLevel,
+@@ -151,7 +151,15 @@ impl Window {
+     #[inline]
+     pub fn request_redraw(&self) {
+         // NOTE: mark that we requested a redraw to handle requests during `WM_PAINT` handling.
+-        self.window_state.lock().unwrap().redraw_requested = true;
++        let asked =
++            mem::replace(&mut self.window_state.lock().unwrap().redraw_requested, true);
++        // prev: a hidden window is not painted; one message at a time asks for it.
++        if hidden::is_on() {
++            if !asked {
++                hidden::post_redraw(self.hwnd());
++            }
++            return;
++        }
+         unsafe {
+             RedrawWindow(self.hwnd(), ptr::null(), 0, RDW_INTERNALPAINT);
+         }
+@@ -623,6 +631,9 @@ impl Window {
+ 
+     #[inline]
+     pub fn show_window_menu(&self, position: Position) {
++        if hidden::is_on() {
++            return;
++        }
+         unsafe {
+             self.handle_showing_window_menu(position);
+         }
+@@ -696,6 +707,10 @@ impl Window {
+ 
+     #[inline]
+     pub fn set_fullscreen(&self, fullscreen: Option<Fullscreen>) {
++        // prev: this would show the window and could change the display's mode.
++        if hidden::is_on() {
++            return;
++        }
+         let window = self.window;
+         let window_state = Arc::clone(&self.window_state);
+ 
+@@ -933,6 +948,9 @@ impl Window {
+ 
+     #[inline]
+     pub fn request_user_attention(&self, request_type: Option<UserAttentionType>) {
++        if hidden::is_on() {
++            return;
++        }
+         let window = self.window;
+         let active_window_handle = unsafe { GetActiveWindow() };
+         if window == active_window_handle {
+@@ -1535,6 +1553,10 @@ pub(crate) unsafe fn set_skip_taskbar(hwnd: HWND, skip: bool) {
+ }
+ 
+ unsafe fn force_window_active(handle: HWND) {
++    // prev: neither the keys nor the focus.
++    if hidden::is_on() {
++        return;
++    }
+     // In some situation, calling SetForegroundWindow could not bring up the window,
+     // This is a little hack which can "steal" the foreground window permission
+     // We only call this function in the window creation, so it should be fine.
+diff -ruN a/src/platform_impl/windows/window_state.rs b/src/platform_impl/windows/window_state.rs
+--- a/src/platform_impl/windows/window_state.rs
++++ b/src/platform_impl/windows/window_state.rs
+@@ -1,7 +1,7 @@
+ use crate::dpi::{PhysicalPosition, PhysicalSize, Size};
+ use crate::icon::Icon;
+ use crate::keyboard::ModifiersState;
+-use crate::platform_impl::platform::{event_loop, util, Fullscreen, SelectedCursor};
++use crate::platform_impl::platform::{event_loop, hidden, util, Fullscreen, SelectedCursor};
+ use crate::window::{Theme, WindowAttributes};
+ use bitflags::bitflags;
+ use std::io;
+@@ -190,6 +190,8 @@ impl WindowState {
+     {
+         let old_flags = this.window_flags;
+         f(&mut this.window_flags);
++        // prev: see `hidden`.
++        hidden::limit(&mut this.window_flags);
+         let new_flags = this.window_flags;
+ 
+         drop(this);
+@@ -201,6 +203,7 @@ impl WindowState {
+         F: FnOnce(&mut WindowFlags),
+     {
+         f(&mut self.window_flags);
++        hidden::limit(&mut self.window_flags);
+     }
+ 
+     pub fn has_active_focus(&self) -> bool {
