@@ -124,6 +124,13 @@ impl Shown {
         }
         match &self.full_allocation {
             Some(full) if !stand_in.serves(level) => Some(full.handle()),
+            // Never back to the camera's own picture of a RAW, whose colors
+            // differ, once a copy of the development is there.
+            _ if stand_in.reduced_by.is_none() => Some(
+                nearest_level(self.levels.keys().copied(), level)
+                    .and_then(|nearest| self.levels.get(&nearest))
+                    .map_or(&stand_in.handle, Allocation::handle),
+            ),
             _ => Some(&stand_in.handle),
         }
     }
@@ -398,6 +405,12 @@ impl ImageWindow {
     }
 }
 
+/// Which of the sizes at hand to draw for `level`: the closest one, and of
+/// two as close the sharper one.
+fn nearest_level(at_hand: impl Iterator<Item = u32>, level: u32) -> Option<u32> {
+    at_hand.min_by_key(|have| (have.ilog2().abs_diff(level.ilog2()), *have))
+}
+
 /// Uploads a stand-in and keeps it on the GPU, as something to show while
 /// other sizes of the picture are on their way.
 fn stand_in_task(index: usize, token: u64, stand_in: StandIn) -> Task<Message> {
@@ -532,6 +545,32 @@ mod tests {
         assert_eq!(window.reading_full, 0);
         let _ = window.update(Message::FitToWindow);
         assert!(window.notice.is_none(), "enough for the window");
+    }
+
+    #[test]
+    fn the_closest_size_stands_in_for_another() {
+        assert_eq!(nearest_level([].into_iter(), 1), None);
+        assert_eq!(nearest_level([8, 4].into_iter(), 1), Some(4));
+        assert_eq!(nearest_level([8, 2].into_iter(), 4), Some(2));
+    }
+
+    #[test]
+    fn a_raw_that_cannot_be_developed_keeps_the_cameras_picture() {
+        let (_folder, mut window, _) = window();
+        let shown = window.shown_mut(0).unwrap();
+        // As if it were the JPEG inside a RAW.
+        shown.image.stand_in.as_mut().unwrap().reduced_by = None;
+        let _ = window.schedule();
+        let shown = window.shown().unwrap();
+        assert_eq!(shown.refining, Some(1), "developed without asking");
+        let token = shown.token;
+        let cut = Err("cut short".to_string());
+        let _ = window.update(Message::Refined(0, token, 1, cut));
+        assert!(window.display_handle().is_some());
+        assert!(window.notice.is_none(), "nobody asked for more");
+        assert_eq!(window.shown().unwrap().refining, None, "not again");
+        let _ = window.update(Message::Print);
+        assert_eq!(window.notice.as_deref(), Some("cut short"));
     }
 
     #[test]
