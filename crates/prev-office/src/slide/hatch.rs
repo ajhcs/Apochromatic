@@ -88,7 +88,10 @@ mod tests {
         let ink = |name: &str| rows(name).iter().map(|row| row.count_ones()).sum::<u32>();
         assert_eq!(ink("pct50"), 32);
         assert_eq!(ink("pct25"), 16);
-        assert_eq!(rows("pct50"), [0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55]);
+        assert_eq!(
+            rows("pct50"),
+            [0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55]
+        );
         assert_eq!(rows("unknown"), rows("pct50"));
     }
 

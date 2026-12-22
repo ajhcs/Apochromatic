@@ -12,7 +12,8 @@ use prev_fonts::{Face, FontBook, Glyph, Subset};
 use crate::effects::Effects;
 use crate::image::{self, Picked, Pictures, Source, push_int};
 use crate::types::{
-    Affine, Cap, Color, Gradient, GradientKind, Hatch, Join, Paint, Path, Point, Rect, Segment, Stroke,
+    Affine, Cap, Color, Gradient, GradientKind, Hatch, Join, Paint, Path, Point, Rect, Segment,
+    Stroke,
 };
 
 /// Page sizes the format allows.
@@ -1112,9 +1113,8 @@ impl Canvas {
         for run in runs {
             self.record_glyphs(run.face, run.glyphs, run.text);
         }
-        let line = line.filter(|(color, width)| {
-            unit(color.alpha) > 0.0 && width.is_finite() && *width > 0.0
-        });
+        let line = line
+            .filter(|(color, width)| unit(color.alpha) > 0.0 && width.is_finite() && *width > 0.0);
         let mode = if let Some((color, width)) = line {
             let state = self.alpha_state(1.0, unit(color.alpha));
             let _ = writeln!(self.ops, "/G{state} gs");
@@ -1140,7 +1140,15 @@ impl Canvas {
                 0.0
             };
             let used = &self.fonts[&run.face.id];
-            put_text(&mut self.ops, run.glyphs, run.size, run.x, run.y, slant, used);
+            put_text(
+                &mut self.ops,
+                run.glyphs,
+                run.size,
+                run.x,
+                run.y,
+                slant,
+                used,
+            );
         }
         self.ops.extend_from_slice(b"ET\n0 Tr\n");
     }
@@ -2379,10 +2387,8 @@ mod tests {
         };
         let roomy = slides(Arc::new(Pictures::default().never_inline()));
         // Room for some of the sizes only.
-        let packed = image::pack_shared(
-            Arc::new(image::pixels(&file).expect("pixels")),
-            (275, 138),
-        );
+        let packed =
+            image::pack_shared(Arc::new(image::pixels(&file).expect("pixels")), (275, 138));
         let budget = packed.expect("packed").size() * 2;
         let tight = slides(Arc::new(Pictures::new(budget).never_inline()));
         let sizes = |all: &[String]| all.iter().map(String::len).collect::<Vec<_>>();

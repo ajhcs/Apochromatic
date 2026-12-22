@@ -158,6 +158,16 @@ impl Line {
     }
 }
 
+/// A side of a solid that faces away from the light.
+pub fn shaded(color: Color, light: f32) -> Color {
+    Color {
+        red: color.red * light,
+        green: color.green * light,
+        blue: color.blue * light,
+        alpha: color.alpha,
+    }
+}
+
 pub fn polyline(points: &[(f32, f32)]) -> Path {
     let mut segments = Vec::with_capacity(points.len());
     for (i, (x, y)) in points.iter().enumerate() {

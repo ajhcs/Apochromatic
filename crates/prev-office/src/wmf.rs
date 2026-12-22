@@ -287,7 +287,10 @@ fn convert(function: u16, rec: &[u8], out: &mut Out, objects: &mut Vec<bool>, wi
                     2 => (2, color),
                     _ => (0, 0x0080_8080),
                 };
-                out.ints(39, &[handle, style, color, le16(rec, 12).map_or(0, i32::from)]);
+                out.ints(
+                    39,
+                    &[handle, style, color, le16(rec, 12).map_or(0, i32::from)],
+                );
             }
             0x02FB => font(rec, out, objects)?,
             // A palette or a region: it takes a slot but is not drawn.

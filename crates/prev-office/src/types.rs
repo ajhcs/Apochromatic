@@ -73,6 +73,25 @@ pub enum Segment {
 pub struct Path(pub Vec<Segment>);
 
 impl Path {
+    /// The same outline, further right by `x` and down by `y`.
+    pub fn moved(&self, x: f32, y: f32) -> Self {
+        let go = |p: Point| Point {
+            x: p.x + x,
+            y: p.y + y,
+        };
+        Self(
+            self.0
+                .iter()
+                .map(|step| match *step {
+                    Segment::Move(p) => Segment::Move(go(p)),
+                    Segment::Line(p) => Segment::Line(go(p)),
+                    Segment::Curve(a, b, p) => Segment::Curve(go(a), go(b), go(p)),
+                    Segment::Close => Segment::Close,
+                })
+                .collect(),
+        )
+    }
+
     pub fn rect(rect: Rect) -> Self {
         let at = |x, y| Point { x, y };
         let (right, bottom) = (rect.x + rect.width, rect.y + rect.height);

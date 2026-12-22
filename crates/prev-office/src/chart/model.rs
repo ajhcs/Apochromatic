@@ -244,6 +244,8 @@ pub struct Plot {
     pub filled: bool,
     pub bubble_scale: f32,
     pub labels: Option<Labels>,
+    /// How far a chart in three dimensions leans to the reader, in degrees.
+    pub tilt: Option<f32>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -566,6 +568,16 @@ fn plot(node: Node<'_>, theme: &dyn Theme, state: &mut State) -> Option<Plot> {
         .collect();
     let style = attr(child(node, "scatterStyle")).unwrap_or("lineMarker");
     let lines = !(kind == Kind::Scatter && style == "marker");
+    let solid = matches!(node.tag_name().name(), "bar3DChart" | "pie3DChart");
+    let tilt = solid.then(|| {
+        let usual = if kind == Kind::Pie { 30.0 } else { 15.0 };
+        let view = node
+            .ancestors()
+            .nth(2)
+            .and_then(|chart| child(chart, "view3D"));
+        view.and_then(|view| number_of(child(view, "rotX")))
+            .map_or(usual, |turn| turn.clamp(0.0, 90.0) as f32)
+    });
     let radar = attr(child(node, "radarStyle")).unwrap_or("standard");
     Some(Plot {
         kind,
@@ -590,6 +602,7 @@ fn plot(node: Node<'_>, theme: &dyn Theme, state: &mut State) -> Option<Plot> {
         filled: radar == "filled",
         bubble_scale: number_of(child(node, "bubbleScale")).unwrap_or(100.0) as f32,
         labels: child(node, "dLbls").map(|d| series_labels(node, d, theme)),
+        tilt,
     })
 }
 

@@ -322,9 +322,8 @@ fn text_of(bytes: &[u8]) -> Option<String> {
 }
 
 fn draw_words(render: &mut Render<'_>, words: &str, size: f32, area: Rect) {
-    let mut xml = String::from(
-        "<b><bodyPr anchor=\"ctr\" lIns=\"0\" tIns=\"0\" rIns=\"0\" bIns=\"0\"/>",
-    );
+    let mut xml =
+        String::from("<b><bodyPr anchor=\"ctr\" lIns=\"0\" tIns=\"0\" rIns=\"0\" bIns=\"0\"/>");
     for line in words.split(['\r', '\n', '\u{b}']) {
         xml.push_str("<p><pPr algn=\"ctr\"/><r><t>");
         for letter in line.chars() {
@@ -387,7 +386,9 @@ mod tests {
 
     #[test]
     fn text_records_are_read_and_damage_is_not_followed() {
-        let mut bytes = vec![15, 0, 0x22, 0x10, 36, 0, 0, 0, 0, 0, 0x9F, 0x0F, 4, 0, 0, 0, 1, 2, 3, 4];
+        let mut bytes = vec![
+            15, 0, 0x22, 0x10, 36, 0, 0, 0, 0, 0, 0x9F, 0x0F, 4, 0, 0, 0, 1, 2, 3, 4,
+        ];
         bytes.extend_from_slice(&[0, 0, 0xA0, 0x0F, 4, 0, 0, 0, b'H', 0, b'i', 0]);
         assert_eq!(text_of(&bytes).as_deref(), Some("Hi"));
         assert_eq!(text_of(&bytes[..bytes.len() - 1]), None);

@@ -160,7 +160,9 @@ fn fancy(node: Node<'_>, colors: &dyn Colors) -> Option<Rc<str>> {
     }
     let mut xml = String::from("<fill");
     for space in node.namespaces() {
-        let name = space.name().map_or(String::new(), |name| format!(":{name}"));
+        let name = space
+            .name()
+            .map_or(String::new(), |name| format!(":{name}"));
         if space.name() != Some("xml") {
             xml.push_str(&format!(" xmlns{name}=\"{}\"", space.uri()));
         }

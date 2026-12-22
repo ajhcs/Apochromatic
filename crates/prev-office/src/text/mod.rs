@@ -375,7 +375,12 @@ fn paint_letters(render: &mut Render<'_>, marks: &[Mark], fill: &str, (dx, dy): 
         };
         let (x, y) = (x + dx, y + dy);
         let width: f32 = glyphs.iter().map(|glyph| glyph.advance * size).sum();
-        let own = [x, y - face.ascent * size, x + width, y + face.descent * size];
+        let own = [
+            x,
+            y - face.ascent * size,
+            x + width,
+            y + face.descent * size,
+        ];
         area = Some(area.map_or(own, |all| {
             [
                 all[0].min(own[0]),

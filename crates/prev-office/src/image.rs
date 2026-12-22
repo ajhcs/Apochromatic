@@ -1057,7 +1057,11 @@ impl Pictures {
     #[cfg(test)]
     pub(crate) fn settle(&self) {
         for _ in 0..2000 {
-            if self.inner.lock().is_ok_and(|store| !store.asked.values().any(|at| *at == Packing::Waiting)) {
+            if self
+                .inner
+                .lock()
+                .is_ok_and(|store| !store.asked.values().any(|at| *at == Packing::Waiting))
+            {
                 return;
             }
             std::thread::sleep(std::time::Duration::from_millis(5));

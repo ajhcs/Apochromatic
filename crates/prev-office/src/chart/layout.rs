@@ -823,7 +823,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn three_d_and_other_types_are_drawn_flat() {
+    fn bars_in_three_dimensions_keep_their_height_and_gain_two_sides() {
         let plot = format!(
             r#"<c:bar3DChart><c:barDir val="col"/>{}<c:axId val="1"/><c:axId val="2"/><c:axId val="3"/></c:bar3DChart>
             <c:catAx><c:axId val="1"/><c:scaling/><c:axPos val="b"/><c:crossAx val="2"/></c:catAx>
@@ -832,7 +832,13 @@ pub(crate) mod tests {
             series(0, "S", &[3.0, 5.0])
         );
         let rects = fills(&layout(&chart_of(&plot, ""), 400.0, 300.0, &Half));
-        assert_eq!(rects.iter().filter(|r| r.height > 10.0).count(), 2);
+        let fronts: Vec<&Rect> = rects.iter().filter(|r| r.height > 10.0).collect();
+        assert!(fronts.len() >= 2 && rects.len() >= 6, "{rects:?}");
+        let flat = plot.replace("bar3DChart", "barChart");
+        let flat = fills(&layout(&chart_of(&flat, ""), 400.0, 300.0, &Half));
+        for bar in flat.iter().filter(|r| r.height > 10.0) {
+            assert!(rects.contains(bar));
+        }
     }
 
     /// A deck whose main text colour is white, as on a dark slide.

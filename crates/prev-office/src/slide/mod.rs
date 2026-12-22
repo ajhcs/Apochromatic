@@ -3,8 +3,8 @@
 
 mod draw;
 mod hatch;
-pub(crate) mod paint;
 mod legacy;
+pub(crate) mod paint;
 mod recolor;
 mod shadow;
 mod tile;
