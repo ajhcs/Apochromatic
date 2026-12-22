@@ -1709,7 +1709,7 @@ impl PdfWindow {
                 }
                 field
             })
-            .align_x(Center)
+            .align_x(iced::Right)
             .size(14)
             .padding([5, 4])
             .width(PAGE_BOX);
@@ -1819,9 +1819,9 @@ impl PdfWindow {
                 ),
             ]);
         }
-        bar.push(
-            self.pages_menu(viewer),
-            component::TOOL_WIDTH,
+        bar.menu(
+            self.pages_menu(viewer, false),
+            self.pages_menu(viewer, true),
             Priority::Rotate,
         );
         bar.search(

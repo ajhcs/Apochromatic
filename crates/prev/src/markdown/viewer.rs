@@ -386,7 +386,7 @@ impl<'a> Viewer<'a> {
             .style(move |theme: &Theme| {
                 let scheme = ui::Scheme::of(theme);
                 let color = match tone {
-                    Tone::Plain => scheme.outline_variant,
+                    Tone::Plain => scheme.page.line,
                     Tone::Note => scheme.primary,
                     Tone::Tip => scheme.tertiary,
                     Tone::Warning => scheme.error,
@@ -544,7 +544,7 @@ impl<'a> Viewer<'a> {
                 let diameter = (settings.text_size.0 * 0.3).round().max(4.0);
                 let dot = container(space()).width(diameter).height(diameter).style(
                     move |theme: &Theme| container::Style {
-                        background: Some(ui::Scheme::of(theme).on_surface.into()),
+                        background: Some(ui::Scheme::of(theme).page.ink.into()),
                         border: iced::border::rounded(diameter / 2.0),
                         ..container::Style::default()
                     },
@@ -818,7 +818,7 @@ impl<'a> Viewer<'a> {
                                 0.0
                             };
                             container::Style {
-                                background: Some(ui::Scheme::of(theme).raised.into()),
+                                background: Some(ui::Scheme::of(theme).page.fill.into()),
                                 border: iced::border::rounded(iced::border::top(corner)),
                                 ..container::Style::default()
                             }
@@ -928,7 +928,7 @@ fn on_first_line<'a>(
 }
 
 fn line_color(theme: &Theme) -> iced::Color {
-    ui::faded(ui::Scheme::of(theme).outline_variant, 0.5)
+    ui::faded(ui::Scheme::of(theme).page.line, 0.5)
 }
 
 fn line(theme: &Theme) -> container::Style {

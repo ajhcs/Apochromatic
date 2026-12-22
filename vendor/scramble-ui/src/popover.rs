@@ -11,6 +11,8 @@ use iced::{Element, Event, Length, Point, Rectangle, Size, Theme, Vector, keyboa
 
 use super::style;
 
+/// The room a popover leaves beside the edge of the window.
+const EDGE: f32 = 8.0;
 const GAP: f32 = 4.0;
 
 thread_local! {
@@ -234,8 +236,9 @@ impl<Message: Clone> overlay::Overlay<Message, Theme, iced::Renderer>
             self.anchor.x
         };
         let mut position = Point::new(x, self.anchor.y + self.anchor.height + GAP);
-        if position.x + size.width > bounds.width {
-            position.x = (bounds.width - size.width).max(0.0);
+        if position.x + size.width + EDGE > bounds.width {
+            // Clear of the edge, so that its corners and shadow show.
+            position.x = (bounds.width - size.width - EDGE).max(0.0);
         }
         if position.y + size.height > bounds.height {
             position.y = (self.anchor.y - size.height - GAP).max(0.0);

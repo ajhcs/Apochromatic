@@ -146,6 +146,7 @@ fn slider<'a>(
         track,
         container(ui::styled(value_label, Type::LabelLarge).style(style::on_surface_variant))
             .width(54)
+            .align_x(iced::Right)
     ]
     .spacing(10)
     .align_y(Center)
@@ -391,9 +392,7 @@ impl Prev {
             let links = row(SettingsTab::ALL.map(|tab| self.navigation(tab, true)))
                 .spacing(6)
                 .align_y(Center);
-            column![container(links).padding(4).center_x(Fill), page]
-                .spacing(6)
-                .into()
+            column![container(links).padding([12, 4]).center_x(Fill), page].into()
         } else {
             row![self.navigation_rail(rail), page].into()
         };

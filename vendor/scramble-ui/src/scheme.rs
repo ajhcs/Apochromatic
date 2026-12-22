@@ -52,6 +52,19 @@ pub struct Scheme {
     pub hover: Color,
     pub selected: Color,
     pub pressed: Color,
+    /// What documents laid out here, such as Markdown, are drawn with.
+    pub page: Page,
+}
+
+/// The colors of a document, which keep the tint of the accent while the
+/// controls around it are neutral.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Page {
+    pub ink: Color,
+    pub line: Color,
+    pub strong_line: Color,
+    pub fill: Color,
+    pub strong_fill: Color,
 }
 
 fn color(argb: Argb) -> Color {
@@ -124,6 +137,13 @@ impl Scheme {
             hover: fill(0.05, 0.08),
             selected: fill(0.08, 0.13),
             pressed: fill(0.11, 0.17),
+            page: Page {
+                ink: color(scheme.on_surface()),
+                line: color(scheme.outline_variant()),
+                strong_line: color(scheme.outline()),
+                fill: color(scheme.surface_container_high()),
+                strong_fill: color(scheme.surface_container_highest()),
+            },
         }
     }
 

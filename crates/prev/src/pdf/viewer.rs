@@ -94,7 +94,7 @@ pub enum Zoom {
 
 #[derive(Debug, Clone)]
 pub enum PdfMessage {
-    /// Unobscured document area and top/bottom glass overlay heights.
+    /// Unobscured document area and the heights of the bars floating over its top and bottom.
     ViewChanged(Area, (f32, f32)),
     DeviceScale(f32),
     DisplayReady(usize, Option<SharedDisplay>),

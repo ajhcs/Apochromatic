@@ -451,7 +451,12 @@ impl PdfWindow {
 
     // The Pages menu.
 
-    pub(super) fn pages_menu<'a>(&'a self, viewer: &'a PdfViewer) -> Element<'a, Message> {
+    /// `named`, it is a row that shows its name, for More.
+    pub(super) fn pages_menu<'a>(
+        &'a self,
+        viewer: &'a PdfViewer,
+        named: bool,
+    ) -> Element<'a, Message> {
         let count = viewer.target_pages().len();
         let item = |glyph: Icon, label: String, action: PageAction| {
             Entry::item(label, Message::PageAction(action)).icon(glyph)
@@ -470,7 +475,7 @@ impl PdfWindow {
                     PageAction::SelectAll,
                 ),
             ];
-            return self.pages_dropdown(items);
+            return self.pages_dropdown(items, named);
         }
         // Rotating is on the toolbar beside this menu.
         let mut items = vec![
@@ -517,16 +522,27 @@ impl PdfWindow {
                 PageAction::Redact,
             ));
         }
-        self.pages_dropdown(items)
+        self.pages_dropdown(items, named)
     }
 
-    fn pages_dropdown<'a>(&'a self, items: Vec<Entry<Message>>) -> Element<'a, Message> {
-        dropdown::icon_menu(Icon::Stacks, items)
-            .tip(crate::fl!("pages-menu"))
-            .open(self.menu == Some(Menu::Pages), |open| {
-                Message::Menu(open.then_some(Menu::Pages))
-            })
-            .into()
+    fn pages_dropdown<'a>(
+        &'a self,
+        items: Vec<Entry<Message>>,
+        named: bool,
+    ) -> Element<'a, Message> {
+        let name = crate::fl!("pages-menu");
+        let menu = if named {
+            dropdown::menu(name, items)
+                .leading_icon(Icon::Stacks)
+                .look(dropdown::Look::Row)
+                .width(Fill)
+        } else {
+            dropdown::icon_menu(Icon::Stacks, items).tip(name)
+        };
+        menu.open(self.menu == Some(Menu::Pages), |open| {
+            Message::Menu(open.then_some(Menu::Pages))
+        })
+        .into()
     }
 
     /// Redaction marks waiting to be applied, from the notes list, which

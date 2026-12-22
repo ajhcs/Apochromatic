@@ -24,6 +24,12 @@ pub fn surface(theme: &Theme) -> container::Style {
     filled(scheme.surface, scheme.on_surface)
 }
 
+/// The page of a document that is laid out to the window's width.
+pub fn page(theme: &Theme) -> container::Style {
+    let scheme = Scheme::of(theme);
+    filled(scheme.surface, scheme.page.ink)
+}
+
 /// A side panel, or the strip that carries the window's title.
 pub fn side(theme: &Theme) -> container::Style {
     let scheme = Scheme::of(theme);
@@ -80,7 +86,7 @@ pub fn code_block(theme: &Theme) -> container::Style {
     let scheme = Scheme::of(theme);
     container::Style {
         border: iced::border::rounded(super::shape::SMALL),
-        ..filled(scheme.raised, scheme.on_surface)
+        ..filled(scheme.page.fill, scheme.page.ink)
     }
 }
 
@@ -157,12 +163,6 @@ pub fn drop_target(theme: &Theme) -> container::Style {
 pub fn on_surface_variant(theme: &Theme) -> iced::widget::text::Style {
     iced::widget::text::Style {
         color: Some(Scheme::of(theme).on_surface_variant),
-    }
-}
-
-pub fn primary_text(theme: &Theme) -> iced::widget::text::Style {
-    iced::widget::text::Style {
-        color: Some(Scheme::of(theme).primary),
     }
 }
 

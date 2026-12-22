@@ -52,6 +52,8 @@ pub enum Look {
     Quiet,
     /// On its own ground, as a form's text fields are.
     Field,
+    /// A line of another menu, in line with the commands beside it.
+    Row,
 }
 
 /// A line in the menu.
@@ -253,8 +255,6 @@ pub struct Dropdown<Message> {
     look: Look,
     width: Length,
     text: Option<Type>,
-    /// A second line on the button, under its label.
-    detail: Option<String>,
     /// Shown as selected while closed too, as a tool in use.
     selected: bool,
     /// The button's tooltip.
@@ -296,7 +296,6 @@ where
         look: Look::Quiet,
         width: Length::Shrink,
         text: None,
-        detail: None,
         selected: false,
         tip: None,
         menu_width: 0.0,
@@ -316,7 +315,6 @@ pub fn menu<Message>(label: impl Into<String>, entries: Vec<Entry<Message>>) -> 
         look: Look::Quiet,
         width: Length::Shrink,
         text: None,
-        detail: None,
         selected: false,
         tip: None,
         menu_width: 0.0,
@@ -355,13 +353,6 @@ impl<Message> Dropdown<Message> {
 
     pub fn width(mut self, width: impl Into<Length>) -> Self {
         self.width = width.into();
-        self
-    }
-
-    /// A second line on the button, under its label, as the group a value
-    /// picked belongs to.
-    pub fn detail(mut self, detail: impl Into<String>) -> Self {
-        self.detail = Some(detail.into());
         self
     }
 
@@ -432,7 +423,6 @@ impl<'a, Message: Clone + 'a> From<Dropdown<Message>> for Element<'a, Message> {
             look: dropdown.look,
             width: dropdown.width,
             natural,
-            detail: dropdown.detail,
             selected: dropdown.selected,
             open: dropdown.open,
             menu,
@@ -664,7 +654,6 @@ struct DropdownWidget<'a, Message> {
     text: Type,
     /// The width the menu's widest entry needs.
     natural: f32,
-    detail: Option<String>,
     selected: bool,
     open: Option<(bool, OnToggle<Message>)>,
     menu: Element<'a, Pick<Message>>,
@@ -673,7 +662,7 @@ struct DropdownWidget<'a, Message> {
 impl<Message> DropdownWidget<'_, Message> {
     /// The room beside the label's side of the button.
     fn start(&self) -> f32 {
-        if self.leading.is_some() {
+        if self.leading.is_some() && self.look != Look::Row {
             ICON_PADDING
         } else {
             PADDING
@@ -681,10 +670,10 @@ impl<Message> DropdownWidget<'_, Message> {
     }
 
     fn leading_room(&self) -> f32 {
-        if self.leading.is_some() {
-            LEADING_ROOM
-        } else {
-            0.0
+        match self.look {
+            _ if self.leading.is_none() => 0.0,
+            Look::Row => ICON_ROOM,
+            _ => LEADING_ROOM,
         }
     }
 
@@ -704,12 +693,8 @@ struct State {
     arrow: symbol::Art,
     /// The label last measured, in its type style, and its width.
     measured: Option<(String, Type, f32)>,
-    /// The second line last measured, and its width.
-    measured_detail: Option<(String, f32)>,
     /// The label as it fits the button.
     shown: String,
-    /// The second line as it fits the button.
-    shown_detail: String,
 }
 
 /// `content` cut short with an ellipsis to fit `room` pixels.
@@ -799,20 +784,11 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer>
                 width
             }
         };
-        let detail_width = match (&self.detail, &state.measured_detail) {
-            (None, _) => 0.0,
-            (Some(detail), Some((measured, width))) if detail == measured => *width,
-            (Some(detail), _) => {
-                let width = font::measure(detail, DETAIL);
-                state.measured_detail = Some((detail.clone(), width));
-                width
-            }
-        };
         let around = self.start() + self.leading_room() + ARROW_GAP + ARROW + ICON_PADDING;
         let size = limits.resolve(
             self.width,
             Length::Fixed(HEIGHT),
-            Size::new(label_width.max(detail_width) + around, HEIGHT),
+            Size::new(label_width + around, HEIGHT),
         );
         let room = (size.width - around).max(0.0);
         // A button sized to its label gets back a hair less room after
@@ -827,10 +803,6 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer>
             }
         };
         state.shown = fitted(&self.label, self.text, label_width);
-        state.shown_detail = match &self.detail {
-            Some(detail) => fitted(detail, DETAIL, detail_width),
-            None => String::new(),
-        };
         layout::Node::new(size)
     }
 
@@ -903,7 +875,7 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer>
             scheme.on_surface
         };
         let (fill, border) = match self.look {
-            Look::Quiet => (
+            Look::Quiet | Look::Row => (
                 state_fill(&scheme, lit, state.hovered, false),
                 iced::border::rounded(shape::SMALL),
             ),
@@ -973,24 +945,6 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer>
             )
         };
         let (size, line_height) = self.text.metrics();
-        // With a second line, the two lines are centred together. On a
-        // fill both are ink; otherwise the label stands out from the line
-        // under it.
-        let (detail_size, detail_height) = DETAIL.metrics();
-        let together = lit || state.hovered;
-        let (label_y, label_color, detail_color) = match self.detail {
-            Some(_) if together => (
-                bounds.center_y() - (detail_height + LINE_GAP) / 2.0,
-                content,
-                content,
-            ),
-            Some(_) => (
-                bounds.center_y() - (detail_height + LINE_GAP) / 2.0,
-                scheme.on_surface,
-                scheme.on_surface_variant,
-            ),
-            None => (bounds.center_y(), content, content),
-        };
         // The label is fitted already; a box exactly its width would drop
         // its last letter, so the gap before the arrow is spare.
         renderer.fill_text(
@@ -1004,30 +958,10 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer>
                     room + ARROW_GAP,
                 )
             },
-            Point::new(label_x, label_y),
-            label_color,
+            Point::new(label_x, bounds.center_y()),
+            content,
             clip,
         );
-        if self.detail.is_some() {
-            renderer.fill_text(
-                text::Text {
-                    align_x,
-                    ..line(
-                        state.shown_detail.clone(),
-                        DETAIL.font(false),
-                        detail_size,
-                        detail_height,
-                        room + ARROW_GAP,
-                    )
-                },
-                Point::new(
-                    label_x,
-                    label_y + (line_height + detail_height) / 2.0 + LINE_GAP,
-                ),
-                detail_color,
-                clip,
-            );
-        }
         // A button cut off at its end shows no part of its arrow.
         let arrow_left = if self.mirrored {
             arrow_x - ARROW
@@ -1106,10 +1040,6 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer>
         })))
     }
 }
-
-/// The type style of a button's second line, and the gap above it.
-const DETAIL: Type = Type::BodySmall;
-const LINE_GAP: f32 = 2.0;
 
 struct Menu<'a, 'b, Message> {
     content: &'a mut Element<'b, Pick<Message>>,

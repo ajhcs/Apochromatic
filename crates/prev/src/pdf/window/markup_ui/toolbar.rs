@@ -24,7 +24,7 @@ use crate::ui::{self, Icon, Type};
 /// Labelled menus keep the same hit box while a style is selected.
 /// Collapse a long translation to its icon before it can crowd the next tool.
 fn label_width(label: &str, room: f32) -> Option<f32> {
-    let width = ui::font::measure(label, Type::LabelLarge).ceil() + 60.0;
+    let width = ui::font::measure(label, Type::LabelLarge).ceil() + 62.0;
     (width <= room).then_some(width)
 }
 

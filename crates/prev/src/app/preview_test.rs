@@ -2,12 +2,14 @@
 //! destination folder and run cargo test --bin Apochromatic gpu_previews -- --ignored.
 use super::*;
 use iced::advanced::renderer::Headless;
+use iced::futures::stream::BoxStream;
 use iced::futures::{StreamExt, executor::block_on};
 use iced::mouse::Cursor;
 use iced_runtime::{
     Action as RuntimeAction, UserInterface,
     user_interface::{self, Cache},
 };
+use std::task::Poll;
 use std::{env, fs, process::Command};
 
 #[test]
@@ -79,6 +81,7 @@ fn gpu_previews() {
     let mut shots = Shots {
         renderer,
         app,
+        tasks: Vec::new(),
         out: out.clone(),
     };
 
@@ -229,6 +232,7 @@ fn gpu_previews() {
 struct Shots {
     renderer: iced::Renderer,
     app: Prev,
+    tasks: Vec<BoxStream<'static, RuntimeAction<Message>>>,
     out: PathBuf,
 }
 
@@ -239,16 +243,36 @@ impl Shots {
         self.settle(task);
     }
 
+    /// Some tasks watch a file or serve a window for as long as it is open,
+    /// so this waits until all of them have been quiet for a while.
     fn settle(&mut self, task: Task<Message>) {
-        let mut tasks = std::collections::VecDeque::from([task]);
-        while let Some(task) = tasks.pop_front() {
-            if let Some(mut stream) = iced_runtime::task::into_stream(task) {
-                // What asks something of a window gets no answer, and ends.
-                while let Some(action) = block_on(stream.next()) {
-                    if let RuntimeAction::Output(message) = action {
-                        tasks.push_back(self.app.update(message));
+        const QUIET: std::time::Duration = std::time::Duration::from_millis(300);
+        self.tasks.extend(iced_runtime::task::into_stream(task));
+        let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+        let mut heard = iced::time::Instant::now();
+        while !self.tasks.is_empty() && heard.elapsed() < QUIET {
+            let mut messages = Vec::new();
+            self.tasks.retain_mut(|stream| {
+                loop {
+                    match stream.poll_next_unpin(&mut context) {
+                        Poll::Ready(Some(RuntimeAction::Output(message))) => {
+                            messages.push(message);
+                        }
+                        // What asks something of a window gets no answer.
+                        Poll::Ready(Some(_)) => {}
+                        Poll::Ready(None) => return false,
+                        Poll::Pending => return true,
                     }
                 }
+            });
+            if messages.is_empty() {
+                std::thread::sleep(std::time::Duration::from_millis(4));
+            } else {
+                heard = iced::time::Instant::now();
+            }
+            for message in messages {
+                let task = self.app.update(message);
+                self.tasks.extend(iced_runtime::task::into_stream(task));
             }
         }
     }

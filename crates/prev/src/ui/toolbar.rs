@@ -34,7 +34,7 @@ pub(crate) enum Priority {
 const SEARCH_WIDTH: f32 = 210.0;
 const SEARCH_MAX: f32 = 260.0;
 const ZOOM_LABEL: f32 = 50.0;
-/// The widest a group in More that is not a list of commands gets.
+/// The least width of the search box in More.
 const MENU_FIELD: f32 = 260.0;
 
 fn group_width(count: usize) -> f32 {
@@ -119,6 +119,8 @@ enum Content<'a, Message> {
     /// A command that shows its name on the bar too.
     Named(Tool<Message>),
     Custom(Element<'a, Message>),
+    /// A menu, as a button on the bar and as a row in More.
+    Menu(Element<'a, Message>, Element<'a, Message>),
 }
 
 struct Slot<'a, Message> {
@@ -211,6 +213,16 @@ impl<'a, Message: Clone + 'a> Toolbar<'a, Message> {
 
     pub fn push(&mut self, content: Element<'a, Message>, width: f32, priority: Priority) {
         self.slot(Content::Custom(content), width, priority);
+    }
+
+    /// A menu's button for the bar, and its named one for More.
+    pub fn menu(
+        &mut self,
+        on_bar: Element<'a, Message>,
+        in_more: Element<'a, Message>,
+        priority: Priority,
+    ) {
+        self.slot(Content::Menu(on_bar, in_more), TOOL_WIDTH, priority);
     }
 
     pub fn group(&mut self, tools: impl IntoIterator<Item = Tool<Message>>, priority: Priority) {
@@ -370,7 +382,18 @@ impl<'a, Message: Clone + 'a> Toolbar<'a, Message> {
                 };
                 (SEARCH_WIDTH + room - used - more).clamp(SEARCH_WIDTH, SEARCH_MAX)
             } else {
-                MENU_FIELD
+                // As wide as the menu it is in.
+                let commands = self.menu.iter().flatten();
+                let moved = self.slots.iter().zip(&shown).filter(|(_, shown)| !**shown);
+                let moved = moved.flat_map(|(slot, _)| match &slot.content {
+                    Content::Tools(tools) => tools.as_slice(),
+                    Content::Named(tool) => std::slice::from_ref(tool),
+                    _ => &[],
+                });
+                commands
+                    .chain(moved)
+                    .map(Tool::row_width)
+                    .fold(MENU_FIELD, f32::max)
             };
             self.slots[index].content = Content::Custom(search.view(width));
             self.slots[index].width = width;
@@ -395,7 +418,7 @@ impl<'a, Message: Clone + 'a> Toolbar<'a, Message> {
                         .selected(tool.selected)
                         .on_press_maybe(tool.message)
                         .into(),
-                    Content::Custom(content) => content,
+                    Content::Custom(content) | Content::Menu(content, _) => content,
                 });
             } else {
                 match slot.content {
@@ -403,8 +426,9 @@ impl<'a, Message: Clone + 'a> Toolbar<'a, Message> {
                     Content::Named(tool) => {
                         hidden.push(command_rows(vec![tool], &mut menu_width));
                     }
+                    Content::Menu(_, row) => hidden.push(row),
                     Content::Custom(content) => {
-                        menu_width = menu_width.max(slot.width.min(MENU_FIELD));
+                        menu_width = menu_width.max(slot.width);
                         hidden.push(content);
                     }
                 }

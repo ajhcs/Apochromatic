@@ -3709,7 +3709,7 @@ impl MarkdownWindow {
         } else {
             self.rendered(theme, &self.query, &self.found, false)
         };
-        // Pad the page inside the scroller so the text moves behind the glass.
+        // Pad the page inside the scroller so the text moves under floating bars.
         let top = 32.0 + component::bar_insets(false).0;
         let width = if self.full_width {
             f32::INFINITY
@@ -3740,7 +3740,7 @@ impl MarkdownWindow {
             self.scroll_id.clone(),
             scroll,
         ))
-        .style(style::surface)
+        .style(style::page)
         .into()
     }
 
@@ -4276,10 +4276,10 @@ fn settings(theme: &Theme, size: f32, editing: &source::Editing) -> markdown::Se
         inline_code_font: editing.font,
         code_block_font: editing.font,
         inline_code_highlight: iced::advanced::text::Highlight {
-            background: scheme.raised.into(),
+            background: scheme.page.strong_fill.into(),
             border: iced::border::rounded(ui::shape::EXTRA_SMALL),
         },
-        inline_code_color: scheme.on_surface,
+        inline_code_color: scheme.page.ink,
         link_color: link_color(&scheme),
         ..markdown::Style::from(theme)
     };
