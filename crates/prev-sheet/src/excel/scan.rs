@@ -7,6 +7,7 @@
 
 use memchr::{memchr, memmem};
 
+use super::formula::RawFormula;
 use super::styles::Color;
 use super::xml::{self, Next, Tag, attr, parse_f64, parse_u32, parse_u64};
 use crate::{Column, Error, Result, Row};
@@ -424,9 +425,12 @@ pub(crate) fn parse_head(buf: &[u8]) -> Head {
             b"col" if head.columns.len() < 20_000 => {
                 let first = attr(tag.attrs, b"min").and_then(parse_u32);
                 let last = attr(tag.attrs, b"max").and_then(parse_u32);
-                let width = attr(tag.attrs, b"width").and_then(parse_f64);
+                let hidden = flag(attr(tag.attrs, b"hidden"), false);
+                // A hidden column need not say how wide it would be.
+                let width = attr(tag.attrs, b"width")
+                    .and_then(parse_f64)
+                    .or(hidden.then_some(0.0));
                 if let (Some(first), Some(last), Some(width)) = (first, last, width) {
-                    let hidden = flag(attr(tag.attrs, b"hidden"), false);
                     if first >= 1 && last >= first && first <= MAX_COLUMNS {
                         head.columns.push(ColumnSpec {
                             first: first - 1,
@@ -515,6 +519,7 @@ pub(crate) struct RawCell<'a> {
     pub value: &'a [u8],
     /// The inside of the `<is>` element.
     pub inline: &'a [u8],
+    pub formula: Option<RawFormula<'a>>,
 }
 
 pub(crate) struct Cells<'a> {
@@ -552,8 +557,8 @@ impl<'a> Iterator for Cells<'a> {
                 .and_then(parse_ref)
                 .map_or(self.next_column, |(column, _)| column);
             self.next_column = column.saturating_add(1);
-            let (value, inline) = if tag.empty {
-                (&[][..], &[][..])
+            let (value, inline, formula) = if tag.empty {
+                (&[][..], &[][..], None)
             } else {
                 let end = memmem::find(self.body.get(tag.end..)?, &self.names.close_cell)
                     .map_or(self.body.len(), |hit| tag.end + hit);
@@ -579,18 +584,36 @@ impl<'a> Iterator for Cells<'a> {
                 kind,
                 value,
                 inline,
+                formula,
             });
         }
     }
 }
 
-/// The `<v>` text and `<is>` inside of a cell's body.
-fn cell_parts(body: &[u8]) -> (&[u8], &[u8]) {
-    let (mut value, mut inline) = (&[][..], &[][..]);
+/// The `<v>` text, the `<is>` inside and the `<f>` of a cell's body.
+fn cell_parts(body: &[u8]) -> (&[u8], &[u8], Option<RawFormula<'_>>) {
+    let (mut value, mut inline, mut formula) = (&[][..], &[][..], None);
     let mut at = 0usize;
     while let Next::Tag(tag) = xml::next_tag(body, at) {
         at = tag.end;
-        if tag.close || tag.empty {
+        if tag.close {
+            continue;
+        }
+        if tag.name == b"f" {
+            let mut text = &[][..];
+            if !tag.empty {
+                let end = memchr(b'<', body.get(tag.end..).unwrap_or_default())
+                    .map_or(body.len(), |hit| tag.end + hit);
+                text = body.get(tag.end..end).unwrap_or_default();
+                at = end;
+            }
+            formula = Some(RawFormula {
+                attrs: tag.attrs,
+                text,
+            });
+            continue;
+        }
+        if tag.empty {
             continue;
         }
         match tag.name {
@@ -608,7 +631,7 @@ fn cell_parts(body: &[u8]) -> (&[u8], &[u8]) {
             _ => {}
         }
     }
-    (value, inline)
+    (value, inline, formula)
 }
 
 /// The offset of the `</name>` (any prefix) at or after `from`.

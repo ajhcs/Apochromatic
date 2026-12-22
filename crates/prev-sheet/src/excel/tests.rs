@@ -504,3 +504,39 @@ fn cancelling_stops_reading() {
         Err(Error::Cancelled)
     ));
 }
+
+#[test]
+fn a_cell_tells_its_stored_value_and_its_formula() {
+    let mut parts = sample_parts();
+    let sheet = parts
+        .iter_mut()
+        .find(|(name, _)| name.ends_with("sheet1.xml"))
+        .unwrap();
+    sheet.1 = br#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="3" max="3" hidden="1"/></cols><sheetData>
+<row r="1"><c r="A1" s="1"><v>45000.25</v></c><c r="B1"><f>SUM(A1,&quot;1&quot;)</f><v>7</v></c></row>
+<row r="2"><c r="B2"><f t="shared" ref="B2:C4" si="0">A2*B$1</f><v>1</v></c></row>
+<row r="4"><c r="B4"><f t="shared" si="0"/><v>2</v></c><c r="C4"><f si="0" t="shared"/><v>3</v></c><c r="D4"><f t="shared" si="9"/><v>3</v></c></row>
+</sheetData></worksheet>"#
+        .to_vec();
+    let list: Vec<Part<'_>> = parts
+        .iter()
+        .map(|(name, data)| Part {
+            name,
+            data,
+            deflate: true,
+        })
+        .collect();
+    let file = Temp::new("formulas.xlsx", &zip(&list, false));
+    let sheet = open_workbook(&file.0).unwrap().sheet(0).unwrap();
+    let detail = |row, column| sheet.detail(row, column, &Cancel::default()).unwrap();
+    assert_eq!(detail(0, 0).text, "3/15/2023");
+    assert_eq!(detail(0, 0).raw.as_deref(), Some("45000.25"));
+    assert_eq!(detail(0, 1).formula.as_deref(), Some("=SUM(A1,\"1\")"));
+    assert_eq!(detail(0, 1).raw, None);
+    assert_eq!(detail(3, 2).formula.as_deref(), Some("=B4*C$1"));
+    assert_eq!(detail(3, 1).formula.as_deref(), Some("=A4*B$1"));
+    assert_eq!(detail(3, 3).formula, None);
+    assert_eq!(detail(9, 9), crate::Detail::default());
+    // Hidden, though the file gives it no width.
+    assert_eq!(sheet.layout().widths, [(2..3, 0.0)]);
+}

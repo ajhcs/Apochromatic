@@ -130,6 +130,21 @@ pub struct Merged {
     pub columns: u32,
 }
 
+/// The longest text [`Sheet::read_whole`] gives for a cell, in characters.
+pub const WHOLE_CHARS: usize = 1 << 20;
+
+/// One cell in full, for reading it on its own.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Detail {
+    /// What the cell shows, past where [`Sheet::read`] cuts it.
+    pub text: String,
+    pub kind: Kind,
+    /// The value as the file stores it, where it shows as something else.
+    pub raw: Option<String>,
+    /// With its equals sign.
+    pub formula: Option<String>,
+}
+
 /// Stops work that is no longer wanted. Clones share one state.
 #[derive(Debug, Clone, Default)]
 pub struct Cancel(Arc<AtomicBool>);
@@ -192,6 +207,33 @@ pub trait Sheet: Send + Sync {
         cancel: &Cancel,
         block: &mut Block,
     ) -> Result<()>;
+
+    /// The same as [`Sheet::read`] for a sheet that cuts long cells there, but
+    /// with up to [`WHOLE_CHARS`] of each, for copying and exporting.
+    fn read_whole(
+        &self,
+        rows: Range<Row>,
+        columns: Range<Column>,
+        cancel: &Cancel,
+        block: &mut Block,
+    ) -> Result<()> {
+        self.read(rows, columns, cancel, block)
+    }
+
+    /// One cell in full. A place with nothing in it gives empty text.
+    fn detail(&self, row: Row, column: Column, cancel: &Cancel) -> Result<Detail> {
+        let mut block = Block::default();
+        let (next_row, next_column) = (row.saturating_add(1), column.saturating_add(1));
+        self.read_whole(row..next_row, column..next_column, cancel, &mut block)?;
+        Ok(block
+            .row(row)
+            .first()
+            .map_or_else(Detail::default, |cell| Detail {
+                text: block.text(cell).to_owned(),
+                kind: cell.kind,
+                ..Detail::default()
+            }))
+    }
 
     /// Calls `found` with every match, in order of rows and then columns.
     /// It searches what is shown, not what is stored.

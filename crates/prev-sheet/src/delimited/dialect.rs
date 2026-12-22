@@ -249,13 +249,18 @@ fn guess_separator(text: &[u8], whole: bool) -> u8 {
 }
 
 /// The first row names the columns if it is all text, has no empty names and
-/// no name twice, and the rows below are not like it in every column.
+/// no name twice. The first of several may be empty: programs that number the
+/// rows leave the numbers without a name.
 fn guess_header(first: &[String]) -> bool {
     if first.is_empty() {
         return false;
     }
     let text = |cell: &String| !cell.is_empty() && !is_number(cell.as_bytes());
-    if !first.iter().all(text) {
+    let named = match first {
+        [corner, names @ ..] if corner.is_empty() && names.len() >= 2 => names,
+        all => all,
+    };
+    if !named.iter().all(text) {
         return false;
     }
     let mut names: Vec<String> = first
@@ -320,6 +325,8 @@ mod tests {
         assert!(!detect_text("1,a\n2,b\n").header);
         assert!(!detect_text("x,x\n1,2\n").header);
         assert!(!detect_text("a,\n1,2\n").header);
+        assert!(detect_text(",a,b\n0,1,2\n").header);
+        assert!(!detect_text(",a\n0,1\n").header);
         let forced = DelimitedOptions {
             header: Some(true),
             ..Default::default()

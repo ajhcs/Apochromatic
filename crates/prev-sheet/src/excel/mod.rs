@@ -3,6 +3,7 @@
 
 mod cells;
 mod format;
+mod formula;
 mod inflate;
 mod read_at;
 mod related;
