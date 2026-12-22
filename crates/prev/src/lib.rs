@@ -32,6 +32,7 @@ mod print_macos;
 #[cfg(windows)]
 mod print_windows;
 pub mod shortcuts;
+pub mod startup;
 #[cfg(target_os = "macos")]
 pub mod title_bar_macos;
 pub mod ui;

@@ -8,7 +8,7 @@ mod cache;
 mod style;
 mod text;
 
-pub use cache::Cache;
+pub use cache::{Cache, forget_all};
 pub use fill::Fill;
 pub use frame::Frame;
 pub use path::Path;

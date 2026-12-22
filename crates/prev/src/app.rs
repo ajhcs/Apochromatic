@@ -337,6 +337,7 @@ pub enum Message {
 
 impl Prev {
     pub fn boot(paths: Vec<PathBuf>, omarchy_dir: Option<PathBuf>) -> (Self, Task<Message>) {
+        prev::startup::mark("event loop made");
         let settings_path = settings::default_path();
         let legacy = settings::legacy_path();
         let loaded = settings_path
@@ -393,7 +394,9 @@ impl Prev {
         #[cfg(target_os = "macos")]
         prev::menu_macos::install();
         prev.reload_omarchy();
+        prev::startup::mark("settings read");
         let task = prev.open_paths(paths);
+        prev::startup::mark("windows asked for");
         let system = iced::system::theme().map(Message::SystemTheme);
         // The portal's own answer, in case it came after iced stopped
         // waiting for it.
@@ -697,6 +700,9 @@ impl Prev {
     }
 
     pub fn update(&mut self, message: Message) -> Task<Message> {
+        if matches!(message, Message::WindowOpened(_)) {
+            prev::startup::mark("window opened");
+        }
         let task = self.update_inner(message);
         Task::batch([task, self.time_notices()])
     }
