@@ -550,6 +550,43 @@ pub fn run(render: &Render<'_>, paras: &[ParaIn], flow: &Flow) -> Laid {
     }
 }
 
+/// A piece of a paragraph that wraps as one, for callers that try many sizes.
+#[derive(Debug, Clone, Copy)]
+pub struct WrapPiece {
+    /// In points at `size`.
+    pub width: f32,
+    pub size: f32,
+    /// A space, which may hang past the end of a line.
+    pub hang: bool,
+    pub allow_break: bool,
+}
+
+/// The pieces of each stretch of a paragraph between its line breaks.
+pub fn pieces(render: &Render<'_>, para: &ParaIn) -> Vec<Vec<WrapPiece>> {
+    let mut faces = Faces::default();
+    faces.reset(para.styles.len());
+    let mut start = 0;
+    let mut out = Vec::new();
+    for part in para.text.split('\n') {
+        let segment = items(render, para, &mut faces, start..start + part.len());
+        start += part.len() + 1;
+        out.push(
+            segment
+                .units
+                .iter()
+                .zip(&segment.infos)
+                .map(|(unit, info)| WrapPiece {
+                    width: unit.width,
+                    size: segment.items.get(info.item).map_or(0.0, |item| item.size),
+                    hang: unit.hang,
+                    allow_break: unit.allow_break,
+                })
+                .collect(),
+        );
+    }
+    out
+}
+
 struct Layouter<'a, 'd> {
     render: &'a Render<'d>,
     flow: &'a Flow,

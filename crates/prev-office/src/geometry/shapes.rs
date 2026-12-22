@@ -218,8 +218,13 @@ pub fn gear(name: &str, teeth: u32, height: i64, width: i64, width_max: i64) -> 
             "g s{k} +- vb{next} 0 va{k} u{k} +- s{k} 21600000 0 w{k} ?: s{k} s{k} u{k}"
         );
     }
-    text.push_str(
-        "g tx */ rrx 6 10 ty */ rry 6 10 il +- hc 0 tx it +- vc 0 ty ir +- hc tx 0 ib +- vc ty 0\n",
+    // Words go between the teeth of the sides, which few teeth leave less
+    // room for.
+    let (across, down) = if teeth > 6 { (75, 64) } else { (71, 70) };
+    let _ = writeln!(
+        text,
+        "g tx */ rrx {across} 100 ty */ rry {down} 100 il +- hc 0 tx it +- vc 0 ty ir +- hc tx 0 \
+         ib +- vc ty 0"
     );
     text.push_str("t il it ir ib\np\nM pa0 qa0");
     for k in 0..teeth {

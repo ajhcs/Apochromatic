@@ -334,16 +334,16 @@ M l t L x1 t A dx1 dx1 3cd4 cd4 L r b L l b Z
 round2SameRect
 a adj1 16667
 a adj2 0
-g a1 pin 0 adj1 50000 a2 pin 0 adj2 50000 tx1 */ ss a1 100000 tx2 +- r 0 tx1 bx1 */ ss a2 100000 by1 +- b 0 bx1
-t l t r b
+g a1 pin 0 adj1 50000 a2 pin 0 adj2 50000 tx1 */ ss a1 100000 tx2 +- r 0 tx1 bx1 */ ss a2 100000 by1 +- b 0 bx1 tdx */ tx1 29289 100000 bdx */ bx1 29289 100000 d +- tdx 0 bdx il ?: d tdx bdx ir +- r 0 il ib +- b 0 bdx
+t il tdx ir ib
 p
 M tx1 t L tx2 t A tx1 tx1 3cd4 cd4 L r by1 A bx1 bx1 0 cd4 L bx1 b A bx1 bx1 cd4 cd4 L l tx1 A tx1 tx1 cd2 cd4 Z
 
 round2DiagRect
 a adj1 16667
 a adj2 0
-g a1 pin 0 adj1 50000 a2 pin 0 adj2 50000 x1 */ ss a1 100000 y1 */ ss a2 100000 x2 +- r 0 x1 y2 +- b 0 x1 x3 +- r 0 y1 y3 +- b 0 y1
-t l t r b
+g a1 pin 0 adj1 50000 a2 pin 0 adj2 50000 x1 */ ss a1 100000 y1 */ ss a2 100000 x2 +- r 0 x1 y2 +- b 0 x1 x3 +- r 0 y1 y3 +- b 0 y1 dx */ x1 29289 100000 dy */ y1 29289 100000 d +- dx 0 dy il ?: d dx dy ir +- r 0 il ib +- b 0 il
+t il il ir ib
 p
 M x1 t L x3 t A y1 y1 3cd4 cd4 L r y2 A x1 x1 0 cd4 L y1 b A y1 y1 cd4 cd4 L l x1 A x1 x1 cd2 cd4 Z
 
@@ -389,8 +389,8 @@ M l vc L hc t L r vc L hc b Z
 hexagon
 a adj 25000
 a vf 115470
-g maxAdj */ 50000 w ss a pin 0 adj maxAdj x1 */ ss a 100000 x2 +- r 0 x1 il */ x1 1 2 ir +- r 0 il shd2 */ hd2 vf 100000 dy1 sin shd2 3600000 y1 +- vc 0 dy1 y2 +- vc dy1 0
-t il y1 ir y2
+g maxAdj */ 50000 w ss a pin 0 adj maxAdj x1 */ ss a 100000 x2 +- r 0 x1 shd2 */ hd2 vf 100000 dy1 sin shd2 3600000 y1 +- vc 0 dy1 y2 +- vc dy1 0 q1 */ maxAdj -1 2 q2 +- a q1 0 q3 ?: q2 4 2 q4 ?: q2 3 2 q5 ?: q2 q1 0 q6 +/ a q5 q1 q7 */ q6 q4 -1 q8 +- q3 q7 0 il */ w q8 24 it */ h q8 24 ir +- r 0 il ib +- b 0 it
+t il it ir ib
 p
 M l vc L x1 y1 L x2 y1 L r vc L x2 y2 L x1 y2 Z
 
