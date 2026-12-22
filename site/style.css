@@ -61,7 +61,7 @@ p { margin: 0 0 16px; }
 /* Arabic and Persian letters join, so they are never drawn closer. */
 [dir="rtl"] :is(h1, h2) { letter-spacing: 0; line-height: 1.3; }
 /* Marks above and below the letters need room, and spacing would pull joined letters apart. */
-:is(h1, h2):lang(ta, hi, bn, th, vi) { letter-spacing: 0; line-height: 1.25; }
+:is(h1, h2):is(:lang(ta), :lang(hi), :lang(bn), :lang(th), :lang(vi)) { letter-spacing: 0; line-height: 1.25; }
 
 code {
   font-family: ui-monospace, "Cascadia Mono", "DejaVu Sans Mono", monospace;
