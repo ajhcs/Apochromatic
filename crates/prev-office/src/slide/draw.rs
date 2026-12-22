@@ -1630,6 +1630,15 @@ fn draw_diagram<'a>(
         role: Role::Slide,
     };
     if let (Some(tree), Some(part)) = (saved_tree, part.as_deref()) {
+        #[cfg(test)]
+        crate::smartart::compare::record(saved_text.as_deref().unwrap_or_default(), || {
+            let made = laid_out_diagram(render, ids, xfrm)?.0;
+            let part = render.relations.part(attr_ns(ids, "lo")?)?;
+            let layout = render.package.text(part)?;
+            let document = package::parse(&layout)?;
+            let id = document.root_element().attribute("uniqueId")?;
+            Some(format!("{made}<!--layout {}-->", id.rsplit('/').next()?))
+        });
         let labels = diagram_text_colors(render, ids);
         let before = std::mem::replace(&mut render.relations, render.package.relations(part));
         let outer = scene.labels.replace(Some(labels));
@@ -1663,14 +1672,14 @@ struct DiagramText<'r, 'd> {
 }
 
 impl crate::smartart::Measure for DiagramText<'_, '_> {
-    fn height(&self, xml: &str, size: f32, width: f32) -> f32 {
+    fn pieces(&self, xml: &str, size: f32) -> Vec<Vec<Vec<text::WrapPiece>>> {
         let declared = xml.replacen(
             "<a:txBody>",
             r#"<a:txBody xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">"#,
             1,
         );
         let Some(document) = package::parse(&declared) else {
-            return 0.0;
+            return Vec::new();
         };
         let body = text::Body {
             node: document.root_element(),
@@ -1684,7 +1693,7 @@ impl crate::smartart::Measure for DiagramText<'_, '_> {
             insets: None,
             anchor: None,
         };
-        text::height(self.render, &body, width)
+        text::pieces(self.render, &body)
     }
 }
 
