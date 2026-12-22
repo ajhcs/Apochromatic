@@ -499,6 +499,10 @@ fn is_the_sample(bytes: &[u8], old: bool, exact: bool) {
     assert!(style.bold && style.wrap);
     assert_eq!(style.color, Some(Rgb(255, 0, 0)));
     assert_eq!(style.fill, Some(Rgb(255, 255, 0)));
+    assert_eq!(style.font.as_deref(), Some("Arial"));
+    let usual = sheet.layout().text.clone().unwrap();
+    assert_eq!(usual.font.as_deref(), Some("Arial"));
+    assert!((usual.size - 10.0 * 96.0 / 72.0).abs() < 0.01);
     assert!((style.scale - 1.5).abs() < 0.01);
     assert_eq!(
         (style.align, style.vertical),

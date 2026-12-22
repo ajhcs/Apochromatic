@@ -10,6 +10,7 @@ mod cache;
 mod card;
 mod colors;
 mod export;
+mod faces;
 mod fake;
 mod model;
 mod open;
@@ -20,7 +21,6 @@ mod worker;
 use std::cell::Cell as StdCell;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 
 use std::time::{Duration, Instant};
 
@@ -30,7 +30,7 @@ use prev_sheet::{Cancel, Column, Hit, Query, Row, Unshown};
 
 use cache::Key;
 use card::{Card, Naming, Part};
-use model::{Extent, Resolved, Selection, Viewer, ZOOMS};
+use model::{Extent, Selection, Viewer, ZOOMS};
 use open::Tab;
 use widget::{Grid, Hits, Input, Spot};
 use worker::{Command, CopyFailure, Direction, Event, ReadRequest, Worker};
@@ -634,9 +634,11 @@ impl SheetWindow {
                 epoch,
                 shape,
                 layout,
+                usual,
             } if epoch == self.epoch => {
                 self.phase = Phase::Ready;
                 self.viewer.shape = shape;
+                self.viewer.default_style = usual;
                 self.viewer.set_layout(layout);
                 let first = self.viewer.first_row();
                 self.viewer.select_cell(first, 0);
@@ -681,11 +683,7 @@ impl SheetWindow {
                 block,
                 styles,
             } if epoch == self.epoch => {
-                for (id, style) in styles {
-                    self.viewer
-                        .styles
-                        .insert(id, Arc::new(Resolved::new(style)));
-                }
+                self.viewer.styles.extend(styles);
                 self.measure(key, &block);
                 let focus = Key::of(self.viewer.anchor.row, self.viewer.anchor.column);
                 self.viewer.cache.insert(key, block, focus);
@@ -758,8 +756,7 @@ impl SheetWindow {
         for cell in block.cells() {
             if cell.kind == prev_sheet::Kind::Number {
                 let style = self.viewer.style(cell.style);
-                let size = model::TEXT_SIZE * style.scale;
-                let width = text::width(block.text(cell), size, style.style.bold);
+                let width = style.width(block.text(cell));
                 let need = needs.entry(cell.column).or_insert(0.0);
                 *need = need.max(width);
             }
@@ -783,8 +780,7 @@ impl SheetWindow {
                 continue;
             }
             let style = self.viewer.style(cell.style);
-            let size = model::TEXT_SIZE * style.scale;
-            let width = text::width(block.text(cell), size, style.style.bold);
+            let width = style.width(block.text(cell));
             let slot = widest.entry(cell.column).or_insert(0.0);
             *slot = slot.max(width);
         }
@@ -794,7 +790,7 @@ impl SheetWindow {
                 && !self.viewer.widths.is_measured(column)
             {
                 let name = text::one_line(&field.name);
-                let width = text::width(&name, model::TEXT_SIZE, true);
+                let width = text::interface(true).width(&name, model::TEXT_SIZE);
                 let slot = widest.entry(column).or_insert(0.0);
                 *slot = slot.max(width);
             }
@@ -1248,20 +1244,15 @@ impl SheetWindow {
     fn fit_column(&mut self, column: Column) {
         let viewer = &self.viewer;
         let frame = viewer.frame();
-        let size = model::TEXT_SIZE;
         let mut widest = 0.0f32;
         for slot in &frame.rows {
             if let Some((block, cell)) = viewer.cache.cell(slot.index, column) {
                 let style = viewer.style(cell.style);
-                let width = text::width(
-                    &text::one_line(block.text(cell)),
-                    size * style.scale,
-                    style.style.bold,
-                );
+                let width = style.width(&text::one_line(block.text(cell)));
                 widest = widest.max(width);
             }
         }
-        let width = (widest + model::PAD * 2.0 + 2.0).max(model::MIN_WIDTH * 2.0);
+        let width = viewer.widths.around(widest).max(model::MIN_WIDTH * 2.0);
         self.viewer.widths.set(column, width);
         self.viewer.clamp();
     }

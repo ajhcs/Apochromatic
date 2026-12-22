@@ -274,14 +274,15 @@ impl GlyphCache {
 
         if let hash_map::Entry::Vacant(entry) = self.entries.entry(key) {
             // TODO: Outline support
-            let image = swash.get_image_uncached(font_system, cache_key)?;
+            // Apochromatic: a glyph without a picture, a space above all, is remembered as
+            // one. To find that out again takes a hinted font its whole
+            // program, for every space of every frame.
+            let image = swash
+                .get_image_uncached(font_system, cache_key)
+                .unwrap_or_default();
 
             let glyph_size = image.placement.width as usize
                 * image.placement.height as usize;
-
-            if glyph_size == 0 {
-                return None;
-            }
 
             let mut buffer = vec![0u32; glyph_size];
 
@@ -337,9 +338,12 @@ impl GlyphCache {
 
         let _ = self.recently_used.insert(key);
 
-        self.entries.get(&key).map(|(buffer, placement)| {
-            (bytemuck::cast_slice(buffer.as_slice()), *placement)
-        })
+        self.entries
+            .get(&key)
+            .filter(|(buffer, _)| !buffer.is_empty())
+            .map(|(buffer, placement)| {
+                (bytemuck::cast_slice(buffer.as_slice()), *placement)
+            })
     }
 
     pub fn trim(&mut self) {

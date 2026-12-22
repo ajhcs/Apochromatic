@@ -23,11 +23,11 @@ use super::xml::{attr, unescape_into};
 use super::zip::PartSpan;
 use crate::{
     Block, Cancel, Column, Count, Detail, Error, Hit, Layout, Merged, Query, Result, Row, Shape,
-    Sheet, Style, StyleId,
+    Sheet, Style, StyleId, UsualText,
 };
 
-/// The width of a digit in the default font, in logical pixels, which turns
-/// the file's column widths (counted in digits) into pixels.
+/// The width of a digit in the usual default font, in logical pixels, which
+/// turns the file's column widths (counted in digits) into pixels.
 const DIGIT_WIDTH: f32 = 7.0;
 /// Rows of 15 points are the grid's usual height.
 const DEFAULT_ROW_PIXELS: f32 = 20.0;
@@ -149,7 +149,7 @@ impl ExcelSheet {
                 head
             }
         };
-        let layout = build_layout(&head, head.merged.clone());
+        let layout = build_layout(&head, head.merged.clone(), shared.styles().usual_text());
         Ok(Self {
             shared,
             source,
@@ -329,7 +329,7 @@ fn default_row_pixels(head: &Head) -> f32 {
         .map_or(DEFAULT_ROW_PIXELS, |points| points * 4.0 / 3.0)
 }
 
-fn build_layout(head: &Head, merged: Vec<Merged>) -> Layout {
+fn build_layout(head: &Head, merged: Vec<Merged>, text: UsualText) -> Layout {
     let mut widths: Vec<(Range<Column>, f32)> = head
         .columns
         .iter()
@@ -337,7 +337,7 @@ fn build_layout(head: &Head, merged: Vec<Merged>) -> Layout {
             let width = if spec.hidden {
                 0.0
             } else {
-                (spec.width * DIGIT_WIDTH).round().max(0.0)
+                (spec.width * DIGIT_WIDTH).max(0.0)
             };
             (spec.first..spec.last.saturating_add(1), width)
         })
@@ -345,9 +345,9 @@ fn build_layout(head: &Head, merged: Vec<Merged>) -> Layout {
     widths.sort_by_key(|(range, _)| range.start);
     Layout {
         widths,
-        column_width: head
-            .default_column_width
-            .map(|digits| (digits * DIGIT_WIDTH).round()),
+        digit_width: Some(DIGIT_WIDTH),
+        text: Some(text),
+        column_width: head.default_column_width.map(|digits| digits * DIGIT_WIDTH),
         row_height: Some(default_row_pixels(head)),
         frozen: head.frozen,
         header: false,
@@ -678,7 +678,8 @@ impl ExcelSheet {
         self.rows_seen.store(rows, Ordering::Relaxed);
         self.columns_seen.store(columns, Ordering::Relaxed);
         self.progress.store(1.0f32.to_bits(), Ordering::Relaxed);
-        let layout = build_layout(&self.head, merges);
+        let text = self.shared.styles().usual_text();
+        let layout = build_layout(&self.head, merges, text);
         *lock(&self.layout) = Arc::new(layout);
         *lock(&self.tail) = tail;
         self.cut.store(scanner.is_cut(), Ordering::Relaxed);

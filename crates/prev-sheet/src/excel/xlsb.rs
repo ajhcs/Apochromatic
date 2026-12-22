@@ -7,7 +7,7 @@ use super::binary::{
 use super::cells::Content;
 use super::scan::{ColumnSpec, Head, MAX_COLUMNS};
 use super::strings::Collected;
-use super::styles::{BorderSpec, Color, EdgeSpec, Font, Palette, Parser, Styles, Xf};
+use super::styles::{BorderSpec, Color, EdgeSpec, Font, Palette, Parser, Scheme, Styles, Xf};
 use super::{Parsed, SheetEntry, Visibility};
 use crate::{Align, Column, Merged, Rgb, Row, VerticalAlign};
 
@@ -137,6 +137,13 @@ pub(super) fn parse_styles(part: &[u8], mut palette: Palette) -> Styles {
                 }
             }
             FONT => parser.fonts.push(Font {
+                name: text_at(data, 21).map_or_else(String::new, |(name, _)| string(name)),
+                scheme: match data.get(20) {
+                    Some(1) => Some(Scheme::Major),
+                    Some(2) => Some(Scheme::Minor),
+                    _ => None,
+                },
+                family: None,
                 size: f32::from(field(0)) / 20.0,
                 italic: field(2) & 2 != 0,
                 strike: field(2) & 8 != 0,

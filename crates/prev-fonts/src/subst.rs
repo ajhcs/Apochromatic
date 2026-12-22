@@ -57,6 +57,20 @@ const METRIC_GROUPS: &[&[&str]] = &[
     &["Impact", "Anton"],
 ];
 
+/// Fonts close enough in width and looks to go before the stand-ins of a
+/// kind, by the mean difference of their advances.
+const NEAR: &[(&str, &[&str])] = &[
+    (
+        "Aptos Narrow",
+        &["Calibri", "Carlito", "Source Sans 3", "Source Sans Pro"],
+    ),
+    (
+        "Aptos Display",
+        &["Source Sans 3", "Source Sans Pro", "Calibri", "Carlito"],
+    ),
+    ("Calibri", &["Source Sans 3", "Source Sans Pro"]),
+];
+
 /// Names that are alike enough in looks to stand for each other, by kind.
 const HUMANIST_SANS: &[&str] = &[
     "aptos",
@@ -268,6 +282,14 @@ pub(crate) fn metric_twins(family: &str) -> Vec<&'static str> {
                 .collect()
         })
         .unwrap_or_default()
+}
+
+/// Installed fonts to try after the twins, best first.
+pub(crate) fn near(family: &str) -> &'static [&'static str] {
+    let key = normalize(family);
+    NEAR.iter()
+        .find(|(name, _)| normalize(name) == key)
+        .map_or(&[], |(_, near)| near)
 }
 
 /// What an unknown family name is most likely to be like.

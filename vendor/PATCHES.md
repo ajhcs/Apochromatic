@@ -140,6 +140,9 @@ The crates.io release with these changes, marked `Apochromatic:` in the source:
   whether it asks for whole pixels or not.
 - `src/blit.rs`, `src/raster.rs`: opaque pictures are taken over a row at a
   time when they are drawn in their own size.
+- `src/text.rs`: glyphs without a picture, such as spaces, are remembered.
+  They were looked up again each time they were drawn, which in the hinted
+  fonts of a spreadsheet took most of a frame.
 - `src/window/compositor.rs`: log lines with the target `startup`.
 
 ## winit 0.30.13
