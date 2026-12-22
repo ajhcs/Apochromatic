@@ -156,6 +156,7 @@ fn samples(
 }
 
 const ODD: u32 = 0x00ff_00ff;
+const HALF: u32 = 0x0080_0080;
 
 /// Between two colors, all four parts at once.
 fn mix(a: u32, b: u32, share: u32) -> u32 {
@@ -173,8 +174,9 @@ fn over(color: u32, under: u32) -> u32 {
     }
     // 255 has to count as all of it.
     let rest = 256 - (alpha + (alpha >> 7));
-    let low = ((under & ODD) * rest) >> 8;
-    let high = ((under >> 8) & ODD) * rest;
+    // Rounded, so that what is under it stays opaque.
+    let low = ((under & ODD) * rest + HALF) >> 8;
+    let high = ((under >> 8) & ODD) * rest + HALF;
     color + ((low & ODD) | (high & !ODD))
 }
 
@@ -226,7 +228,7 @@ mod tests {
         assert!(row[1] < row[2] && row[2] < row[3]);
         assert_eq!(row[3], 0xff00_00ff);
         let past = Rectangle {
-            x: -10.0,
+            x: -48.0,
             y: 2.0,
             width: 100.0,
             height: 100.0,
@@ -240,8 +242,10 @@ mod tests {
     fn clear_pixels_show_what_is_under_them() {
         assert_eq!(over(0, 0xff12_3456), 0xff12_3456);
         assert_eq!(over(0xffab_cdef, 0xff12_3456), 0xffab_cdef);
-        let half = over(0x8080_8080, 0xff00_0000);
-        assert_eq!(half >> 24, 0xff);
+        for alpha in 0..=255 {
+            let color = alpha * 0x0101_0101;
+            assert_eq!(over(color, 0xffff_ffff), 0xffff_ffff);
+        }
     }
 
     #[test]
