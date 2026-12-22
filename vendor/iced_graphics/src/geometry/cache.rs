@@ -6,10 +6,10 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 pub use cache::Group;
 
-/// prev: how often a window changed its renderer.
+/// Apochromatic: how often a window changed its renderer.
 static RENDERERS: AtomicUsize = AtomicUsize::new(0);
 
-/// prev: has every [`Cache`] drawn again. For a window whose renderer was
+/// Apochromatic: has every [`Cache`] drawn again. For a window whose renderer was
 /// replaced by one of another kind, which cannot draw what the old one made.
 pub fn forget_all() {
     let _ = RENDERERS.fetch_add(1, Ordering::Relaxed);
@@ -30,7 +30,7 @@ where
 struct Data<T> {
     bounds: Rectangle,
     geometry: T,
-    /// prev: `RENDERERS` when it was drawn.
+    /// Apochromatic: `RENDERERS` when it was drawn.
     renderer: usize,
 }
 

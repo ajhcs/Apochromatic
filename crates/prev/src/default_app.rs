@@ -1,5 +1,5 @@
-//! Makes prev the system's default app for every file type it opens. This
-//! changes only the system's setting, never prev's own.
+//! Makes Apochromatic the system's default app for every file type it opens. This
+//! changes only the system's setting, never Apochromatic's own.
 //!
 //! - Linux: the `[Default Applications]` of `mimeapps.list` in the user's
 //!   config folder, as `xdg-mime default` writes it, for every MIME type
@@ -8,16 +8,16 @@
 //!   and the usual photo formats. macOS asks the user to confirm each one,
 //!   so the rarer types are left to Finder's Get Info.
 //! - Windows lets only the user choose default apps, in Settings; this
-//!   opens prev's page there.
+//!   opens Apochromatic's page there.
 //!
-//! `status` tells how many of those types prev opens now, and
-//! `move_old_defaults` hands this prev the defaults given to prev under
-//! its old app ID, `io.github.scrambletools.prev`.
+//! `status` tells how many of those types Apochromatic opens now, and
+//! `move_old_defaults` takes over the defaults given to `prev`, the app
+//! Apochromatic grew from (`io.github.scrambletools.prev`), once that is gone.
 
 /// What changing the default did.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Outcome {
-    /// prev is now the default for this many file types.
+    /// Apochromatic is now the default for this many file types.
     Set(usize),
     /// The system's own page for choosing opened, where the user chooses.
     OpenedSettings,
@@ -26,38 +26,38 @@ pub enum Outcome {
     Asked,
 }
 
-/// Why prev could not become the default.
+/// Why Apochromatic could not become the default.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Failure {
     /// Linux: the desktop entry is not installed, so the system has
     /// nothing to open files with.
     NoDesktopEntry,
-    /// macOS: prev is not running from prev.app.
+    /// macOS: Apochromatic is not running from Apochromatic.app.
     NoBundle,
     Other(String),
 }
 
-/// How many of the file types the button covers prev opens now.
+/// How many of the file types the button covers Apochromatic opens now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Status {
     pub set: usize,
     pub total: usize,
 }
 
-/// Makes prev the default app. Blocks briefly; run it off the interface
+/// Makes Apochromatic the default app. Blocks briefly; run it off the interface
 /// thread.
 pub async fn make_default() -> Result<Outcome, Failure> {
     platform::make_default().await
 }
 
-/// How many of the file types prev opens now; `None` when that cannot be
-/// told, such as for a Mac build not run from prev.app.
+/// How many of the file types Apochromatic opens now; `None` when that cannot be
+/// told, such as for a Mac build not run from Apochromatic.app.
 pub async fn status() -> Option<Status> {
     platform::status()
 }
 
-/// Makes this prev the default wherever prev under its old app ID was,
-/// once that one is gone, so a choice made before the ID changed carries
+/// Makes Apochromatic the default wherever `prev`, the app it grew from, was,
+/// once that one is gone, so a choice made before the change carries
 /// over. Blocks briefly; run it off the interface thread.
 pub async fn move_old_defaults() {
     platform::move_old_defaults().await;
@@ -69,7 +69,7 @@ mod platform {
 
     use super::{Failure, Outcome, Status};
 
-    /// The desktop entry every prev package and install script installs,
+    /// The desktop entry every Apochromatic package and install script installs,
     /// or inside the Flatpak the one it exports, named for the Flatpak.
     fn desktop_id() -> String {
         match std::env::var("FLATPAK_ID") {
@@ -78,14 +78,14 @@ mod platform {
         }
     }
     const SECTION: &str = "[Default Applications]";
-    /// The desktop entry of prev before its app ID became run.prev, the
+    /// The desktop entry of `prev`, the app Apochromatic grew from, its
     /// Flatpak's too.
     const OLD_ID: &str = "io.github.scrambletools.prev.desktop";
 
     pub async fn make_default() -> Result<Outcome, Failure> {
         let flatpak = std::env::var_os("FLATPAK_ID").is_some();
         // Inside the Flatpak the desktop entry is exported outside the
-        // sandbox, where prev cannot look.
+        // sandbox, where Apochromatic cannot look.
         if !flatpak && !entry_installed(&desktop_id()) {
             return Err(Failure::NoDesktopEntry);
         }
@@ -133,10 +133,10 @@ mod platform {
         })
     }
 
-    /// Renames the old desktop entry to this prev's in the user's lists,
-    /// once this prev's entry is installed and the old one is gone: a
-    /// default then never names an entry that is not there, and a prev
-    /// still installed under the old ID keeps what was chosen for it.
+    /// Renames the old desktop entry to Apochromatic's in the user's lists,
+    /// once Apochromatic's entry is installed and the old one is gone: a
+    /// default then never names an entry that is not there, and a `prev`
+    /// still installed keeps what was chosen for it.
     pub async fn move_old_defaults() {
         let flatpak = std::env::var_os("FLATPAK_ID").is_some();
         if (!flatpak && !entry_installed(&desktop_id())) || entry_installed(OLD_ID) {
@@ -150,7 +150,7 @@ mod platform {
             if updated != text
                 && let Err(error) = prev_store::atomic::write(&list, updated.as_bytes())
             {
-                eprintln!("prev: could not update {}: {error}", list.display());
+                eprintln!("Apochromatic: could not update {}: {error}", list.display());
             }
         }
     }
@@ -397,8 +397,8 @@ mod platform {
         fn CFArrayGetCount(array: *const c_void) -> isize;
     }
 
-    /// The bundle identifier prev's began with before its app ID became
-    /// run.prev, and the one it begins with now.
+    /// What the bundle identifier of `prev`, the app Apochromatic grew
+    /// from, begins with, and what Apochromatic's does.
     const OLD_PREFIX: &str = "io.github.scrambletools.prev";
     const NEW_PREFIX: &str = "io.github.ajhcs.Apochromatic";
 
@@ -456,9 +456,9 @@ mod platform {
         })
     }
 
-    /// Asks for this prev as the default for the types prev under its old
-    /// bundle identifier opened, once that app is gone. macOS asks the user
-    /// to confirm each, so this asks only once: a marker in prev's state
+    /// Asks for Apochromatic as the default for the types `prev` opened,
+    /// once that app is gone. macOS asks the user
+    /// to confirm each, so this asks only once: a marker in Apochromatic's state
     /// folder keeps a user who said no from being asked again.
     pub async fn move_old_defaults() {
         let Some(bundle) = bundle() else {
@@ -548,13 +548,12 @@ mod platform {
 
     use super::{Failure, Outcome, Status};
 
-    /// Settings' Default apps page for prev, as the installer registers it
+    /// Settings' Default apps page for Apochromatic, as the installer registers it
     /// under RegisteredApplications. Windows versions without the
     /// per-app page show the Default apps list.
     const PAGE: &str = "ms-settings:defaultapps?registeredAppUser=Apochromatic";
 
-    /// Windows names the default by prev.exe, which kept its name, so
-    /// nothing moves.
+    /// Windows lets only the user choose a default, so nothing moves.
     pub async fn move_old_defaults() {}
 
     pub async fn make_default() -> Result<Outcome, Failure> {
@@ -564,7 +563,7 @@ mod platform {
             .map_err(Failure::Other)
     }
 
-    /// Counts the extensions whose default app is this prev.exe.
+    /// Counts the extensions whose default app is this Apochromatic.exe.
     pub fn status() -> Option<Status> {
         let exe = std::env::current_exe().ok()?;
         let name = exe.file_name()?.to_string_lossy().to_lowercase();
@@ -607,13 +606,13 @@ mod platform {
 mod tests {
     use super::platform::set_defaults;
 
-    const ID: &str = "prev.desktop";
+    const ID: &str = "Apochromatic.desktop";
 
     #[test]
     fn an_empty_list_gets_the_section() {
         assert_eq!(
             set_defaults("", &["application/pdf", "image/png"], ID),
-            "[Default Applications]\napplication/pdf=prev.desktop\nimage/png=prev.desktop\n"
+            "[Default Applications]\napplication/pdf=Apochromatic.desktop\nimage/png=Apochromatic.desktop\n"
         );
     }
 
@@ -623,7 +622,7 @@ mod tests {
         let out = set_defaults(text, &["application/pdf", "image/png"], ID);
         assert_eq!(
             out,
-            "[Added Associations]\nimage/png=gimp.desktop;\n\n[Default Applications]\ntext/html=firefox.desktop\napplication/pdf=prev.desktop\nimage/png=prev.desktop\n\n[Removed Associations]\nimage/gif=eog.desktop;\n"
+            "[Added Associations]\nimage/png=gimp.desktop;\n\n[Default Applications]\ntext/html=firefox.desktop\napplication/pdf=Apochromatic.desktop\nimage/png=Apochromatic.desktop\n\n[Removed Associations]\nimage/gif=eog.desktop;\n"
         );
     }
 
@@ -636,17 +635,17 @@ mod tests {
         );
         assert_eq!(
             out,
-            "[Added Associations]\nimage/png=gimp.desktop;\n\n[Default Applications]\nimage/png=prev.desktop\n"
+            "[Added Associations]\nimage/png=gimp.desktop;\n\n[Default Applications]\nimage/png=Apochromatic.desktop\n"
         );
     }
 
     #[test]
     fn the_first_listed_default_counts() {
         use super::platform::default_in;
-        let text = "[Added Associations]\nimage/png=gimp.desktop;\n[Default Applications]\nimage/png=prev.desktop;gimp.desktop;\n";
+        let text = "[Added Associations]\nimage/png=gimp.desktop;\n[Default Applications]\nimage/png=Apochromatic.desktop;gimp.desktop;\n";
         assert_eq!(
             default_in(text, "image/png").as_deref(),
-            Some("prev.desktop")
+            Some("Apochromatic.desktop")
         );
         assert_eq!(default_in(text, "image/gif"), None);
     }
@@ -663,7 +662,7 @@ mod tests {
         let text = "[Added Associations]\napplication/pdf=old.desktop;\nimage/png=gimp.desktop;old.desktop;\n\n[Default Applications]\napplication/pdf=old.desktop\ntext/html=firefox.desktop\n# old.desktop=old.desktop\n";
         assert_eq!(
             rename_entry(text, "old.desktop", ID),
-            "[Added Associations]\napplication/pdf=prev.desktop;\nimage/png=gimp.desktop;prev.desktop;\n\n[Default Applications]\napplication/pdf=prev.desktop\ntext/html=firefox.desktop\n# old.desktop=old.desktop\n"
+            "[Added Associations]\napplication/pdf=Apochromatic.desktop;\nimage/png=gimp.desktop;Apochromatic.desktop;\n\n[Default Applications]\napplication/pdf=Apochromatic.desktop\ntext/html=firefox.desktop\n# old.desktop=old.desktop\n"
         );
     }
 
@@ -672,11 +671,11 @@ mod tests {
         use super::platform::rename_entry;
         assert_eq!(
             rename_entry(
-                "[Default Applications]\nimage/png=old.desktop;prev.desktop;\n",
+                "[Default Applications]\nimage/png=old.desktop;Apochromatic.desktop;\n",
                 "old.desktop",
                 ID
             ),
-            "[Default Applications]\nimage/png=prev.desktop;\n"
+            "[Default Applications]\nimage/png=Apochromatic.desktop;\n"
         );
     }
 

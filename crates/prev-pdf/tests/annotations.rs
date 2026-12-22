@@ -102,7 +102,7 @@ fn every_kind() -> Vec<Annotation> {
     }
     annotations[3].style.fill = Some(BLUE);
     annotations[3].style.dashed = true;
-    annotations[7].contents = "Hello from prev".into();
+    annotations[7].contents = "Hello from Apochromatic".into();
     annotations[7].style.font_size = 18.0;
     annotations[7].style.text_color = BLUE;
     annotations

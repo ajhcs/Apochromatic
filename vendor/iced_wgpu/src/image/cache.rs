@@ -539,7 +539,7 @@ mod worker {
                     Ok(job) => job,
                     Err(mpsc::TryRecvError::Disconnected) => return,
                     Err(mpsc::TryRecvError::Empty) => {
-                        // prev: a belt keeps buffers as large as the largest
+                        // Apochromatic: a belt keeps buffers as large as the largest
                         // picture. Nothing is left to upload, so let go.
                         self.belt = wgpu::util::StagingBelt::new(BELT_SIZE);
 

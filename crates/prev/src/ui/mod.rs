@@ -1,5 +1,5 @@
-//! prev's interface: scramble-ui, the controls and desktop integration, and
-//! prev's own toolbar and export dialog.
+//! Apochromatic's interface: scramble-ui, the controls and desktop integration, and
+//! Apochromatic's own toolbar and export dialog.
 
 pub use scramble_ui::*;
 

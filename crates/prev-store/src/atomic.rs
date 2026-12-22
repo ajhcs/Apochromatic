@@ -96,7 +96,10 @@ fn temp_sibling(path: &Path) -> PathBuf {
         .map(|name| name.to_string_lossy())
         .unwrap_or_default();
     let unique = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
-    path.with_file_name(format!(".{name}.prev-{}-{unique}.tmp", std::process::id()))
+    path.with_file_name(format!(
+        ".{name}.apochromatic-{}-{unique}.tmp",
+        std::process::id()
+    ))
 }
 
 #[cfg(test)]

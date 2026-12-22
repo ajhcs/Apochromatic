@@ -236,7 +236,7 @@ fn fast_page_sizes_match_loaded_pages() {
     assert_eq!(document.page_sizes().unwrap(), slow);
 
     // With the render corpus present, check every page of every file too.
-    let Some(corpus) = std::env::var_os("PREV_CORPUS").map(PathBuf::from) else {
+    let Some(corpus) = std::env::var_os("APOCHROMATIC_CORPUS").map(PathBuf::from) else {
         return;
     };
     for entry in std::fs::read_dir(corpus).unwrap() {

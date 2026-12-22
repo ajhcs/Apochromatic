@@ -5,7 +5,7 @@
 #
 #   scripts/dist-install.sh BINARY [DESTDIR] [PREFIX] [ID]
 #
-# BINARY is a release build made with PREV_PRODUCTION=1. DESTDIR is the
+# BINARY is a release build made with APOCHROMATIC_PRODUCTION=1. DESTDIR is the
 # staging root (empty for a direct install) and PREFIX defaults to /usr.
 # ID names the desktop entry, icon and metadata, io.github.ajhcs.Apochromatic unless given:
 # the Flatpak's is io.github.ajhcs.Apochromatic, as Flatpak ids take three parts.

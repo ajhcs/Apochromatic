@@ -190,7 +190,7 @@ impl WindowState {
     {
         let old_flags = this.window_flags;
         f(&mut this.window_flags);
-        // prev: see `hidden`.
+        // Apochromatic: see `hidden`.
         hidden::limit(&mut this.window_flags);
         let new_flags = this.window_flags;
 

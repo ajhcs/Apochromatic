@@ -191,10 +191,15 @@ fn build_info<'a>() -> Element<'a, Message> {
         prev::fl!(
             "settings-version",
             version = version,
-            build = env!("PREV_COMMIT")
+            build = env!("APOCHROMATIC_COMMIT")
         )
     } else {
-        let build = concat!(env!("PREV_COMMIT"), ", ", env!("PREV_BUILT"), " UTC");
+        let build = concat!(
+            env!("APOCHROMATIC_COMMIT"),
+            ", ",
+            env!("APOCHROMATIC_BUILT"),
+            " UTC"
+        );
         prev::fl!(
             "settings-version-development",
             version = version,

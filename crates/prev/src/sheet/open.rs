@@ -1,5 +1,5 @@
 //! The one place a file becomes sheets: the engines of `prev-sheet` for
-//! delimited text, Excel, Numbers and datasets, and, for development, `PREV_FAKE_SHEET`, which
+//! delimited text, Excel, Numbers and datasets, and, for development, `APOCHROMATIC_FAKE_SHEET`, which
 //! stands in for them with a made-up sheet (see `fake`).
 
 use std::path::Path;
@@ -58,9 +58,9 @@ impl Workbook {
     }
 }
 
-/// The row count asked for with `PREV_FAKE_SHEET`, if it is set.
+/// The row count asked for with `APOCHROMATIC_FAKE_SHEET`, if it is set.
 fn fake_rows() -> Option<u64> {
-    let value = std::env::var("PREV_FAKE_SHEET").ok()?;
+    let value = std::env::var("APOCHROMATIC_FAKE_SHEET").ok()?;
     Some(value.trim().parse().unwrap_or(fake::ROWS))
 }
 

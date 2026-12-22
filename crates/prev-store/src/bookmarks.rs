@@ -1,5 +1,5 @@
 //! Per-document page bookmarks, keyed by the document's canonical path,
-//! in the file the settings name (`$XDG_DATA_HOME/prev/bookmarks.toml` by
+//! in the file the settings name (`$XDG_DATA_HOME/Apochromatic/bookmarks.toml` by
 //! default).
 
 use std::io;

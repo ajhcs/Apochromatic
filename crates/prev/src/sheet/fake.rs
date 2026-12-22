@@ -3,7 +3,7 @@
 //! wrapped cells, a frozen row and column, hidden and sized columns, and a
 //! row count that is only an estimate while the map "runs".
 //!
-//! Chosen by setting `PREV_FAKE_SHEET` (to a row count, or to anything for
+//! Chosen by setting `APOCHROMATIC_FAKE_SHEET` (to a row count, or to anything for
 //! 26 million) when a spreadsheet or CSV file is opened.
 
 use std::ops::Range;

@@ -1,11 +1,12 @@
-//! prev's updates from its GitHub releases, through scramble-ui's updater.
+//! Apochromatic's updates from its GitHub releases, through scramble-ui's updater.
 
 use scramble_ui::update::{App, Install, Kind, MacFormat, Updater};
 
-/// The public half of prev's update key, which signs each release's manifest.
+/// The public half of the key that signs each release's manifest. It came with
+/// `prev` and belongs to Scramble Tools; a release of ours needs its own.
 const KEY: &str = "b3efea1158133cc97059fd4539f1e2acc9d53114419d1b2113392ea59e4d7923";
 
-/// The installs prev updates itself; Homebrew, Arch and Flatpak installs get a notice.
+/// The installs Apochromatic updates itself; Homebrew, Arch and Flatpak installs get a notice.
 const INSTALLS: &[Kind] = &[
     Kind::WindowsMsi,
     Kind::WindowsZip,
@@ -17,8 +18,8 @@ const INSTALLS: &[Kind] = &[
     Kind::Rpm,
 ];
 
-/// prev's Arch package builds from its release's PKGBUILD, as the AUR has none.
-const ARCH: &str = "mkdir -p prev-update && cd prev-update && curl -fLO 'https://github.com/ajhcs/Apochromatic/releases/latest/download/{PKGBUILD,prev.install}' && makepkg -si";
+/// Apochromatic's Arch package builds from its release's PKGBUILD, as the AUR has none.
+const ARCH: &str = "mkdir -p apochromatic-update && cd apochromatic-update && curl -fLO 'https://github.com/ajhcs/Apochromatic/releases/latest/download/{PKGBUILD,apochromatic.install}' && makepkg -si";
 
 pub const APP: App = App {
     name: "Apochromatic",

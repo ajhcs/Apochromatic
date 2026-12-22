@@ -1,4 +1,4 @@
-//! prev: files macOS asks the application to open.
+//! Apochromatic: files macOS asks the application to open.
 //!
 //! Finder, the Dock and `open` hand a Mac application its files through
 //! the application delegate's `application:openURLs:`, not as arguments,

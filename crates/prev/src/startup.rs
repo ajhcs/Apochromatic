@@ -71,7 +71,7 @@ pub fn mark(step: &str) {
 /// is made. The first text waits for it to finish.
 pub fn load_fonts() {
     let started = std::thread::Builder::new()
-        .name("prev-ui-fonts".into())
+        .name("ui-fonts".into())
         .spawn(|| {
             let _ = iced::advanced::graphics::text::font_system();
         });
@@ -91,7 +91,7 @@ impl iced::Executor for Executor {
     fn new() -> io::Result<Self> {
         iced::futures::executor::ThreadPool::builder()
             .pool_size(FUTURE_THREADS)
-            .name_prefix("prev-futures-")
+            .name_prefix("futures-")
             .create()
             .map(Self)
     }

@@ -1,7 +1,7 @@
 {
-  "name": "prev-libheif",
+  "name": "apochromatic-libheif",
   "version-string": "0",
-  "description": "The libheif prev.exe loads: decoding only, HEIC through libde265 and AVIF through aom",
+  "description": "The libheif Apochromatic.exe loads: decoding only, HEIC through libde265 and AVIF through aom",
   "dependencies": [
     {
       "name": "libheif",

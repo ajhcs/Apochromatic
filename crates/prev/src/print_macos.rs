@@ -1,6 +1,6 @@
 //! Printing on macOS: AppKit's print panel and print operation, with a
 //! view that draws each page as MuPDF renders it, so the panel's preview
-//! and the printout match what prev shows on screen. Each page is scaled
+//! and the printout match what Apochromatic shows on screen. Each page is scaled
 //! to fit the printable area of the paper chosen in the panel.
 
 #![allow(unsafe_code)]
@@ -37,7 +37,7 @@ pub struct Pages {
 define_class!(
     #[unsafe(super(NSView))]
     #[thread_kind = MainThreadOnly]
-    #[name = "PrevPrintView"]
+    #[name = "ApochromaticPrintView"]
     #[ivars = Pages]
     struct PrintView;
 

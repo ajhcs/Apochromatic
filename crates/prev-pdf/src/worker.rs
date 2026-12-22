@@ -94,7 +94,7 @@ impl RenderPool {
         for index in 0..threads.max(1) {
             let pool = Arc::clone(&pool);
             std::thread::Builder::new()
-                .name(format!("prev-render-{index}"))
+                .name(format!("render-{index}"))
                 .spawn(move || pool.run())
                 .expect("spawn render thread");
         }
@@ -378,7 +378,7 @@ impl DocumentHandle {
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_default();
         std::thread::Builder::new()
-            .name(format!("prev-doc-{name}"))
+            .name(format!("doc-{name}"))
             .spawn(move || {
                 let document = match engine.open(&path) {
                     Ok(document) => document,

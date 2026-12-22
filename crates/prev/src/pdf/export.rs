@@ -659,18 +659,18 @@ mod tests {
     }
 
     /// Times exporting a real PDF, one page at a time and in parallel:
-    /// `PREV_EXPORT_PDF=file.pdf` (and `PREV_EXPORT_PAGES=60` to stop there)
+    /// `APOCHROMATIC_EXPORT_PDF=file.pdf` (and `APOCHROMATIC_EXPORT_PAGES=60` to stop there)
     /// `cargo test --release -p apochromatic
     /// export_timing -- --ignored --nocapture`.
     #[test]
-    #[ignore = "needs a PDF of 50 pages or more in PREV_EXPORT_PDF"]
+    #[ignore = "needs a PDF of 50 pages or more in APOCHROMATIC_EXPORT_PDF"]
     fn export_timing() {
         use prev_pdf::engine::Engine;
-        let path = std::env::var_os("PREV_EXPORT_PDF").expect("PREV_EXPORT_PDF");
+        let path = std::env::var_os("APOCHROMATIC_EXPORT_PDF").expect("APOCHROMATIC_EXPORT_PDF");
         let document = prev_pdf::mupdf_engine::MupdfEngine
             .open(Path::new(&path))
             .unwrap();
-        let cap = std::env::var("PREV_EXPORT_PAGES")
+        let cap = std::env::var("APOCHROMATIC_EXPORT_PAGES")
             .ok()
             .and_then(|pages| pages.parse().ok())
             .unwrap_or(usize::MAX);

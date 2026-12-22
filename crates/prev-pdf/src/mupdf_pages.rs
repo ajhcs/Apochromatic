@@ -520,7 +520,7 @@ pub(crate) fn extract_pages(document: &PdfDocument, pages: &[usize]) -> Result<V
     write(&extracted, rewrite_options())
 }
 
-/// The id prev gives an annotation object: `/NM`, or its object number.
+/// The id Apochromatic gives an annotation object: `/NM`, or its object number.
 fn annotation_id(annot: &PdfObject) -> Option<String> {
     if let Some(name) = annot
         .get_dict("NM")
@@ -885,7 +885,7 @@ fn name(object: &PdfObject, key: &str) -> Option<Vec<u8>> {
     None
 }
 
-/// Color components of an image's color space, for the ones prev can
+/// Color components of an image's color space, for the ones Apochromatic can
 /// write as JPEG: gray and RGB, device or ICC based.
 fn components(image: &PdfObject) -> Option<u8> {
     let space = image.get_dict("ColorSpace").ok()??;
@@ -910,7 +910,7 @@ fn components(image: &PdfObject) -> Option<u8> {
     None
 }
 
-/// The image's pixels, 8 bits per component, when prev can recompress it.
+/// The image's pixels, 8 bits per component, when Apochromatic can recompress it.
 fn image_pixels(image: &PdfObject, width: u32, height: u32, components: u8) -> Option<Vec<u8>> {
     let bits = image.get_dict("BitsPerComponent").ok()??.as_int().ok()?;
     if bits != 8 {

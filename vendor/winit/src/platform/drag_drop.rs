@@ -1,4 +1,4 @@
-//! prev: drags over a window, for the application to handle itself.
+//! Apochromatic: drags over a window, for the application to handle itself.
 //!
 //! winit's macOS window takes only file names from a drag. With a hook
 //! set, the window's dragging destination methods call it instead, with

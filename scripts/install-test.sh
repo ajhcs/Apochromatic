@@ -58,7 +58,7 @@ case $kind in
 deb)
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -qq
-    apt-get install -y -qq --no-install-recommends "$(one "prev_*_$(dpkg --print-architecture).deb")"
+    apt-get install -y -qq --no-install-recommends "$(one "apochromatic_*_$(dpkg --print-architecture).deb")"
     installed
     linked /usr/bin/Apochromatic
     loads

@@ -1,4 +1,4 @@
-//! prev: drawing on the CPU until the GPU is wanted and ready.
+//! Apochromatic: drawing on the CPU until the GPU is wanted and ready.
 //!
 //! Loading a graphics driver takes hundreds of milliseconds and more memory
 //! than all the rest of the app. Here the secondary renderer draws from the

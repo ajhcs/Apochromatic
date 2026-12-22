@@ -49,7 +49,7 @@ impl SaveFormat {
     }
 
     /// The format an edited file is written back in, or `None` when it can
-    /// only be exported: formats prev cannot encode, would lose range in
+    /// only be exported: formats Apochromatic cannot encode, would lose range in
     /// (HDR, RAW), or animations.
     pub fn for_saving(format: ImageFormat, animated: bool) -> Option<Self> {
         if animated {
@@ -419,7 +419,7 @@ mod tests {
             .unwrap()
             .display_value()
             .to_string();
-        assert_eq!(make, "\"prevcam\"");
+        assert_eq!(make, "\"testcam\"");
         let orientation = exif
             .get_field(exif::Tag::Orientation, exif::In::PRIMARY)
             .unwrap();

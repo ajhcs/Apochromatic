@@ -78,7 +78,7 @@ impl Pipeline {
         );
     }
 
-    /// prev: draws an upright, opaque picture by way of `blit`. Bounds are
+    /// Apochromatic: draws an upright, opaque picture by way of `blit`. Bounds are
     /// in pixels.
     pub fn draw_upright(
         &mut self,

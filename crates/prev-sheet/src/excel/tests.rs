@@ -11,8 +11,10 @@ impl Temp {
     fn new(name: &str, bytes: &[u8]) -> Self {
         static COUNT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
         let id = COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let path =
-            std::env::temp_dir().join(format!("prev-sheet-{}-{id}-{name}", std::process::id()));
+        let path = std::env::temp_dir().join(format!(
+            "apochromatic-sheet-{}-{id}-{name}",
+            std::process::id()
+        ));
         std::fs::File::create(&path)
             .and_then(|mut file| file.write_all(bytes))
             .unwrap();

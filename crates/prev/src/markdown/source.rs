@@ -91,7 +91,7 @@ pub struct Source {
     saving: Option<u64>,
     /// The last save failed; the next change tries again.
     failed: bool,
-    /// The text prev last wrote, to tell its own writes from changes made elsewhere.
+    /// The text Apochromatic last wrote, to tell its own writes from changes made elsewhere.
     pub written: Option<Arc<str>>,
     /// The file as it was is kept for Revert To.
     pub kept: bool,

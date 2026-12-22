@@ -160,7 +160,7 @@ impl FontSystem {
         }
 
         let _ = self.raw.db_mut().load_font_source(
-            // prev: a font in the program itself is not copied out of it.
+            // Apochromatic: a font in the program itself is not copied out of it.
             cosmic_text::fontdb::Source::Binary(Arc::new(bytes)),
         );
         note_upright(self.raw.db());
@@ -242,7 +242,7 @@ pub fn align(
 
             needs_relayout = true;
         } else if let Some(line) = buffer.lines.first_mut() {
-            // prev: keep the relayout right to left text needs, or a line
+            // Apochromatic: keep the relayout right to left text needs, or a line
             // laid out in unbounded width keeps its glyphs at infinity.
             needs_relayout |= line.set_align(None);
         }

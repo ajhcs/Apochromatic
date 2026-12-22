@@ -81,7 +81,7 @@ jobs:
             echo "binary=target/release/Apochromatic" >>"$GITHUB_OUTPUT"
           fi
         env:
-          PREV_PRODUCTION: '1'
+          APOCHROMATIC_PRODUCTION: '1'
           TARGET: ${{ matrix.target }}
       - name: Check that it runs
         run: |
@@ -195,7 +195,7 @@ jobs:
       - name: Build
         run: cargo build --release --locked -p apochromatic
         env:
-          PREV_PRODUCTION: '1'
+          APOCHROMATIC_PRODUCTION: '1'
       # Apochromatic.exe is a Windows GUI program, which PowerShell would not wait
       # for.
       - name: Check that it runs
@@ -211,7 +211,7 @@ jobs:
           path: vcpkg_installed
           key: vcpkg-libheif-${{ matrix.arch }}-${{ hashFiles('packaging/windows/vcpkg/**') }}
       - name: libheif
-        run: vcpkg install --x-manifest-root=packaging\windows\vcpkg --x-install-root=vcpkg_installed --triplet ${{ matrix.arch }}-windows-prev
+        run: vcpkg install --x-manifest-root=packaging\windows\vcpkg --x-install-root=vcpkg_installed --triplet ${{ matrix.arch }}-windows-apochromatic
       # With the Visual C++ runtime they load, which a Windows without its
       # Redistributable lacks; the check fails if they load any other DLL
       # that neither ships nor comes with Windows.
@@ -220,7 +220,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item target\release\Apochromatic.exe dist\
-          Copy-Item vcpkg_installed\${{ matrix.arch }}-windows-prev\bin\heif.dll dist\
+          Copy-Item vcpkg_installed\${{ matrix.arch }}-windows-apochromatic\bin\heif.dll dist\
           python -m pip install --quiet pefile
           python packaging\windows\check-dlls.py dist --bundle-crt ${{ matrix.arch }}
           if ($LASTEXITCODE -ne 0) { throw "check-dlls.py failed" }
@@ -289,10 +289,9 @@ jobs:
   macos:
     # Apochromatic.app in a disk image, for Apple Silicon and for Intel Macs, the
     # Intel one cross-compiled on Apple Silicon and started under Rosetta.
-    # Once the repository variable MACOSprevIDENTITY is set (see
-    # docs/RELEASING.md), the app and the disk image carry Scramble Tools'
-    # Developer ID signature and are notarized; until then the app is
-    # signed ad hoc. The certificate and the App Store Connect API key are
+    # Once the repository variable MACOS_APP_IDENTITY is set (see
+    # docs/RELEASING.md), the app and the disk image carry that Developer
+    # ID signature and are notarized; until then the app is signed ad hoc. The certificate and the App Store Connect API key are
     # secrets of the environment "release".
     if: ${{ !inputs.only || inputs.only == 'all' || inputs.only == 'macos' }}
     environment: release
@@ -306,7 +305,7 @@ jobs:
             target: x86_64-apple-darwin
     runs-on: macos-15
     env:
-      SIGNING: ${{ vars.MACOSprevIDENTITY != '' }}
+      SIGNING: ${{ vars.MACOS_APP_IDENTITY != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -334,10 +333,10 @@ jobs:
       - if: env.SIGNING == 'true'
         name: Signing keychain
         env:
-          APP_P12: ${{ secrets.MACOSprevP12 }}
+          APP_P12: ${{ secrets.MACOS_APP_P12 }}
           P12_PASSWORD: ${{ secrets.MACOS_P12_PASSWORD }}
           NOTARY_KEY: ${{ secrets.APPLE_API_KEY }}
-          APP_IDENTITY: ${{ vars.MACOSprevIDENTITY }}
+          APP_IDENTITY: ${{ vars.MACOS_APP_IDENTITY }}
           NOTARY_KEY_ID: ${{ vars.APPLE_API_KEY_ID }}
           NOTARY_ISSUER: ${{ vars.APPLE_API_ISSUER }}
         run: |
@@ -356,17 +355,17 @@ jobs:
           security find-identity -v "$keychain"
           printf '%s' "$NOTARY_KEY" | base64 --decode >"$RUNNER_TEMP/notary.p8"
           {
-            echo "PREV_SIGN_KEYCHAIN=$keychain"
-            echo "PREV_SIGN_KEYCHAIN_PASSWORD=$password"
-            echo "PREV_SIGN_IDENTITY=$APP_IDENTITY"
-            echo "PREV_NOTARY_KEY=$RUNNER_TEMP/notary.p8"
-            echo "PREV_NOTARY_KEY_ID=$NOTARY_KEY_ID"
-            echo "PREV_NOTARY_ISSUER=$NOTARY_ISSUER"
+            echo "APOCHROMATIC_SIGN_KEYCHAIN=$keychain"
+            echo "APOCHROMATIC_SIGN_KEYCHAIN_PASSWORD=$password"
+            echo "APOCHROMATIC_SIGN_IDENTITY=$APP_IDENTITY"
+            echo "APOCHROMATIC_NOTARY_KEY=$RUNNER_TEMP/notary.p8"
+            echo "APOCHROMATIC_NOTARY_KEY_ID=$NOTARY_KEY_ID"
+            echo "APOCHROMATIC_NOTARY_ISSUER=$NOTARY_ISSUER"
           } >>"$GITHUB_ENV"
       - name: App and disk image
         run: packaging/macos/bundle.sh --arch ${{ matrix.arch }} --dmg --out dist
         env:
-          PREV_PRODUCTION: '1'
+          APOCHROMATIC_PRODUCTION: '1'
       - name: Check that it runs
         run: |
           version=$(dist/Apochromatic.app/Contents/MacOS/Apochromatic --version)
@@ -382,11 +381,11 @@ jobs:
         name: Check the signatures
         run: |
           codesign --verify --strict --deep --verbose=2 dist/Apochromatic.app
-          codesign -dvv dist/Apochromatic.app 2>&1 | grep -Fx "Authority=$PREV_SIGN_IDENTITY"
+          codesign -dvv dist/Apochromatic.app 2>&1 | grep -Fx "Authority=$APOCHROMATIC_SIGN_IDENTITY"
           for library in dist/Apochromatic.app/Contents/Frameworks/*.dylib; do
-            codesign -dvv "$library" 2>&1 | grep -Fqx "Authority=$PREV_SIGN_IDENTITY"
+            codesign -dvv "$library" 2>&1 | grep -Fqx "Authority=$APOCHROMATIC_SIGN_IDENTITY"
           done
-          codesign -dvv dist/*.dmg 2>&1 | grep -Fx "Authority=$PREV_SIGN_IDENTITY"
+          codesign -dvv dist/*.dmg 2>&1 | grep -Fx "Authority=$APOCHROMATIC_SIGN_IDENTITY"
           # Apple's ticket servers sometimes drop the connection, so a
           # ticket is checked again before failing.
           for target in dist/Apochromatic.app dist/*.dmg; do
@@ -421,8 +420,8 @@ jobs:
             "https://github.com/${GITHUB_REPOSITORY}/archive/refs/tags/${GITHUB_REF_NAME}.tar.gz"
           sum=$(sha256sum source.tar.gz | cut -d' ' -f1)
           mkdir -p aur
-          sed "s/^sha256sums=('SKIP')/sha256sums=('$sum')/" packaging/arch/prev/PKGBUILD >aur/PKGBUILD
-          cp packaging/arch/prev/prev.install aur/
+          sed "s/^sha256sums=('SKIP')/sha256sums=('$sum')/" packaging/arch/apochromatic/PKGBUILD >aur/PKGBUILD
+          cp packaging/arch/apochromatic/apochromatic.install aur/
       - uses: actions/upload-artifact@v4
         with:
           name: aur

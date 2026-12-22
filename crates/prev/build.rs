@@ -1,10 +1,10 @@
-//! Rebuilds prev when its translations change, and records the commit
+//! Rebuilds Apochromatic when its translations change, and records the commit
 //! and time it is built from for its version line. On Windows, also puts
 //! Apochromatic's icon and version details into Apochromatic.exe, for Explorer, the
 //! taskbar and Alt+Tab; other systems take their icons from the desktop
 //! entry.
 
-/// The commit prev is built from, with `+` when the working tree has
+/// The commit Apochromatic is built from, with `+` when the working tree has
 /// changes: from git, or from a `BUILD` file beside the workspace for
 /// copies of the source without `.git`.
 fn commit() -> String {
@@ -53,8 +53,8 @@ fn built_at() -> String {
 }
 
 fn main() {
-    println!("cargo:rustc-env=PREV_COMMIT={}", commit());
-    println!("cargo:rustc-env=PREV_BUILT={}", built_at());
+    println!("cargo:rustc-env=APOCHROMATIC_COMMIT={}", commit());
+    println!("cargo:rustc-env=APOCHROMATIC_BUILT={}", built_at());
     // So the commit and time follow every change, not only these files.
     for path in [
         "../../.git/HEAD",
@@ -67,7 +67,7 @@ fn main() {
     }
     let app_icon = "../../packaging/windows/ICO/Apochromatic.ico";
     println!("cargo:rerun-if-changed={app_icon}");
-    // The translations are embedded when prev compiles; a new or changed
+    // The translations are embedded when Apochromatic compiles; a new or changed
     // language file must rebuild it.
     println!("cargo:rerun-if-changed=../../i18n");
     let windows = std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows");
@@ -79,10 +79,7 @@ fn main() {
     resource
         .set_icon(app_icon)
         .set("ProductName", "Apochromatic")
-        .set(
-            "FileDescription",
-            "Apochromatic, Universal File Viewer",
-        )
+        .set("FileDescription", "Apochromatic, Universal File Viewer")
         .set("CompanyName", "ajhcs")
         .set(
             "LegalCopyright",

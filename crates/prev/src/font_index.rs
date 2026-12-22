@@ -21,11 +21,9 @@ pub fn keep() {
 pub fn warm() {
     static ONCE: Once = Once::new();
     ONCE.call_once(|| {
-        let started = std::thread::Builder::new()
-            .name("prev-fonts".into())
-            .spawn(|| {
-                let _ = prev_pdf::fonts::book().find("Segoe UI", prev_fonts::Style::default());
-            });
+        let started = std::thread::Builder::new().name("fonts".into()).spawn(|| {
+            let _ = prev_pdf::fonts::book().find("Segoe UI", prev_fonts::Style::default());
+        });
         // Without the thread the index is read when first needed.
         drop(started);
     });

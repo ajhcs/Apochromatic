@@ -6,7 +6,7 @@
 use std::time::Duration;
 
 /// How often the keyboard layout is looked at. Neither X11, Wayland (as
-/// winit passes it on) nor Windows sends prev a change it can wait for.
+/// winit passes it on) nor Windows sends Apochromatic a change it can wait for.
 const POLL: Duration = Duration::from_millis(250);
 
 /// Whether the keyboard layout in use types a right to left script, or
@@ -146,7 +146,7 @@ pub fn keyboard_right_to_left() -> Option<bool> {
 pub fn keyboard_changes() -> impl iced::futures::Stream<Item = Option<bool>> {
     let (mut sender, receiver) = iced::futures::channel::mpsc::channel(4);
     std::thread::Builder::new()
-        .name("prev keyboard layout".into())
+        .name("keyboard layout".into())
         .spawn(move || {
             let mut last = None;
             loop {

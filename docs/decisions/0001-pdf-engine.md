@@ -5,7 +5,7 @@ Date: 2026-09-25. Status: accepted.
 ## Decision
 
 Use MuPDF (via the `mupdf` crate) behind an internal `PdfEngine` trait.
-prev is licensed AGPL-3.0-or-later as a result.
+Apochromatic is licensed AGPL-3.0-or-later as a result.
 
 ## Options considered
 
@@ -28,7 +28,7 @@ prev is licensed AGPL-3.0-or-later as a result.
 
 ## Consequences
 
-- prev is AGPL-3.0-or-later. LGPL dependencies (rawler, libheif) are fine.
+- Apochromatic is AGPL-3.0-or-later. LGPL dependencies (rawler, libheif) are fine.
 - Artifex holds the MuPDF copyright and could relicense future versions.
   Released AGPL versions stay AGPL; the engine trait allows adding a PDFium
   implementation if needed.
@@ -92,7 +92,7 @@ depend on installed fonts; only first 5 pages at 100 dpi.
 
 ## Later: Windows and macOS (2026-09)
 
-prev now also runs on Windows and macOS, so the reason above that a Linux
+Apochromatic now also runs on Windows and macOS, so the reason above that a Linux
 only scope removed PDFium's cross-platform advantage no longer holds.
 MuPDF built with MSVC and with Apple's clang through `mupdf-sys` without
 changes, and the decision stands.

@@ -1,5 +1,5 @@
 //! Compares RAW rendering with the camera's JPEG: writes, for each file
-//! given, a PNG with rawler's plain development, prev's matched curve and
+//! given, a PNG with rawler's plain development, Apochromatic's matched curve and
 //! the camera preview side by side.
 //!
 //! cargo run --release --example raw_look -- photo.cr2 [out-dir]
@@ -29,7 +29,7 @@ fn main() {
             .to_dynamic_image()
             .expect("image");
         let started = std::time::Instant::now();
-        let decoded = prev_image::decode::decode(&bytes, ImageFormat::Raw).expect("prev decode");
+        let decoded = prev_image::decode::decode(&bytes, ImageFormat::Raw).expect("decode");
         let elapsed = started.elapsed();
         let frame = &decoded.frames[0];
         let matched = DynamicImage::ImageRgba8(
@@ -69,7 +69,7 @@ fn main() {
         let target = std::path::Path::new(&out).join(format!("{name}.look.png"));
         sheet.save(&target).expect("save");
         println!(
-            "{name}: prev decode {elapsed:.2?}, camera preview {:?} -> {}",
+            "{name}: Apochromatic decode {elapsed:.2?}, camera preview {:?} -> {}",
             camera.map(|c| (c.width(), c.height())),
             target.display()
         );

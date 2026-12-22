@@ -1,5 +1,5 @@
-//! Drag and drop, both ways: what drops onto prev bring, in the types
-//! Paste reads, and the drags prev starts, of pages, text and images.
+//! Drag and drop, both ways: what drops onto Apochromatic bring, in the types
+//! Paste reads, and the drags Apochromatic starts, of pages, text and images.
 //! The platform side is in `dnd`.
 
 use std::path::{Path, PathBuf};
@@ -36,7 +36,7 @@ const NAMED_BYTES: &str = "application/octet-stream;name=";
 /// Largest image fetched for a drop that brings only its web address.
 const MAX_DOWNLOAD: u64 = 64 << 20;
 
-/// The types drops are taken in, most preferred first: prev's pages,
+/// The types drops are taken in, most preferred first: Apochromatic's pages,
 /// images, a file's contents from a browser, files, then text.
 pub fn accepted_types() -> Vec<String> {
     let named_bytes = format!("{NAMED_BYTES}*");
@@ -52,7 +52,7 @@ pub fn accepted_types() -> Vec<String> {
 /// What a drop brought.
 #[derive(Debug, Clone)]
 pub enum Dropped {
-    /// Pages dragged from a prev window, as a PDF.
+    /// Pages dragged from an Apochromatic window, as a PDF.
     Pages(Arc<Vec<u8>>),
     Image(Bitmap),
     Files(Vec<PathBuf>),
@@ -331,12 +331,12 @@ pub fn icon_from_handle(handle: &iced::widget::image::Handle) -> Option<Icon> {
 }
 
 /// Where files for drags are written: the cache folder, which other apps
-/// can read even when prev runs in a sandbox (a Flatpak's own temporary
+/// can read even when Apochromatic runs in a sandbox (a Flatpak's own temporary
 /// folder is private), else the temporary folder.
 fn drag_folder() -> PathBuf {
     match prev_store::paths::cache_dir() {
         Some(cache) => cache.join("drag"),
-        None => std::env::temp_dir().join(format!("prev-drag-{}", std::process::id())),
+        None => std::env::temp_dir().join(format!("apochromatic-drag-{}", std::process::id())),
     }
 }
 
@@ -351,7 +351,7 @@ pub fn temp_file(name: &str, bytes: &[u8]) -> Option<PathBuf> {
     Some(path)
 }
 
-/// Removes the folder of drag files, for when prev quits.
+/// Removes the folder of drag files, for when Apochromatic quits.
 pub fn clean_up() {
     let _ = std::fs::remove_dir_all(drag_folder());
 }

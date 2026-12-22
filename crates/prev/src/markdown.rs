@@ -892,7 +892,7 @@ impl MarkdownWindow {
             .then(|| self.save())
     }
 
-    /// Saves edits not yet in the file before returning, as prev quits.
+    /// Saves edits not yet in the file before returning, as Apochromatic quits.
     pub fn flush_now(&mut self) {
         if !self.source.as_ref().is_some_and(source::Source::unsaved) {
             return;
@@ -4477,14 +4477,17 @@ mod tests {
 
     #[test]
     fn host_names_are_web_addresses() {
-        assert_eq!(web_address("prev.run"), Some("https://prev.run".into()));
+        assert_eq!(
+            web_address("example.run"),
+            Some("https://example.run".into())
+        );
         assert_eq!(
             web_address("www.example.org/a?b#c"),
             Some("https://www.example.org/a?b#c".into())
         );
         assert_eq!(web_address("images/a.png"), None);
-        assert_eq!(web_address("./prev.run"), None);
-        assert_eq!(web_address("https://prev.run"), None);
+        assert_eq!(web_address("./example.run"), None);
+        assert_eq!(web_address("https://example.run"), None);
         assert_eq!(web_address("#heading"), None);
         assert_eq!(web_address("v1.2"), None);
     }

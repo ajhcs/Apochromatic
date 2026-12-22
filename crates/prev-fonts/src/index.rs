@@ -11,7 +11,7 @@ use crate::info::{Entry, entries_for};
 use crate::map_file;
 use crate::subst::Kind;
 
-const MAGIC: &str = "prev-fonts index 2";
+const MAGIC: &str = "Apochromatic font index 2";
 const MAX_DEPTH: usize = 8;
 const MAX_FILES: usize = 100_000;
 const FONT_EXTENSIONS: &[&str] = &["ttf", "otf", "ttc", "otc"];

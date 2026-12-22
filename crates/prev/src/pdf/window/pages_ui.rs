@@ -32,7 +32,7 @@ fn clipboard() -> Option<(Arc<Vec<u8>>, usize)> {
     CLIPBOARD.lock().ok()?.clone()
 }
 
-/// Whether pages were copied in this run of prev.
+/// Whether pages were copied in this run of Apochromatic.
 pub(super) fn has_copied_pages() -> bool {
     clipboard().is_some()
 }

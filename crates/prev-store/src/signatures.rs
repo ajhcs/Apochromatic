@@ -1,5 +1,5 @@
 //! The signature library: images of the user's signatures, kept for reuse
-//! in the folder the settings name (`$XDG_DATA_HOME/prev/signatures/` by
+//! in the folder the settings name (`$XDG_DATA_HOME/Apochromatic/signatures/` by
 //! default), one PNG each plus an index with their descriptions, in the
 //! order they were made.
 

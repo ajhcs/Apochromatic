@@ -179,7 +179,7 @@ impl Printout {
                 .finish()
                 .map_err(|error| failed(error.describe()))?;
             let file = tempfile::Builder::new()
-                .prefix("prev-print-")
+                .prefix("apochromatic-print-")
                 .suffix(".pdf")
                 .tempfile()
                 .map_err(|error| failed(error.to_string()))?;

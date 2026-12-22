@@ -1,6 +1,6 @@
 //! Saved versions of documents, for "Revert To". Each document gets a
 //! folder in the version history folder the settings name
-//! (`$XDG_DATA_HOME/prev/versions/` by default), named by a hash of its
+//! (`$XDG_DATA_HOME/Apochromatic/versions/` by default), named by a hash of its
 //! path, holding copies of earlier contents and an index.
 
 use std::io;

@@ -351,7 +351,7 @@ impl core::text::Paragraph for Paragraph {
     fn grapheme_position(&self, line: usize, index: usize) -> Option<Point> {
         use unicode_segmentation::UnicodeSegmentation;
 
-        // prev: the cursor before the grapheme at `index`, in either
+        // Apochromatic: the cursor before the grapheme at `index`, in either
         // direction. The glyphs are in visual order, so the grapheme is
         // found by its byte offset in the line's text, and a right to left
         // glyph is entered from its right edge.

@@ -1,5 +1,5 @@
-//! HEIC and AVIF through the system libheif, loaded at run time so prev
-//! neither links nor ships it. HEVC is patent encumbered, so prev only ever
+//! HEIC and AVIF through the system libheif, loaded at run time so Apochromatic
+//! neither links nor ships it. HEVC is patent encumbered, so Apochromatic only ever
 //! decodes through whatever the system provides.
 
 #![allow(unsafe_code)]
@@ -14,7 +14,7 @@ use crate::decode::{DecodeError, Decoded, Frame, Result};
 
 #[cfg(not(any(windows, target_os = "macos")))]
 const LIBRARY_NAMES: &[&str] = &["libheif.so.1", "libheif.so"];
-/// The copy in prev.app's Frameworks folder, else Homebrew's (Apple
+/// The copy in Apochromatic.app's Frameworks folder, else Homebrew's (Apple
 /// Silicon, then Intel).
 #[cfg(target_os = "macos")]
 const LIBRARY_NAMES: &[&str] = &[
@@ -23,7 +23,7 @@ const LIBRARY_NAMES: &[&str] = &[
     "/usr/local/lib/libheif.1.dylib",
     "libheif.1.dylib",
 ];
-/// Found beside prev.exe or on the PATH, when a build ships it.
+/// Found beside Apochromatic.exe or on the PATH, when a build ships it.
 #[cfg(windows)]
 const LIBRARY_NAMES: &[&str] = &["libheif.dll", "heif.dll"];
 /// Color profiles larger than this are not worth reading.

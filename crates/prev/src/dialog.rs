@@ -230,7 +230,7 @@ mod native {
     const SVG: &[&str] = &["svg", "svgz"];
 
     /// The folder the last dialog ended in, where the next one starts;
-    /// Documents until then, rather than wherever prev was started from.
+    /// Documents until then, rather than wherever Apochromatic was started from.
     static LAST_FOLDER: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);
 
     /// A run that is to show nothing gets every dialog cancelled.

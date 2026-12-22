@@ -199,7 +199,7 @@ pub fn locate(frame: &Frame, bars: &Bars, point: Point) -> Spot {
     }
 }
 
-/// Frame timings, for `PREV_GRID_STATS`.
+/// Frame timings, for `APOCHROMATIC_GRID_STATS`.
 static DRAWS: AtomicU64 = AtomicU64::new(0);
 static DRAW_NANOS: AtomicU64 = AtomicU64::new(0);
 static WORST_NANOS: AtomicU64 = AtomicU64::new(0);
@@ -207,7 +207,7 @@ static TEXTS: AtomicU64 = AtomicU64::new(0);
 
 fn stats_enabled() -> bool {
     static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ENABLED.get_or_init(|| std::env::var_os("PREV_GRID_STATS").is_some())
+    *ENABLED.get_or_init(|| std::env::var_os("APOCHROMATIC_GRID_STATS").is_some())
 }
 
 fn note_draw(started: Instant, texts: u64) {

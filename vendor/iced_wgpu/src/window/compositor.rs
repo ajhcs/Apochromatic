@@ -266,7 +266,7 @@ impl Compositor {
 }
 
 impl Compositor {
-    /// prev: whether a program draws rather than a graphics card.
+    /// Apochromatic: whether a program draws rather than a graphics card.
     fn is_software(&self) -> bool {
         self.adapter.get_info().device_type == wgpu::DeviceType::Cpu
     }
@@ -368,7 +368,7 @@ impl graphics::Compositor for Compositor {
                 if let Some(backends) = wgpu::Backends::from_env() {
                     settings.backends = backends;
                 } else if cfg!(windows) {
-                    // prev: wgpu takes Vulkan when all are offered. Asking
+                    // Apochromatic: wgpu takes Vulkan when all are offered. Asking
                     // for the others too loads three drivers for one, which
                     // takes 200 ms and 25 MB.
                     let vulkan = Settings {
