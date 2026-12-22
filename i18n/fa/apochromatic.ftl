@@ -697,6 +697,11 @@ image-file = پرونده
 image-format = قالب
 image-dimensions-label = ابعاد
 image-pixels = { $width } × { $height } پیکسل
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = تصویر نمایش‌داده‌شده
+image-raw-camera = پیش‌نمایش دوربین
+image-raw-developed = ظاهرشده از RAW
 image-no-camera = اطلاعاتی از دوربین وجود ندارد.
 image-location = مکان
 image-remove-location = حذف اطلاعات مکان

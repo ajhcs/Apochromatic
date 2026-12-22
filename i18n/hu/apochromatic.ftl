@@ -578,6 +578,11 @@ image-file = Fájl
 image-format = Formátum
 image-dimensions-label = Méretek
 image-pixels = { $width } × { $height } képpont
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Megjelenített kép
+image-raw-camera = A fényképezőgép előnézete
+image-raw-developed = RAW-ból előhívva
 image-no-camera = Nincsenek fényképezőgép-adatok.
 image-location = Hely
 image-remove-location = Helyadatok eltávolítása

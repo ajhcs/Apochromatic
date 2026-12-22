@@ -580,6 +580,11 @@ image-file = கோப்பு
 image-format = வடிவமைப்பு
 image-dimensions-label = பரிமாணங்கள்
 image-pixels = { $width } × { $height } பிக்சல்கள்
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = காட்டப்படும் படம்
+image-raw-camera = கேமராவின் முன்னோட்டம்
+image-raw-developed = RAW இலிருந்து உருவாக்கப்பட்டது
 image-no-camera = கேமரா தகவல் இல்லை.
 image-location = இருப்பிடம்
 image-remove-location = இருப்பிடத் தகவலை அகற்று

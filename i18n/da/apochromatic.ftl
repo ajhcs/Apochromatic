@@ -697,6 +697,11 @@ image-file = Fil
 image-format = Format
 image-dimensions-label = Dimensioner
 image-pixels = { $width } × { $height } pixels
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Vist billede
+image-raw-camera = Kameraets eksempelbillede
+image-raw-developed = Fremkaldt fra RAW
 image-no-camera = Ingen kameraoplysninger.
 image-location = Placering
 image-remove-location = Fjern placeringsoplysninger

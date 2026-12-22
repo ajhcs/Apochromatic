@@ -349,46 +349,65 @@ fn camera_preview(source: &RawSource, params: &RawDecodeParams) -> Option<Vec<[u
     })
 }
 
-/// The camera's own JPEG with a long side of `target` or more, framed and
-/// turned like the developed picture that will take its place.
-pub(crate) fn preview(bytes: &[u8], target: u32) -> Option<Preview> {
+/// The camera's own JPEG, framed and turned like the developed picture: the
+/// smallest with a long side of `target` or more, or else the largest there
+/// is. `None` without one of at least `least`.
+pub(crate) fn preview(bytes: &[u8], target: u32, least: u32) -> Option<Preview> {
     let source = RawSource::new_from_slice(bytes);
     // Everything about the picture except its pixels.
     let raw = rawler::decode_dummy(&source).ok()?;
-    let whole = Rect::new(Point::new(0, 0), Dim2::new(raw.width, raw.height));
-    let area = raw.crop_area.or(raw.active_area).unwrap_or(whole);
-    let orientation = orientation(raw.orientation);
     let mut stored: Vec<(&[u8], Info)> = stored_jpegs(bytes)
         .into_iter()
         .filter_map(|jpeg| Some((jpeg, Info::read(jpeg)?)))
-        .filter(|(_, info)| info.width.max(info.height) >= target)
+        .filter(|(_, info)| info.width.max(info.height) >= least)
         .collect();
     stored.sort_by_key(|(_, info)| u64::from(info.width) * u64::from(info.height));
-    let image = stored
-        .into_iter()
-        .find_map(|(jpeg, mut info)| {
+    let enough = stored.partition_point(|(_, info)| info.width.max(info.height) < target);
+    let smaller = stored[..enough].iter().rev();
+    let framed = |image| framed_like(image, &raw, least);
+    stored[enough..]
+        .iter()
+        .chain(smaller)
+        .find_map(|(jpeg, _)| {
             // The RAW file says how to turn it, not the JPEG.
+            let mut info = Info::read(jpeg)?;
             info.orientation = Orientation::NoTransforms;
             let frame = preview::reduced(jpeg, &info, target);
             let frame = frame.or_else(|| crate::jpeg::decode_as(jpeg, info).ok())?;
-            RgbaImage::from_raw(frame.width, frame.height, frame.pixels)
+            framed(RgbaImage::from_raw(
+                frame.width,
+                frame.height,
+                frame.pixels,
+            )?)
         })
         .or_else(|| {
             let decoder = rawler::get_decoder(&source).ok()?;
-            let image = decoder.preview_image(&source, &RawDecodeParams { image_index: 0 });
-            Some(image.ok()??.into_rgba8())
-        })?;
+            let params = RawDecodeParams { image_index: 0 };
+            let small = decoder.preview_image(&source, &params).ok().flatten();
+            small
+                .and_then(|image| framed(image.into_rgba8()))
+                .or_else(|| {
+                    let large = decoder.full_image(&source, &params).ok().flatten()?;
+                    framed(large.into_rgba8())
+                })
+        })
+}
+
+/// A camera JPEG trimmed and turned to take the place of the developed
+/// picture; `None` if it is too small, or of another shape and would jump.
+fn framed_like(image: RgbaImage, raw: &RawImage, least: u32) -> Option<Preview> {
+    let whole = Rect::new(Point::new(0, 0), Dim2::new(raw.width, raw.height));
+    let area = raw.crop_area.or(raw.active_area).unwrap_or(whole);
     let (left, top, width, height) = without_black_bars(&image);
-    // A picture of another shape would jump when the developed one comes.
     let shape = f64::from(width) / f64::from(height) * area.d.h as f64 / area.d.w as f64;
-    if !(0.985..1.015).contains(&shape) || width.max(height) < target / 2 {
+    if !(0.985..1.015).contains(&shape) || width.max(height) < least {
         return None;
     }
     let mut image = DynamicImage::ImageRgba8(image);
     if (width, height) != (image.width(), image.height()) {
         image = image.crop_imm(left, top, width, height);
     }
-    image.apply_orientation(orientation);
+    image.apply_orientation(orientation(raw.orientation));
     let frame: Frame = to_frame(image);
     let (long, short) = (area.d.w.max(area.d.h) as u32, area.d.w.min(area.d.h) as u32);
     let (width, height) = if frame.width > frame.height {

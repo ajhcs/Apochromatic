@@ -705,6 +705,11 @@ image-file = फ़ाइल
 image-format = फ़ॉर्मेट
 image-dimensions-label = आयाम
 image-pixels = { $width } × { $height } पिक्सेल
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = दिखाया गया चित्र
+image-raw-camera = कैमरे का पूर्वावलोकन
+image-raw-developed = RAW से डेवलप किया गया
 image-no-camera = कैमरे की कोई जानकारी नहीं।
 image-location = स्थान
 image-remove-location = स्थान की जानकारी हटाएँ

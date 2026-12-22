@@ -578,6 +578,11 @@ image-file = Αρχείο
 image-format = Μορφή
 image-dimensions-label = Διαστάσεις
 image-pixels = { $width } × { $height } εικονοστοιχεία
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Εικόνα που εμφανίζεται
+image-raw-camera = Προεπισκόπηση κάμερας
+image-raw-developed = Επεξεργασμένη από RAW
 image-no-camera = Δεν υπάρχουν πληροφορίες κάμερας.
 image-location = Τοποθεσία
 image-remove-location = Αφαίρεση πληροφοριών τοποθεσίας

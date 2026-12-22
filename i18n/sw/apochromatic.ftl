@@ -583,6 +583,11 @@ image-file = Faili
 image-format = Umbizo
 image-dimensions-label = Vipimo
 image-pixels = pikseli { $width } × { $height }
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Picha inayoonyeshwa
+image-raw-camera = Onyesho la awali la kamera
+image-raw-developed = Imetengenezwa kutoka RAW
 image-no-camera = Hakuna taarifa za kamera.
 image-location = Mahali
 image-remove-location = Ondoa Taarifa za Mahali

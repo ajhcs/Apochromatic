@@ -568,6 +568,11 @@ image-file = Berkas
 image-format = Format berkas
 image-dimensions-label = Dimensi
 image-pixels = { $width } × { $height } piksel
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Gambar yang ditampilkan
+image-raw-camera = Pratinjau dari kamera
+image-raw-developed = Diolah dari RAW
 image-no-camera = Tidak ada informasi kamera.
 image-location = Lokasi
 image-remove-location = Hapus Info Lokasi
