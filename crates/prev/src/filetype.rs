@@ -290,8 +290,8 @@ pub const EXTENSIONS: &[&str] = &[
     "dicom", "jxl", "psd", "ff", "cbz", "mmd", "mermaid", "svg", "svgz", "md", "markdown", "pptx",
     "pptm", "ppsx", "ppsm", "potx", "potm", "docx", "docm", "dotx", "dotm", "3fr", "arw", "cr2",
     "cr3", "crw", "dcr", "dng", "erf", "iiq", "kdc", "mef", "mos", "mrw", "nef", "nrw", "orf",
-    "pef", "raf", "rw2", "rwl", "sr2", "srf", "srw", "x3f", "rst", "adoc", "asciidoc", "tex", "ltx",
-    "key", "pages",
+    "pef", "raf", "rw2", "rwl", "sr2", "srf", "srw", "x3f", "rst", "adoc", "asciidoc", "tex",
+    "ltx", "key", "pages",
 ];
 
 pub fn detect_path(path: &Path) -> io::Result<Option<FileKind>> {

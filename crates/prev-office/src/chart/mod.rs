@@ -101,8 +101,9 @@ fn backdrop(render: &mut Render<'_>, part: &str, xml: &str, area: Rect) {
     if let Some(tile) = crate::package::child(fill, "tile") {
         let scale =
             |name: &str| crate::package::number(tile, name).unwrap_or(100_000.0) / 100_000.0;
-        let width = (picture.width as f32 * 0.75 * scale("sx")).max(4.0);
-        let height = (picture.height as f32 * 0.75 * scale("sy")).max(4.0);
+        let (across, down) = crate::image::density(&bytes).unwrap_or((96.0, 96.0));
+        let width = (picture.width as f32 * 72.0 / across * scale("sx")).max(4.0);
+        let height = (picture.height as f32 * 72.0 / down * scale("sy")).max(4.0);
         let columns = (area.width / width).ceil().min(50.0) as usize;
         let rows = (area.height / height).ceil().min(50.0) as usize;
         for row in 0..rows {

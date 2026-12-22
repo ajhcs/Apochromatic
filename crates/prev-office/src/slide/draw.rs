@@ -4,9 +4,10 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use super::paint::{self, Fill, LineBuilder, Shadow, StyleRef};
-use super::recolor::recolored;
+use super::paint::{self, Fill, LineBuilder, StyleRef};
+use super::recolor::{recolored, smoothed};
 use super::shadow;
+use super::tile::{self, Tiling};
 use super::{Fonts, Link, Render, Target};
 use crate::color::{Palette, Theme};
 use crate::effects::Effects;
@@ -18,7 +19,6 @@ use crate::{chart, table, text};
 
 const MAX_GROUP_DEPTH: u32 = 32;
 const MAX_SHAPES: usize = 20_000;
-const MAX_TILES: usize = 2_500;
 
 pub struct Job<'d> {
     pub package: &'d Package,
@@ -186,14 +186,11 @@ pub fn slide(job: Job<'_>) {
         };
         draw_children(&scene, &mut render, &on_slide, tree);
         // ActiveX controls follow the shapes, each as its saved picture.
-        if let Some(controls) = child(slide_root, "controls") {
-            let pictures: Vec<Node<'_>> = controls
-                .descendants()
-                .filter(|node| node.is_element() && node.tag_name().name() == "pic")
-                .take(MAX_SHAPES)
-                .collect();
-            for picture in pictures {
-                draw_picture(&scene, &mut render, &on_slide, picture);
+        let controls = child(slide_root, "cSld").and_then(|content| child(content, "controls"));
+        for control in controls.into_iter().flat_map(shapes).take(MAX_SHAPES) {
+            match child(control, "pic") {
+                Some(picture) => draw_picture(&scene, &mut render, &on_slide, picture),
+                None => draw_vml_control(&mut render, control),
             }
         }
     }
@@ -746,7 +743,7 @@ fn draw_shape<'a>(
             &halo,
         );
     }
-    // A solid shape with soft edges is drawn as a shrunken, blurred copy.
+    // A solid shape with soft edges is one blurred picture.
     let feathered = match (&fill, effects.and_then(|effects| paint::soft_edge(effects))) {
         (Fill::Paint(Paint::Solid(color)), Some(radius)) => {
             let parts: Vec<&Path> = outline
@@ -755,18 +752,15 @@ fn draw_shape<'a>(
                 .filter(|part| part.fill.is_some())
                 .map(|part| &part.path)
                 .collect();
-            let blur = Shadow {
-                color: *color,
-                dx: 0.0,
-                dy: 0.0,
-                blur: radius,
-                sx: ((placed.width - 2.0 * radius) / placed.width.max(0.01)).max(0.05),
-                sy: ((placed.height - 2.0 * radius) / placed.height.max(0.01)).max(0.05),
-                align: (0.5, 0.5),
-            };
             let mut made = scene.shadows.borrow_mut();
-            shadow::draw(render.canvas, render.pdf, &mut made, &parts, None, &blur);
+            let (canvas, pdf) = (&mut *render.canvas, &mut *render.pdf);
+            shadow::fill_softly(canvas, pdf, &mut made, &parts, *color, radius);
             true
+        }
+        // Any other fill fades through a mask.
+        (Fill::Paint(_) | Fill::Blip(_), Some(radius)) => {
+            soften(scene, render, &outline, radius);
+            false
         }
         _ => false,
     };
@@ -1127,6 +1121,19 @@ fn draw_text<'a>(
     render.canvas.restore();
 }
 
+/// Fades what is drawn until the canvas is restored toward the edges of the
+/// shape.
+fn soften(scene: &Scene<'_>, render: &mut Render<'_>, outline: &geometry::Outline, radius: f32) {
+    let parts: Vec<&Path> = outline
+        .parts
+        .iter()
+        .filter(|part| part.fill.is_some())
+        .map(|part| &part.path)
+        .collect();
+    let mut made = scene.shadows.borrow_mut();
+    shadow::soften(render.canvas, render.pdf, &mut made, &parts, radius);
+}
+
 /// A camera that only spins the picture plane (`rev` with no latitude or
 /// longitude) turns the shape about its centre. Real 3-D views are not drawn.
 fn camera_turn(properties: &[Node<'_>]) -> f32 {
@@ -1195,6 +1202,9 @@ fn draw_picture<'a>(
             shadow,
         );
     }
+    if let Some(radius) = effects.and_then(paint::soft_edge) {
+        soften(scene, render, &outline, radius);
+    }
     if let Some(part) = outline.parts.first() {
         // The shape's own fill lies behind the picture and shows through its
         // transparent parts.
@@ -1256,11 +1266,11 @@ fn draw_blip(
         };
         let tiled = child(fill, "tile").is_some();
         if let Some(picture) = recolored(render, &effects, &part, &bytes, tiled) {
-            found = Some(picture);
+            found = Some((picture, part, bytes));
             break;
         }
     }
-    let Some(picture) = found else {
+    let Some((picture, part, bytes)) = found else {
         return;
     };
     let opacity = child(blip, "alphaModFix")
@@ -1269,43 +1279,13 @@ fn draw_blip(
     let share = |node: Option<Node<'_>>, name: &str| {
         node.and_then(|node| number(node, name)).unwrap_or(0.0) / 100_000.0
     };
-    let canvas = &mut *render.canvas;
-    canvas.save();
+    render.canvas.save();
     if let Some(clip) = clip {
-        canvas.clip(clip);
+        render.canvas.clip(clip);
     }
     if let Some(tile) = child(fill, "tile") {
-        let scale_x = number(tile, "sx").unwrap_or(100_000.0) / 100_000.0;
-        let scale_y = number(tile, "sy").unwrap_or(100_000.0) / 100_000.0;
-        let width = (picture.width as f32 * 0.75 * scale_x).max(1.0);
-        let height = (picture.height as f32 * 0.75 * scale_y).max(1.0);
-        let offset_x = number(tile, "tx").unwrap_or(0.0) / EMU;
-        let offset_y = number(tile, "ty").unwrap_or(0.0) / EMU;
-        let start_x = area.x + offset_x.rem_euclid(width) - width;
-        let start_y = area.y + offset_y.rem_euclid(height) - height;
-        let mut count = 0;
-        let mut y = start_y;
-        'rows: while y < area.y + area.height {
-            let mut x = start_x;
-            while x < area.x + area.width {
-                count += 1;
-                if count > MAX_TILES {
-                    break 'rows;
-                }
-                canvas.picture(
-                    picture,
-                    Rect {
-                        x,
-                        y,
-                        width,
-                        height,
-                    },
-                    opacity,
-                );
-                x += width;
-            }
-            y += height;
-        }
+        let source = (part.as_str(), &bytes[..], &effects);
+        tile::draw(render, Tiling::read(tile), picture, source, area, opacity);
     } else {
         let inset = child(fill, "stretch").and_then(|stretch| child(stretch, "fillRect"));
         let dest = Rect {
@@ -1324,9 +1304,11 @@ fn draw_blip(
             width: dest.width / kept_x,
             height: dest.height / kept_y,
         };
-        canvas.picture(picture, full, opacity);
+        let size = (full.width.abs(), full.height.abs());
+        let picture = smoothed(render, picture, &effects, &part, &bytes, size);
+        render.canvas.picture(picture, full, opacity);
     }
-    canvas.restore();
+    render.canvas.restore();
 }
 
 /// The slide's background inside a shape: the fill is laid out on the slide,
@@ -1499,7 +1481,7 @@ fn draw_frame<'a>(
         draw_picture(scene, render, context, picture);
     } else if let Some(object) = find("oleObj") {
         // An old-style object keeps its preview in the slide's VML.
-        let Some(part) = object
+        let Some((part, _)) = object
             .attribute("spid")
             .and_then(|spid| vml_picture(render, spid))
         else {
@@ -1518,33 +1500,81 @@ fn draw_frame<'a>(
     }
 }
 
+/// A control as PowerPoint 2007 saved it: only the slide's legacy drawing
+/// says where it is and what it looked like.
+fn draw_vml_control(render: &mut Render<'_>, control: Node<'_>) {
+    let found = control.attribute("spid").and_then(|spid| {
+        let spid = if spid.starts_with('_') {
+            spid.to_string()
+        } else {
+            format!("_x0000_s{spid}")
+        };
+        let (part, area) = vml_picture(render, &spid)?;
+        let bytes = render.package.bytes(&part)?;
+        Some((render.pdf.picture(&part, &bytes)?, area?))
+    });
+    if let Some((picture, area)) = found {
+        render.canvas.picture(picture, area, 1.0);
+    }
+}
+
 /// The picture part that the VML shape `spid` shows, found through the
-/// slide's legacy drawing. The VML is searched as text, since it is often
-/// not well formed XML.
-fn vml_picture(render: &Render<'_>, spid: &str) -> Option<String> {
+/// slide's legacy drawing, and where on the slide it is if that is stated.
+/// The VML is searched as text, since it is often not well formed XML.
+fn vml_picture(render: &Render<'_>, spid: &str) -> Option<(String, Option<Rect>)> {
     let drawing = render
         .relations
         .of_kind("vmlDrawing")
         .or_else(|| render.relations.of_kind("legacyDrawing"))?
         .to_string();
     let text = render.package.text(&drawing)?;
-    let relation = vml_relation(&text, spid)?;
-    render
-        .package
-        .relations(&drawing)
-        .part(&relation)
-        .map(str::to_string)
+    let shape = vml_shape(&text, spid)?;
+    let relation = vml_relation(shape)?;
+    let relations = render.package.relations(&drawing);
+    Some((relations.part(&relation)?.to_string(), vml_area(shape)))
 }
 
-/// The `o:relid` of the VML shape whose id is `spid`.
-fn vml_relation(text: &str, spid: &str) -> Option<String> {
+/// The text of the VML shape whose `id` or `o:spid` is `spid`.
+fn vml_shape<'t>(text: &'t str, spid: &str) -> Option<&'t str> {
     let start = ["id=\"", "id='"]
         .iter()
         .find_map(|quote| text.find(&format!("{quote}{spid}{}", &quote[3..])))?;
     let rest = &text[start..];
     // The shape ends at the next shape or the end of the drawing.
     let end = rest[1..].find("<v:shape ").map_or(rest.len(), |at| at + 1);
-    let shape = &rest[..end];
+    Some(&rest[..end])
+}
+
+/// The box in the `style` of a VML shape, whose lengths are in points.
+fn vml_area(shape: &str) -> Option<Rect> {
+    let at = shape.find("style=")? + "style=".len();
+    let quote = shape[at..].chars().next()?;
+    let style = shape[at + quote.len_utf8()..].split(quote).next()?;
+    let length = |name: &str| {
+        style.split(';').find_map(|entry| {
+            let (key, value) = entry.split_once(':')?;
+            if key.trim() != name {
+                return None;
+            }
+            let value = value.trim();
+            let (number, unit) = match value.strip_suffix("pt") {
+                Some(number) => (number, 1.0),
+                None => (value.strip_suffix("in")?, 72.0),
+            };
+            let points = number.trim().parse::<f32>().ok()? * unit;
+            points.is_finite().then_some(points)
+        })
+    };
+    Some(Rect {
+        x: length("left")?,
+        y: length("top")?,
+        width: length("width")?,
+        height: length("height")?,
+    })
+}
+
+/// The `o:relid` of a VML shape.
+fn vml_relation(shape: &str) -> Option<String> {
     let at = shape.find("relid=")? + "relid=".len();
     let quote = shape[at..]
         .chars()
@@ -1747,9 +1777,22 @@ mod tests {
     #[test]
     fn a_vml_shape_gives_its_picture_relation() {
         let vml = "<xml><v:shape id=\"_x0000_s1\" type=\"#t\"><v:imagedata o:relid=\"rId9\"/></v:shape>\n<v:shape id='_x0000_s12' style='a'>\n <v:imagedata o:relid='rId2' o:title=''/></v:shape></xml>";
-        assert_eq!(vml_relation(vml, "_x0000_s1").as_deref(), Some("rId9"));
-        assert_eq!(vml_relation(vml, "_x0000_s12").as_deref(), Some("rId2"));
-        assert_eq!(vml_relation(vml, "_x0000_s2"), None);
+        let relation = |spid| vml_relation(vml_shape(vml, spid)?);
+        assert_eq!(relation("_x0000_s1").as_deref(), Some("rId9"));
+        assert_eq!(relation("_x0000_s12").as_deref(), Some("rId2"));
+        assert_eq!(relation("_x0000_s2"), None);
+    }
+
+    #[test]
+    fn a_vml_control_is_found_by_its_other_id_and_placed() {
+        let vml = "<v:shape id=\"Flash1\" o:spid=\"_x0000_s53\"\n style='position:absolute;left:9pt;top:1in;width:20.5pt;\nheight:6pt'><v:imagedata o:relid=\"rId1\"/></v:shape>";
+        let shape = vml_shape(vml, "_x0000_s53").unwrap();
+        let area = vml_area(shape).unwrap();
+        assert_eq!(
+            (area.x, area.y, area.width, area.height),
+            (9.0, 72.0, 20.5, 6.0)
+        );
+        assert_eq!(vml_area("<v:shape style='left:9em;top:1pt'>"), None);
     }
 
     fn parsed(xml: &str) -> roxmltree::Document<'_> {

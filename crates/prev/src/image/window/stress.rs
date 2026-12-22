@@ -30,8 +30,6 @@ const WARM_ROUNDS: usize = 10;
 /// A PDF page is drawn to fit this many pixels, about a window at fit zoom.
 const FIT_BOX: (f32, f32) = (1600.0, 1000.0);
 const CHILD_TIMEOUT: Duration = Duration::from_secs(240);
-/// The editor refuses text files larger than this, so they never open.
-const LARGEST_TEXT: u64 = 32 * 1024 * 1024;
 /// Extensions the stress folder holds that other work covers.
 const SKIPPED: &[&str] = &["pptx", "ppsx", "potx", "pptm", "ppsm", "potm"];
 
@@ -59,9 +57,13 @@ fn open_once(path: &Path, kind: &FileKind) -> Result<Shown, String> {
         FileKind::Mermaid => raster(path, Source::Mermaid),
         FileKind::Comic => comic(path),
         FileKind::Pdf => pdf(path),
-        FileKind::Markdown => text(path, crate::markdown::Kind::Markdown),
-        FileKind::Text => text(path, crate::markdown::Kind::Text),
-        FileKind::Pages(_) => Err("skipped".into()),
+        // Text has its own tool, `examples/text_bench.rs`.
+        FileKind::Markdown
+        | FileKind::Rst
+        | FileKind::Asciidoc
+        | FileKind::Tex
+        | FileKind::Text
+        | FileKind::Pages(_) => Err("skipped".into()),
     }
 }
 
@@ -134,25 +136,6 @@ fn pdf(path: &Path) -> Result<Shown, String> {
         pixels: Bytes::from(bitmap.pixels),
         frames: pages,
         note: format!("page 1 is {:.0}x{:.0} pt", size.width, size.height),
-    })
-}
-
-fn text(path: &Path, kind: crate::markdown::Kind) -> Result<Shown, String> {
-    use crate::markdown::{Editing, MarkdownWindow, Message};
-    let size = std::fs::metadata(path).map_or(0, |meta| meta.len());
-    if kind == crate::markdown::Kind::Text && size > LARGEST_TEXT {
-        return Err("too large for the editor".into());
-    }
-    let (mut window, _) = MarkdownWindow::open(path.to_owned(), kind, Editing::default());
-    let text = std::fs::read_to_string(path).map_err(|error| error.to_string())?;
-    let _ = window.update(Message::Loaded(Ok(text)));
-    let (words, lines) = window.counts();
-    Ok(Shown {
-        width: 0,
-        height: 0,
-        pixels: Bytes::new(),
-        frames: 1,
-        note: format!("{lines} lines, {words} words"),
     })
 }
 
