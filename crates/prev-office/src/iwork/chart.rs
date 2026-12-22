@@ -358,6 +358,32 @@ fn converted(from: &model::Chart, frame: (f32, f32), room: f32) -> Chart {
     }
 }
 
+/// How far what is written around a chart reaches to the left, up, right and
+/// down of its frame.
+pub fn around(chart: &model::Chart, width: f32, height: f32) -> [f32; 4] {
+    let mut reach = [0.0f32; 4];
+    if !matches!(chart.kind, ChartKind::Pie | ChartKind::Donut) {
+        let size = chart.text.size;
+        let digits = limits(chart).1.unwrap_or(0.0).to_string().len().min(12);
+        let beside = digits as f32 * 0.556 * size + 0.75 * size;
+        let below = 1.6 * size;
+        (reach[0], reach[3]) = if chart.horizontal {
+            (chart.categories.iter().map(|c| c.chars().count()).max().unwrap_or(0) as f32 * 0.5 * size, below)
+        } else {
+            (beside, below)
+        };
+    }
+    if chart.title.is_some() {
+        reach[1] = chart.title_text.size * 1.5;
+    }
+    if let Some(legend) = chart.legend {
+        reach[1] = reach[1].max(-legend.y);
+        reach[3] = reach[3].max(legend.y + legend.height - height);
+        reach[2] = (legend.x + legend.width / 2.0 - width).max(0.0);
+    }
+    reach.map(|far| if far.is_finite() { far.clamp(0.0, 1000.0) } else { 0.0 })
+}
+
 pub fn draw(render: &mut Render<'_>, chart: &model::Chart, width: f32, height: f32) {
     if !(width > 1.0 && height > 1.0) {
         return;

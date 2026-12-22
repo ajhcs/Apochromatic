@@ -187,20 +187,6 @@ impl<'a> Setting<'a> {
         }
     }
 
-    /// The width of the longest line if nothing wraps.
-    pub fn natural_width(&self) -> f32 {
-        let start = self.edges(true).start;
-        self.segments
-            .iter()
-            .map(|(_, segment)| {
-                let widths = lines::widths(&segment.units, start, &self.tabs, false);
-                widths.iter().sum::<f32>()
-            })
-            .fold(0.0, f32::max)
-            + start
-            + self.para.style.mar_r
-    }
-
     pub fn is_done(&self) -> bool {
         self.place.segment >= self.segments.len()
     }
@@ -292,6 +278,9 @@ impl<'a> Setting<'a> {
                 let end = end.max(unit + 1);
                 // Beside an object, words are not cut.
                 if !whole && end < count && !units[end - 1].allow_break {
+                    continue;
+                }
+                if !whole && units[unit].width > limited.end - limited.start {
                     continue;
                 }
                 parts.push((limited, unit..end));

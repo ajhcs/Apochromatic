@@ -828,8 +828,9 @@ pub struct Pages {
     pub body: Option<Story>,
     pub columns: Columns,
     pub sections: Vec<Section>,
-    /// Objects placed on a page, by its index.
-    pub floating: Vec<(usize, Drawable)>,
+    /// Objects placed on a page, by its index, and whether they are behind
+    /// the text.
+    pub floating: Vec<(usize, bool, Drawable)>,
     /// Notes are gathered at the end instead of under their page.
     pub endnotes: bool,
 }

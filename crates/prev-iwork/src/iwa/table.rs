@@ -109,7 +109,8 @@ impl Stored {
                 }
             }
         } else {
-            cell.kind = data[2];
+            // Which of the two holds it depends on the version.
+            cell.kind = if data[1] != 0 { data[1] } else { data[2] };
             let flags = word(4)?;
             for flag in [
                 0x2, 0x80, 0x400, 0x800, 0x4, 0x8, 0x100, 0x200, 0x1000, 0x2000, 0x10,

@@ -71,7 +71,7 @@ fn main() {
                     let label = paragraph.label.as_ref().map(|label| &label.kind);
                     println!("{:?} {label:?} {:?}", paragraph.before, paragraph.text);
                 }
-                for (page, item) in &pages.floating {
+                for (page, _, item) in &pages.floating {
                     println!("page {page}");
                     show(std::slice::from_ref(item), 1);
                 }

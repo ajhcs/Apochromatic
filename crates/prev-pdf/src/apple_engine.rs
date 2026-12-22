@@ -2,19 +2,23 @@
 
 use std::fs::File;
 use std::io::Cursor;
+use std::iter::Peekable;
 use std::path::Path;
+use std::time::Duration;
 
 use mupdf::pdf::PdfDocument;
 use prev_office::{AppleDocument, Properties};
 
-use crate::engine::{Document, Error, OutlineItem, PageDisplay, Result, page_pixels};
+use crate::engine::{Document, Error, Growth, LinkTarget, OutlineItem, Result, page_pixels};
 use crate::geometry::PixelRect;
 use crate::made_pages::{MadeDocument, MadePage, PageSource, guard};
 use crate::mupdf_engine::page_display;
-use crate::office_engine::{links, outline};
+use crate::office_engine::links;
 
 /// The longest side of a picture made of a PDF inside a document.
 const MAX_SIDE: f32 = 2400.0;
+/// How long pages are counted before other work gets its turn.
+const SLICE: Duration = Duration::from_millis(4);
 
 impl PageSource for AppleDocument {
     fn format(&self) -> &str {
@@ -49,8 +53,36 @@ impl PageSource for AppleDocument {
     }
 
     fn outline(&self) -> Vec<OutlineItem> {
-        outline((0..self.page_count()).map(|page| self.title(page)))
+        nested(&mut AppleDocument::outline(self).into_iter().peekable(), 0)
     }
+
+    fn label(&self, page: usize) -> Option<String> {
+        AppleDocument::label(self, page)
+    }
+
+    fn grow(&mut self) -> Growth {
+        if AppleDocument::grow(self, SLICE) {
+            Growth::More
+        } else {
+            Growth::Finished
+        }
+    }
+}
+
+/// Headings under the ones above them, of those deeper than `above`.
+fn nested(
+    rest: &mut Peekable<impl Iterator<Item = (u8, String, usize)>>,
+    above: u8,
+) -> Vec<OutlineItem> {
+    let mut items = Vec::new();
+    while let Some((level, title, index)) = rest.next_if(|(level, ..)| *level > above) {
+        items.push(OutlineItem {
+            title,
+            target: Some(LinkTarget::Page { index, point: None }),
+            children: nested(rest, level),
+        });
+    }
+    items
 }
 
 /// The first page of a PDF as a picture with a transparent background.

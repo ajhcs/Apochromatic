@@ -120,15 +120,18 @@ impl Reader {
         })
     }
 
-    fn floating(&self, groups: Msg<'_>) -> Vec<(usize, crate::model::Drawable)> {
+    fn floating(&self, groups: Msg<'_>) -> Vec<(usize, bool, crate::model::Drawable)> {
         let mut found = Vec::new();
         for group in groups.all(1).take(100_000) {
             let page = group.small(1).unwrap_or(0) as usize;
-            for entry in [2, 3, 4].into_iter().flat_map(|field| group.all(field)) {
+            let entries = [2, 3, 4]
+                .into_iter()
+                .flat_map(|field| group.all(field).map(move |entry| (field == 2, entry)));
+            for (behind, entry) in entries {
                 if found.len() < 100_000
                     && let Some(drawable) = self.drawable(entry.id(1), 0)
                 {
-                    found.push((page, drawable));
+                    found.push((page, behind, drawable));
                 }
             }
         }

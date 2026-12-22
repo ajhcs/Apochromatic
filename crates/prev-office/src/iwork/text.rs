@@ -4,7 +4,6 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use prev_iwork::lists::Numbering;
 use prev_iwork::model::{
     self, Align, Anchor, Caps, CharStyle, Columns, Drawable, Inline, LabelKind, OBJECT, Paragraph,
     Script, Spacing, Story, TabKind, TextBox,

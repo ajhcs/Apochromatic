@@ -77,6 +77,25 @@ fn story<'t>(table: &'t Table, cell: &Cell, style: &CellStyle) -> Cow<'t, Story>
     })
 }
 
+fn name_story(table: &Table) -> Story {
+    Story {
+            paragraphs: vec![Paragraph {
+                text: table.name.clone(),
+                runs: vec![(table.name.len(), Arc::clone(&table.name_style))],
+                inlines: Vec::new(),
+                style: Arc::new(ParaStyle {
+                    align: Align::Center,
+                    ..ParaStyle::default()
+                }),
+                lead: Arc::clone(&table.name_style),
+                level: 0,
+                label: None,
+                before: Default::default(),
+            }],
+            footnotes: Vec::new(),
+        }
+}
+
 impl Painter<'_, '_> {
     /// Finds how tall the rows are. Files keep the height of each, which is
     /// too little for a row that grew with its text; `height` is that of the
@@ -131,25 +150,15 @@ impl Painter<'_, '_> {
         self.rows(table, &grid, 0..table.rows(), (0.0, top));
     }
 
+    pub fn name_height(&mut self, table: &Table) -> f32 {
+        let width = table.widths.iter().sum::<f32>();
+        self.story_height(&name_story(table), width) + NAME_GAP
+    }
+
     /// Draws the name over a table and returns how much room it took.
     pub fn table_name(&mut self, table: &Table) -> f32 {
         let width = table.widths.iter().sum::<f32>();
-        let story = Story {
-            paragraphs: vec![Paragraph {
-                text: table.name.clone(),
-                runs: vec![(table.name.len(), Arc::clone(&table.name_style))],
-                inlines: Vec::new(),
-                style: Arc::new(ParaStyle {
-                    align: Align::Center,
-                    ..ParaStyle::default()
-                }),
-                lead: Arc::clone(&table.name_style),
-                level: 0,
-                label: None,
-                before: Default::default(),
-            }],
-            footnotes: Vec::new(),
-        };
+        let story = name_story(table);
         let room = (width, f32::INFINITY);
         let (lines, tall) = self.set(&story, room, &Columns::default(), 1.0);
         self.lines(&story, lines, (0.0, 0.0), 1.0);

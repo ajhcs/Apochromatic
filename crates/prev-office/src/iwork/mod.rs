@@ -3,12 +3,14 @@
 
 mod chart;
 mod draw;
+mod pages;
 mod table;
 mod text;
 
 use std::collections::HashMap;
 use std::fs::File;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use prev_fonts::FontBook;
 use prev_iwork::lists::Numbering;
@@ -19,9 +21,9 @@ pub use draw::Convert;
 use crate::color::Palette;
 use crate::image::Pictures;
 use crate::package::Relations;
-use crate::pdf::Pdf;
+use crate::pdf::{Canvas, Pdf};
 use crate::slide::{Fonts, Link, Render, Slide, Target};
-use crate::types::{Affine, Color, Rect};
+use crate::types::{Affine, Rect};
 use crate::{Error, Result};
 
 /// An open document. Its pages are drawn when asked for.
@@ -36,6 +38,7 @@ pub struct AppleDocument {
 }
 
 enum Content {
+    Text(Box<pages::Flow>),
     Deck(Deck),
     /// The picture of the first page that is kept with every document, for
     /// one that cannot be read, and its size.
@@ -69,6 +72,7 @@ impl AppleDocument {
         let package = Arc::new(package);
         let content = match Document::open(&package) {
             Ok(Document::Keynote(deck)) => Content::Deck(deck),
+            Ok(Document::Pages(pages)) => Content::Text(Box::new(pages::Flow::new(*pages))),
             Err(prev_iwork::Error::Encrypted) => return Err(Error::Encrypted),
             other => {
                 let why = match other {
@@ -94,6 +98,7 @@ impl AppleDocument {
     pub fn format(&self) -> &'static str {
         match &self.content {
             Content::Deck(_) => "Keynote",
+            Content::Text(_) => "Pages",
             Content::Preview(..) => "iWork, preview only",
         }
     }
@@ -101,6 +106,7 @@ impl AppleDocument {
     pub fn page_count(&self) -> usize {
         match &self.content {
             Content::Deck(deck) => deck.count(),
+            Content::Text(flow) => flow.count(),
             Content::Preview(..) => 1,
         }
     }
@@ -108,16 +114,60 @@ impl AppleDocument {
     pub fn page_size(&self, _page: usize) -> (f32, f32) {
         match &self.content {
             Content::Deck(deck) => deck.size(),
+            Content::Text(flow) => flow.size(),
             Content::Preview(_, width, height) => (*width, height + NOTICE),
         }
     }
 
-    /// The title of a slide.
-    pub fn title(&self, page: usize) -> Option<String> {
+    /// The number printed on a page, where it is not its position.
+    pub fn label(&self, page: usize) -> Option<String> {
         match &self.content {
-            Content::Deck(deck) => deck.title(page),
-            Content::Preview(..) => None,
+            Content::Text(flow) => flow.label(page),
+            _ => None,
         }
+    }
+
+    /// The titles of slides or the headings of a text: how deep each is,
+    /// its words and its page.
+    pub fn outline(&self) -> Vec<(u8, String, usize)> {
+        match &self.content {
+            Content::Deck(deck) => (0..deck.count())
+                .filter_map(|slide| Some((1, deck.title(slide)?, slide)))
+                .collect(),
+            Content::Text(flow) => flow
+                .outline
+                .iter()
+                .map(|heading| (heading.level, heading.text.clone(), heading.page))
+                .collect(),
+            Content::Preview(..) => Vec::new(),
+        }
+    }
+
+    /// Finds more pages of a text for about this long. Returns whether there
+    /// may be more still.
+    pub fn grow(&mut self, budget: Duration) -> bool {
+        let start = Instant::now();
+        if !matches!(self.content, Content::Text(_)) {
+            return false;
+        }
+        // Set aside meanwhile, as drawing borrows the rest.
+        let aside = Content::Preview("", 0.0, 0.0);
+        let Content::Text(mut flow) = std::mem::replace(&mut self.content, aside) else {
+            return false;
+        };
+        while !flow.done && start.elapsed() < budget {
+            // Nothing drawn here is kept.
+            let mut pdf = self.sheet();
+            let mut links = Vec::new();
+            let (width, height) = flow.size();
+            let mut canvas = pdf.page(width, height);
+            let none = HashMap::new();
+            let mut painter = self.painter((&mut pdf, &mut canvas, &mut links), &none, 0);
+            flow.grow(&mut painter);
+        }
+        let more = !flow.done;
+        self.content = Content::Text(flow);
+        more
     }
 
     fn sheet(&self) -> Pdf {
@@ -142,22 +192,23 @@ impl AppleDocument {
         Ok(pdf.finish(true))
     }
 
-    fn draw(&self, page: usize, pdf: &mut Pdf) -> Result<Vec<Link>> {
-        let (width, height) = self.page_size(page);
-        let mut canvas = pdf.page(width, height);
-        let mut links = Vec::new();
-        let none = HashMap::new();
-        let mut painter = draw::Painter {
+    fn painter<'a>(
+        &'a self,
+        (pdf, canvas, links): (&'a mut Pdf, &'a mut Canvas, &'a mut Vec<Link>),
+        slides: &'a HashMap<String, usize>,
+        page: usize,
+    ) -> draw::Painter<'a, 'a> {
+        draw::Painter {
             render: Render {
                 package: &self.empty,
                 fonts: &self.fonts,
                 palette: Arc::new(Palette::default()),
                 pdf,
-                canvas: &mut canvas,
+                canvas,
                 relations: Arc::new(Relations::default()),
                 number: page + 1,
-                links: &mut links,
-                slides: &none,
+                links,
+                slides,
                 inherited: Vec::new(),
             },
             package: &self.package,
@@ -169,7 +220,15 @@ impl AppleDocument {
             number: u32::try_from(page).unwrap_or(0).saturating_add(1),
             numbering: Numbering::Decimal,
             count: self.page_count(),
-        };
+        }
+    }
+
+    fn draw(&self, page: usize, pdf: &mut Pdf) -> Result<Vec<Link>> {
+        let (width, height) = self.page_size(page);
+        let mut canvas = pdf.page(width, height);
+        let mut links = Vec::new();
+        let none = HashMap::new();
+        let mut painter = self.painter((pdf, &mut canvas, &mut links), &none, page);
         match &self.content {
             Content::Deck(deck) => {
                 let slide: model::Slide = deck
@@ -178,7 +237,7 @@ impl AppleDocument {
                 draw::slide(&mut painter, &slide, (width, height));
             }
             Content::Preview(name, width, height) => {
-                let grey = Color::rgb(0.35, 0.35, 0.35);
+                let grey = pages::QUIET;
                 let size = (width / 50.0).clamp(5.0, 11.0);
                 let (x, y) = (width / 2.0, NOTICE * 0.65);
                 crate::text::label(
@@ -200,6 +259,7 @@ impl AppleDocument {
                 };
                 painter.picture_within(name, area);
             }
+            Content::Text(flow) => flow.draw(&mut painter, page),
         }
         drop(painter);
         let web: Vec<(Rect, String)> = links

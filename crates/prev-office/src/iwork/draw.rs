@@ -1,7 +1,5 @@
 //! Draws shapes, pictures, groups and backgrounds.
 
-use std::sync::Arc;
-
 use prev_iwork::Package;
 use prev_iwork::lists::Numbering;
 use prev_iwork::model::{self, Content, Drawable, Fill, Frame, Picture, Placing, Shape};
@@ -100,10 +98,43 @@ fn path(segments: &[model::Segment], frame: &Frame) -> Path {
     )
 }
 
+/// What is seen of an object, from the corner of its frame: less for a masked
+/// picture, more for a chart.
+pub fn seen(object: &Drawable) -> Rect {
+    let frame = &object.frame;
+    let (width, height) = (frame.width.max(0.0), frame.height.max(0.0));
+    match &object.content {
+        Content::Picture(Picture {
+            mask: Some((mask, _)),
+            ..
+        }) => Rect {
+            x: mask.x,
+            y: mask.y,
+            width: mask.width.max(0.0),
+            height: mask.height.max(0.0),
+        },
+        Content::Chart(chart) => {
+            let [left, up, right, down] = super::chart::around(chart, width, height);
+            Rect {
+                x: -left,
+                y: -up,
+                width: width + left + right,
+                height: height + up + down,
+            }
+        }
+        _ => Rect {
+            x: 0.0,
+            y: 0.0,
+            width,
+            height,
+        },
+    }
+}
+
 /// The width and height an object takes up, turned as it is.
 pub fn extent(object: &Drawable) -> (f32, f32) {
     let frame = &object.frame;
-    let (width, height) = (frame.width.max(0.0), frame.height.max(0.0));
+    let Rect { width, height, .. } = seen(object);
     if frame.angle % 180.0 == 0.0 {
         return (width, height);
     }
@@ -341,8 +372,9 @@ impl Painter<'_, '_> {
     pub fn inline(&mut self, object: &Drawable, x: f32, y: f32) {
         let (width, height) = extent(object);
         let mut frame = object.frame;
-        frame.x = x + (width - frame.width) / 2.0;
-        frame.y = y + (height - frame.height) / 2.0;
+        let seen = seen(object);
+        frame.x = x + (width - seen.width) / 2.0 - seen.x;
+        frame.y = y + (height - seen.height) / 2.0 - seen.y;
         self.placed(object, &frame);
     }
 
@@ -548,9 +580,4 @@ pub fn slide(painter: &mut Painter<'_, '_>, slide: &model::Slide, (width, height
     };
     painter.fill(&Path::rect(area), area, &slide.fill);
     painter.items(&slide.items);
-}
-
-/// A table that stands on its own is as wide as its columns.
-pub fn table_width(table: &Arc<model::Table>) -> f32 {
-    table.widths.iter().sum()
 }
