@@ -3917,6 +3917,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "prev-iwork"
+version = "2.6.1"
+dependencies = [
+ "flate2",
+ "roxmltree 0.20.0",
+ "zip",
+]
+
+[[package]]
 name = "prev-office"
 version = "2.6.1"
 dependencies = [

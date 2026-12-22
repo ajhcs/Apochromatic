@@ -13,6 +13,7 @@ repository = "https://github.com/ajhcs/Apochromatic"
 [workspace.dependencies]
 prev-fonts = { path = "crates/prev-fonts", version = "2.2.2" }
 prev-image = { path = "crates/prev-image", version = "2.2.2" }
+prev-iwork = { path = "crates/prev-iwork", version = "2.2.2" }
 prev-office = { path = "crates/prev-office", version = "2.2.2" }
 prev-sheet = { path = "crates/prev-sheet", version = "2.2.2" }
 prev-pdf = { path = "crates/prev-pdf", version = "2.2.2" }
