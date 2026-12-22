@@ -108,9 +108,8 @@ impl Scheme {
         }
         let pick = |light: u8, dark_level: u8| grey(if dark { dark_level } else { light });
         let ink = if dark { Color::WHITE } else { Color::BLACK };
-        let fill = |light: f32, dark_alpha: f32| {
-            crate::faded(ink, if dark { dark_alpha } else { light })
-        };
+        let fill =
+            |light: f32, dark_alpha: f32| crate::faded(ink, if dark { dark_alpha } else { light });
         Self {
             seed,
             dark,

@@ -477,7 +477,7 @@ impl PdfWindow {
             ];
             return self.pages_dropdown(items, named);
         }
-        // Rotating is on the toolbar beside this menu.
+        // Rotating is in More, beside this menu.
         let mut items = vec![
             item(
                 Icon::NoteAdd,

@@ -18,8 +18,8 @@ use iced::alignment::Vertical;
 use iced::mouse::{self, Cursor};
 use iced::widget::text::LineHeight;
 use iced::{
-    Color, Element, Event, Fill, Font, Length, Pixels, Point, Rectangle, Size,
-    Theme, Vector, keyboard, touch,
+    Color, Element, Event, Fill, Font, Length, Pixels, Point, Rectangle, Size, Theme, Vector,
+    keyboard, touch,
 };
 
 use super::button::{HEIGHT, ICON, Kind};
@@ -408,13 +408,11 @@ impl<'a, Message: Clone + 'a> From<Dropdown<Message>> for Element<'a, Message> {
         let rows = iced::widget::Column::with_children(rows).width(Fill);
         let menu = super::popover::surface(component::scroll(rows).width(Fill));
         let widget = Element::new(DropdownWidget {
-            text: dropdown
-                .text
-                .unwrap_or(if dropdown.value {
-                    Type::BodyMedium
-                } else {
-                    Type::LabelLarge
-                }),
+            text: dropdown.text.unwrap_or(if dropdown.value {
+                Type::BodyMedium
+            } else {
+                Type::LabelLarge
+            }),
             label: dropdown.label,
             glyph: dropdown.glyph,
             leading: dropdown.leading,
@@ -476,8 +474,12 @@ fn natural_width<Message>(entries: &[Entry<Message>]) -> f32 {
                     + if badge.is_some() { BADGE_ROOM } else { 0.0 }
                     + preview.as_ref().map_or(0., |(width, _)| width + 12.)
             }
-            Entry::Heading(label) => font::measure(label, Type::LabelMedium) + 2.0 * (PADDING + MENU_PADDING),
-            Entry::Note(note) => font::measure(note, Type::BodyMedium) + 2.0 * (PADDING + MENU_PADDING),
+            Entry::Heading(label) => {
+                font::measure(label, Type::LabelMedium) + 2.0 * (PADDING + MENU_PADDING)
+            }
+            Entry::Note(note) => {
+                font::measure(note, Type::BodyMedium) + 2.0 * (PADDING + MENU_PADDING)
+            }
             Entry::Swatches {
                 swatches, columns, ..
             } => {
@@ -568,24 +570,20 @@ fn entry_view<'a, Message: Clone + 'a>(entry: Entry<Message>) -> Element<'a, Pic
             }
             grid.into()
         }
-        Entry::Segments { segments, stays } => container(component::group(
-            segments
-                .into_iter()
-                .map(|segment| {
-                    let button = match segment.icon {
-                        Some(glyph) => super::icon_button(glyph),
-                        None => super::button(Kind::Plain, segment.label),
-                    };
-                    button
-                        .selected(segment.selected)
-                        .on_press(Pick {
-                            message: segment.message,
-                            close: !stays,
-                        })
-                }),
-        ))
-        .padding([4, 0])
-        .into(),
+        Entry::Segments { segments, stays } => {
+            container(component::group(segments.into_iter().map(|segment| {
+                let button = match segment.icon {
+                    Some(glyph) => super::icon_button(glyph),
+                    None => super::button(Kind::Plain, segment.label),
+                };
+                button.selected(segment.selected).on_press(Pick {
+                    message: segment.message,
+                    close: !stays,
+                })
+            })))
+            .padding([4, 0])
+            .into()
+        }
         Entry::Picture {
             image,
             label,
@@ -623,11 +621,10 @@ fn entry_view<'a, Message: Clone + 'a>(entry: Entry<Message>) -> Element<'a, Pic
                 Some(action) => crate::row![
                     entry,
                     component::tip(
-                        super::icon_button(action.icon)
-                            .on_press(Pick {
-                                message: action.message,
-                                close: false,
-                            }),
+                        super::icon_button(action.icon).on_press(Pick {
+                            message: action.message,
+                            close: false,
+                        }),
                         action.label,
                     )
                 ]
@@ -769,11 +766,7 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer>
     ) -> layout::Node {
         if self.glyph.is_some() {
             let side = Length::Fixed(HEIGHT);
-            return layout::Node::new(limits.resolve(
-                side,
-                side,
-                Size::new(HEIGHT, HEIGHT),
-            ));
+            return layout::Node::new(limits.resolve(side, side, Size::new(HEIGHT, HEIGHT)));
         }
         let state = tree.state.downcast_mut::<State>();
         let label_width = match &state.measured {
@@ -916,7 +909,8 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer>
 
         // The label at the start and the arrow at the end.
         let leading = self.leading_room();
-        let room = (bounds.width - self.start() - leading - ARROW_GAP - ARROW - ICON_PADDING).max(0.0);
+        let room =
+            (bounds.width - self.start() - leading - ARROW_GAP - ARROW - ICON_PADDING).max(0.0);
         if let Some(icon) = self.leading
             && room > 0.
         {

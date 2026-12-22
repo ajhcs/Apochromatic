@@ -192,11 +192,7 @@ pub fn fitting_slots(available: f32, slots: &[(f32, Option<u8>)]) -> Vec<bool> {
     order.sort();
     let mut dropped = false;
     for (_, index) in order {
-        let more = if dropped {
-            TOOL_WIDTH + GROUP_GAP
-        } else {
-            0.0
-        };
+        let more = if dropped { TOOL_WIDTH + GROUP_GAP } else { 0.0 };
         if used(&shown) + more <= available {
             break;
         }
@@ -225,8 +221,8 @@ pub fn overflow<'a, Message: Clone + 'a>(
         let mut menu = column![].width(width);
         for (index, group) in groups.into_iter().enumerate() {
             if index > 0 {
-                menu = menu
-                    .push(container(rule::horizontal(1).style(style::divider)).padding([4, 0]));
+                menu =
+                    menu.push(container(rule::horizontal(1).style(style::divider)).padding([4, 0]));
             }
             menu = menu.push(group);
         }
@@ -372,7 +368,9 @@ pub fn tabs<'a, Message: Clone + 'a>(tabs: Vec<Tab<'a, Message>>) -> Element<'a,
             None => body.into(),
         }
     }));
-    container(tabs.spacing(GROUP_GAP)).padding(BAR_PADDING).into()
+    container(tabs.spacing(GROUP_GAP))
+        .padding(BAR_PADDING)
+        .into()
 }
 
 /// A docked side sheet with a title, a close button and content.
@@ -451,17 +449,15 @@ fn sheet<'a, Message: Clone + 'a>(
     .align_y(Center)
     .padding(super::dir::padding(8.0, 8.0, 4.0, 16.0));
     let sheet = container(
-        column![header]
-            .push(tabs.map(|tabs| tabs))
-            .push(
-                scroll(container(content).padding(Padding {
-                    top: 4.0,
-                    right: 16.0,
-                    bottom: 16.0,
-                    left: 16.0,
-                }))
-                .height(Fill),
-            ),
+        column![header].push(tabs.map(|tabs| tabs)).push(
+            scroll(container(content).padding(Padding {
+                top: 4.0,
+                right: 16.0,
+                bottom: 16.0,
+                left: 16.0,
+            }))
+            .height(Fill),
+        ),
     )
     .width(Fill)
     .height(Fill);
@@ -500,10 +496,7 @@ pub fn dialog<'a, Message: Clone + 'a>(
 ) -> Element<'a, Message> {
     let mut body = column![].spacing(16).width(Fill);
     if let Some(glyph) = glyph {
-        body = body.push(
-            container(super::symbol::tool(glyph, 24.0))
-            .center_x(Fill),
-        );
+        body = body.push(container(super::symbol::tool(glyph, 24.0)).center_x(Fill));
     }
     let headline = font::styled(headline, Type::TitleLarge);
     body = body.push(if glyph.is_some() {
@@ -530,8 +523,8 @@ pub fn dialog<'a, Message: Clone + 'a>(
         base.into(),
         opaque(
             container(container(card).width(Length::Fixed(DIALOG_WIDTH)))
-            .center(Fill)
-            .style(style::scrim)
+                .center(Fill)
+                .style(style::scrim)
         )
     ]
     .into()

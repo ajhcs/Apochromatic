@@ -182,7 +182,11 @@ impl<'a, Message: Clone + 'a> Button<'a, Message> {
             content,
             look: Look {
                 kind: self.kind,
-                radius: if self.large { LARGE_RADIUS } else { shape::SMALL },
+                radius: if self.large {
+                    LARGE_RADIUS
+                } else {
+                    shape::SMALL
+                },
                 padding: super::dir::padding(0.0, end, 0.0, start),
                 square: self.unpadded,
                 selected: self.selected,
@@ -666,8 +670,7 @@ mod tests {
                     for selected in [false, true] {
                         for status in [Status::Resting, Status::Hovered, Status::Pressed] {
                             let look = colors(&scheme, kind, selected, status);
-                            let under =
-                                crate::blend(ground, faded(look.fill, 1.0), look.fill.a);
+                            let under = crate::blend(ground, faded(look.fill, 1.0), look.fill.a);
                             let found = contrast(look.content, under);
                             assert!(
                                 found >= 4.5,
@@ -699,7 +702,9 @@ mod tests {
         let size = iced::Size::new(200.0, 60.0);
         let widgets: [Element<'_, ()>; 3] = [
             icon_button(Icon::Info).on_press(()).into(),
-            with_icon(Kind::Filled, Icon::Info, "Open").on_press(()).into(),
+            with_icon(Kind::Filled, Icon::Info, "Open")
+                .on_press(())
+                .into(),
             crate::component::toggle_tool(Icon::Info, "Info", true, ()),
         ];
         for widget in widgets {
@@ -718,9 +723,7 @@ mod tests {
                     State::Outdated => panic!("the layout must hold"),
                 }
             };
-            let frame = || {
-                Event::Window(window::Event::RedrawRequested(std::time::Instant::now()))
-            };
+            let frame = || Event::Window(window::Event::RedrawRequested(std::time::Instant::now()));
             let moved = || {
                 Event::Mouse(mouse::Event::CursorMoved {
                     position: iced::Point::new(12.0, 12.0),

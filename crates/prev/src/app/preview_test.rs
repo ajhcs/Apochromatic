@@ -246,11 +246,15 @@ impl Shots {
     /// Some tasks watch a file or serve a window for as long as it is open,
     /// so this waits until all of them have been quiet for a while.
     fn settle(&mut self, task: Task<Message>) {
-        const QUIET: std::time::Duration = std::time::Duration::from_millis(300);
+        self.settle_for(task, 400);
+    }
+
+    fn settle_for(&mut self, task: Task<Message>, quiet: u64) {
+        let quiet = std::time::Duration::from_millis(quiet);
         self.tasks.extend(iced_runtime::task::into_stream(task));
         let mut context = std::task::Context::from_waker(std::task::Waker::noop());
         let mut heard = iced::time::Instant::now();
-        while !self.tasks.is_empty() && heard.elapsed() < QUIET {
+        while !self.tasks.is_empty() && heard.elapsed() < quiet {
             let mut messages = Vec::new();
             self.tasks.retain_mut(|stream| {
                 loop {
@@ -279,7 +283,8 @@ impl Shots {
 
     fn open(&mut self, path: PathBuf) -> window::Id {
         let task = self.app.open_paths(vec![path.clone()]);
-        self.settle(task);
+        // A busy computer can take a while to read a file.
+        self.settle_for(task, 3000);
         let path = prev_store::paths::canonical(&path);
         self.app.window_showing(&path).unwrap()
     }
@@ -359,15 +364,21 @@ fn capture(renderer: &mut iced::Renderer, app: &Prev, id: window::Id, cursor: Cu
     let pixels = Size::new((size.width * scale) as u32, (size.height * scale) as u32);
     let scheme = ui::Scheme::of(&app.theme);
     let (_, next) = frame(renderer, app, id, cursor, |interface, renderer| {
-        interface.draw(
-            renderer,
-            &app.theme,
-            &iced::advanced::renderer::Style {
-                text_color: scheme.on_surface,
-            },
-            cursor,
-        );
-        let bytes = renderer.screenshot(pixels, scale, scheme.surface);
+        let mut shoot = || {
+            interface.draw(
+                renderer,
+                &app.theme,
+                &iced::advanced::renderer::Style {
+                    text_color: scheme.on_surface,
+                },
+                cursor,
+            );
+            renderer.screenshot(pixels, scale, scheme.surface)
+        };
+        // Pictures reach the graphics card on another thread, once drawn.
+        shoot();
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        let bytes = shoot();
         image::save_buffer(
             file,
             &bytes,

@@ -150,10 +150,7 @@ pub fn drop_target(theme: &Theme) -> container::Style {
             width: 3.0,
             radius: shape::MEDIUM.into(),
         },
-        background: Some(Background::Color(faded(
-            scheme.primary,
-            0.08,
-        ))),
+        background: Some(Background::Color(faded(scheme.primary, 0.08))),
         ..container::Style::default()
     }
 }
@@ -312,7 +309,13 @@ pub fn checkbox(theme: &Theme, status: checkbox_widget::Status) -> checkbox_widg
         checkbox_widget::Status::Hovered { is_checked } => (is_checked, true, false),
         checkbox_widget::Status::Disabled { is_checked } => (is_checked, false, true),
     };
-    let fade = |color: Color| if disabled { faded(color, DISABLED) } else { color };
+    let fade = |color: Color| {
+        if disabled {
+            faded(color, DISABLED)
+        } else {
+            color
+        }
+    };
     let fill = if checked {
         scheme.primary
     } else if hovered {
