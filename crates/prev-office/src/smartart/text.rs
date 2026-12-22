@@ -98,6 +98,7 @@ impl<'a> TextBody<'a> {
     pub fn read(
         model: &Model<'a>,
         node: &PNode<'_>,
+        bullets: bool,
         source: &str,
         measure: &dyn Measure,
     ) -> Option<Self> {
@@ -115,7 +116,7 @@ impl<'a> TextBody<'a> {
             };
             let level = model.depth(*point).saturating_sub(base);
             properties = properties.or(child(text, "bodyPr"));
-            let bullet = node.vars.bullets && first_bullet > 0 && level + 1 >= first_bullet;
+            let bullet = bullets && first_bullet > 0 && level + 1 >= first_bullet;
             let level = level + u32::from(bullet && first_bullet == 1);
             for paragraph in paragraphs_of(text).filter(|p| has_words(*p)) {
                 let line = number(if level == 0 { "lnSpPar" } else { "lnSpCh" });
@@ -206,7 +207,11 @@ impl<'a> TextBody<'a> {
     }
 
     fn size_of(paragraph: &Paragraph<'_>, first: f32, second: f32) -> f32 {
-        if paragraph.level > 0 { second } else { first }
+        match stated_size(paragraph.source).filter(|_| paragraph.custom) {
+            Some(size) => size,
+            None if paragraph.level > 0 => second,
+            None => first,
+        }
     }
 
     /// The height of the text in `width` points at these sizes, and whether

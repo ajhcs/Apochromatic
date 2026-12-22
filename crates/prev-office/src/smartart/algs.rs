@@ -141,8 +141,17 @@ fn lin(
     let total: f32 = sizes.iter().map(|z| z[main]).sum();
     let mut shrunk = false;
     if !open[main] && total > 0.0 && size[main] / total < SLACK {
-        for &c in kids {
-            s.shrink(c, main, size[main] / total);
+        let gives = s.yielding(n, kids, main);
+        let some = sizes.iter().zip(&gives).filter(|(_, gives)| **gives);
+        let flexible: f32 = some.map(|(z, _)| z[main]).sum();
+        let left = (size[main] - (total - flexible)) / flexible.max(1e-6);
+        let (gives, by) = if left > 0.01 {
+            (gives, left)
+        } else {
+            (vec![true; kids.len()], size[main] / total)
+        };
+        for (&c, _) in kids.iter().zip(&gives).filter(|(_, gives)| **gives) {
+            s.shrink(c, main, by);
             s.squeezed |= s.st[c].textual && main == 1;
         }
         shrunk = true;

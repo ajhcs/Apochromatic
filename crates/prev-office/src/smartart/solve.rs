@@ -21,7 +21,7 @@ use crate::text::WrapPiece;
 
 pub const PT_PER_MM: f32 = 72.0 / 25.4;
 /// Constraint targets visited before the search for a better fit stops.
-const MAX_WORK: usize = 1_500_000;
+const MAX_WORK: usize = 120_000;
 
 /// Measures laid-out text; the caller owns the fonts.
 pub trait Measure {
@@ -179,7 +179,10 @@ impl<'a, 'm> Solver<'a, 'm> {
         let body: Vec<Option<TextBody<'a>>> = (0..tree.nodes.len())
             .map(|n| {
                 sets_text(tree, n)
-                    .then(|| TextBody::read(model, &tree.nodes[n], source, measure))
+                    .then(|| {
+                        let bullets = has_bullets(tree, n);
+                        TextBody::read(model, &tree.nodes[n], bullets, source, measure)
+                    })
                     .flatten()
             })
             .collect();
@@ -662,7 +665,9 @@ impl<'a, 'm> Solver<'a, 'm> {
                 }
                 continue;
             };
-            if own && c.op == Op::Set && st.firm & bit != 0 {
+            // The proportions a node keeps to hold whatever is above it.
+            let shaped = matches!(c.op, Op::AtLeast | Op::AtMost) && c.prop <= H && from.is_some();
+            if own && c.op != Op::Equal && !shaped && st.firm & bit != 0 {
                 continue;
             }
             if c.prop <= H && matches!(c.op, Op::AtLeast | Op::AtMost) {
@@ -728,6 +733,28 @@ impl<'a, 'm> Solver<'a, 'm> {
         }
     }
 
+    /// Which children of a line a rule of it lets shrink, in place of all:
+    /// those it names, and those whose length goes by theirs.
+    pub fn yielding(&self, n: usize, kids: &[usize], axis: usize) -> Vec<bool> {
+        let node = self.node(n);
+        let rule = node.rules.iter().find(|r| {
+            r.prop == axis && r.target.reach == Reach::Children && r.value == Some(0.0)
+        });
+        let Some(rule) = rule else {
+            return vec![true; kids.len()];
+        };
+        let follows = |c: &usize| {
+            node.constraints.iter().any(|k| {
+                let refers = k.reference.is_some_and(|(prop, target)| {
+                    prop == axis && target.reach == Reach::Children && target.name == rule.target.name
+                });
+                k.prop == axis && refers && self.scope(n, &k.target).contains(c)
+            })
+        };
+        let named = |c: &usize| self.accepts(&rule.target, *c) || follows(c);
+        kids.iter().map(named).collect()
+    }
+
     /// Shrinks one direction of everything from `n` down.
     pub fn shrink(&mut self, n: usize, axis: usize, by: f32) {
         for st in &mut self.st[n..self.tree.nodes[n].end] {
@@ -757,6 +784,7 @@ impl<'a, 'm> Solver<'a, 'm> {
         if node.children.is_empty() || self.st[n].laid == Some(key) {
             return;
         }
+        self.work += 2 + node.children.len() * 4;
         for st in &mut self.st[n + 1..node.end] {
             st.mult = [mult[0] * pre[0], mult[1] * pre[1]];
             st.even = even;
@@ -854,12 +882,28 @@ impl<'a, 'm> Solver<'a, 'm> {
                 .any(|c| line(c) && self.endless(*c, axis))
     }
 
+    /// A part that only tells its left side is as wide as the room beyond it.
+    fn fill_right(&mut self, parent: usize, c: usize) {
+        if self.sized(c, W) || [R, CTR_X].iter().any(|p| self.stated(c, *p).is_some()) {
+            return;
+        }
+        if let Some(left) = self.stated(c, L) {
+            let room = self.st[parent].inner[0] - left;
+            if room.is_finite() && room > 0.0 {
+                self.st[c].v[W] = room / self.st[c].mult[0].max(1e-6);
+            }
+        }
+    }
+
     /// Lets a child grow to what it holds, where its rules or the lack of a
     /// size allow; true when it did.
     fn measure(&mut self, parent: usize, c: usize, first: bool) -> bool {
         let node = self.node(c);
         let mut open = [false; 2];
         let mut free = [false; 2];
+        if self.node(parent).alg == AlgKind::Composite {
+            self.fill_right(parent, c);
+        }
         for axis in 0..2 {
             let endless = self.endless(c, axis);
             if endless && !self.along(parent, axis) {
@@ -990,7 +1034,7 @@ impl<'a, 'm> Solver<'a, 'm> {
     /// The type size of the levels below the first, when that has `first`.
     pub fn second(&self, n: usize, first: f32) -> f32 {
         let v = &self.st[n].v;
-        let share = match (v[PRIM], v[SEC]) {
+        let share = match (self.raw(n, PRIM), v[SEC]) {
             (p, s) if p > 0.0 && s > 0.0 => (s / p).min(1.0),
             (_, s) if s > 0.0 => 1.0,
             _ => SECOND,
@@ -1183,6 +1227,17 @@ pub fn outline_area(kind: &str, adjust: &[(i32, f32)], rect: [f32; 4], rot: f32)
     let cy = y + h / 2.0 + dx * sin + dy * cos;
     let (tw, th) = if swapped { (th, tw) } else { (tw, th) };
     [cx - tw / 2.0, cy - th / 2.0, tw, th]
+}
+
+/// Whether the words of `n` have bullets: it says so, or the shape beside it
+/// that they go on does.
+fn has_bullets(tree: &Tree<'_>, n: usize) -> bool {
+    let node = &tree.nodes[n];
+    let beside = node.parent.is_some_and(|p| {
+        let mut others = tree.nodes[p].children.iter().map(|c| &tree.nodes[*c]);
+        others.any(|other| other.vars.bullets && other.shows == node.shows)
+    });
+    node.vars.bullets || beside
 }
 
 /// Whether node `n` is where its words go: a text node, or a shape that no

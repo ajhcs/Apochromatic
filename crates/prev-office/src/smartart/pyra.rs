@@ -48,7 +48,7 @@ pub fn place(s: &mut Solver<'_, '_>, n: usize, size: [f32; 2]) {
         base / 2.0 * if tip_down { 1.0 - share } else { share }
     };
     let mut top = 0.0;
-    for (at, (&c, weight)) in node.children.iter().zip(&weights).enumerate() {
+    for (&c, weight) in node.children.iter().zip(&weights) {
         let height = size[1] * weight / total;
         s.apply(c, true);
         s.apply(c, false);
@@ -92,7 +92,6 @@ pub fn place(s: &mut Solver<'_, '_>, n: usize, size: [f32; 2]) {
                 put(s, k, [middle - width / 2.0, 0.0, width, height], Vec::new());
             }
         }
-        let _ = at;
         top += height;
     }
 }

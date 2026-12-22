@@ -85,7 +85,6 @@ fn solve_and_write(
         return None;
     }
     let list = emit::shapes(&solver, &rects);
-    if std::env::var("SA_DUMP").is_ok() { for (n, r) in tree.nodes.iter().zip(&rects) { let mut d=0; let mut p=n.parent; while let Some(q)=p { d+=1; p=tree.nodes[q].parent; } eprintln!("SA {}{} [{:.1} {:.1} {:.1} {:.1}]", " ".repeat(d), n.name, r[0], r[1], r[2], r[3]); } }
     if list.is_empty() {
         return None;
     }
@@ -201,10 +200,104 @@ mod tests {
         assert!(run(&data(&[]), &layout("lin")).is_none());
     }
 
+    /// Nodes named by letter below one another: `(name, parent)`.
+    fn family(links: &[(&str, &str)], more: &str) -> String {
+        let mut points = String::from(r#"<dgm:pt modelId="doc" type="doc"/>"#);
+        let mut lines = String::new();
+        for (i, (name, parent)) in links.iter().enumerate() {
+            points.push_str(&format!(
+                r#"<dgm:pt modelId="{name}"><dgm:t><a:bodyPr/><a:p><a:r><a:t>{name}</a:t></a:r></a:p></dgm:t></dgm:pt><dgm:pt modelId="p{i}" type="parTrans" cxnId="c{i}"/><dgm:pt modelId="s{i}" type="sibTrans" cxnId="c{i}"/>"#
+            ));
+            lines.push_str(&format!(
+                r#"<dgm:cxn modelId="c{i}" srcId="{parent}" destId="{name}" srcOrd="{i}" destOrd="0" parTransId="p{i}" sibTransId="s{i}"/>"#
+            ));
+        }
+        format!(
+            r#"<dgm:dataModel {NS}><dgm:ptLst>{points}{more}</dgm:ptLst><dgm:cxnLst>{lines}</dgm:cxnLst></dgm:dataModel>"#
+        )
+    }
+
+    /// Left, top, width and height of each shape that shows a word.
+    fn boxes(xml: &str) -> Vec<(String, [f64; 4])> {
+        let doc = package::parse(xml).expect("well formed");
+        let shapes = doc.descendants().filter(|n| n.tag_name().name() == "sp");
+        let mut out = Vec::new();
+        for shape in shapes {
+            let find = |name: &str| shape.descendants().find(|n| n.tag_name().name() == name);
+            let Some(word) = find("t").and_then(|t| t.text()) else {
+                continue;
+            };
+            let read = |name: &str, key: &str| -> f64 {
+                find(name).and_then(|n| n.attribute(key)?.parse().ok()).unwrap_or(f64::NAN)
+            };
+            let rect = [
+                read("off", "x"),
+                read("off", "y"),
+                read("ext", "cx"),
+                read("ext", "cy"),
+            ];
+            out.push((word.to_owned(), rect));
+        }
+        out
+    }
+
+    fn rect_of(boxes: &[(String, [f64; 4])], word: &str) -> [f64; 4] {
+        boxes.iter().find(|(w, _)| w == word).expect("drawn").1
+    }
+
+    const TREE: &str = r#"<dgm:layoutNode name="root"><dgm:alg type="hierChild"/><dgm:shape/><dgm:presOf/><dgm:constrLst><dgm:constr type="w" for="des" forName="box" refType="w"/><dgm:constr type="h" for="des" forName="box" refType="w" refFor="des" refForName="box" fact="0.5"/><dgm:constr type="sibSp" refType="w" refFor="des" refForName="box" fact="0.2"/><dgm:constr type="sibSp" for="des" refType="w" refFor="des" refForName="box" fact="0.2"/><dgm:constr type="sp" for="des" refType="w" refFor="des" refForName="box" fact="0.2"/><dgm:constr type="primFontSz" for="des" forName="box" val="20"/></dgm:constrLst><dgm:forEach name="loop" axis="ch" ptType="node"><dgm:layoutNode name="branch"><dgm:alg type="hierRoot"/><dgm:shape/><dgm:presOf/><dgm:layoutNode name="box"><dgm:alg type="tx"/><dgm:shape type="rect"/><dgm:presOf axis="self"/></dgm:layoutNode><dgm:layoutNode name="below"><dgm:alg type="hierChild"/><dgm:shape/><dgm:presOf/><dgm:forEach name="again" ref="loop"/></dgm:layoutNode></dgm:layoutNode></dgm:forEach></dgm:layoutNode>"#;
+
     #[test]
-    fn tree_algorithms_use_the_list() {
-        let xml = run(&data(&["root"]), &layout("hierRoot")).expect("fallback");
-        assert!(xml.contains("root"));
+    fn a_tree_puts_children_below_their_parent() {
+        let layout = format!(r#"<dgm:layoutDef {NS} uniqueId="test">{TREE}</dgm:layoutDef>"#);
+        let data = family(&[("a", "doc"), ("b", "a"), ("c", "a")], "");
+        let boxes = boxes(&run(&data, &layout).expect("laid out"));
+        let [a, b, c] = ["a", "b", "c"].map(|w| rect_of(&boxes, w));
+        assert!(b[1] >= a[1] + a[3] && c[1] == b[1], "{boxes:?}");
+        assert!(c[0] >= b[0] + b[2], "{boxes:?}");
+        let middle = (b[0] + c[0] + c[2]) / 2.0;
+        assert!((a[0] + a[2] / 2.0 - middle).abs() < 2000.0, "{boxes:?}");
+    }
+
+    #[test]
+    fn a_pyramid_widens_downwards() {
+        let layout = format!(
+            r#"<dgm:layoutDef {NS} uniqueId="test"><dgm:layoutNode name="root"><dgm:alg type="pyra"><dgm:param type="linDir" val="fromB"/><dgm:param type="pyraLvlNode" val="level"/></dgm:alg><dgm:shape/><dgm:presOf/><dgm:forEach name="e" axis="ch" ptType="node"><dgm:layoutNode name="row"><dgm:alg type="composite"/><dgm:shape/><dgm:presOf/><dgm:layoutNode name="level"><dgm:alg type="tx"/><dgm:shape type="trapezoid"/><dgm:presOf axis="self"/></dgm:layoutNode></dgm:layoutNode></dgm:forEach></dgm:layoutNode></dgm:layoutDef>"#
+        );
+        let boxes = boxes(&run(&data(&["a", "b", "c"]), &layout).expect("laid out"));
+        let widths = ["a", "b", "c"].map(|w| rect_of(&boxes, w)[2]);
+        assert!(widths[0] < widths[1] && widths[1] < widths[2], "{widths:?}");
+    }
+
+    #[test]
+    fn the_authors_scale_changes_one_box() {
+        let own = r#"<dgm:pt modelId="x" type="pres"><dgm:prSet presAssocID="a" presName="box" custScaleX="50000"/></dgm:pt>"#;
+        let data = family(&[("a", "doc"), ("b", "doc")], own);
+        let boxes = boxes(&run(&data, &layout("lin")).expect("laid out"));
+        let (a, b) = (rect_of(&boxes, "a"), rect_of(&boxes, "b"));
+        assert!((a[2] * 2.0 - b[2]).abs() < 2000.0, "{boxes:?}");
+    }
+
+    #[test]
+    fn the_background_of_the_diagram_is_drawn() {
+        let fill = r#"<dgm:bg><a:solidFill><a:srgbClr val="123456"/></a:solidFill></dgm:bg>"#;
+        let data = data(&["a"]).replace("</dgm:dataModel>", &format!("{fill}</dgm:dataModel>"));
+        assert!(run(&data, &layout("lin")).expect("drawn").contains("123456"));
+    }
+
+    #[test]
+    fn odd_numbers_and_loops_do_no_harm() {
+        let ring = family(&[("a", "b"), ("b", "a"), ("c", "doc")], "");
+        let own = r#"<dgm:pt modelId="x" type="pres"><dgm:prSet presAssocID="a" presName="box" custScaleX="-9999999999" custScaleY="NaN" custLinFactX="1e39"/></dgm:pt>"#;
+        let odd = family(&[("a", "doc")], own);
+        for alg in ["lin", "snake", "cycle", "composite", "conn", "hierRoot", "hierChild", "pyra", "tx"] {
+            for fact in ["0", "-1", "1e38", "NaN", "INF"] {
+                let layout = layout(alg).replace("0.25", fact);
+                for data in [&ring, &odd] {
+                    let _ = run(data, &layout);
+                }
+            }
+        }
     }
 
     #[test]

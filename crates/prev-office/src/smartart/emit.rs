@@ -50,7 +50,10 @@ pub fn absolute(s: &Solver<'_, '_>) -> Vec<[f32; 4]> {
             rect[axis] += origin[axis];
             let by = moved[axis];
             if by != 0.0 {
-                let most = (room - rect[axis + 2]).max(rect[axis]);
+                // What the author made larger stays within the diagram.
+                let most = room - rect[axis + 2];
+                let larger = node.tweak.scale[axis] > 1.0;
+                let most = if larger { most } else { most.max(rect[axis]) };
                 rect[axis] = (rect[axis] + by).clamp(rect[axis].min(0.0), most.max(0.0));
             }
         }
@@ -69,8 +72,12 @@ fn neighbor(s: &Solver<'_, '_>, n: usize) -> Option<usize> {
 }
 
 pub fn shapes(s: &Solver<'_, '_>, rects: &[[f32; 4]]) -> Vec<Out> {
-    let mut list: Vec<Out> = Vec::new();
-    for (i, node) in s.tree.nodes.iter().enumerate() {
+    // Each node has its place from the back to the front, drawn or not, as
+    // moves to the front or back count them all.
+    let mut slots: Vec<(usize, Option<Out>)> = Vec::new();
+    let mut words = Vec::new();
+    for i in back_to_front(s) {
+        let node = s.node(i);
         let spec = node.shape.as_ref();
         let kind = spec.and_then(|p| p.kind);
         let hidden = spec.is_some_and(|p| p.hide_geom);
@@ -106,11 +113,17 @@ pub fn shapes(s: &Solver<'_, '_>, rects: &[[f32; 4]]) -> Vec<Out> {
                     out.rect = bounds(&line);
                     out.line = Some(line);
                 }
-                _ => continue,
+                _ => {
+                    slots.push((i, None));
+                    continue;
+                }
             }
         } else if kind.is_none() || kind == Some("conn") || hidden || !sized {
             if s.texts[i] && sized {
-                ride(s, &mut list, i, rects);
+                words.push(i);
+            }
+            if node.children.is_empty() || s.texts[i] {
+                put(&mut slots, i, spec.map_or(0, |p| p.z_off), None);
             }
             continue;
         } else if (out.rot - out.spun - s.turn[i]) % 90.0 != 0.0 {
@@ -120,11 +133,36 @@ pub fn shapes(s: &Solver<'_, '_>, rects: &[[f32; 4]]) -> Vec<Out> {
             let rect = s.text_area(i, rects[i]);
             out.text = Some(TextOut { node: i, rect });
         }
-        let last = list.len() as i32;
-        let at = last.saturating_add(spec.map_or(0, |p| p.z_off)).clamp(0, last);
-        list.insert(at as usize, out);
+        put(&mut slots, i, spec.map_or(0, |p| p.z_off), Some(out));
     }
-    list
+    words.sort_unstable();
+    for i in words {
+        ride(s, &mut slots, i, rects);
+    }
+    slots.into_iter().filter_map(|(_, out)| out).collect()
+}
+
+/// The nodes in the order they are drawn: children after their parent, the
+/// first of them last where the layout asks for that.
+fn back_to_front(s: &Solver<'_, '_>) -> Vec<usize> {
+    let mut out = Vec::with_capacity(s.tree.nodes.len());
+    let mut waiting = vec![0];
+    while let Some(n) = waiting.pop() {
+        out.push(n);
+        let node = s.node(n);
+        if node.first_on_top {
+            waiting.extend(node.children.iter());
+        } else {
+            waiting.extend(node.children.iter().rev());
+        }
+    }
+    out
+}
+
+fn put(slots: &mut Vec<(usize, Option<Out>)>, i: usize, z_off: i32, out: Option<Out>) {
+    let last = slots.len() as i32;
+    let at = last.saturating_add(z_off).clamp(0, last);
+    slots.insert(at as usize, (i, out));
 }
 
 /// The largest box of the same shape that stays within `rect` when turned.
@@ -142,15 +180,22 @@ fn turned_within(rect: [f32; 4], rot: f32) -> [f32; 4] {
 
 /// Words without a shape of their own go on the nearest shape before them
 /// that shows the same, or stand alone.
-fn ride(s: &Solver<'_, '_>, list: &mut Vec<Out>, i: usize, rects: &[[f32; 4]]) {
+fn ride(
+    s: &Solver<'_, '_>,
+    slots: &mut [(usize, Option<Out>)],
+    i: usize,
+    rects: &[[f32; 4]],
+) {
     let first = s.node(i).shows.first();
     let mut rect = s.text_area(i, rects[i]);
-    let owner = list.iter_mut().rfind(|o| {
-        let shows = s.node(o.look_of).shows.first() == first;
-        o.text.is_none() && shows && !o.bare && s.body[o.look_of].is_none()
+    let shapes = slots.iter_mut().filter_map(|(n, out)| Some((*n, out.as_mut()?)));
+    let fit = shapes.filter(|(n, o)| {
+        let shows = s.node(*n).shows.first() == first;
+        o.text.is_none() && shows && !o.bare && s.body[*n].is_none()
     });
-    let Some(owner) = owner else {
-        list.push(Out {
+    let owner = fit.max_by_key(|(n, _)| if *n < i { *n } else { 0 });
+    let Some((_, owner)) = owner else {
+        let bare = Out {
             prst: "rect".into(),
             adjust: Vec::new(),
             line: None,
@@ -160,7 +205,10 @@ fn ride(s: &Solver<'_, '_>, list: &mut Vec<Out>, i: usize, rects: &[[f32; 4]]) {
             look_of: i,
             text: Some(TextOut { node: i, rect }),
             bare: true,
-        });
+        };
+        if let Some((_, slot)) = slots.iter_mut().find(|(n, _)| *n == i) {
+            *slot = Some(bare);
+        }
         return;
     };
     if s.node(owner.look_of).alg == AlgKind::Conn {

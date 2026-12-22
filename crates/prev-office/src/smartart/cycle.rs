@@ -45,7 +45,13 @@ pub fn place(s: &mut Solver<'_, '_>, n: usize, kids: &[usize], size: [f32; 2]) -
     let mut radius = s.stated(n, DIAM).unwrap_or(0.0).abs() / 2.0;
     if count > 1 {
         let half = (step.to_radians() / 2.0).sin().abs().max(0.01);
-        radius = radius.max((wide + gap) / 2.0 / half);
+        let mut least = (wide + gap) / 2.0 / half;
+        if turns {
+            // Turned with the ring, neighbors meet at their inner corners.
+            let slope = (step.to_radians() / 2.0).tan().abs().max(0.01);
+            least = (wide + wide / slope) / 2.0 + gap / 2.0 / half;
+        }
+        radius = radius.max(least);
     }
     let center = middle.map_or([0.0; 2], |m| s.size(m));
     if middle.is_some() {

@@ -61,6 +61,8 @@ pub struct PNode<'a> {
     pub rules: Vec<Constraint<'a>>,
     pub vars: Vars,
     pub tweak: Tweak<'a>,
+    /// Children are drawn from the last to the first (`chOrder`).
+    pub first_on_top: bool,
     /// One past the last node below this one: nodes lie parent first.
     pub end: usize,
 }
@@ -419,6 +421,10 @@ impl<'a> Builder<'a, '_> {
             rules: Vec::new(),
             vars,
             tweak,
+            first_on_top: match def.attribute("chOrder") {
+                Some(order) => order == "t",
+                None => parent.is_some_and(|p| self.nodes[p].first_on_top),
+            },
             end: id + 1,
         });
         if let Some(parent) = parent {
