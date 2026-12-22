@@ -296,15 +296,10 @@ fn guide_previews() {
         [
             ShowSidebar(Some(Sidebar::Contents)),
             Viewer(PdfMessage::Zoom(Zoom::FitWidth)),
-            go(1),
+            go(0),
+            ToggleInspector,
         ],
     );
-    shots.one(report, "table-of-contents");
-    shots.pdf(report, [go(3)]);
-    shots.one(report, "languages/en");
-    shots.pdf(report, [go(7), Menu(Some(pdf_window::Menu::Export))]);
-    shots.one(report, "print");
-    shots.pdf(report, [Menu(None), go(0), ToggleInspector]);
     shots.pdf(report, [Viewer(PdfMessage::Zoom(Zoom::FitWidth))]);
     shots.rescale(report, 1.);
     shots.one(report, "inspector");
@@ -333,15 +328,6 @@ fn guide_previews() {
     shots.one(report, "floating-toolbar");
     component::set_floating_bars(false);
     shots.pdf(report, [ToggleMarkupBar]);
-    shots.pdf(
-        report,
-        [
-            Viewer(PdfMessage::SetMode(ViewMode::TwoPages)),
-            Viewer(PdfMessage::Zoom(Zoom::FitPage)),
-            go(2),
-        ],
-    );
-    shots.one(report, "two-pages");
     shots.pdf(
         report,
         [
@@ -446,12 +432,6 @@ fn guide_previews() {
     let photo = shots.open(home.join("Pictures").join("moonrise.jpg"));
     shots.resize(photo, size);
     let image = |message| Message::Image(photo, message);
-    shots.tell(image(image_window::Message::TogglePanel(
-        image_window::Panel::Inspector,
-    )));
-    shots.rescale(photo, 1.);
-    shots.one(photo, "image-inspector");
-    shots.rescale(photo, 1.25);
     shots.tell(image(image_window::Message::TogglePanel(
         image_window::Panel::AdjustColor,
     )));
@@ -565,11 +545,9 @@ fn guide_previews() {
     shots.one(timer, "text-vim");
 
     for (tag, name) in [
-        ("zh-CN", "2026年度报告.pdf"),
         ("ja", "2026年度 年次報告.pdf"),
         ("ru", "Годовой отчёт 2026.pdf"),
         ("ar", "التقرير السنوي 2026.pdf"),
-        ("he", "דוח שנתי 2026.pdf"),
     ] {
         shots.tell(Message::LanguageSelected(tag.into()));
         let report = shots.open(document(name));
