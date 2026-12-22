@@ -22,6 +22,8 @@ use raw_window_handle::RawWindowHandle;
 
 use crate::External;
 
+#[cfg(test)]
+mod bar_contrast_test;
 mod lens;
 #[cfg(test)]
 mod preview_test;
