@@ -214,6 +214,10 @@ pub struct PdfViewer {
     pub view: Area,
     pub(super) bar_insets: (f32, f32),
     pub device_scale: f32,
+    /// Whether the window has said its scale and the view its size. Tiles
+    /// made before would be of the wrong size, and drawn twice.
+    scale_known: bool,
+    view_known: bool,
     /// The page the view is anchored to, for single page modes and fits.
     pub current: usize,
     displays: HashMap<usize, Arc<dyn PageDisplay>>,
@@ -305,6 +309,8 @@ impl PdfViewer {
             view,
             bar_insets: (0.0, 0.0),
             device_scale: 1.0,
+            scale_known: false,
+            view_known: false,
             current: 0,
             displays: HashMap::new(),
             displays_requested: HashSet::new(),
@@ -513,6 +519,7 @@ impl PdfViewer {
             PdfMessage::ViewChanged(view, insets) => {
                 let resized = (view.width, view.height) != (self.view.width, self.view.height);
                 self.view = view;
+                self.view_known = true;
                 self.bar_insets = insets;
                 if let Some((zoom, fraction)) = self.pending_view.take() {
                     self.center_on(zoom, fraction);
@@ -546,6 +553,7 @@ impl PdfViewer {
             }
             PdfMessage::DeviceScale(scale) => {
                 self.device_scale = scale;
+                self.scale_known = true;
                 self.schedule()
             }
             PdfMessage::DisplayReady(page, display) => {
@@ -1020,6 +1028,9 @@ impl PdfViewer {
             }
         }
 
+        if !(self.scale_known && self.view_known) {
+            return Task::batch(tasks);
+        }
         let scale = self.render_scale();
         let mut wanted_tiles = HashSet::new();
         for (order, &page) in visible.iter().enumerate() {

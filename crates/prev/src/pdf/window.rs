@@ -259,7 +259,8 @@ pub struct PdfWindow {
     page_input: Option<String>,
     /// View mode and fit to restore after a slideshow.
     slideshow: Option<(ViewMode, Fit)>,
-    device_scale: f32,
+    /// Physical pixels per logical one, once the window has said.
+    device_scale: Option<f32>,
     bookmarks: Vec<Bookmark>,
     outline_loaded: bool,
     bench: Option<Bench>,
@@ -362,7 +363,7 @@ impl PdfWindow {
             page_input_id: Id::unique(),
             page_input: None,
             slideshow: None,
-            device_scale: 1.0,
+            device_scale: None,
             bookmarks: Vec::new(),
             outline_loaded: false,
             bench: Bench::from_env(),
@@ -613,8 +614,16 @@ impl PdfWindow {
     }
 
     pub fn set_device_scale(&mut self, scale: f32) -> Task<Message> {
-        self.device_scale = scale;
+        self.device_scale = Some(scale);
         self.viewer_update(PdfMessage::DeviceScale(scale))
+    }
+
+    /// Has the pages in view read, before it is known how large to draw them.
+    fn load_pages(&mut self) -> Task<Message> {
+        match &mut self.state {
+            State::Ready(viewer) => viewer.schedule().map(Message::Viewer),
+            _ => Task::none(),
+        }
     }
 
     fn viewer_update(&mut self, message: PdfMessage) -> Task<Message> {
@@ -1138,7 +1147,10 @@ impl PdfWindow {
             Task::none()
         };
         Task::batch([
-            self.viewer_update(PdfMessage::DeviceScale(scale)),
+            match scale {
+                Some(scale) => self.viewer_update(PdfMessage::DeviceScale(scale)),
+                None => self.load_pages(),
+            },
             self.thumbnails_for(0.0, 1000.0),
             outline,
             growth,

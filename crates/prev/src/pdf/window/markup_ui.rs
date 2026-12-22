@@ -899,7 +899,7 @@ impl PdfWindow {
         let surface: Element<'a, Message> = match dialog.tab {
             SignatureTab::Draw => column![
                 signature_pad(&dialog.strokes, PAD, Message::SignatureStroke)
-                    .scale(self.device_scale)
+                    .scale(self.device_scale.unwrap_or(1.0))
                     .pen(dialog.pen_width, dialog.ink),
                 ui::aligned(
                     ui::styled(crate::fl!("signature-draw-hint"), Type::BodySmall)
