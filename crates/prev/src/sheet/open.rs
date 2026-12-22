@@ -6,25 +6,53 @@ use std::path::Path;
 use std::sync::Arc;
 
 use prev_sheet::{
-    DelimitedOptions, Error, Result, Sheet, SheetKind, Visibility, open_delimited, open_workbook,
+    DelimitedOptions, Error, Result, Sheet, SheetKind, Unshown, Visibility, open_delimited,
+    open_workbook,
 };
 
 use super::fake::{self, Fake};
 use crate::filetype::Sheets;
 
 type Opener = Box<dyn Fn(usize) -> Result<Arc<dyn Sheet>> + Send + Sync>;
+type Counter = Box<dyn Fn(usize) -> Option<Unshown> + Send + Sync>;
+
+/// A tab under the grid.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Tab {
+    pub name: String,
+    /// It holds cells. A chart on a sheet of its own does not, and has a
+    /// tab so that no one looks for it in vain.
+    pub cells: bool,
+}
+
+impl Tab {
+    fn cells(name: impl Into<String>) -> Self {
+        Self {
+            name: name.into(),
+            cells: true,
+        }
+    }
+}
 
 /// A file's sheets. Opening one reads from the file, so it is done on the
 /// worker's thread.
 pub struct Workbook {
-    /// The tabs: the sheets a person can see.
-    pub names: Vec<String>,
+    /// The sheets a person can see.
+    pub tabs: Vec<Tab>,
+    /// Sheets the file hides.
+    pub hidden: usize,
     /// The tab to show first.
     pub first: usize,
     opener: Opener,
+    counter: Counter,
 }
 
 impl Workbook {
+    /// What is on a sheet and not in the grid. Reads from the file.
+    pub fn unshown(&self, index: usize) -> Option<Unshown> {
+        (self.counter)(index)
+    }
+
     pub fn sheet(&self, index: usize) -> Result<Arc<dyn Sheet>> {
         (self.opener)(index)
     }
@@ -43,14 +71,18 @@ pub fn open(path: &Path, kind: Sheets) -> Result<Workbook> {
     if let Some(rows) = fake_rows() {
         let sizes = [rows, 300, 5_000];
         return Ok(Workbook {
-            names: ["Accounts", "Small", "Notes"].map(str::to_owned).to_vec(),
+            tabs: ["Accounts", "Small", "Notes"].map(Tab::cells).to_vec(),
+            hidden: 0,
             first: 0,
+            counter: Box::new(|_| None),
             opener: Box::new(move |index| {
                 let rows = sizes
                     .get(index)
                     .copied()
                     .ok_or_else(|| Error::Damaged("there is no such sheet".to_owned()))?;
-                Ok(Arc::new(Fake::new(rows)))
+                let fake = Fake::new(rows);
+                // The last one is a dataset, whose names are not a row.
+                Ok(Arc::new(if index == 2 { fake.with_fields() } else { fake }))
             }),
         });
     }
@@ -65,20 +97,23 @@ pub fn open(path: &Path, kind: Sheets) -> Result<Workbook> {
                 .file_name()
                 .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
             Ok(Workbook {
-                names: vec![name],
+                tabs: vec![Tab::cells(name)],
+                hidden: 0,
                 first: 0,
+                counter: Box::new(|_| None),
                 opener: Box::new(move |_| Ok(Arc::clone(&sheet))),
             })
         }
         Sheets::Excel => {
             let workbook = Arc::new(open_workbook(path)?);
-            // Tabs for the sheets that hold cells and are not hidden.
+            // Tabs for the sheets that are not hidden.
             let shown: Vec<usize> = workbook
                 .sheets()
                 .iter()
                 .enumerate()
                 .filter(|(_, info)| {
-                    info.kind == SheetKind::Worksheet && info.visibility == Visibility::Visible
+                    matches!(info.kind, SheetKind::Worksheet | SheetKind::Chart)
+                        && info.visibility == Visibility::Visible
                 })
                 .map(|(at, _)| at)
                 .collect();
@@ -87,18 +122,31 @@ pub fn open(path: &Path, kind: Sheets) -> Result<Workbook> {
                     "the workbook has no sheet that can be shown".to_owned(),
                 ));
             }
-            let names = shown
+            let tabs: Vec<Tab> = shown
                 .iter()
                 .filter_map(|at| workbook.sheets().get(*at))
-                .map(|info| info.name.clone())
+                .map(|info| Tab {
+                    name: info.name.clone(),
+                    cells: info.kind == SheetKind::Worksheet,
+                })
                 .collect();
+            let hidden = workbook
+                .sheets()
+                .iter()
+                .filter(|info| info.visibility != Visibility::Visible)
+                .count();
             let first = workbook
                 .first_visible()
                 .and_then(|first| shown.iter().position(|at| *at == first))
+                .filter(|at| tabs.get(*at).is_some_and(|tab| tab.cells))
+                .or_else(|| tabs.iter().position(|tab| tab.cells))
                 .unwrap_or(0);
+            let (counted, places) = (Arc::clone(&workbook), shown.clone());
             Ok(Workbook {
-                names,
+                tabs,
+                hidden,
                 first,
+                counter: Box::new(move |index| counted.unshown(*places.get(index)?).ok()),
                 opener: Box::new(move |index| {
                     let at = shown
                         .get(index)

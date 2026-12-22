@@ -644,6 +644,54 @@ markdown-words = คำ
 markdown-lines = บรรทัด
 markdown-pictures = รูปภาพ
 
+## Spreadsheet window
+
+sheet-rows = { $count ->
+   *[other] { $shown } แถว
+}
+sheet-rows-estimate = ประมาณ { $shown } แถว
+sheet-selection-size = เลือก { $rows_text } × { $columns_text }
+sheet-sum = ผลรวม { $value }
+sheet-average = ค่าเฉลี่ย { $value }
+sheet-row-bubble = แถว { $row }
+sheet-search = ค้นหา
+sheet-searching = กำลังค้นหา…
+sheet-not-found = ไม่พบ
+sheet-match = { $current } จาก { $total }
+sheet-match-more = { $current } จาก { $total }+
+sheet-copy-too-much = มากเกินกว่าจะคัดลอกได้ในครั้งเดียว เลือกได้สูงสุด { $limit } เซลล์
+sheet-copy-failed = ไม่สามารถคัดลอกได้: { $error }
+sheet-read-failed = Apochromatic อ่านสเปรดชีตนี้ไม่ได้
+sheet-changed = ไฟล์มีการเปลี่ยนแปลง
+sheet-changed-detail = โปรแกรมอื่นเปลี่ยนแปลงไฟล์ขณะที่เปิดอยู่ โหลดอีกครั้งเพื่อดูเนื้อหาใหม่
+sheet-reload = โหลดอีกครั้ง
+sheet-go-to = ไปที่เซลล์หรือแถว
+sheet-smaller = เล็กลง
+sheet-larger = ใหญ่ขึ้น
+sheet-zoom = { $percent }%
+sheet-actual-size = ขนาดจริง
+sheet-open-as-text = เปิดเป็นข้อความ
+sheet-settings = การตั้งค่า
+sheet-export-csv = ส่งออกเป็น CSV…
+sheet-exporting = กำลังส่งออก { $percent }%
+sheet-export-same-file = เลือกชื่ออื่น เนื่องจากกำลังอ่านแผ่นงานจากไฟล์นี้
+sheet-export-too-long = มีเซลล์ที่มีข้อความยาวเกินกว่าจะเขียนได้
+sheet-cell-empty = เซลล์นี้ว่างเปล่า
+sheet-cell-clipped = แสดงเฉพาะ { $count } อักขระแรก การคัดลอกจะได้ข้อความทั้งหมด
+sheet-cell-value = ค่าที่จัดเก็บ
+sheet-cell-formula = สูตร
+sheet-chart = แผ่นงานนี้เป็นแผนภูมิ
+sheet-chart-detail = Apochromatic แสดงเซลล์ของเวิร์กบุ๊ก แต่ไม่แสดงแผนภูมิ
+sheet-missing = ไม่ได้แสดง: { $list }
+sheet-missing-charts = แผนภูมิ { $count } รายการ
+sheet-missing-pictures = รูปภาพ { $count } รูป
+sheet-missing-shapes = รูปร่าง { $count } รายการ
+sheet-missing-comments = ข้อคิดเห็น { $count } รายการ
+sheet-missing-conditional = การจัดรูปแบบตามเงื่อนไข
+sheet-missing-sparklines = สปาร์กไลน์
+sheet-missing-table-colors = สีของตาราง
+sheet-missing-sheets = แผ่นงานที่ซ่อนอยู่ { $count } แผ่น
+
 ## Text editor
 
 editor-text = ข้อความ

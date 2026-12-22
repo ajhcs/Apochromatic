@@ -662,6 +662,71 @@ markdown-words = Paraules
 markdown-lines = Línies
 markdown-pictures = Imatges
 
+## Spreadsheet window
+
+sheet-rows = { $count ->
+    [one] { $shown } fila
+    [many] { $shown } de files
+   *[other] { $shown } files
+}
+sheet-rows-estimate = unes { $shown } files
+sheet-selection-size = { $rows_text } × { $columns_text } seleccionades
+sheet-sum = Suma { $value }
+sheet-average = Mitjana { $value }
+sheet-row-bubble = Fila { $row }
+sheet-search = Cerca
+sheet-searching = S'està cercant…
+sheet-not-found = No s'ha trobat
+sheet-match = { $current } de { $total }
+sheet-match-more = { $current } de { $total }+
+sheet-copy-too-much = És més del que es pot copiar d'un sol cop. Selecciona fins a { $limit } cel·les.
+sheet-copy-failed = No s'ha pogut copiar: { $error }
+sheet-read-failed = El Apochromatic no pot llegir aquest full de càlcul
+sheet-changed = El fitxer ha canviat
+sheet-changed-detail = Un altre programa l'ha canviat mentre era obert. Torna'l a carregar per veure'n el contingut nou.
+sheet-reload = Torna a carregar
+sheet-go-to = Vés a la cel·la o fila
+sheet-smaller = Més petit
+sheet-larger = Més gran
+sheet-zoom = { $percent } %
+sheet-actual-size = Mida real
+sheet-open-as-text = Obre com a text
+sheet-settings = Configuració
+sheet-export-csv = Exporta com a CSV…
+sheet-exporting = S'està exportant: { $percent } %
+sheet-export-same-file = tria un altre nom; el full es llegeix d'aquest fitxer
+sheet-export-too-long = una cel·la conté més text del que es pot escriure
+sheet-cell-empty = Aquesta cel·la és buida
+sheet-cell-clipped = Només es mostren els primers { $count } caràcters. En copiar, es copien tots.
+sheet-cell-value = Valor desat
+sheet-cell-formula = Fórmula
+sheet-chart = Aquest full és un gràfic
+sheet-chart-detail = El Apochromatic mostra les cel·les d'un llibre, no els gràfics.
+sheet-missing = No es mostra: { $list }
+sheet-missing-charts = { $count ->
+    [one] { $count } gràfic
+   *[other] { $count } gràfics
+}
+sheet-missing-pictures = { $count ->
+    [one] { $count } imatge
+   *[other] { $count } imatges
+}
+sheet-missing-shapes = { $count ->
+    [one] { $count } forma
+   *[other] { $count } formes
+}
+sheet-missing-comments = { $count ->
+    [one] { $count } comentari
+   *[other] { $count } comentaris
+}
+sheet-missing-conditional = format condicional
+sheet-missing-sparklines = minigràfics
+sheet-missing-table-colors = colors de taula
+sheet-missing-sheets = { $count ->
+    [one] { $count } full amagat
+   *[other] { $count } fulls amagats
+}
+
 ## Text editor
 
 editor-text = Text

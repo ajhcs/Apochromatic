@@ -654,6 +654,70 @@ markdown-words = Sanat
 markdown-lines = Rivit
 markdown-pictures = Kuvat
 
+## Spreadsheet window
+
+sheet-rows = { $count ->
+    [one] { $shown } rivi
+   *[other] { $shown } riviä
+}
+sheet-rows-estimate = noin { $shown } riviä
+sheet-selection-size = { $rows_text } × { $columns_text } valittu
+sheet-sum = Summa { $value }
+sheet-average = Keskiarvo { $value }
+sheet-row-bubble = Rivi { $row }
+sheet-search = Etsi
+sheet-searching = Etsitään…
+sheet-not-found = Ei löytynyt
+sheet-match = { $current }/{ $total }
+sheet-match-more = { $current }/{ $total }+
+sheet-copy-too-much = Näin paljon ei voi kopioida kerralla. Valitse enintään { $limit } solua.
+sheet-copy-failed = Kopioiminen epäonnistui: { $error }
+sheet-read-failed = Apochromatic ei voi lukea tätä laskentataulukkoa
+sheet-changed = Tiedosto muuttui
+sheet-changed-detail = Toinen ohjelma muutti sitä, kun se oli auki. Lataa se uudelleen, niin näet uuden sisällön.
+sheet-reload = Lataa uudelleen
+sheet-go-to = Siirry soluun tai riville
+sheet-smaller = Pienempi
+sheet-larger = Suurempi
+sheet-zoom = { $percent } %
+sheet-actual-size = Todellinen koko
+sheet-open-as-text = Avaa tekstinä
+sheet-settings = Asetukset
+sheet-export-csv = Vie CSV-tiedostona…
+sheet-exporting = Viedään { $percent } %
+sheet-export-same-file = valitse toinen nimi; taulukko luetaan tästä tiedostosta
+sheet-export-too-long = solussa on enemmän tekstiä kuin voidaan kirjoittaa
+sheet-cell-empty = Tämä solu on tyhjä
+sheet-cell-clipped = Vain ensimmäiset { $count } merkkiä näytetään. Kopioitaessa mukaan tulevat kaikki.
+sheet-cell-value = Tallennettu arvo
+sheet-cell-formula = Kaava
+sheet-chart = Tämä taulukko on kaavio
+sheet-chart-detail = Apochromatic näyttää työkirjan solut, ei sen kaavioita.
+sheet-missing = Ei näytetä: { $list }
+sheet-missing-charts = { $count ->
+    [one] { $count } kaavio
+   *[other] { $count } kaaviota
+}
+sheet-missing-pictures = { $count ->
+    [one] { $count } kuva
+   *[other] { $count } kuvaa
+}
+sheet-missing-shapes = { $count ->
+    [one] { $count } muoto
+   *[other] { $count } muotoa
+}
+sheet-missing-comments = { $count ->
+    [one] { $count } kommentti
+   *[other] { $count } kommenttia
+}
+sheet-missing-conditional = ehdollinen muotoilu
+sheet-missing-sparklines = sparkline-kaaviot
+sheet-missing-table-colors = taulukon värit
+sheet-missing-sheets = { $count ->
+    [one] { $count } piilotettu taulukko
+   *[other] { $count } piilotettua taulukkoa
+}
+
 ## Text editor
 
 editor-text = Teksti

@@ -656,6 +656,76 @@ markdown-words = Szavak
 markdown-lines = Sorok
 markdown-pictures = Képek
 
+## Spreadsheet window
+
+sheet-rows =
+    { $count ->
+        [one] { $shown } sor
+       *[other] { $shown } sor
+    }
+sheet-rows-estimate = kb. { $shown } sor
+sheet-selection-size = { $rows_text } × { $columns_text } kijelölve
+sheet-sum = Összeg: { $value }
+sheet-average = Átlag: { $value }
+sheet-row-bubble = { $row }. sor
+sheet-search = Keresés
+sheet-searching = Keresés…
+sheet-not-found = Nincs találat
+sheet-match = { $current } / { $total }
+sheet-match-more = { $current } / { $total }+
+sheet-copy-too-much = Ennyi cella nem másolható egyszerre. Legfeljebb { $limit } cellát jelöljön ki.
+sheet-copy-failed = Nem sikerült másolni: { $error }
+sheet-read-failed = Az Apochromatic nem tudja beolvasni ezt a táblázatot
+sheet-changed = A fájl megváltozott
+sheet-changed-detail = Egy másik program módosította, miközben meg volt nyitva. Az új tartalom megtekintéséhez töltse be újra.
+sheet-reload = Újratöltés
+sheet-go-to = Ugrás cellára vagy sorra
+sheet-smaller = Kicsinyítés
+sheet-larger = Nagyítás
+sheet-zoom = { $percent }%
+sheet-actual-size = Tényleges méret
+sheet-open-as-text = Megnyitás szövegként
+sheet-settings = Beállítások
+sheet-export-csv = Exportálás CSV-ként…
+sheet-exporting = Exportálás: { $percent }%
+sheet-export-same-file = válasszon másik nevet; a munkalap beolvasása ebből a fájlból történik
+sheet-export-too-long = az egyik cella több szöveget tartalmaz, mint amennyi kiírható
+sheet-cell-empty = Ez a cella üres
+sheet-cell-clipped = Csak az első { $count } karakter látható. Másoláskor az összes átkerül.
+sheet-cell-value = Tárolt érték
+sheet-cell-formula = Képlet
+sheet-chart = Ez a lap egy diagram
+sheet-chart-detail = Az Apochromatic a munkafüzet celláit jeleníti meg, a diagramjait nem.
+sheet-missing = Nem látható: { $list }
+sheet-missing-charts =
+    { $count ->
+        [one] { $count } diagram
+       *[other] { $count } diagram
+    }
+sheet-missing-pictures =
+    { $count ->
+        [one] { $count } kép
+       *[other] { $count } kép
+    }
+sheet-missing-shapes =
+    { $count ->
+        [one] { $count } alakzat
+       *[other] { $count } alakzat
+    }
+sheet-missing-comments =
+    { $count ->
+        [one] { $count } megjegyzés
+       *[other] { $count } megjegyzés
+    }
+sheet-missing-conditional = feltételes formázás
+sheet-missing-sparklines = értékgörbék
+sheet-missing-table-colors = táblázatszínek
+sheet-missing-sheets =
+    { $count ->
+        [one] { $count } rejtett munkalap
+       *[other] { $count } rejtett munkalap
+    }
+
 ## Text editor
 
 editor-text = Szöveg

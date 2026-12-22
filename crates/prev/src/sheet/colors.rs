@@ -38,7 +38,7 @@ impl Palette {
             ink: scheme.on_surface,
             header: scheme.surface_container_low,
             header_ink: scheme.on_surface_variant,
-            line: faded(scheme.outline_variant, if dark { 0.55 } else { 0.7 }),
+            line: faded(scheme.outline_variant, if dark { 0.55 } else { 0.5 }),
             line_strong: faded(scheme.outline, 0.7),
             primary: scheme.primary,
             selection: faded(scheme.primary, if dark { 0.20 } else { 0.12 }),

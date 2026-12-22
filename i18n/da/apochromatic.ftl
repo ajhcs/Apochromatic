@@ -787,6 +787,70 @@ markdown-words = Ord
 markdown-lines = Linjer
 markdown-pictures = Billeder
 
+## Spreadsheet window
+
+sheet-rows = { $count ->
+    [one] { $shown } række
+   *[other] { $shown } rækker
+}
+sheet-rows-estimate = ca. { $shown } rækker
+sheet-selection-size = { $rows_text } × { $columns_text } markeret
+sheet-sum = Sum { $value }
+sheet-average = Middel { $value }
+sheet-row-bubble = Række { $row }
+sheet-search = Søg
+sheet-searching = Søger…
+sheet-not-found = Ikke fundet
+sheet-match = { $current } af { $total }
+sheet-match-more = { $current } af { $total }+
+sheet-copy-too-much = Det er mere, end der kan kopieres på én gang. Markér højst { $limit } celler.
+sheet-copy-failed = Kunne ikke kopiere: { $error }
+sheet-read-failed = Apochromatic kan ikke læse dette regneark
+sheet-changed = Filen er ændret
+sheet-changed-detail = Et andet program ændrede den, mens den var åben. Indlæs den igen for at se det nye indhold.
+sheet-reload = Indlæs igen
+sheet-go-to = Gå til celle eller række
+sheet-smaller = Mindre
+sheet-larger = Større
+sheet-zoom = { $percent }%
+sheet-actual-size = Faktisk størrelse
+sheet-open-as-text = Åbn som tekst
+sheet-settings = Indstillinger
+sheet-export-csv = Eksporter som CSV…
+sheet-exporting = Eksporterer { $percent }%
+sheet-export-same-file = vælg et andet navn; arket læses fra denne fil
+sheet-export-too-long = en celle indeholder mere tekst, end der kan skrives
+sheet-cell-empty = Denne celle er tom
+sheet-cell-clipped = Kun de første { $count } tegn vises. Når du kopierer, kommer alle med.
+sheet-cell-value = Gemt værdi
+sheet-cell-formula = Formel
+sheet-chart = Dette ark er et diagram
+sheet-chart-detail = Apochromatic viser cellerne i en projektmappe, ikke dens diagrammer.
+sheet-missing = Vises ikke: { $list }
+sheet-missing-charts = { $count ->
+    [one] { $count } diagram
+   *[other] { $count } diagrammer
+}
+sheet-missing-pictures = { $count ->
+    [one] { $count } billede
+   *[other] { $count } billeder
+}
+sheet-missing-shapes = { $count ->
+    [one] { $count } figur
+   *[other] { $count } figurer
+}
+sheet-missing-comments = { $count ->
+    [one] { $count } kommentar
+   *[other] { $count } kommentarer
+}
+sheet-missing-conditional = betinget formatering
+sheet-missing-sparklines = minidiagrammer
+sheet-missing-table-colors = tabelfarver
+sheet-missing-sheets = { $count ->
+    [one] { $count } skjult ark
+   *[other] { $count } skjulte ark
+}
+
 ## Text editor
 # Text files open in the editor, and Markdown's source can be edited.
 # Edits are saved a moment after the typing stops.

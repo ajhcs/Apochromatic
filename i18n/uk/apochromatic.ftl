@@ -818,6 +818,82 @@ markdown-words = Слова
 markdown-lines = Рядки
 markdown-pictures = Малюнки
 
+## Spreadsheet window
+
+sheet-rows = { $count ->
+    [one] { $shown } рядок
+    [few] { $shown } рядки
+    [many] { $shown } рядків
+   *[other] { $shown } рядка
+}
+sheet-rows-estimate = приблизно { $shown } рядків
+sheet-selection-size = Виділено: { $rows_text } × { $columns_text }
+sheet-sum = Сума { $value }
+sheet-average = Середнє { $value }
+sheet-row-bubble = Рядок { $row }
+sheet-search = Пошук
+sheet-searching = Пошук…
+sheet-not-found = Не знайдено
+sheet-match = { $current } з { $total }
+sheet-match-more = { $current } з { $total }+
+sheet-copy-too-much = Стільки не можна скопіювати за один раз. Максимальна кількість клітинок: { $limit }.
+sheet-copy-failed = Не вдалося скопіювати: { $error }
+sheet-read-failed = Apochromatic не може прочитати цю електронну таблицю
+sheet-changed = Файл змінився
+sheet-changed-detail = Інша програма змінила його, поки він був відкритий. Завантажте його знову, щоб побачити новий вміст.
+sheet-reload = Завантажити знову
+sheet-go-to = Перейти до клітинки або рядка
+sheet-smaller = Зменшити
+sheet-larger = Збільшити
+sheet-zoom = { $percent }%
+sheet-actual-size = Справжній розмір
+sheet-open-as-text = Відкрити як текст
+sheet-settings = Параметри
+sheet-export-csv = Експортувати в CSV…
+sheet-exporting = Експорт: { $percent }%
+sheet-export-same-file = виберіть іншу назву: аркуш читається з цього файлу
+sheet-export-too-long = у клітинці більше тексту, ніж можна записати
+sheet-cell-empty = Ця клітинка порожня
+sheet-cell-clipped = Показано лише початок тексту (символів: { $count }). Під час копіювання береться весь текст.
+sheet-cell-value = Збережене значення
+sheet-cell-formula = Формула
+sheet-chart = Цей аркуш — діаграма
+sheet-chart-detail = Apochromatic показує клітинки книги, але не її діаграми.
+sheet-missing = Не показано: { $list }
+sheet-missing-charts = { $count ->
+    [one] { $count } діаграма
+    [few] { $count } діаграми
+    [many] { $count } діаграм
+   *[other] { $count } діаграми
+}
+sheet-missing-pictures = { $count ->
+    [one] { $count } рисунок
+    [few] { $count } рисунки
+    [many] { $count } рисунків
+   *[other] { $count } рисунка
+}
+sheet-missing-shapes = { $count ->
+    [one] { $count } фігура
+    [few] { $count } фігури
+    [many] { $count } фігур
+   *[other] { $count } фігури
+}
+sheet-missing-comments = { $count ->
+    [one] { $count } коментар
+    [few] { $count } коментарі
+    [many] { $count } коментарів
+   *[other] { $count } коментаря
+}
+sheet-missing-conditional = умовне форматування
+sheet-missing-sparklines = спарклайни
+sheet-missing-table-colors = кольори таблиць
+sheet-missing-sheets = { $count ->
+    [one] { $count } прихований аркуш
+    [few] { $count } приховані аркуші
+    [many] { $count } прихованих аркушів
+   *[other] { $count } прихованого аркуша
+}
+
 ## Text editor
 # Text files open in the editor, and Markdown's source can be edited.
 # Edits are saved a moment after the typing stops.

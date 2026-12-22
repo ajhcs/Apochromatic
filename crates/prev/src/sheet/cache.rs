@@ -55,6 +55,8 @@ pub struct Cache {
     /// What the worker was last asked for and has not sent yet.
     outstanding: Vec<Key>,
     spare: Vec<Block>,
+    /// Counts the blocks taken in, so a frame can tell it shows new ones.
+    pub version: u64,
 }
 
 impl Cache {
@@ -101,6 +103,7 @@ impl Cache {
     }
 
     pub fn insert(&mut self, key: Key, block: Arc<Block>, focus: Key) {
+        self.version += 1;
         for row in block.rows() {
             if let Some(height) = block.height(row) {
                 if self.heights.len() >= HEIGHTS {

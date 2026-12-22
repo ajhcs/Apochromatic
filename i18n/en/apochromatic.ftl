@@ -838,6 +838,54 @@ sheet-zoom = { $percent }%
 sheet-actual-size = Actual size
 sheet-open-as-text = Open as text
 sheet-settings = Settings
+# The menu of the export button.
+sheet-export-csv = Export as CSV…
+# Shown under the grid while a sheet is written to a file.
+sheet-exporting = Exporting { $percent }%
+# Shown after "Could not export:".
+sheet-export-same-file = choose another name; the sheet is read from this file
+sheet-export-too-long = a cell holds more text than can be written
+# The card that shows one cell in full.
+sheet-cell-empty = This cell is empty
+sheet-cell-clipped = Only the first { $count } characters are shown. Copying takes all of them.
+# The value as the file stores it, such as 45000.25 for a date.
+sheet-cell-value = Stored value
+sheet-cell-formula = Formula
+# In place of the grid, for a sheet of a workbook that is one large chart.
+sheet-chart = This sheet is a chart
+sheet-chart-detail = Apochromatic shows the cells of a workbook, not its charts.
+# Under the grid: what the file has that is not drawn. $list is made of the
+# phrases below, with commas between them.
+sheet-missing = Not shown: { $list }
+sheet-missing-charts =
+    { $count ->
+        [one] { $count } chart
+       *[other] { $count } charts
+    }
+sheet-missing-pictures =
+    { $count ->
+        [one] { $count } picture
+       *[other] { $count } pictures
+    }
+sheet-missing-shapes =
+    { $count ->
+        [one] { $count } shape
+       *[other] { $count } shapes
+    }
+sheet-missing-comments =
+    { $count ->
+        [one] { $count } comment
+       *[other] { $count } comments
+    }
+sheet-missing-conditional = conditional formatting
+sheet-missing-sparklines = sparklines
+# The colors Excel gives the header and the stripes of a table.
+sheet-missing-table-colors = table colors
+sheet-missing-sheets =
+    { $count ->
+        [one] { $count } hidden sheet
+       *[other] { $count } hidden sheets
+    }
 
 ## Text editor
 # Text files open in the editor, and Markdown's source can be edited.
