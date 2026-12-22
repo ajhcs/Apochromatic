@@ -9,7 +9,7 @@
 mod cartesian;
 mod format;
 mod layout;
-mod model;
+pub(crate) mod model;
 mod pie;
 mod radar;
 mod scale;
@@ -56,6 +56,17 @@ pub fn draw(render: &mut Render<'_>, part: &str, area: Rect) {
     if xml.contains("blipFill") {
         backdrop(render, part, &xml, area);
     }
+    replay(render, &prims, area);
+}
+
+/// Draws a chart that another reader made.
+pub fn draw_model(render: &mut Render<'_>, chart: &model::Chart, area: Rect) {
+    if !(area.width > 1.0 && area.height > 1.0 && area.width.is_finite() && area.height.is_finite())
+    {
+        return;
+    }
+    let measure = Fonts { render: &*render };
+    let prims = layout::layout(chart, area.width, area.height, &measure);
     replay(render, &prims, area);
 }
 

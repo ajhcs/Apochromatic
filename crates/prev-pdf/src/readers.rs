@@ -10,6 +10,7 @@ use crate::engine::{Document, Error, Result};
 type Reader = fn(path: &Path, head: &[u8]) -> Result<Option<Box<dyn Document>>>;
 
 const READERS: &[Reader] = &[
+    crate::apple_engine::open_apple,
     crate::office_engine::open_presentation,
     crate::word_engine::open_word,
 ];

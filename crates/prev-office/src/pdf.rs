@@ -192,6 +192,11 @@ impl Pdf {
         font_objects
     }
 
+    /// What [`Pdf::picture`] gave for `key` before, if it was asked.
+    pub(crate) fn known_picture(&self, key: &str) -> Option<Option<Picture>> {
+        self.pictures.get(key).copied()
+    }
+
     /// Adds a picture file, or finds the one added before under `key` (its
     /// part name). `None` when it cannot be decoded. JPEG and plain PNG data
     /// go in as they are, undecoded.

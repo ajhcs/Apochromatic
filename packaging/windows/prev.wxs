@@ -9,7 +9,7 @@
   opens. Windows lets only the user choose the default app.
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
-  <?define Extensions = pdf;png;jpg;jpeg;jpe;jfif;gif;webp;avif;heic;heif;bmp;ico;tif;tiff;tga;pnm;pbm;pgm;ppm;qoi;hdr;exr;jp2;dcm;dicom;jxl;psd;ff;cbz;mmd;mermaid;svg;svgz;md;markdown;pptx;pptm;ppsx;ppsm;potx;potm;docx;docm;dotx;dotm;3fr;arw;cr2;cr3;crw;dcr;dng;erf;iiq;kdc;mef;mos;mrw;nef;nrw;orf;pef;raf;rw2;rwl;sr2;srf;srw;x3f;rst;adoc;asciidoc;tex;ltx ?>
+  <?define Extensions = pdf;png;jpg;jpeg;jpe;jfif;gif;webp;avif;heic;heif;bmp;ico;tif;tiff;tga;pnm;pbm;pgm;ppm;qoi;hdr;exr;jp2;dcm;dicom;jxl;psd;ff;cbz;mmd;mermaid;svg;svgz;md;markdown;pptx;pptm;ppsx;ppsm;potx;potm;docx;docm;dotx;dotm;3fr;arw;cr2;cr3;crw;dcr;dng;erf;iiq;kdc;mef;mos;mrw;nef;nrw;orf;pef;raf;rw2;rwl;sr2;srf;srw;x3f;rst;adoc;asciidoc;tex;ltx;key;pages ?>
   <?define AppKey = Software\ajhcs\Apochromatic ?>
   <?define IconTypes = PDF;PNG;JPG;GIF;WEBP;HEIC;BMP;TIFF;SVG ?>
 

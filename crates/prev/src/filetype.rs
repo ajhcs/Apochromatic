@@ -33,6 +33,8 @@ pub use prev_image::ImageFormat;
 pub enum Pages {
     PowerPoint,
     Word,
+    Keynote,
+    ApplePages,
 }
 
 /// How a kind of file is named and recognized.
@@ -69,6 +71,28 @@ pub const PAGES: &[Naming] = &[
         // Documents and templates, with or without macros, which are never
         // run.
         extensions: WORD_EXTENSIONS,
+        magic: ZIP,
+        magic_is_proof: false,
+    },
+    Naming {
+        pages: Pages::Keynote,
+        name: "Keynote",
+        mime_types: &[
+            "application/vnd.apple.keynote",
+            "application/x-iwork-keynote-sffkey",
+        ],
+        extensions: &["key"],
+        magic: ZIP,
+        magic_is_proof: false,
+    },
+    Naming {
+        pages: Pages::ApplePages,
+        name: "Pages",
+        mime_types: &[
+            "application/vnd.apple.pages",
+            "application/x-iwork-pages-sffpages",
+        ],
+        extensions: &["pages"],
         magic: ZIP,
         magic_is_proof: false,
     },
@@ -267,6 +291,7 @@ pub const EXTENSIONS: &[&str] = &[
     "pptm", "ppsx", "ppsm", "potx", "potm", "docx", "docm", "dotx", "dotm", "3fr", "arw", "cr2",
     "cr3", "crw", "dcr", "dng", "erf", "iiq", "kdc", "mef", "mos", "mrw", "nef", "nrw", "orf",
     "pef", "raf", "rw2", "rwl", "sr2", "srf", "srw", "x3f", "rst", "adoc", "asciidoc", "tex", "ltx",
+    "key", "pages",
 ];
 
 pub fn detect_path(path: &Path) -> io::Result<Option<FileKind>> {
