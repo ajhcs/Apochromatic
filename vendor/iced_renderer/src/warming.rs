@@ -1,10 +1,10 @@
-//! prev: drawing on the CPU while the GPU gets ready.
+//! prev: drawing on the CPU until the GPU is wanted and ready.
 //!
-//! Loading a graphics driver takes hundreds of milliseconds, and iced drew
-//! nothing until it was done. Here the secondary renderer draws from the
-//! first frame, the primary compositor is made on a thread of its own, and
-//! each window moves over once the GPU holds the pictures it shows, so that
-//! none is missing for a frame.
+//! Loading a graphics driver takes hundreds of milliseconds and more memory
+//! than all the rest of the app. Here the secondary renderer draws from the
+//! first frame. Only for a window that asks for it is the primary compositor
+//! made, on a thread of its own, and that window moves over once the GPU
+//! holds the pictures it shows, so that none is missing for a frame.
 //!
 //! Only on Windows, where a window can go from one to the other: GDI draws
 //! until the first frame of a swapchain is presented.
@@ -12,6 +12,8 @@ use crate::core::image::{self, Allocation, Handle, Memory};
 use crate::graphics::compositor::{Display, Window};
 use crate::graphics::{self, Error, Settings, Shell};
 
+use std::fmt;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 use std::thread;
@@ -21,17 +23,57 @@ use std::time::Duration;
 /// end the process in the middle of that can hang it.
 const DRIVER_TIME: Duration = Duration::from_secs(3);
 
+/// Whether a window that will want the GPU is about to open.
+static EXPECTED: AtomicBool = AtomicBool::new(false);
+
+pub fn expect(expected: bool) {
+    EXPECTED.store(expected, Ordering::Relaxed);
+}
+
+pub fn is_expected() -> bool {
+    EXPECTED.load(Ordering::Relaxed)
+}
+
+/// The window a surface was made for, to make another one.
+pub type SharedWindow = Arc<dyn Window>;
+
 /// The primary compositor, as far as it got.
 #[derive(Debug)]
 pub enum Gpu<A> {
+    /// Nobody asked for it yet, or anymore.
+    Asleep(Option<Leaving>),
     Warming(Warming<A>),
     Ready(A),
     Failed,
 }
 
+/// What it takes to make the primary compositor for a window.
+#[allow(clippy::type_complexity)]
+pub struct Start<A>(
+    Box<dyn Fn(SharedWindow, Option<Leaving>) -> Option<Warming<A>> + Send + Sync>,
+);
+
+impl<A: graphics::Compositor + Send + 'static> Start<A> {
+    pub fn new(settings: Settings, display: impl Display + Clone, shell: Shell) -> Self {
+        Self(Box::new(move |window, leaving| {
+            Warming::start(settings, display.clone(), window, shell.clone(), leaving)
+        }))
+    }
+}
+
+impl<A> fmt::Debug for Start<A> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Start")
+    }
+}
+
 impl<A> Gpu<A> {
-    pub fn is_warming(&self) -> bool {
-        matches!(self, Self::Warming(_))
+    /// Has the compositor made, if nobody did so yet.
+    pub fn wake(&mut self, start: &Start<A>, window: SharedWindow) {
+        if let Self::Asleep(leaving) = self {
+            let leaving = leaving.take();
+            *self = (start.0)(window, leaving).map_or(Self::Failed, Self::Warming);
+        }
     }
 
     /// The compositor, once it is there.
@@ -54,22 +96,59 @@ impl<A> Gpu<A> {
     }
 }
 
+impl<A: Send + 'static> Gpu<A> {
+    /// Lets the compositor go, with the memory of the driver. That takes the
+    /// driver a while, so a thread does it.
+    pub fn sleep(&mut self) {
+        if !matches!(self, Self::Ready(_)) {
+            return;
+        }
+        let Self::Ready(compositor) = std::mem::replace(self, Self::Asleep(None)) else {
+            return;
+        };
+        let (sender, done) = mpsc::channel();
+        let started = thread::Builder::new()
+            .name("graphics driver".into())
+            .spawn(move || {
+                drop(compositor);
+                let _ = sender.send(());
+            });
+        if started.is_ok() {
+            *self = Self::Asleep(Some(Leaving(done)));
+        }
+    }
+}
+
+/// A compositor being let go on another thread.
+#[derive(Debug)]
+pub struct Leaving(Receiver<()>);
+
+impl Drop for Leaving {
+    fn drop(&mut self) {
+        // At once when it is done.
+        let _ = self.0.recv_timeout(DRIVER_TIME);
+    }
+}
+
 /// A compositor being made on another thread.
 #[derive(Debug)]
 pub struct Warming<A>(Receiver<Result<A, Error>>);
 
 impl<A: graphics::Compositor + Send + 'static> Warming<A> {
     /// Starts making the compositor, or gives nothing where that has to
-    /// happen on the thread of the windows.
+    /// happen on the thread of the windows. One still being let go is gone
+    /// before the new one is made.
     pub fn start(
         settings: Settings,
         display: impl Display + Clone,
         window: impl Window + Clone,
         shell: Shell,
+        leaving: Option<Leaving>,
     ) -> Option<Self> {
         let window = AnyThread::new(window)?;
         let (sender, receiver) = mpsc::channel();
         let make = move || {
+            drop(leaving);
             let compositor = A::with_backend(settings, display, window, shell.clone(), None);
             let _ = sender.send(graphics::futures::futures::executor::block_on(compositor));
             // The next frame picks it up.
@@ -88,6 +167,11 @@ impl<A> Drop for Warming<A> {
         // At once when the compositor was taken or its thread is gone.
         let _ = self.0.recv_timeout(DRIVER_TIME);
     }
+}
+
+/// Whether a compositor for `window` can be made on another thread.
+pub fn is_possible(window: impl Window) -> bool {
+    AnyThread::new(window).is_some()
 }
 
 /// A window whose handle other threads may ask for, which winit refuses.
@@ -266,12 +350,30 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_compositor_let_go_is_gone_before_the_next_is_made() {
+        struct Slow(Arc<Mutex<bool>>);
+        impl Drop for Slow {
+            fn drop(&mut self) {
+                thread::sleep(Duration::from_millis(50));
+                *locked(&self.0) = true;
+            }
+        }
+        let gone = Arc::new(Mutex::new(false));
+        let mut gpu = Gpu::Ready(Slow(gone.clone()));
+        gpu.sleep();
+        assert!(matches!(gpu, Gpu::Asleep(Some(_))));
+        assert!(!*locked(&gone), "the window waited for the driver");
+        drop(gpu);
+        assert!(*locked(&gone));
+    }
+
+    #[test]
     fn a_driver_that_fails_or_dies_leaves_the_cpu_drawing() {
         let (sender, receiver) = mpsc::channel::<Result<u8, Error>>();
         let mut gpu = Gpu::Warming(Warming(receiver));
-        assert!(gpu.look().is_none() && gpu.is_warming());
+        assert!(gpu.look().is_none() && matches!(gpu, Gpu::Warming(_)));
         drop(sender);
-        assert!(gpu.look().is_none() && !gpu.is_warming());
+        assert!(gpu.look().is_none() && matches!(gpu, Gpu::Failed));
     }
 
     #[test]

@@ -160,7 +160,8 @@ impl FontSystem {
         }
 
         let _ = self.raw.db_mut().load_font_source(
-            cosmic_text::fontdb::Source::Binary(Arc::new(bytes.into_owned())),
+            // prev: a font in the program itself is not copied out of it.
+            cosmic_text::fontdb::Source::Binary(Arc::new(bytes)),
         );
         note_upright(self.raw.db());
 

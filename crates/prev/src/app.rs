@@ -238,6 +238,22 @@ enum Content {
     Document(Document),
 }
 
+impl Content {
+    /// Whether the window scrolls or zooms something. The start window and
+    /// one that says a file cannot be opened do not.
+    fn wants_gpu(&self) -> bool {
+        match self {
+            Content::Start => false,
+            Content::Document(document) => {
+                document.pdf.is_some()
+                    || document.images.is_some()
+                    || document.markdown.is_some()
+                    || document.sheet.is_some()
+            }
+        }
+    }
+}
+
 struct Document {
     path: PathBuf,
     kind: Result<Option<FileKind>, String>,
@@ -726,6 +742,9 @@ impl Prev {
             Content::Start => Size::new(1024.0, 592.0),
             Content::Document(_) => Size::new(1060.0, 760.0),
         };
+        if content.wants_gpu() {
+            iced::Renderer::expect_primary();
+        }
         let (id, opened) = window::open(window::Settings {
             size,
             min_size: matches!(content, Content::Start).then_some(Size::new(420., 410.)),
@@ -1820,7 +1839,10 @@ impl Prev {
         } else {
             body
         };
-        ui::smooth::smooth(stack![body, notice, drop, settings])
+        ui::smooth::smooth(
+            stack![body, notice, drop, settings],
+            window.content.wants_gpu(),
+        )
     }
 
     /// Motion is on only when both the settings and the system allow it.

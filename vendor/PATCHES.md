@@ -98,6 +98,8 @@ Also for starting quickly, see docs/PREVIEW-PERFORMANCE.md:
   cache drawn again, for a window that changes its renderer.
 - `iced_graphics/src/text.rs` and `iced_wgpu/src/window/compositor.rs`: log
   lines with the target `startup`.
+- `iced_graphics/src/text.rs`: a font that is part of the program is read
+  where it is, not from a copy in memory.
 - `iced_wgpu/src/window/compositor.rs`: Windows tries Vulkan alone before
   all backends, and lists adapters only for a logger that wants them.
 - `iced_wgpu/src/image/cache.rs`: the upload thread frees its buffers when
@@ -107,12 +109,15 @@ Also for starting quickly, see docs/PREVIEW-PERFORMANCE.md:
 
 The crates.io release with one change, marked `prev:` in the source. On
 Windows, when no renderer is asked for with `ICED_BACKEND`, the secondary
-renderer (tiny-skia) draws from the first frame while the primary compositor
-(wgpu) is made on a thread of its own. Each window moves over once the GPU
-holds the pictures it shows. If the GPU fails, the secondary renderer stays.
-Other systems start as before.
+renderer (tiny-skia) draws every window from its first frame. The primary
+compositor (wgpu) takes far more memory, so it is made, on a thread of its
+own, only when a window wants it: `Renderer::expect_primary` says that one is
+about to open, and `Renderer::want_primary` is called while drawing it. That
+window moves over once the GPU holds the pictures it shows; others never do.
+When the last of them has closed, the primary compositor is let go. If the
+GPU fails, the secondary renderer stays. Other systems start as before.
 
-- `src/warming.rs` (new): the thread, and the pictures a window needs.
+- `src/warming.rs` (new): the threads, and the pictures a window needs.
 - `src/fallback.rs`: the `Paired` compositor and the move in `present`.
 
 **Updating:** drop the copy if iced comes to do this itself.
@@ -213,6 +218,11 @@ keeps to itself:
   prev uses no hand cursors, and iced's own widgets, such as buttons,
   checkboxes, menus and sliders, ask for them; this one place catches
   them all, on every system.
+- `src/platform_impl/windows/hidden.rs` (new), and its uses in `window.rs`,
+  `window_state.rs` and `event_loop.rs`: while `APOCHROMATIC_HIDDEN` is set,
+  no window is shown or focused, so that the app can be measured without
+  disturbing whoever uses the computer. Redraws are posted as messages, as
+  Windows paints no hidden window.
 
 The full diff is `winit.patch` (`diff -ruN` of `src/` and `Cargo.toml`
 against the crates.io release).

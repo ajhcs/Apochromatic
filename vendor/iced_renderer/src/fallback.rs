@@ -10,7 +10,7 @@ use crate::graphics::compositor;
 use crate::graphics::mesh;
 use crate::graphics::text;
 use crate::graphics::{self, Shell};
-use crate::warming::{Gpu, Held, Moving, Pictures, Warming};
+use crate::warming::{self, Gpu, Held, Moving, Pictures, SharedWindow, Start};
 
 use std::borrow::Cow;
 use std::fmt;
@@ -36,6 +36,27 @@ pub struct Software<A, B> {
     renderer: B,
     pictures: Option<Pictures>,
     moving: Option<Box<Moving<A>>>,
+    wants_primary: bool,
+    /// Counts this window as a user of the primary compositor.
+    waiting: Option<Arc<()>>,
+}
+
+impl<A, B> Renderer<A, B> {
+    /// prev: says that a window that will want the primary renderer is about
+    /// to open, so that it is made as soon as there is a window to make it
+    /// for, rather than when the new one draws.
+    pub fn expect_primary() {
+        warming::expect(true);
+    }
+
+    /// prev: has the window this draws move over to the primary renderer.
+    /// Called while drawing. A window that never does stays on the
+    /// secondary one, and costs no graphics device.
+    pub fn want_primary(&mut self) {
+        if let Self::Secondary(software) = self {
+            software.wants_primary = true;
+        }
+    }
 }
 
 impl<A, B> Software<A, B> {
@@ -44,6 +65,8 @@ impl<A, B> Software<A, B> {
             renderer,
             pictures: may_move.then(Pictures::default),
             moving: None,
+            wants_primary: false,
+            waiting: None,
         }
     }
 }
@@ -314,20 +337,35 @@ where
     Primary(A),
     /// The secondary (or fallback) compositing option.
     Secondary(B),
-    /// prev: the secondary option draws while the primary one gets ready,
-    /// and then each window until it has moved over.
-    Paired(B, Gpu<A>, Vec<Held>),
+    /// prev: the secondary option draws every window until it has moved
+    /// over to the primary one, which only those do that want it.
+    Paired(B, Pair<A>),
 }
 
-/// prev: the window a surface was made for, to make another one.
-type SharedWindow = Arc<dyn compositor::Window>;
+/// prev: the primary compositor beside the secondary one.
+#[derive(Debug)]
+pub struct Pair<A> {
+    gpu: Gpu<A>,
+    start: Start<A>,
+    held: Vec<Held>,
+    /// Shared with each surface the primary compositor made, and each window
+    /// about to get one.
+    in_use: Arc<()>,
+}
+
+impl<A: graphics::Compositor> Pair<A> {
+    fn has_windows(&self) -> bool {
+        Arc::strong_count(&self.in_use) > 1
+    }
+}
 
 /// A surface `A` with a fallback strategy `B`.
 ///
 /// It works analogously to [`Renderer`].
 pub enum Surface<A, B> {
     /// The primary surface option.
-    Primary(A),
+    /// prev: with what counts the surfaces, if they are counted.
+    Primary(A, Option<Arc<()>>),
     /// The secondary (or fallback) surface option.
     Secondary(B, SharedWindow),
 }
@@ -335,7 +373,7 @@ pub enum Surface<A, B> {
 impl<A, B> fmt::Debug for Surface<A, B> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
-            Self::Primary(_) => "Primary",
+            Self::Primary(..) => "Primary",
             Self::Secondary(..) => "Secondary",
         })
     }
@@ -347,27 +385,30 @@ where
     A::Renderer: image::Renderer<Handle = image::Handle>,
     B: graphics::Compositor,
 {
-    /// prev: draws with `B` at once, and has `A` made meanwhile.
-    async fn warming(
+    /// prev: draws with `B`, and makes `A` once a window wants it.
+    async fn paired(
         settings: graphics::Settings,
         display: impl compositor::Display + Clone,
         window: impl compositor::Window + Clone,
         shell: Shell,
     ) -> Option<Self> {
-        let warming = Warming::start(
-            settings,
-            display.clone(),
-            window.clone(),
-            shell.clone(),
-        )?;
+        if !warming::is_possible(window.clone()) {
+            return None;
+        }
+        let start = Start::new(settings, display.clone(), shell.clone());
+        let mut gpu = Gpu::Asleep(None);
+        if warming::is_expected() {
+            gpu.wake(&start, Arc::new(window.clone()));
+        }
         let secondary =
             B::with_backend(settings, display, window, shell, None).await;
-        match secondary {
-            Ok(secondary) => {
-                Some(Self::Paired(secondary, Gpu::Warming(warming), Vec::new()))
-            }
-            Err(_) => None,
-        }
+        let pair = Pair {
+            gpu,
+            start,
+            held: Vec::new(),
+            in_use: Arc::new(()),
+        };
+        Some(Self::Paired(secondary.ok()?, pair))
     }
 }
 
@@ -378,6 +419,7 @@ fn move_over<A>(
     renderer: &mut Renderer<A::Renderer, impl Sized>,
     surface: &mut Surface<A::Surface, impl Sized>,
     held: &mut Vec<Held>,
+    in_use: &Arc<()>,
 ) -> bool
 where
     A: graphics::Compositor,
@@ -403,7 +445,7 @@ where
     // The size comes with the next frame.
     let new_surface = primary.create_surface(window.clone(), 0, 0);
     let (new_renderer, pictures) = moving.finish();
-    *surface = Surface::Primary(new_surface);
+    *surface = Surface::Primary(new_surface, Some(in_use.clone()));
     *renderer = Renderer::Primary(new_renderer);
     held.extend(pictures);
     #[cfg(feature = "geometry")]
@@ -446,7 +488,7 @@ where
 
         if candidates.is_empty() {
             // prev: nobody asked for a renderer, so do not wait for the GPU.
-            if let Some(compositor) = Self::warming(
+            if let Some(compositor) = Self::paired(
                 settings,
                 display.clone(),
                 compatible_window.clone(),
@@ -498,15 +540,20 @@ where
 
     fn create_renderer(&self) -> Self::Renderer {
         match self {
-            Self::Primary(compositor) | Self::Paired(_, Gpu::Ready(compositor), _) => {
+            Self::Primary(compositor) => {
                 Renderer::Primary(compositor.create_renderer())
             }
             Self::Secondary(compositor) => Renderer::Secondary(Software::new(
                 compositor.create_renderer(),
                 false,
             )),
-            Self::Paired(compositor, gpu, _) => Renderer::Secondary(
-                Software::new(compositor.create_renderer(), gpu.is_warming()),
+            // Also when the GPU is ready: what the window will draw is not
+            // known yet, and moving over happens before its first frame.
+            Self::Paired(compositor, pair) => Renderer::Secondary(
+                Software::new(
+                    compositor.create_renderer(),
+                    !matches!(pair.gpu, Gpu::Failed),
+                ),
             ),
         }
     }
@@ -518,11 +565,10 @@ where
         height: u32,
     ) -> Self::Surface {
         match self {
-            Self::Primary(compositor) | Self::Paired(_, Gpu::Ready(compositor), _) => {
-                Surface::Primary(
-                    compositor.create_surface(window, width, height),
-                )
-            }
+            Self::Primary(compositor) => Surface::Primary(
+                compositor.create_surface(window, width, height),
+                None,
+            ),
             Self::Secondary(compositor) | Self::Paired(compositor, ..) => {
                 Surface::Secondary(
                     compositor.create_surface(window.clone(), width, height),
@@ -541,8 +587,8 @@ where
         match (self, surface) {
             (
                 Self::Primary(compositor)
-                | Self::Paired(_, Gpu::Ready(compositor), _),
-                Surface::Primary(surface),
+                | Self::Paired(_, Pair { gpu: Gpu::Ready(compositor), .. }),
+                Surface::Primary(surface, _),
             ) => {
                 compositor.configure_surface(surface, width, height);
             }
@@ -558,7 +604,8 @@ where
 
     fn load_font(&mut self, font: Cow<'static, [u8]>) {
         match self {
-            Self::Primary(compositor) | Self::Paired(_, Gpu::Ready(compositor), _) => {
+            Self::Primary(compositor)
+            | Self::Paired(_, Pair { gpu: Gpu::Ready(compositor), .. }) => {
                 compositor.load_font(font);
             }
             Self::Secondary(compositor) | Self::Paired(compositor, ..) => {
@@ -569,7 +616,8 @@ where
 
     fn information(&self) -> compositor::Information {
         match self {
-            Self::Primary(compositor) | Self::Paired(_, Gpu::Ready(compositor), _) => {
+            Self::Primary(compositor)
+            | Self::Paired(_, Pair { gpu: Gpu::Ready(compositor), .. }) => {
                 compositor.information()
             }
             Self::Secondary(compositor) | Self::Paired(compositor, ..) => {
@@ -586,21 +634,56 @@ where
         background_color: Color,
         on_pre_present: impl FnOnce(),
     ) -> Result<(), compositor::SurfaceError> {
-        if let Self::Paired(_, gpu, held) = self {
-            held.retain(Held::is_wanted);
-            if let Some(primary) = gpu.look()
-                && move_over(primary, renderer, surface, held)
+        if let Self::Paired(_, pair) = self {
+            pair.held.retain(Held::is_wanted);
+            let wants_primary = match renderer {
+                Renderer::Primary(_) => true,
+                Renderer::Secondary(software) => {
+                    if software.wants_primary && software.waiting.is_none() {
+                        // The expected window is here, and counts itself.
+                        software.waiting = Some(pair.in_use.clone());
+                        warming::expect(false);
+                    }
+                    software.wants_primary
+                }
+            };
+            if wants_primary {
+                if let Surface::Secondary(_, window) = &*surface {
+                    pair.gpu.wake(&pair.start, window.clone());
+                }
+                let Pair {
+                    gpu, held, in_use, ..
+                } = pair;
+                if let Some(primary) = gpu.look() {
+                    // A surface that was lost is made anew before it is
+                    // known which renderer draws on it.
+                    if let (Renderer::Primary(_), Surface::Secondary(_, window)) =
+                        (&*renderer, &*surface)
+                    {
+                        let made = primary.create_surface(window.clone(), 0, 0);
+                        *surface = Surface::Primary(made, Some(in_use.clone()));
+                        return Err(compositor::SurfaceError::Outdated);
+                    }
+                    if move_over(primary, renderer, surface, held, in_use) {
+                        // Has the window drawn again, by its new renderer.
+                        return Err(compositor::SurfaceError::Outdated);
+                    }
+                }
+            } else if !pair.has_windows()
+                && pair.held.is_empty()
+                && !warming::is_expected()
             {
-                // Has the window drawn again, by its new renderer.
-                return Err(compositor::SurfaceError::Outdated);
+                // The one that wanted it may have closed meanwhile.
+                let _ = pair.gpu.look();
+                pair.gpu.sleep();
             }
         }
         match (self, renderer, surface) {
             (
                 Self::Primary(compositor)
-                | Self::Paired(_, Gpu::Ready(compositor), _),
+                | Self::Paired(_, Pair { gpu: Gpu::Ready(compositor), .. }),
                 Renderer::Primary(renderer),
-                Surface::Primary(surface),
+                Surface::Primary(surface, _),
             ) => compositor.present(
                 renderer,
                 surface,
@@ -632,7 +715,7 @@ where
         match (self, renderer) {
             (
                 Self::Primary(compositor)
-                | Self::Paired(_, Gpu::Ready(compositor), _),
+                | Self::Paired(_, Pair { gpu: Gpu::Ready(compositor), .. }),
                 Renderer::Primary(renderer),
             ) => compositor.screenshot(renderer, viewport, background_color),
             (
