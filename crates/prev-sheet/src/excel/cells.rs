@@ -2,11 +2,13 @@
 
 use std::sync::Arc;
 
+use super::binary::{error_name, narrow, wide};
 use super::format::{Format, serial_from_civil};
 use super::scan::{CellType, RawCell, inline_text};
 use super::strings::SharedStrings;
 use super::styles::Styles;
 use super::xml::{parse_f64, parse_u32, unescape_into};
+use crate::encoding::Text;
 use crate::{Cancel, Kind, Result};
 
 /// Everything needed to turn stored cells into text. Cheap to clone.
@@ -41,6 +43,12 @@ pub(crate) enum Content<'a> {
     Bool(bool),
     Error(&'a [u8]),
     Iso(&'a [u8]),
+    /// UTF-16, from a binary workbook, and the same without its upper bytes.
+    Wide(&'a [u8]),
+    Narrow(&'a [u8]),
+    Encoded(&'a [u8], Text),
+    /// An error by its number.
+    Code(u8),
 }
 
 impl<'a> Content<'a> {
@@ -65,13 +73,24 @@ impl<'a> Content<'a> {
         match self {
             Self::Number(_) | Self::Iso(_) => Kind::Number,
             Self::Bool(_) => Kind::Truth,
-            Self::Error(_) => Kind::Error,
+            Self::Error(_) | Self::Code(_) => Kind::Error,
             _ => Kind::Text,
         }
     }
 
     pub(crate) fn is_empty(&self) -> bool {
         matches!(self, Self::Empty)
+    }
+
+    /// Appends the text of a binary workbook as it is.
+    pub(crate) fn write_plain(self, out: &mut String) {
+        match self {
+            Self::Wide(raw) => wide(raw, out),
+            Self::Narrow(raw) => narrow(raw, out),
+            Self::Encoded(raw, set) => set.write(raw, out),
+            Self::Code(code) => out.push_str(error_name(code)),
+            _ => {}
+        }
     }
 }
 
@@ -103,6 +122,10 @@ impl Ctx {
                 through_text(format, raw, out, unescape_into)
             }
             Content::Inline(inner) => through_text(format, inner, out, inline_text),
+            Content::Wide(_) | Content::Narrow(_) | Content::Encoded(..) => {
+                through_text(format, content, out, Content::write_plain);
+            }
+            Content::Code(_) => content.write_plain(out),
             Content::Bool(truth) => out.push_str(if truth { "TRUE" } else { "FALSE" }),
             Content::Iso(raw) => self.write_iso(raw, format, out),
         }
@@ -125,7 +148,7 @@ impl Ctx {
     }
 }
 
-fn through_text(format: &Format, raw: &[u8], out: &mut String, read: fn(&[u8], &mut String)) {
+fn through_text<T>(format: &Format, raw: T, out: &mut String, read: fn(T, &mut String)) {
     if format.has_text_section() {
         let mut text = String::new();
         read(raw, &mut text);

@@ -1,5 +1,5 @@
 //! Times the sheet engine on a file: `cargo run --release -p prev-sheet --example
-//! sheet_check -- FILE [SEARCH TEXT]`.
+//! sheet_check -- FILE [SEARCH TEXT] [SHEET]`.
 //!
 //! `-- --dump FILE [SHEET] [END] [START]` prints the columns and cells instead, one
 //! to a line, to compare with another reader: row, column, kind, text.
@@ -15,13 +15,13 @@ use std::time::{Duration, Instant};
 
 use prev_sheet::{
     Block, Cancel, Column, Count, DelimitedOptions, Hit, NamedSheet, Query, Sheet, open_delimited,
-    open_dta, open_parquet, open_por, open_sav,
+    open_dta, open_parquet, open_por, open_sav, open_workbook,
 };
 
 fn main() {
     let mut args = std::env::args().skip(1);
     let Some(path) = args.next() else {
-        eprintln!("usage: sheet_check FILE [SEARCH TEXT]");
+        eprintln!("usage: sheet_check FILE [SEARCH TEXT] [SHEET]");
         std::process::exit(2);
     };
     if path == "--dump" {
@@ -40,11 +40,12 @@ fn main() {
         return;
     }
     let needle = args.next().unwrap_or_else(|| "zzzz-not-there".into());
+    let index = args.next().and_then(|text| text.parse().ok());
     let path = Path::new(&path);
     let size = std::fs::metadata(path).map_or(0, |meta| meta.len());
     let before = peak_memory();
     let started = Instant::now();
-    let sheet = match open(path) {
+    let sheet = match open(path, index.unwrap_or(0)) {
         Ok(sheet) => sheet,
         Err(error) => {
             println!("open failed: {error}");
@@ -127,8 +128,8 @@ fn main() {
     }
 }
 
-fn open(path: &Path) -> prev_sheet::Result<std::sync::Arc<dyn Sheet>> {
-    let sheet = sheets(path)?.into_iter().next();
+fn open(path: &Path, index: usize) -> prev_sheet::Result<std::sync::Arc<dyn Sheet>> {
+    let sheet = sheets(path)?.into_iter().nth(index);
     sheet
         .map(|sheet| sheet.sheet)
         .ok_or_else(|| prev_sheet::Error::Damaged("no sheets".into()))
@@ -139,6 +140,18 @@ fn sheets(path: &Path) -> prev_sheet::Result<Vec<NamedSheet>> {
     match ending.as_ref().and_then(|ending| ending.to_str()) {
         Some("parquet") => open_parquet(path),
         Some("sav" | "zsav") => open_sav(path),
+        Some("xls" | "xlsb" | "xlsx" | "xlsm") => {
+            let book = open_workbook(path)?;
+            let sheets = book.sheets().iter().enumerate();
+            Ok(sheets
+                .filter_map(|(at, info)| {
+                    Some(NamedSheet {
+                        name: info.name.clone(),
+                        sheet: book.sheet(at).ok()?,
+                    })
+                })
+                .collect())
+        }
         Some("por") => open_por(path),
         Some("dta") => open_dta(path),
         _ => Ok(vec![NamedSheet {

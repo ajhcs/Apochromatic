@@ -7,9 +7,12 @@
 
 use memchr::{memchr, memmem};
 
+use super::binary::{self, Dialect};
+use super::cells::Content;
+use super::sheet::Unshown;
 use super::styles::Color;
 use super::xml::{self, Next, Tag, attr, parse_f64, parse_u32, parse_u64};
-use crate::{Column, Error, Result, Row};
+use crate::{Column, Error, Merged, Result, Row};
 
 pub(crate) const MAX_ROWS: Row = 1_048_576;
 pub(crate) const MAX_COLUMNS: Column = 16_384;
@@ -39,6 +42,10 @@ pub(crate) struct Head {
     /// In digits, like the columns' own widths.
     pub default_column_width: Option<f32>,
     pub columns: Vec<ColumnSpec>,
+    /// What only `.xls` can say before the rows are read, as it is found
+    /// without reading them.
+    pub merged: Vec<Merged>,
+    pub unshown: Unshown,
 }
 
 pub(crate) struct RowHead<'a> {
@@ -49,8 +56,55 @@ pub(crate) struct RowHead<'a> {
     pub hidden: bool,
     /// Where `<row` starts in the part's output.
     pub offset: u64,
-    pub body: &'a [u8],
-    pub names: &'a Names,
+    pub body: Body<'a>,
+}
+
+/// The cells of a row as the file has them.
+#[derive(Clone, Copy)]
+pub(crate) enum Body<'a> {
+    Xml(&'a [u8], &'a Names),
+    Binary(&'a [u8], Dialect),
+}
+
+pub(crate) enum RowCells<'a> {
+    Xml(Cells<'a>),
+    Binary(binary::Cells<'a>),
+}
+
+impl<'a> Body<'a> {
+    pub(crate) fn cells(self) -> RowCells<'a> {
+        match self {
+            Self::Xml(body, names) => RowCells::Xml(Cells::new(body, names)),
+            Self::Binary(body, dialect) => RowCells::Binary(binary::Cells {
+                body,
+                at: 0,
+                dialect,
+                many: None,
+            }),
+        }
+    }
+
+    pub(crate) fn last_column(self) -> Option<Column> {
+        match self {
+            Self::Xml(body, names) => last_column(body, names),
+            Self::Binary(..) => self.cells().map(|cell| cell.column).max(),
+        }
+    }
+}
+
+impl<'a> Iterator for RowCells<'a> {
+    type Item = binary::Cell<'a>;
+
+    fn next(&mut self) -> Option<binary::Cell<'a>> {
+        match self {
+            Self::Xml(cells) => cells.next().map(|raw| binary::Cell {
+                column: raw.column,
+                style: raw.style,
+                content: Content::of(&raw),
+            }),
+            Self::Binary(cells) => cells.next(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -67,6 +121,8 @@ pub(crate) trait Sink {
     fn row(&mut self, row: &RowHead<'_>) -> Flow;
     /// Every start tag after the rows.
     fn tail(&mut self, _name: &[u8], _attrs: &[u8]) {}
+    /// Every record after the rows of a binary workbook.
+    fn record(&mut self, _kind: u16, _data: &[u8]) {}
 }
 
 /// The element names with the file's prefix, built once.
@@ -100,6 +156,38 @@ enum Phase {
     Rows,
     Tail,
     Done,
+}
+
+/// The scanner for a sheet of any kind.
+pub(crate) enum AnyScanner {
+    Xml(Scanner),
+    Binary(binary::Scanner),
+}
+
+impl AnyScanner {
+    pub(crate) fn is_done(&self) -> bool {
+        match self {
+            Self::Xml(scanner) => scanner.is_done(),
+            Self::Binary(scanner) => scanner.is_done(),
+        }
+    }
+
+    pub(crate) fn is_cut(&self) -> bool {
+        matches!(self, Self::Binary(scanner) if scanner.is_cut())
+    }
+
+    pub(crate) fn feed<S: Sink>(
+        &mut self,
+        buf: &[u8],
+        base: u64,
+        last: bool,
+        sink: &mut S,
+    ) -> Result<(usize, bool)> {
+        match self {
+            Self::Xml(scanner) => scanner.feed(buf, base, last, sink),
+            Self::Binary(scanner) => scanner.feed(buf, base, last, sink),
+        }
+    }
 }
 
 pub(crate) struct Scanner {
@@ -308,8 +396,7 @@ impl Scanner {
             custom_height: flag(b"customHeight"),
             hidden: flag(b"hidden"),
             offset: base + tag.start as u64,
-            body,
-            names,
+            body: Body::Xml(body, names),
         })
     }
 

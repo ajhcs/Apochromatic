@@ -9,6 +9,12 @@ use encoding::types::EncodingRef;
 #[derive(Clone, Copy)]
 pub(crate) struct Text(Option<EncodingRef>);
 
+impl std::fmt::Debug for Text {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(self.0.map_or("unknown", |set| set.name()))
+    }
+}
+
 impl Text {
     pub const UNKNOWN: Self = Self(None);
     pub const UTF_8: Self = Self(Some(encoding::all::UTF_8));

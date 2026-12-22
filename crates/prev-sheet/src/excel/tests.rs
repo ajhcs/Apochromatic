@@ -163,14 +163,12 @@ fn find_searches_what_is_shown() {
 #[test]
 fn files_that_are_not_read_say_so() {
     let ole = Temp::new(
-        "locked.xlsx",
+        "cut.xls",
         &[0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1, 0, 0, 0, 0],
     );
-    assert!(
-        matches!(open_workbook(&ole.0), Err(Error::Unsupported(message)) if message.contains("password"))
-    );
+    assert!(matches!(open_workbook(&ole.0), Err(Error::Damaged(_))));
     let xls = Temp::new("old.xls", b"anything");
-    assert!(matches!(open_workbook(&xls.0), Err(Error::Unsupported(_))));
+    assert!(matches!(open_workbook(&xls.0), Err(Error::Damaged(_))));
     let binary = zip(
         &[Part {
             name: "xl/workbook.bin",
@@ -180,7 +178,7 @@ fn files_that_are_not_read_say_so() {
         false,
     );
     let file = Temp::new("b.xlsx", &binary);
-    assert!(matches!(open_workbook(&file.0), Err(Error::Unsupported(_))));
+    assert!(matches!(open_workbook(&file.0), Err(Error::Damaged(_))));
     let ods = zip(
         &[
             Part {

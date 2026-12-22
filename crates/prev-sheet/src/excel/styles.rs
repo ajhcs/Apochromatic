@@ -45,6 +45,38 @@ impl Color {
         };
         Some(Self { base, tint })
     }
+
+    /// By its place among the 64 of the workbook. Those after them are the
+    /// system's.
+    pub(super) fn numbered(number: u16) -> Self {
+        let number = u8::try_from(number).unwrap_or(64);
+        Self {
+            base: if number >= 64 {
+                Base::Auto
+            } else {
+                Base::Indexed(number)
+            },
+            tint: 0.0,
+        }
+    }
+
+    pub(super) fn exact(color: Rgb) -> Self {
+        Self {
+            base: Base::Rgb(color),
+            tint: 0.0,
+        }
+    }
+
+    pub(super) fn theme(number: u8) -> Self {
+        Self {
+            base: Base::Theme(number),
+            tint: 0.0,
+        }
+    }
+
+    pub(super) fn tinted(self, tint: f32) -> Self {
+        Self { tint, ..self }
+    }
 }
 
 /// `FFRRGGBB` or `RRGGBB`.
@@ -145,6 +177,10 @@ impl Palette {
         }
     }
 
+    pub(super) fn first_indexed(&self, count: usize) -> Vec<Rgb> {
+        self.indexed.iter().take(count).copied().collect()
+    }
+
     pub(crate) fn read_indexed(&mut self, colors: Vec<Rgb>) {
         if !colors.is_empty() {
             self.indexed = colors;
@@ -235,39 +271,39 @@ fn tinted(color: Rgb, tint: f32) -> Rgb {
 }
 
 #[derive(Debug, Clone, Default)]
-struct Font {
-    bold: bool,
-    italic: bool,
-    underline: bool,
-    strike: bool,
-    size: f32,
-    color: Option<Color>,
+pub(super) struct Font {
+    pub bold: bool,
+    pub italic: bool,
+    pub underline: bool,
+    pub strike: bool,
+    pub size: f32,
+    pub color: Option<Color>,
 }
 
 #[derive(Debug, Clone, Copy, Default)]
-struct Xf {
-    format: u32,
-    font: u32,
-    fill: u32,
-    border: u32,
-    align: Align,
-    vertical: VerticalAlign,
-    wrap: bool,
-    indent: u8,
+pub(super) struct Xf {
+    pub format: u32,
+    pub font: u32,
+    pub fill: u32,
+    pub border: u32,
+    pub align: Align,
+    pub vertical: VerticalAlign,
+    pub wrap: bool,
+    pub indent: u8,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-struct EdgeSpec {
-    width: f32,
-    color: Option<Color>,
+pub(super) struct EdgeSpec {
+    pub width: f32,
+    pub color: Option<Color>,
 }
 
 #[derive(Debug, Clone, Copy, Default)]
-struct BorderSpec {
-    left: Option<EdgeSpec>,
-    right: Option<EdgeSpec>,
-    top: Option<EdgeSpec>,
-    bottom: Option<EdgeSpec>,
+pub(super) struct BorderSpec {
+    pub left: Option<EdgeSpec>,
+    pub right: Option<EdgeSpec>,
+    pub top: Option<EdgeSpec>,
+    pub bottom: Option<EdgeSpec>,
 }
 
 /// All the styles of a workbook.
@@ -299,28 +335,7 @@ impl Styles {
     pub(crate) fn parse(xml: &[u8], mut palette: Palette) -> Self {
         let mut parser = Parser::default();
         parser.run(xml, &mut palette);
-        let base_size = parser.fonts.first().map_or(11.0, |font| font.size).max(1.0);
-        let Parser {
-            formats,
-            xfs,
-            fonts,
-            fills,
-            borders,
-            ..
-        } = parser;
-        let mut styles = Self {
-            formats,
-            xfs,
-            fonts,
-            fills,
-            borders,
-            palette,
-            base_size,
-        };
-        if styles.formats.is_empty() {
-            styles.formats.push(Format::general());
-        }
-        styles
+        parser.finish(palette)
     }
 
     /// How the cell with this style shows its value.
@@ -389,14 +404,14 @@ impl Styles {
 }
 
 #[derive(Default)]
-struct Parser {
+pub(super) struct Parser {
     formats: Vec<Format>,
     format_ids: HashMap<u32, u32>,
-    custom: HashMap<u32, String>,
-    xfs: Vec<Xf>,
-    fonts: Vec<Font>,
-    fills: Vec<Option<Color>>,
-    borders: Vec<BorderSpec>,
+    pub custom: HashMap<u32, String>,
+    pub xfs: Vec<Xf>,
+    pub fonts: Vec<Font>,
+    pub fills: Vec<Option<Color>>,
+    pub borders: Vec<BorderSpec>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -413,6 +428,33 @@ enum Part {
 }
 
 impl Parser {
+    /// Turns the numbers of formats, as a file has them, into places in the
+    /// list, once all formats are known.
+    pub(super) fn number_formats(&mut self) {
+        let mut xfs = std::mem::take(&mut self.xfs);
+        for xf in &mut xfs {
+            xf.format = self.format_index(xf.format);
+        }
+        self.xfs = xfs;
+    }
+
+    pub(super) fn finish(self, palette: Palette) -> Styles {
+        let base_size = self.fonts.first().map_or(11.0, |font| font.size).max(1.0);
+        let mut styles = Styles {
+            formats: self.formats,
+            xfs: self.xfs,
+            fonts: self.fonts,
+            fills: self.fills,
+            borders: self.borders,
+            palette,
+            base_size,
+        };
+        if styles.formats.is_empty() {
+            styles.formats.push(Format::general());
+        }
+        styles
+    }
+
     fn format_index(&mut self, id: u32) -> u32 {
         if let Some(&index) = self.format_ids.get(&id) {
             return index;
@@ -618,7 +660,7 @@ impl Parser {
         palette.read_indexed(indexed);
     }
 
-    fn push_xf(&mut self, xf: Xf) {
+    pub(super) fn push_xf(&mut self, xf: Xf) {
         if self.xfs.len() < MAX_XFS {
             self.xfs.push(xf);
         }

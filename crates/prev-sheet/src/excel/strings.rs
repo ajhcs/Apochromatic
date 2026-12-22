@@ -9,11 +9,13 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock, Weak};
 
+use super::binary::Dialect;
 use super::inflate::{Progress, Pump, Stream};
 use super::read_at::ReadAt;
 use super::scan::inline_text;
 use super::xml::{self, Next, attr, parse_u64};
 use super::zip::PartSpan;
+use super::{xls, xlsb};
 use crate::{Cancel, Error, Result};
 
 const MAX_STRING: usize = 32_767;
@@ -35,14 +37,43 @@ struct Data {
     error: Option<String>,
 }
 
-struct Loader {
-    pump: Pump,
+/// Strings on their way into `Data`.
+#[derive(Default)]
+pub(super) struct Collected {
     text: String,
     ends: Vec<u32>,
     /// Strings seen, including those dropped past the bounds.
     seen: usize,
     kept_text: usize,
     truncated: bool,
+}
+
+impl Collected {
+    /// Adds a string, whose text `write` appends, as far as the bounds allow.
+    pub(super) fn push(&mut self, write: impl FnOnce(&mut String)) {
+        self.seen += 1;
+        if self.seen > MAX_STRINGS {
+            self.truncated = true;
+            return;
+        }
+        let start = self.text.len();
+        if self.kept_text < MAX_TEXT {
+            write(&mut self.text);
+            limit_string(&mut self.text, start);
+            self.kept_text += self.text.len() - start;
+        } else {
+            self.truncated = true;
+        }
+        self.ends
+            .push(u32::try_from(self.text.len()).unwrap_or(u32::MAX));
+    }
+}
+
+struct Loader {
+    pump: Pump,
+    dialect: Dialect,
+    state: xls::StringsState,
+    out: Collected,
 }
 
 pub(crate) struct SharedStrings {
@@ -52,17 +83,15 @@ pub(crate) struct SharedStrings {
 }
 
 impl SharedStrings {
-    pub(crate) fn new(source: Arc<dyn ReadAt>, span: PartSpan) -> Self {
+    pub(crate) fn new(source: Arc<dyn ReadAt>, span: PartSpan, dialect: Dialect) -> Self {
         let pump = Pump::new(Stream::start(source, span), 0);
         Self {
             data: RwLock::default(),
             loader: Mutex::new(Some(Loader {
                 pump,
-                text: String::new(),
-                ends: Vec::new(),
-                seen: 0,
-                kept_text: 0,
-                truncated: false,
+                dialect,
+                state: xls::StringsState::default(),
+                out: Collected::default(),
             })),
             background: AtomicBool::new(false),
         }
@@ -122,17 +151,20 @@ impl SharedStrings {
         let mut failure = None;
         let mut finished = false;
         while loader.pump.position() - start < budget {
-            let progress = {
-                let Loader {
-                    pump,
-                    text,
-                    ends,
-                    seen,
-                    kept_text,
-                    truncated,
-                } = &mut *loader;
-                pump.step(|buf, _, last| parse(buf, last, text, ends, seen, kept_text, truncated))
-            };
+            let Loader {
+                pump,
+                dialect,
+                state,
+                out,
+            } = &mut *loader;
+            let progress = pump.step(|buf, _, last| match dialect {
+                Dialect::Xml => parse(buf, last, out),
+                Dialect::Xls(_) => Ok(xls::parse_strings(buf, last, state, out)),
+                Dialect::Xlsb => {
+                    let used = xlsb::parse_strings(buf, out);
+                    wait(buf, used)
+                }
+            });
             match progress {
                 Ok(Progress::More) => {}
                 Ok(_) => {
@@ -148,16 +180,17 @@ impl SharedStrings {
         }
         if let Ok(mut data) = self.data.write() {
             let base = data.text.len() as u32;
-            data.text.push_str(&loader.text);
-            data.ends.extend(loader.ends.iter().map(|end| end + base));
-            data.truncated |= loader.truncated;
+            let out = &loader.out;
+            data.text.push_str(&out.text);
+            data.ends.extend(out.ends.iter().map(|end| end + base));
+            data.truncated |= out.truncated;
             if finished {
                 data.done = true;
                 data.error = failure;
             }
         }
-        loader.text.clear();
-        loader.ends.clear();
+        loader.out.text.clear();
+        loader.out.ends.clear();
         if finished {
             *guard = None;
         }
@@ -251,15 +284,7 @@ fn poisoned() -> Error {
 }
 
 /// Cuts the strings out of whatever whole `<si>` elements `buf` holds.
-fn parse(
-    buf: &[u8],
-    last: bool,
-    text: &mut String,
-    ends: &mut Vec<u32>,
-    seen: &mut usize,
-    kept_text: &mut usize,
-    truncated: &mut bool,
-) -> Result<(usize, bool)> {
+fn parse(buf: &[u8], last: bool, out: &mut Collected) -> Result<(usize, bool)> {
     let mut at = 0usize;
     let mut reserved = false;
     loop {
@@ -281,13 +306,14 @@ fn parse(
             b"sst" if !reserved => {
                 reserved = true;
                 if let Some(count) = attr(tag.attrs, b"uniqueCount").and_then(parse_u64) {
-                    ends.reserve(usize::try_from(count).unwrap_or(0).min(1 << 20));
+                    out.ends
+                        .reserve(usize::try_from(count).unwrap_or(0).min(1 << 20));
                 }
             }
             b"si" => {
                 if let Some((plain, after)) = plain_string(buf, tag.end) {
                     at = after;
-                    push_plain(plain, text, ends, seen, kept_text, truncated);
+                    out.push(|text| xml::unescape_into(plain, text));
                     continue;
                 }
                 let (inner, after) = if tag.empty {
@@ -304,7 +330,7 @@ fn parse(
                     (buf.get(tag.end..close.0).unwrap_or_default(), close.1)
                 };
                 at = after;
-                push_string(inner, text, ends, seen, kept_text, truncated);
+                out.push(|text| inline_text(inner, text));
             }
             _ => {}
         }
@@ -345,59 +371,11 @@ fn find_si_close(buf: &[u8], from: usize) -> Option<(usize, usize)> {
     None
 }
 
-fn push_plain(
-    raw: &[u8],
-    text: &mut String,
-    ends: &mut Vec<u32>,
-    seen: &mut usize,
-    kept_text: &mut usize,
-    truncated: &mut bool,
-) {
-    *seen += 1;
-    if *seen > MAX_STRINGS {
-        *truncated = true;
-        return;
-    }
-    let start = text.len();
-    if *kept_text < MAX_TEXT {
-        xml::unescape_into(raw, text);
-        limit_string(text, start);
-        *kept_text += text.len() - start;
-    } else {
-        *truncated = true;
-    }
-    ends.push(u32::try_from(text.len()).unwrap_or(u32::MAX));
-}
-
 fn limit_string(text: &mut String, start: usize) {
     if text.len() - start > MAX_STRING {
         let cut = cut_point(&text[start..], MAX_STRING);
         text.truncate(start + cut);
     }
-}
-
-fn push_string(
-    inner: &[u8],
-    text: &mut String,
-    ends: &mut Vec<u32>,
-    seen: &mut usize,
-    kept_text: &mut usize,
-    truncated: &mut bool,
-) {
-    *seen += 1;
-    if *seen > MAX_STRINGS {
-        *truncated = true;
-        return;
-    }
-    let start = text.len();
-    if *kept_text < MAX_TEXT {
-        inline_text(inner, text);
-        limit_string(text, start);
-        *kept_text += text.len() - start;
-    } else {
-        *truncated = true;
-    }
-    ends.push(u32::try_from(text.len()).unwrap_or(u32::MAX));
 }
 
 /// Byte length of the first `limit` characters.
