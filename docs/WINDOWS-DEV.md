@@ -30,4 +30,4 @@ cargo test --locked -p apochromatic --bin Apochromatic gpu_previews -- --ignored
 
 ## Working on the fork
 
-Check `git remote -v` before pushing. The fork is `origin` and the original prev repository is `upstream`. Start a change with `git switch -c my-change`, run the tests, review `git diff`, commit the intended files, then run `git push -u origin HEAD`.
+Check `git remote -v` before pushing. The fork is `origin` and the original `prev` repository, by Scramble Tools, is `upstream`. Start a change with `git switch -c my-change`, run the tests, review `git diff`, commit the intended files, then run `git push -u origin HEAD`.
