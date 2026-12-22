@@ -85,6 +85,7 @@ fn solve_and_write(
         return None;
     }
     let list = emit::shapes(&solver, &rects);
+    if std::env::var("SA_DUMP").is_ok() { for (n, r) in tree.nodes.iter().zip(&rects) { let mut d=0; let mut p=n.parent; while let Some(q)=p { d+=1; p=tree.nodes[q].parent; } eprintln!("SA {}{} [{:.1} {:.1} {:.1} {:.1}]", " ".repeat(d), n.name, r[0], r[1], r[2], r[3]); } }
     if list.is_empty() {
         return None;
     }

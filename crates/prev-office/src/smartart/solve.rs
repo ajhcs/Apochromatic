@@ -69,6 +69,9 @@ pub struct St {
     open: [bool; 2],
     /// Left, top, width and height within the parent.
     pub rect: [f32; 4],
+    /// What the parts of a composite cover on the page, where the author
+    /// scaled one: the composite then takes that room.
+    pub cover: Option<[f32; 4]>,
     /// The largest type size that fits.
     cap: f32,
     /// The height follows from text.
@@ -95,6 +98,7 @@ impl St {
             inner: [0.0; 2],
             open: [false; 2],
             rect: [0.0; 4],
+            cover: None,
             cap: f32::INFINITY,
             textual: false,
             laid: None,
@@ -420,8 +424,61 @@ impl<'a, 'm> Solver<'a, 'm> {
 
     /// Width and height as drawn, with the author's own scale.
     pub fn size(&self, n: usize) -> [f32; 2] {
+        if let Some([_, _, w, h]) = self.st[n].cover {
+            return [w, h];
+        }
+        self.whole(n)
+    }
+
+    /// The size of a node by its own constraints.
+    fn whole(&self, n: usize) -> [f32; 2] {
         let scale = self.node(n).tweak.scale;
         [W, H].map(|a| self.stated(n, a).unwrap_or(0.0) * scale[a])
+    }
+
+    /// Whether the author scaled a part of this composite.
+    pub fn resized(&self, n: usize) -> bool {
+        let node = self.node(n);
+        let scaled = |c: &usize| self.node(*c).tweak.scale != [1.0; 2];
+        let fixed = node.alg == AlgKind::Composite
+            || node.alg == AlgKind::Lin && !self.endless(n, 0) && !self.endless(n, 1);
+        fixed && node.children.iter().any(scaled)
+    }
+
+    /// Lays such a composite out at `size` and tells what its parts cover.
+    pub fn covered(&mut self, n: usize, size: [f32; 2]) -> Option<[f32; 4]> {
+        self.layout(n, size, [false; 2]);
+        let mut low = [f32::INFINITY; 2];
+        let mut high = [f32::NEG_INFINITY; 2];
+        for c in &self.node(n).children {
+            let drawn = self.node(*c).shape.is_some() || !self.node(*c).children.is_empty();
+            let [x, y, w, h] = self.st[*c].rect;
+            if drawn && w > 0.0 && h > 0.0 {
+                low = [low[0].min(x), low[1].min(y)];
+                high = [high[0].max(x + w), high[1].max(y + h)];
+            }
+        }
+        for axis in 0..2 {
+            let scaled = |c: &usize| self.node(*c).tweak.scale[axis] != 1.0;
+            let line = self.node(n).alg == AlgKind::Lin;
+            if line && !self.node(n).children.iter().any(scaled) {
+                (low[axis], high[axis]) = (0.0, size[axis]);
+            }
+        }
+        let some = low[0] < high[0] && low[1] < high[1];
+        some.then(|| [low[0], low[1], high[0] - low[0], high[1] - low[1]])
+    }
+
+    /// Lays such a composite out so that its parts start where it does.
+    pub fn layout_covered(&mut self, n: usize, size: [f32; 2]) {
+        self.st[n].laid = None;
+        if let Some([x, y, ..]) = self.covered(n, size) {
+            for k in &self.node(n).children {
+                self.st[*k].rect[0] -= x;
+                self.st[*k].rect[1] -= y;
+            }
+        }
+        self.st[n].laid = None;
     }
 
     /// Whether anything but the room at hand sizes the node this way.
@@ -610,6 +667,13 @@ impl<'a, 'm> Solver<'a, 'm> {
             }
             if c.prop <= H && matches!(c.op, Op::AtLeast | Op::AtMost) {
                 // Kept apart, so that whatever sets the size later obeys.
+                // A bound by the other direction holds on the page.
+                let across = c.reference.is_some_and(|r| axis(r.0) == Some(1 - c.prop));
+                let value = if across {
+                    value * st.even / st.mult[c.prop].max(1e-6)
+                } else {
+                    value
+                };
                 if c.op == Op::AtLeast {
                     st.least[c.prop] = st.least[c.prop].max(value);
                 } else {
@@ -734,13 +798,25 @@ impl<'a, 'm> Solver<'a, 'm> {
                     self.apply(c, true);
                 }
             }
+            if matches!(self.node(n).alg, AlgKind::Lin | AlgKind::Snake) {
+                for &c in kids {
+                    if self.resized(c) {
+                        let whole = self.whole(c);
+                        self.st[c].cover = self.covered(c, whole);
+                    }
+                }
+            }
             if !algs::place(self, n, kids, size, open) || self.work > MAX_WORK * 2 {
                 break;
             }
         }
         for &c in kids {
             let [_, _, w, h] = self.st[c].rect;
-            self.layout(c, [w, h], [false; 2]);
+            if self.st[c].cover.is_some() {
+                self.layout_covered(c, self.whole(c));
+            } else {
+                self.layout(c, [w, h], [false; 2]);
+            }
         }
     }
 
@@ -786,6 +862,12 @@ impl<'a, 'm> Solver<'a, 'm> {
         let mut free = [false; 2];
         for axis in 0..2 {
             let endless = self.endless(c, axis);
+            if endless && !self.along(parent, axis) {
+                // Asking for more than there is means asking for all of it.
+                let room = self.st[parent].inner[axis] / self.st[c].mult[axis].max(1e-6);
+                let v = &mut self.st[c].v[axis];
+                *v = if v.is_finite() { v.min(room) } else { *v };
+            }
             let v = self.st[c].v[axis];
             free[axis] = v.is_infinite() || v.is_nan() && self.along(parent, axis);
             open[axis] = endless || free[axis];

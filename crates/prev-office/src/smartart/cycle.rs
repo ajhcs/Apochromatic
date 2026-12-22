@@ -33,7 +33,13 @@ pub fn place(s: &mut Solver<'_, '_>, n: usize, kids: &[usize], size: [f32; 2]) -
         count.saturating_sub(1).max(1)
     };
     let step = span / steps as f32;
-    let sizes: Vec<[f32; 2]> = ring.iter().map(|c| s.size(*c)).collect();
+    // The author's scale changes how large a node is drawn, not the ring.
+    let scales: Vec<[f32; 2]> = ring.iter().map(|c| s.node(*c).tweak.scale).collect();
+    let plain = |(c, scale): (&usize, &[f32; 2])| {
+        let size = s.size(*c);
+        [size[0] / scale[0], size[1] / scale[1]]
+    };
+    let sizes: Vec<[f32; 2]> = ring.iter().zip(&scales).map(plain).collect();
     let wide = sizes.iter().map(|z| z[0].max(z[1])).fold(0.0, f32::max);
     let gap = s.stated(n, SIB_SP).unwrap_or(0.0);
     let mut radius = s.stated(n, DIAM).unwrap_or(0.0).abs() / 2.0;
@@ -83,7 +89,7 @@ pub fn place(s: &mut Solver<'_, '_>, n: usize, kids: &[usize], size: [f32; 2]) -
         put(m, [0.0; 2], center);
     }
     for (i, &c) in ring.iter().enumerate() {
-        put(c, places[i], sizes[i]);
+        put(c, places[i], [0, 1].map(|a| sizes[i][a] * scales[i][a]));
     }
     if turns {
         for (i, &c) in ring.iter().enumerate() {

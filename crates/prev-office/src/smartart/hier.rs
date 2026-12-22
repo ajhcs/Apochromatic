@@ -136,7 +136,11 @@ pub fn place(s: &mut Solver<'_, '_>, n: usize, size: [f32; 2]) {
     for item in block.items {
         let own = own_size(s, item.node);
         s.st[item.node].rect = [item.rect[0], item.rect[1], own[0], own[1]];
-        s.layout(item.node, own, [false; 2]);
+        if s.resized(item.node) {
+            s.layout_covered(item.node, own);
+        } else {
+            s.layout(item.node, own, [false; 2]);
+        }
     }
 }
 
@@ -154,9 +158,7 @@ fn own_size(s: &Solver<'_, '_>, n: usize) -> [f32; 2] {
 /// How far the author moved a box or what is in it.
 fn moved(s: &Solver<'_, '_>, n: usize) -> [f32; 2] {
     let shift = |n: usize| {
-        let node = s.node(n);
-        let size = s.size(n);
-        [0, 1].map(|a| node.tweak.shift[a] * size[a] / node.tweak.scale[a])
+        s.node(n).tweak.moved(s.size(n))
     };
     let children = s.node(n).children.iter().map(|c| shift(*c));
     std::iter::once(shift(n))
@@ -167,10 +169,10 @@ fn moved(s: &Solver<'_, '_>, n: usize) -> [f32; 2] {
 
 fn box_of(s: &mut Solver<'_, '_>, n: usize) -> Block {
     let mut size = own_size(s, n);
-    let scaled = |c: &usize| s.node(*c).tweak.scale != [1.0; 2];
-    if s.node(n).children.iter().any(scaled) {
-        s.layout(n, size, [false; 2]);
-        size = s.reach(n);
+    if s.resized(n)
+        && let Some([_, _, w, h]) = s.covered(n, size)
+    {
+        size = [w, h];
     }
     let rect = [0.0, 0.0, size[0], size[1]];
     Block {

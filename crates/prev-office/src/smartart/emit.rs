@@ -37,9 +37,18 @@ pub fn absolute(s: &Solver<'_, '_>) -> Vec<[f32; 4]> {
     for (st, node) in s.st.iter().zip(&s.tree.nodes) {
         let origin = node.parent.map_or([0.0; 2], |p| [out[p][0], out[p][1]]);
         let mut rect = st.rect;
+        let own = [rect[2], rect[3]];
+        let mut moved = node.tweak.moved(own);
+        if let Some(next) = neighbor(s, out.len()) {
+            let size = [s.st[next].rect[2], s.st[next].rect[3]];
+            moved = [0, 1].map(|a| {
+                let tweak = &node.tweak;
+                tweak.shift[a] * own[a] / tweak.scale[a] + tweak.beside[a] * size[a]
+            });
+        }
         for (axis, room) in [width, height].into_iter().enumerate() {
             rect[axis] += origin[axis];
-            let by = node.tweak.shift[axis] * rect[axis + 2] / node.tweak.scale[axis];
+            let by = moved[axis];
             if by != 0.0 {
                 let most = (room - rect[axis + 2]).max(rect[axis]);
                 rect[axis] = (rect[axis] + by).clamp(rect[axis].min(0.0), most.max(0.0));
@@ -48,6 +57,15 @@ pub fn absolute(s: &Solver<'_, '_>) -> Vec<[f32; 4]> {
         out.push(rect);
     }
     out
+}
+
+/// The node beside `n` in a line, by whose size its move goes.
+fn neighbor(s: &Solver<'_, '_>, n: usize) -> Option<usize> {
+    let line = s.node(n).parent.map(|p| s.node(p));
+    let line = line.filter(|p| p.alg == AlgKind::Lin)?;
+    let at = line.children.iter().position(|c| *c == n)?;
+    let before = || line.children.get(at.checked_sub(1)?);
+    line.children.get(at + 1).or_else(before).copied()
 }
 
 pub fn shapes(s: &Solver<'_, '_>, rects: &[[f32; 4]]) -> Vec<Out> {
@@ -295,10 +313,11 @@ fn shape(xml: &mut String, s: &Solver<'_, '_>, out: &Out, styles: &Styles<'_>, s
     let (ew, eh) = if tall { (h, w) } else { (w, h) };
     let (ox, oy) = (x + (w - ew) / 2.0, y + (h - eh) / 2.0);
     // The author's own fill and outline win over the style's.
+    let point = node.shows.first().and_then(|p| s.model.points[*p].format);
     let own = |want: fn(&str) -> bool| {
-        let found = node.tweak.format?.children();
-        let found = found.filter(|n| n.is_element());
-        let node = found.into_iter().find(|n| want(n.tag_name().name()))?;
+        let formats = node.tweak.format.into_iter().chain(point);
+        let mut found = formats.flat_map(|f| f.children());
+        let node = found.find(|n| n.is_element() && want(n.tag_name().name()))?;
         source.get(node.range())
     };
     let fill = match own(|n| n.ends_with("Fill")) {

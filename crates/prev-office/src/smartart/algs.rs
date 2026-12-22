@@ -69,7 +69,16 @@ fn composite(
         for (axis, places) in [[L, R, CTR_X], [T, B, CTR_Y]].into_iter().enumerate() {
             let length = s.length(c, axis).unwrap_or(0.0).max(0.0);
             let start = s.length(c, places[0]).unwrap_or(0.0);
-            rect[axis] = start + offset[axis];
+            // The author's scale leaves the middle of a part where it was.
+            let scale = s.node(c).tweak.scale[axis].max(1e-3);
+            let extra = length - length / scale;
+            let held = |p: usize| s.stated(c, p).is_some();
+            let back = match (held(places[0]), held(places[1])) {
+                (true, _) => extra / 2.0,
+                (false, true) => -extra / 2.0,
+                _ => 0.0,
+            };
+            rect[axis] = start + offset[axis] - back;
             rect[axis + 2] = length;
             let drawn = s.node(c).shape.is_some() || !s.node(c).children.is_empty();
             if drawn {
@@ -141,8 +150,10 @@ fn lin(
     // Those may yet follow from the shorter lengths, so they wait.
     let shrunk_main = shrunk;
     for (&c, z) in kids.iter().zip(&sizes) {
-        if !shrunk_main && !open[cross] && z[cross] > 0.0 && size[cross] / z[cross] < SLACK {
-            s.shrink(c, cross, size[cross] / z[cross]);
+        // What the author made wider than the line stays so.
+        let wide = z[cross] / s.node(c).tweak.scale[cross].max(1.0);
+        if !shrunk_main && !open[cross] && wide > 0.0 && size[cross] / wide < SLACK {
+            s.shrink(c, cross, size[cross] / wide);
             s.squeezed |= s.st[c].textual && cross == 1;
             shrunk = true;
         }

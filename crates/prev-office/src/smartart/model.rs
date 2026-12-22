@@ -20,6 +20,8 @@ pub struct Point<'a> {
     pub kind: Kind,
     /// The `dgm:t` text body, when the point has one.
     pub text: Option<Node<'a>>,
+    /// The author's own fill and outline for what shows the point.
+    pub format: Option<Node<'a>>,
     /// The author fixed the text size (`custT`), so layout must not change it.
     pub custom_size: bool,
 }
@@ -34,6 +36,9 @@ pub struct Tweak<'a> {
     pub scale: [f32; 2],
     /// A move, as a share of the node's own size before `scale`.
     pub shift: [f32; 2],
+    /// A further move, which in a line of nodes is a share of the next one's
+    /// size, and elsewhere of the node's own.
+    pub beside: [f32; 2],
     pub turn: f32,
     /// The author's own fill, outline and shape.
     pub format: Option<Node<'a>>,
@@ -77,7 +82,6 @@ fn tweak<'a>(node: Node<'a>, set: Node<'a>) -> Tweak<'a> {
         value.is_finite().then_some(value.clamp(-100.0, 100.0))
     };
     let count = |name: &str| set.attribute(name).and_then(|v| v.parse::<u32>().ok());
-    let shift = |whole: &str, rest: &str| share(whole).unwrap_or(0.0) + share(rest).unwrap_or(0.0);
     Tweak {
         format: child(node, "spPr"),
         style: set.attribute("presStyleLbl").map(|label| {
@@ -97,14 +101,20 @@ fn tweak<'a>(node: Node<'a>, set: Node<'a>) -> Tweak<'a> {
             share("custScaleX").unwrap_or(1.0).max(0.001),
             share("custScaleY").unwrap_or(1.0).max(0.001),
         ],
-        shift: [
-            shift("custLinFactX", "custLinFactNeighborX"),
-            shift("custLinFactY", "custLinFactNeighborY"),
-        ],
+        shift: ["custLinFactX", "custLinFactY"].map(|name| share(name).unwrap_or(0.0)),
+        beside: ["custLinFactNeighborX", "custLinFactNeighborY"]
+            .map(|name| share(name).unwrap_or(0.0)),
         turn: set
             .attribute("custAng")
             .and_then(|v| v.parse::<f32>().ok())
             .map_or(0.0, |v| v / 60_000.0),
+    }
+}
+
+impl Tweak<'_> {
+    /// How far a node of this size, outside of a line, was moved.
+    pub fn moved(&self, size: [f32; 2]) -> [f32; 2] {
+        [0, 1].map(|a| (self.shift[a] + self.beside[a]) * size[a] / self.scale[a])
     }
 }
 
@@ -122,6 +132,7 @@ impl<'a> Model<'a> {
             points.push(Point {
                 kind: kind_of(node.attribute("type")),
                 text: child(node, "t"),
+                format: child(node, "spPr"),
                 custom_size: child(node, "prSet")
                     .and_then(|p| p.attribute("custT"))
                     .is_some_and(|v| v == "1" || v == "true"),
