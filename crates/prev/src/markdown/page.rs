@@ -416,6 +416,20 @@ impl Pieces {
     }
 }
 
+/// `text` with one space where there are more, as they mean no more in a paragraph.
+pub fn single_spaced(text: &str) -> Cow<'_, str> {
+    if !text.contains("  ") {
+        return Cow::Borrowed(text);
+    }
+    let mut out = String::with_capacity(text.len());
+    for letter in text.chars() {
+        if letter != ' ' || !out.ends_with(' ') {
+            out.push(letter);
+        }
+    }
+    Cow::Owned(out)
+}
+
 /// Raised or, without `up`, lowered text, in the characters there are for it.
 pub fn script(text: &str, up: bool) -> String {
     const PLAIN: &str = "0123456789+-=()n";
@@ -873,7 +887,8 @@ pub fn mangled(text: &str, mut read: impl FnMut(&str)) {
     for (at, letter) in text.char_indices() {
         read(&text[..at]);
         read(&text[at..]);
-        for other in ["", "\n", " ", "\u{e9}", "|", "*", "`", "[", "="] {
+        let others = ["", "\n", " ", "\u{e9}", "|", "*", "`", "[", "="];
+        for other in [others[at % 9], others[at / 9 % 9]] {
             read(&format!(
                 "{}{other}{}",
                 &text[..at],

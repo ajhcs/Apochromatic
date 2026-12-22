@@ -953,7 +953,13 @@ impl Reader {
     }
 
     fn inline_text(&mut self, text: &str, look: Look) -> Text {
-        let pieces = self.line(text, look);
+        let mut pieces = self.line(text, look);
+        // The space after a name put before the text.
+        if let Some(first) = pieces.first_mut()
+            && first.text.starts_with(' ')
+        {
+            first.text = first.text.trim_start().into();
+        }
         self.text(pieces)
     }
 
@@ -1191,7 +1197,7 @@ impl Reader {
                 }
             }
         }
-        out
+        page::single_spaced(&out).into_owned()
     }
 
     fn label(&mut self, name: &str, items: &mut Vec<Item>) {
@@ -1913,7 +1919,13 @@ impl Reader {
             if byte == b'\\' {
                 let next = rest[1..].chars().next();
                 let (taken, shown) = match next {
-                    Some(mark) if "*_`#^~+<[({'\"&-.=:".contains(mark) => {
+                    // Before a mark that means nothing where it is, the backslash is one itself.
+                    Some(mark)
+                        if "*_`#^~+<[({'&".contains(mark)
+                            || ["...", "--", "->", "=>", "::", "\"`"]
+                                .iter()
+                                .any(|marks| rest[1..].starts_with(marks)) =>
+                    {
                         // A pair of marks is escaped as one.
                         let run = rest[1..]
                             .chars()
@@ -2208,6 +2220,21 @@ impl Reader {
             } else {
                 rest.chars().next().map_or(1, char::len_utf8)
             };
+            // A footnote, unlike the others, may follow a word at once.
+            if let Some(word) = rest[..taken].strip_suffix("footnote")
+                && !word.is_empty()
+                && rest[taken..].starts_with(':')
+            {
+                plain.push_str(word);
+                at += word.len();
+                let rest = &rest[word.len()..];
+                let noted = self.word(rest, look, link, depth, &mut endless, &mut plain, out);
+                at += noted.unwrap_or_else(|| {
+                    plain.push_str("footnote");
+                    "footnote".len()
+                });
+                continue;
+            }
             plain.push_str(&rest[..taken]);
             at += taken;
         }
@@ -2311,6 +2338,10 @@ impl Reader {
             return None;
         }
         let name = &rest[..end];
+        // The caller finds the footnote after the word.
+        if name.len() > "footnote".len() && name.ends_with("footnote") {
+            return None;
+        }
         let after = &rest[end + 1..];
         // `link:++address++[text]` keeps marks in the address from meaning anything.
         let kept = after
@@ -2741,12 +2772,14 @@ fn bracketed(text: &str) -> Option<usize> {
 /// What a link shows, from what is in its brackets.
 fn link_text(inner: &str) -> String {
     let text = if inner.contains('=') {
-        let mut given = Attributes::default();
-        given.positional = listed(inner)
-            .into_iter()
-            .filter(|(name, _)| name.is_none())
-            .map(|(_, value)| value)
-            .collect();
+        let given = Attributes {
+            positional: listed(inner)
+                .into_iter()
+                .filter(|(name, _)| name.is_none())
+                .map(|(_, value)| value)
+                .collect(),
+            ..Attributes::default()
+        };
         given.style().to_owned()
     } else {
         let quoted = inner
@@ -2774,6 +2807,14 @@ fn entity(name: &str) -> Option<char> {
         };
         return char::from_u32(code).filter(|letter| !letter.is_control());
     }
+    // The letters of Latin 1 from its 192nd character on.
+    const LETTERS: &str = "Agrave Aacute Acirc Atilde Auml Aring AElig Ccedil Egrave Eacute Ecirc Euml Igrave \
+         Iacute Icirc Iuml ETH Ntilde Ograve Oacute Ocirc Otilde Ouml times Oslash Ugrave Uacute Ucirc Uuml Yacute \
+         THORN szlig agrave aacute acirc atilde auml aring aelig ccedil egrave eacute ecirc euml igrave iacute icirc \
+         iuml eth ntilde ograve oacute ocirc otilde ouml divide oslash ugrave uacute ucirc uuml yacute thorn yuml";
+    if let Some(at) = LETTERS.split(' ').position(|letter| letter == name) {
+        return char::from_u32(192 + at as u32);
+    }
     Some(match name {
         "amp" => '&',
         "lt" => '<',
@@ -2789,7 +2830,6 @@ fn entity(name: &str) -> Option<char> {
         "hellip" => '\u{2026}',
         "larr" => '\u{2190}',
         "rarr" => '\u{2192}',
-        "times" => '\u{d7}',
         "deg" => '\u{b0}',
         "euro" => '\u{20ac}',
         _ => return None,
@@ -2933,8 +2973,8 @@ mod tests {
     #[test]
     fn footnotes_come_last() {
         assert_eq!(
-            read("a footnote:x[See https://a.b[it].] b footnote:x[]"),
-            "p a [[1]](#_footnote_1) b [[1]](#_footnote_1)\nhr\nol[[1] p See [it](https://a.b).]"
+            read("a footnote:x[See https://a.b[it].] bfootnote:x[]"),
+            "p a [[1]](#_footnote_1) b[[1]](#_footnote_1)\nhr\nol[[1] p See [it](https://a.b).]"
         );
     }
 

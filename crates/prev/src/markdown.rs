@@ -4469,6 +4469,32 @@ mod tests {
     }
 
     #[test]
+    fn every_kind_is_drawn_on_paper() {
+        let table = "+----+-------+\n| aa | ``b`` |\n+----+-------+\n";
+        let kinds = [
+            (Kind::Markdown, "| a | b |\n|---|---|\n"),
+            (Kind::Rst, table),
+            (Kind::Asciidoc, "|===\n|a |`b`\n|===\n"),
+        ];
+        for (kind, text) in kinds {
+            let folder = tempfile::tempdir().unwrap();
+            let path = folder.path().join("notes");
+            let (mut window, _) = MarkdownWindow::open(path, kind, Editing::default());
+            let drawing = Drawing::of(text, kind, Path::new("notes"));
+            let _ = window.loaded(Opened {
+                drawing,
+                ..opened("")
+            });
+            let theme = ui::scheme::theme("Test".to_owned(), iced::Color::BLACK, false);
+            *window.theme.borrow_mut() = Some(theme);
+            // One row, whose lines must not make it as high as the page.
+            let height = window.measure().unwrap();
+            assert!(height < 200.0, "{kind:?} is {height} high");
+            assert!(window.draw_printout().is_ok());
+        }
+    }
+
+    #[test]
     fn finds_nested_images() {
         let source = "![one](a.png)\n\n> ![two](b.png)\n\n- item\n\n  ![three](c.svg)\n";
         let page = Page::new(commonmark::parse(source), page::slug);

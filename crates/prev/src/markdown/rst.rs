@@ -699,12 +699,10 @@ impl Reader {
                 at += 1;
                 continue;
             }
-            let taken = self.block(
-                &lines[at..],
-                at == 0 || lines[at - 1].is_empty(),
-                depth,
-                &mut items,
-            );
+            let apart = at == 0
+                || lines[at - 1].is_empty()
+                || matches!(items.last(), Some(Item::Heading(..)));
+            let taken = self.block(&lines[at..], apart, depth, &mut items);
             at += taken.max(1);
         }
         items
@@ -1020,7 +1018,7 @@ impl Reader {
             }
         }
         if !text.is_empty() {
-            let text = self.inline_text(&text, 0);
+            let text = self.inline_text(&page::single_spaced(&text), 0);
             items.push(Item::Paragraph(text));
         }
         if !literal {
@@ -1270,6 +1268,11 @@ impl Reader {
             "contents" | "sectnum" | "section-numbering" | "index" | "meta" | "currentmodule"
             | "tabularcolumns" | "title" | "date" => {}
             "module" if directive.content.is_empty() => self.anchor(&argument),
+            // How what follows looks, where it does not describe a class of a program.
+            "class"
+                if directive.content.is_empty()
+                    && !argument.contains(['(', '.'])
+                    && !argument.contains(char::is_uppercase) => {}
             "container" | "compound" | "only" | "header" | "footer" | "ifconfig" | "glossary"
             | "class"
                 if name != "class"
@@ -1520,14 +1523,14 @@ impl Reader {
                 if grid[top][right] != '+' {
                     continue;
                 }
-                for bottom in top + 1..tall {
+                for (bottom, row) in grid.iter().enumerate().skip(top + 1) {
                     steps += 1;
-                    if !down(grid[bottom][right]) || !down(grid[bottom][left]) {
+                    if !down(row[right]) || !down(row[left]) {
                         break;
                     }
-                    if grid[bottom][right] == '+' && grid[bottom][left] == '+' {
+                    if row[right] == '+' && row[left] == '+' {
                         steps += right - left;
-                        if grid[bottom][left..=right].iter().all(|mark| across(*mark)) {
+                        if row[left..=right].iter().all(|mark| across(*mark)) {
                             found = Some((bottom, right));
                             break 'right;
                         }
@@ -1624,7 +1627,7 @@ impl Reader {
         let segments = |line: &str| -> Vec<(usize, usize)> {
             let mut found = Vec::new();
             let mut start = None;
-            for (at, byte) in line.bytes().chain([b' ']).enumerate() {
+            for (at, byte) in line.bytes().chain(*b" ").enumerate() {
                 match (byte, start) {
                     (b' ', Some(from)) => {
                         found.push((from, at));
@@ -2389,7 +2392,7 @@ mod tests {
 
     #[test]
     fn reads_the_blocks_of_a_document() {
-        let text = "Title\n=====\n\nPart\n----\n\nText *a* **b** ``c``::\n\n  code\n    more\n\n\
+        let text = "Title\n=====\nPart\n----\n\nText *a* **b** ``c``::\n\n  code\n    more\n\n\
                     * one\n* two\n\n  still two\n\n#. first\n#. second\n\nterm : kind\n  meaning\n";
         assert_eq!(
             read(text),

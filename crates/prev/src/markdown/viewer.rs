@@ -93,9 +93,18 @@ fn widths(items: &[Item], settings: &Settings, pictures: &HashMap<String, Pictur
             Item::Heading(_, text) | Item::Paragraph(text) | Item::Caption(text) => {
                 // Bold text and code run a little wider.
                 let size = size * 1.1;
+                let code = text.pieces.iter().any(|piece| piece.look & page::CODE != 0);
+                let width_of = |text: &str| {
+                    let fixed = if code {
+                        text.chars().count() as f32 * MONOSPACE_LETTER
+                    } else {
+                        0.0
+                    };
+                    width_of(text, size).max(fixed * size)
+                };
                 for line in text.shown().split('\n') {
-                    natural = natural.max(width_of(line, size));
-                    let words = line.split_whitespace().map(|word| width_of(word, size));
+                    natural = natural.max(width_of(line));
+                    let words = line.split_whitespace().map(width_of);
                     least = least.max(words.fold(0.0, f32::max));
                 }
             }
@@ -727,7 +736,7 @@ impl<'a> Viewer<'a> {
                 .filter(|_| inline.leaf.place.table)
                 .filter_map(|items| items.iter().find_map(first_leaf));
             let first = leaves.next();
-            let last = leaves.last().or(first);
+            let last = leaves.next_back().or(first);
             first
                 .zip(last)
                 .is_some_and(|(first, last)| (first..=last).contains(&inline.index))
@@ -777,7 +786,7 @@ impl<'a> Viewer<'a> {
                         .map(|cell| (cell.items.as_slice(), cell.span.max(1)))
                         .collect(),
                 };
-                let mut drawn = Row::new().height(Length::Shrink).align_y(Center);
+                let mut drawn = Row::new().align_y(Center);
                 let mut at = 0;
                 for (items, span) in cells {
                     if at >= grid.widths.len() {
@@ -793,21 +802,29 @@ impl<'a> Viewer<'a> {
                 }
                 let under = (index + 1 < count)
                     .then(|| container(space()).height(1).width(total).style(line));
-                let drawn = container(drawn).width(total).style(move |theme: &Theme| {
-                    if !header {
-                        return container::Style::default();
-                    }
-                    let corner = if index == 0 {
-                        f32::from(ui::shape::SMALL) - 1.0
-                    } else {
-                        0.0
-                    };
-                    container::Style {
-                        background: Some(ui::Scheme::of(theme).surface_container_high.into()),
-                        border: iced::border::rounded(iced::border::top(corner)),
-                        ..container::Style::default()
-                    }
-                });
+                // Said last, as the lines between the cells make the row as high as it can be.
+                let drawn = container(drawn.height(Length::Shrink));
+                let drawn =
+                    drawn
+                        .width(total)
+                        .height(Length::Shrink)
+                        .style(move |theme: &Theme| {
+                            if !header {
+                                return container::Style::default();
+                            }
+                            let corner = if index == 0 {
+                                ui::shape::SMALL - 1.0
+                            } else {
+                                0.0
+                            };
+                            container::Style {
+                                background: Some(
+                                    ui::Scheme::of(theme).surface_container_high.into(),
+                                ),
+                                border: iced::border::rounded(iced::border::top(corner)),
+                                ..container::Style::default()
+                            }
+                        });
                 column![drawn].push(under).into()
             },
         )

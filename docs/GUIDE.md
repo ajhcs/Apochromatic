@@ -9,7 +9,7 @@ Open a file with **Ctrl+O** (**⌘O** on Mac) or drop it into the window. The sh
 - **PDFs.** Use the sidebar for thumbnails, bookmarks, and the table of contents. Search a document, fill out a form, sign it, or drag thumbnails to rearrange pages. Select several pages to copy, rotate, or export them together. Applying a redaction permanently removes the selected content.
 - **Markup.** Choose **Markup** and open **Mark** to underline, circle, box, highlight, strike through, cross out, or bracket a passage. Drag over the page or start with a text selection. Hand-drawn marks are editable PDF ink. Image markup is drawn into the exported pixels.
 - **Images.** Open several photos together to browse them in the sidebar. Crop, resize, adjust color, and export to another format. HEIC and AVIF need libheif. Camera RAW support depends on the camera models supported by [rawler](https://github.com/dnglab/dnglab).
-- **Text and Markdown.** Find text, edit source files, or work in a formatted Markdown view. Choose the editor font and enable Vim motions in Settings.
+- **Text and Markdown.** Find text, edit source files, or work in a formatted Markdown view. reStructuredText and AsciiDoc files open laid out, with their source to edit a step away; TeX files open as source, with their headings as contents. Choose the editor font and enable Vim motions in Settings.
 - **Inspector.** Press **Ctrl+I** outside a text box to see file details. Drag the panel’s left edge to resize it. Long paths and descriptions wrap below their labels.
 
 ## Preview formats
