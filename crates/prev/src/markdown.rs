@@ -1,31 +1,38 @@
-//! A window rendering a Markdown file, reloading when it changes; other text files open in its editor.
+//! A window rendering a Markdown, reStructuredText or AsciiDoc file, reloading when it changes; other text files open
+//! in its editor.
 
+mod adoc;
 mod block;
 mod code;
+mod commonmark;
 mod find;
 mod framed;
 mod inline;
+mod lazy;
 mod leaf;
+mod page;
+mod rst;
 mod rule;
 mod source;
 mod table;
+mod tex;
+mod viewer;
 
 pub use source::Editing;
 
 use std::cell::{Cell, RefCell};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use iced::futures::channel::{mpsc, oneshot};
+use iced::futures::channel::mpsc;
 use iced::widget::image::Handle;
 use iced::widget::text_editor::Position;
-use iced::widget::{
-    Id, column, container, image, markdown, operation, rich_text, scrollable, text, text_input,
-};
-use iced::{Center, Element, Fill, Padding, Task, Theme, padding};
+use iced::widget::{Id, column, container, markdown, operation, scrollable, text, text_input};
+use iced::{Center, Element, Fill, Padding, Task, Theme};
 use prev_store::versions::{self, Version, VersionStore};
 
 use crate::filetype::{self, FileKind};
@@ -35,6 +42,8 @@ use crate::ui::resize::{Drag, Width};
 use crate::ui::source_editor::{self, Syntax};
 use crate::ui::{self, Icon, Type, button, component, style};
 use crate::{dialog, portal, print};
+
+use page::Page;
 
 const POLL_INTERVAL: Duration = Duration::from_millis(700);
 /// Widest the text runs at the normal size; it grows with the text.
@@ -52,16 +61,90 @@ const PICTURE: Id = Id::new("markdown-picture");
 /// The editor's text size against the document's.
 const EDITOR_SCALE: f32 = 0.875;
 
-/// What the window shows: Markdown, drawn, or other text, edited.
+/// The height of an entry of the contents, as in a PDF's sidebar.
+const CONTENTS_ROW: f32 = 34.0;
+/// A longer document shows its start while the rest is read.
+const LONG: usize = 256 * 1024;
+/// How much of a long document shows first.
+const HEAD: usize = 48 * 1024;
+/// How often a jump is made again: the parts it lands on are laid out only then, and may be taller than guessed.
+const JUMPS: u8 = 3;
+
+/// What the window shows: a document, laid out, or other text, edited.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     Markdown,
+    Rst,
+    Asciidoc,
+    Tex,
     Text,
+}
+
+impl Kind {
+    /// It opens laid out, with its source a step away.
+    fn laid_out(self) -> bool {
+        matches!(self, Self::Markdown | Self::Rst | Self::Asciidoc)
+    }
+
+    fn syntax(self) -> Syntax {
+        match self {
+            Self::Markdown => Syntax::Markdown,
+            Self::Rst => Syntax::Rst,
+            Self::Asciidoc => Syntax::Asciidoc,
+            Self::Tex => Syntax::Tex,
+            Self::Text => Syntax::Plain,
+        }
+    }
+
+    /// The largest file opened. A document edited where it shows may be larger than one read for its text.
+    fn largest(self) -> u64 {
+        match self {
+            Self::Markdown => 8 * source::LARGEST,
+            _ => source::LARGEST,
+        }
+    }
+}
+
+/// Something a message hands over once, as messages can be cloned.
+pub struct Once<T>(Arc<Mutex<Option<T>>>);
+
+impl<T> std::fmt::Debug for Once<T> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("Once")
+    }
+}
+
+impl<T> Clone for Once<T> {
+    fn clone(&self) -> Self {
+        Self(Arc::clone(&self.0))
+    }
+}
+
+impl<T> Once<T> {
+    fn new(value: T) -> Self {
+        Self(Arc::new(Mutex::new(Some(value))))
+    }
+
+    fn take(&self) -> Option<T> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).take()
+    }
+}
+
+/// A file read, away from the window.
+pub struct Opened {
+    text: Arc<str>,
+    drawing: Drawing,
+    /// The editor of a file that opens in one.
+    source: Option<source::Source>,
+    /// Only the start of the document; the rest follows.
+    part: bool,
 }
 
 #[derive(Debug, Clone)]
 pub enum Message {
-    Loaded(Result<String, String>),
+    Loaded(Result<Once<Opened>, String>),
+    /// The colors of a code block are worked out.
+    Highlighted(u64, code::Colors),
     FileChanged,
     LinkClicked(String),
     ImageLoaded(String, Option<Picture>),
@@ -76,8 +159,16 @@ pub enum Message {
     SearchChanged(String),
     NextMatch,
     PreviousMatch,
-    /// How far to scroll to show the current match, if it is out of view.
-    Reveal(Option<f32>),
+    /// How far to scroll to show the current match, or where a link goes, if it is out of view, and how often it was
+    /// scrolled to already.
+    Reveal(u8, Option<f32>),
+    /// Time to see whether what was scrolled to is where it should be.
+    Settle(u8),
+    /// Shows or hides the table of contents.
+    ToggleContents,
+    ContentsResized(Drag),
+    /// Goes to an entry of the table of contents: a leaf of the document, or a line of the source.
+    GoTo(usize),
     ToggleInspector,
     InspectorResized(Drag),
     /// The line between the source and the document moved, giving the source this share of the width.
@@ -123,7 +214,7 @@ pub enum Message {
     /// The file's text after a revert, or why it failed.
     Reverted(Result<String, String>),
     /// A drawing finished: its number, the editor's revision it drew, and the document unless it failed.
-    Drawn(u64, u64, Arc<Mutex<Option<Drawing>>>),
+    Drawn(u64, u64, Once<Drawing>),
     /// A press on a paragraph of the document: its place among the paragraphs, and where in its text.
     Press(usize, usize),
     /// A press in the document beside its paragraphs, which ends editing.
@@ -306,20 +397,26 @@ impl Inline {
 }
 
 /// A text counted and parsed into a document, away from the editor.
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct Drawing {
-    items: Vec<markdown::Item>,
+    page: Page,
     counts: (usize, usize),
 }
 
 impl Drawing {
-    fn of(text: &str, kind: Kind) -> Self {
-        Self {
-            items: if kind == Kind::Markdown {
-                markdown::parse(text).collect()
-            } else {
-                Vec::new()
+    fn of(text: &str, kind: Kind, path: &Path) -> Self {
+        let page = match kind {
+            Kind::Markdown => Page::new(commonmark::parse(text), page::slug),
+            Kind::Rst => rst::parse(text, path),
+            Kind::Asciidoc => adoc::parse(text, path),
+            Kind::Tex => Page {
+                outline: tex::outline(text),
+                ..Page::default()
             },
+            Kind::Text => Page::default(),
+        };
+        Self {
+            page,
             counts: counts(text),
         }
     }
@@ -348,7 +445,9 @@ pub struct MarkdownWindow {
     path: PathBuf,
     kind: Kind,
     /// The file's text as last read.
-    text: String,
+    text: Arc<str>,
+    /// Only the start of the document is here yet, so it can't be edited.
+    loading: bool,
     /// The text being edited: always for text files, for Markdown once its source has shown.
     source: Option<source::Source>,
     /// The source shows; a text file's always does.
@@ -365,7 +464,9 @@ pub struct MarkdownWindow {
     drawn: u64,
     /// Versions of the file kept for Revert To, shown in the inspector.
     versions: Vec<Version>,
-    items: Vec<markdown::Item>,
+    page: Page,
+    /// Which part of the document is in view.
+    eye: Rc<lazy::Eye>,
     /// Words and lines in the file, for the inspector.
     counts: (usize, usize),
     error: Option<String>,
@@ -377,8 +478,16 @@ pub struct MarkdownWindow {
     size: usize,
     query: String,
     current: Option<usize>,
-    /// Matches found when the document was last drawn.
-    found: Cell<usize>,
+    /// The matches in the document.
+    found: find::Found,
+    /// How many matches there are in the document, or in the source while it shows.
+    matches: usize,
+    /// The leaf a link or the table of contents goes to.
+    goal: Option<usize>,
+    /// The table of contents shows.
+    contents: bool,
+    contents_width: Width,
+    contents_eye: Rc<lazy::Eye>,
     highlights: code::Highlights,
     inspector: bool,
     inspector_width: Width,
@@ -404,8 +513,8 @@ pub struct MarkdownWindow {
     export_height: f32,
     /// The theme the window was last drawn in, which pictures are drawn in.
     theme: RefCell<Option<Theme>>,
-    /// Matches counted while drawing a picture, which has none marked.
-    picture_found: Cell<usize>,
+    /// For drawing the document with no matches marked.
+    unmarked: find::Found,
     /// The paragraph being edited in the document, if one is.
     inline: Option<Inline>,
     /// Counts the paragraphs edited, so what one asks for doesn't reach the next.
@@ -420,19 +529,64 @@ impl Drop for MarkdownWindow {
     }
 }
 
-/// Reads the file's text, if it is no larger than `largest` bytes.
-fn read(path: PathBuf, largest: Option<u64>) -> oneshot::Receiver<Result<String, String>> {
-    let (sender, receiver) = oneshot::channel();
+/// The start of a long document, up to a blank line.
+fn head(text: &str, kind: Kind) -> Option<&str> {
+    if text.len() < LONG {
+        return None;
+    }
+    let start = &text[..text.floor_char_boundary(HEAD)];
+    // A line is laid out whole, so of a very long one only a part.
+    if !kind.laid_out() && !start.bytes().skip(HEAD / 8).any(|byte| byte == b'\n') {
+        return Some(&start[..start.floor_char_boundary(HEAD / 8)]);
+    }
+    let end = if kind.laid_out() {
+        start.rfind("\n\n").or_else(|| start.rfind("\n\r\n"))?
+    } else {
+        start.rfind('\n').unwrap_or(start.len())
+    };
+    Some(&start[..end])
+}
+
+/// Reads and parses the file on a thread; `vim` is given for a file to be edited at once.
+fn read(
+    path: PathBuf,
+    kind: Kind,
+    vim: Option<bool>,
+) -> mpsc::UnboundedReceiver<Result<Once<Opened>, String>> {
+    let (sender, receiver) = mpsc::unbounded();
     std::thread::spawn(move || {
-        let too_large = largest.is_some_and(|largest| {
-            std::fs::metadata(&path).is_ok_and(|metadata| metadata.len() > largest)
-        });
-        let result = if too_large {
+        let too_large =
+            std::fs::metadata(&path).is_ok_and(|metadata| metadata.len() > kind.largest());
+        let text = if too_large {
             Err(crate::fl!("editor-too-large"))
         } else {
-            std::fs::read_to_string(&path).map_err(|error| error.to_string())
+            std::fs::read(&path)
+                .map_err(|error| error.to_string())
+                .and_then(|bytes| String::from_utf8(bytes).map_err(|error| error.to_string()))
         };
-        let _ = sender.send(result);
+        let opened = match text {
+            Ok(text) => {
+                let text: Arc<str> = text.into();
+                if (kind.laid_out() || vim.is_some())
+                    && let Some(head) = head(&text, kind)
+                {
+                    let _ = sender.unbounded_send(Ok(Once::new(Opened {
+                        text: "".into(),
+                        drawing: Drawing::of(head, kind, &path),
+                        source: vim.map(|vim| source::Source::head(head, vim)),
+                        part: true,
+                    })));
+                }
+                Ok(Once::new(Opened {
+                    drawing: Drawing::of(&text, kind, &path),
+                    source: vim.map(|vim| source::Source::new(&text, vim)),
+                    text,
+                    part: false,
+                }))
+            }
+            Err(error) => Err(error),
+        };
+        let _ = sender.unbounded_send(opened);
     });
     receiver
 }
@@ -470,24 +624,6 @@ fn watch(path: PathBuf, watching: Arc<AtomicBool>) -> mpsc::UnboundedReceiver<()
     receiver
 }
 
-/// Image URLs anywhere in the document.
-fn image_urls(items: &[markdown::Item], urls: &mut Vec<String>) {
-    for item in items {
-        match item {
-            markdown::Item::Image { url, .. } => urls.push(url.clone()),
-            markdown::Item::Quote(children) => image_urls(children, urls),
-            markdown::Item::List { bullets, .. } => {
-                for bullet in bullets {
-                    let (markdown::Bullet::Point { items } | markdown::Bullet::Task { items, .. }) =
-                        bullet;
-                    image_urls(items, urls);
-                }
-            }
-            _ => {}
-        }
-    }
-}
-
 /// Resolves a link or image reference against the document's folder.
 /// Web and other scheme URLs return `None`.
 fn local_target(document: &Path, reference: &str) -> Option<PathBuf> {
@@ -503,6 +639,24 @@ fn local_target(document: &Path, reference: &str) -> Option<PathBuf> {
     }
     let base = document.parent().unwrap_or(Path::new("."));
     Some(base.join(reference))
+}
+
+/// The file of a picture a document at `document` names. Markdown may name one in any folder here, as it always could,
+/// and the others only one in the document's own folder or below; no name may reach out to another machine.
+fn picture_file(document: &Path, reference: &str, kind: Kind) -> Option<PathBuf> {
+    let path = local_target(document, reference)?;
+    let written = path.as_os_str().to_string_lossy();
+    let base = document.parent().unwrap_or(Path::new("."));
+    if written.starts_with(['/', '\\'])
+        && written[1..].starts_with(['/', '\\'])
+        && !path.starts_with(base)
+    {
+        return None;
+    }
+    if kind == Kind::Markdown {
+        return Some(path);
+    }
+    page::within(base, reference)
 }
 
 /// Where each horizontal rule, or with `picture` each picture, is written.
@@ -639,12 +793,14 @@ impl MarkdownWindow {
         } else {
             0.5
         };
+        let (highlights, colors) = code::Highlights::new();
         let window = Self {
             path: path.clone(),
             kind,
-            text: String::new(),
+            text: "".into(),
+            loading: kind.laid_out(),
             source: None,
-            source_shown: kind == Kind::Text,
+            source_shown: !kind.laid_out(),
             editing,
             editor_id: Id::unique(),
             ticking: false,
@@ -652,7 +808,8 @@ impl MarkdownWindow {
             drawings: 0,
             drawn: 0,
             versions: Vec::new(),
-            items: Vec::new(),
+            page: Page::default(),
+            eye: Rc::default(),
             counts: (0, 0),
             error: None,
             images: HashMap::new(),
@@ -663,8 +820,13 @@ impl MarkdownWindow {
             size: NORMAL_SIZE,
             query: String::new(),
             current: None,
-            found: Cell::new(0),
-            highlights: code::Highlights::default(),
+            found: find::Found::default(),
+            matches: 0,
+            goal: None,
+            contents: false,
+            contents_width: component::SIDE_SHEET_RESIZE,
+            contents_eye: Rc::default(),
+            highlights,
             inspector: false,
             inspector_width: component::SIDE_SHEET_RESIZE,
             source_share,
@@ -680,21 +842,27 @@ impl MarkdownWindow {
             search_in_more: Cell::new(false),
             export_height: 0.0,
             theme: RefCell::new(None),
-            picture_found: Cell::new(0),
+            unmarked: find::Found::default(),
             inline: None,
             sessions: 0,
             escaped: false,
         };
         let load = window.load();
         let changes = Task::run(watch(path, watching), |()| Message::FileChanged);
-        (window, Task::batch([load, changes]))
+        let colors = Task::run(colors, |(key, colors)| Message::Highlighted(key, colors));
+        (window, Task::batch([load, changes, colors]))
     }
 
     fn load(&self) -> Task<Message> {
-        let largest = (self.kind == Kind::Text).then_some(source::LARGEST);
-        Task::perform(read(self.path.clone(), largest), |result| {
-            Message::Loaded(result.unwrap_or_else(|_| Err(crate::fl!("markdown-reading-stopped"))))
-        })
+        // A file that opens in the editor has it made with the reading, as a long one takes a while.
+        let edited = !self.kind.laid_out() && self.source.is_none();
+        let vim = edited.then_some(self.editing.vim);
+        Task::run(read(self.path.clone(), self.kind, vim), Message::Loaded)
+    }
+
+    /// The document can be edited where it shows.
+    fn editable(&self) -> bool {
+        self.kind == Kind::Markdown && !self.loading
     }
 
     pub fn kind(&self) -> Kind {
@@ -733,7 +901,7 @@ impl MarkdownWindow {
     }
 
     /// Starts a save of the editor's text, without the empty paragraph Enter leaves for the caret.
-    fn start_save(&mut self) -> Option<(String, u64, bool)> {
+    fn start_save(&mut self) -> Option<(Arc<str>, u64, bool)> {
         let empty = self
             .inline
             .as_ref()
@@ -742,7 +910,9 @@ impl MarkdownWindow {
         let source = self.source.as_mut()?;
         let (mut text, revision, keep) = source.start_save();
         if let Some(change) = empty.and_then(|leaf| leaf.remove_empty(&text)) {
-            text.replace_range(change.range, &change.text);
+            let mut without = text.to_string();
+            without.replace_range(change.range, &change.text);
+            text = without.into();
             source.written = Some(text.clone());
         }
         Some((text, revision, keep))
@@ -762,7 +932,14 @@ impl MarkdownWindow {
 
     pub fn update(&mut self, message: Message) -> Task<Message> {
         match message {
-            Message::Loaded(Ok(text)) => self.loaded(text),
+            Message::Loaded(Ok(opened)) => match opened.take() {
+                Some(opened) => self.loaded(opened),
+                None => Task::none(),
+            },
+            Message::Highlighted(key, colors) => {
+                self.highlights.ready(key, colors);
+                Task::none()
+            }
             Message::Loaded(Err(error)) => {
                 self.error = Some(error);
                 Task::none()
@@ -872,11 +1049,7 @@ impl MarkdownWindow {
             }
             Message::ToggleSource => self.toggle_source(),
             Message::Drawn(drawing, revision, document) => {
-                let document = document
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .take();
-                self.drawn(drawing, revision, document)
+                self.drawn(drawing, revision, document.take())
             }
             Message::Tick => {
                 self.ticking = false;
@@ -902,6 +1075,7 @@ impl MarkdownWindow {
             }
             Message::Revert(version) => self.revert(version),
             Message::Reverted(Ok(text)) => {
+                let text: Arc<str> = text.into();
                 if let Some(source) = &mut self.source {
                     source.reload(&text);
                     source.written = Some(text.clone());
@@ -929,6 +1103,16 @@ impl MarkdownWindow {
                 Task::none()
             }
             Message::LinkClicked(url) => {
+                if let Some(name) = url.strip_prefix('#') {
+                    let anchors = &self.page.anchors;
+                    let found = anchors
+                        .get(name)
+                        .or_else(|| anchors.get(page::slug(name).as_str()));
+                    return match found {
+                        Some(leaf) => self.go_to(*leaf),
+                        None => Task::none(),
+                    };
+                }
                 let local = local_target(&self.path, &url);
                 // A link such as `example.com` is a file only when there is one.
                 let web =
@@ -939,7 +1123,6 @@ impl MarkdownWindow {
                         self.effects.push(Effect::OpenPath(path));
                         Task::none()
                     }
-                    (None, None) if url.starts_with('#') => Task::none(),
                     (None, None) => Task::perform(portal::open_uri(url), Message::UriOpened),
                 }
             }
@@ -975,21 +1158,54 @@ impl MarkdownWindow {
                     if let Some(current) = self.current {
                         source.select_match(&query, current);
                     }
-                    self.found.set(source.matches(&query).len());
+                    self.matches = source.matches(&query).len();
                     self.query = query;
                     return Task::none();
                 }
                 self.current = (!query.trim().is_empty()).then_some(0);
                 self.query = query;
+                self.search();
                 self.reveal()
             }
             Message::NextMatch => self.step_match(1),
             Message::PreviousMatch => self.step_match(-1),
-            Message::Reveal(Some(y)) => operation::scroll_to(
-                self.scroll_id.clone(),
-                scrollable::AbsoluteOffset { x: 0.0, y },
-            ),
-            Message::Reveal(None) => Task::none(),
+            Message::Reveal(jumps, Some(y)) => {
+                let scroll = operation::scroll_to(
+                    self.scroll_id.clone(),
+                    scrollable::AbsoluteOffset { x: 0.0, y },
+                );
+                if jumps >= JUMPS {
+                    return scroll;
+                }
+                let laid_out = || std::thread::sleep(Duration::from_millis(30));
+                let settle = Task::perform(crate::image::editor::spawn(laid_out), move |_| {
+                    Message::Settle(jumps + 1)
+                });
+                Task::batch([scroll, settle])
+            }
+            Message::Reveal(_, None) => Task::none(),
+            Message::Settle(jumps) => self.jump(jumps),
+            Message::ToggleContents => {
+                self.contents = !self.contents;
+                Task::none()
+            }
+            Message::ContentsResized(drag) => {
+                self.contents_width.drag(drag);
+                Task::none()
+            }
+            Message::GoTo(place) => {
+                if self.kind.laid_out() {
+                    return self.go_to(place);
+                }
+                if let Some(source) = &mut self.source {
+                    let at = Position {
+                        line: place.min(source.editor.line_count().saturating_sub(1)),
+                        column: 0,
+                    };
+                    source.editor.select(at, at);
+                }
+                operation::focus(self.editor_id.clone())
+            }
             Message::ToggleInspector => {
                 self.inspector = !self.inspector;
                 self.load_versions()
@@ -1012,7 +1228,7 @@ impl MarkdownWindow {
             | Message::ToggleFullscreen
             | Message::CloseWindow => Task::none(),
             Message::Export => {
-                if self.items.is_empty() {
+                if self.page.items.is_empty() || self.loading {
                     return Task::none();
                 }
                 self.export_height = self.measure().unwrap_or(0.0);
@@ -1100,7 +1316,7 @@ impl MarkdownWindow {
             && let Some(source) = &mut self.source
         {
             let found = source.matches(&self.query).len();
-            self.found.set(found);
+            self.matches = found;
             if found == 0 {
                 return Task::none();
             }
@@ -1110,7 +1326,7 @@ impl MarkdownWindow {
             source.select_match(&self.query, current);
             return Task::none();
         }
-        let found = self.found.get();
+        let found = self.matches;
         if found == 0 {
             return Task::none();
         }
@@ -1120,12 +1336,48 @@ impl MarkdownWindow {
     }
 
     /// The file's text, read at first or again after it changed.
-    fn loaded(&mut self, text: String) -> Task<Message> {
+    fn loaded(&mut self, opened: Opened) -> Task<Message> {
+        let Opened {
+            text,
+            drawing,
+            source: made,
+            part,
+        } = opened;
+        if part {
+            // A document read again shows as it was until all of it is here.
+            if !self.kind.laid_out() && self.source.is_none() {
+                self.source = made;
+                self.loading = true;
+                self.put(drawing);
+                return operation::focus(self.editor_id.clone());
+            }
+            if self.loading {
+                self.put(drawing);
+            }
+            return self.request_pictures();
+        }
         let mut focus = Task::none();
+        let mut made = made;
+        if self.loading
+            && let Some(head) = &self.source
+            && let Some(whole) = &mut made
+        {
+            // The cursor stays where it was put in the start of the text.
+            let at = head.editor.position();
+            if (at.line, at.column) != (0, 0) {
+                whole.editor.select(at, at);
+            }
+            whole.editor.set_vim(self.editing.vim);
+            self.source = made.take();
+            self.loading = false;
+            self.put(drawing);
+            self.text = text;
+            return Task::none();
+        }
         match &mut self.source {
             Some(source) => {
-                let own = source.written.as_deref() == Some(text.as_str());
-                if own || text == source.editor.text() {
+                let own = source.written.as_deref() == Some(&*text);
+                if own || text == source.text() {
                     self.text = text;
                     return Task::none();
                 }
@@ -1140,13 +1392,15 @@ impl MarkdownWindow {
                 // The next save keeps the file as changed elsewhere.
                 source.kept = false;
             }
-            None if self.kind == Kind::Text => {
-                self.source = Some(source::Source::new(&text, self.editing.vim));
+            None if !self.kind.laid_out() => {
+                self.source =
+                    Some(made.unwrap_or_else(|| source::Source::new(&text, self.editing.vim)));
                 focus = operation::focus(self.editor_id.clone());
             }
             None => {}
         }
-        let task = self.show(&text, true);
+        self.loading = false;
+        let task = self.show_drawing(drawing, true);
         self.resync();
         self.text = text;
         Task::batch([task, focus])
@@ -1154,7 +1408,12 @@ impl MarkdownWindow {
 
     /// Draws and counts `text` here and now; `reload` loads its pictures again too.
     fn show(&mut self, text: &str, reload: bool) -> Task<Message> {
-        self.put(Drawing::of(text, self.kind));
+        self.show_drawing(Drawing::of(text, self.kind, &self.path), reload)
+    }
+
+    /// Shows a drawing of the newest text.
+    fn show_drawing(&mut self, drawing: Drawing, reload: bool) -> Task<Message> {
+        self.put(drawing);
         // A drawing still under way is of an older text.
         self.drawings += 1;
         self.drawn = self
@@ -1162,23 +1421,55 @@ impl MarkdownWindow {
             .as_ref()
             .map_or(0, |source| source.editor.revision());
         if reload {
-            self.highlights.clear();
             self.images_requested.clear();
         }
         self.request_pictures()
     }
 
     fn put(&mut self, drawing: Drawing) {
-        self.items = drawing.items;
+        self.page = drawing.page;
         self.counts = drawing.counts;
         self.error = None;
+        self.goal = None;
+        self.search();
     }
 
-    /// Loads the pictures the document names that were not asked for yet.
+    /// Counts the matches in the document or, while it shows, the source.
+    fn search(&mut self) {
+        if self.source_shown {
+            if let Some(source) = &mut self.source {
+                self.matches = source.matches(&self.query).len();
+            }
+            return;
+        }
+        self.found = find::Found::new(&self.page.items, &self.query);
+        self.matches = self.found.count;
+    }
+
+    /// Loads the pictures the document names that were not asked for yet, one after the other.
     fn request_pictures(&mut self) -> Task<Message> {
-        let mut urls = Vec::new();
-        image_urls(&self.items, &mut urls);
-        Task::batch(urls.into_iter().map(|url| self.request_image(url)))
+        let mut wanted = Vec::new();
+        for url in &self.page.pictures {
+            if self.images_requested.insert(url.clone())
+                && let Some(path) = picture_file(&self.path, url, self.kind)
+            {
+                wanted.push((url.clone(), path));
+            }
+        }
+        if wanted.is_empty() {
+            return Task::none();
+        }
+        let (sender, pictures) = mpsc::unbounded();
+        std::thread::spawn(move || {
+            for (url, path) in wanted {
+                if sender.unbounded_send((url, load_image(path))).is_err() {
+                    break;
+                }
+            }
+        });
+        Task::run(pictures, |(url, picture)| {
+            Message::ImageLoaded(url, picture)
+        })
     }
 
     /// Brings the document, counts and matches up to the edited text now, and loads its pictures.
@@ -1187,7 +1478,7 @@ impl MarkdownWindow {
             return Task::none();
         };
         source.behind = false;
-        let text = source.editor.text();
+        let text = source.text();
         self.show(&text, false)
     }
 
@@ -1203,11 +1494,14 @@ impl MarkdownWindow {
         self.drawings += 1;
         let drawing = self.drawings;
         self.drawing = Some(drawing);
-        let text = source.editor.text();
+        let text = source.text();
         let kind = self.kind;
+        let path = self.path.clone();
         Task::perform(
-            crate::image::editor::spawn(move || Drawing::of(&text, kind)),
-            move |document| Message::Drawn(drawing, revision, Arc::new(Mutex::new(document.ok()))),
+            crate::image::editor::spawn(move || Drawing::of(&text, kind, &path)),
+            move |document| {
+                Message::Drawn(drawing, revision, Once(Arc::new(Mutex::new(document.ok()))))
+            },
         )
     }
 
@@ -1223,12 +1517,6 @@ impl MarkdownWindow {
             }
             self.drawn = revision;
             self.resync();
-            if let Some(source) = &mut self.source
-                && self.source_shown
-                && !self.query.is_empty()
-            {
-                self.found.set(source.matches(&self.query).len());
-            }
         }
         Task::batch([self.redraw(), self.load_pictures_if_due()])
     }
@@ -1322,14 +1610,14 @@ impl MarkdownWindow {
 
     /// Shows or hides the Markdown's source; hiding it saves and draws the edits at once.
     fn toggle_source(&mut self) -> Task<Message> {
-        if self.kind == Kind::Text {
+        if !self.kind.laid_out() || self.loading {
             return Task::none();
         }
         self.source_shown = !self.source_shown;
         // The search moves between the document and the source.
         self.query.clear();
         self.current = None;
-        self.found.set(0);
+        self.search();
         if self.source_shown {
             if self.source.is_none() {
                 self.source = Some(source::Source::new(&self.text, self.editing.vim));
@@ -1361,7 +1649,7 @@ impl MarkdownWindow {
         source.changed();
         if self.inline.is_some() {
             // The paragraph being edited follows the editor's cursor.
-            let markdown = source.editor.text();
+            let markdown = source.text();
             let at = offset_of(&markdown, source.editor.position());
             let task = self.show(&markdown, false);
             self.follow(&markdown, at, None);
@@ -1377,14 +1665,14 @@ impl MarkdownWindow {
         }
         let covered = component::bar_insets(false).0;
         iced::advanced::widget::operate(leaf::ShowCaret::new(self.scroll_id.clone(), covered))
-            .map(Message::Reveal)
+            .map(|y| Message::Reveal(JUMPS, y))
     }
 
     /// The Markdown as edited, or else as read.
-    fn markdown(&self) -> String {
+    fn markdown(&self) -> Arc<str> {
         self.source
             .as_ref()
-            .map_or_else(|| self.text.clone(), |source| source.editor.text())
+            .map_or_else(|| self.text.clone(), source::Source::text)
     }
 
     /// The document shows an older text than the editor's.
@@ -1396,12 +1684,12 @@ impl MarkdownWindow {
 
     /// Paragraph `index` of the document shown, or line of code, horizontal rule or picture.
     fn paragraph(&self, markdown: &str, index: usize) -> Option<inline::Leaf> {
-        let leaves = inline::leaves(&self.items);
+        let leaves = inline::leaves(&self.page.items);
         let (text, place) = leaves.get(index)?;
         if let Some(text) = text {
             return Some(inline::Leaf::new(markdown, &text.sources(), *place));
         }
-        let alike = |other: &&(Option<&markdown::Text>, inline::Place)| {
+        let alike = |other: &&(Option<&page::Text>, inline::Place)| {
             other.1.whole && other.1.picture == place.picture
         };
         let nth = leaves[..index].iter().filter(alike).count();
@@ -1422,7 +1710,7 @@ impl MarkdownWindow {
         let nth = whole_ranges(markdown, picture)
             .iter()
             .position(|range| range.start == at)?;
-        let index = inline::leaves(&self.items)
+        let index = inline::leaves(&self.page.items)
             .iter()
             .enumerate()
             .filter(|(_, (_, place))| place.whole && place.picture == picture)
@@ -1445,7 +1733,7 @@ impl MarkdownWindow {
         index: usize,
         table: bool,
     ) -> Option<std::ops::RangeInclusive<usize>> {
-        let leaves = inline::leaves(&self.items);
+        let leaves = inline::leaves(&self.page.items);
         let start = |index: usize| {
             let (text, place) = leaves.get(index)?;
             if (table && !place.table) || (!table && !place.code) {
@@ -1551,7 +1839,7 @@ impl MarkdownWindow {
 
     /// Selects the horizontal rule or picture at `index` among the paragraphs, whole.
     fn pick_whole(&mut self, index: usize) -> Task<Message> {
-        if self.kind != Kind::Markdown {
+        if !self.editable() {
             return Task::none();
         }
         if self.source.is_none() {
@@ -1576,7 +1864,7 @@ impl MarkdownWindow {
 
     /// Checks or unchecks the `nth` of the document's `count` task list items, keeping the caret where it is.
     fn toggle_task(&mut self, nth: usize, count: usize) -> Task<Message> {
-        if self.kind != Kind::Markdown {
+        if !self.editable() {
             return Task::none();
         }
         if self.source.is_none() {
@@ -1887,16 +2175,20 @@ impl MarkdownWindow {
         let Some(index) = self.inline.as_ref().map(|inline| inline.index) else {
             return catch_up;
         };
-        let leaves = inline::leaves(&self.items);
+        let leaves = inline::leaves(&self.page.items);
         let inside = |at: &usize| {
             leaves.get(*at).is_some_and(|(text, place)| {
                 place.table
                     && text
-                        .and_then(markdown::Text::range)
+                        .and_then(page::Text::range)
                         .is_some_and(|range| found.range.contains(&range.start))
             })
         };
-        let text = |at: &usize| leaves.get(*at).is_some_and(|(_, place)| !place.whole);
+        let text = |at: &usize| {
+            leaves
+                .get(*at)
+                .is_some_and(|(text, _)| text.is_some_and(|text| text.range().is_some()))
+        };
         let next = if up {
             let first = (0..=index).rev().take_while(inside).last().unwrap_or(index);
             (0..first).rev().find(text)
@@ -1922,7 +2214,7 @@ impl MarkdownWindow {
 
     /// The paragraph that holds Markdown byte `at`, or else the one after it.
     fn locate(&self, markdown: &str, at: usize) -> Option<(usize, inline::Leaf)> {
-        let leaves: Vec<_> = inline::leaves(&self.items)
+        let leaves: Vec<_> = inline::leaves(&self.page.items)
             .into_iter()
             .enumerate()
             .filter_map(|(index, (text, place))| {
@@ -1948,9 +2240,9 @@ impl MarkdownWindow {
     }
 
     /// Makes `change` in the editor, returning the Markdown after it.
-    fn splice(&mut self, change: &inline::Change) -> Option<String> {
+    fn splice(&mut self, change: &inline::Change) -> Option<Arc<str>> {
         let source = self.source.as_mut()?;
-        let markdown = source.editor.text();
+        let markdown = source.text();
         if change.range.end > markdown.len() {
             return None;
         }
@@ -1958,7 +2250,7 @@ impl MarkdownWindow {
         let end = position_of(&markdown, change.range.end);
         source.editor.replace(start, end, &change.text);
         source.changed();
-        Some(source.editor.text())
+        Some(source.text())
     }
 
     /// Makes an edit of the paragraph being edited, keeping the caret and selection at `keep` if given.
@@ -2036,7 +2328,7 @@ impl MarkdownWindow {
 
     /// Starts editing paragraph `index` of the document where it was pressed.
     fn press(&mut self, index: usize, offset: usize) -> Task<Message> {
-        if self.kind != Kind::Markdown
+        if !self.editable()
             || self
                 .inline
                 .as_ref()
@@ -2134,9 +2426,13 @@ impl MarkdownWindow {
             return self.table_leave(matches!(leave, Leave::Up(_)), left);
         }
         let forward = matches!(leave, Leave::Down(_) | Leave::Forward);
-        let leaves = inline::leaves(&self.items);
-        // The caret passes over horizontal rules.
-        let text = |index: &usize| leaves.get(*index).is_some_and(|(_, place)| !place.whole);
+        let leaves = inline::leaves(&self.page.items);
+        // The caret passes over horizontal rules, and text it can't edit.
+        let text = |index: &usize| {
+            leaves
+                .get(*index)
+                .is_some_and(|(text, _)| text.is_some_and(|text| text.range().is_some()))
+        };
         let next = if forward {
             (inline.index + 1..leaves.len()).find(text)
         } else {
@@ -2499,7 +2795,7 @@ impl MarkdownWindow {
             return Some(Formats {
                 styles: Some(inline::Toggle::ALL.map(|toggle| toggle.get(&typing))),
                 link: None,
-                kinds: block::kinds(&self.items)
+                kinds: block::kinds(&self.page.items)
                     .get(inline.index)
                     .copied()
                     .into_iter()
@@ -2533,7 +2829,7 @@ impl MarkdownWindow {
             first.filter(|first| links.all(|link| link.as_ref() == Some(first)))
         });
         let (first, last) = self.selected()?;
-        let kinds = block::kinds(&self.items)
+        let kinds = block::kinds(&self.page.items)
             .get(first..=last)
             .map(<[block::Kind]>::to_vec)
             .unwrap_or_default();
@@ -2563,7 +2859,7 @@ impl MarkdownWindow {
         let Some((first, last)) = self.selected() else {
             return catch_up;
         };
-        let kinds = block::kinds(&self.items);
+        let kinds = block::kinds(&self.page.items);
         let parts: Option<Vec<block::Part>> = (first..=last)
             .map(|index| {
                 let leaf = self.paragraph(&markdown, index)?;
@@ -2587,7 +2883,7 @@ impl MarkdownWindow {
             .split(|part| block::passes(part.kind, format))
             .filter(|run| !run.is_empty())
             .collect();
-        let mut changed = markdown.clone();
+        let mut changed = markdown.to_string();
         let mut caret = None;
         for run in runs.iter().rev() {
             let Some(change) = block::change(&changed, run, format, on) else {
@@ -2600,7 +2896,7 @@ impl MarkdownWindow {
         let Some(change) = caret.and_then(|caret| block::diff(&markdown, &changed, caret)) else {
             return catch_up;
         };
-        let count = inline::leaves(&self.items).len();
+        let count = inline::leaves(&self.page.items).len();
         let Some(markdown) = self.splice(&change) else {
             return catch_up;
         };
@@ -2608,7 +2904,7 @@ impl MarkdownWindow {
         // With no paragraph come or gone, each shows the text it did, so the selection stays on it.
         let kept = self.inline.as_ref().and_then(|inline| {
             let leaf = self.paragraph(&markdown, inline.index)?;
-            (inline::leaves(&self.items).len() == count && leaf.text == inline.leaf.text)
+            (inline::leaves(&self.page.items).len() == count && leaf.text == inline.leaf.text)
                 .then_some(leaf)
         });
         match kept {
@@ -2750,7 +3046,7 @@ impl MarkdownWindow {
         let Some(((first, _), (last, _))) = inline.ends() else {
             return Task::none();
         };
-        let leaves = inline::leaves(&self.items);
+        let leaves = inline::leaves(&self.page.items);
         // Each part with the line a table cell is written on.
         let parts: Vec<(String, Option<usize>)> = (first..=last)
             .filter_map(|index| {
@@ -2810,7 +3106,7 @@ impl MarkdownWindow {
         };
         let path = self.path.clone();
         let revision = source.editor.revision();
-        let unsaved = source.unsaved().then(|| source.editor.text());
+        let unsaved = source.unsaved().then(|| source.text());
         let keep = !source.kept;
         let writer = source.writer.clone();
         Task::perform(
@@ -2838,13 +3134,30 @@ impl MarkdownWindow {
 
     /// Scrolls the current match into view, once the document is laid out
     /// with it marked.
-    fn reveal(&self) -> Task<Message> {
-        if self.current.is_none() {
+    fn reveal(&mut self) -> Task<Message> {
+        self.goal = None;
+        if self.source_shown && !self.kind.laid_out() {
+            return Task::none();
+        }
+        self.jump(0)
+    }
+
+    /// Scrolls to a leaf of the document.
+    fn go_to(&mut self, leaf: usize) -> Task<Message> {
+        self.goal = Some(leaf);
+        self.jump(0)
+    }
+
+    fn jump(&self, jumps: u8) -> Task<Message> {
+        if self.current.is_none() && self.goal.is_none() {
             return Task::none();
         }
         let covered = component::bar_insets(false).0;
-        iced::advanced::widget::operate(find::Reveal::new(self.scroll_id.clone(), covered))
-            .map(Message::Reveal)
+        let mut reveal = find::Reveal::new(self.scroll_id.clone(), covered);
+        if self.goal.is_some() {
+            reveal = reveal.at_top();
+        }
+        iced::advanced::widget::operate(reveal).map(move |y| Message::Reveal(jumps, y))
     }
 
     /// A field let go of the keyboard on Escape; the editor takes it back while it shows.
@@ -2895,6 +3208,10 @@ impl MarkdownWindow {
             Action::Inspector => self.update(Message::ToggleInspector),
             Action::Export => self.update(Message::Export),
             Action::Print => self.update(Message::Print),
+            Action::HideSidebar if self.contents => {
+                self.contents = false;
+                Task::none()
+            }
             Action::Escape if self.export_open() => self.update(Message::ExportCancel),
             Action::Escape if self.inspector => {
                 self.inspector = false;
@@ -2906,22 +3223,6 @@ impl MarkdownWindow {
             _ => return None,
         };
         Some(task)
-    }
-
-    fn request_image(&mut self, url: String) -> Task<Message> {
-        if !self.images_requested.insert(url.clone()) {
-            return Task::none();
-        }
-        let Some(path) = local_target(&self.path, &url) else {
-            return Task::none();
-        };
-        let (sender, receiver) = oneshot::channel();
-        std::thread::spawn(move || {
-            let _ = sender.send(load_image(path));
-        });
-        Task::perform(receiver, move |picture| {
-            Message::ImageLoaded(url, picture.ok().flatten())
-        })
     }
 
     pub fn view(&self, theme: &Theme) -> Element<'_, Message> {
@@ -2938,7 +3239,7 @@ impl MarkdownWindow {
             None => match &self.source {
                 Some(source) if self.source_shown => self.source_view(theme, source),
                 // A text file not read yet.
-                _ if self.kind == Kind::Text => container(iced::widget::space())
+                _ if !self.kind.laid_out() => container(iced::widget::space())
                     .width(Fill)
                     .height(Fill)
                     .style(style::surface)
@@ -2946,7 +3247,28 @@ impl MarkdownWindow {
                 _ => self.document(theme),
             },
         };
-        // The toolbar is made after the document, which counts the matches.
+        // Hidden contents leave an empty slot, so the document keeps its place among the widgets.
+        let (contents, handle): (Element<'_, Message>, Element<'_, Message>) = if self.contents {
+            (
+                ui::enter::from_left(
+                    container(self.contents_view())
+                        .clip(true)
+                        .width(self.contents_width.value)
+                        .height(Fill)
+                        .style(style::chrome),
+                ),
+                ui::resize::handle(Message::ContentsResized).into(),
+            )
+        } else {
+            (iced::widget::space().into(), iced::widget::space().into())
+        };
+        let (top, bottom) = component::bar_insets(false);
+        let body = iced::widget::row![
+            component::between_bars(contents, top, bottom),
+            component::between_bars(handle, top, bottom),
+            body
+        ]
+        .into();
         let bars = component::window_bars(
             self.toolbar(),
             None,
@@ -3025,7 +3347,7 @@ impl MarkdownWindow {
     /// The document as the picture draws it: the page at its full width
     /// on the page color, without matches marked.
     fn picture_page(&self, theme: &Theme) -> Element<'_, Message> {
-        container(self.rendered(theme, "", &self.picture_found, false))
+        container(self.rendered(theme, "", &self.unmarked, true))
             .width(MAX_WIDTH * self.zoom())
             .padding([32, 40])
             .style(style::surface)
@@ -3046,7 +3368,7 @@ impl MarkdownWindow {
 
     /// Prints the document, drawn on pages of paper.
     fn print(&mut self) -> Task<Message> {
-        if self.items.is_empty() {
+        if self.page.items.is_empty() || self.loading {
             return Task::none();
         }
         let title = self
@@ -3066,7 +3388,7 @@ impl MarkdownWindow {
     /// The document as printed: `width` pixels wide on the paper's white,
     /// without matches marked.
     fn print_page(&self, theme: &Theme, width: f32) -> Element<'_, Message> {
-        container(self.rendered(theme, "", &self.picture_found, false))
+        container(self.rendered(theme, "", &self.unmarked, true))
             .width(width)
             .into()
     }
@@ -3265,53 +3587,27 @@ impl MarkdownWindow {
         })
     }
 
-    /// The rendered document, with the matches of `query` marked.
+    /// The rendered document, with the matches of `query` marked; for paper or a picture, all of it is laid out.
     fn rendered<'a>(
         &'a self,
         theme: &Theme,
         query: &'a str,
-        found: &'a Cell<usize>,
-        editable: bool,
+        found: &'a find::Found,
+        printed: bool,
     ) -> Element<'a, Message> {
         let scheme = ui::Scheme::of(theme);
-        let editable = editable && self.kind == Kind::Markdown;
-        let leaves = if editable {
-            inline::leaves(&self.items)
+        let editable = self.editable() && !printed;
+        let inline = self.inline.as_ref().filter(|_| editable);
+        let current = self.current.and_then(|current| found.leaf(current));
+        let eye = if printed {
+            lazy::Eye::whole()
         } else {
-            Vec::new()
+            Rc::clone(&self.eye)
         };
-        let order = leaves
-            .iter()
-            .enumerate()
-            .filter_map(|(index, (text, place))| {
-                Some((
-                    std::ptr::from_ref::<markdown::Text>((*text)?).addr(),
-                    (index, *place),
-                ))
-            })
-            .collect();
-        let rules = leaves
-            .iter()
-            .enumerate()
-            .filter_map(|(index, (_, place))| (place.whole && !place.picture).then_some(index))
-            .collect();
-        let pictures = if editable {
-            inline::pictures(&self.items)
-                .into_iter()
-                .map(|url| std::ptr::from_ref(url).addr())
-                .zip(
-                    leaves
-                        .iter()
-                        .enumerate()
-                        .filter_map(|(index, (_, place))| place.picture.then_some(index)),
-                )
-                .collect()
-        } else {
-            HashMap::new()
-        };
-        let viewer = Viewer {
-            order,
-            inline: self.inline.as_ref().filter(|_| editable),
+        let viewer = viewer::Viewer {
+            eye,
+            settings: settings(theme, SIZES[self.size], &self.editing),
+            inline,
             caret: scheme.primary,
             selection: ui::faded(scheme.primary, 0.3),
             images: &self.images,
@@ -3327,22 +3623,54 @@ impl MarkdownWindow {
             zoom: self.zoom(),
             formats: if editable { self.formats() } else { None },
             link_id: self.link_id.clone(),
-            rules,
-            ruled: Cell::new(0),
-            tasks: editable.then(|| task_count(&self.items)),
-            tasked: Cell::new(0),
+            tasks: self.page.tasks,
             editable,
             table: if editable { self.table_bar() } else { None },
-            lonely: RefCell::new(HashSet::new()),
-            font: self.editing.document,
-            pictures,
             picture: if editable { self.picture_bar() } else { None },
+            kept: [inline.map(|inline| inline.index), self.goal, current]
+                .into_iter()
+                .flatten()
+                .collect(),
+            goal: self.goal.filter(|_| !printed),
         };
-        markdown::view_with(
-            &self.items,
-            settings(theme, SIZES[self.size], &self.editing),
-            &viewer,
+        Rc::new(viewer).document(&self.page.items)
+    }
+
+    /// The table of contents, beside the document.
+    fn contents_view(&self) -> Element<'_, Message> {
+        let title = container(ui::styled(crate::fl!("pdf-tab-contents"), Type::TitleSmall))
+            .padding([12, 24]);
+        let entries = &self.page.outline;
+        if entries.is_empty() {
+            let none = component::empty_state(
+                Icon::Toc,
+                crate::fl!("pdf-no-outline"),
+                crate::fl!("pdf-no-outline-detail"),
+            );
+            return column![title, none].into();
+        }
+        let least = entries.iter().map(|entry| entry.level).min().unwrap_or(1);
+        let list = lazy::Column::new(
+            Rc::clone(&self.contents_eye),
+            entries.len(),
+            |_, _| CONTENTS_ROW,
+            move |index, _| {
+                let entry = &entries[index];
+                component::content_list_row(
+                    None,
+                    entry.title.as_str(),
+                    f32::from(entry.level.saturating_sub(least)) * 12.0,
+                    self.goal == Some(entry.at),
+                    Some(Message::GoTo(entry.at)),
+                )
+                .height(CONTENTS_ROW)
+                .into()
+            },
         )
+        .spacing(2.0)
+        .outermost();
+        let list = component::scroll(container(list).padding(12).width(Fill)).height(Fill);
+        column![title, list].into()
     }
 
     fn document(&self, theme: &Theme) -> Element<'_, Message> {
@@ -3350,9 +3678,9 @@ impl MarkdownWindow {
         let zoom = self.zoom();
         // Beside the source, the search is the editor's.
         let document = if self.source_shown {
-            self.rendered(theme, "", &self.picture_found, true)
+            self.rendered(theme, "", &self.unmarked, false)
         } else {
-            self.rendered(theme, &self.query, &self.found, true)
+            self.rendered(theme, &self.query, &self.found, false)
         };
         // Pad the page inside the scroller so the text moves behind the glass.
         let top = 32.0 + component::bar_insets(false).0;
@@ -3376,12 +3704,15 @@ impl MarkdownWindow {
         if self.inline.is_some() {
             page = page.on_press(Message::PressOutside);
         }
-        container(
-            component::scroll(page)
-                .id(self.scroll_id.clone())
-                .width(Fill)
-                .height(Fill),
-        )
+        let scroll = component::scroll(page)
+            .id(self.scroll_id.clone())
+            .width(Fill)
+            .height(Fill);
+        container(find::held(
+            Rc::clone(&self.eye),
+            self.scroll_id.clone(),
+            scroll,
+        ))
         .style(style::surface)
         .into()
     }
@@ -3395,10 +3726,7 @@ impl MarkdownWindow {
         let look = source_editor::Look {
             font: self.editing.font,
             size: SIZES[self.size] * EDITOR_SCALE,
-            syntax: match self.kind {
-                Kind::Markdown => Syntax::Markdown,
-                Kind::Text => Syntax::Plain,
-            },
+            syntax: self.kind.syntax(),
             padding: Padding {
                 top: 12.0 + component::bar_insets(false).0,
                 right: 16.0,
@@ -3409,22 +3737,22 @@ impl MarkdownWindow {
         };
         let editor = column![
             source.editor.view(look).map(Message::Source),
-            source.status_line(),
+            source.status_line(self.loading),
         ]
         .width(Fill)
         .height(Fill);
-        match self.kind {
-            Kind::Text => editor.into(),
-            // Side by side as the text runs, in every language.
-            Kind::Markdown => ui::resize::split(
-                editor,
-                container(self.document(theme)).width(Fill),
-                self.source_share,
-                Message::SourceSplit,
-            )
-            .on_release(|| Message::SourceSplitDone)
-            .into(),
+        if !self.kind.laid_out() {
+            return editor.into();
         }
+        // Side by side as the text runs, in every language.
+        ui::resize::split(
+            editor,
+            container(self.document(theme)).width(Fill),
+            self.source_share,
+            Message::SourceSplit,
+        )
+        .on_release(|| Message::SourceSplitDone)
+        .into()
     }
 
     /// The toolbar, with buttons that do not fit in a "More" menu before the window's own buttons.
@@ -3436,7 +3764,7 @@ impl MarkdownWindow {
 
     fn toolbar_at(&self, width: f32) -> Element<'_, Message> {
         let _fixed = crate::ui::dir::fixed();
-        let found = self.found.get();
+        let found = self.matches;
         let matches = if self.query.trim().is_empty() {
             String::new()
         } else if found == 0 {
@@ -3457,6 +3785,21 @@ impl MarkdownWindow {
             Message::CloseWindow,
         );
         bar.group([ui::open_file(Message::Open)], Priority::Open);
+        if self.kind != Kind::Text {
+            bar.tool(
+                component::toggle_tool(
+                    if self.contents {
+                        Icon::LeftPanelClose
+                    } else {
+                        Icon::LeftPanelOpen
+                    },
+                    crate::fl!("pdf-tab-contents"),
+                    self.contents,
+                    Message::ToggleContents,
+                ),
+                Priority::Inspect,
+            );
+        }
         bar.zoom(
             (
                 crate::fl!("markdown-smaller-text"),
@@ -3472,7 +3815,7 @@ impl MarkdownWindow {
                 (self.size + 1 < SIZES.len()).then_some(Message::ZoomIn),
             ),
         );
-        if self.kind == Kind::Markdown {
+        if self.kind.laid_out() {
             bar.tool(
                 component::tip(
                     ui::icon_button(Icon::WidthNormal)
@@ -3495,17 +3838,18 @@ impl MarkdownWindow {
             has_matches.then_some((Message::PreviousMatch, Message::NextMatch)),
             &self.search_in_more,
         );
-        if self.kind == Kind::Markdown {
+        if self.kind.laid_out() {
+            let printable = !self.page.items.is_empty() && !self.loading;
             bar.edit(
                 crate::fl!("markdown-edit-source"),
                 self.source_shown,
-                Some(Message::ToggleSource),
+                (!self.loading).then_some(Message::ToggleSource),
             );
             bar.tool(
                 ui::export::menu(
                     crate::fl!("markdown-export"),
-                    (!self.items.is_empty()).then_some(Message::Export),
-                    (!self.items.is_empty()).then_some(Message::Print),
+                    printable.then_some(Message::Export),
+                    printable.then_some(Message::Print),
                     self.export_menu,
                     Message::ExportMenu,
                 ),
@@ -3538,15 +3882,15 @@ impl MarkdownWindow {
             (crate::fl!("markdown-words"), words.to_string()),
             (crate::fl!("markdown-lines"), lines.to_string()),
         ];
-        let heading = match self.kind {
-            Kind::Markdown => {
+        let heading = match self.kind.laid_out() {
+            true => {
                 document.push((
                     crate::fl!("markdown-pictures"),
                     self.images_requested.len().to_string(),
                 ));
                 crate::fl!("markdown-document")
             }
-            Kind::Text => crate::fl!("editor-text"),
+            false => crate::fl!("editor-text"),
         };
         let width = self.inspector_width.value;
         let mut content = crate::column![
@@ -3992,313 +4336,6 @@ fn picture_renderer() -> Option<iced::Renderer> {
     ))
 }
 
-/// Whether the text of `items` starts in a right to left script.
-fn reads_right_to_left(items: &[markdown::Item]) -> bool {
-    inline::leaves(items)
-        .iter()
-        .find_map(|(text, _)| *text)
-        .is_some_and(|text| {
-            let shown: String = text
-                .sources()
-                .into_iter()
-                .map(|source| source.text)
-                .collect();
-            ui::dir::text_direction(&shown) == Some(true)
-        })
-}
-
-struct Viewer<'a> {
-    /// Each editable paragraph's place among the paragraphs, and where it sits, by its address.
-    order: HashMap<usize, (usize, inline::Place)>,
-    inline: Option<&'a Inline>,
-    caret: iced::Color,
-    selection: iced::Color,
-    images: &'a HashMap<String, Picture>,
-    finder: find::Finder<'a>,
-    highlights: &'a code::Highlights,
-    dark: bool,
-    zoom: f32,
-    /// What the format bar shows over the selection, while it does.
-    formats: Option<Formats>,
-    link_id: Id,
-    /// The place among the paragraphs of each horizontal rule, in order, where the document can be edited.
-    rules: Vec<usize>,
-    /// The rules drawn so far, as iced draws them in order.
-    ruled: Cell<usize>,
-    /// How many task list items the document has, where their boxes can be clicked.
-    tasks: Option<usize>,
-    /// The task list items drawn so far, in order.
-    tasked: Cell<usize>,
-    editable: bool,
-    /// The bar of the table the caret is in.
-    table: Option<TableBar>,
-    /// The addresses of the cells of table columns that are empty all the way down, which keep some width.
-    lonely: RefCell<HashSet<usize>>,
-    /// The font of the document's text.
-    font: iced::Font,
-    /// The pictures' places among the paragraphs, by the address of their URL in the drawing.
-    pictures: HashMap<usize, usize>,
-    /// The bar of the selected picture.
-    picture: Option<PictureBar>,
-}
-
-impl<'a> Viewer<'a> {
-    /// A list item, with its marker on the side its text starts from.
-    fn list_item(
-        &self,
-        settings: markdown::Settings,
-        bullet: &'a markdown::Bullet,
-        marker: Element<'a, Message>,
-    ) -> Element<'a, Message> {
-        let (markdown::Bullet::Point { items } | markdown::Bullet::Task { items, .. }) = bullet;
-        let content = markdown::view_with(
-            items,
-            markdown::Settings {
-                spacing: settings.spacing * 0.6,
-                ..settings
-            },
-            self,
-        );
-        if reads_right_to_left(items) {
-            iced::widget::row![container(content).width(Fill), marker]
-                .spacing(settings.spacing)
-                .into()
-        } else {
-            iced::widget::row![marker, content]
-                .spacing(settings.spacing)
-                .into()
-        }
-    }
-}
-
-impl Viewer<'_> {
-    /// Notes the cells of the table's columns that have no text, which would have no width to click.
-    fn find_lonely(
-        &self,
-        settings: markdown::Settings,
-        columns: &[markdown::Column],
-        rows: &[markdown::Row],
-    ) {
-        let blank = |text: &markdown::Text| {
-            let address = std::ptr::from_ref(text).addr();
-            let edited = self.inline.filter(|inline| {
-                self.order
-                    .get(&address)
-                    .is_some_and(|(index, _)| *index == inline.index)
-            });
-            match edited {
-                Some(inline) => inline.leaf.text.is_empty(),
-                None => text
-                    .spans(settings.style)
-                    .iter()
-                    .all(|span| span.text.is_empty()),
-            }
-        };
-        let mut lonely = self.lonely.borrow_mut();
-        for (at, column) in columns.iter().enumerate() {
-            let texts: Vec<&markdown::Text> = inline::leaves(&column.header)
-                .into_iter()
-                .chain(
-                    rows.iter()
-                        .filter_map(|row| row.cells().get(at))
-                        .flat_map(|cell| inline::leaves(cell)),
-                )
-                .filter_map(|(text, _)| text)
-                .collect();
-            if texts.iter().all(|text| blank(text)) {
-                lonely.extend(texts.iter().map(|text| std::ptr::from_ref(*text).addr()));
-            }
-        }
-    }
-
-    /// Text with its matches marked, wrapped so the current match can be
-    /// scrolled to.
-    fn text<'b>(
-        &self,
-        paragraph: &markdown::Text,
-        spans: &[text::Span<'static, markdown::Uri>],
-        size: iced::Pixels,
-    ) -> Element<'b, Message> {
-        self.text_in(paragraph, spans, size, None)
-    }
-
-    /// Text as `text` makes it, or with `code` a line of code in that font.
-    fn text_in<'b>(
-        &self,
-        paragraph: &markdown::Text,
-        spans: &[text::Span<'static, markdown::Uri>],
-        size: iced::Pixels,
-        code: Option<iced::Font>,
-    ) -> Element<'b, Message> {
-        let address = std::ptr::from_ref(paragraph).addr();
-        let found = self.order.get(&address).copied();
-        let index = found.map(|(index, _)| index);
-        let editing = self.inline.filter(|inline| Some(inline.index) == index);
-        let spans = match (editing, code) {
-            // A line of code keeps its colors while it reads as they were worked out for.
-            (Some(inline), Some(_)) => {
-                let shown: String = spans.iter().map(|span| span.text.as_ref()).collect();
-                if shown == inline.leaf.text {
-                    spans.to_vec()
-                } else {
-                    vec![text::Span::new(inline.leaf.text.clone())]
-                }
-            }
-            (Some(inline), None) => edited_spans(spans, &inline.leaf),
-            (None, _) => spans.to_vec(),
-        };
-        let length = spans.iter().map(|span| span.text.len()).sum();
-        let (spans, current) = self.finder.mark(&spans);
-        let linked = spans.iter().any(|span| span.link.is_some());
-        let mut text = leaf::leaf(spans, size, Message::LinkClicked);
-        // A press in a paragraph edits it, so its links are followed with a button.
-        if linked && (index.is_some() || editing.is_some()) {
-            text = text.go(go_button());
-        }
-        match code {
-            Some(font) => text = text.font(font).wide(),
-            None => text = text.font(self.font),
-        }
-        // An empty cell is as wide as its column, so it can be clicked without widening it.
-        if length == 0 && found.is_some_and(|(_, place)| place.table) {
-            text = if self.lonely.borrow().contains(&address) {
-                text.min_width(size.0 * 3.0)
-            } else {
-                text.fill()
-            };
-        }
-        match (index, editing) {
-            (_, Some(inline)) => {
-                let session = inline.session;
-                text = text.editing(leaf::Editing {
-                    caret: inline.caret,
-                    anchor: inline.anchor,
-                    arrive: inline.arrive,
-                    session,
-                    caret_color: self.caret,
-                    selection_color: self.selection,
-                    reach: inline.reach.map(|(other, _)| other > inline.index),
-                    on_edit: Box::new(move |edit| Message::Inline(session, edit)),
-                });
-                if let Some(formats) = &self.formats {
-                    text = text.bar(format_bar(session, formats, self.link_id.clone()));
-                    if formats.linking.is_some() {
-                        text = text.bar_keys(move || Message::Link(session, LinkEdit::Cancel));
-                    }
-                }
-            }
-            (Some(index), None) => {
-                text = text.on_press(move |offset| Message::Press(index, offset));
-                if let Some(inline) = self.inline {
-                    if let Some((range, through)) = inline.part(index, length) {
-                        text = text.selected(range, through, self.selection);
-                    }
-                    if inline.dragging {
-                        let session = inline.session;
-                        text = text.sweeping(index > inline.index, move |offset| {
-                            Message::Sweep(session, index, offset)
-                        });
-                    }
-                }
-            }
-            (None, None) => {}
-        }
-        if current {
-            find::current(text)
-        } else {
-            text.into()
-        }
-    }
-}
-
-/// How many task list items `items` hold, nested ones too.
-fn task_count(items: &[markdown::Item]) -> usize {
-    items
-        .iter()
-        .map(|item| match item {
-            markdown::Item::List { bullets, .. } => bullets
-                .iter()
-                .map(|bullet| match bullet {
-                    markdown::Bullet::Task { items, .. } => 1 + task_count(items),
-                    markdown::Bullet::Point { items } => task_count(items),
-                })
-                .sum(),
-            markdown::Item::Quote(items) => task_count(items),
-            _ => 0,
-        })
-        .sum()
-}
-
-/// The button beside a link under the pointer, which follows it.
-/// A table with lines between its cells, a border, and a tinted header.
-fn lined_table<'a>(
-    viewer: &Viewer<'a>,
-    settings: markdown::Settings,
-    columns: &'a [markdown::Column],
-    rows: &'a [markdown::Row],
-) -> Element<'a, Message> {
-    use iced::widget::table;
-    // Text whose letters sit high in its lines goes down by as much, to look centered in its cell.
-    let room = settings.spacing.0 / 2.0;
-    let lift = -ui::source_editor::fonts::letters_middle(viewer.font) * settings.text_size.0;
-    let cell = move |content: Element<'a, Message>| -> Element<'a, Message> {
-        container(content)
-            .padding(Padding {
-                top: (room + lift).max(0.0),
-                bottom: (room - lift).max(0.0),
-                ..Padding::ZERO
-            })
-            .into()
-    };
-    let lined = table::table(
-        columns.iter().enumerate().map(move |(index, column)| {
-            table::column(
-                cell(markdown::items(viewer, settings, &column.header)),
-                move |row: &markdown::Row| {
-                    cell(match row.cells().get(index) {
-                        Some(content) => markdown::items(viewer, settings, content),
-                        None => text("").into(),
-                    })
-                },
-            )
-            .align_x(match column.alignment {
-                pulldown_cmark::Alignment::None | pulldown_cmark::Alignment::Left => {
-                    iced::alignment::Horizontal::Left
-                }
-                pulldown_cmark::Alignment::Center => iced::alignment::Horizontal::Center,
-                pulldown_cmark::Alignment::Right => iced::alignment::Horizontal::Right,
-            })
-            .align_y(iced::alignment::Vertical::Center)
-        }),
-        rows,
-    )
-    // In a horizontal scrollable, a first column that fills would be endless.
-    .shrink_columns()
-    .padding_x(settings.spacing.0)
-    .padding_y(0)
-    .separator(1)
-    .style(|theme: &Theme| {
-        let scheme = ui::Scheme::of(theme);
-        let line = ui::faded(scheme.outline_variant, 0.5);
-        table::Style {
-            separator_x: line.into(),
-            separator_y: line.into(),
-            header: Some(scheme.surface_container_high.into()),
-            border: iced::Border {
-                color: line,
-                width: 1.0,
-                radius: ui::shape::SMALL.into(),
-            },
-        }
-    });
-    scrollable(lined)
-        .direction(scrollable::Direction::Horizontal(
-            scrollable::Scrollbar::default(),
-        ))
-        .spacing(settings.spacing.0 / 2.0)
-        .into()
-}
-
 /// The bar over the selected picture: its description, and buttons to edit its file, choose another, and delete it.
 fn picture_bar<'a>(here: PictureBar) -> Element<'a, Message> {
     let session = here.session;
@@ -4353,336 +4390,18 @@ fn go_button<'b>() -> Element<'b, ()> {
         .into()
 }
 
-impl<'a> markdown::Viewer<'a, Message> for Viewer<'a> {
-    fn on_link_click(url: markdown::Uri) -> Message {
-        Message::LinkClicked(url)
-    }
-
-    fn table(
-        &self,
-        settings: markdown::Settings,
-        columns: &'a [markdown::Column],
-        rows: &'a [markdown::Row],
-    ) -> Element<'a, Message> {
-        if self.editable {
-            self.find_lonely(settings, columns, rows);
-        }
-        let drawn = lined_table(self, settings, columns, rows);
-        if !self.editable {
-            return drawn;
-        }
-        // Framed even without its bar, so the cells keep their state as the caret comes and goes.
-        let holds = self.inline.is_some_and(|inline| {
-            columns
-                .iter()
-                .flat_map(|column| inline::leaves(&column.header))
-                .chain(
-                    rows.iter()
-                        .flat_map(|row| row.cells().iter().flat_map(|cell| inline::leaves(cell))),
-                )
-                .filter_map(|(text, _)| self.order.get(&std::ptr::from_ref(text?).addr()))
-                .any(|(index, _)| *index == inline.index)
-        });
-        let bar = self
-            .table
-            .filter(|_| holds && self.formats.is_none())
-            .map(table_bar);
-        framed::Framed::new(drawn, bar).into()
-    }
-
-    fn rule(&self, settings: markdown::Settings) -> Element<'a, Message> {
-        let nth = self.ruled.get();
-        self.ruled.set(nth + 1);
-        let Some(&index) = self.rules.get(nth) else {
-            return markdown::rule();
-        };
-        let mut line = rule::Rule::new(markdown::rule(), settings.spacing.0 / 2.0)
-            .on_pick(move || Message::PickWhole(index));
-        if let Some(inline) = self.inline {
-            let session = inline.session;
-            if inline.part(index, 0).is_some() {
-                line = line.selected(self.selection);
-            }
-            if inline.index == index {
-                line = line.editing(session, move |edit| Message::Inline(session, edit));
-            } else if inline.dragging && !inline.leaf.place.table {
-                line = line.sweeping(move || Message::Sweep(session, index, 0));
-            }
-        }
-        line.into()
-    }
-
-    fn heading(
-        &self,
-        settings: markdown::Settings,
-        level: &'a markdown::HeadingLevel,
-        text: &'a markdown::Text,
-        index: usize,
-    ) -> Element<'a, Message> {
-        use markdown::HeadingLevel::{H1, H2, H3, H4, H5, H6};
-        let size = match level {
-            H1 => settings.h1_size,
-            H2 => settings.h2_size,
-            H3 => settings.h3_size,
-            H4 => settings.h4_size,
-            H5 => settings.h5_size,
-            H6 => settings.h6_size,
-        };
-        let top = if index > 0 {
-            settings.text_size.0 / 2.0
-        } else {
-            0.0
-        };
-        container(self.text(text, &text.spans(settings.style), size))
-            .padding(padding::top(top))
-            .into()
-    }
-
-    fn paragraph(
-        &self,
-        settings: markdown::Settings,
-        text: &markdown::Text,
-    ) -> Element<'a, Message> {
-        self.text(text, &text.spans(settings.style), settings.text_size)
-    }
-
-    fn quote(
-        &self,
-        settings: markdown::Settings,
-        contents: &'a [markdown::Item],
-    ) -> Element<'a, Message> {
-        let body = column(
-            contents
-                .iter()
-                .enumerate()
-                .map(|(index, content)| markdown::item(self, settings, content, index)),
-        )
-        .spacing(settings.spacing.0);
-        let bar = iced::widget::rule::vertical(4);
-        // A quote that reads right to left has its bar on the right.
-        let quote = if reads_right_to_left(contents) {
-            iced::widget::row![container(body).width(Fill), bar]
-        } else {
-            iced::widget::row![bar, body]
-        };
-        quote
-            .height(iced::Length::Shrink)
-            .spacing(settings.spacing.0)
-            .into()
-    }
-
-    fn unordered_list(
-        &self,
-        settings: markdown::Settings,
-        bullets: &'a [markdown::Bullet],
-    ) -> Element<'a, Message> {
-        column(bullets.iter().map(|bullet| {
-            let marker: Element<'a, Message> = match bullet {
-                markdown::Bullet::Point { .. } => {
-                    let diameter = (settings.text_size.0 * 0.3).round().max(4.0);
-                    let dot = container(iced::widget::space())
-                        .width(diameter)
-                        .height(diameter)
-                        .style(move |theme: &Theme| container::Style {
-                            background: Some(ui::Scheme::of(theme).on_surface.into()),
-                            border: iced::border::rounded(diameter / 2.0),
-                            ..container::Style::default()
-                        });
-                    self.on_first_line(settings, container(dot).center_x(settings.text_size * 0.5))
-                }
-                markdown::Bullet::Task { done, .. } => {
-                    let nth = self.tasked.get();
-                    self.tasked.set(nth + 1);
-                    // A box that can't be ticked still looks like one that can.
-                    let mut check = iced::widget::checkbox(*done)
-                        .size(settings.text_size)
-                        .style(|theme, status| {
-                            style::checkbox(
-                                theme,
-                                match status {
-                                    iced::widget::checkbox::Status::Disabled { is_checked } => {
-                                        iced::widget::checkbox::Status::Active { is_checked }
-                                    }
-                                    other => other,
-                                },
-                            )
-                        });
-                    if let Some(count) = self.tasks {
-                        check = check.on_toggle(move |_| Message::ToggleTask(nth, count));
-                    }
-                    self.on_first_line(settings, check)
-                }
-            };
-            self.list_item(settings, bullet, marker)
-        }))
-        .spacing(settings.spacing * 0.75)
-        .padding([0.0, settings.spacing.0])
-        .into()
-    }
-
-    fn ordered_list(
-        &self,
-        settings: markdown::Settings,
-        start: u64,
-        bullets: &'a [markdown::Bullet],
-    ) -> Element<'a, Message> {
-        let digits = ((start + bullets.len() as u64).max(1) as f32)
-            .log10()
-            .ceil();
-        column(bullets.iter().enumerate().map(|(index, bullet)| {
-            let number = index as u64 + start;
-            // A numbered task has no box, but counts among the tasks.
-            if let markdown::Bullet::Task { .. } = bullet {
-                self.tasked.set(self.tasked.get() + 1);
-            }
-            // A number before right to left text shows its full stop on its left.
-            let (markdown::Bullet::Point { items } | markdown::Bullet::Task { items, .. }) = bullet;
-            let (label, align) = if reads_right_to_left(items) {
-                (format!(".{number}"), iced::alignment::Horizontal::Left)
-            } else {
-                (format!("{number}."), iced::alignment::Horizontal::Right)
-            };
-            // In the text's font, or one standing in where it has no digits, a number sits on the text's baseline.
-            let marker = text(label)
-                .size(settings.text_size)
-                .font(self.font)
-                .shaping(iced::widget::text::Shaping::Advanced)
-                .align_x(align)
-                .width(settings.text_size * ((digits / 2.0).ceil() + 1.0));
-            self.list_item(settings, bullet, marker.into())
-        }))
-        .spacing(settings.spacing * 0.75)
-        .into()
-    }
-
-    fn code_block(
-        &self,
-        settings: markdown::Settings,
-        language: Option<&'a str>,
-        code: &'a str,
-        parsed: &'a [markdown::Text],
-    ) -> Element<'a, Message> {
-        let font = settings.style.code_block_font;
-        let highlighted = self.highlights.lines(language, code, self.dark);
-        // The document's own lines, never mirrored, each edited as a paragraph is.
-        let lines = column((0..highlighted.len().max(parsed.len())).map(|number| {
-            let spans = highlighted.get(number).cloned();
-            match parsed.get(number) {
-                Some(line) => {
-                    let spans = spans.unwrap_or_else(|| line.spans(settings.style).to_vec());
-                    self.text_in(line, &spans, settings.code_size, Some(font))
-                }
-                None => {
-                    let (spans, current) = self.finder.mark(&spans.unwrap_or_default());
-                    let text = rich_text(spans)
-                        .font(font)
-                        .size(settings.code_size)
-                        .on_link_click(Message::LinkClicked);
-                    if current {
-                        find::current(text)
-                    } else {
-                        text.into()
-                    }
-                }
-            }
-        }));
-        container(
-            // As wide as the block, so a press beside a short line reaches it.
-            scrollable(container(lines).padding(settings.code_size))
-                .direction(scrollable::Direction::Horizontal(
-                    scrollable::Scrollbar::default()
-                        .width(settings.code_size / 2)
-                        .scroller_width(settings.code_size / 2),
-                ))
-                .width(Fill),
-        )
-        .width(Fill)
-        .padding(settings.code_size / 4)
-        .style(style::code_block)
-        .into()
-    }
-
-    fn image(
-        &self,
-        settings: markdown::Settings,
-        url: &'a markdown::Uri,
-        _title: &'a str,
-        alt: &markdown::Text,
-    ) -> Element<'a, Message> {
-        let drawn = self.picture_drawn(settings, url, alt);
-        let Some(&index) = self.pictures.get(&std::ptr::from_ref(url).addr()) else {
-            return drawn;
-        };
-        let mut whole = rule::Rule::new(drawn, 0.0)
-            .over()
-            .on_pick(move || Message::PickWhole(index));
-        let mut bar = None;
-        if let Some(inline) = self.inline {
-            let session = inline.session;
-            if inline.part(index, 0).is_some() {
-                whole = whole.selected(self.selection);
-            }
-            if inline.index == index {
-                whole = whole.editing(session, move |edit| Message::Inline(session, edit));
-                bar = self.picture.clone().map(picture_bar);
-            } else if inline.dragging && !inline.leaf.place.table {
-                whole = whole.sweeping(move || Message::Sweep(session, index, 0));
-            }
-        }
-        framed::Framed::new(whole, bar).into()
-    }
-}
-
-impl<'a> Viewer<'a> {
-    /// `marker` beside the first line of a list item, its middle level with the middle of the line's letters.
-    fn on_first_line(
-        &self,
-        settings: markdown::Settings,
-        marker: impl Into<Element<'a, Message>>,
-    ) -> Element<'a, Message> {
-        let line = iced::widget::text::LineHeight::default().to_absolute(settings.text_size);
-        let shift =
-            2.0 * ui::source_editor::fonts::letters_middle(self.font) * settings.text_size.0;
-        container(marker)
-            .center_y(line)
-            .padding(Padding {
-                top: shift.max(0.0),
-                bottom: (-shift).max(0.0),
-                ..Padding::ZERO
-            })
-            .into()
-    }
-
-    /// A picture as it is drawn, or its description while it isn't loaded.
-    fn picture_drawn(
-        &self,
-        settings: markdown::Settings,
-        url: &'a markdown::Uri,
-        alt: &markdown::Text,
-    ) -> Element<'a, Message> {
-        match self.images.get(url) {
-            // At its own size, grown with the text, and no wider than the
-            // page.
-            Some(picture) => container(
-                image(picture.handle.clone())
-                    .content_fit(iced::ContentFit::ScaleDown)
-                    .width(Fill),
-            )
-            .id(PICTURE)
-            .max_width(picture.width * self.zoom)
-            .into(),
-            None => {
-                container(rich_text(alt.spans(settings.style)).on_link_click(Message::LinkClicked))
-                    .padding(settings.spacing.0)
-                    .into()
-            }
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn opened(text: &str) -> Opened {
+        Opened {
+            text: text.into(),
+            drawing: Drawing::of(text, Kind::Markdown, Path::new("notes.md")),
+            source: None,
+            part: false,
+        }
+    }
 
     #[test]
     fn local_targets_resolve_against_the_document() {
@@ -4752,10 +4471,8 @@ mod tests {
     #[test]
     fn finds_nested_images() {
         let source = "![one](a.png)\n\n> ![two](b.png)\n\n- item\n\n  ![three](c.svg)\n";
-        let items: Vec<markdown::Item> = markdown::parse(source).collect();
-        let mut urls = Vec::new();
-        image_urls(&items, &mut urls);
-        assert_eq!(urls, ["a.png", "b.png", "c.svg"]);
+        let page = Page::new(commonmark::parse(source), page::slug);
+        assert_eq!(page.pictures, ["a.png", "b.png", "c.svg"]);
     }
 
     #[test]
@@ -4764,14 +4481,14 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().join("notes.md");
         let (mut window, _) = MarkdownWindow::open(path, Kind::Markdown, Editing::default());
-        let _ = window.update(Message::Loaded(Ok("one\n".to_owned())));
+        let _ = window.loaded(opened("one\n"));
         let _ = window.update(Message::ToggleSource);
         let typed = |window: &mut MarkdownWindow, character| {
             let _ = window.update(Message::Source(source_editor::Message::Action(
                 Action::Edit(Edit::Insert(character)),
             )));
         };
-        let drawing = |text: &str| Some(Drawing::of(text, Kind::Markdown));
+        let drawing = |text: &str| Some(opened(text).drawing);
 
         typed(&mut window, 'a');
         let first = window.drawing.expect("an edit starts a drawing");

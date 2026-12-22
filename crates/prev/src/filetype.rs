@@ -18,6 +18,10 @@ pub enum FileKind {
     /// Shown page by page in the PDF window, view only.
     Pages(Pages),
     Markdown,
+    Rst,
+    Asciidoc,
+    /// Shown as its source, with its headings listed.
+    Tex,
     /// Any other text: UTF-8 without NUL bytes, opened in the text editor.
     Text,
 }
@@ -64,6 +68,14 @@ impl Pages {
             .find(|naming| naming.pages == self)
             .expect("every kind is in the table")
     }
+}
+
+/// The kind of a text document in markup other than Markdown.
+fn markup(extension: &str) -> Option<FileKind> {
+    MARKUP
+        .iter()
+        .find(|markup| markup.extensions.contains(&extension))
+        .map(|markup| markup.kind)
 }
 
 fn pages(header: &[u8], extension: Option<&str>) -> Option<Pages> {
@@ -135,6 +147,37 @@ pub const SVG_MIME_TYPES: &[&str] = &["image/svg+xml", "image/svg+xml-compressed
 
 pub const MARKDOWN_MIME_TYPES: &[&str] = &["text/markdown"];
 
+/// How text in markup other than Markdown is named.
+pub struct Markup {
+    pub kind: FileKind,
+    /// The same in every language.
+    pub name: &'static str,
+    pub mime_type: &'static str,
+    pub extensions: &'static [&'static str],
+}
+
+/// Text documents in other markup, shown laid out as Markdown is, or as their source.
+pub const MARKUP: &[Markup] = &[
+    Markup {
+        kind: FileKind::Rst,
+        name: "reStructuredText",
+        mime_type: "text/x-rst",
+        extensions: &["rst", "rest"],
+    },
+    Markup {
+        kind: FileKind::Asciidoc,
+        name: "AsciiDoc",
+        mime_type: "text/asciidoc",
+        extensions: &["adoc", "asciidoc"],
+    },
+    Markup {
+        kind: FileKind::Tex,
+        name: "TeX",
+        mime_type: "text/x-tex",
+        extensions: &["tex", "ltx", "latex", "sty", "cls"],
+    },
+];
+
 const PRESENTATION_MIME_TYPES: &[&str] = &[
     "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     "application/vnd.openxmlformats-officedocument.presentationml.slideshow",
@@ -158,13 +201,17 @@ pub fn supported_mime_types() -> impl Iterator<Item = &'static str> {
     .chain(PAGES.iter().map(|naming| naming.mime_types))
     .flatten()
     .copied()
+    .chain(MARKUP.iter().map(|markup| markup.mime_type))
 }
 
 /// The MIME types the "make default" button claims. The kinds in
 /// [`PAGES`] are left out: they are only shown, so the app is offered for
-/// them (the desktop file) but never made their default.
+/// them (the desktop file) but never made their default. So are those in
+/// other markup, which people have editors of their own for.
 pub fn default_mime_types() -> impl Iterator<Item = &'static str> {
-    supported_mime_types().filter(|mime| !PAGES.iter().any(|kind| kind.mime_types.contains(mime)))
+    supported_mime_types()
+        .filter(|mime| !PAGES.iter().any(|kind| kind.mime_types.contains(mime)))
+        .filter(|mime| !MARKUP.iter().any(|markup| markup.mime_type == *mime))
 }
 
 /// The extensions the "make default" button counts; see
@@ -174,6 +221,7 @@ pub fn default_extensions() -> impl Iterator<Item = &'static str> {
         .iter()
         .copied()
         .filter(|extension| !PAGES.iter().any(|kind| kind.extensions.contains(extension)))
+        .filter(|extension| markup(extension).is_none())
 }
 
 pub const MARKDOWN_EXTENSIONS: &[&str] = &["md", "markdown", "mdown", "mkd", "mkdn"];
@@ -185,7 +233,7 @@ pub const TEXT_MIME_TYPES: &[&str] = &["text/plain"];
 pub const TEXT_EXTENSIONS: &[&str] = &[
     "txt", "text", "log", "csv", "tsv", "conf", "cfg", "ini", "toml", "yaml", "yml", "json", "xml",
     "html", "css", "js", "ts", "rs", "py", "rb", "go", "c", "h", "cpp", "hpp", "java", "kt",
-    "swift", "sh", "bash", "zsh", "fish", "ps1", "bat", "sql", "lua", "tex", "rst", "org", "adoc",
+    "swift", "sh", "bash", "zsh", "fish", "ps1", "bat", "sql", "lua", "org",
 ];
 
 /// Every file extension prev opens, as the Windows installer registers
@@ -196,7 +244,7 @@ pub const EXTENSIONS: &[&str] = &[
     "dicom", "jxl", "psd", "ff", "cbz", "mmd", "mermaid", "svg", "svgz", "md", "markdown", "pptx",
     "pptm", "ppsx", "ppsm", "potx", "potm", "3fr", "arw", "cr2", "cr3", "crw", "dcr", "dng", "erf",
     "iiq", "kdc", "mef", "mos", "mrw", "nef", "nrw", "orf", "pef", "raf", "rw2", "rwl", "sr2",
-    "srf", "srw", "x3f",
+    "srf", "srw", "x3f", "rst", "adoc", "asciidoc", "tex", "ltx",
 ];
 
 pub fn detect_path(path: &Path) -> io::Result<Option<FileKind>> {
@@ -238,10 +286,10 @@ pub fn detect(header: &[u8], extension: Option<&str>) -> Option<FileKind> {
         Some("tga") => Some(FileKind::Image(ImageFormat::Tga)),
         Some(_) if has_raw_extension => Some(FileKind::Image(ImageFormat::Raw)),
         // An empty file is text, unless it is named as one of the others.
-        _ if header.is_empty() => {
+        _ if header.is_empty() && extension.and_then(markup).is_none() => {
             (!extension.is_some_and(|ext| EXTENSIONS.contains(&ext))).then_some(FileKind::Text)
         }
-        _ if is_text(header) => Some(FileKind::Text),
+        _ if is_text(header) => extension.and_then(markup).or(Some(FileKind::Text)),
         _ => None,
     }
 }
@@ -469,6 +517,10 @@ mod tests {
         assert_eq!(detect(b"8BPS\0\x02", Some("psb")), None);
         assert_eq!(detect(b"# Title\n", Some("md")), Some(Markdown));
         assert_eq!(detect(b"# Title\n", Some("MARKDOWN")), Some(Markdown));
+        assert_eq!(detect(b"Title\n=====\n", Some("rst")), Some(Rst));
+        assert_eq!(detect(b"= Title\n", Some("ADOC")), Some(Asciidoc));
+        assert_eq!(detect(b"\\part{One}", Some("tex")), Some(Tex));
+        assert_eq!(detect(&[0, 0xff], Some("tex")), None);
         assert_eq!(detect(&[0, 0, 2, 0], Some("tga")), Some(Image(Tga)));
     }
 
@@ -539,7 +591,7 @@ mod tests {
     fn make_default_leaves_decks_alone() {
         assert!(default_mime_types().all(|mime| !mime.contains("presentation")));
         assert!(default_mime_types().any(|mime| mime == "application/pdf"));
-        assert!(default_extensions().all(|ext| ext != "pptx"));
+        assert!(default_extensions().all(|ext| ext != "pptx" && ext != "tex"));
         assert!(default_extensions().any(|ext| ext == "pdf"));
     }
 

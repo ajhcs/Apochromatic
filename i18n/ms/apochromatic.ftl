@@ -656,6 +656,7 @@ editor-vim-visual-line = VISUAL LINE
 editor-vim-unknown = Bukan arahan penyunting: { $command }
 editor-vim-not-found = Tidak ditemui: { $text }
 editor-too-large = Fail ini terlalu besar untuk dibuka sebagai teks.
+editor-read-only = Baca sahaja: ada baris yang terlalu panjang untuk diedit
 editor-changed-elsewhere = Apl lain telah mengubah fail ini. Perubahan anda menggantikan teksnya apabila disimpan; teks sebelumnya dikekalkan dalam Kembali kepada.
 editor-save-failed = Tidak dapat menyimpan fail: { $error }
 editor-keep-failed = Tidak dapat mengekalkan versi terdahulu fail: { $error }

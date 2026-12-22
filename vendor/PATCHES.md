@@ -59,12 +59,36 @@ release).
 patch to that version, or drop the vendored copy if upstream has an
 equivalent drag API.
 
-## iced_graphics and iced_widget
+## iced_widget
 
-Patched for right to left text input and pick lists; the copies now live
-in [scramble-ui](https://github.com/scrambletools/scramble-ui), with their
-notes in its `vendor/PATCHES.md`. The root `Cargo.toml` patches both from
+Patched for right to left text input and pick lists; the copy lives
+in [scramble-ui](https://github.com/scrambletools/scramble-ui), with its
+notes in its `vendor/PATCHES.md`. The root `Cargo.toml` patches it from
 the same scramble-ui commit prev depends on, so they move together.
+
+## iced_graphics 0.14.0
+
+Copied from the same scramble-ui commit, with that project's patches for
+right to left text. License: MIT (see its `LICENSE`).
+
+**Why:** the text editor shaped every line of a file as it was opened, then
+laid all of them out again at the size of the window: a 6 MB text took 2 GB
+of memory and many seconds.
+
+**Change:** `src/text/editor.rs`, marked `prev:`:
+
+- The lines of a new editor are made without shaping any, without copying the
+  whole text and without holding the font system.
+- An update sets the size and the metrics in one step, as either alone lays
+  out lines out of view.
+- A move or scroll over many screens goes there without laying out all it
+  passes, and lines far out of view are let go again.
+- The selection is worked out for the lines in view.
+- A line over 128 KB is held in parts, whose ending is `LineEnding::None`.
+  Copying joins them, and the source editor makes such a text read only.
+
+**Updating:** copy the crate again from the new scramble-ui commit and make
+the changes marked `prev:`.
 
 ## winit 0.30.13
 

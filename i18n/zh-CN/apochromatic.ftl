@@ -774,6 +774,7 @@ editor-vim-visual-line = 可视 行
 editor-vim-unknown = 不是编辑器的命令：{ $command }
 editor-vim-not-found = 未找到：{ $text }
 editor-too-large = 此文件太大，无法以文本形式打开。
+editor-read-only = 只读：有一行太长，无法编辑
 editor-changed-elsewhere = 另一个应用更改了此文件。保存时，你的编辑将替换其中的文本；原有文本会保留在“复原到”中。
 editor-save-failed = 无法保存文件：{ $error }
 editor-keep-failed = 无法保留文件的早期版本：{ $error }

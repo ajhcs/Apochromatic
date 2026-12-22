@@ -4,13 +4,14 @@ mod buffer;
 pub mod fonts;
 pub mod highlight;
 mod history;
+mod markup;
 pub mod vim;
 
 use std::sync::Arc;
 
 use iced::keyboard::{self, key::Named};
 use iced::widget::text_editor::{
-    self, Action, Binding, Content, Cursor, Edit, KeyPress, Motion, Position, Status,
+    self, Action, Binding, Content, Cursor, Edit, KeyPress, LineEnding, Motion, Position, Status,
 };
 use iced::{Background, Border, Element, Font, Length, Padding, Theme};
 
@@ -76,6 +77,8 @@ pub struct SourceEditor {
     /// The file indents with tabs.
     tabs: bool,
     revision: u64,
+    /// It can't be changed, as with a line so long that it is held in parts, which edits would take for lines.
+    read_only: bool,
 }
 
 impl std::fmt::Debug for SourceEditor {
@@ -89,8 +92,10 @@ impl std::fmt::Debug for SourceEditor {
 
 impl SourceEditor {
     pub fn new(text: &str) -> Self {
+        let content = Content::with_text(text);
         Self {
-            content: Content::with_text(text),
+            read_only: in_parts(&content),
+            content,
             history: History::default(),
             vim: None,
             ending: ending_of(text),
@@ -103,6 +108,7 @@ impl SourceEditor {
     pub fn reload(&mut self, text: &str) {
         let line = self.content.cursor().position.line;
         self.content = Content::with_text(text);
+        self.read_only = in_parts(&self.content);
         self.history.clear();
         self.ending = ending_of(text);
         self.tabs = indents_with_tabs(text);
@@ -115,12 +121,26 @@ impl SourceEditor {
 
     /// The text, with the file's line endings.
     pub fn text(&self) -> String {
-        let lines: Vec<String> = self
-            .content
-            .lines()
-            .map(|line| line.text.into_owned())
-            .collect();
-        lines.join(self.ending)
+        let mut text = String::new();
+        let mut ending = "";
+        for line in self.content.lines() {
+            text.push_str(ending);
+            text.push_str(&line.text);
+            ending = match line.ending {
+                LineEnding::None => "",
+                _ => self.ending,
+            };
+        }
+        text
+    }
+
+    /// Whether the text can't be changed, as a line of it is too long to edit or the app says so.
+    pub fn read_only(&self) -> bool {
+        self.read_only
+    }
+
+    pub fn set_read_only(&mut self) {
+        self.read_only = true;
     }
 
     /// Counts the changes made, so an app can tell when to save.
@@ -167,6 +187,9 @@ impl SourceEditor {
 
     /// Replaces the text from `start` to `end`; undo takes a run of typing or deleting back as one.
     pub fn replace(&mut self, start: Position, end: Position, text: &str) {
+        if self.read_only {
+            return;
+        }
         let (start, end) = buffer::ordered(start, end);
         let Self {
             content,
@@ -203,6 +226,7 @@ impl SourceEditor {
     }
 
     pub fn set_vim(&mut self, on: bool) {
+        let on = on && !self.read_only;
         if on == self.vim.is_some() {
             return;
         }
@@ -272,6 +296,9 @@ impl SourceEditor {
         let before = self.revision;
         let mut events = Vec::new();
         match message {
+            // Vim's keys may change it as well as move in it.
+            Message::Action(Action::Edit(_)) | Message::Vim(_) | Message::Tab { .. }
+                if self.read_only => {}
             Message::Action(Action::Edit(edit)) => self.edit(edit),
             Message::Action(action) => {
                 let moves = !matches!(action, Action::Scroll { .. });
@@ -508,6 +535,11 @@ impl SourceEditor {
             .collect::<Vec<_>>()
             .join("\n")
     }
+}
+
+/// Whether a line of `content` is held in parts.
+fn in_parts(content: &Content) -> bool {
+    content.lines().any(|line| line.ending == LineEnding::None)
 }
 
 fn ending_of(text: &str) -> &'static str {

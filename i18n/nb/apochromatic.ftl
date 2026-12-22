@@ -664,6 +664,7 @@ editor-vim-visual-line = VISUELL LINJE
 editor-vim-unknown = Ikke en editorkommando: { $command }
 editor-vim-not-found = Ikke funnet: { $text }
 editor-too-large = Filen er for stor til å åpnes som tekst.
+editor-read-only = Skrivebeskyttet: en linje er for lang til å redigeres
 editor-changed-elsewhere = En annen app har endret denne filen. Endringene dine erstatter filens tekst når de lagres; teksten den hadde, tas vare på under Tilbakestill til.
 editor-save-failed = Kunne ikke lagre filen: { $error }
 editor-keep-failed = Kunne ikke beholde filens tidligere versjon: { $error }

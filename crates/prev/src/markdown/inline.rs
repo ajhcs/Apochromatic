@@ -2,7 +2,7 @@
 
 use std::ops::Range;
 
-use iced::widget::markdown;
+use super::page::{self, Item, Text, each_leaf};
 
 /// Holds the place of an empty paragraph, which Markdown has no way to write.
 pub const EMPTY: &str = "\u{200b}";
@@ -28,7 +28,7 @@ impl Style {
         }
     }
 
-    fn of(source: &markdown::Source) -> Self {
+    fn of(source: &page::Source) -> Self {
         Self {
             strong: source.strong,
             emphasis: source.emphasis,
@@ -151,7 +151,7 @@ pub struct Change {
 }
 
 impl Leaf {
-    pub fn new(markdown: &str, sources: &[markdown::Source], place: Place) -> Self {
+    pub fn new(markdown: &str, sources: &[page::Source], place: Place) -> Self {
         let mut leaf = Self {
             text: String::new(),
             pieces: Vec::new(),
@@ -964,7 +964,7 @@ fn moved(at: usize, by: isize) -> usize {
 }
 
 /// The pieces a parsed piece of text shows as.
-fn pieces_of(markdown: &str, source: &markdown::Source) -> Vec<(String, Range<usize>, Kind)> {
+fn pieces_of(markdown: &str, source: &page::Source) -> Vec<(String, Range<usize>, Kind)> {
     let range = source.range.clone();
     let text = source.text.as_str();
     let Some(written) = markdown.get(range.clone()) else {
@@ -1667,93 +1667,21 @@ pub fn escape(text: &str, before: Option<char>, after: Option<char>, table: bool
 
 /// Every paragraph, code line, horizontal rule and picture of a document, in order, with where each sits; rules
 /// and pictures have no text.
-pub fn leaves(items: &[markdown::Item]) -> Vec<(Option<&markdown::Text>, Place)> {
-    walked(items).0
-}
-
-/// The address of every picture, in the order `leaves` has them.
-pub fn pictures(items: &[markdown::Item]) -> Vec<&markdown::Uri> {
-    walked(items).1
-}
-
-type Walked<'a> = (
-    Vec<(Option<&'a markdown::Text>, Place)>,
-    Vec<&'a markdown::Uri>,
-);
-
-fn walked(items: &[markdown::Item]) -> Walked<'_> {
-    fn walk<'a>(items: &'a [markdown::Item], table: bool, out: &mut Walked<'a>) {
-        for item in items {
-            match item {
-                markdown::Item::Heading(_, text) | markdown::Item::Paragraph(text) => {
-                    out.0.push((
-                        Some(text),
-                        Place {
-                            table,
-                            ..Place::default()
-                        },
-                    ));
-                }
-                markdown::Item::CodeBlock { lines, .. } => {
-                    for line in lines {
-                        out.0.push((
-                            Some(line),
-                            Place {
-                                code: true,
-                                table,
-                                ..Place::default()
-                            },
-                        ));
-                    }
-                }
-                markdown::Item::List { bullets, .. } => {
-                    for bullet in bullets {
-                        let (markdown::Bullet::Point { items }
-                        | markdown::Bullet::Task { items, .. }) = bullet;
-                        walk(items, table, out);
-                    }
-                }
-                markdown::Item::Quote(items) => walk(items, table, out),
-                markdown::Item::Table { columns, rows } => {
-                    for column in columns {
-                        walk(&column.header, true, out);
-                    }
-                    for row in rows {
-                        for cell in row.cells() {
-                            walk(cell, true, out);
-                        }
-                    }
-                }
-                markdown::Item::Rule => out.0.push((
-                    None,
-                    Place {
-                        whole: true,
-                        table,
-                        ..Place::default()
-                    },
-                )),
-                markdown::Item::Image { url, .. } => {
-                    out.0.push((
-                        None,
-                        Place {
-                            whole: true,
-                            picture: true,
-                            table,
-                            ..Place::default()
-                        },
-                    ));
-                    out.1.push(url);
-                }
-            }
-        }
-    }
-    let mut out = (Vec::new(), Vec::new());
-    walk(items, false, &mut out);
-    out
+pub fn leaves(items: &[Item]) -> Vec<(Option<&Text>, Place)> {
+    let mut leaves = Vec::new();
+    each_leaf(items, false, &mut |leaf, place| {
+        let text = match leaf {
+            page::Leaf::Text(text) => Some(text),
+            page::Leaf::Rule | page::Leaf::Image => None,
+        };
+        leaves.push((text, place));
+    });
+    leaves
 }
 
 #[cfg(test)]
 mod tests {
+    use super::super::commonmark;
     use super::*;
 
     #[test]
@@ -1898,7 +1826,7 @@ mod tests {
         assert_eq!(made("- \u{200b}\n", 0), None);
         assert_eq!(made("A\n", 0), None);
         // Rules are listed with no text, and stay out of what shows.
-        let items: Vec<markdown::Item> = markdown::parse("A\n\n---\n\nB\n").collect();
+        let items = commonmark::parse("A\n\n---\n\nB\n");
         let found = leaves(&items);
         assert!(found.len() == 3 && found[1].0.is_none() && found[1].1.whole);
         assert_eq!(shown("A\n\n---\n\nB\n"), ["A", "B"]);
@@ -1908,7 +1836,7 @@ mod tests {
     #[test]
     fn pictures_part_the_text_around_them() {
         let markdown = "See ![x](a.png) here.\n";
-        let items: Vec<markdown::Item> = markdown::parse(markdown).collect();
+        let items = commonmark::parse(markdown);
         let found = leaves(&items);
         assert_eq!(found.len(), 3);
         assert!(found[1].1.picture);
@@ -1919,14 +1847,14 @@ mod tests {
         assert_eq!(shown("- One ![x](a.png)\n  two\n"), ["One ", "two"]);
         // Badges in a row add no paragraphs between them.
         let badges = "[![a](a.svg)](https://a.example) [![b](b.svg)](https://b.example)\n";
-        let items: Vec<markdown::Item> = markdown::parse(badges).collect();
+        let items = commonmark::parse(badges);
         assert_eq!(leaves(&items).len(), 2);
     }
 
     #[test]
     fn empty_table_cells_take_typing() {
         let markdown = "| a | b |\n|---|---|\n|  | x |\n";
-        let items: Vec<markdown::Item> = markdown::parse(markdown).collect();
+        let items = commonmark::parse(markdown);
         assert_eq!(leaves(&items).len(), 4);
         let leaf = leaf_of(markdown, 2);
         assert!(leaf.place.table);
@@ -1938,7 +1866,7 @@ mod tests {
     }
 
     fn leaf_of(markdown: &str, nth: usize) -> Leaf {
-        let items: Vec<markdown::Item> = markdown::parse(markdown).collect();
+        let items = commonmark::parse(markdown);
         let (text, place) = leaves(&items)[nth];
         Leaf::new(markdown, &text.expect("text").sources(), place)
     }
@@ -1951,7 +1879,7 @@ mod tests {
 
     /// The shown text of every paragraph, to check a change reads back as meant.
     fn shown(markdown: &str) -> Vec<String> {
-        let items: Vec<markdown::Item> = markdown::parse(markdown).collect();
+        let items = commonmark::parse(markdown);
         leaves(&items)
             .into_iter()
             .filter_map(|(text, place)| Some(Leaf::new(markdown, &text?.sources(), place).text))
