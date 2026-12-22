@@ -15,7 +15,7 @@ That’s our vision for Apochromatic, a native Rust app for **Windows, Linux, an
   <img alt="A PDF with handwritten marks under a flat, compact markup toolbar" src="docs/screenshots/apochromatic-light.png" width="100%">
 </picture>
 
-One app and one set of tools, whatever the file. A slide deck, a spreadsheet with millions of rows, a camera RAW and a novel open the same way, and you find everything in the same place.
+One app and one set of tools, whatever the file. A slide deck, a CSV with millions of rows, a camera RAW and a novel open the same way, and you find everything in the same place.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/formats-dark.png">

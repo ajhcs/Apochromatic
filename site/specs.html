@@ -23,7 +23,7 @@
 
 <main class="guide specs">
   <h1>Specifications</h1>
-  <p class="lede-left">Apochromatic 2.4.2, a document and image viewer and editor. For what each feature does, see the <a href="guide.html">tour</a>.</p>
+  <p class="lede-left">The Universal File Viewer in detail. For what each feature does, see the <a href="guide.html">tour</a>.</p>
   <nav class="contents" aria-label="Contents">
 <ul>
 <li><a href="#systems">Systems</a></li>
@@ -48,18 +48,22 @@
 </tbody>
 </table></div>
 <table class="spec"><tbody>
-<tr><th>Graphics</th><td>The GPU through Vulkan on Linux, DirectX 12 or Vulkan on Windows, and Metal on macOS; the CPU when no GPU backend starts</td></tr>
+<tr><th>Graphics</th><td>The GPU through Vulkan on Linux and Windows, and Metal on macOS; the CPU when no GPU backend starts, and on Windows also for the start window and while the graphics driver loads</td></tr>
 <tr><th>Instances</th><td>One running Apochromatic per user; opening more files adds windows to it</td></tr>
-<tr><th>Look</th><td>Material Design 3, light or dark and the accent color from the system</td></tr>
+<tr><th>Look</th><td>Flat and neutral, light or dark, with the accent color from the system</td></tr>
 </tbody></table>
 
 <h2 id="formats">File formats</h2>
 <table class="spec"><tbody>
-<tr><th>Documents</th><td>PDF, including password-protected files</td></tr>
-<tr><th>Images</th><td>PNG, JPEG, GIF and animated GIF, WebP, AVIF, HEIC and HEIF, TIFF, BMP, ICO, TGA, PNM (PBM, PGM, PPM), QOI, JPEG 2000, OpenEXR, Radiance HDR</td></tr>
+<tr><th>Documents</th><td>PDF, including password-protected files; Word (.docx, .docm, .dotx, .dotm) and Pages (.pages), view only</td></tr>
+<tr><th>Presentations</th><td>PowerPoint (.pptx, .pptm, .ppsx, .ppsm, .potx, .potm) and Keynote (.key), view only</td></tr>
+<tr><th>Spreadsheets and data</th><td>Excel (.xlsx, .xlsm, .xltx, .xltm, .xlsb, .xls), Numbers (.numbers), CSV, TSV, Parquet, SPSS (.sav, .zsav, .por) and Stata (.dta), view only, with export as CSV</td></tr>
+<tr><th>Books and web pages</th><td>EPUB, MOBI, AZW, AZW3, FictionBook (.fb2), comics (.cbz) and HTML</td></tr>
+<tr><th>Print and scans</th><td>PostScript and EPS, DjVu, TeX output (.dvi), view only</td></tr>
+<tr><th>Images</th><td>PNG, JPEG, GIF and animated GIF, WebP, AVIF, HEIC and HEIF, TIFF, BMP, ICO, TGA, PNM (PBM, PGM, PPM), QOI, JPEG 2000, JPEG XL, Farbfeld, OpenEXR, Radiance HDR, Photoshop (.psd), single-frame DICOM</td></tr>
 <tr><th>Camera RAW</th><td>DNG and the RAW formats of the cameras rawler supports, among them Canon CR2, CR3 and CRW, Nikon NEF and NRW, Sony ARW, SR2 and SRF, Fujifilm RAF, Olympus ORF, Panasonic RW2, Pentax PEF, Samsung SRW, Sigma X3F and Hasselblad 3FR</td></tr>
-<tr><th>Drawings</th><td>SVG and compressed SVG (.svgz)</td></tr>
-<tr><th>Text</th><td>Markdown (.md, .markdown), with tables, task lists and syntax-highlighted code</td></tr>
+<tr><th>Drawings</th><td>SVG and compressed SVG (.svgz), Mermaid</td></tr>
+<tr><th>Text</th><td>Markdown (.md, .markdown), reStructuredText and AsciiDoc, with tables, task lists and syntax-highlighted code; TeX as source; plain text and code of any kind</td></tr>
 <tr><th>PDF export</th><td>PDF, optionally flattened, encrypted with AES-256 or with images reduced to 150 dpi; or each page as PNG, JPEG, WebP or OpenEXR, or all pages as one TIFF, at 72 to 600 dpi</td></tr>
 <tr><th>Image export</th><td>PNG, JPEG, WebP, TIFF, BMP, TGA, QOI, PPM, OpenEXR; SVG and Markdown export as pictures in the same formats</td></tr>
 <tr><th>Metadata</th><td>EXIF, ICC color profiles and XMP kept through edits in JPEG, PNG, WebP and TIFF; keywords and descriptions saved to JPEG, PNG and WebP; location removable</td></tr>
@@ -104,6 +108,8 @@
 <tr><th>Interface</th><td>iced 0.14 with wgpu, and tiny-skia for drawing on the CPU</td></tr>
 <tr><th>PDF engine</th><td>MuPDF 1.27, through the mupdf crate</td></tr>
 <tr><th>Images</th><td>The image crate; rawler for camera RAW; libheif with libde265 and aom's AV1 decoder for HEIC and AVIF</td></tr>
+<tr><th>Office, Apple and data files</th><td>Readers of our own, written in Rust for this app</td></tr>
+<tr><th>PostScript and DjVu</th><td>stet and djvu-rs</td></tr>
 <tr><th>SVG and Markdown</th><td>resvg; pulldown-cmark with syntect for highlighting</td></tr>
 <tr><th>Translations</th><td>Project Fluent</td></tr>
 <tr><th>Fonts</th><td>Roboto Flex and Dancing Script, bundled</td></tr>
@@ -112,7 +118,7 @@
 </tbody></table>
 
 <h2 id="performance">Performance</h2>
-<p>Measured on Linux with a release build, an RTX 4080 SUPER and a 3840 × 1080 display at 120 Hz.</p>
+<p>Newer measurements, for every kind of file, are in the <a href="https://github.com/ajhcs/Apochromatic#speed">README</a>. These are from version 2.4.2 on Linux with a release build, an RTX 4080 SUPER and a 3840 × 1080 display at 120 Hz.</p>
 <div class="table"><table>
 <thead><tr><th>Measure</th><th>Target</th><th>Measured</th></tr></thead>
 <tbody>

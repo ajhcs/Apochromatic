@@ -1,7 +1,7 @@
 {
- "1558c72d3c90": {
+ "5fb2fe13d408": {
   "page": "index.html",
-  "text": "Apochromatic: a fast PDF and image viewer for Linux, Windows and macOS"
+  "text": "Apochromatic: Universal File Viewer for Windows, Linux and macOS"
  },
  "391a41c5b2fb": {
   "page": "index.html",
@@ -31,9 +31,9 @@
   "page": "index.html",
   "text": "Apochromatic"
  },
- "fb42fe68c953": {
+ "dc6c4ff71bc1": {
   "page": "index.html",
-  "text": "<span1>Fast, easy document and image preview.</span1> <span2>Any PDF, including forms, annotations and encryption. Markdown files, most image formats, including RAW and SVG. Review, annotate, sign and redact your files.</span2>"
+  "text": "<span1>Universal File Viewer.</span1> <span2>Documents, slides, spreadsheets, books, photos and code open at once in one app, with the same tools in the same place. Mark up, sign and redact PDFs, and edit photos, Markdown and text.</span2>"
  },
  "2864b98fe9ba": {
   "page": "index.html",
@@ -46,6 +46,30 @@
  "b6957caf66a0": {
   "page": "index.html",
   "text": "What Apochromatic does"
+ },
+ "349e076cbf1b": {
+  "page": "index.html",
+  "text": "Office and Apple files"
+ },
+ "90d7254574b3": {
+  "page": "index.html",
+  "text": "Word, PowerPoint, Excel, Pages, Keynote and Numbers files open without Office or any converter. Slides and documents come with their charts, tables and fonts. Page through, search, copy, print and export. The file is never written."
+ },
+ "b062374d12d3": {
+  "page": "index.html",
+  "text": "Spreadsheets and data of any size"
+ },
+ "a4fc630933f2": {
+  "page": "index.html",
+  "text": "Excel, CSV, Parquet, SPSS and Stata files open in a grid that reads only the part on screen, so a CSV with millions of rows shows at once."
+ },
+ "485ab2969200": {
+  "page": "index.html",
+  "text": "Books, web pages and print files"
+ },
+ "6cdaec7862a2": {
+  "page": "index.html",
+  "text": "EPUB, Kindle and FictionBook files, comics, saved web pages, PostScript, DjVu scans and TeX output, all read as pages with contents and search where the file has them."
  },
  "968171945b29": {
   "page": "index.html",
@@ -95,13 +119,13 @@
   "page": "index.html",
   "text": "PNG, JPEG, WebP, AVIF, HEIC, TIFF, camera RAW and more. Crop, rotate, resize and adjust color with undo, mark up, print, and export to nine formats. Edits keep EXIF and color profiles."
  },
- "289e4f62f180": {
+ "d8fa9b4c0c02": {
   "page": "index.html",
-  "text": "SVG and Markdown"
+  "text": "Text, code and drawings"
  },
- "fbba66108f24": {
+ "91992edf0445": {
   "page": "index.html",
-  "text": "SVG drawings stay sharp at any zoom. Markdown shows with tables, task lists and highlighted code, reloads as you edit, prints on pages and exports as a picture."
+  "text": "SVG drawings and Mermaid diagrams stay sharp at any zoom. Text and code open in an editor with optional Vim motions. Markdown, reStructuredText and AsciiDoc show with tables, task lists and highlighted code, reloads as you edit, prints on pages and exports as a picture."
  },
  "9b9cba6b5374": {
   "page": "index.html",
@@ -194,6 +218,11 @@
  "b5672d56559a": {
   "page": "index.html",
   "text": "Apochromatic is free software under the <a1>GNU AGPL-3.0</a1>. Forked from <a2>Scramble Tools</a2>."
+ },
+ "3c56caa40b1c": {
+  "page": "index.html",
+  "text": "Universal File Viewer. Open PDFs, Office files, spreadsheets, books, photos, camera RAW and code in one fast, native app.",
+  "attribute": true
  },
  "898023c15567": {
   "page": "index.html",
@@ -317,6 +346,10 @@
   "page": "guide.html",
   "text": "<a1>Printing</a1>"
  },
+ "28333724c808": {
+  "page": "guide.html",
+  "text": "<a1>Office files, data and books</a1>"
+ },
  "95720fe773c9": {
   "page": "guide.html",
   "text": "<a1>Images</a1>"
@@ -369,9 +402,9 @@
   "page": "guide.html",
   "text": "Reading PDFs"
  },
- "fbf19a33972a": {
+ "f89a3d89d936": {
   "page": "guide.html",
-  "text": "The toolbar holds the page number, zoom, fit to page or width, actual size, and the view mode: continuous scroll, single page or two pages side by side. Image windows share its layout: what is shown and the view on the left, editing, the panels and Export on the right. Ctrl+scroll zooms in and out around the pointer, and pages stay sharp at any zoom because they render in tiles on background threads. Ctrl+drag pans around a zoomed-in view whatever tool is chosen, and in image windows a plain drag on the picture does too (unless the selection tool or markup is in use). The middle mouse button scrolls as in a browser."
+  "text": "The toolbar holds the page number on the left, zoom and fit to page or width in the middle, and search, markup and Export on the right. The More menu at its end has the view mode (continuous scroll, single page or two pages side by side), rotation and Settings. Every other kind of window shares this layout. Ctrl+scroll zooms in and out around the pointer, and pages stay sharp at any zoom because they render in tiles on background threads. Ctrl+drag pans around a zoomed-in view whatever tool is chosen, and in image windows a plain drag on the picture does too (unless the selection tool or markup is in use). The middle mouse button scrolls as in a browser."
  },
  "4ff9ae863599": {
   "page": "guide.html",
@@ -477,9 +510,9 @@
   "page": "guide.html",
   "text": "Drag the selection to reorder; a line shows where it will go."
  },
- "c656c2f93618": {
+ "abc60e6d103c": {
   "page": "guide.html",
-  "text": "Rotate with the toolbar buttons (Ctrl+L, Ctrl+R)."
+  "text": "Rotate with Ctrl+L and Ctrl+R, or from the More menu."
  },
  "8afbc27623be": {
   "page": "guide.html",
@@ -497,9 +530,9 @@
   "page": "guide.html",
   "text": "Drag thumbnails out of the window to copy the pages into another Apochromatic window, where they go where you drop them, or into the file manager as a PDF. Hold Shift while dropping to move them instead. See <a1>Drag and drop</a1>."
  },
- "a8ca4b1c08b5": {
+ "41ff560ba9a0": {
   "page": "guide.html",
-  "text": "The Pages menu (the stacked-pages button, beside the rotate buttons) has Insert Blank Page, Insert from File, Copy and Paste, Crop to Selection, Select All Pages and Delete. Every page edit can be undone."
+  "text": "The Pages menu (the stacked-pages button) has Insert Blank Page, Insert from File, Copy and Paste, Crop to Selection, Select All Pages and Delete. Every page edit can be undone."
  },
  "eaabde013d2d": {
   "page": "guide.html",
@@ -565,17 +598,33 @@
   "page": "guide.html",
   "text": "On Linux, printing needs CUPS and a print dialog portal, such as xdg-desktop-portal-gtk; the packages suggest both without installing them. Apochromatic checks nothing until you print. When a print doesn't go through, Apochromatic says what's missing: the print dialog, CUPS, or a printer that's set up, and names any printer it found on the network that isn't set up yet. A printer the dialog only found on the network can stop at \"Getting printer information\" until it is added in the desktop's printer settings or at <code>localhost:631</code>."
  },
+ "a68161af918e": {
+  "page": "guide.html",
+  "text": "Office files, data and books"
+ },
+ "4fd82070a6ad": {
+  "page": "guide.html",
+  "text": "Word, PowerPoint, Pages and Keynote files, books, web pages, PostScript, DjVu and TeX output open as pages in the same window as a PDF. Page through, search, copy text, follow links, print, and export the pages as a PDF or images. They are view only: the file is never written, and macros and the scripts of web pages are never run."
+ },
+ "7297b86c8fa5": {
+  "page": "guide.html",
+  "text": "Excel and Numbers files, CSV, Parquet, SPSS and Stata data open in a grid. Only the part on screen is read, so a very large file opens at once. Frozen rows and columns stay in place, each sheet has a tab, and a double click shows a cell in full, with the formula in Excel files. Export as CSV writes the open sheet to a new file, and Open as text shows a CSV in the text editor."
+ },
  "09e871c98fef": {
   "page": "guide.html",
   "text": "Images"
  },
- "534209416769": {
+ "b1d7dcbba725": {
   "page": "guide.html",
-  "text": "Apochromatic opens PNG, JPEG, GIF (animated too), WebP, AVIF, HEIC, TIFF, BMP, ICO, TGA, PNM, QOI, JPEG 2000, OpenEXR, Radiance HDR and camera RAW. RAW photos open looking like the JPEG the camera would have made: Apochromatic compares the RAW with the small JPEG preview the camera stores in the file and gives it the same brightness, contrast and color balance. The toolbar rotates, flips, crops and resizes (Adjust Size). Adjust Color (Ctrl+Shift+C) has exposure, contrast, saturation, temperature, tint, sepia, sharpness and levels. Undo and redo are on the toolbar. The <a1>inspector</a1> (Ctrl+I) shows the file and camera details and can remove location info and edit keywords and a description. Export asks for the format (PNG, JPEG, WebP, TIFF, BMP, TGA, QOI, PPM or OpenEXR) and, for JPEG, the quality, then where to save; the choices are kept for the next export from the window. Print… in the same menu, or Ctrl+P, <a2>prints</a2> the image. Drop more image files on the window to add them to its thumbnail sidebar."
+  "text": "Apochromatic opens PNG, JPEG, GIF (animated too), WebP, AVIF, HEIC, TIFF, BMP, ICO, TGA, PNM, QOI, JPEG 2000, OpenEXR, Radiance HDR and camera RAW. RAW photos open looking like the JPEG the camera would have made: Apochromatic compares the RAW with the small JPEG preview the camera stores in the file and gives it the same brightness, contrast and color balance. The toolbar crops, and its More menu rotates, flips and resizes (Adjust Size). Adjust Color (Ctrl+Shift+C) has exposure, contrast, saturation, temperature, tint, sepia, sharpness and levels. Undo and redo are on the toolbar. The <a1>inspector</a1> (Ctrl+I) shows the file and camera details and can remove location info and edit keywords and a description. Export asks for the format (PNG, JPEG, WebP, TIFF, BMP, TGA, QOI, PPM or OpenEXR) and, for JPEG, the quality, then where to save; the choices are kept for the next export from the window. Print… in the same menu, or Ctrl+P, <a2>prints</a2> the image. Drop more image files on the window to add them to its thumbnail sidebar."
  },
  "7f0b4404f7cb": {
   "page": "guide.html",
   "text": "Images take markup too: the Markup button (Ctrl+Shift+A) brings up the same markup bar as PDFs, with Sketch, Draw, shapes, text boxes, notes and signatures. Markup stays while the window is open and can be moved, restyled and undone; rotating, cropping and color changes wait until it is gone. Paste works on images too, and starts the markup if there is none yet. Export draws it into the pixels of the copy you save, at the image's full resolution. Closing the window, or quitting, with markup you haven't exported asks first, with a button to export."
+ },
+ "289e4f62f180": {
+  "page": "guide.html",
+  "text": "SVG and Markdown"
  },
  "e251120481b3": {
   "page": "guide.html",
@@ -933,9 +982,9 @@
   "page": "guide.html",
   "text": "Settings"
  },
- "659a8404b8f7": {
+ "62c27c52b6fe": {
   "page": "guide.html",
-  "text": "Settings opens over the current window, from the gear button at the end of the toolbar or Ctrl+,. Close it with its close button, Escape or a click outside it. Changes apply to every window at once. Its three tabs are General, Appearance and Storage."
+  "text": "Settings opens over the current window, from the More menu at the end of the toolbar or Ctrl+,. Close it with its close button, Escape or a click outside it. Changes apply to every window at once. Its three tabs are General, Appearance and Storage."
  },
  "04846aae4f2e": {
   "page": "guide.html",
@@ -1001,9 +1050,9 @@
   "page": "guide.html",
   "text": "The floating toolbar"
  },
- "ea7a1380c6a2": {
+ "5ad6a70161d1": {
   "page": "guide.html",
-  "text": "With \"Hide the toolbar when the pointer leaves\" on (or the top-panel button at the end of the toolbar), the toolbar floats over the document as a rounded bar, and the markup bar floats along the bottom. They show while the pointer is over the window and go away when it leaves, so the whole window shows the page. Sidebars and panels stay clear of them."
+  "text": "With \"Hide the toolbar when the pointer leaves\" on (it is also in the More menu at the end of the toolbar), the toolbar floats over the document as a rounded bar, and the markup bar floats along the bottom. They show while the pointer is over the window and go away when it leaves, so the whole window shows the page. Sidebars and panels stay clear of them."
  },
  "e33d87bb774b": {
   "page": "guide.html",
@@ -1214,9 +1263,9 @@
   "page": "specs.html",
   "text": "Specifications"
  },
- "0de1a4465b91": {
+ "6988aca0fe66": {
   "page": "specs.html",
-  "text": "Apochromatic {v}, a document and image viewer and editor. For what each feature does, see the <a1>tour</a1>."
+  "text": "The Universal File Viewer in detail. For what each feature does, see the <a1>tour</a1>."
  },
  "77df58244ee6": {
   "page": "specs.html",
@@ -1310,9 +1359,9 @@
   "page": "specs.html",
   "text": "Graphics"
  },
- "92a99f7559b8": {
+ "986c9a2b5722": {
   "page": "specs.html",
-  "text": "The GPU through Vulkan on Linux, DirectX 12 or Vulkan on Windows, and Metal on macOS; the CPU when no GPU backend starts"
+  "text": "The GPU through Vulkan on Linux and Windows, and Metal on macOS; the CPU when no GPU backend starts, and on Windows also for the start window and while the graphics driver loads"
  },
  "86d67413e7f1": {
   "page": "specs.html",
@@ -1326,9 +1375,9 @@
   "page": "specs.html",
   "text": "Look"
  },
- "c9283a58313e": {
+ "31cdc10e5e54": {
   "page": "specs.html",
-  "text": "Material Design 3, light or dark and the accent color from the system"
+  "text": "Flat and neutral, light or dark, with the accent color from the system"
  },
  "05a91092a66e": {
   "page": "specs.html",
@@ -1338,13 +1387,45 @@
   "page": "specs.html",
   "text": "Documents"
  },
- "4048e2f715a8": {
+ "44be97d3e58a": {
   "page": "specs.html",
-  "text": "PDF, including password-protected files"
+  "text": "PDF, including password-protected files; Word (.docx, .docm, .dotx, .dotm) and Pages (.pages), view only"
  },
- "31630b4faa5b": {
+ "25c4116b66b1": {
   "page": "specs.html",
-  "text": "PNG, JPEG, GIF and animated GIF, WebP, AVIF, HEIC and HEIF, TIFF, BMP, ICO, TGA, PNM (PBM, PGM, PPM), QOI, JPEG 2000, OpenEXR, Radiance HDR"
+  "text": "Presentations"
+ },
+ "3ff13e906ca3": {
+  "page": "specs.html",
+  "text": "PowerPoint (.pptx, .pptm, .ppsx, .ppsm, .potx, .potm) and Keynote (.key), view only"
+ },
+ "efda97fed16c": {
+  "page": "specs.html",
+  "text": "Spreadsheets and data"
+ },
+ "8cc591232f5b": {
+  "page": "specs.html",
+  "text": "Excel (.xlsx, .xlsm, .xltx, .xltm, .xlsb, .xls), Numbers (.numbers), CSV, TSV, Parquet, SPSS (.sav, .zsav, .por) and Stata (.dta), view only, with export as CSV"
+ },
+ "f73537205595": {
+  "page": "specs.html",
+  "text": "Books and web pages"
+ },
+ "925b5eca8cef": {
+  "page": "specs.html",
+  "text": "EPUB, MOBI, AZW, AZW3, FictionBook (.fb2), comics (.cbz) and HTML"
+ },
+ "d0795962fc61": {
+  "page": "specs.html",
+  "text": "Print and scans"
+ },
+ "32dd15460ca3": {
+  "page": "specs.html",
+  "text": "PostScript and EPS, DjVu, TeX output (.dvi), view only"
+ },
+ "ace4d029f894": {
+  "page": "specs.html",
+  "text": "PNG, JPEG, GIF and animated GIF, WebP, AVIF, HEIC and HEIF, TIFF, BMP, ICO, TGA, PNM (PBM, PGM, PPM), QOI, JPEG 2000, JPEG XL, Farbfeld, OpenEXR, Radiance HDR, Photoshop (.psd), single-frame DICOM"
  },
  "82cf6f7679d0": {
   "page": "specs.html",
@@ -1358,13 +1439,13 @@
   "page": "specs.html",
   "text": "Drawings"
  },
- "a51eb28c3bbd": {
+ "2a8eef6eb284": {
   "page": "specs.html",
-  "text": "SVG and compressed SVG (.svgz)"
+  "text": "SVG and compressed SVG (.svgz), Mermaid"
  },
- "705f98605807": {
+ "3c7193165781": {
   "page": "specs.html",
-  "text": "Markdown (.md, .markdown), with tables, task lists and syntax-highlighted code"
+  "text": "Markdown (.md, .markdown), reStructuredText and AsciiDoc, with tables, task lists and syntax-highlighted code; TeX as source; plain text and code of any kind"
  },
  "120678235e9b": {
   "page": "specs.html",
@@ -1570,6 +1651,22 @@
   "page": "specs.html",
   "text": "The image crate; rawler for camera RAW; libheif with libde265 and aom's AV1 decoder for HEIC and AVIF"
  },
+ "28ea34f7ded9": {
+  "page": "specs.html",
+  "text": "Office, Apple and data files"
+ },
+ "22f1d3792e10": {
+  "page": "specs.html",
+  "text": "Readers of our own, written in Rust for this app"
+ },
+ "d08c264739f3": {
+  "page": "specs.html",
+  "text": "PostScript and DjVu"
+ },
+ "df708c6c1b3e": {
+  "page": "specs.html",
+  "text": "stet and djvu-rs"
+ },
  "58a5c50de021": {
   "page": "specs.html",
   "text": "resvg; pulldown-cmark with syntect for highlighting"
@@ -1606,9 +1703,9 @@
   "page": "specs.html",
   "text": "Performance"
  },
- "d1e5f2cd0c5a": {
+ "d67dc055e190": {
   "page": "specs.html",
-  "text": "Measured on Linux with a release build, an RTX 4080 SUPER and a 3840 × 1080 display at 120 Hz."
+  "text": "Newer measurements, for every kind of file, are in the <a1>README</a1>. These are from version {v} on Linux with a release build, an RTX 4080 SUPER and a 3840 × 1080 display at 120 Hz."
  },
  "d4fd0a232ee5": {
   "page": "specs.html",

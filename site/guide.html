@@ -32,6 +32,7 @@
 <li><a href="#redacting">Redacting</a></li>
 <li><a href="#exporting">Exporting</a></li>
 <li><a href="#printing">Printing</a></li>
+<li><a href="#office-and-data">Office files, data and books</a></li>
 <li><a href="#images">Images</a></li>
 <li><a href="#svg-and-markdown">SVG and Markdown</a></li>
 <li><a href="#editing-text">Editing Markdown and text</a></li>
@@ -62,10 +63,11 @@ starting over. On macOS, files opened from Finder or dropped on Apochromatic's
 icon in the Dock go to the running Apochromatic the same way.</p>
 <h2 id="reading-pdfs">Reading PDFs</h2>
 <figure><img class="shot" src="screenshots/table-of-contents.png" alt="A PDF with its table of contents in the sidebar" width="1360" height="796" loading="lazy"><span class="shot-note" aria-hidden="true">This screenshot is in English. Apochromatic is also available in many other languages.</span></figure>
-<p>The toolbar holds the page number, zoom, fit to page or width, actual
-size, and the view mode: continuous scroll, single page or two pages side
-by side. Image windows share its layout: what is shown and the view on
-the left, editing, the panels and Export on the right.
+<p>The toolbar holds the page number on the left, zoom and fit to page or
+width in the middle, and search, markup and Export on the right. The More
+menu at its end has the view mode (continuous scroll, single page or two
+pages side by side), rotation and Settings. Every other kind of window
+shares this layout.
 Ctrl+scroll zooms in and out around the pointer, and pages stay sharp at
 any zoom because they render in tiles on background threads. Ctrl+drag pans
 around a zoomed-in view whatever tool is chosen, and in image windows a
@@ -141,7 +143,7 @@ on the current page, then drag and resize it like any annotation.</p>
 pages and Shift+click to select a range. Then:</p>
 <ul>
 <li>Drag the selection to reorder; a line shows where it will go.</li>
-<li>Rotate with the toolbar buttons (Ctrl+L, Ctrl+R).</li>
+<li>Rotate with Ctrl+L and Ctrl+R, or from the More menu.</li>
 <li>Delete with the Delete key.</li>
 <li>Copy with Ctrl+C and paste with Ctrl+V after the selected page, in the
   same window or another document's. Pasted pages keep their annotations
@@ -153,7 +155,7 @@ pages and Shift+click to select a range. Then:</p>
   a PDF. Hold Shift while dropping to move them instead. See
   <a href="#drag-and-drop">Drag and drop</a>.</li>
 </ul>
-<p>The Pages menu (the stacked-pages button, beside the rotate buttons) has
+<p>The Pages menu (the stacked-pages button) has
 Insert Blank Page, Insert from File, Copy and Paste, Crop to Selection,
 Select All Pages and Delete. Every page edit can be undone.</p>
 <h2 id="redacting">Redacting</h2>
@@ -212,6 +214,17 @@ set up yet. A printer the
 dialog only found on the network can stop at "Getting printer
 information" until it is added in the desktop's printer settings or at
 <code>localhost:631</code>.</p>
+<h2 id="office-and-data">Office files, data and books</h2>
+<p>Word, PowerPoint, Pages and Keynote files, books, web pages, PostScript,
+DjVu and TeX output open as pages in the same window as a PDF. Page through,
+search, copy text, follow links, print, and export the pages as a PDF or
+images. They are view only: the file is never written, and macros and
+the scripts of web pages are never run.</p>
+<p>Excel and Numbers files, CSV, Parquet, SPSS and Stata data open in a grid.
+Only the part on screen is read, so a very large file opens at once.
+Frozen rows and columns stay in place, each sheet has a tab, and a double
+click shows a cell in full, with the formula in Excel files. Export as CSV writes the open
+sheet to a new file, and Open as text shows a CSV in the text editor.</p>
 <h2 id="images">Images</h2>
 <figure><img class="shot" src="screenshots/image-editing.png" alt="A photo open with the Adjust Color panel" width="1360" height="796" loading="lazy"><span class="shot-note" aria-hidden="true">This screenshot is in English. Apochromatic is also available in many other languages.</span></figure>
 <p>Apochromatic opens PNG, JPEG, GIF (animated too), WebP, AVIF, HEIC, TIFF, BMP,
@@ -219,7 +232,7 @@ ICO, TGA, PNM, QOI, JPEG 2000, OpenEXR, Radiance HDR and camera RAW.
 RAW photos open looking like the JPEG the camera would have made: Apochromatic
 compares the RAW with the small JPEG preview the camera stores in the
 file and gives it the same brightness, contrast and color balance. The
-toolbar rotates, flips, crops and resizes (Adjust Size). Adjust Color
+toolbar crops, and its More menu rotates, flips and resizes (Adjust Size). Adjust Color
 (Ctrl+Shift+C) has exposure, contrast, saturation, temperature, tint,
 sepia, sharpness and levels. Undo and redo are on the toolbar. The
 <a href="#inspector">inspector</a> (Ctrl+I) shows the file and camera details and can remove
@@ -500,7 +513,7 @@ unless the settings say otherwise. For images, Markdown and text files,
 the inspector's Revert To list puts an earlier version back; Revert To for PDFs is still to come.</p>
 <h2 id="settings">Settings</h2>
 <figure><img class="shot" src="screenshots/settings.png" alt="The Appearance tab of Settings: light or dark, the accent color, and how windows look" width="1360" height="796" loading="lazy"><span class="shot-note" aria-hidden="true">This screenshot is in English. Apochromatic is also available in many other languages.</span></figure>
-<p>Settings opens over the current window, from the gear button at the end
+<p>Settings opens over the current window, from the More menu at the end
 of the toolbar or Ctrl+,. Close it with its close button, Escape or a
 click outside it. Changes apply to every window at once. Its three tabs are General, Appearance and Storage.</p>
 <ul>
@@ -560,8 +573,8 @@ actions and how to write a shortcut. Menus on macOS and the hints Apochromatic s
 name the shortcuts in effect.</p>
 <h3 id="the-floating-toolbar">The floating toolbar</h3>
 <figure><img class="shot" src="screenshots/floating-toolbar.png" alt="The toolbar and markup bar floating over the document" width="1360" height="796" loading="lazy"><span class="shot-note" aria-hidden="true">This screenshot is in English. Apochromatic is also available in many other languages.</span></figure>
-<p>With "Hide the toolbar when the pointer leaves" on (or the top-panel
-button at the end of the toolbar), the toolbar floats over the document
+<p>With "Hide the toolbar when the pointer leaves" on (it is also in
+the More menu at the end of the toolbar), the toolbar floats over the document
 as a rounded bar, and the markup bar floats along the bottom. They show
 while the pointer is over the window and go away when it leaves, so
 the whole window shows the page. Sidebars and panels stay clear of them.</p>
