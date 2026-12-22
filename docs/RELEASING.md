@@ -11,6 +11,8 @@ The build recipes below come from upstream. The previous publisher's code signin
 | `data/icons/hicolor/` | App icon: the SVG and PNGs made from it |
 | `docs/Apochromatic.1` | Man page |
 | `docs/THIRD-PARTY.md` | Bundled components and their licenses, from `scripts/third-party.py` |
+| `docs/THIRD-PARTY-LICENSES.txt` | Their copyright notices and license texts, from the same script |
+| `docs/CREDITS.md`, `site/crates.html` | The credits: edit `site/credits.html`, then run the same script |
 | `scripts/dist-install.sh` | Installs a build and the files above into a system layout; every package uses it |
 | `packaging/arch/` | AUR packages `Apochromatic` (release tarball) and `Apochromatic-git` |
 | `packaging/nfpm.yaml` | Debian and RPM packages, made with nfpm |
