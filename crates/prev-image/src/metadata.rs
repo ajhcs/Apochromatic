@@ -135,7 +135,7 @@ const SHOWN: &[(Section, Label, exif::Tag)] = &[
 ];
 
 /// The value of `field`, which is shown as `label`.
-fn value_of(label: Label, field: &exif::Field, exif: &exif::Exif) -> Option<Value> {
+fn value_of(label: Label, field: &exif::Field) -> Option<Value> {
     let bare = || {
         let text = field.display_value().to_string();
         let text = text.trim_matches('"').trim().to_owned();
@@ -143,11 +143,14 @@ fn value_of(label: Label, field: &exif::Field, exif: &exif::Exif) -> Option<Valu
     };
     let number = || field.value.get_uint(0);
     Some(match label {
-        Label::ExposureTime => Value::Seconds(bare()?),
-        Label::FocalLength => Value::Millimeters(bare()?),
-        Label::ExposureBias => Value::Ev(bare()?),
+        Label::ExposureTime => Value::Seconds(exposure_time(quotient(&field.value)?)?),
+        Label::FocalLength => Value::Millimeters(decimals(positive(quotient(&field.value)?)?, 2)),
+        Label::ExposureBias => Value::Ev(exposure_bias(quotient(&field.value)?)),
         // "f/2.8" reads the same everywhere.
-        Label::FNumber => Value::Text(field.display_value().with_unit(exif).to_string()),
+        Label::FNumber => Value::Text(format!(
+            "f/{}",
+            decimals(positive(quotient(&field.value)?)?, 2)
+        )),
         Label::Orientation => Value::Orientation(number()?),
         Label::Flash => {
             let bits = number()?;
@@ -172,12 +175,61 @@ fn value_of(label: Label, field: &exif::Field, exif: &exif::Exif) -> Option<Valu
     })
 }
 
+/// The first fraction of `value` as a number; `None` for one over zero, which
+/// cameras write for "unknown".
+fn quotient(value: &exif::Value) -> Option<f64> {
+    let number = match value {
+        exif::Value::Rational(parts) => parts.first()?.to_f64(),
+        exif::Value::SRational(parts) => parts.first()?.to_f64(),
+        _ => return None,
+    };
+    number.is_finite().then_some(number)
+}
+
+fn positive(number: f64) -> Option<f64> {
+    (number > 0.0).then_some(number)
+}
+
+/// "2.8" and "1.78", and "50" rather than "50.00".
+fn decimals(number: f64, places: usize) -> String {
+    let text = format!("{number:.places$}");
+    match text.split_once('.') {
+        Some(_) => text.trim_end_matches('0').trim_end_matches('.').to_owned(),
+        None => text,
+    }
+}
+
+/// "+0.7", "\u{2212}1.3" with a real minus sign, or "0".
+fn exposure_bias(number: f64) -> String {
+    let size = decimals(number.abs(), 1);
+    match size.as_str() {
+        "0" => size,
+        _ if number < 0.0 => format!("\u{2212}{size}"),
+        _ => format!("+{size}"),
+    }
+}
+
+/// Seconds as on a camera's dial: "1/200", "0.4", "2.5" or "30".
+fn exposure_time(seconds: f64) -> Option<String> {
+    let seconds = positive(seconds)?;
+    let parts = 1.0 / seconds;
+    // Cameras write 1/199.99 for 1/200, but 0.4 s is not 1/3.
+    let whole = parts.round();
+    Some(
+        if whole > 1.0 && (seconds < 0.25 || (parts - whole).abs() < 0.02) {
+            format!("1/{whole}")
+        } else {
+            decimals(seconds, 1)
+        },
+    )
+}
+
 pub fn read(file: &[u8]) -> Details {
     let mut details = Details::default();
     if let Ok(exif) = exif::Reader::new().read_from_container(&mut Cursor::new(file)) {
         for &(section, label, tag) in SHOWN {
             if let Some(field) = exif.get_field(tag, exif::In::PRIMARY)
-                && let Some(value) = value_of(label, field, &exif)
+                && let Some(value) = value_of(label, field)
             {
                 details.fields.push(MetaField {
                     section,
@@ -531,6 +583,39 @@ mod tests {
         );
         let (latitude, longitude) = details.location.unwrap();
         assert!((latitude - 52.5).abs() < 1e-6 && (longitude + 13.4).abs() < 1e-6);
+    }
+
+    #[test]
+    fn camera_fractions_are_shown_as_on_the_camera() {
+        for (value, text) in [
+            (-4.0 / 3.0, "\u{2212}1.3"),
+            (2.0 / 3.0, "+0.7"),
+            (1.0, "+1"),
+            (-2.0, "\u{2212}2"),
+            (0.0, "0"),
+            (-0.01, "0"),
+        ] {
+            assert_eq!(exposure_bias(value), text);
+        }
+        for (value, text) in [
+            (100.0 / 19999.0, "1/200"),
+            (0.05, "1/20"),
+            (1.0 / 3.0, "1/3"),
+            (0.4, "0.4"),
+            (1.0, "1"),
+            (2.5, "2.5"),
+            (30.0, "30"),
+        ] {
+            assert_eq!(exposure_time(value).unwrap(), text);
+        }
+        assert_eq!(exposure_time(0.0), None);
+        assert_eq!(decimals(5.599_999, 2), "5.6");
+        assert_eq!(decimals(1.78, 2), "1.78");
+        assert_eq!(decimals(50.0, 2), "50");
+        assert_eq!(decimals(100.0, 0), "100");
+        let unknown = exif::Value::Rational(vec![exif::Rational { num: 0, denom: 0 }]);
+        assert_eq!(quotient(&unknown), None);
+        assert_eq!(quotient(&exif::Value::SRational(Vec::new())), None);
     }
 
     #[test]

@@ -1132,7 +1132,8 @@ impl<'a, 'm> Solver<'a, 'm> {
         let kind = shape.and_then(|s| s.kind);
         match (shape, kind) {
             (Some(shape), Some(kind)) if kind != "rect" && kind != "conn" => {
-                outline_area(kind, self.adjust_of(n), rect, shape.rot)
+                let flip = self.node(n).tweak.flip;
+                outline_area(kind, self.adjust_of(n), rect, shape.rot, flip)
             }
             _ => rect,
         }
@@ -1231,7 +1232,13 @@ fn tells_by_children(node: &PNode<'_>) -> bool {
 
 /// The text rectangle of a preset turned by `rot` that fills `rect` on the
 /// page, as an upright box on the page.
-pub fn outline_area(kind: &str, adjust: &[(i32, f32)], rect: [f32; 4], rot: f32) -> [f32; 4] {
+pub fn outline_area(
+    kind: &str,
+    adjust: &[(i32, f32)],
+    rect: [f32; 4],
+    rot: f32,
+    flip: [bool; 2],
+) -> [f32; 4] {
     let [x, y, w, h] = rect;
     let swapped = (rot.rem_euclid(180.0) - 90.0).abs() < 45.0;
     let (lw, lh) = if swapped { (h, w) } else { (w, h) };
@@ -1240,6 +1247,9 @@ pub fn outline_area(kind: &str, adjust: &[(i32, f32)], rect: [f32; 4], rot: f32)
     let text = geometry::preset_outline(kind, &values, lw * PT_PER_MM, lh * PT_PER_MM).text;
     let [tx, ty, tw, th] = [text.x, text.y, text.width, text.height].map(|v| v / PT_PER_MM);
     let (dx, dy) = (tx + tw / 2.0 - lw / 2.0, ty + th / 2.0 - lh / 2.0);
+    // An outline is mirrored before it is turned.
+    let dx = if flip[0] { -dx } else { dx };
+    let dy = if flip[1] { -dy } else { dy };
     let (sin, cos) = rot.to_radians().sin_cos();
     let cx = x + w / 2.0 + dx * cos - dy * sin;
     let cy = y + h / 2.0 + dx * sin + dy * cos;

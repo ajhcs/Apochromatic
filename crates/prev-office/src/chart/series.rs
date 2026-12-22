@@ -9,7 +9,9 @@ use std::collections::HashSet;
 use crate::chart::layout::show;
 use crate::chart::model::{Blanks, Grouping, LabelSide, Labels, Plot, Series};
 use crate::chart::scale::{Scale, decimate};
-use crate::chart::sheet::{Ctx, Font, Line, Sheet, contrast, draw_mark, polygon, polyline};
+use crate::chart::sheet::{
+    Ctx, Font, Line, Look, Sheet, contrast, draw_mark, polygon, polyline, shaded,
+};
 use crate::types::{Color, Path, Point, Rect, Segment};
 
 #[derive(Debug, Clone, Copy)]
@@ -180,6 +182,7 @@ pub fn bars(
     let slot = 1.0 / env.slots.max(1) as f32;
     let width = slot / (group + gap);
     let mut labelled = 0;
+    let mut solids = Vec::new();
     for (j, series) in plot.series.iter().enumerate() {
         let Some(values) = data.values.get(j) else {
             continue;
@@ -214,15 +217,14 @@ pub fn bars(
             } else {
                 plain.clone()
             };
-            if let Some(color) = look.fill {
-                sheet.fill_look(Path::rect(rect), &look, color);
+            let fill = look.fill.unwrap_or(Color::WHITE);
+            if plot.tilt.is_some() {
+                solids.push((rect, look));
+            } else {
+                bar_face(sheet, rect, &look);
             }
-            if let Some(line) = &look.line {
-                sheet.stroke(polygon(&crate::chart::layout::rect_points(rect)), line);
-            }
-            if labelled < MAX_LABELS {
-                let fill = look.fill.unwrap_or(Color::WHITE);
-                if bar_label(
+            if labelled < MAX_LABELS
+                && bar_label(
                     env,
                     plot,
                     series,
@@ -233,11 +235,53 @@ pub fn bars(
                     stacked,
                     fill,
                     pending,
-                ) {
-                    labelled += 1;
-                }
+                )
+            {
+                labelled += 1;
             }
         }
+    }
+    if let Some(tilt) = plot.tilt {
+        bar_solids(sheet, solids, tilt, env.frame.horizontal);
+    }
+}
+
+fn bar_face(sheet: &mut Sheet, rect: Rect, look: &Look) {
+    if let Some(color) = look.fill {
+        sheet.fill_look(Path::rect(rect), look, color);
+    }
+    if let Some(line) = &look.line {
+        sheet.stroke(polygon(&crate::chart::layout::rect_points(rect)), line);
+    }
+}
+
+/// The most a bar goes back, in points across the page.
+const MAX_DEPTH: f32 = 16.0;
+
+/// Bars with a top and a right side, seen from above and from the right. The
+/// front stays where a flat bar would be, so that it reads on the axis. Each
+/// hides part of the one behind it: the one to its left, or below it.
+fn bar_solids(sheet: &mut Sheet, mut bars: Vec<(Rect, Look)>, tilt: f32, horizontal: bool) {
+    bars.sort_by(|(a, _), (b, _)| {
+        if horizontal {
+            b.y.total_cmp(&a.y)
+        } else {
+            a.x.total_cmp(&b.x)
+        }
+    });
+    for (rect, look) in bars {
+        let thick = if horizontal { rect.height } else { rect.width };
+        let back = (thick * 0.35).min(MAX_DEPTH);
+        let up = thick.min(MAX_DEPTH / 0.35) * tilt.to_radians().sin();
+        let (l, t) = (rect.x, rect.y);
+        let (r, b) = (l + rect.width, t + rect.height);
+        if let Some(color) = look.fill {
+            let top = [(l, t), (l + back, t - up), (r + back, t - up), (r, t)];
+            let side = [(r, t), (r + back, t - up), (r + back, b - up), (r, b)];
+            sheet.fill(polygon(&top), shaded(color, 0.85));
+            sheet.fill(polygon(&side), shaded(color, 0.65));
+        }
+        bar_face(sheet, rect, &look);
     }
 }
 

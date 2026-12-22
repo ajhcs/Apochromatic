@@ -12,7 +12,8 @@ use prev_fonts::{Face, FontBook, Glyph, Subset};
 use crate::effects::Effects;
 use crate::image::{self, Picked, Pictures, Source, push_int};
 use crate::types::{
-    Affine, Cap, Color, Gradient, GradientKind, Join, Paint, Path, Point, Rect, Segment, Stroke,
+    Affine, Cap, Color, Gradient, GradientKind, Hatch, Join, Paint, Path, Point, Rect, Segment,
+    Stroke,
 };
 
 /// Page sizes the format allows.
@@ -79,6 +80,16 @@ struct StoredImage {
     source: Source,
 }
 
+/// Letters placed on a line: the first at `x`, `y` on the baseline.
+pub(crate) struct GlyphRun<'a> {
+    pub face: &'a Arc<Face>,
+    pub size: f32,
+    pub x: f32,
+    pub y: f32,
+    pub glyphs: &'a [Glyph],
+    pub text: &'a str,
+}
+
 /// A page being drawn. Coordinates are points from its top left.
 pub struct Canvas {
     width: f32,
@@ -95,6 +106,7 @@ pub struct Canvas {
     shadings: Vec<Vec<u8>>,
     patterns: Vec<Vec<u8>>,
     masks: Vec<Mask>,
+    hatches: Vec<Hatch>,
     images: Vec<u32>,
     /// The largest size in points each picture was placed at.
     uses: HashMap<u32, [f32; 2]>,
@@ -302,6 +314,9 @@ impl Pdf {
         for mask in &canvas.masks {
             extras.push(mask_form(self.allocate(1), mask));
         }
+        for hatch in &canvas.hatches {
+            extras.push(hatch_tile(self.allocate(1), hatch, canvas.base));
+        }
         let resources = canvas.resources(&extras, &font_objects, &[]);
         let pixels = |points: f32| (points / 0.75).round().clamp(1.0, 1.0e6) as u32;
         let picture = Picture {
@@ -387,6 +402,9 @@ impl Pdf {
         let mut extras = Vec::new();
         for mask in &canvas.masks {
             extras.push(mask_form(self.allocate(1), mask));
+        }
+        for hatch in &canvas.hatches {
+            extras.push(hatch_tile(self.allocate(1), hatch, canvas.base));
         }
         let font_objects = self.register_fonts(&mut canvas);
         let coded = self.register_coded(&canvas);
@@ -654,6 +672,38 @@ fn reduced(native: u32, points: f32) -> u32 {
         wanted.max(1.0) as u32
     } else {
         native
+    }
+}
+
+/// The tile of a pattern: its front pixels, on nothing, eight to a side and
+/// 96 to the inch as Office shows them.
+fn hatch_tile(object: u32, hatch: &Hatch, base: Affine) -> Extra {
+    let mut dictionary = Vec::with_capacity(160);
+    dictionary.extend_from_slice(
+        b"/Type /Pattern /PatternType 1 /PaintType 1 /TilingType 2 /BBox [0 0 8 8] /XStep 8 /YStep 8 /Resources << >> /Matrix [",
+    );
+    for value in Affine::scale(0.75, 0.75).then(base).0 {
+        num(&mut dictionary, value);
+        dictionary.push(b' ');
+    }
+    dictionary.push(b']');
+    let mut data = Vec::new();
+    color_operator(&mut data, hatch.front, "rg");
+    for (y, row) in hatch.rows.iter().enumerate() {
+        let mut x = 0u32;
+        while x < 8 {
+            let length = (row << x).leading_ones();
+            if length > 0 {
+                let _ = writeln!(data, "{x} {y} {length} 1 re");
+            }
+            x += length.max(1);
+        }
+    }
+    data.extend_from_slice(b"f\n");
+    Extra {
+        object,
+        dictionary,
+        data,
     }
 }
 
@@ -1021,6 +1071,7 @@ impl Canvas {
             shadings: Vec::new(),
             patterns: Vec::new(),
             masks: Vec::new(),
+            hatches: Vec::new(),
             images: Vec::new(),
             uses: HashMap::new(),
             coded: Vec::new(),
@@ -1081,7 +1132,77 @@ impl Canvas {
         match paint {
             Paint::Solid(color) => self.fill_solid(path, *color, even_odd),
             Paint::Gradient(gradient) => self.fill_gradient(path, gradient, even_odd, None),
+            Paint::Pattern(hatch) => self.fill_hatch(path, hatch, even_odd),
         }
+    }
+
+    fn fill_hatch(&mut self, path: &Path, hatch: &Hatch, even_odd: bool) {
+        self.fill_solid(path, hatch.back, even_odd);
+        let alpha = unit(hatch.front.alpha);
+        if alpha <= 0.0 {
+            return;
+        }
+        let known = self.hatches.iter().position(|other| other == hatch);
+        let at = known.unwrap_or_else(|| {
+            self.hatches.push(*hatch);
+            self.hatches.len() - 1
+        });
+        self.ops.extend_from_slice(b"q\n");
+        if alpha < 0.999 {
+            let state = self.alpha_state(alpha, alpha);
+            let _ = writeln!(self.ops, "/G{state} gs");
+        }
+        let _ = writeln!(self.ops, "/Pattern cs /T{at} scn");
+        put_path(&mut self.ops, path);
+        self.ops
+            .extend_from_slice(if even_odd { b"f*\nQ\n" } else { b"f\nQ\n" });
+    }
+
+    /// Until `restore`, limits drawing to the inside of these letters, which
+    /// can still be found and copied. `line` is drawn around them first, and
+    /// what is then painted covers its inner half.
+    pub(crate) fn clip_glyphs(&mut self, runs: &[GlyphRun<'_>], line: Option<(Color, f32)>) {
+        for run in runs {
+            self.record_glyphs(run.face, run.glyphs, run.text);
+        }
+        let line = line
+            .filter(|(color, width)| unit(color.alpha) > 0.0 && width.is_finite() && *width > 0.0);
+        let mode = if let Some((color, width)) = line {
+            let state = self.alpha_state(1.0, unit(color.alpha));
+            let _ = writeln!(self.ops, "/G{state} gs");
+            color_operator(&mut self.ops, color, "RG");
+            operator(&mut self.ops, &[width], "w");
+            5
+        } else {
+            7
+        };
+        // One text object: each one that ends narrows the clip further.
+        let _ = writeln!(self.ops, "{mode} Tr\nBT");
+        for run in runs {
+            let finite = run.size.is_finite() && run.x.is_finite() && run.y.is_finite();
+            if run.glyphs.is_empty() || !finite || run.size <= 0.0 {
+                continue;
+            }
+            let _ = write!(self.ops, "/F{} ", run.face.id);
+            num(&mut self.ops, run.size);
+            self.ops.extend_from_slice(b" Tf\n");
+            let slant = if run.face.fake_italic {
+                ITALIC_SLANT
+            } else {
+                0.0
+            };
+            let used = &self.fonts[&run.face.id];
+            put_text(
+                &mut self.ops,
+                run.glyphs,
+                run.size,
+                run.x,
+                run.y,
+                slant,
+                used,
+            );
+        }
+        self.ops.extend_from_slice(b"ET\n0 Tr\n");
     }
 
     /// Until `restore`, shows what is drawn only as far as `picture`, a white
@@ -1260,6 +1381,7 @@ impl Canvas {
                 true
             }
             Paint::Gradient(gradient) => self.stroke_gradient(gradient, shade),
+            Paint::Pattern(hatch) => self.stroke_paint(&Paint::Solid(hatch.mean()), None),
         }
     }
 
@@ -1574,7 +1696,7 @@ impl Canvas {
         at
     }
 
-    fn resources(&self, masks: &[Extra], fonts: &[(u64, u32)], coded: &[u32]) -> Vec<u8> {
+    fn resources(&self, extras: &[Extra], fonts: &[(u64, u32)], coded: &[u32]) -> Vec<u8> {
         let mut out = Vec::with_capacity(256);
         out.extend_from_slice(b"<<");
         if !self.gstates.is_empty() {
@@ -1589,7 +1711,7 @@ impl Canvas {
                         num(&mut out, *stroke);
                     }
                     GState::Mask(index) => {
-                        let object = masks.get(*index).map_or(0, |extra| extra.object);
+                        let object = extras.get(*index).map_or(0, |extra| extra.object);
                         let _ = write!(
                             out,
                             "/SMask << /Type /Mask /S /Luminosity /G {object} 0 R >>"
@@ -1608,7 +1730,18 @@ impl Canvas {
             out.extend_from_slice(b" >>");
         }
         put_named(&mut out, b"Shading", b"S", &self.shadings);
-        put_named(&mut out, b"Pattern", b"P", &self.patterns);
+        if !(self.patterns.is_empty() && self.hatches.is_empty()) {
+            out.extend_from_slice(b" /Pattern <<");
+            for (at, pattern) in self.patterns.iter().enumerate() {
+                let _ = write!(out, " /P{at} ");
+                out.extend_from_slice(pattern);
+            }
+            // Their tiles come after the masks.
+            for (at, tile) in extras.iter().skip(self.masks.len()).enumerate() {
+                let _ = write!(out, " /T{at} {} 0 R", tile.object);
+            }
+            out.extend_from_slice(b" >>");
+        }
         if !fonts.is_empty() || !coded.is_empty() {
             out.extend_from_slice(b" /Font <<");
             for (at, object) in coded.iter().enumerate() {
@@ -2383,13 +2516,12 @@ mod tests {
         // 100 points is 458 pixels at 330 to the inch.
         let first = slide_with(&store, &file, 100.0);
         assert!(
-            first.contains("/Width 2000 /Height 1000"),
-            "at once, as it is"
+            first.contains("/Width 459 /Height 230") && !first.contains("/Predictor"),
+            "at once, not packed"
         );
-        store.settle();
-        assert!(store.get("/ppt/media/x.png", (459, 230)).is_some());
+        // The next slide has the packed copy however far the packing was.
         let text = slide_with(&store, &file, 100.0);
-        assert!(text.contains("/Width 459 /Height 230") || text.contains("/Width 459 /Height 229"));
+        assert!(text.contains("/Width 459 /Height 230") && text.contains("/Predictor"));
         // Drawn so that 2000 pixels are under 25% more than needed, it is
         // kept whole, and the cut one stays for the slides that want it.
         let again = slide_with(&store, &file, 400.0);
@@ -2413,6 +2545,25 @@ mod tests {
         // The same pixels either way.
         let pixels = |text: &str| text.matches("/Width 64 /Height 32").count();
         assert_eq!(pixels(&first), pixels(&second));
+    }
+
+    #[test]
+    fn what_a_slide_gets_does_not_depend_on_what_the_store_still_holds() {
+        let file = png_with_alpha(400, 200, 128);
+        let slides = |store: Arc<Pictures>| -> Vec<String> {
+            [300.0, 40.0, 60.0, 300.0, 40.0, 60.0]
+                .map(|points| slide_with(&store, &file, points))
+                .to_vec()
+        };
+        let roomy = slides(Arc::new(Pictures::default().never_inline()));
+        // Room for some of the sizes only.
+        let packed =
+            image::pack_shared(Arc::new(image::pixels(&file).expect("pixels")), (275, 138));
+        let budget = packed.expect("packed").size() * 2;
+        let tight = slides(Arc::new(Pictures::new(budget).never_inline()));
+        let sizes = |all: &[String]| all.iter().map(String::len).collect::<Vec<_>>();
+        assert_eq!(sizes(&roomy), sizes(&tight));
+        assert!(roomy == tight);
     }
 
     #[test]
@@ -2569,21 +2720,22 @@ mod tests {
     #[test]
     fn the_store_forgets_the_oldest_when_it_is_over_budget() {
         let store = Pictures::new(100);
+        let key = |name: &str| (name.to_owned(), 1u32, 1u32);
         let packed = |size: usize| {
             let mut color = image::decode(&png_with_alpha(4, 4, 255)).expect("png");
             color.data = image::Data::Dct(vec![0; size]);
             Arc::new(image::Prepared { color, mask: None })
         };
-        store.put("a", (1, 1), &packed(40));
-        store.put("b", (1, 1), &packed(40));
+        store.keep(key("a"), &packed(40));
+        store.keep(key("b"), &packed(40));
         assert!(store.get("a", (1, 1)).is_some());
-        store.put("c", (1, 1), &packed(40));
+        store.keep(key("c"), &packed(40));
         assert!(
             store.get("b", (1, 1)).is_none(),
             "b was used least recently"
         );
         assert!(store.get("a", (1, 1)).is_some() && store.get("c", (1, 1)).is_some());
-        store.put("huge", (1, 1), &packed(80));
+        store.keep(key("huge"), &packed(80));
         assert!(store.get("huge", (1, 1)).is_none(), "too large to keep");
     }
 }

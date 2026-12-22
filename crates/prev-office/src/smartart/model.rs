@@ -40,6 +40,8 @@ pub struct Tweak<'a> {
     /// size, and elsewhere of the node's own.
     pub beside: [f32; 2],
     pub turn: f32,
+    /// Mirrored left to right, and top to bottom.
+    pub flip: [bool; 2],
     /// The author's own fill, outline and shape.
     pub format: Option<Node<'a>>,
 }
@@ -108,6 +110,8 @@ fn tweak<'a>(node: Node<'a>, set: Node<'a>) -> Tweak<'a> {
             .attribute("custAng")
             .and_then(|v| v.parse::<f32>().ok())
             .map_or(0.0, |v| v / 60_000.0),
+        flip: ["custFlipHor", "custFlipVert"]
+            .map(|name| matches!(set.attribute(name), Some("1" | "true"))),
     }
 }
 

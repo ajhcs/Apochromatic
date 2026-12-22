@@ -162,6 +162,7 @@ fn plot(from: &model::Chart, own: ChartKind, series: Vec<Series>, axes: Vec<i64>
         filled: false,
         bubble_scale: 100.0,
         labels: None,
+        tilt: None,
     }
 }
 

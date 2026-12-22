@@ -515,6 +515,16 @@ impl<'a> Theme<'a> {
             .copied()
     }
 
+    /// The bevel and depth of the effect style an `effectRef` index names.
+    pub fn solid(&self, index: i64) -> Option<Node<'a>> {
+        child(
+            *self
+                .effects
+                .get(usize::try_from(index.checked_sub(1)?).ok()?)?,
+            "sp3d",
+        )
+    }
+
     /// The `a:effectLst` of an effect style.
     pub fn effect(&self, index: i64) -> Option<Node<'a>> {
         let style = self

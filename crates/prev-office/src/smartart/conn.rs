@@ -341,7 +341,7 @@ pub fn arrow_words(name: &str, rect: [f32; 4], rot: f32) -> [f32; 4] {
     let tall = (rot.rem_euclid(180.0) - 90.0).abs() < 45.0;
     let (pw, ph) = if tall { (h, w) } else { (w, h) };
     let upright = [x + (w - pw) / 2.0, y + (h - ph) / 2.0, pw, ph];
-    super::solve::outline_area(name, &STEM_AND_HEAD, upright, rot)
+    super::solve::outline_area(name, &STEM_AND_HEAD, upright, rot, [false; 2])
 }
 
 /// A line of level and upright parts between two ports.

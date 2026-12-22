@@ -2,10 +2,14 @@
 //! and what a placeholder takes from its layout and master.
 
 pub(crate) mod draw;
+mod hatch;
+mod legacy;
 pub(crate) mod paint;
 mod recolor;
 pub(crate) mod shadow;
 mod tile;
+
+pub(crate) use draw::paint_area;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -708,6 +712,46 @@ mod tests {
             assert!(text.matches("\nf\n").count() >= 2, "{shape}");
         }
         assert!(!body("textNoShape").contains("3 Tr"));
+    }
+
+    #[test]
+    fn letters_with_a_gradient_are_a_window_onto_it() {
+        let body = |warp: &str, last: &str| {
+            text_box(&format!(
+                r#"<a:bodyPr>{warp}</a:bodyPr><a:p><a:r><a:rPr><a:gradFill><a:gsLst><a:gs pos="0"><a:srgbClr val="FF0000"/></a:gs><a:gs pos="100000"><a:srgbClr val="{last}"/></a:gs></a:gsLst><a:lin ang="0"/></a:gradFill></a:rPr><a:t>Hi</a:t></a:r></a:p>"#
+            ))
+        };
+        let text = body("", "0000FF");
+        assert!(text.contains("7 Tr") && text.contains(" Tm"));
+        assert!(text.contains("/Pattern") || text.contains(" sh"));
+        // A gradient of one color is plain text.
+        assert!(!body("", "FF0000").contains("7 Tr"));
+        let warped = body(
+            r#"<a:prstTxWarp prst="textWave1"><a:avLst/></a:prstTxWarp>"#,
+            "0000FF",
+        );
+        assert!(warped.contains("3 Tr") && warped.contains("W n"));
+        assert!(warped.contains("/Pattern") || warped.contains(" sh"));
+    }
+
+    #[test]
+    fn a_pattern_fill_repeats_its_tile() {
+        let slide = r#"<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:sp><p:nvSpPr><p:cNvPr id="2" name="s"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="635000" cy="635000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:pattFill prst="ltHorz"><a:fgClr><a:srgbClr val="FF0000"/></a:fgClr><a:bgClr><a:srgbClr val="00FF00"/></a:bgClr></a:pattFill></p:spPr></p:sp></p:spTree></p:cSld>"#;
+        let text = drawn(slide, &[]);
+        assert!(text.contains("/PatternType 1") && text.contains("/T0 scn"));
+        assert!(text.contains("0 1 0 rg") && text.contains("1 0 0 rg"));
+    }
+
+    #[test]
+    fn a_bevel_lightens_and_darkens_the_edges() {
+        let slide = |solid: &str| {
+            format!(
+                r#"<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:sp><p:nvSpPr><p:cNvPr id="2" name="s"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="635000" cy="635000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill>{solid}</p:spPr></p:sp></p:spTree></p:cSld>"#
+            )
+        };
+        let rims = |solid: &str| drawn(&slide(solid), &[]).matches("f*").count();
+        assert_eq!(rims("<a:sp3d/>"), 0);
+        assert_eq!(rims("<a:sp3d><a:bevelT/></a:sp3d>"), 6);
     }
 
     #[test]

@@ -4,6 +4,16 @@
 
 Vendored from [al1h3n/liquid-rust](https://github.com/al1h3n/liquid-rust/tree/e5558cea5c52d5c73ab4a3e01056868ab4a0d1f4) under MIT or Apache-2.0. The renderer and WGSL shaders use iced’s wgpu 27 device and the workspace’s glam 0.25. The local copy omits the standalone examples and their development dependencies. The welcome screen caches a composite until its geometry or theme changes. The UI library uses native iced drawing and adapts the same lighting and spring math to document controls.
 
+**Change:** `Material` has a `floor` and a `ceiling` for the luminance of the blurred backdrop, which `src/renderer.rs` passes on in two unused values of `light_b` and `legible` in `src/shaders/glass.wgsl` applies per pixel. The presets leave both off, so their pictures stay the same.
+
+**Why:** dark icons on a light bar could not be read over a dark photo, nor light ones on a dark bar over a white page. A backdrop inside the limits is not touched. Outside them it approaches the limit along a smooth curve, so nothing jumps while the page scrolls.
+
+## scramble-ui 0.1.0
+
+A copy of [scramble-ui](https://github.com/scrambletools/scramble-ui) with this app's glass look.
+
+**Change:** `src/legible.rs` (new) works out the limits from the scheme and from how much of the bar's color covers the backdrop, for 4.5:1 with `on_surface_variant`. `src/refract.rs` gives them to the glass of docked and floating bars. The software renderer and GPUs that cannot copy the surface have no backdrop to limit, so there the bar gets more of its own color. `src/component.rs` keeps the opacity of bars in one function, `bar_opacity`. The test is `crates/prev/src/app/bar_contrast_test.rs`, which can also write captures.
+
 ## iced_wgpu 0.14.0
 
 The local copy preserves the Scramble UI patches to iced and asks the swapchain for copy access where supported. The optional flags let Apochromatic capture the document underneath an iced toolbar, composite a frosted version with liquid-rust, and magnify just the activated controls after painting the glyphs. These copies remain on the GPU. Unsupported surfaces retain the translucent toolbar. See the two MIT licenses in the vendored directory.

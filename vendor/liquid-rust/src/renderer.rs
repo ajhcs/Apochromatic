@@ -332,7 +332,10 @@ fn material_gpu(
             0.0,
         ],
         light_a: tone_a(m.light_tone),
-        light_b: tone_b(m.light_tone),
+        light_b: {
+            let [to, amount, ..] = tone_b(m.light_tone);
+            [to, amount, m.floor * p, 1.0 + (m.ceiling - 1.0) * p]
+        },
         dark_a: tone_a(m.dark_tone),
         dark_b: tone_b(m.dark_tone),
         tint,

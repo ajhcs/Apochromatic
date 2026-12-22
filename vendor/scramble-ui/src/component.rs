@@ -57,12 +57,7 @@ fn bar<'a, Message: 'a>(
             .width(Fill)
             .align_y(Center)
             .style(|theme| {
-                let opacity = if Scheme::of(theme).dark { 0.47 } else { 0.32 };
-                super::glass::bar(
-                    theme,
-                    opacity + 0.34 * (0.25 - floating_transparency()),
-                    0.0,
-                )
+                super::glass::bar(theme, bar_opacity(false, Scheme::of(theme).dark), 0.0)
             });
         return super::refract::bar(controls.into());
     }
@@ -74,11 +69,21 @@ fn bar<'a, Message: 'a>(
         .style(|theme: &Theme| {
             super::glass::bar(
                 theme,
-                0.14 + 0.45 * (1.0 - floating_transparency()),
+                bar_opacity(true, Scheme::of(theme).dark),
                 FLOATING_TOOLBAR_HEIGHT / 2.0,
             )
         });
     super::refract::bar(controls.into())
+}
+
+/// How much of a bar's own color covers the glass behind it.
+pub(crate) fn bar_opacity(floating: bool, dark: bool) -> f32 {
+    if floating {
+        0.14 + 0.45 * (1.0 - floating_transparency())
+    } else {
+        let opacity = if dark { 0.47 } else { 0.32 };
+        opacity + 0.34 * (0.25 - floating_transparency())
+    }
 }
 
 static FLOATING_BARS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);

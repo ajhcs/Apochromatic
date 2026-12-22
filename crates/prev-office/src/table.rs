@@ -144,6 +144,7 @@ pub fn draw<'a>(
     // Rows are at least as tall as their text; a cell over several rows
     // adds what is missing to its last row.
     let mut tall: Vec<(usize, usize, f32)> = Vec::new();
+    let mut turned: Vec<(usize, usize, text::Body<'_>)> = Vec::new();
     for (r, row) in grid.iter().enumerate() {
         for (c, cell) in row.iter().enumerate() {
             let (
@@ -160,28 +161,35 @@ pub fn draw<'a>(
             let Some(text_body_node) = child(*node, "txBody") else {
                 continue;
             };
-            let turned = child(*node, "tcPr")
+            let width: f32 = widths[c..(c + cs).min(widths.len())].iter().sum();
+            let body = text_body(text_body_node, style, defaults);
+            let vertical = child(*node, "tcPr")
                 .and_then(|properties| properties.attribute("vert"))
                 .is_some_and(|vert| turn_of(vert) != 0.0);
-            let body = text_body(text_body_node, style, defaults);
-            if turned {
-                // The line runs down the cell, so the row grows to the
-                // length of the text on one line, up to a limit.
-                tall.push((r, *rs, line_length(render, &body)));
-                continue;
+            if vertical {
+                turned.push((r, *rs, body));
+            } else {
+                tall.push((r, *rs, text::height(render, &body, width)));
             }
-            let width: f32 = widths[c..(c + cs).min(widths.len())].iter().sum();
-            let needed = text::height(render, &body, width);
-            tall.push((r, *rs, needed));
         }
     }
     tall.sort_by_key(|(_, rows, _)| *rows);
-    for (r, rs, needed) in tall {
+    let mut grow = |r: usize, rs: usize, needed: &dyn Fn(f32) -> f32| {
         let last = (r + rs).min(heights.len()).saturating_sub(1);
         let have: f32 = heights[r..=last].iter().sum();
+        let needed = needed(have);
         if needed.is_finite() && needed > have {
             heights[last] += needed - have;
         }
+    };
+    for (r, rs, needed) in tall {
+        grow(r, rs, &|_| needed);
+    }
+    // Turned text wraps at the height the other cells leave it, whether its
+    // lines then fit beside each other or not: a frame PowerPoint saved is as
+    // tall as its level text alone needs. Only a word makes room for itself.
+    for (r, rs, body) in &turned {
+        grow(*r, *rs, &|have| room_for_words(render, body, have));
     }
     let mut ys = vec![area.y];
     for height in &heights {
@@ -661,23 +669,31 @@ fn load_style(render: &Render<'_>, palette: &Palette, id: &str) -> StyleDef {
     builtin(palette, id)
 }
 
-/// The fill a table style puts under the whole table: the theme fill its
-/// `tblBg` names, painted over `area`.
-/// How long the text runs on one line, found by narrowing the width until a
-/// line has to break. Longer than `LONGEST_TURNED_LINE` counts as that.
-fn line_length(render: &Render<'_>, body: &text::Body<'_>) -> f32 {
-    let one_line = text::height(render, body, 10_000.0);
-    if !one_line.is_finite() || text::height(render, body, LONGEST_TURNED_LINE) <= one_line + 0.01 {
-        return one_line_width(render, body, one_line);
+/// The line length, `have` or more, at which turned text has no more lines
+/// than words. No more than `LONGEST_TURNED_LINE` is given.
+fn room_for_words(render: &Render<'_>, body: &text::Body<'_>, have: f32) -> f32 {
+    let (mut lines, mut words) = (0, 0);
+    for paragraph in children(body.node, "p") {
+        lines += 1 + children(paragraph, "br").count();
+        words += paragraph
+            .descendants()
+            .filter(|node| node.tag_name().name() == "t")
+            .filter_map(|node| node.text())
+            .map(|text| text.split_whitespace().count())
+            .sum::<usize>();
     }
-    LONGEST_TURNED_LINE
-}
-
-fn one_line_width(render: &Render<'_>, body: &text::Body<'_>, one_line: f32) -> f32 {
-    let (mut low, mut high) = (1.0_f32, LONGEST_TURNED_LINE);
+    let [_, top, _, bottom] = body.insets.unwrap_or_default();
+    let unbroken = text::height(render, body, 10_000.0);
+    let line = (unbroken - top - bottom) / lines.max(1) as f32;
+    let most = unbroken + line * words.saturating_sub(lines) as f32 + 0.01;
+    let whole = |length: f32| text::height(render, body, length) <= most;
+    if have >= LONGEST_TURNED_LINE || words == 0 || whole(have) {
+        return have;
+    }
+    let (mut low, mut high) = (have, LONGEST_TURNED_LINE);
     for _ in 0..10 {
         let middle = (low + high) / 2.0;
-        if text::height(render, body, middle) <= one_line + 0.01 {
+        if whole(middle) {
             high = middle;
         } else {
             low = middle;
@@ -686,6 +702,8 @@ fn one_line_width(render: &Render<'_>, body: &text::Body<'_>, one_line: f32) -> 
     high
 }
 
+/// The fill a table style puts under the whole table: the theme fill its
+/// `tblBg` names, painted over `area`.
 fn style_background(
     render: &Render<'_>,
     palette: &Palette,

@@ -73,6 +73,25 @@ pub enum Segment {
 pub struct Path(pub Vec<Segment>);
 
 impl Path {
+    /// The same outline, further right by `x` and down by `y`.
+    pub fn moved(&self, x: f32, y: f32) -> Self {
+        let go = |p: Point| Point {
+            x: p.x + x,
+            y: p.y + y,
+        };
+        Self(
+            self.0
+                .iter()
+                .map(|step| match *step {
+                    Segment::Move(p) => Segment::Move(go(p)),
+                    Segment::Line(p) => Segment::Line(go(p)),
+                    Segment::Curve(a, b, p) => Segment::Curve(go(a), go(b), go(p)),
+                    Segment::Close => Segment::Close,
+                })
+                .collect(),
+        )
+    }
+
     pub fn rect(rect: Rect) -> Self {
         let at = |x, y| Point { x, y };
         let (right, bottom) = (rect.x + rect.width, rect.y + rect.height);
@@ -113,6 +132,31 @@ impl Color {
 pub enum Paint {
     Solid(Color),
     Gradient(Gradient),
+    Pattern(Hatch),
+}
+
+/// A small two color pattern repeated over an area.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Hatch {
+    /// Eight rows of eight pixels from the top, the leftmost the high bit;
+    /// set ones are `front`.
+    pub rows: [u8; 8],
+    pub front: Color,
+    pub back: Color,
+}
+
+impl Hatch {
+    /// The color it has from afar.
+    pub fn mean(&self) -> Color {
+        let ink = self.rows.iter().map(|row| row.count_ones()).sum::<u32>() as f32 / 64.0;
+        let blend = |back: f32, front: f32| back + (front - back) * ink;
+        Color {
+            red: blend(self.back.red, self.front.red),
+            green: blend(self.back.green, self.front.green),
+            blue: blend(self.back.blue, self.front.blue),
+            alpha: blend(self.back.alpha, self.front.alpha),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
