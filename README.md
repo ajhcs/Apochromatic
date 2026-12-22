@@ -12,27 +12,49 @@ That’s our vision for Apochromatic, a native Rust viewer for **Windows, Linux,
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/apochromatic-dark.png">
-  <img alt="Apochromatic showing a PDF with handwritten marks and a compact markup toolbar" src="docs/screenshots/apochromatic-light.png" width="100%">
+  <img alt="A PDF with handwritten marks under a flat, compact markup toolbar" src="docs/screenshots/apochromatic-light.png" width="100%">
+</picture>
+
+One app and one set of tools, whatever the file. A slide deck, a spreadsheet with millions of rows, a camera RAW and a novel open the same way, and you find everything in the same place.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/formats-dark.png">
+  <img alt="A slide deck, a Word report, a spreadsheet and a photo, each in its own window with the same toolbar" src="docs/screenshots/formats-light.png" width="100%">
 </picture>
 
 ## What opens today
 
-| Kind | Formats |
-| --- | --- |
-| Documents | PDF, Markdown, reStructuredText, AsciiDoc, TeX source, UTF-8 text |
-| Books and web pages | EPUB, MOBI and Kindle (`.mobi`, `.azw`, `.azw3`), FictionBook (`.fb2`), HTML, view only (HTML source can be edited) |
-| Presentations | PowerPoint (`.pptx`, `.pptm`, `.ppsx`, `.ppsm`, `.potx`, `.potm`) and Keynote (`.key`), view only |
-| Text documents | Word (`.docx`, `.docm`, `.dotx`, `.dotm`) and Pages (`.pages`), view only |
-| DjVu | `.djvu`, `.djv`, view only |
-| PostScript | `.ps`, `.eps`, view only |
-| TeX output | `.dvi`, view only |
-| Spreadsheets | Excel (`.xlsx`, `.xlsm`, `.xltx`, `.xltm`, `.xlsb`, `.xls`), delimited text (`.csv`, `.tsv`), Parquet, SPSS (`.sav`, `.zsav`, `.por`), Stata (`.dta`) and Numbers (`.numbers`), view only |
-| Images | JPEG, PNG, GIF, WebP, HEIC, AVIF, TIFF, BMP, SVG, ICO, TGA, PNM, QOI, JPEG 2000, JPEG XL, Farbfeld |
-| Photography and design | Camera RAW, OpenEXR, Radiance HDR, Photoshop PSD |
-| Comics and diagrams | CBZ, Mermaid |
-| Medical images | Single-frame DICOM Part 10 previews |
+More than 140 file extensions, read by the app itself. No Office, no browser engine and no converter runs in the background.
 
-Support varies by format. See [preview limits and export behavior](docs/GUIDE.md#preview-formats).
+| Kind | Formats | What you can do |
+| --- | --- | --- |
+| **PDF** | `pdf` | View, search, mark up, sign, redact, arrange pages, export |
+| **Presentations** | PowerPoint `pptx` `pptm` `ppsx` `ppsm` `potx` `potm`<br>Keynote `key` | View, search, print, export |
+| **Documents** | Word `docx` `docm` `dotx` `dotm`<br>Pages `pages` | View, search, print, export |
+| **Spreadsheets** | Excel `xlsx` `xlsm` `xltx` `xltm` `xlsb` `xls`<br>Numbers `numbers`<br>Delimited text `csv` `tsv` `tab` | View, search, export as CSV |
+| **Datasets** | Parquet `parquet`<br>SPSS `sav` `zsav` `por`<br>Stata `dta` | View, search, export as CSV |
+| **Books and comics** | EPUB `epub`<br>Kindle and MOBI `mobi` `azw` `azw3` `prc`<br>FictionBook `fb2`<br>Comics `cbz` | Read and export; search in books |
+| **Web pages** | `html` `htm` `xhtml` | Read as pages, or edit the source |
+| **Print and scans** | PostScript `ps` `eps` `epsf`<br>DjVu `djvu` `djv`<br>TeX output `dvi` | View, search, print, export |
+| **Markup languages** | Markdown `md` `markdown`<br>reStructuredText `rst`<br>AsciiDoc `adoc` `asciidoc`<br>TeX `tex` `ltx` | Formatted view and source editor; TeX as source |
+| **Diagrams and vectors** | SVG `svg` `svgz`<br>Mermaid `mmd` `mermaid` | View, export |
+| **Images** | `png` `jpg` `jpeg` `jpe` `jfif` `gif` `webp` `heic` `heif` `avif` `tif` `tiff` `bmp` `ico` `tga` `pnm` `pbm` `pgm` `ppm` `qoi` `ff` `jp2` `jxl` | View, crop, adjust, mark up, convert |
+| **Design and HDR** | Photoshop `psd`<br>OpenEXR `exr`<br>Radiance `hdr` | View, convert |
+| **Camera RAW** | `3fr` `arw` `cr2` `cr3` `crw` `dcr` `dng` `erf` `iiq` `kdc` `mef` `mos` `mrw` `nef` `nrw` `orf` `pef` `raf` `rw2` `rwl` `sr2` `srf` `srw` `x3f` | View, adjust, convert |
+| **Medical images** | Single-frame DICOM `dcm` `dicom` | View. Not for diagnosis |
+| **Text and code** | `txt` `text` `log` `conf` `cfg` `ini` `toml` `yaml` `yml` `json` `xml` `css` `js` `ts` `rs` `py` `rb` `go` `c` `h` `cpp` `hpp` `java` `kt` `swift` `sh` `bash` `zsh` `fish` `ps1` `bat` `sql` `lua` `org`, and other plain text | Edit, with Vim motions if you like |
+
+Office, Apple, book and data files are view only and are never written to. Older Word and PowerPoint files (`doc`, `ppt`), RTF, OpenDocument and password-protected files do not open yet. Support varies by format: see [what each one shows](docs/GUIDE.md#preview-formats).
+
+<!-- speed -->
+
+## Design
+
+- **Your file is the only loud thing on screen.** Flat bars, neutral greys, one thin line. Buttons, menus and panels change in a single frame and never animate.
+- **Our own icons.** About 100, drawn for this app on one grid with one stroke.
+- **Same tools, same place.** Zoom sits in the middle and export on the right, for a deck as for a photo.
+- **Light on your computer.** An idle window draws nothing. On Windows, the start window does not use the graphics card at all.
+- **Yours to read in.** Light and dark themes, right-to-left layouts, keyboard shortcuts and 38 languages.
 
 ## Try it
 
