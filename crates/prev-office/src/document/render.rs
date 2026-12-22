@@ -1,12 +1,14 @@
 //! Marks on a page written into a one page PDF.
 
+use std::sync::Arc;
+
 use super::drawing::{Content, Drawing};
 use super::marks::{Item, Mark};
 use super::model::Link;
 use super::shared::Shared;
 use super::vml;
 use crate::geometry::preset_outline;
-use crate::package;
+use crate::package::{self, Relations};
 use crate::pdf::{Canvas, Pdf};
 use crate::slide::draw::{self, DrawingJob};
 use crate::types::{
@@ -19,6 +21,9 @@ pub struct Found {
     pub area: Rect,
     pub target: Link,
 }
+
+/// Farther than any page is wide, for what is cut only above and below.
+const SIDEWAYS: f32 = 5_000.0;
 
 fn finite(rect: &Rect) -> bool {
     [rect.x, rect.y, rect.width, rect.height]
@@ -119,12 +124,20 @@ fn draw_mark(
                 });
             }
         }
-        Mark::Placed { items, to } => {
+        Mark::Placed { items, to, cut } => {
             if !to.0.iter().all(|v| v.is_finite()) {
                 return;
             }
             canvas.save();
             canvas.transform(*to);
+            if let Some((from, until)) = cut {
+                canvas.clip(&Path::rect(Rect {
+                    x: -SIDEWAYS,
+                    y: *from,
+                    width: 2.0 * SIDEWAYS,
+                    height: until - from,
+                }));
+            }
             let first = links.len();
             for item in items {
                 draw_mark(shared, pdf, canvas, &item.mark, links);
@@ -186,15 +199,7 @@ fn draw_drawing(
     let Content::Vml(shapes) = &drawing.content else {
         let (xml, _) = drawing.part.element(drawing.start, drawing.end);
         if let Some(document) = package::parse(&xml) {
-            let job = DrawingJob {
-                package: &shared.package,
-                fonts: &shared.fonts,
-                palette: &shared.theme,
-                theme: shared.theme_part.as_deref(),
-                relations: drawing.part.rels.clone(),
-                pdf,
-                canvas,
-            };
+            let job = job(shared, drawing.part.rels.clone(), pdf, canvas);
             draw::drawing(job, document.root_element(), area);
         }
         return;
@@ -219,7 +224,13 @@ fn draw_vml(shared: &Shared, pdf: &mut Pdf, canvas: &mut Canvas, kind: &vml::Kin
             draw_image(shared, pdf, canvas, part, (rect, *crop), *alpha);
         }
         vml::Kind::Outline { form, fill, line } => {
-            let fill = fill.as_ref().map(|fill| paint_of(fill, rect));
+            if let Some(vml::Fill::Picture { id, tiled, rels }) = fill {
+                canvas.save();
+                canvas.clip(&whole_path(form, rect));
+                draw_filling(shared, pdf, canvas, (id, *tiled, rels), rect);
+                canvas.restore();
+            }
+            let fill = fill.as_ref().and_then(|fill| paint_of(fill, rect));
             draw_shape(canvas, form, rect, fill.as_ref(), *line);
         }
         vml::Kind::Words {
@@ -283,9 +294,10 @@ fn draw_image(
 }
 
 /// The paint for a shape that fills `rect`, from its own top left.
-fn paint_of(fill: &vml::Fill, rect: Rect) -> Paint {
+fn paint_of(fill: &vml::Fill, rect: Rect) -> Option<Paint> {
     let (stops, kind) = match fill {
-        vml::Fill::Plain(color) => return Paint::Solid(*color),
+        vml::Fill::Plain(color) => return Some(Paint::Solid(*color)),
+        vml::Fill::Picture { .. } => return None,
         vml::Fill::Linear(stops, angle) => {
             let (sin, cos) = angle.to_radians().sin_cos();
             let reach = (rect.width * sin).abs() + (rect.height * cos).abs();
@@ -307,10 +319,71 @@ fn paint_of(fill: &vml::Fill, rect: Rect) -> Paint {
             (stops, GradientKind::Radial { center, radius })
         }
     };
-    Paint::Gradient(Gradient {
+    Some(Paint::Gradient(Gradient {
         stops: stops.clone(),
         kind,
-    })
+    }))
+}
+
+/// The filled parts of a shape in `rect` as one path.
+fn whole_path(form: &vml::Form, rect: Rect) -> Path {
+    let mut segments = Vec::new();
+    match form {
+        vml::Form::Preset(name) => {
+            let outline = preset_outline(name, &[], rect.width, rect.height);
+            for part in outline.parts.into_iter().filter(|part| part.fill.is_some()) {
+                segments.extend(part.path.0);
+            }
+        }
+        vml::Form::Own(pieces) => {
+            for piece in pieces.iter().filter(|piece| piece.filled) {
+                segments.extend(stretched(&piece.path, rect.width, rect.height).0);
+            }
+        }
+    }
+    let to = |point: &Point| Point {
+        x: point.x + rect.x,
+        y: point.y + rect.y,
+    };
+    moved(&Path(segments), to)
+}
+
+/// Fills `rect` with a picture, by the code that does so for DrawingML.
+fn draw_filling(
+    shared: &Shared,
+    pdf: &mut Pdf,
+    canvas: &mut Canvas,
+    (id, tiled, rels): (&str, bool, &Arc<Relations>),
+    rect: Rect,
+) {
+    if id.contains(['"', '<', '&']) {
+        return;
+    }
+    let way = if tiled { "tile" } else { "stretch" };
+    let xml = format!(
+        r#"<d xmlns:r="urn:r/relationships"><graphicData><wsp><spPr><xfrm><off x="0" y="0"/><ext cx="100" cy="100"/></xfrm><prstGeom prst="rect"/><blipFill><blip r:embed="{id}"/><{way}/></blipFill></spPr></wsp></graphicData></d>"#
+    );
+    if let Some(document) = package::parse(&xml) {
+        let job = job(shared, rels.clone(), pdf, canvas);
+        draw::drawing(job, document.root_element(), rect);
+    }
+}
+
+fn job<'a>(
+    shared: &'a Shared,
+    relations: Arc<Relations>,
+    pdf: &'a mut Pdf,
+    canvas: &'a mut Canvas,
+) -> DrawingJob<'a> {
+    DrawingJob {
+        package: &shared.package,
+        fonts: &shared.fonts,
+        palette: &shared.theme,
+        theme: shared.theme_part.as_deref(),
+        relations,
+        pdf,
+        canvas,
+    }
 }
 
 fn draw_shape(
@@ -346,10 +419,13 @@ fn draw_shape(
 
 /// A path in shares of a shape, in points for a shape of this size.
 fn stretched(path: &Path, width: f32, height: f32) -> Path {
-    let at = |point: &Point| Point {
+    moved(path, |point| Point {
         x: point.x * width,
         y: point.y * height,
-    };
+    })
+}
+
+fn moved(path: &Path, at: impl Fn(&Point) -> Point) -> Path {
     let segments = path.0.iter().map(|segment| match segment {
         Segment::Move(to) => Segment::Move(at(to)),
         Segment::Line(to) => Segment::Line(at(to)),

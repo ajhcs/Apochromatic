@@ -800,6 +800,7 @@ fn paint_cell(
             mark: Mark::Placed {
                 items: cell.frag.items.clone(),
                 to: Affine::rotate(angle).then(Affine::translate(at.0, at.1)),
+                cut: None,
             },
         });
         return;

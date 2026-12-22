@@ -1524,6 +1524,7 @@ impl<'p> Shaped<'p> {
                 Mark::Placed {
                     items,
                     to: Affine::IDENTITY,
+                    cut: None,
                 }
             }
         };

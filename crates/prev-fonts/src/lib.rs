@@ -610,6 +610,12 @@ impl Face {
             .flatten()
     }
 
+    /// How wide a glyph is by itself, as a share of the font size.
+    pub fn advance(&self, glyph: u16) -> Option<f32> {
+        let units = self.with_parsed(|face| face.glyph_hor_advance(GlyphId(glyph)))??;
+        Some(f32::from(units) / f32::from(self.units_per_em.max(1)))
+    }
+
     /// The outline of a glyph, for letters drawn as shapes. Lengths are shares
     /// of the font size and `y` is up. `None` for one that shows nothing.
     pub fn outline(&self, glyph: u16) -> Option<Vec<Stroke>> {

@@ -6,6 +6,7 @@
 use std::sync::Arc;
 
 use super::body::{Env, blocks};
+use super::chain;
 use super::model::{Anchor, Block, Link, Place, Relative, Wrap};
 use super::shared::PartText;
 use super::vml;
@@ -53,6 +54,10 @@ pub struct TextBox {
     pub anchor: u8,
     /// Quarter turns of the text, clockwise.
     pub turns: i8,
+    /// The shape is as tall as its text, so nothing of that is cut off.
+    pub fits: bool,
+    /// For text that runs through several shapes: the room in those before.
+    pub chain: Option<Vec<f32>>,
 }
 
 /// Reads the `w:drawing` between `start` and `end` of a part.
@@ -157,7 +162,7 @@ impl Drawing {
     /// The boxes of text in the drawing when it is drawn in `area`.
     pub fn text_boxes(&self, env: &Env<'_>, area: Rect) -> Vec<TextBox> {
         let source = &self.part.text[self.start..self.end];
-        if !source.contains("txbxContent") {
+        if !source.contains("txbxContent") && !source.contains("linkedTxbx") {
             return Vec::new();
         }
         let env = Env {
@@ -182,8 +187,22 @@ impl Drawing {
             .into_iter()
             .filter(|found| word_art::bent(found.shape).is_none())
             .filter_map(|found| {
-                let content = child(child(found.shape, "txbx")?, "txbxContent")?;
-                let mut blocks = text_at(&env, content.range().start - offset + self.start);
+                let text = &self.part.text;
+                let (mut blocks, chain) = match child(found.shape, "linkedTxbx") {
+                    Some(link) => {
+                        let (at, rooms) = chain::start(text, link)?;
+                        (text_at(&env, at), Some(rooms))
+                    }
+                    None => {
+                        let holder = child(found.shape, "txbx")?;
+                        let content = child(holder, "txbxContent")?;
+                        let chained = holder
+                            .attribute("id")
+                            .is_some_and(|id| chain::follows(text, id));
+                        let at = content.range().start - offset + self.start;
+                        (text_at(&env, at), chained.then(Vec::new))
+                    }
+                };
                 let color = child(found.shape, "style")
                     .and_then(|style| child(style, "fontRef"))
                     .and_then(|font| env.theme.color(font, None));
@@ -212,6 +231,8 @@ impl Drawing {
                         Some("b") => 2,
                         _ => 0,
                     },
+                    fits: body.is_some_and(|body| child(body, "spAutoFit").is_some()),
+                    chain,
                     turns: match body.and_then(|body| body.attribute("vert")) {
                         Some("vert" | "eaVert") => 1,
                         Some("vert270") => -1,
@@ -249,6 +270,8 @@ fn vml_box(shape: &vml::Shape, env: &Env<'_>, area: Rect, size: (f32, f32)) -> O
         insets: text.insets,
         anchor: text.anchor,
         turns: text.turns,
+        fits: text.fits,
+        chain: None,
     })
 }
 

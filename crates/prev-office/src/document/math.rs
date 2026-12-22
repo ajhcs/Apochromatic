@@ -371,7 +371,11 @@ impl Set {
     /// Draws all of it through `to`.
     fn place(&mut self, to: Affine) {
         let items = std::mem::take(&mut self.items);
-        self.items = vec![item(Mark::Placed { items, to })];
+        self.items = vec![item(Mark::Placed {
+            items,
+            to,
+            cut: None,
+        })];
     }
 }
 

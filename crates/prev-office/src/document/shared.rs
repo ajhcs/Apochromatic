@@ -8,10 +8,12 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use prev_fonts::{Face, FontBook, Style};
 
 use super::body::{Env, blocks};
+use super::drawing::Drawing;
 use super::model::Block;
 use super::numbering::Numbering;
 use super::props::{NoteNumbers, PartKind, PartWhich, SectPr, parse_sectpr};
 use super::styles::Styles;
+use super::vml;
 use super::xml::{Event, Reader};
 use crate::color::{Palette, hex};
 use crate::package::{self, Package, Relations, attr_ns, children};
@@ -245,6 +247,8 @@ pub struct Shared {
     pub theme_part: Option<Arc<str>>,
     /// The colour of every page.
     pub background: Option<Color>,
+    /// The shades or the picture over that colour.
+    pub background_fill: Option<Arc<Drawing>>,
     pub settings: Settings,
     pub fonts: Fonts,
     pub stated_pages: Option<u32>,
@@ -298,15 +302,26 @@ impl Shared {
             let end = text[at..].find('<')?;
             text[at..at + end].trim().parse().ok()
         });
+        let body = Arc::new(PartText::new(text, rels));
+        let background_fill = settings
+            .background
+            .then(|| {
+                let head = &body.text[..body.text.find("<w:body")?];
+                let start = head.find("<w:background")?;
+                let end = head.find("</w:background>")? + "</w:background>".len();
+                vml::background(&body, start, end).map(Arc::new)
+            })
+            .flatten();
         Ok(Self {
             fonts: Fonts::new(book, package.clone(), embedded),
             package,
-            body: Arc::new(PartText::new(text, rels)),
+            body,
             styles,
             numbering,
             theme,
             theme_part,
             background,
+            background_fill,
             settings,
             stated_pages,
             scan: Mutex::default(),

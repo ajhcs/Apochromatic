@@ -9,7 +9,7 @@ use super::props::Name;
 use super::shared::PartText;
 use super::vml_path::{self, Piece};
 use crate::color::{hex, preset_color};
-use crate::package::{self, Node, attr_ns, child};
+use crate::package::{self, Node, Relations, attr_ns, child};
 use crate::types::{Color, Rect};
 
 const MAX_SHAPES: usize = 5_000;
@@ -79,6 +79,12 @@ pub enum Fill {
     Linear(Vec<(f32, Color)>, f32),
     /// From the middle outwards.
     Radial(Vec<(f32, Color)>),
+    /// The picture with this id, once over the shape or side by side.
+    Picture {
+        id: String,
+        tiled: bool,
+        rels: Arc<Relations>,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -89,6 +95,8 @@ pub struct Text {
     /// 0 for the top, 1 for the middle and 2 for the bottom.
     pub anchor: u8,
     pub turns: i8,
+    /// The shape is as tall as its text.
+    pub fits: bool,
 }
 
 /// Lengths of a group's children in points.
@@ -278,6 +286,7 @@ fn collect(
                 Some("bottom" | "bottom-center") => 2,
                 _ => 0,
             },
+            fits: layout.get("mso-fit-shape-to-text").is_some_and(on),
             turns: match (layout.get("layout-flow"), layout.get("mso-layout-flow-alt")) {
                 (Some("vertical"), Some("bottom-to-top")) => -1,
                 (Some("vertical"), _) => 1,
@@ -343,7 +352,7 @@ fn kind_of(part: &PartText, node: Node<'_>) -> Option<Kind> {
         });
     }
     let form = match node.tag_name().name() {
-        "rect" => Form::Preset("rect"),
+        "rect" | "background" => Form::Preset("rect"),
         "roundrect" => Form::Preset("roundRect"),
         "oval" => Form::Preset("ellipse"),
         "line" => Form::Preset("line"),
@@ -351,7 +360,8 @@ fn kind_of(part: &PartText, node: Node<'_>) -> Option<Kind> {
         _ => return None,
     };
     let stroke_node = child(node, "stroke");
-    let stroked = node.attribute("stroked").is_none_or(on)
+    let stroked = node.tag_name().name() != "background"
+        && node.attribute("stroked").is_none_or(on)
         && stroke_node
             .and_then(|stroke| stroke.attribute("on"))
             .is_none_or(on);
@@ -361,7 +371,8 @@ fn kind_of(part: &PartText, node: Node<'_>) -> Option<Kind> {
         (weight.unwrap_or(0.75).clamp(0.0, 200.0), color)
     });
     let open = matches!(form, Form::Preset("line"));
-    let shaded = fill_node.and_then(|node| gradient(node, fill));
+    let shaded =
+        fill_node.and_then(|node| picture_fill(part, node).or_else(|| gradient(node, fill)));
     Some(Kind::Outline {
         form,
         fill: (filled && !open).then(|| shaded.unwrap_or(Fill::Plain(fill))),
@@ -409,6 +420,55 @@ fn type_of(text: &str, id: &str) -> Option<(usize, usize)> {
         from = start + end;
     }
     None
+}
+
+fn picture_fill(part: &PartText, node: Node<'_>) -> Option<Fill> {
+    let tiled = match node.attribute("type")? {
+        "frame" => false,
+        "tile" | "pattern" => true,
+        _ => return None,
+    };
+    let id = attr_ns(node, "id").or_else(|| attr_ns(node, "relid"))?;
+    part.rels.part(id)?;
+    Some(Fill::Picture {
+        id: id.to_string(),
+        tiled,
+        rels: part.rels.clone(),
+    })
+}
+
+/// What the `v:background` between `start` and `end` fills a page with, a
+/// point large until it is placed.
+pub fn background(part: &Arc<PartText>, start: usize, end: usize) -> Option<Drawing> {
+    let (xml, _) = part.element(start, end);
+    let document = package::parse(&xml)?;
+    let node = document.root_element().first_element_child()?;
+    let kind = kind_of(part, child(node, "background")?)?;
+    let rect = Rect {
+        x: 0.0,
+        y: 0.0,
+        width: 1.0,
+        height: 1.0,
+    };
+    let shape = Shape {
+        rect,
+        rotation: 0.0,
+        flip: [false; 2],
+        kind,
+        text: None,
+    };
+    Some(Drawing {
+        width: 1.0,
+        height: 1.0,
+        share: [None; 2],
+        whole_line: false,
+        content: Content::Vml(vec![shape]),
+        anchor: None,
+        link: None,
+        part: part.clone(),
+        start,
+        end,
+    })
 }
 
 /// The colours of a `v:fill` that runs from one to another.
@@ -668,6 +728,22 @@ mod tests {
         };
         assert_eq!((pieces.len(), stops.len(), *angle), (1, 2, 180.0));
         assert_eq!(stops[0].1, Color::rgb(1.0, 0.0, 0.0));
+    }
+
+    #[test]
+    fn a_page_is_filled_with_a_picture_only_when_the_file_has_it() {
+        let text = r##"<w:document xmlns:w="w" xmlns:v="v" xmlns:r="urn:r/relationships"><w:background w:color="FFFFFF"><v:background fillcolor="#ffc"><v:fill r:id="rId2" type="tile"/></v:background></w:background></w:document>"##;
+        let part = Arc::new(PartText::new(Arc::from(text), Arc::default()));
+        let start = text.find("<w:background").unwrap();
+        let end = text.find("</w:document>").unwrap();
+        let drawing = background(&part, start, end).unwrap();
+        let Content::Vml(shapes) = &drawing.content else {
+            panic!("not VML");
+        };
+        let Kind::Outline { fill, line, .. } = &shapes[0].kind else {
+            panic!("not an outline");
+        };
+        assert!(matches!(fill, Some(Fill::Plain(_))) && line.is_none());
     }
 
     #[test]

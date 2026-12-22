@@ -6,6 +6,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use super::chain;
 use super::drawing::{Drawing, TextBox};
 use super::floats::{Beside, Excl};
 use super::marks::{Item, Mark, shift_all};
@@ -495,7 +496,20 @@ impl super::flow::Engine<'_> {
             origin: None,
         };
         let frag = self.frag(&place.blocks, length.max(1.0), &mut inner);
+        let start = place
+            .chain
+            .as_deref()
+            .map(|rooms| chain::reached(&frag.cuts, rooms));
+        let (from, until) = match start {
+            Some(from) if frag.height <= from + room => (from, from + room),
+            Some(from) => (from, chain::reached(&frag.cuts, &[from + room])),
+            None => (0.0, room),
+        };
+        // Text that does not fit is cut off at the edge of the room for it.
+        let cut = (start.is_some() || !place.fits && frag.height > room + 1.0 && room > 1.0)
+            .then_some((from, until));
         let shift = match place.anchor {
+            _ if start.is_some() => -from,
             1 => ((room - frag.height) / 2.0).max(0.0),
             2 => (room - frag.height).max(0.0),
             _ => 0.0,
@@ -511,6 +525,7 @@ impl super::flow::Engine<'_> {
             mark: Mark::Placed {
                 items: frag.items,
                 to: to_box.then(place.to_page),
+                cut,
             },
         }
     }

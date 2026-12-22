@@ -120,17 +120,28 @@ impl Engine<'_> {
     }
 
     fn page_background(&mut self) {
+        let rect = Rect {
+            x: 0.0,
+            y: 0.0,
+            width: self.pg.width,
+            height: self.pg.height,
+        };
         if let Some(color) = self.sh.background.filter(|_| self.emit) {
-            let rect = Rect {
-                x: 0.0,
-                y: 0.0,
-                width: self.pg.width,
-                height: self.pg.height,
-            };
             self.pg.back.push(Item {
                 top: 0.0,
                 bottom: rect.height,
                 mark: Mark::Rect { rect, color },
+            });
+        }
+        if let Some(drawing) = self.sh.background_fill.as_ref().filter(|_| self.emit) {
+            self.pg.back.push(Item {
+                top: 0.0,
+                bottom: rect.height,
+                mark: Mark::Drawing {
+                    drawing: drawing.clone(),
+                    rect,
+                    text: Vec::new(),
+                },
             });
         }
         if let Some(borders) = self.pg.sect.page_borders.filter(|_| self.emit) {
