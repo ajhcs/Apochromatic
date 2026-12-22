@@ -87,6 +87,8 @@ impl Fake {
             fields: Default::default(),
             column_width: None,
             row_height: None,
+            digit_width: None,
+            text: None,
             widths: vec![
                 (0..1, 76.0),
                 (1..2, 190.0),

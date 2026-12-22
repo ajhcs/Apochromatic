@@ -116,7 +116,7 @@ impl Card {
             self.whole.get(..4096).unwrap_or(&self.whole),
             room,
             Type::BodyLarge.size().0,
-            false,
+            text::interface(false),
             (most / LINE).ceil() as usize + 1,
         );
         (lines.len() as f32 * LINE + 4.0).min(most)

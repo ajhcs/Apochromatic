@@ -10,9 +10,10 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use iced::Size;
-use prev_sheet::{Column, Count, Layout, Merged, Row, Shape, Style, StyleId};
+use prev_sheet::{Column, Count, Layout, Merged, Row, Shape, Style, StyleId, UsualText};
 
 use super::cache::Cache;
+use super::faces::Typeface;
 use super::text;
 
 /// The sizes the zoom steps through, as the Markdown window's do.
@@ -23,8 +24,14 @@ pub const NORMAL_ZOOM: usize = 3;
 pub const ROW_HEIGHT: f32 = 26.0;
 pub const HEADER_HEIGHT: f32 = 26.0;
 pub const TEXT_SIZE: f32 = 14.0;
+const LINE_HEIGHT: f32 = 20.0;
 pub const HEADER_SIZE: f32 = 12.0;
 pub const PAD: f32 = 8.0;
+/// The same in workbooks, whose columns are as wide as their numbers need
+/// with little more than Excel's own two or three pixels beside them.
+const CLOSE_PAD: f32 = 4.0;
+/// What Excel keeps free beside a number, both sides together.
+const CLOSEST: f32 = 5.0;
 pub const DEFAULT_WIDTH: f32 = 96.0;
 pub const MIN_WIDTH: f32 = 24.0;
 pub const MAX_WIDTH: f32 = 1200.0;
@@ -165,22 +172,51 @@ pub struct Widths {
     /// grow from.
     wish: HashMap<Column, f32>,
     growing: Vec<(Column, f32, f32)>,
+    /// The file counts its widths in digits.
+    counted: bool,
 }
 
 impl Widths {
-    pub fn set_stated(&mut self, layout: &Layout) {
+    /// Takes the widths the file states. `digit` is how wide a digit of its
+    /// usual text is.
+    pub fn set_stated(&mut self, layout: &Layout, digit: f32) {
+        self.counted = layout.digit_width.is_some();
+        let pixels = |width: f32| match layout.digit_width {
+            Some(taken) => (width * digit / taken).round(),
+            None => width,
+        };
         let mut stated: Vec<_> = layout
             .widths
             .iter()
             .filter(|(range, width)| range.start < range.end && width.is_finite())
-            .map(|(range, width)| (range.start, range.end, width.clamp(0.0, MAX_WIDTH)))
+            .map(|(range, width)| (range.start, range.end, pixels(*width).clamp(0.0, MAX_WIDTH)))
             .collect();
         stated.sort_by_key(|(start, _, _)| *start);
         self.stated = stated;
         self.usual = layout
             .column_width
             .filter(|width| width.is_finite() && *width > 0.0)
-            .map(|width| width.clamp(MIN_WIDTH, MAX_WIDTH));
+            .map(|width| pixels(width).clamp(MIN_WIDTH, MAX_WIDTH));
+    }
+
+    /// The room at each side of a cell's text.
+    pub fn pad(&self) -> f32 {
+        if self.counted { CLOSE_PAD } else { PAD }
+    }
+
+    /// How far a number may reach into the room beside it before it no longer
+    /// fits: as far as Excel lets it.
+    pub fn spare(&self) -> f32 {
+        if self.counted {
+            CLOSE_PAD * 2.0 - CLOSEST
+        } else {
+            0.0
+        }
+    }
+
+    /// The width a column needs for `content` between its sides.
+    pub fn around(&self, content: f32) -> f32 {
+        content + self.pad() * 2.0 + if self.counted { 0.0 } else { 2.0 }
     }
 
     fn stated(&self, column: Column) -> Option<f32> {
@@ -223,7 +259,7 @@ impl Widths {
     /// grows at once with `now`, and otherwise when the view rests, so that
     /// nothing moves under the eye while it scrolls. Whether anything waits.
     pub fn require(&mut self, column: Column, content_width: f32, now: bool) -> bool {
-        let width = (content_width + PAD * 2.0 + 2.0).min(MAX_AUTO);
+        let width = (self.around(content_width) - self.spare()).min(MAX_AUTO);
         if !width.is_finite() || self.user.contains_key(&column) || width <= self.get(column) {
             return false;
         }
@@ -288,7 +324,7 @@ impl Widths {
     pub fn measure(&mut self, column: Column, content_width: f32) {
         self.measured.insert(column);
         if self.stated(column).is_none() && !self.user.contains_key(&column) {
-            let width = (content_width + PAD * 2.0 + 2.0).clamp(MIN_AUTO, MAX_AUTO);
+            let width = self.around(content_width).clamp(MIN_AUTO, MAX_AUTO);
             self.auto.insert(column, width);
         }
     }
@@ -435,32 +471,45 @@ impl Selection {
 #[derive(Debug, Clone)]
 pub struct Resolved {
     pub style: Style,
-    pub font: iced::Font,
-    pub scale: f32,
+    pub face: Arc<Typeface>,
+    /// The size of the text and the height of its lines, at 100%.
+    pub size: f32,
+    pub line: f32,
 }
 
 impl Resolved {
-    pub fn new(style: Style) -> Self {
-        use iced::font::{Style as Slant, Weight};
-        let font = iced::Font {
-            weight: if style.bold {
-                Weight::Bold
-            } else {
-                Weight::Normal
-            },
-            style: if style.italic {
-                Slant::Italic
-            } else {
-                Slant::Normal
-            },
-            ..crate::ui::font::TEXT
-        };
+    /// `usual` is the text of the workbook, `None` for files without fonts,
+    /// which show in the interface's own. It may read font files, so it is
+    /// not for the thread that draws.
+    pub fn new(style: Style, usual: Option<&UsualText>) -> Self {
         let scale = if style.scale.is_finite() && style.scale > 0.0 {
             style.scale.clamp(0.4, 4.0)
         } else {
             1.0
         };
-        Self { style, font, scale }
+        let named = usual.and_then(|usual| style.font.as_ref().or(usual.font.as_ref()));
+        let face = match named {
+            Some(name) => Typeface::named(name, style.bold, style.italic),
+            None => Typeface::interface(style.bold, style.italic),
+        };
+        let (size, line) = match usual {
+            Some(usual) => {
+                let size = usual.size.clamp(4.0, 200.0) * scale;
+                (size, face.line_height(size))
+            }
+            None => (TEXT_SIZE * scale, LINE_HEIGHT * scale),
+        };
+        Self {
+            style,
+            face,
+            size,
+            line,
+        }
+    }
+
+    /// How wide `shown` is at 100%.
+    pub fn width(&self, shown: &str) -> f32 {
+        self.face.advances().width(shown, self.size)
     }
 }
 
@@ -503,7 +552,7 @@ impl Viewer {
             merged: MergedIndex::default(),
             cache: Cache::default(),
             styles: HashMap::new(),
-            default_style: Arc::new(Resolved::new(Style::default())),
+            default_style: Arc::new(Resolved::new(Style::default(), None)),
             zoom: NORMAL_ZOOM,
             anchor: Anchor::default(),
             size: Size::new(1000.0, 700.0),
@@ -536,8 +585,12 @@ impl Viewer {
         self.styles.get(&id).unwrap_or(&self.default_style)
     }
 
+    /// Takes the arrangement of the sheet, after `default_style`, whose digits
+    /// its widths are counted in.
     pub fn set_layout(&mut self, layout: Arc<Layout>) {
-        self.widths.set_stated(&layout);
+        let usual = &self.default_style;
+        let digit = usual.face.advances().digit() * usual.size;
+        self.widths.set_stated(&layout, digit);
         self.merged = MergedIndex::new(&layout);
         self.layout = layout;
         let (rows, columns) = self.frozen();
@@ -1263,10 +1316,13 @@ mod tests {
     #[test]
     fn column_widths_come_from_the_user_then_the_file_then_measuring() {
         let mut widths = Widths::default();
-        widths.set_stated(&Layout {
-            widths: vec![(1..3, 50.0)],
-            ..Layout::default()
-        });
+        widths.set_stated(
+            &Layout {
+                widths: vec![(1..3, 50.0)],
+                ..Layout::default()
+            },
+            7.0,
+        );
         assert_eq!(widths.get(0), DEFAULT_WIDTH);
         assert_eq!(widths.get(2), 50.0);
         widths.measure(0, 30.0);
@@ -1280,12 +1336,50 @@ mod tests {
     }
 
     #[test]
+    fn numbers_that_fit_their_column_in_excel_fit_here() {
+        // The width Excel states for a column of `digits` digits, which has
+        // five pixels more, in digits of `pixels`.
+        let stated = |digits: f32, pixels: f32| (digits * pixels + 5.0) / pixels;
+        for (font, points, pixels) in [
+            ("Calibri", 11.0, 7.0),
+            ("Calibri", 9.0, 6.0),
+            ("Arial", 10.0, 7.0),
+            ("Aptos Narrow", 11.0, 7.0),
+            ("No Such Font", 12.0, 8.0),
+        ] {
+            let usual = UsualText {
+                font: Some(font.into()),
+                size: points * 96.0 / 72.0,
+            };
+            let mut viewer = viewer(100, 10);
+            viewer.default_style = Arc::new(Resolved::new(Style::default(), Some(&usual)));
+            let layout = |digits| Layout {
+                widths: vec![(0..1, stated(digits, pixels) * 7.0)],
+                digit_width: Some(7.0),
+                text: Some(usual.clone()),
+                ..Layout::default()
+            };
+            viewer.set_layout(Arc::new(layout(8.0)));
+            let before = viewer.widths.get(0);
+            let width = viewer.default_style.width("12345678");
+            viewer.widths.require(0, width, true);
+            assert!(viewer.widths.get(0) <= before + 1.0, "{font} {points}");
+            let width = viewer.default_style.width("1234567890");
+            viewer.widths.require(0, width, true);
+            assert!(viewer.widths.get(0) > before + 5.0, "{font} {points}");
+        }
+    }
+
+    #[test]
     fn numbers_get_the_room_they_need() {
         let mut widths = Widths::default();
-        widths.set_stated(&Layout {
-            widths: vec![(1..3, 50.0), (4..5, 0.0)],
-            ..Layout::default()
-        });
+        widths.set_stated(
+            &Layout {
+                widths: vec![(1..3, 50.0), (4..5, 0.0)],
+                ..Layout::default()
+            },
+            7.0,
+        );
         assert!(!widths.require(1, 100.0, true));
         assert_eq!(widths.get(1), 118.0);
         // A longer one met while scrolling waits, then grows from there.

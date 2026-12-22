@@ -1,65 +1,156 @@
 //! Text the grid must reason about before it draws: how wide it is, what the
 //! columns are called, what a cell's number is.
 //!
-//! Widths come from the advance of each character, measured once with the
-//! interface's font, so a screen of cells is measured without shaping it.
+//! Widths come from the advance of each character, read from the face or, for
+//! the interface's font, measured once, so a screen of cells is measured
+//! without shaping it.
 //! They match shaped text to within a pixel or two, which is enough to decide
 //! whether text overflows, whether a number fits and how wide to make a
 //! column; drawing itself is shaped by the renderer.
 
 use std::collections::HashMap;
-use std::sync::{Mutex, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use iced::Pixels;
 use iced::advanced::graphics::text::Paragraph;
 use iced::advanced::text::{self, Paragraph as _};
 use iced::font::Weight;
 use iced::widget::text::LineHeight;
+use prev_fonts::Face;
 use prev_sheet::{Column, Row};
 
 use crate::ui::font::TEXT;
 
 /// Size the advances are measured at; large, so that rounding is small.
 const PROBE: f32 = 64.0;
-/// Characters beyond ASCII that are remembered; more are measured again.
-const KEPT: usize = 8192;
+/// Characters beyond ASCII that are remembered of each face; more are measured
+/// again.
+const KEPT: usize = 4096;
 /// Text beyond this is never shaped for one cell: the cell clips it anyway.
 pub const SHOWN_CHARS: usize = 600;
 /// The most a wrapped cell shows.
 pub const WRAPPED_CHARS: usize = 4000;
 
-struct Advances {
-    ascii: [[f32; 128]; 2],
-    other: Mutex<HashMap<(char, bool), f32>>,
+/// How wide the characters of a face are, in ems.
+pub struct Advances {
+    ascii: [f32; 128],
+    other: Mutex<HashMap<char, f32>>,
+    /// An installed face; the interface's own font without.
+    face: Option<Arc<Face>>,
+    /// What is drawn, where that is another face than `face` and has to be
+    /// measured by shaping.
+    drawn: Option<iced::Font>,
+    /// Whether the face has every character of ASCII.
+    whole: bool,
+    bold: bool,
 }
 
-fn advances() -> &'static Advances {
-    static ADVANCES: OnceLock<Advances> = OnceLock::new();
-    ADVANCES.get_or_init(|| {
-        let mut ascii = [[0.0; 128]; 2];
-        for (bold, row) in ascii.iter_mut().enumerate() {
-            for (code, slot) in row.iter_mut().enumerate().skip(32) {
-                if let Some(character) = char::from_u32(code as u32) {
-                    *slot = measure(character, bold == 1);
-                }
-            }
-            // A control character takes no room: cells show it as a space.
-            row[9] = row[32];
-        }
-        Advances {
-            ascii,
-            other: Mutex::new(HashMap::new()),
-        }
-    })
+/// Those of the interface's font.
+pub fn interface(bold: bool) -> &'static Advances {
+    static ADVANCES: [OnceLock<Advances>; 2] = [const { OnceLock::new() }; 2];
+    ADVANCES[usize::from(bold)].get_or_init(|| Advances::new(None, Some(own_font(bold)), bold))
 }
 
-fn measure(character: char, bold: bool) -> f32 {
-    let mut buffer = [0u8; 4];
-    let content: &str = character.encode_utf8(&mut buffer);
-    let font = iced::Font {
+fn own_font(bold: bool) -> iced::Font {
+    iced::Font {
         weight: if bold { Weight::Bold } else { Weight::Normal },
         ..TEXT
-    };
+    }
+}
+
+impl Advances {
+    fn new(face: Option<Arc<Face>>, drawn: Option<iced::Font>, bold: bool) -> Self {
+        let mut advances = Self {
+            ascii: [0.0; 128],
+            other: Mutex::default(),
+            whole: face
+                .as_ref()
+                .is_none_or(|face| ('!'..='~').all(|character| face.has(character))),
+            face,
+            drawn,
+            bold,
+        };
+        for character in ' '..='\x7e' {
+            advances.ascii[character as usize] = advances.find(character);
+        }
+        // A control character takes no room: cells show it as a space.
+        advances.ascii[9] = advances.ascii[32];
+        advances
+    }
+
+    /// Those of an installed face, and the interface's for what it lacks.
+    /// `drawn` is the font to measure where the face itself is not drawn.
+    pub fn of(face: Arc<Face>, drawn: Option<iced::Font>, bold: bool) -> Self {
+        Self::new(Some(face), drawn, bold)
+    }
+
+    fn find(&self, character: char) -> f32 {
+        match (&self.drawn, &self.face) {
+            (Some(font), _) => Some(measure(character, *font)),
+            (None, Some(face)) => own(face, character),
+            (None, None) => None,
+        }
+        .unwrap_or_else(|| interface(self.bold).advance(character))
+    }
+
+    fn advance(&self, character: char) -> f32 {
+        if let Some(width) = self.ascii.get(character as usize) {
+            return *width;
+        }
+        if character.is_control() {
+            return 0.0;
+        }
+        let other = || self.other.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(width) = other().get(&character) {
+            return *width;
+        }
+        let width = self.find(character);
+        let mut other = other();
+        if other.len() >= KEPT {
+            other.clear();
+        }
+        other.insert(character, width);
+        width
+    }
+
+    /// How wide `content` is at `size`, in logical pixels.
+    pub fn width(&self, content: &str, size: f32) -> f32 {
+        content
+            .chars()
+            .take(SHOWN_CHARS)
+            .map(|character| self.advance(character))
+            .sum::<f32>()
+            * size
+    }
+
+    /// The widest digit, in which workbooks count the width of columns.
+    pub fn digit(&self) -> f32 {
+        self.ascii[usize::from(b'0')..=usize::from(b'9')]
+            .iter()
+            .copied()
+            .fold(0.0, f32::max)
+    }
+
+    /// Whether the face has every character of `content`.
+    pub fn cover(&self, content: &str) -> bool {
+        let Some(face) = &self.face else {
+            return true;
+        };
+        self.whole && content.is_ascii()
+            || content.chars().all(|character| {
+                character.is_whitespace() || character.is_control() || face.has(character)
+            })
+    }
+}
+
+fn own(face: &Face, character: char) -> Option<f32> {
+    face.advance(face.glyph(character)?)
+}
+
+/// The advance of `character` as the renderer shapes it, in ems.
+pub fn measure(character: char, font: iced::Font) -> f32 {
+    let mut buffer = [0u8; 4];
+    let content: &str = character.encode_utf8(&mut buffer);
     let paragraph = Paragraph::with_text(text::Text {
         content,
         bounds: iced::Size::INFINITE,
@@ -73,42 +164,6 @@ fn measure(character: char, bold: bool) -> f32 {
     });
     let width = paragraph.min_width() / PROBE;
     if width.is_finite() { width } else { 0.5 }
-}
-
-/// The advance of `character` in ems.
-fn advance(character: char, bold: bool) -> f32 {
-    let table = advances();
-    if (character as u32) < 128 {
-        return table.ascii[usize::from(bold)][character as usize];
-    }
-    if character.is_control() {
-        return 0.0;
-    }
-    if let Some(width) = table
-        .other
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .get(&(character, bold))
-    {
-        return *width;
-    }
-    let width = measure(character, bold);
-    let mut other = table.other.lock().unwrap_or_else(PoisonError::into_inner);
-    if other.len() >= KEPT {
-        other.clear();
-    }
-    other.insert((character, bold), width);
-    width
-}
-
-/// How wide `content` is at `size`, in logical pixels.
-pub fn width(content: &str, size: f32, bold: bool) -> f32 {
-    content
-        .chars()
-        .take(SHOWN_CHARS)
-        .map(|character| advance(character, bold))
-        .sum::<f32>()
-        * size
 }
 
 /// What the column is called in a spreadsheet: A, B, … Z, AA, AB, …
@@ -348,13 +403,13 @@ pub fn grouped(count: u64) -> String {
 /// `shown` cut to `room` with an ellipsis, or `None` when all of it fits.
 /// Numbers lose their end too: what is left with the mark cannot be taken
 /// for the value.
-pub fn fit(shown: &str, room: f32, size: f32, bold: bool) -> Option<String> {
-    let dots = advance('\u{2026}', bold) * size;
+pub fn fit(shown: &str, room: f32, size: f32, face: &Advances) -> Option<String> {
+    let dots = face.advance('\u{2026}') * size;
     let mut used = 0.0;
     // Where to cut if the rest turns out not to fit.
     let mut cut = 0;
     for (count, (at, character)) in shown.char_indices().enumerate() {
-        used += advance(character, bold) * size;
+        used += face.advance(character) * size;
         // Measuring is off by up to a pixel or so from what is shaped.
         if used > room + 1.0 || count >= SHOWN_CHARS {
             let mut text = shown.get(..cut).unwrap_or_default().trim_end().to_owned();
@@ -375,7 +430,7 @@ fn breaks_anywhere(character: char) -> bool {
 
 /// Breaks `shown` into lines no wider than `room`, at most `most` of them.
 /// The last one ends with an ellipsis if there was more.
-pub fn lines(shown: &str, room: f32, size: f32, bold: bool, most: usize) -> Vec<String> {
+pub fn lines(shown: &str, room: f32, size: f32, face: &Advances, most: usize) -> Vec<String> {
     let most = most.max(1);
     let mut lines: Vec<String> = Vec::new();
     let mut rest = shown.trim_end_matches(['\n', '\r']);
@@ -386,15 +441,15 @@ pub fn lines(shown: &str, room: f32, size: f32, bold: bool, most: usize) -> Vec<
                 None => (rest, false),
             };
             let line = one_line(line);
-            lines.push(match fit(&line, room, size, bold) {
+            lines.push(match fit(&line, room, size, face) {
                 Some(cut) => cut,
-                None if more => fit(&format!("{line}\u{2026}"), room, size, bold)
+                None if more => fit(&format!("{line}\u{2026}"), room, size, face)
                     .unwrap_or_else(|| format!("{line}\u{2026}")),
                 None => line.into_owned(),
             });
             return lines;
         }
-        let (end, next) = line_end(rest, room, size, bold);
+        let (end, next) = line_end(rest, room, size, face);
         lines.push(one_line(rest.get(..end).unwrap_or_default().trim_end()).into_owned());
         rest = match rest.get(next..) {
             Some(rest) if next > 0 && !rest.is_empty() => rest,
@@ -404,7 +459,7 @@ pub fn lines(shown: &str, room: f32, size: f32, bold: bool, most: usize) -> Vec<
 }
 
 /// Where the first line of `text` ends and the next begins.
-fn line_end(text: &str, room: f32, size: f32, bold: bool) -> (usize, usize) {
+fn line_end(text: &str, room: f32, size: f32, face: &Advances) -> (usize, usize) {
     let mut used = 0.0;
     // The last place a break is allowed: end of line, start of the next.
     let mut allowed: Option<(usize, usize)> = None;
@@ -425,7 +480,7 @@ fn line_end(text: &str, room: f32, size: f32, bold: bool) -> (usize, usize) {
         {
             allowed = Some((at, at));
         }
-        used += advance(character, bold) * size;
+        used += face.advance(character) * size;
         if character == ' ' || character == '\t' {
             allowed = Some((at, after));
         } else if used > room + 1.0 {
@@ -553,33 +608,42 @@ mod tests {
 
     #[test]
     fn what_does_not_fit_ends_with_a_mark() {
-        let all = width("12/1/2010 8:26", 14.0, false);
-        assert_eq!(fit("12/1/2010 8:26", all, 14.0, false), None);
-        let cut = fit("12/1/2010 8:26", all * 0.7, 14.0, false).unwrap();
+        let all = interface(false).width("12/1/2010 8:26", 14.0);
+        assert_eq!(fit("12/1/2010 8:26", all, 14.0, interface(false)), None);
+        let cut = fit("12/1/2010 8:26", all * 0.7, 14.0, interface(false)).unwrap();
         assert!(
             cut.ends_with('\u{2026}') && cut.starts_with("12/1"),
             "{cut}"
         );
-        assert!(width(&cut, 14.0, false) <= all * 0.7 + 1.0);
-        assert_eq!(fit("123", 1.0, 14.0, false).unwrap(), "\u{2026}");
+        assert!(interface(false).width(&cut, 14.0) <= all * 0.7 + 1.0);
+        assert_eq!(fit("123", 1.0, 14.0, interface(false)).unwrap(), "\u{2026}");
     }
 
     #[test]
     fn wrapped_text_is_broken_into_whole_lines() {
-        let room = width("one two ", 14.0, false);
+        let room = interface(false).width("one two ", 14.0);
         assert_eq!(
-            lines("one two three\nfour", room, 14.0, false, 9),
+            lines("one two three\nfour", room, 14.0, interface(false), 9),
             ["one two", "three", "four"]
         );
-        let two = lines("one two three\nfour", room, 14.0, false, 2);
+        let two = lines("one two three\nfour", room, 14.0, interface(false), 2);
         assert_eq!(two.len(), 2);
         assert_eq!(two[0], "one two");
         assert!(two[1].ends_with('\u{2026}'), "{two:?}");
         // A break alone hides more too, and nothing loops on a sliver.
-        assert_eq!(lines("a\r\nb", 200.0, 14.0, false, 1), ["a\u{2026}"]);
-        assert_eq!(lines("abc", 0.0, 14.0, false, 9), ["a", "b", "c"]);
-        assert_eq!(lines("a\n\nb", 200.0, 14.0, false, 9), ["a", "", "b"]);
-        assert_eq!(lines("", 10.0, 14.0, false, 3), [""]);
+        assert_eq!(
+            lines("a\r\nb", 200.0, 14.0, interface(false), 1),
+            ["a\u{2026}"]
+        );
+        assert_eq!(
+            lines("abc", 0.0, 14.0, interface(false), 9),
+            ["a", "b", "c"]
+        );
+        assert_eq!(
+            lines("a\n\nb", 200.0, 14.0, interface(false), 9),
+            ["a", "", "b"]
+        );
+        assert_eq!(lines("", 10.0, 14.0, interface(false), 3), [""]);
     }
 
     #[test]

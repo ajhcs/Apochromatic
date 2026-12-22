@@ -15,11 +15,12 @@ use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use iced::futures::channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
 use prev_sheet::{
     Block, Cancel, Column, Detail, Error, Hit, Layout, Query, Row, Shape, Sheet, Style, StyleId,
-    Unshown,
+    Unshown, UsualText,
 };
 
 use super::cache::{self, Key};
 use super::export;
+use super::model::Resolved;
 use super::open::{self, Tab, Workbook};
 use crate::filetype::Sheets;
 
@@ -118,6 +119,8 @@ pub enum Event {
         epoch: u64,
         shape: Shape,
         layout: Arc<Layout>,
+        /// The look of cells without one of their own.
+        usual: Arc<Resolved>,
     },
     Shape {
         epoch: u64,
@@ -146,7 +149,7 @@ pub enum Event {
         epoch: u64,
         key: Key,
         block: Arc<Block>,
-        styles: Vec<(StyleId, Style)>,
+        styles: Vec<(StyleId, Arc<Resolved>)>,
     },
     Hits {
         epoch: u64,
@@ -210,6 +213,8 @@ struct State {
     epoch: u64,
     /// Styles already sent for this sheet.
     sent: HashSet<StyleId>,
+    /// The text of cells without a look, where the file has one.
+    usual: Option<UsualText>,
     map: Option<Cancel>,
     /// The column count last told to the window.
     columns: u32,
@@ -359,10 +364,13 @@ impl State {
             Err(error) => return fail(events, epoch, &error),
         };
         let layout = sheet.layout();
+        self.usual.clone_from(&layout.text);
+        let usual = Resolved::new(Style::default(), layout.text.as_ref());
         let _ = events.unbounded_send(Event::Ready {
             epoch,
             shape: sheet.shape(),
             layout: Arc::clone(&layout),
+            usual: Arc::new(usual),
         });
         self.sheet = Some(Arc::clone(&sheet));
         let cancel = Cancel::default();
@@ -466,12 +474,14 @@ impl State {
         }
     }
 
-    /// The styles a block names that the window has not been given.
-    fn new_styles(&mut self, sheet: &dyn Sheet, block: &Block) -> Vec<(StyleId, Style)> {
+    /// The styles a block names that the window has not been given, with
+    /// their faces loaded, so that the window can draw them at once.
+    fn new_styles(&mut self, sheet: &dyn Sheet, block: &Block) -> Vec<(StyleId, Arc<Resolved>)> {
         let mut styles = Vec::new();
         for cell in block.cells() {
             if cell.style != StyleId::default() && self.sent.insert(cell.style) {
-                styles.push((cell.style, sheet.style(cell.style)));
+                let look = Resolved::new(sheet.style(cell.style), self.usual.as_ref());
+                styles.push((cell.style, Arc::new(look)));
             }
         }
         styles
