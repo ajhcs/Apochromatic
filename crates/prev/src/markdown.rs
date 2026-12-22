@@ -4794,6 +4794,23 @@ mod tests {
     }
 
     #[test]
+    fn a_web_pages_source_is_saved_before_its_pages_show() {
+        use iced::widget::text_editor::{Action, Edit};
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("page.html");
+        std::fs::write(&path, "old").unwrap();
+        let (mut window, _) = MarkdownWindow::open(path.clone(), Kind::Text, Editing::default());
+        window.offer_pages(false);
+        let _ = window.update(Message::Loaded(Ok("old".to_owned())));
+        let _ = window.update(Message::Source(source_editor::Message::Action(
+            Action::Edit(Edit::Insert('b')),
+        )));
+        let _ = window.update(Message::ShowPages);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "bold");
+        assert!(matches!(window.take_effects()[..], [Effect::ShowPages]));
+    }
+
+    #[test]
     fn edits_are_drawn_away_from_the_editor_one_at_a_time() {
         use iced::widget::text_editor::{Action, Edit};
         let folder = tempfile::tempdir().unwrap();
