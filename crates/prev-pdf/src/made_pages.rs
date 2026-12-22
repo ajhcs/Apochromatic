@@ -494,12 +494,14 @@ fn blank_pdf(size: Size) -> Vec<u8> {
 }
 
 /// A PDF of these objects, numbered from 1, the first being the catalog.
-fn assemble(objects: &[String]) -> Vec<u8> {
+pub(crate) fn assemble(objects: &[impl AsRef<[u8]>]) -> Vec<u8> {
     let mut out = b"%PDF-1.4\n".to_vec();
     let mut offsets = Vec::new();
     for (index, body) in objects.iter().enumerate() {
         offsets.push(out.len());
-        out.extend_from_slice(format!("{} 0 obj\n{body}\nendobj\n", index + 1).as_bytes());
+        out.extend_from_slice(format!("{} 0 obj\n", index + 1).as_bytes());
+        out.extend_from_slice(body.as_ref());
+        out.extend_from_slice(b"\nendobj\n");
     }
     let xref = out.len();
     out.extend_from_slice(

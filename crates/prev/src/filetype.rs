@@ -39,6 +39,9 @@ pub enum Pages {
     Mobi,
     FictionBook,
     Html,
+    DjVu,
+    PostScript,
+    Dvi,
 }
 
 /// How a kind of file is named and recognized.
@@ -148,6 +151,33 @@ pub const PAGES: &[Naming] = &[
         magic: ANY,
         magic_is_proof: false,
         text: true,
+    },
+    Naming {
+        pages: Pages::DjVu,
+        name: "DjVu",
+        mime_types: &["image/vnd.djvu", "image/vnd.djvu+multipage", "image/x-djvu"],
+        extensions: &["djvu", "djv"],
+        magic: &[b"AT&TFORM"],
+        magic_is_proof: true,
+        text: false,
+    },
+    Naming {
+        pages: Pages::PostScript,
+        name: "PostScript",
+        mime_types: &["application/postscript", "image/x-eps"],
+        extensions: &["ps", "eps", "epsf"],
+        magic: &[b"%!", b"\x04%!", b"\x1B%-12345X", b"\xC5\xD0\xD3\xC6"],
+        magic_is_proof: false,
+        text: false,
+    },
+    Naming {
+        pages: Pages::Dvi,
+        name: "DVI",
+        mime_types: &["application/x-dvi"],
+        extensions: &["dvi"],
+        magic: &[b"\xF7\x02", b"\xF7\x03"],
+        magic_is_proof: false,
+        text: false,
     },
 ];
 
@@ -353,6 +383,7 @@ pub const EXTENSIONS: &[&str] = &[
     "cr3", "crw", "dcr", "dng", "erf", "iiq", "kdc", "mef", "mos", "mrw", "nef", "nrw", "orf",
     "pef", "raf", "rw2", "rwl", "sr2", "srf", "srw", "x3f", "rst", "adoc", "asciidoc", "tex",
     "ltx", "key", "pages", "epub", "mobi", "azw", "azw3", "prc", "fb2", "html", "htm", "xhtml",
+    "djvu", "djv", "ps", "eps", "epsf", "dvi",
 ];
 
 pub fn detect_path(path: &Path) -> io::Result<Option<FileKind>> {

@@ -17,6 +17,9 @@ const READERS: &[Reader] = &[
     crate::book::open_mobi,
     crate::book::open_fb2,
     crate::book::open_html,
+    crate::djvu::open,
+    crate::postscript::open,
+    crate::dvi::open,
 ];
 
 /// As much as any reader needs to know its files by.
