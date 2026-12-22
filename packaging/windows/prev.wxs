@@ -41,6 +41,7 @@
         <File Id="Apochromatic.exe" Source="$(var.Source)\Apochromatic.exe" />
         <File Id="License" Source="$(sys.SOURCEFILEDIR)..\..\LICENSE" />
         <File Id="ThirdParty" Source="$(sys.SOURCEFILEDIR)..\..\docs\THIRD-PARTY.md" />
+        <File Id="ThirdPartyLicenses" Source="$(sys.SOURCEFILEDIR)..\..\docs\THIRD-PARTY-LICENSES.txt" />
         <RegistryValue Root="HKCU" Key="$(var.AppKey)" Name="Installed" Type="integer" Value="1" KeyPath="yes" />
         <RemoveFolder Id="RemoveInstallFolder" On="uninstall" />
         <RemoveFolder Id="RemovePrograms" Directory="Programs" On="uninstall" />

@@ -33,6 +33,7 @@ New-Item -ItemType Directory $stage | Out-Null
 Copy-Item (Join-Path $Source '*') $stage
 Copy-Item (Join-Path $here '..\..\LICENSE') $stage
 Copy-Item (Join-Path $here '..\..\docs\THIRD-PARTY.md') $stage
+Copy-Item (Join-Path $here '..\..\docs\THIRD-PARTY-LICENSES.txt') $stage
 Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -Force
 
 Get-ChildItem $Out

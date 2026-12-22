@@ -185,6 +185,12 @@ tbody th { font-weight: 600; }
 .projects dt { font-weight: 600; }
 .projects dd { margin: 0; color: var(--muted); }
 .after { margin: 32px 0 0; max-width: 46em; }
+/* Every crate, folded: names in columns of small type. */
+.guide details { margin: 0 0 16px; }
+.guide summary { cursor: pointer; font-weight: 600; }
+.guide .crates { columns: 3 220px; column-gap: 32px; margin: 24px 0; padding: 0; list-style: none; font-size: 14px; line-height: 1.45; }
+.guide .crates li { margin: 0 0 12px; break-inside: avoid; overflow-wrap: anywhere; }
+.crates small { font-size: 12px; color: var(--muted); }
 
 /* The tour, the specifications and the credits: one column to read. */
 .guide { max-width: 908px; padding-top: 72px; padding-bottom: 96px; }
