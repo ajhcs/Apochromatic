@@ -64,6 +64,22 @@ pub enum Refined {
     Full(Box<LoadedImage>),
 }
 
+/// Something that needs the full pixels.
+pub(super) enum Awaited {
+    Edit(Edit),
+    Export(PendingExport),
+    Print,
+    Markup,
+}
+
+/// Something to do once the full pixels are there, with the choices of the
+/// moment the user asked for it.
+pub(super) struct Waiting {
+    awaited: Awaited,
+    selection: Option<Selection>,
+    size_input: (String, String),
+}
+
 /// Reads a picture, or a stand-in with a long side of `target` pixels.
 pub(super) fn load_first(path: &Path, source: Source, target: u32) -> Result<LoadedImage, String> {
     let Source::Raster(format) = source else {
@@ -94,6 +110,11 @@ impl Shown {
         self.image.full.is_none() && self.image.stand_in.is_some()
     }
 
+    /// Whether something will be done once the full pixels are there.
+    pub(super) fn waits_for_full(&self) -> bool {
+        !self.when_full.is_empty()
+    }
+
     /// What to draw at `level` of a picture that came with a stand-in: never
     /// anything that is not on the GPU while something else is.
     pub(super) fn staged_handle(&self, level: u32) -> Option<&Handle> {
@@ -115,18 +136,75 @@ impl ImageWindow {
         side.clamp(LEAST_SIDE, MOST_SIDE) as u32
     }
 
-    /// Puts `message` off until the full pixels of the current picture are
-    /// there, and has them read; `None` if they are there already.
-    pub(super) fn wait_for_full(&mut self, message: Message) -> Option<Task<Message>> {
+    /// Puts something off until the full pixels of the current picture are
+    /// there, and has them read; `None` if they are there already. If they
+    /// cannot be read, it is not done and the user is told why.
+    pub(super) fn wait_for_full(&mut self, awaited: Awaited) -> Option<Task<Message>> {
         let index = self.current;
+        let (selection, size_input) = (self.selection, self.size_input.clone());
         let shown = self.shown_mut(index).filter(|shown| shown.awaits_full())?;
-        let slider = |message: &Message| matches!(message, Message::Edit(Edit::Color(_)));
+        if let Some(error) = shown.full_failed.clone() {
+            self.notice = Some(error);
+            return Some(Task::none());
+        }
+        let slider = |awaited: &Awaited| matches!(awaited, Awaited::Edit(Edit::Color(_)));
         // Of a slider's many places only the last one counts.
-        if slider(&message) && shown.when_full.last().is_some_and(slider) {
+        if slider(&awaited)
+            && shown
+                .when_full
+                .last()
+                .is_some_and(|last| slider(&last.awaited))
+        {
             shown.when_full.pop();
         }
-        shown.when_full.push(message);
+        shown.when_full.push(Waiting {
+            awaited,
+            selection,
+            size_input,
+        });
         Some(self.refine(index, 1))
+    }
+
+    /// Does what waited for the pixels of a picture. It belongs to that
+    /// picture even if the user looks at another one by now, so an edit is
+    /// made and saved as if they had come at once.
+    fn run_waiting(&mut self, index: usize, waiting: Vec<Waiting>) -> Task<Message> {
+        if waiting.is_empty() {
+            return Task::none();
+        }
+        let elsewhere = (index != self.current).then(|| {
+            (
+                std::mem::replace(&mut self.current, index),
+                self.color,
+                self.selection,
+                self.selecting,
+                self.size_input.clone(),
+            )
+        });
+        let mut tasks = Vec::new();
+        for waiting in waiting {
+            tasks.push(match waiting.awaited {
+                Awaited::Edit(edit) => {
+                    match edit {
+                        Edit::Crop => self.selection = waiting.selection,
+                        Edit::ApplySize => self.size_input = waiting.size_input,
+                        _ => {}
+                    }
+                    self.edit(edit)
+                }
+                Awaited::Export(pending) => self.run_export(pending),
+                Awaited::Print => self.print(),
+                Awaited::Markup => self.toggle_markup(),
+            });
+        }
+        if let Some((current, color, selection, selecting, size_input)) = elsewhere {
+            self.current = current;
+            self.color = color;
+            self.selection = selection;
+            self.selecting = selecting;
+            self.size_input = size_input;
+        }
+        Task::batch(tasks)
     }
 
     /// Gets what showing a picture with a stand-in at `level` needs. `None`
@@ -135,6 +213,19 @@ impl ImageWindow {
         let reading = self.reading_full > 0;
         let shown = self.shown_mut(index)?;
         let stand_in = shown.image.stand_in.as_ref()?;
+        if shown.awaits_full()
+            && let Some(error) = &shown.full_failed
+            && !stand_in.serves(level)
+        {
+            // The stand-in is all there is. Say so once, when it lacks
+            // pixels that the view could show.
+            if stand_in.width < shown.image.width / level && !shown.failure_told {
+                let error = error.clone();
+                shown.failure_told = true;
+                self.notice = Some(error);
+            }
+            return Some(Task::none());
+        }
         if shown.awaits_full() && stand_in.reduced_by.is_none() {
             // One at a time, when somebody leafs through a folder.
             return Some(if reading {
@@ -189,7 +280,7 @@ impl ImageWindow {
         else {
             return Task::none();
         };
-        if shown.refining.is_some_and(|reading| reading <= level) {
+        if shown.full_failed.is_some() || shown.refining.is_some_and(|reading| reading <= level) {
             return Task::none();
         }
         shown.refining = Some(level);
@@ -241,8 +332,14 @@ impl ImageWindow {
             Ok(Refined::Full(image)) => image,
             Ok(Refined::Sharper(stand_in)) => return stand_in_task(index, token, stand_in),
             Err(error) => {
-                self.items[index].state = ItemState::Failed(error);
-                return Task::none();
+                // The stand-in stays, and nobody asks again.
+                let waited = !std::mem::take(&mut shown.when_full).is_empty();
+                shown.full_failed = Some(error.clone());
+                self.items[index].on_open = None;
+                if waited {
+                    self.notice = Some(error);
+                }
+                return self.schedule();
             }
         };
         if !shown.awaits_full() {
@@ -255,11 +352,7 @@ impl ImageWindow {
         let waiting = std::mem::take(&mut shown.when_full);
         self.items[index].size = Some(size);
         self.items[index].thumbnail = Some(thumbnail);
-        let mut tasks = vec![self.schedule()];
-        if index == self.current {
-            tasks.extend(waiting.into_iter().map(|message| self.update(message)));
-        }
-        Task::batch(tasks)
+        Task::batch([self.schedule(), self.run_waiting(index, waiting)])
     }
 
     /// Takes on a stand-in that is on the GPU, unless there is a better one.
@@ -345,18 +438,6 @@ mod tests {
         (folder, window, full)
     }
 
-    fn deliver_full(window: &mut ImageWindow) {
-        let item = &window.items[0];
-        let image = load(&item.path, item.source).unwrap();
-        let token = window.shown().unwrap().token;
-        let _ = window.update(Message::Refined(
-            0,
-            token,
-            1,
-            Ok(Refined::Full(Box::new(image))),
-        ));
-    }
-
     #[test]
     fn a_large_photo_opens_small_at_its_true_size() {
         let (_folder, mut window, _) = window();
@@ -371,7 +452,7 @@ mod tests {
         let _ = window.update(Message::ActualSize);
         assert_eq!(window.shown().unwrap().refining, Some(1));
         let zoomed = window.placement().unwrap();
-        deliver_full(&mut window);
+        read_full(&mut window, 0);
         let shown = window.shown().unwrap();
         assert!(!shown.awaits_full() && shown.full_uploading);
         let after = window.placement().unwrap();
@@ -403,13 +484,78 @@ mod tests {
             let _ = window.update(Message::Edit(Edit::Color(color)));
         }
         assert_eq!(window.shown().unwrap().when_full.len(), 2);
-        deliver_full(&mut window);
+        read_full(&mut window, 0);
         let shown = window.shown().unwrap();
         let editor = shown.editor.as_ref().unwrap();
         assert_eq!(editor.output_size(), (2400, 3600));
         assert!((editor.stack.current_color().exposure - 0.2).abs() < 1e-6);
         assert!(shown.when_full.is_empty());
         assert_eq!(shown.current_frame().unwrap().pixels, full);
+    }
+
+    /// Reads the full pixels of an item as the window would.
+    fn read_full(window: &mut ImageWindow, index: usize) {
+        let item = &window.items[index];
+        let ItemState::Loaded(shown) = &item.state else {
+            panic!("the picture shows");
+        };
+        let token = shown.token;
+        let result = load(&item.path, item.source).map(|image| Refined::Full(Box::new(image)));
+        let _ = window.update(Message::Refined(index, token, 1, result));
+    }
+
+    #[test]
+    fn the_stand_in_stays_when_the_full_pixels_cannot_be_read() {
+        let (folder, mut window, _) = window();
+        // The file is cut short after its stand-in was read.
+        let path = folder.path().join("photo.jpg");
+        let bytes = std::fs::read(&path).unwrap();
+        std::fs::write(&path, &bytes[..200]).unwrap();
+        let _ = window.update(Message::Edit(Edit::RotateRight));
+        read_full(&mut window, 0);
+        let shown = window.shown().expect("still shown");
+        assert!(shown.awaits_full() && shown.when_full.is_empty());
+        assert!(shown.editor.is_none() && window.display_handle().is_some());
+        assert!(window.notice.take().is_some(), "the edit was refused");
+
+        // Zooming in says so once, and never reads again.
+        let _ = window.update(Message::ActualSize);
+        assert!(window.notice.take().is_some());
+        let _ = window.update(Message::ZoomIn);
+        assert!(window.notice.is_none());
+        for needs in [Message::Edit(Edit::FlipVertical), Message::Print] {
+            let _ = window.update(needs);
+            assert!(window.notice.take().is_some());
+        }
+        let shown = window.shown().unwrap();
+        assert!(shown.refining.is_none() && shown.when_full.is_empty());
+        assert_eq!(window.reading_full, 0);
+        let _ = window.update(Message::FitToWindow);
+        assert!(window.notice.is_none(), "enough for the window");
+    }
+
+    #[test]
+    fn an_edit_is_made_even_if_the_user_has_moved_on() {
+        let (folder, _, _) = window();
+        let path = folder.path().join("photo.jpg");
+        let source = Source::Raster(ImageFormat::Jpeg);
+        let files = vec![(path.clone(), source); 4];
+        let (mut window, _) = ImageWindow::open(files);
+        let first = load_first(&path, source, 1400);
+        let _ = window.update(Message::Loaded(0, first));
+        window.selection = Some((0.0, 0.0, 1800.0, 1200.0));
+        let _ = window.update(Message::Edit(Edit::Crop));
+        // Far enough away that a picture without edits is let go of.
+        let _ = window.update(Message::Select(3));
+        window.color.exposure = 0.3;
+        read_full(&mut window, 0);
+        let ItemState::Loaded(shown) = &window.items[0].state else {
+            panic!("kept for its edit");
+        };
+        let editor = shown.editor.as_ref().expect("edited");
+        assert_eq!(editor.output_size(), (1800, 1200));
+        assert_eq!(window.current, 3);
+        assert_eq!(window.color.exposure, 0.3);
     }
 
     #[test]

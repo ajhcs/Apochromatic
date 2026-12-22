@@ -39,7 +39,7 @@ use crate::ui::component::{self, Backdrop};
 use crate::ui::resize::{self, Drag, Width};
 use crate::ui::{self, Icon, Type, icon, style};
 
-use stages::{Refined, StandIn};
+use stages::{Awaited, Refined, StandIn, Waiting};
 
 mod dnd;
 mod markup;
@@ -135,7 +135,11 @@ struct Shown {
     /// The full picture is on its way to the GPU.
     full_uploading: bool,
     /// What to do once the full pixels are there.
-    when_full: Vec<Message>,
+    when_full: Vec<Waiting>,
+    /// Why the full pixels cannot be read, once that was tried.
+    full_failed: Option<String>,
+    /// Whether the user was told that a zoom lacks pixels.
+    failure_told: bool,
 }
 
 impl Shown {
@@ -160,6 +164,8 @@ impl Shown {
             refining: None,
             full_uploading: false,
             when_full: Vec::new(),
+            full_failed: None,
+            failure_told: false,
         }
     }
 
@@ -747,7 +753,8 @@ impl ImageWindow {
             if item.source == Source::Comic && index.abs_diff(current) > COMIC_THUMBNAILS_AROUND {
                 item.thumbnail = None;
             }
-            let editing = matches!(&item.state, ItemState::Loaded(shown) if shown.editor.is_some())
+            let editing = matches!(&item.state, ItemState::Loaded(shown)
+                if shown.editor.is_some() || !shown.when_full.is_empty())
                 || markup::keeps(item);
             if index.abs_diff(current) > KEEP_AROUND
                 && matches!(item.state, ItemState::Loaded(_))
@@ -1546,7 +1553,7 @@ impl ImageWindow {
             self.notice = Some(crate::fl!("image-marked-no-edit"));
             return Task::none();
         }
-        if let Some(task) = self.wait_for_full(Message::Edit(edit)) {
+        if let Some(task) = self.wait_for_full(Awaited::Edit(edit)) {
             return task;
         }
         let index = self.current;
@@ -1918,9 +1925,8 @@ impl ImageWindow {
 
     fn run_export(&mut self, pending: PendingExport) -> Task<Message> {
         if self.shown().is_some_and(Shown::awaits_full) {
-            self.pending_export = Some(pending);
             return self
-                .wait_for_full(Message::ExportAsIs)
+                .wait_for_full(Awaited::Export(pending))
                 .unwrap_or_else(Task::none);
         }
         let source = self.items[self.current].source;
@@ -1993,7 +1999,7 @@ impl ImageWindow {
     /// Prints the image shown as export would write it, with its edits
     /// and any markup; an animation prints the frame shown.
     fn print(&mut self) -> Task<Message> {
-        if let Some(task) = self.wait_for_full(Message::Print) {
+        if let Some(task) = self.wait_for_full(Awaited::Print) {
             return task;
         }
         let Some(shown) = self.shown() else {
