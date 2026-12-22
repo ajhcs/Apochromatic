@@ -111,6 +111,23 @@ fn icons_on_a_bar_read_over_any_page() {
     assert!(checked > 0);
 }
 
+/// The two bars as a window places them, without the slide.
+fn placed<'a>(top: iced::Element<'a, ()>, second: iced::Element<'a, ()>) -> iced::Element<'a, ()> {
+    let floating = component::floating_bars_enabled();
+    iced::widget::column![top, second]
+        .spacing(if floating {
+            component::FLOATING_GAP
+        } else {
+            0.0
+        })
+        .padding(if floating {
+            component::FLOATING_MARGIN
+        } else {
+            0.0
+        })
+        .into()
+}
+
 /// A toolbar over a markup bar with enabled and disabled tools, a label and
 /// a selected tool; or the bars alone, to measure what is behind the icons.
 fn bars<'a>(empty: bool) -> iced::Element<'a, ()> {
@@ -118,14 +135,9 @@ fn bars<'a>(empty: bool) -> iced::Element<'a, ()> {
     use prev::ui::{Icon, Type, styled};
     if empty {
         let blank = || Space::new().width(Fill).height(Fill);
-        return component::window_bars(
+        return placed(
             component::toolbar(blank()),
-            Some(component::secondary_toolbar(
-                blank(),
-                component::SECONDARY_HEIGHT,
-            )),
-            Space::new().into(),
-            true,
+            component::secondary_toolbar(blank(), component::SECONDARY_HEIGHT),
         );
     }
     let row = || {
@@ -146,14 +158,9 @@ fn bars<'a>(empty: bool) -> iced::Element<'a, ()> {
         .spacing(8)
         .align_y(iced::Center)
     };
-    component::window_bars(
+    placed(
         component::toolbar(row()),
-        Some(component::secondary_toolbar(
-            row(),
-            component::SECONDARY_HEIGHT,
-        )),
-        Space::new().into(),
-        true,
+        component::secondary_toolbar(row(), component::SECONDARY_HEIGHT),
     )
 }
 

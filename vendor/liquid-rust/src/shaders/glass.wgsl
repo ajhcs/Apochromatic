@@ -230,12 +230,12 @@ fn legible(c: vec3f, low: f32, high: f32) -> vec3f {
     // The bar's color is blended over this in sRGB, where strong colors come out darker than
     // their luminance says. The luma of the encoded color never flatters them.
     let luma = clamp(decode(vec3f(luminance(encode(c)))).x, 0.0, y);
-    let low_knee = low * 1.35;
+    let low_knee = max(min(low * 1.8, 0.72), low * 1.2);
     if luma < low_knee {
         let lifted = low + (low_knee - low) * pow(luma / low_knee, low_knee / (low_knee - low));
         return mix(c, vec3f(1.0), clamp((lifted - luma) / (1.0 - luma), 0.0, 1.0));
     }
-    let high_knee = high * 0.75;
+    let high_knee = high * 0.5;
     if high < 1.0 && y > high_knee {
         let rest = (1.0 - y) / (1.0 - high_knee);
         let lowered = high - (high - high_knee) * pow(rest, (1.0 - high_knee) / max(high - high_knee, 1e-4));
