@@ -330,8 +330,40 @@ What is left is the driver. In separate processes on the same computer:
 | Apochromatic's start window, on the GPU | 121 | 187 |
 | Apochromatic's start window, on the CPU | 34 | 57 |
 
-So a working set under 100 MB is out of reach while a device of this driver is open. Drawing the start window on the CPU for good would meet it.
+So a working set under 100 MB is out of reach while a device of this driver is open. The start window is therefore now drawn on the CPU for good, and the graphics device is made only for a document and let go with the last one. That brought the start window to a working set of 33 MB, 18 MB private and 15 threads.
 
 A launch used to wait without limit for an answer from the running app. A killed app keeps its pipe until the driver lets go, for seconds, and never answers, so the next launch showed no window. It now waits one second. In six launches right after a kill the window came after 0.2 to 1.7 s.
 
-Not measured: a first launch after a restart, a second file in a running app, and before and after with the shipped profile and the merged formats. `scripts/startup-time.py` measures launches turn by turn. It opens windows, so run it when nobody is using the computer.
+### Until the page is sharp
+
+A small PDF took about 6 ms to open and 10 ms to draw, and still took half a second or more to appear. The time went on the window's own thread, in drawing the first frames on the CPU:
+
+* **A page's shadow was worked out for every pixel of the page**, about 80 ms for each full frame. It is now worked out only around the page.
+* **Tiles were blended by a general routine**, 3 ms each and again for every damaged area. Opaque ones are now copied a row at a time.
+* **Tiles were made twice**, as the window's scale arrived after the first. Tiles now wait until the scale and size are known.
+* **The graphics driver's loading held the window up** in some launches. It now starts 150 ms later.
+* **A long table of contents was laid out before the page.** It is now read after the page shows.
+
+Milliseconds until every visible page is sharp, or until the first picture for the photo and the workbook. Median (range) of alternating runs of two release builds, link-time optimization off, on the computer above with nothing else building. "Before" already has the CPU start window.
+
+| File | App started with it, before | After | From the start window, before | After |
+|---|---:|---:|---:|---:|
+| Small PDF | 746 (475–831) | **163 (97–166)** | 548 (461–574) | **107 (88–149)** |
+| PDF with 1,243 pages | 1049 (488–1591) | **102 (96–108)** | 507 (448–1039) | **68 (64–74)** |
+| Architectural plan, PDF | 1653 (574–1768) | **337 (270–350)** | – | – |
+| PDF with many pictures, 41 MB | 757 (502–1023) | **251 (241–258)** | – | – |
+| Word document | 848 (616–1362) | **204 (192–213)** | 344 (333–350) | **65 (64–70)** |
+| PowerPoint deck | 578 (545–784) | **220 (212–251)** | 474 (294–608) | **155 (93–190)** |
+| EPUB book | 382 (368–446) | **184 (175–208)** | – | – |
+| Photo | 232 (218–302) | **122 (117–126)** | 175 (168–181) | **67 (63–81)** |
+| Excel workbook | 164 (159–187) | **178 (167–184)** | 109 (62–120) | **73 (42–83)** |
+
+Starting with the app's cache folder deleted, 8 runs: small PDF 476 to 102, Word 671 to 189, deck 574 to 205, workbook 163 to 172. The computer switches between a faster and a slower state, which moves whole rows by up to 60 ms; compare within a row.
+
+The workbook is the one file that did not get faster when the app starts with it. Its cells are now drawn in the fonts the file names, which have to be loaded first.
+
+Memory with a document open did not change: a working set of 202 to 269 MB, of which the device above is most.
+
+Scrolling and zooming the 1,243-page PDF, 4 alternating runs: the median frame takes 6.0 to 6.2 ms in both, and 95 in 100 take less than 7.3 to 11.8 ms after and 7.0 to 10.1 ms before. The slowest single frame of a run was 35 to 59 ms after and 18 to 64 ms before.
+
+Not measured: a first launch after a restart, and the shipped profile. The runs keep their windows hidden: set `APOCHROMATIC_HIDDEN` to an empty folder, and `APOCHROMATIC_STARTUP` to the time in microseconds, to see the steps of a launch. `scripts/startup-time.py` measures launches turn by turn. It opens windows, so run it when nobody is using the computer.

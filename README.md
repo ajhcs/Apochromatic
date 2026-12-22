@@ -48,7 +48,24 @@ More than 140 file extensions, read by the app itself. No Office, no browser eng
 
 Office, Apple, book and data files are view only and are never written to. Older Word and PowerPoint files (`doc`, `ppt`), RTF, OpenDocument and password-protected files do not open yet. Support varies by format: see [what each one shows](docs/GUIDE.md#preview-formats).
 
-<!-- speed -->
+## Speed
+
+Time until the file is sharp on screen, in milliseconds, on a Windows 11 laptop. Medians of 8 and 10 runs.
+
+| File | Opened from the start window | Opened by starting the app |
+|---|---:|---:|
+| Small PDF | 107 | 163 |
+| PDF with 1,243 pages | 68 | 102 |
+| Word document | 65 | 204 |
+| PowerPoint deck | 155 | 220 |
+| Excel workbook | 73 | 178 |
+| Photo | 67 | 122 |
+
+- **Large files.** A 45-megapixel JPEG has its first picture after 41 ms of decoding. The first rows of a 1.6 GB CSV come from its first 64 KB, and all 26 million rows can be scrolled after 0.7 s.
+- **Camera RAW.** The camera's own picture shows first: 31 ms for a Canon CR2, 33 ms for a Nikon NEF.
+- **Memory.** The start window takes 33 MB. With a document open it is about 220 MB, most of it the graphics driver.
+
+The laptop has an i9-14900HX and an RTX 4070, so other computers will differ. [How we measure, and what is still slow](docs/PREVIEW-PERFORMANCE.md#launch-to-first-picture).
 
 ## Design
 

@@ -46,11 +46,18 @@ The first version of Apochromatic that sets out to open everything.
 - Large photos show a first picture at once and sharpen when they are
   zoomed. A camera RAW file shows the camera's own picture until it is
   edited or exported.
+- PDFs, Office files, books and photos are sharp on screen two to ten times
+  sooner after a launch.
 - PNG export uses all processor cores.
+- The folders and packages of the source code are named after the app.
 - Text files open in the time it takes to show the first screen.
 
 ### Fixed
 
+- Spreadsheet cells show in the fonts their file names, columns are sized to
+  those fonts, and pale borders stay quiet in the dark theme.
+- No light lines between the filled cells of tables in Word, PowerPoint,
+  Pages, Keynote and Numbers files.
 - Color profiles of JPEG, PNG, WebP, TIFF and HEIC files are applied.
 - A launch no longer waits without end for a copy of the app that was
   stopped a moment ago.
