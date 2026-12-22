@@ -210,6 +210,14 @@ fn saved_drawings_match_the_layout() {
             for pair in PAIRS.take().unwrap_or_default() {
                 let (score, name) = (Score::of(&pair), layout_name(&pair));
                 let at = format!("{number}:{}", slide + 1);
+                if let Ok(folder) = std::env::var("SMARTART_OUT") {
+                    let file = format!("{folder}/{number}_{}_{name}", slide + 1);
+                    let _ = std::fs::write(format!("{file}.saved.xml"), &pair.saved);
+                    let _ = std::fs::write(
+                        format!("{file}.made.xml"),
+                        pair.made.as_deref().unwrap_or_default(),
+                    );
+                }
                 println!("{at:8} {name:28} {} {:5.1} ms", score.line(), pair.millis);
                 layouts.entry(name).or_default().add(&score);
                 all.add(&score);

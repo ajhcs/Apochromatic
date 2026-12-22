@@ -48,11 +48,11 @@ impl Block {
         })
     }
 
-    /// Halfway between the first root and the last.
+    /// Halfway from the near edge of the first root to the far one of the
+    /// last.
     fn middle(&self, axis: usize) -> f32 {
-        self.ends.map_or(0.0, |ends| {
-            ends.iter().map(|e| e[axis] + e[axis + 2] / 2.0).sum::<f32>() / 2.0
-        })
+        let [low, high] = self.root_edges(axis);
+        (low + high) / 2.0
     }
 
     fn root_edges(&self, axis: usize) -> [f32; 2] {
@@ -80,6 +80,9 @@ fn is_space(s: &Solver<'_, '_>, n: usize) -> bool {
 
 /// Applies the constraints of the tree from the top down.
 fn constrain(s: &mut Solver<'_, '_>, n: usize, size: [f32; 2]) {
+    // Its own spacing may go by the boxes below.
+    s.apply(n, false);
+    s.apply(n, true);
     s.apply(n, false);
     let mut at = n + 1;
     while at < s.node(n).end {
@@ -115,8 +118,8 @@ pub fn place(s: &mut Solver<'_, '_>, n: usize, size: [f32; 2]) {
         .map(|a| size[a] / (high[a] - low[a]).max(1e-3))
         .fold(1.0, f32::min);
     if scale < 0.999 {
-        for below in n + 1..s.node(n).end {
-            s.st[below].mult = s.st[below].mult.map(|m| m * scale);
+        for &c in &s.node(n).children {
+            s.scale(c, scale);
         }
         constrain(s, n, size);
     }

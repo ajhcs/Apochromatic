@@ -35,6 +35,8 @@ pub const BEND_DIST: usize = 28;
 pub const CONN_DIST: usize = 29;
 pub const ALIGN_OFF: usize = 30;
 pub const ACCENT: usize = 31;
+/// The first of the names a definition may use as it likes.
+pub const USER: usize = 34;
 pub const COUNT: usize = 48;
 
 const NAMES: [&str; COUNT] = [

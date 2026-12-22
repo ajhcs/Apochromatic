@@ -234,15 +234,8 @@ fn snake(s: &mut Solver<'_, '_>, n: usize, kids: &[usize], size: [f32; 2]) -> bo
     }
     let (scale, count) = best;
     if scale < SLACK {
-        for step in &steps {
-            s.shrink(step.node, 0, scale);
-            s.shrink(step.node, 1, scale);
-        }
         for &c in kids {
-            if !steps.iter().any(|step| step.node == c) {
-                s.shrink(c, 0, scale);
-                s.shrink(c, 1, scale);
-            }
+            s.scale(c, scale);
         }
         return true;
     }

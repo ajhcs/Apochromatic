@@ -70,8 +70,7 @@ pub fn place(s: &mut Solver<'_, '_>, n: usize, kids: &[usize], size: [f32; 2]) -
         .fold(1.0, f32::min);
     if scale < 0.998 {
         for &c in kids {
-            s.shrink(c, 0, scale);
-            s.shrink(c, 1, scale);
+            s.scale(c, scale);
         }
     }
     let origin = [0, 1].map(|a| (size[a] - (high[a] - low[a]) * scale) / 2.0 - low[a] * scale);

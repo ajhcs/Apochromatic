@@ -225,19 +225,6 @@ impl<'a> Model<'a> {
         depth
     }
 
-    /// The deepest level at or below `point`, counted as `depth` does.
-    pub fn depth_below(&self, point: usize, limit: u32) -> u32 {
-        let own = self.depth(point);
-        if limit == 0 {
-            return own;
-        }
-        self.children[point]
-            .iter()
-            .map(|c| self.depth_below(*c, limit - 1))
-            .max()
-            .unwrap_or(own)
-    }
-
     /// Whether the point is the last of its siblings.
     pub fn is_last(&self, point: usize) -> bool {
         match self.parent[point] {
@@ -246,14 +233,16 @@ impl<'a> Model<'a> {
         }
     }
 
+    /// The place of a point among its siblings, from one, and their number.
     pub fn position(&self, point: usize) -> (usize, usize) {
-        match self.parent[point] {
-            Some(parent) => {
-                let list = &self.children[parent];
-                let at = list.iter().position(|p| *p == point).unwrap_or(0);
-                (at + 1, list.len())
-            }
-            None => (1, 1),
-        }
+        let own = self.owner[point].unwrap_or(point);
+        let Some(parent) = self.parent[own] else {
+            return (1, 1);
+        };
+        let list = &self.children[parent];
+        let at = list.iter().position(|p| *p == own).unwrap_or(0) + 1;
+        // What follows the last sibling does not count.
+        let hidden = usize::from(self.kind(point) == Kind::SibTrans);
+        (at, (list.len() - hidden).max(at))
     }
 }

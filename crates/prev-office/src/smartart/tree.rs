@@ -65,7 +65,20 @@ pub struct PNode<'a> {
     pub end: usize,
 }
 
-impl PNode<'_> {
+impl<'a> PNode<'a> {
+    /// The author may have picked another outline for a shape.
+    fn take_own_outline(&mut self) {
+        let own = self.tweak.format.and_then(|f| child(f, "prstGeom"));
+        let Some((shape, own)) = self.shape.as_mut().zip(own) else {
+            return;
+        };
+        if shape.kind.is_none_or(|kind| kind == "conn") {
+            return;
+        }
+        shape.kind = own.attribute("prst").or(shape.kind);
+        shape.adjust.clear();
+    }
+
     pub fn param(&self, name: &str) -> Option<&str> {
         self.params
             .iter()
@@ -133,6 +146,7 @@ impl Types {
     fn accepts(self, kind: Kind) -> bool {
         match self {
             Self::Plain => matches!(kind, Kind::Node | Kind::Asst | Kind::Doc),
+            Self::Only(Kind::Node) => matches!(kind, Kind::Node | Kind::Asst),
             Self::Only(want) => kind == want,
             Self::Any => true,
             Self::NonAsst => kind != Kind::Asst && kind != Kind::Pres,
@@ -157,16 +171,24 @@ fn reach(model: &Model<'_>, axis: Axis, from: usize, types: Types) -> Vec<usize>
             model.par_trans[p]
         }
     };
-    let mut found = Vec::new();
-    let siblings = |from: usize| -> Vec<usize> {
-        model.parent[from].map_or_else(Vec::new, |parent| model.children[parent].clone())
+    // Transitions stand around their point: one before it, one after.
+    let list = |points: &[usize]| -> Vec<usize> {
+        match types {
+            Types::Only(kind @ (Kind::SibTrans | Kind::ParTrans)) => {
+                points.iter().filter_map(|p| trans(*p, kind)).collect()
+            }
+            Types::Any => points
+                .iter()
+                .flat_map(|p| [trans(*p, Kind::ParTrans), Some(*p), trans(*p, Kind::SibTrans)])
+                .flatten()
+                .collect(),
+            _ => points.to_vec(),
+        }
     };
+    let mut found = Vec::new();
     match axis {
         Axis::Itself => found.push(from),
-        Axis::Ch => match types.transition() {
-            Some(kind) => found.extend(model.children[from].iter().filter_map(|c| trans(*c, kind))),
-            None => found.extend(model.children[from].iter().copied()),
-        },
+        Axis::Ch => found = list(&model.children[from]),
         Axis::Des | Axis::DesOrSelf => {
             let mut stack = vec![from];
             let mut order = Vec::new();
@@ -182,33 +204,34 @@ fn reach(model: &Model<'_>, axis: Axis, from: usize, types: Types) -> Vec<usize>
             if axis == Axis::Des {
                 order.remove(0);
             }
-            match types.transition() {
-                Some(kind) => found.extend(order.into_iter().filter_map(|p| trans(p, kind))),
-                None => found.extend(order),
-            }
+            found = if types.transition().is_some() {
+                list(&order)
+            } else {
+                order
+            };
         }
         Axis::Par => found.extend(model.parent[from]),
         Axis::Root => found.push(model.root),
         Axis::FollowSib | Axis::PrecedSib => {
-            let list = siblings(from);
-            let at = list.iter().position(|p| *p == from);
-            if let Some(at) = at {
-                let mut part: Vec<usize> = if axis == Axis::FollowSib {
-                    list[at + 1..].to_vec()
-                } else {
-                    list[..at].iter().rev().copied().collect()
-                };
-                match types.transition() {
-                    Some(kind) => {
-                        // The transition that follows a point comes with it.
-                        if axis == Axis::FollowSib {
-                            part.insert(0, from);
-                        }
-                        found.extend(part.into_iter().filter_map(|p| trans(p, kind)));
-                    }
-                    None => found.extend(part),
+            let siblings = model.parent[from].map_or(&[][..], |p| &model.children[p]);
+            let at = siblings.iter().position(|p| *p == from);
+            let Some(at) = at else {
+                return found;
+            };
+            // A point's own transitions count as its neighbours.
+            found = if axis == Axis::FollowSib {
+                let mut points = list(&siblings[at + 1..]);
+                if matches!(types, Types::Any | Types::Only(Kind::SibTrans)) {
+                    points.splice(0..0, trans(from, Kind::SibTrans));
                 }
-            }
+                points
+            } else {
+                let mut points = list(&siblings[..at]);
+                if matches!(types, Types::Any | Types::Only(Kind::ParTrans)) {
+                    points.extend(trans(from, Kind::ParTrans));
+                }
+                points
+            };
         }
         Axis::None => {}
     }
@@ -241,19 +264,19 @@ pub fn select(model: &Model<'_>, node: Node<'_>, from: usize, hide_last: bool) -
     for (i, axis) in axes.iter().enumerate() {
         let types = kinds
             .get(i.min(kinds.len().saturating_sub(1)))
-            .map_or(Types::Plain, |t| types_of(t));
+            .map_or(Types::Any, |t| types_of(t));
         let (st, cnt, step) = (pick(&starts, i, 1), pick(&counts, i, 0), pick(&steps, i, 1));
         let mut next = Vec::new();
         for p in &points {
             let mut part = reach(model, axis_of(axis), *p, types);
-            if hide_last && types.transition().is_some() {
+            if hide_last && types.transition() == Some(Kind::SibTrans) {
                 part.retain(|t| model.owner[*t].is_none_or(|o| !model.is_last(o)));
             }
             let n = part.len() as i32;
             if n == 0 {
                 continue;
             }
-            let start = if st < 0 { n + st } else { st - 1 }.clamp(0, n - 1);
+            let start = if st < 0 { n + st } else { (st - 1).max(0) };
             let direction = if step < 0 { -1 } else { 1 };
             let stride = step.unsigned_abs().max(1) as i32;
             let mut at = start;
@@ -419,6 +442,7 @@ impl<'a> Builder<'a, '_> {
             read_var(&mut self.nodes[id].vars, name, val);
         }
         self.fill(def, point, id, depth);
+        self.nodes[id].take_own_outline();
         self.nodes[id].end = self.nodes.len();
         Some(id)
     }
@@ -526,12 +550,13 @@ impl<'a> Builder<'a, '_> {
             Some("posOdd") => number(f32::from(self.model.position(point).0 % 2 == 1)),
             Some("depth") => number(self.model.depth(point) as f32),
             Some("maxDepth") => {
+                // Counts the levels among the points picked out.
                 let chosen = select(self.model, cond, point, false);
-                let deepest = chosen
-                    .iter()
-                    .map(|p| self.model.depth_below(*p, 12))
-                    .max()
-                    .unwrap_or(0);
+                let levels = chosen.iter().map(|p| self.model.depth(*p));
+                let deepest = match (levels.clone().min(), levels.max()) {
+                    (Some(first), Some(last)) => last - first + 1,
+                    _ => 0,
+                };
                 number(deepest as f32)
             }
             Some("var") => {

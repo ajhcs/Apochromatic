@@ -34,25 +34,34 @@ struct Key {
     size: [f32; 2],
     open: [bool; 2],
     mult: [f32; 2],
+    even: f32,
 }
 
 #[derive(Clone)]
 pub struct St {
     /// What constraints say, before multipliers.
     v: [f32; COUNT],
+    /// For the lengths a definition keeps for its own use: which direction
+    /// each came from, and what it is for the other.
+    ways: [Option<(usize, f32)>; COUNT - USER],
     /// Properties an ancestor's constraint set, which win over the node's own.
     firm: u64,
     /// What the content asked for, before multipliers.
     grown: [f32; 2],
+    /// What the content asks for goes even below what constraints say.
+    hug: [bool; 2],
     /// A size to fall back on.
     spare: [f32; 2],
     /// The least size an equal sibling asks for.
     floor: [f32; 2],
     pub mult: [f32; 2],
+    /// The part of `mult` that shrank both directions alike.
+    even: f32,
     /// Shrinks all below this node, so that equal nodes stay equal.
     pre: [f32; 2],
-    /// The room the children have.
+    /// The room the children have, and whether it has no end.
     pub inner: [f32; 2],
+    open: [bool; 2],
     /// Left, top, width and height within the parent.
     pub rect: [f32; 4],
     /// The largest type size that fits.
@@ -66,13 +75,17 @@ impl St {
     fn new() -> Self {
         Self {
             v: [f32::NAN; COUNT],
+            ways: [None; COUNT - USER],
             firm: 0,
             grown: [f32::NAN; 2],
+            hug: [false; 2],
             spare: [f32::NAN; 2],
             floor: [f32::NAN; 2],
             mult: [1.0; 2],
+            even: 1.0,
             pre: [1.0; 2],
             inner: [0.0; 2],
+            open: [false; 2],
             rect: [0.0; 4],
             cap: f32::INFINITY,
             textual: false,
@@ -102,10 +115,35 @@ pub struct Solver<'a, 'm> {
     /// Adjustments the placement works out for a shape.
     pub adjust: HashMap<usize, Vec<(i32, f32)>>,
     work: usize,
+    /// Lengths given to nodes the diagram turns out not to have, which
+    /// others may still go by.
+    absent: HashMap<(&'a str, usize), f32>,
     /// Links nodes whose type sizes are equal, each to another or itself.
     ties: Vec<usize>,
     /// Sets of nodes equal in one direction, under the node that says so.
     equals: Vec<(usize, usize, Vec<usize>)>,
+}
+
+/// What a constraint refers to: the node, and the value for its property.
+#[derive(Clone, Copy)]
+struct Referred {
+    source: usize,
+    value: f32,
+    way: Option<(usize, f32)>,
+}
+
+impl Referred {
+    fn plain(source: usize, value: f32) -> Self {
+        Self {
+            source,
+            value,
+            way: None,
+        }
+    }
+}
+
+fn is_type(prop: usize) -> bool {
+    prop == PRIM || prop == SEC
 }
 
 /// The larger, or the one that is a number.
@@ -138,6 +176,7 @@ impl<'a, 'm> Solver<'a, 'm> {
             turn: vec![0.0; tree.nodes.len()],
             adjust: HashMap::new(),
             work: 0,
+            absent: HashMap::new(),
             ties: (0..tree.nodes.len()).collect(),
             equals: Vec::new(),
         }
@@ -214,14 +253,19 @@ impl<'a, 'm> Solver<'a, 'm> {
 
     /// Lays everything out and shrinks type to fit, until neither changes.
     fn settle(&mut self) {
-        for _ in 0..6 {
+        for st in &mut self.st {
+            st.pre = [1.0; 2];
+        }
+        for round in 0..6 {
             for st in &mut self.st {
                 st.floor = [f32::NAN; 2];
-                st.pre = [1.0; 2];
             }
             self.place_all();
+            if round == 0 {
+                self.even_out();
+            }
             for _ in 0..2 {
-                if !self.equalize() {
+                if !self.level_heights() {
                     break;
                 }
                 self.place_all();
@@ -229,6 +273,45 @@ impl<'a, 'm> Solver<'a, 'm> {
             let changed = self.shrink_type();
             if !changed || self.work > MAX_WORK || !self.st.iter().any(|s| s.textual) {
                 break;
+            }
+        }
+    }
+
+    /// How much more one of a set of equals shrank than another, as the
+    /// smallest share left and the largest.
+    fn shares(&self, owner: usize, axis: usize, targets: &[usize]) -> [f32; 2] {
+        let whole = self.st[owner].mult[axis].max(1e-6);
+        let share = |t: &usize| self.st[*t].mult[axis] / whole;
+        let each = targets.iter().map(share);
+        each.fold([f32::INFINITY, 0.0], |[low, high], v| {
+            [low.min(v), high.max(v)]
+        })
+    }
+
+    /// Where room ran out for some of a set of equal nodes only, shrinks all
+    /// around them as far as makes them equal again, and no further.
+    fn even_out(&mut self) {
+        let uneven = |[low, high]: [f32; 2]| low > 0.0 && high > low * 1.005;
+        let mut done: Vec<(usize, usize)> = Vec::new();
+        for (owner, axis, targets) in self.equals.clone() {
+            let shares = self.shares(owner, axis, &targets);
+            if !uneven(shares) || done.contains(&(owner, axis)) || self.work > MAX_WORK {
+                continue;
+            }
+            done.push((owner, axis));
+            let [mut low, mut high] = [shares[0], 1.0];
+            for step in 0..8 {
+                let last = step == 7;
+                let middle = if last { low } else { (low + high) / 2.0 };
+                self.st[owner].pre[axis] = middle;
+                self.place_all();
+                if uneven(self.shares(owner, axis, &targets)) {
+                    high = middle;
+                    // The first guess may itself be too much.
+                    low = low.min(middle * 0.5);
+                } else {
+                    low = middle;
+                }
             }
         }
     }
@@ -241,34 +324,28 @@ impl<'a, 'm> Solver<'a, 'm> {
         self.equals.clear();
         self.squeezed = false;
         self.st[0].rect = [0.0, 0.0, w, h];
+        (self.st[0].v[W], self.st[0].v[H]) = (w, h);
+        self.st[0].firm = 0b11;
         self.apply(0, true);
         self.layout(0, [w, h], [false; 2]);
     }
 
-    /// Notes what keeps equal nodes equal; true when that changes the layout.
-    fn equalize(&mut self) -> bool {
+    /// Makes equal nodes as tall as the one whose content asks for most;
+    /// true when that changes the layout.
+    fn level_heights(&mut self) -> bool {
         let mut changed = false;
-        for (owner, axis, targets) in std::mem::take(&mut self.equals) {
-            let mult = self.st[owner].mult[axis] * self.st[owner].pre[axis];
-            let share = |t: &usize| self.st[*t].mult[axis] / mult.max(1e-6);
-            let least = targets.iter().map(share).fold(f32::INFINITY, f32::min);
-            let most = targets.iter().map(share).fold(0.0, f32::max);
-            if least > 0.0 && most > least * 1.005 {
-                self.st[owner].pre[axis] *= least;
-                changed = true;
-            }
-            let raw = |t: &usize| larger(self.st[*t].grown[axis], self.st[*t].floor[axis]);
+        for (_, axis, targets) in std::mem::take(&mut self.equals) {
+            let st = &self.st;
+            let raw = |t: &usize| larger(st[*t].grown[axis], st[*t].floor[axis]);
             let asked = targets.iter().map(raw).fold(f32::NAN, f32::max);
             if !asked.is_finite() {
                 continue;
             }
             for t in &targets {
-                let have = larger(
-                    larger(self.st[*t].grown[axis], self.st[*t].floor[axis]),
-                    self.st[*t].v[axis],
-                );
+                let st = &mut self.st[*t];
+                let have = larger(larger(st.grown[axis], st.floor[axis]), st.v[axis]);
                 if have.is_nan() || have < asked * 0.995 {
-                    self.st[*t].floor[axis] = asked;
+                    st.floor[axis] = asked;
                     changed = true;
                 }
             }
@@ -284,7 +361,8 @@ impl<'a, 'm> Solver<'a, 'm> {
         let st = &self.st[n];
         match prop {
             W | H => {
-                let v = Some(st.v[prop]).filter(|v| v.is_finite());
+                let hugs = st.hug[prop] && !st.grown[prop].is_nan();
+                let v = Some(st.v[prop]).filter(|v| v.is_finite() && !hugs);
                 let grown = larger(st.grown[prop], st.floor[prop]);
                 let own = larger(v.unwrap_or(f32::NAN), grown);
                 if own.is_nan() { st.spare[prop] } else { own }
@@ -379,25 +457,58 @@ impl<'a, 'm> Solver<'a, 'm> {
     }
 
     /// What a constraint refers to, in the units of the property it sets.
-    fn referred(&self, n: usize, c: &Constraint<'a>, own: bool) -> Option<(usize, f32)> {
+    fn referred(&self, n: usize, c: &Constraint<'a>, own: bool) -> Option<Referred> {
         let (prop, target) = c.reference?;
-        let source = self.first(n, &target)?;
+        let factor = c.factor.unwrap_or(1.0);
+        let Some(source) = self.first(n, &target) else {
+            let value = self.absent.get(&(target.name?, prop))? * factor;
+            return Some(Referred::plain(n, value));
+        };
         let (from, to) = (axis(prop), axis(c.prop));
-        let mult = self.st[source].mult;
+        let st = &self.st[source];
         let places = to.is_some() && c.prop > H;
-        let value = if source == n && !own && prop <= H {
-            self.st[n].inner[prop]
-        } else if from.is_some() && (prop > H || places) {
+        let value = match from {
+            None => {
+                // One length kept for others: it knows which way it went.
+                let way = st.ways.get(prop.wrapping_sub(USER)).copied().flatten();
+                let value = match (way, to) {
+                    (Some((way, across)), Some(to)) if way != to => across,
+                    _ => st.v[prop].min(if is_type(prop) {
+                        self.raw(source, prop)
+                    } else {
+                        f32::INFINITY
+                    }),
+                };
+                let way = way.map(|(way, across)| (way, across * factor));
+                return Some(Referred {
+                    source,
+                    value: value * factor,
+                    way,
+                })
+                .filter(|r| !r.value.is_nan());
+            }
+            Some(axis) if source == n && !own && prop <= H => st.inner[axis],
             // Places follow the size drawn; sizes the one before scaling.
-            self.length(source, prop)?
-        } else {
-            self.raw(source, prop) * from.map_or(1.0, |a| mult[a])
-        };
-        let value = match (from, to) {
-            (Some(_), Some(to)) => value / mult[to].max(1e-6),
-            _ => value,
-        };
-        Some((source, value * c.factor.unwrap_or(1.0))).filter(|(_, v)| !v.is_nan())
+            Some(_) if prop > H || places => self.length(source, prop)?,
+            Some(axis) => self.raw(source, prop) * st.mult[axis],
+        } * factor;
+        if value.is_nan() {
+            return None;
+        }
+        // A height that goes by a width shrinks with it, and once more with
+        // the height of all around it.
+        let along = from.map_or(value, |axis| value / st.mult[axis].max(1e-6));
+        let across = value / st.even.max(1e-6);
+        Some(match to {
+            Some(to) if from == Some(to) => Referred::plain(source, along),
+            Some(_) => Referred::plain(source, across),
+            None if c.prop >= USER => Referred {
+                source,
+                value: along,
+                way: from.map(|from| (from, across)),
+            },
+            None => Referred::plain(source, value),
+        })
     }
 
     /// Applies one list: the constraints `n` puts on itself, or on others.
@@ -418,29 +529,31 @@ impl<'a, 'm> Solver<'a, 'm> {
     }
 
     fn apply_one(&mut self, n: usize, c: &Constraint<'a>, own: bool, first: bool) -> bool {
-        let is_type = |prop: usize| prop == PRIM || prop == SEC;
         let on_type = c.reference.is_some_and(|r| is_type(r.0));
         let targets = self.scope(n, &c.target);
         self.work += targets.len() + 1;
         let referred = self.referred(n, c, own);
         if c.op == Op::Equal && first {
             if is_type(c.prop) {
-                self.tie(&targets, referred.filter(|_| on_type).map(|r| r.0));
+                self.tie(&targets, referred.filter(|_| on_type).map(|r| r.source));
             } else if c.prop <= H && targets.len() > 1 {
-                self.equals.push((n, c.prop, targets.clone()));
+                self.equals.push((n, c.prop, self.innermost(&targets)));
             }
         }
         if c.reference.is_some() && referred.is_none() {
             return false;
         }
-        let value = referred.map(|r| r.1).or(c.value);
+        let value = referred.map(|r| r.value).or(c.value);
+        if let (true, Some(name), Some(value)) = (targets.is_empty(), c.target.name, value) {
+            self.absent.insert((name, c.prop), value);
+        }
         let bit = 1u64 << c.prop;
         for t in targets {
             let st = &mut self.st[t];
             let have = st.v[c.prop];
             let Some(value) = value else {
                 // A bare constraint only declares its property, as zero.
-                if own && have.is_nan() && c.op != Op::Equal && !is_type(c.prop) {
+                if (own || (L..=CTR_Y).contains(&c.prop)) && have.is_nan() && c.op != Op::Equal && !is_type(c.prop) {
                     st.v[c.prop] = 0.0;
                 }
                 continue;
@@ -453,12 +566,28 @@ impl<'a, 'm> Solver<'a, 'm> {
                 Op::AtMost => have.min(value),
                 _ => value,
             };
+            if let Some(way) = st.ways.get_mut(c.prop.wrapping_sub(USER)) {
+                *way = referred.and_then(|r| r.way);
+            }
             if !own {
                 st.firm |= bit;
             }
             st.textual |= c.prop == H && on_type;
         }
         true
+    }
+
+    /// The targets that hold no other target.
+    fn innermost(&self, targets: &[usize]) -> Vec<usize> {
+        let mut out = Vec::new();
+        for (at, t) in targets.iter().enumerate() {
+            // Nodes lie parent first, so what `t` holds follows it.
+            let next = targets.get(at + 1);
+            if next.is_none_or(|next| *next >= self.tree.nodes[*t].end) {
+                out.push(*t);
+            }
+        }
+        out
     }
 
     fn root_of(&self, mut n: usize) -> usize {
@@ -486,20 +615,35 @@ impl<'a, 'm> Solver<'a, 'm> {
         }
     }
 
+    /// Shrinks both directions of everything from `n` down alike.
+    pub fn scale(&mut self, n: usize, by: f32) {
+        for st in &mut self.st[n..self.tree.nodes[n].end] {
+            st.mult = st.mult.map(|m| m * by);
+            st.even *= by;
+        }
+    }
+
     /// Places all below `n` in `size`. An open direction has no end, and its
     /// extent is what the content asks for.
     pub fn layout(&mut self, n: usize, size: [f32; 2], open: [bool; 2]) {
         let node = self.node(n);
-        let (mult, pre) = (self.st[n].mult, self.st[n].pre);
-        let key = Key { size, open, mult };
+        let (mult, pre, even) = (self.st[n].mult, self.st[n].pre, self.st[n].even);
+        let key = Key {
+            size,
+            open,
+            mult,
+            even,
+        };
         if node.children.is_empty() || self.st[n].laid == Some(key) {
             return;
         }
         for st in &mut self.st[n + 1..node.end] {
             st.mult = [mult[0] * pre[0], mult[1] * pre[1]];
+            st.even = even;
             st.laid = None;
         }
         self.st[n].inner = size;
+        self.st[n].open = open;
         match node.alg {
             AlgKind::HierRoot | AlgKind::HierChild => super::hier::place(self, n, size),
             AlgKind::Pyra => super::pyra::place(self, n, size),
@@ -513,6 +657,10 @@ impl<'a, 'm> Solver<'a, 'm> {
         for pass in 0..4 {
             self.st[n].inner = algs::room(self.node(n), size).1;
             self.apply(n, false);
+            if tells_by_children(self.node(n)) {
+                self.apply(n, true);
+                self.apply(n, false);
+            }
             let mut grew = false;
             for &c in kids {
                 self.apply(c, true);
@@ -535,9 +683,12 @@ impl<'a, 'm> Solver<'a, 'm> {
         }
     }
 
-    /// Whether a line of children runs this way, so that a child without a
-    /// size there takes what it needs.
+    /// Whether a child without a size this way takes what it needs: a line
+    /// of children runs this way, or the room has no end.
     fn along(&self, parent: usize, axis: usize) -> bool {
+        if self.st[parent].open[axis] {
+            return true;
+        }
         let node = self.node(parent);
         let down = matches!(node.param("linDir"), Some("fromT" | "fromB"));
         node.alg == AlgKind::Lin && (axis == 1) == down
@@ -552,6 +703,20 @@ impl<'a, 'm> Solver<'a, 'm> {
         }
     }
 
+    /// Whether rules let a node grow without end, or a line of children in it.
+    fn endless(&self, n: usize, axis: usize) -> bool {
+        let node = self.node(n);
+        let own = node.rules.iter().any(|r| {
+            r.target.reach == Reach::Own && r.prop == axis && r.value == Some(f32::INFINITY)
+        });
+        let line = |c: &usize| self.node(*c).alg == AlgKind::Lin && !self.texts[*c];
+        own || node.alg == AlgKind::Lin
+            && node
+                .children
+                .iter()
+                .any(|c| line(c) && self.endless(*c, axis))
+    }
+
     /// Lets a child grow to what it holds, where its rules or the lack of a
     /// size allow; true when it did.
     fn measure(&mut self, parent: usize, c: usize, first: bool) -> bool {
@@ -559,9 +724,7 @@ impl<'a, 'm> Solver<'a, 'm> {
         let mut open = [false; 2];
         let mut free = [false; 2];
         for axis in 0..2 {
-            let endless = node.rules.iter().any(|r| {
-                r.target.reach == Reach::Own && r.prop == axis && r.value == Some(f32::INFINITY)
-            });
+            let endless = self.endless(c, axis);
             let v = self.st[c].v[axis];
             free[axis] = v.is_infinite() || v.is_nan() && self.along(parent, axis);
             open[axis] = endless || free[axis];
@@ -585,11 +748,18 @@ impl<'a, 'm> Solver<'a, 'm> {
         self.layout(c, size, open);
         let reach = self.reach(c);
         let textual = self.st[c + 1..node.end].iter().any(|st| st.textual);
+        let below = &self.tree.nodes[c + 1..node.end];
+        let hugs = |axis: usize| {
+            let scaled = below.iter().any(|k| k.tweak.scale[axis] != 1.0);
+            scaled && node.alg == AlgKind::Lin && self.endless(c, axis)
+        };
+        let hug = [hugs(0), hugs(1)];
         let mut grew = false;
         for axis in 0..2 {
             let scale = node.tweak.scale[axis] * self.st[c].mult[axis];
             let raw = reach[axis] / scale.max(1e-6);
-            if open[axis] && (free[axis] || raw > self.st[c].v[axis]) {
+            self.st[c].hug[axis] = hug[axis];
+            if open[axis] && (free[axis] || hug[axis] || raw > self.st[c].v[axis]) {
                 self.st[c].grown[axis] = raw;
                 grew = true;
             }
@@ -802,6 +972,14 @@ impl<'a, 'm> Solver<'a, 'm> {
         }
         low
     }
+}
+
+/// Whether a length the node sets itself goes by its children.
+fn tells_by_children(node: &PNode<'_>) -> bool {
+    node.constraints.iter().any(|c| {
+        let below = c.reference.is_some_and(|(_, t)| t.reach != Reach::Own);
+        c.target.reach == Reach::Own && below
+    })
 }
 
 /// The text rectangle of a preset turned by `rot` that fills `rect` on the

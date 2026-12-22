@@ -68,8 +68,14 @@ pub fn shapes(s: &Solver<'_, '_>, rects: &[[f32; 4]]) -> Vec<Out> {
             text: None,
             bare: false,
         };
-        if node.alg == AlgKind::Conn && kind == Some("conn") {
+        if node.alg == AlgKind::Conn && kind.is_some() {
             match conn::drawn(s, i, rects) {
+                Some(Drawn::Arrow(_, rect, rot)) if !hidden && kind != Some("conn") => {
+                    let [w, h] = s.size(i);
+                    let (x, y) = (rect[0] + rect[2] / 2.0, rect[1] + rect[3] / 2.0);
+                    out.rect = [x - w / 2.0, y - h / 2.0, w, h];
+                    out.rot += rot;
+                }
                 Some(Drawn::Arrow(name, rect, rot)) if !hidden => {
                     (out.prst, out.rect, out.rot) = (name.to_string(), rect, rot);
                 }
