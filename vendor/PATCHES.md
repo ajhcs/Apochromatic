@@ -131,6 +131,12 @@ The crates.io release with these changes, marked `prev:` in the source:
   each damaged part, which left dark rectangles over PDF pages.
 - `src/blit.rs` (new), `src/raster.rs`: upright, opaque pictures go to whole
   pixels as on the GPU, on several threads.
+- `src/engine.rs`: a shadow is worked out only around what the quad covers,
+  where it took 80 ms for a page of a document. Large plain rectangles are
+  filled directly. Every upright picture takes the way of `src/blit.rs`,
+  whether it asks for whole pixels or not.
+- `src/blit.rs`, `src/raster.rs`: opaque pictures are taken over a row at a
+  time when they are drawn in their own size.
 - `src/window/compositor.rs`: log lines with the target `startup`.
 
 ## winit 0.30.13
