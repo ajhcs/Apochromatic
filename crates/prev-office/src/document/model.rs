@@ -188,7 +188,10 @@ pub enum Block {
 pub enum Wrap {
     /// In front of or behind the text, which ignores it.
     None,
+    /// Text on both sides, where there is room.
     Square,
+    /// Text on one side only.
+    OneSide,
     TopBottom,
 }
 

@@ -15,6 +15,7 @@ use super::xml::{Event, Reader, Tag, unescape};
 use super::{math, vml};
 use crate::color::Palette;
 use crate::package::{self, Related};
+use crate::types::Color;
 
 const MAX_DEPTH: u8 = 8;
 const MAX_ROWS: u32 = 1_000_000;
@@ -513,7 +514,8 @@ fn parse_para(reader: &mut Reader<'_>, env: &Env<'_>) -> (Para, bool) {
         bookmarks,
         ..
     } = builder;
-    let para = Para {
+    let shade = props.shade;
+    let mut para = Para {
         props: Arc::new(props),
         text,
         spans,
@@ -525,7 +527,42 @@ fn parse_para(reader: &mut Reader<'_>, env: &Env<'_>) -> (Para, bool) {
         section: section.map(Box::new),
         mark,
     };
+    lighten(&mut para, |style| style.shade.or(shade));
     (para, direct.mark.deleted)
+}
+
+/// Whether text without a colour of its own is white on this one (f-office's
+/// params.rs, `AUTO_TEXT_DARK_LUMA`).
+fn dark(color: &Color) -> bool {
+    0.299 * color.red + 0.587 * color.green + 0.114 * color.blue < 59.75 / 255.0
+}
+
+/// Makes text without a colour of its own white where what is behind it, by
+/// its style, is dark.
+fn lighten(para: &mut Para, behind: impl Fn(&RunStyle) -> Option<Color>) {
+    for style in &mut para.styles {
+        if style.color.is_none() && behind(style).is_some_and(|color| dark(&color)) {
+            Arc::make_mut(style).color = Some(Color::WHITE);
+        }
+    }
+}
+
+fn lighten_blocks(blocks: &mut [Block], shade: Color) {
+    for block in blocks {
+        match block {
+            Block::Para(para) => {
+                let own = para.props.shade;
+                lighten(para, |style| style.shade.or(own).or(Some(shade)));
+            }
+            Block::Table(table) => {
+                for cell in table.rows.iter_mut().flat_map(|row| &mut row.cells) {
+                    if cell.pr.shade.is_none() {
+                        lighten_blocks(&mut cell.blocks, shade);
+                    }
+                }
+            }
+        }
+    }
 }
 
 fn paragraph_content(reader: &mut Reader<'_>, b: &mut Builder<'_, '_>) {
@@ -1209,6 +1246,10 @@ fn parse_cell(
     } else {
         blocks(reader, &inner)
     };
+    let mut content = content;
+    if let Some(shade) = merged.shade.or(head.pr.shade).filter(dark) {
+        lighten_blocks(&mut content, shade);
+    }
     Cell {
         pr: merged,
         column,
@@ -1316,6 +1357,21 @@ mod tests {
             panic!("no table");
         };
         assert!(table.rows[0].cells[0].pr.shade.is_some());
+    }
+
+    #[test]
+    fn text_without_a_colour_is_white_on_a_dark_fill() {
+        let blocks = parse(
+            r#"<w:body><w:p><w:pPr><w:shd w:val="clear" w:fill="101010"/></w:pPr><w:r><w:t>a</w:t></w:r><w:r><w:rPr><w:shd w:val="clear" w:fill="FFFFFF"/></w:rPr><w:t>b</w:t></w:r><w:r><w:rPr><w:color w:val="FF0000"/></w:rPr><w:t>c</w:t></w:r></w:p></w:body>"#,
+        );
+        let para = only_para(&blocks);
+        let colors: Vec<_> = para
+            .spans
+            .iter()
+            .map(|span| para.styles[span.style as usize].color)
+            .collect();
+        let red = Color::rgb(1.0, 0.0, 0.0);
+        assert_eq!(colors, [Some(Color::WHITE), None, Some(red)]);
     }
 
     #[test]

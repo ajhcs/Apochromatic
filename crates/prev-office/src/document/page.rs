@@ -202,13 +202,17 @@ impl Engine<'_> {
             let mut frag = self.frag(&blocks, width, &mut ctx);
             let y = match kind {
                 PartKind::Header => {
-                    top = top.max(sect.header + frag.height);
+                    if !sect.holds[0] {
+                        top = top.max(sect.header + frag.height);
+                    }
                     sect.header
                 }
                 PartKind::Footer => {
                     // It stands on its foot, so its height comes first.
                     let y = self.pg.height - sect.footer - frag.height;
-                    bottom = bottom.min(y);
+                    if !sect.holds[1] {
+                        bottom = bottom.min(y);
+                    }
                     if self.emit {
                         ctx = self.ctx(true);
                         ctx.origin = Some((left, y));

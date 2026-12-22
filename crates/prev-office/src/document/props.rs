@@ -506,6 +506,9 @@ pub struct SectPr {
     pub left: f32,
     pub header: f32,
     pub footer: f32,
+    /// Whether the top and the bottom margin hold even where a header or
+    /// footer reaches into the text: a margin below 0 says so.
+    pub holds: [bool; 2],
     pub gutter: f32,
     pub columns: u32,
     pub column_space: f32,
@@ -587,6 +590,7 @@ impl Default for SectPr {
             left: 72.0,
             header: 36.0,
             footer: 36.0,
+            holds: [false; 2],
             gutter: 0.0,
             columns: 1,
             column_space: 36.0,
@@ -1121,6 +1125,9 @@ pub fn parse_sectpr(reader: &mut Reader<'_>, theme: &Palette) -> SectPr {
                         *slot = v.clamp(-3000.0, 3000.0);
                     }
                 }
+                section.holds = [section.top < 0.0, section.bottom < 0.0];
+                section.top = section.top.abs();
+                section.bottom = section.bottom.abs();
             }
             "cols" => {
                 section.columns = tag

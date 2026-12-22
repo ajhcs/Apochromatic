@@ -55,10 +55,19 @@ pub(super) struct RowLay {
     pub rule: f32,
 }
 
-/// The grid the file states, brought to the table's width: for tables of
-/// fixed layout.
-fn grid_widths(head: &TableHead, available: f32) -> Vec<f32> {
+/// The grid the file states, with what the cells of `rows` ask for where it
+/// says nothing, brought to the table's width: for tables of fixed layout.
+fn grid_widths(head: &TableHead, rows: &[Row], count: usize, available: f32) -> Vec<f32> {
     let mut widths = head.grid.clone();
+    widths.resize(count.max(widths.len()), 0.0);
+    for cell in rows.iter().flat_map(|row| &row.cells) {
+        let stated = head.grid.get(cell.column).is_some_and(|width| *width > 0.0);
+        if let (Width::Points(asked), 1, false) = (cell.pr.width, cell.span, stated)
+            && let Some(width) = widths.get_mut(cell.column)
+        {
+            *width = width.max(asked.min(5000.0));
+        }
+    }
     let sum: f32 = widths.iter().sum();
     if sum <= 0.0 {
         let count = widths.len().max(1);
@@ -122,8 +131,7 @@ impl Engine<'_> {
         ctx: &mut Ctx<'_>,
     ) -> Vec<f32> {
         let count = column_count(head, rows);
-        let mut grid = grid_widths(head, available);
-        grid.resize(count.max(grid.len()), 0.0);
+        let grid = grid_widths(head, rows, count, available);
         if head.pr.fixed {
             return grid;
         }

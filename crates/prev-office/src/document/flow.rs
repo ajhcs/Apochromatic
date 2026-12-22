@@ -10,7 +10,7 @@
 //! the font's header and Windows lines. The code is our own.
 
 use super::body::{Env, TopItem, next_top};
-use super::floats::{Excl, beside};
+use super::floats::{Beside, Excl};
 use super::frag::{Ctx, Previous, Texts, decor, gap};
 use super::marks::{Item, shift_all};
 use super::model::*;
@@ -760,11 +760,11 @@ impl<'a> Engine<'a> {
             counters,
             joined,
         };
+        let mut beside = Beside::default();
         loop {
             let lines = &flowing.lines;
-            let reach = lines.last().map_or(12.0, |(line, _)| line.fit);
-            let next = beside(&self.pg.floats, &mut shaped, col, y, reach, self.emit);
-            let Some((line, at)) = next else { break };
+            let next = beside.next(&self.pg.floats, &mut shaped, col, y, self.emit);
+            let Some((line, at, low)) = next else { break };
             // Notes of the lines before this one are not placed yet.
             let earlier = lines.iter().flat_map(|(line, _)| &line.notes);
             let limit = self.limit() - self.notes_height_of(earlier.chain(&line.notes));
@@ -791,7 +791,7 @@ impl<'a> Engine<'a> {
                     forced: Forced::No,
                 };
             }
-            y = at + line.height;
+            y = low;
             let forced = match line.end {
                 LineEnd::PageBreak => Forced::Page,
                 LineEnd::ColumnBreak => Forced::Column,
@@ -827,13 +827,13 @@ impl<'a> Engine<'a> {
         let mut bottom = self.pg.y;
         let ctx = self.ctx(self.emit);
         for (line, y) in flowing.lines {
-            bottom = y + line.height;
+            bottom = bottom.max(y + line.height);
             if self.emit {
                 let mut marks = line.marks;
                 shift_all(&mut marks, col.0, y);
                 for item in &mut marks {
                     item.top = y;
-                    item.bottom = bottom;
+                    item.bottom = y + line.height;
                 }
                 self.fill_drawings(&mut marks, &ctx);
                 self.pg.items.extend(marks);

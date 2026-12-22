@@ -14,6 +14,8 @@ use crate::types::Rect;
 
 /// A column narrower than this beside an object holds no text.
 const NARROWEST: f32 = 24.0;
+/// Text goes on both sides of an object only where each is this wide.
+const NARROW_SIDE: f32 = 72.0;
 /// A floating table of more cells is placed in the text, page by page.
 const MAX_CELLS: usize = 2_000;
 
@@ -47,9 +49,10 @@ impl Excl {
     }
 }
 
-/// The free span of the column at `y` for a line `height` tall, and the `y`
-/// the line goes at when objects push it down.
-fn free_range(floats: &[Excl], col: (f32, f32), mut y: f32, height: f32) -> (f32, f32, f32) {
+/// The free spans of the column at `y` for a line `height` tall, and the `y`
+/// the line goes at when objects push it down. There is more than one where
+/// text runs on both sides of an object.
+fn free_spans(floats: &[Excl], col: (f32, f32), mut y: f32, height: f32) -> (Vec<(f32, f32)>, f32) {
     for _ in 0..=floats.len() {
         let here = || floats.iter().filter(|float| float.meets(y, y + height));
         let mut free = vec![col];
@@ -64,44 +67,91 @@ fn free_range(floats: &[Excl], col: (f32, f32), mut y: f32, height: f32) -> (f32
                 .filter(|(a, b)| b > a)
                 .collect();
         }
+        let wide = |(a, b): &(f32, f32), least: f32| b - a >= least.min(col.1 - col.0);
+        if here().all(|float| float.wrap == Wrap::Square) {
+            let sides: Vec<_> = free
+                .iter()
+                .copied()
+                .filter(|s| wide(s, NARROW_SIDE))
+                .collect();
+            if sides.len() > 1 {
+                return (sides, y);
+            }
+        }
         let widest = free
             .into_iter()
             .max_by(|a, b| (a.1 - a.0).total_cmp(&(b.1 - b.0)));
         match widest {
-            Some((a, b)) if b - a >= NARROWEST.min(col.1 - col.0) => return (a, b, y),
+            Some(span) if wide(&span, NARROWEST) => return (vec![span], y),
             // No room beside the object: below it.
             _ => y = here().map(Excl::bottom).fold(f32::MAX, f32::min),
         }
     }
-    (col.0, col.1, y)
+    (vec![col], y)
 }
 
-/// The next line of `shaped` in the room that `floats` leave it from `y` on,
-/// and where it goes. How far down the line reaches decides which objects are
-/// beside it, and what is beside it decides its text: `reach` is a guess.
-pub(super) fn beside(
-    floats: &[Excl],
-    shaped: &mut Shaped<'_>,
-    col: (f32, f32),
-    y: f32,
-    mut reach: f32,
-    emit: bool,
-) -> Option<(Line, f32)> {
-    if floats.is_empty() {
-        return Some((shaped.next_line(0.0, col.1 - col.0, emit)?, y));
-    }
-    let start = shaped.mark();
-    for _ in 0..3 {
-        let (left, right, at) = free_range(floats, col, y, reach);
-        let line = shaped.next_line(left - col.0, right - col.0, emit)?;
-        if free_range(floats, col, y, line.fit) == (left, right, at) {
-            return Some((line, at));
+/// Finds the room for one line after another beside what floats.
+#[derive(Default)]
+pub(super) struct Beside {
+    /// The spans still free beside the last line, where they are, how tall
+    /// that line is and how far down it reaches.
+    rest: Vec<(f32, f32)>,
+    at: f32,
+    fit: f32,
+    low: f32,
+}
+
+impl Beside {
+    /// The next line of `shaped` in the room that `floats` leave it from `y`
+    /// on, where it goes and where the one after it starts. How far down the
+    /// line reaches decides which objects are beside it, and what is beside
+    /// it decides its text: the height of the line before is a first guess.
+    pub fn next(
+        &mut self,
+        floats: &[Excl],
+        shaped: &mut Shaped<'_>,
+        col: (f32, f32),
+        y: f32,
+        emit: bool,
+    ) -> Option<(Line, f32, f32)> {
+        if floats.is_empty() {
+            let line = shaped.next_line(0.0, col.1 - col.0, emit)?;
+            let low = y + line.height;
+            return Some((line, y, low));
         }
-        reach = line.fit;
-        shaped.rewind(start);
+        let start = shaped.mark();
+        if !self.rest.is_empty() {
+            // On the other side of the object, unless it does not fit there.
+            let (left, right) = self.rest.remove(0);
+            let line = shaped.next_line(left - col.0, right - col.0, emit)?;
+            if line.fit <= self.fit + 0.5 {
+                self.low = self.low.max(self.at + line.height);
+                return Some((line, self.at, self.low));
+            }
+            shaped.rewind(start);
+            self.rest.clear();
+        }
+        let mut reach = if self.fit > 0.0 { self.fit } else { 12.0 };
+        for turn in 0.. {
+            let (mut spans, at) = free_spans(floats, col, y, reach);
+            let (left, right) = spans.remove(0);
+            let line = shaped.next_line(left - col.0, right - col.0, emit)?;
+            let (settled, there) = free_spans(floats, col, y, line.fit);
+            let same = settled.first() == Some(&(left, right)) && there == at;
+            if same || turn >= 3 {
+                *self = Self {
+                    rest: spans,
+                    at,
+                    fit: line.fit,
+                    low: at + line.height,
+                };
+                return Some((line, at, self.low));
+            }
+            reach = line.fit;
+            shaped.rewind(start);
+        }
+        None
     }
-    let (left, right, at) = free_range(floats, col, y, reach);
-    Some((shaped.next_line(left - col.0, right - col.0, emit)?, at))
 }
 
 /// The paragraphs of a frame, laid out.
@@ -315,6 +365,11 @@ impl Engine<'_> {
         let space = self.pg.prev.as_ref().map_or(0.0, |prev| prev.space());
         let rect = self.anchored(frame.h, frame.v, (width, height), column, self.pg.y + space);
         if self.no_room(&rect, frame) {
+            // A table whose first rows still fit is split like any other.
+            let left = self.limit() - rect.y;
+            if frag.cuts.iter().any(|cut| *cut > 1.0 && *cut <= left) {
+                return None;
+            }
             return Some(Placed::Break {
                 resume: 0,
                 row: None,
@@ -366,7 +421,15 @@ impl Engine<'_> {
                 continue;
             };
             let size = self.drawing_size(drawing);
-            let rect = self.anchored(anchor.h, anchor.v, size, column, top);
+            let mut rect = self.anchored(anchor.h, anchor.v, size, column, top);
+            if self.sh.settings.compat_mode >= 15
+                && anchor.wrap != Wrap::None
+                && matches!(anchor.v.0, Relative::Paragraph | Relative::Line)
+            {
+                // It stays below the top margin (f-office's params.rs,
+                // `MARGIN_KEEPING_MODE`).
+                rect.y = rect.y.max(self.pg.sect.top);
+            }
             self.pg
                 .floats
                 .extend(Excl::around(rect, anchor.wrap, anchor.distance));
@@ -421,15 +484,24 @@ mod tests {
     }
 
     #[test]
+    fn text_runs_on_both_sides_where_there_is_room() {
+        let both = [at(90.0, 10.0, 20.0, 30.0, Wrap::Square)];
+        let sides = vec![(0.0, 90.0), (110.0, 200.0)];
+        assert_eq!(free_spans(&both, (0.0, 200.0), 12.0, 10.0), (sides, 12.0));
+        let one = [at(90.0, 10.0, 20.0, 30.0, Wrap::OneSide)];
+        assert_eq!(free_spans(&one, (0.0, 200.0), 12.0, 10.0).0.len(), 1);
+    }
+
+    #[test]
     fn text_takes_the_wider_side_of_an_object() {
         let floats = [at(60.0, 10.0, 20.0, 30.0, Wrap::Square)];
         assert_eq!(
-            free_range(&floats, (0.0, 200.0), 12.0, 10.0),
-            (80.0, 200.0, 12.0)
+            free_spans(&floats, (0.0, 200.0), 12.0, 10.0),
+            (vec![(80.0, 200.0)], 12.0)
         );
         assert_eq!(
-            free_range(&floats, (0.0, 200.0), 50.0, 10.0),
-            (0.0, 200.0, 50.0)
+            free_spans(&floats, (0.0, 200.0), 50.0, 10.0),
+            (vec![(0.0, 200.0)], 50.0)
         );
     }
 
@@ -440,8 +512,8 @@ mod tests {
             at(0.0, 40.0, 50.0, 10.0, Wrap::TopBottom),
         ];
         assert_eq!(
-            free_range(&floats, (0.0, 200.0), 12.0, 10.0),
-            (0.0, 200.0, 50.0)
+            free_spans(&floats, (0.0, 200.0), 12.0, 10.0),
+            (vec![(0.0, 200.0)], 50.0)
         );
     }
 }

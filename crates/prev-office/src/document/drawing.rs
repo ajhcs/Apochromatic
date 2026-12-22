@@ -105,7 +105,10 @@ fn anchor(node: Node<'_>) -> Anchor {
     let wrap = node
         .children()
         .find_map(|child| match child.tag_name().name() {
-            "wrapSquare" | "wrapTight" | "wrapThrough" => Some(Wrap::Square),
+            "wrapSquare" | "wrapTight" | "wrapThrough" => match child.attribute("wrapText") {
+                Some("left" | "right" | "largest") => Some(Wrap::OneSide),
+                _ => Some(Wrap::Square),
+            },
             "wrapTopAndBottom" => Some(Wrap::TopBottom),
             _ => None,
         })

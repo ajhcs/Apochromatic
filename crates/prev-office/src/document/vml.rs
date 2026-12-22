@@ -176,9 +176,13 @@ fn read_one(part: &Arc<PartText>, source: &Source, node: Node<'_>, end: usize) -
                 .and_then(Place::named)
                 .unwrap_or(Place::Offset(top.unwrap_or(0.0))),
         ),
-        wrap: match child(node, "wrap").and_then(|wrap| wrap.attribute("type")) {
-            Some("square" | "tight" | "through") => Wrap::Square,
-            Some("topAndBottom") => Wrap::TopBottom,
+        wrap: match child(node, "wrap").map(|wrap| (wrap.attribute("type"), wrap.attribute("side")))
+        {
+            Some((Some("square" | "tight" | "through"), Some("left" | "right" | "largest"))) => {
+                Wrap::OneSide
+            }
+            Some((Some("square" | "tight" | "through"), _)) => Wrap::Square,
+            Some((Some("topAndBottom"), _)) => Wrap::TopBottom,
             _ => Wrap::None,
         },
         behind: style.get("z-index").is_some_and(|z| z.starts_with('-')),

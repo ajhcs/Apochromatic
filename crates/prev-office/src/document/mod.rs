@@ -498,6 +498,13 @@ mod tests {
     }
 
     #[test]
+    fn a_section_reads_on_after_columns_written_out() {
+        let first = r#"<w:p><w:pPr><w:sectPr><w:pgSz w:w="4000" w:h="4000"/><w:cols w:num="1"><w:col w:w="100"/></w:cols><w:titlePg></w:titlePg></w:sectPr></w:pPr></w:p>"#;
+        let document = open(&(first.to_string() + &paragraphs(1)));
+        assert_eq!(document.layout_all().pages, 2);
+    }
+
+    #[test]
     fn a_section_on_an_odd_page_leaves_an_empty_page_before_it() {
         let first = section("nextPage", 1);
         let odd = section("oddPage", 1);

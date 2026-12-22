@@ -7,7 +7,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use super::drawing::{Drawing, TextBox};
-use super::floats::{Excl, beside};
+use super::floats::{Beside, Excl};
 use super::marks::{Item, Mark, shift_all};
 use super::model::*;
 use super::numbering::{Counters, Label};
@@ -313,14 +313,13 @@ impl super::flow::Engine<'_> {
             self.frag_float(&float.drawing, top, width, ctx, out);
         }
         let first_item = out.items.len();
-        let mut reach = 12.0;
-        while let Some((line, at)) =
-            beside(&out.floats, &mut shaped, (0.0, width), *y, reach, ctx.emit)
+        let mut beside = Beside::default();
+        while let Some((line, at, low)) =
+            beside.next(&out.floats, &mut shaped, (0.0, width), *y, ctx.emit)
         {
-            reach = line.fit;
             let mut marks = line.marks;
             shift_all(&mut marks, 0.0, at);
-            *y = at + line.height;
+            *y = low;
             for item in &mut marks {
                 item.top = at;
                 item.bottom = *y;
