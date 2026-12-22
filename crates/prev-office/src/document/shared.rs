@@ -21,7 +21,8 @@ pub struct Settings {
     pub default_tab: f32,
     pub even_odd: bool,
     pub compat_mode: u32,
-    pub note_format: Name,
+    /// How footnotes and endnotes are numbered.
+    pub note_format: [Name; 2],
     pub note_restart_each_page: bool,
 }
 
@@ -31,24 +32,28 @@ impl Default for Settings {
             default_tab: 36.0,
             even_odd: false,
             compat_mode: 12,
-            note_format: Arc::from("decimal"),
+            note_format: [Arc::from("decimal"), Arc::from("lowerRoman")],
             note_restart_each_page: false,
         }
     }
 }
 
 impl Settings {
+    pub fn note_formats(&self) -> [&str; 2] {
+        [&self.note_format[0], &self.note_format[1]]
+    }
+
     fn parse(text: &str) -> Self {
         let mut settings = Settings::default();
         let mut reader = Reader::new(text);
-        let mut in_footnote = false;
+        let mut notes = None::<usize>;
         loop {
             match reader.next() {
-                Event::Start(tag) => {
-                    if tag.local() == "footnotePr" {
-                        in_footnote = true;
-                    }
-                }
+                Event::Start(tag) => match tag.local() {
+                    "footnotePr" => notes = Some(0),
+                    "endnotePr" => notes = Some(1),
+                    _ => {}
+                },
                 Event::Empty(tag) => match tag.local() {
                     "defaultTabStop" => {
                         if let Some(v) = tag.num("val").filter(|v| *v > 0.0) {
@@ -61,20 +66,20 @@ impl Settings {
                             settings.compat_mode = tag.int("val").unwrap_or(12).clamp(0, 99) as u32;
                         }
                     }
-                    "numFmt" if in_footnote => {
-                        if let Some(v) = tag.attr("val") {
-                            settings.note_format = Arc::from(v.as_ref());
+                    "numFmt" => {
+                        if let (Some(kind), Some(v)) = (notes, tag.attr("val")) {
+                            settings.note_format[kind] = Arc::from(v.as_ref());
                         }
                     }
-                    "numRestart" if in_footnote => {
+                    "numRestart" if notes == Some(0) => {
                         settings.note_restart_each_page =
                             tag.attr("val").as_deref() == Some("eachPage");
                     }
                     _ => {}
                 },
                 Event::End(name) => {
-                    if name.ends_with("footnotePr") {
-                        in_footnote = false;
+                    if name.ends_with("notePr") {
+                        notes = None;
                     }
                 }
                 Event::Eof => return settings,
@@ -159,6 +164,7 @@ pub struct Shared {
     footnotes: OnceLock<Notes>,
     endnotes: OnceLock<Notes>,
     heights: Mutex<HashMap<(i64, bool, u32), f32>>,
+    widths: Mutex<HashMap<(usize, u32), Arc<Vec<f32>>>>,
 }
 
 impl Shared {
@@ -211,6 +217,7 @@ impl Shared {
             footnotes: OnceLock::new(),
             endnotes: OnceLock::new(),
             heights: Mutex::default(),
+            widths: Mutex::default(),
         })
     }
 
@@ -334,6 +341,20 @@ impl Shared {
         let mut heights = self.heights.lock().unwrap_or_else(PoisonError::into_inner);
         if heights.len() < 100_000 {
             heights.insert(key, height);
+        }
+    }
+
+    /// The column widths found for the table at a place in the text, in a
+    /// column of text of some width.
+    pub fn widths_cached(&self, key: (usize, u32)) -> Option<Arc<Vec<f32>>> {
+        let widths = self.widths.lock().unwrap_or_else(PoisonError::into_inner);
+        widths.get(&key).cloned()
+    }
+
+    pub fn widths_store(&self, key: (usize, u32), found: Arc<Vec<f32>>) {
+        let mut widths = self.widths.lock().unwrap_or_else(PoisonError::into_inner);
+        if widths.len() < 100_000 {
+            widths.insert(key, found);
         }
     }
 

@@ -27,11 +27,12 @@ pub struct Dynamic<'a> {
     pub pages: &'a str,
     pub section: &'a str,
     pub section_pages: &'a str,
-    /// The number of the note before the first one in this text.
-    pub note_base: u32,
-    pub note_format: &'a str,
-    /// The number a note's own text starts with.
-    pub note_number: Option<u32>,
+    /// The numbers of the footnote and the endnote before this text.
+    pub note_base: [u32; 2],
+    /// How footnotes and endnotes are numbered.
+    pub note_format: [&'a str; 2],
+    /// The mark a note's own text starts with.
+    pub note_mark: &'a str,
 }
 
 pub struct ParaGeom {
@@ -48,12 +49,6 @@ pub enum LineEnd {
     PageBreak,
     ColumnBreak,
     Last,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct NoteRef {
-    pub id: i64,
-    pub end: bool,
 }
 
 pub struct Line {
@@ -255,7 +250,7 @@ impl<'p> Shaped<'p> {
             .get(self.para.mark as usize)
             .or_else(|| self.para.styles.first());
         let Some(base) = base else { return };
-        let style = overlay(base, &label.level.rpr, shared);
+        let style = overlay(base, &label.level.rpr);
         let mut text = super::numbering::bullet_char(Some(&style.fonts[0]), &label.text);
         let symbol = text
             .chars()
@@ -264,8 +259,6 @@ impl<'p> Shaped<'p> {
         if symbol && label.level.format != "bullet" {
             text = label.text.clone();
         }
-        let style_index = self.para.styles.len() as u32;
-        let _ = style_index;
         let mut face = shared.fonts.face(&style.fonts[0], style.bold, style.italic);
         if let Some(first) = text.chars().next() {
             // Bullets named in Symbol or Wingdings are drawn from a face that
@@ -341,7 +334,6 @@ impl<'p> Shaped<'p> {
         let data = &self.items[item as usize];
         let size = data.size;
         let glyphs = &data.glyphs;
-        let mut start = 0usize;
         let mut index = 0usize;
         let mut made = Vec::new();
         while index < glyphs.len() {
@@ -351,7 +343,7 @@ impl<'p> Shaped<'p> {
                 end += 1;
             }
             let next_cluster = glyphs.get(end).map_or(text.len(), |g| g.cluster as usize);
-            let width: f32 = glyphs[index..end].iter().map(|g| g.advance).sum::<f32>() * size;
+            let width = pen_width(&glyphs[index..end], size);
             made.push(Atom {
                 kind,
                 width,
@@ -365,10 +357,8 @@ impl<'p> Shaped<'p> {
                 brk: false,
                 extra: 0,
             });
-            start = next_cluster;
             index = end;
         }
-        let _ = start;
         self.atoms.extend(made);
     }
 
@@ -393,7 +383,7 @@ impl<'p> Shaped<'p> {
                 .map_or(0, |l| l.number())
         };
         let mut object_index = text[..resume].matches(super::model::OBJECT).count();
-        let mut note_number = dynamic.note_base;
+        let mut note_numbers = dynamic.note_base;
         for span in &para.spans {
             let (start, end) = (span.start as usize, span.end as usize);
             if end <= resume || start >= text.len() {
@@ -447,7 +437,7 @@ impl<'p> Shaped<'p> {
                                     object,
                                     at,
                                     dynamic,
-                                    &mut note_number,
+                                    &mut note_numbers,
                                 );
                             }
                         }
@@ -495,7 +485,7 @@ impl<'p> Shaped<'p> {
         object: &Inline,
         at: usize,
         dynamic: &Dynamic<'_>,
-        note_number: &mut u32,
+        note_numbers: &mut [u32; 2],
     ) {
         let a0 = at as u32;
         let a1 = a0 + OBJECT.len_utf8() as u32;
@@ -537,34 +527,35 @@ impl<'p> Shaped<'p> {
                 FieldKind::SectionPages => dynamic.section_pages.to_string(),
                 FieldKind::Section => dynamic.section.to_string(),
             },
-            Inline::Note { id, end } => {
-                *note_number += 1;
-                self.notes.push(NoteRef { id: *id, end: *end });
-                number_text(dynamic.note_format, *note_number)
+            Inline::Note(note) => {
+                self.notes.push(*note);
+                if note.custom {
+                    // The mark is ordinary text after it; this only says
+                    // which line the note belongs to.
+                    self.special_atom(shared, style, Kind::Text, at, OBJECT.len_utf8());
+                    if let Some(atom) = self.atoms.last_mut() {
+                        atom.extra = self.notes.len() as u32;
+                    }
+                    return;
+                }
+                let kind = usize::from(note.end);
+                note_numbers[kind] += 1;
+                number_text(dynamic.note_format[kind], note_numbers[kind])
             }
-            Inline::NoteMark => number_text(dynamic.note_format, dynamic.note_number.unwrap_or(1)),
+            Inline::NoteMark => dynamic.note_mark.to_string(),
         };
         if text.is_empty() {
             return;
         }
         let face = shared.fonts.face(&style.fonts[0], style.bold, style.italic);
         let lift = lift_of(style);
-        let item = self.push_owned_item(face, &sized(style), text.clone());
+        let item = self.push_owned_item(face, style, text.clone());
         self.items[item as usize].lift = lift;
         self.items[item as usize].size = effective_size(style, false, Script::Latin);
         let before = self.atoms.len();
         self.atoms_for_owned(item, &text, a0, a1, Kind::Text);
-        // A reference mark is not split, and shows which note it is.
-        if self.atoms.len() > before {
-            let last = self.atoms.len() - 1;
-            let note_index = self.notes.len() as u32;
-            if matches!(object, Inline::Note { .. }) {
-                self.atoms[before].extra = note_index;
-            }
-            for atom in &mut self.atoms[before..last] {
-                atom.brk = false;
-            }
-            self.atoms[last].brk = true;
+        if self.atoms.len() > before && matches!(object, Inline::Note(_)) {
+            self.atoms[before].extra = self.notes.len() as u32;
         }
     }
 
@@ -624,8 +615,6 @@ impl<'p> Shaped<'p> {
                 size,
                 level,
                 rtl,
-                bold,
-                italic,
             );
             return;
         }
@@ -644,8 +633,6 @@ impl<'p> Shaped<'p> {
         size: f32,
         level: u8,
         rtl: bool,
-        _bold: bool,
-        _italic: bool,
     ) {
         let mut runs: Vec<(usize, usize, Arc<Face>)> = Vec::new();
         for (offset, character) in shown.char_indices() {
@@ -710,7 +697,6 @@ impl<'p> Shaped<'p> {
             groups.reverse();
         }
         let base = start as u32;
-        let count = groups.len();
         for (n, &(g0, g1, cluster)) in groups.iter().enumerate() {
             let next = groups.get(n + 1).map_or(len, |g| g.2);
             let (lo, hi) = (cluster, next);
@@ -723,8 +709,7 @@ impl<'p> Shaped<'p> {
                 Kind::Text
             };
             let chars = piece.chars().count() as f32;
-            let width = glyphs[g0..g1].iter().map(|g| g.advance).sum::<f32>() * size * scale
-                + spacing * chars;
+            let width = pen_width(&glyphs[g0..g1], size * scale) + spacing * chars;
             self.atoms.push(Atom {
                 kind,
                 width,
@@ -739,7 +724,6 @@ impl<'p> Shaped<'p> {
                 extra: 0,
             });
         }
-        let _ = count;
         self.items.push(ItemData {
             face,
             size,
@@ -753,8 +737,20 @@ impl<'p> Shaped<'p> {
     }
 
     fn mark_breaks(&mut self, resume: u32) {
-        let text = &self.para.text;
-        let resume = (resume as usize).min(text.len());
+        let resume = (resume as usize).min(self.para.text.len());
+        // A note mark or a field is text of the word it stands in, so it is
+        // looked at as the digit it is; only a drawing stands alone. The
+        // digit takes as many bytes as the stand-in it replaces.
+        let mut objects = self.para.objects.iter();
+        let text: String = self
+            .para
+            .text
+            .chars()
+            .map(|c| match c {
+                OBJECT if !matches!(objects.next(), Some(Inline::Drawing(_)) | None) => '\u{966}',
+                other => other,
+            })
+            .collect();
         let mut allowed = linebreaks(&text[resume..])
             .map(|(at, _)| at as u32 + resume as u32)
             .peekable();
@@ -770,6 +766,13 @@ impl<'p> Shaped<'p> {
             }
             if allowed.peek() == Some(&atom.a1) {
                 atom.brk = true;
+            }
+        }
+        // The digits of one mark stay together.
+        for n in 1..self.atoms.len() {
+            let same = self.atoms[n].a1 == self.atoms[n - 1].a1;
+            if same && self.atoms[n].a1 > self.atoms[n].a0 {
+                self.atoms[n - 1].brk = false;
             }
         }
         // A tab or a space can always end a line.
@@ -865,6 +868,47 @@ impl<'p> Shaped<'p> {
         }
     }
 
+    /// The width of the widest piece that cannot be broken, and of the widest
+    /// line when nothing is.
+    pub fn extents(&self) -> (f32, f32) {
+        let (mut least, mut most) = (0.0f32, 0.0f32);
+        let (mut piece, mut line) = (0.0f32, 0.0f32);
+        for atom in &self.atoms {
+            match atom.kind {
+                Kind::Break | Kind::PageBreak | Kind::ColumnBreak => {
+                    most = most.max(line);
+                    line = 0.0;
+                    piece = 0.0;
+                    continue;
+                }
+                Kind::Tab => line += self.default_tab,
+                Kind::Space => line += atom.width,
+                Kind::Text | Kind::Object => {
+                    line += atom.width;
+                    piece += atom.width;
+                    least = least.max(piece);
+                }
+            }
+            if atom.brk {
+                piece = 0.0;
+            }
+        }
+        let props = &self.para.props;
+        let sides = (props.ind_start + props.first.min(0.0)).max(0.0) + props.ind_end.max(0.0);
+        let first = props.first.max(0.0) + props.ind_start.max(0.0) + props.ind_end.max(0.0);
+        (least + sides, most.max(line) + first)
+    }
+
+    /// Where the next line starts, to go back to with [`Shaped::rewind`] when
+    /// the line turns out to need other room.
+    pub fn mark(&self) -> (usize, bool, bool, bool) {
+        (self.next, self.first_line, self.started, self.pending_empty)
+    }
+
+    pub fn rewind(&mut self, mark: (usize, bool, bool, bool)) {
+        (self.next, self.first_line, self.started, self.pending_empty) = mark;
+    }
+
     /// Breaks off the next line, in the room between `left` and `right`
     /// (the part a floating object leaves, before the paragraph's indents).
     pub fn next_line(&mut self, left: f32, right: f32, emit: bool) -> Option<Line> {
@@ -890,17 +934,16 @@ impl<'p> Shaped<'p> {
         let mut i = begin;
         let mut committed = 0.0f32;
         let mut pending = 0.0f32;
-        let mut best: Option<(usize, f32)> = None;
+        let mut best: Option<usize> = None;
         let mut end_kind = LineEnd::Last;
         let mut tabs: Vec<(usize, f32, Leader)> = Vec::new();
-        let mut tab_extra = 0.0f32;
         while i < self.atoms.len() {
             let atom = &self.atoms[i];
             match atom.kind {
                 Kind::Space => {
                     pending += atom.width;
                     i += 1;
-                    best = Some((i, committed));
+                    best = Some(i);
                 }
                 Kind::Tab => {
                     let x = x0 + committed + pending;
@@ -908,9 +951,8 @@ impl<'p> Shaped<'p> {
                     tabs.push((i, width, leader));
                     committed += pending + width;
                     pending = 0.0;
-                    tab_extra += width;
                     i += 1;
-                    best = Some((i, committed));
+                    best = Some(i);
                 }
                 Kind::Break => {
                     i += 1;
@@ -929,11 +971,10 @@ impl<'p> Shaped<'p> {
                 }
                 Kind::Text | Kind::Object => {
                     let width = atom.width;
-                    if committed + pending + width > room + 0.01 && (committed + pending) > 0.0 {
+                    if committed + pending + width > room + FIT && (committed + pending) > 0.0 {
                         match best {
-                            Some((at, w)) if at > begin => {
+                            Some(at) if at > begin => {
                                 i = at;
-                                let _ = w;
                                 end_kind = LineEnd::Wrap;
                                 break;
                             }
@@ -948,12 +989,11 @@ impl<'p> Shaped<'p> {
                     let brk = atom.brk;
                     i += 1;
                     if brk {
-                        best = Some((i, committed));
+                        best = Some(i);
                     }
                 }
             }
         }
-        let _ = tab_extra;
         if end_kind == LineEnd::Last && i < self.atoms.len() {
             end_kind = LineEnd::Wrap;
         }
@@ -997,7 +1037,6 @@ impl<'p> Shaped<'p> {
         let mut object_asc = 0.0f32;
         let mut text_asc = 0.0f32;
         let mut used = 0.0f32;
-        let mut spaces = 0usize;
         for k in begin..content_end {
             let atom = &self.atoms[k];
             let item = &self.items[atom.item as usize];
@@ -1018,7 +1057,6 @@ impl<'p> Shaped<'p> {
                     gap = gap.max(item.gap());
                     continue;
                 }
-                Kind::Space => spaces += 1,
                 _ => {}
             }
             used += atom.width;
@@ -1123,7 +1161,6 @@ impl<'p> Shaped<'p> {
                 let inner_spaces = (begin..content_end)
                     .filter(|k| self.atoms[*k].kind == Kind::Space)
                     .count();
-                let _ = spaces;
                 if justify && inner_spaces > 0 && room > used {
                     extra_per_space = (room - used) / inner_spaces as f32;
                 }
@@ -1358,6 +1395,9 @@ impl<'p> Shaped<'p> {
             .unwrap_or("")
             .to_string();
         let (g0, g1) = (piece.g0 as usize, piece.g1 as usize);
+        if g0 == g1 {
+            return;
+        }
         let mut glyphs: Vec<Glyph> = item.glyphs.get(g0..g1).unwrap_or(&[]).to_vec();
         let scale = style.scale;
         for glyph in &mut glyphs {
@@ -1585,13 +1625,22 @@ fn effective_size(style: &RunStyle, small: bool, script: Script) -> f32 {
     size.max(0.5)
 }
 
-fn sized(style: &RunStyle) -> RunStyle {
-    style.clone()
+/// How far a line's text may pass the room it has: nothing but the error of
+/// adding up indents.
+const FIT: f32 = 0.0004;
+
+/// How far these glyphs move the pen. Each advance is cut down to whole parts
+/// of 1/4096 point, which is how f-office measured Word to test whether a word
+/// fits (quirks.rs, `LineFitUnit`); sums of such parts are exact here too.
+fn pen_width(glyphs: &[Glyph], size: f32) -> f32 {
+    glyphs
+        .iter()
+        .map(|g| (g.advance * size * 4096.0 + 0.02).floor() / 4096.0)
+        .sum()
 }
 
 /// A run style with a numbering level's character properties laid over it.
-pub fn overlay(base: &RunStyle, rpr: &super::props::RPr, shared: &Shared) -> RunStyle {
-    let _ = shared;
+pub fn overlay(base: &RunStyle, rpr: &super::props::RPr) -> RunStyle {
     let mut style = base.clone();
     if let Some(font) = rpr.fonts[0].clone().or_else(|| rpr.fonts[1].clone()) {
         style.fonts[0] = font.clone();

@@ -16,6 +16,8 @@ use crate::types::Color;
 
 const MAX_DEPTH: u8 = 8;
 const MAX_ROWS: u32 = 1_000_000;
+/// Word itself stops at 63.
+pub const MAX_COLUMNS: usize = 512;
 const MAX_TEXT: usize = 8 << 20;
 /// Points in an EMU.
 const EMU: f32 = 12700.0;
@@ -172,7 +174,7 @@ fn make_style(rpr: &RPr) -> RunStyle {
     }
 }
 
-fn make_props(ppr: &PPr, numbering_ok: bool) -> ParaProps {
+fn make_props(ppr: &PPr) -> ParaProps {
     let hanging = ppr.hanging.unwrap_or(0.0);
     let first = ppr.first_line.unwrap_or(0.0);
     ParaProps {
@@ -198,7 +200,7 @@ fn make_props(ppr: &PPr, numbering_ok: bool) -> ParaProps {
         outline: ppr.outline,
         bidi: ppr.bidi.unwrap_or(false),
         snap: ppr.snap.unwrap_or(true),
-        num: ppr.num.filter(|(id, _)| *id > 0 && numbering_ok),
+        num: ppr.num.filter(|(id, _)| *id > 0),
     }
 }
 
@@ -311,8 +313,6 @@ fn hyperlink_of(instr: &str) -> Option<Link> {
 pub fn parse_para(reader: &mut Reader<'_>, env: &Env<'_>) -> Para {
     let mut direct = PPr::default();
     let mut section = None;
-    let mut properties_read = false;
-    let first_position = reader.position();
     // The properties come first; read them before the style is needed.
     loop {
         let before = reader.position();
@@ -321,7 +321,6 @@ pub fn parse_para(reader: &mut Reader<'_>, env: &Env<'_>) -> Para {
                 let (ppr, sect) = parse_ppr(reader, env.theme);
                 direct = ppr;
                 section = sect;
-                properties_read = true;
                 break;
             }
             Event::Text(_) => {}
@@ -331,13 +330,11 @@ pub fn parse_para(reader: &mut Reader<'_>, env: &Env<'_>) -> Para {
             }
         }
     }
-    let _ = (first_position, properties_read);
     let base = match env.cell {
         Some(cell) => Arc::new(env.styles.paragraph_in(direct.style.as_ref(), cell)),
         None => env.styles.paragraph(direct.style.as_ref()),
     };
     let mut merged = base.ppr.clone();
-    let label_ok = true;
     let own_num = direct.num.or(merged.num);
     if let Some((id, level)) = own_num.filter(|(id, _)| *id > 0)
         && let Some(level) = env.numbering.level(id, level)
@@ -345,7 +342,7 @@ pub fn parse_para(reader: &mut Reader<'_>, env: &Env<'_>) -> Para {
         merged.over(&level.ppr);
     }
     merged.over(&direct);
-    let props = make_props(&merged, label_ok);
+    let props = make_props(&merged);
     let mut builder = Builder {
         env,
         base,
@@ -362,9 +359,8 @@ pub fn parse_para(reader: &mut Reader<'_>, env: &Env<'_>) -> Para {
     };
     let mut mark_rpr = merged.mark.clone();
     mark_rpr.style = None;
-    let mark_key = builder.style_for(&mark_rpr);
+    let mark = builder.style_for(&mark_rpr);
     paragraph_content(reader, &mut builder);
-    let mark = mark_key;
     let Builder {
         text,
         spans,
@@ -393,7 +389,7 @@ fn paragraph_content(reader: &mut Reader<'_>, b: &mut Builder<'_, '_>) {
     loop {
         match reader.next() {
             Event::Start(tag) => match tag.local() {
-                "r" => run(reader, b, &tag),
+                "r" => run(reader, b),
                 "hyperlink" => {
                     let link = if let Some(id) = tag.attr("r:id") {
                         match b.env.rels.get(&id) {
@@ -466,7 +462,7 @@ fn run_style(b: &mut Builder<'_, '_>, direct: &RPr, cache: &mut Option<u32>) -> 
     at
 }
 
-fn run(reader: &mut Reader<'_>, b: &mut Builder<'_, '_>, _tag: &Tag<'_>) {
+fn run(reader: &mut Reader<'_>, b: &mut Builder<'_, '_>) {
     let mut direct = RPr::default();
     let mut style = None::<u32>;
     loop {
@@ -559,13 +555,13 @@ fn run(reader: &mut Reader<'_>, b: &mut Builder<'_, '_>, _tag: &Tag<'_>) {
                     }
                     "footnoteReference" | "endnoteReference" => {
                         if let Some(id) = tag.int("id") {
-                            b.object(
-                                Inline::Note {
-                                    id,
-                                    end: tag.local() == "endnoteReference",
-                                },
-                                at,
-                            );
+                            let note = NoteRef {
+                                id,
+                                end: tag.local() == "endnoteReference",
+                                custom: tag.attr("customMarkFollows").is_some()
+                                    && tag.on("customMarkFollows"),
+                            };
+                            b.object(Inline::Note(note), at);
                         }
                     }
                     "footnoteRef" | "endnoteRef" => {
@@ -1240,15 +1236,6 @@ pub fn parse_pict(reader: &mut Reader<'_>, env: &Env<'_>) -> Vec<Drawing> {
                 "Fallback" => reader.skip(),
                 _ => depth += 1,
             },
-            Event::Empty(tag) => {
-                if matches!(
-                    tag.local(),
-                    "shape" | "rect" | "oval" | "roundrect" | "image"
-                ) {
-                    // An empty shape with no picture draws nothing.
-                    let _ = tag;
-                }
-            }
             Event::End(_) => {
                 depth -= 1;
                 if depth == 0 {
@@ -1256,7 +1243,8 @@ pub fn parse_pict(reader: &mut Reader<'_>, env: &Env<'_>) -> Vec<Drawing> {
                 }
             }
             Event::Eof => break,
-            Event::Text(_) => {}
+            // An empty shape with no picture draws nothing.
+            Event::Empty(_) | Event::Text(_) => {}
         }
     }
     out
@@ -1289,50 +1277,71 @@ pub fn cell_format(head: &TableHead, place: &CellPlace) -> Format {
     let row_band = style_band(head.pr.row_band);
     let col_band = style_band(head.pr.col_band);
     let is_first_row = first_row && place.row == 0;
-    let mut apply = |part: Part| {
-        if let Some(found) = style.part(part) {
-            format.over(found);
+    // The cells a part formats form a block: its outer lines go around the
+    // block, and its lines between rows and columns inside it (f-office
+    // quirks.rs, `StyleRegionBorders`). `inner` says which sides of this cell,
+    // top, left, bottom and right, have another cell of the block beyond them.
+    let mut apply = |part: Part, inner: [bool; 4]| {
+        let Some(found) = style.part(part) else {
+            return;
+        };
+        let before = format.tc.borders;
+        format.over(found);
+        for (side, inside) in inner.into_iter().enumerate() {
+            if inside {
+                let between = if side % 2 == 0 { 4 } else { 5 };
+                format.tc.borders[side] = found.tc.borders[between].or(before[side]);
+            }
         }
     };
+    let (above, below) = (place.row > 0, !place.last_row);
+    let (left, right) = (place.column > 0, !place.last_column);
+    let column = [above, false, below, false];
+    let row = [false, left, false, right];
+    let corner = [false; 4];
     if !no_v && !(first_col && place.column == 0) && !(last_col && place.last_column) {
         let index = place.column.saturating_sub(usize::from(first_col)) as u32 / col_band;
-        apply(if index.is_multiple_of(2) {
+        let part = if index.is_multiple_of(2) {
             Part::Band1Vert
         } else {
             Part::Band2Vert
-        });
+        };
+        apply(part, column);
     }
     if !no_h && !is_first_row && !(last_row && place.last_row) {
         let index = place.band_row / row_band;
-        apply(if index.is_multiple_of(2) {
+        let part = if index.is_multiple_of(2) {
             Part::Band1Horz
         } else {
             Part::Band2Horz
-        });
+        };
+        let first_of_band = place.band_row.is_multiple_of(row_band);
+        let last_of_band = (place.band_row + 1).is_multiple_of(row_band) || place.last_row;
+        apply(part, [!first_of_band, left, !last_of_band, right]);
     }
     if first_col && place.column == 0 {
-        apply(Part::FirstCol);
+        apply(Part::FirstCol, column);
     }
     if last_col && place.last_column {
-        apply(Part::LastCol);
+        apply(Part::LastCol, column);
     }
     if is_first_row {
-        apply(Part::FirstRow);
+        apply(Part::FirstRow, row);
     }
     if last_row && place.last_row {
-        apply(Part::LastRow);
+        apply(Part::LastRow, row);
     }
     if is_first_row && first_col && place.column == 0 {
-        apply(Part::NorthWest);
+        apply(Part::NorthWest, corner);
     }
     if is_first_row && last_col && place.last_column {
-        apply(Part::NorthEast);
+        apply(Part::NorthEast, corner);
     }
     if last_row && place.last_row && first_col && place.column == 0 {
-        apply(Part::SouthWest);
+        apply(Part::SouthWest, corner);
     }
     if last_row && place.last_row && last_col && place.last_column {
-        apply(Part::SouthEast);
+        apply(Part::SouthEast, corner);
     }
     format
 }
@@ -1359,7 +1368,7 @@ pub fn parse_table_head(reader: &mut Reader<'_>, env: &Env<'_>) -> TableHead {
                         Event::Eof => break,
                         _ => {}
                     }
-                    if grid.len() > 2000 {
+                    if grid.len() >= MAX_COLUMNS {
                         break;
                     }
                 },
@@ -1405,13 +1414,9 @@ pub fn parse_row(
     band: u32,
 ) -> Option<Row> {
     loop {
-        let before = reader.position();
         match reader.next() {
             Event::Start(tag) if tag.local() == "tr" => {
-                let needs_last = head
-                    .style
-                    .as_ref()
-                    .is_some_and(|s| s.part(Part::LastRow).is_some());
+                let needs_last = head.style.as_ref().is_some_and(|s| !s.parts.is_empty());
                 let last = if needs_last {
                     let mut probe = Reader::from(reader.text(), reader.position());
                     probe.skip();
@@ -1419,9 +1424,19 @@ pub fn parse_row(
                 } else {
                     false
                 };
-                let _ = before;
-                return Some(row_body(reader, env, head, index, band, last));
+                let row = row_body(reader, env, head, index, band, last);
+                if row.pr.deleted {
+                    continue;
+                }
+                return Some(row);
             }
+            // Rows may stand in a content control or a tracked change.
+            Event::Start(tag)
+                if matches!(
+                    tag.local(),
+                    "sdt" | "sdtContent" | "customXml" | "ins" | "moveTo"
+                ) => {}
+            Event::End(name) if !name.ends_with("tbl") => {}
             Event::Start(_) => reader.skip(),
             Event::End(_) | Event::Eof => return None,
             _ => {}
@@ -1429,12 +1444,23 @@ pub fn parse_row(
     }
 }
 
-fn next_is_row(reader: &mut Reader<'_>) -> bool {
+/// Whether a row follows before the table ends.
+pub fn next_is_row(reader: &mut Reader<'_>) -> bool {
     loop {
         match reader.next() {
-            Event::Start(tag) | Event::Empty(tag) => return tag.local() == "tr",
-            Event::Text(_) => {}
-            _ => return false,
+            Event::Start(tag) => match tag.local() {
+                "tr" => return true,
+                "sdt" | "sdtContent" | "customXml" | "ins" | "moveTo" => {}
+                "sdtPr" | "sdtEndPr" | "customXmlPr" => reader.skip(),
+                _ => return false,
+            },
+            Event::End(name) => {
+                if name.ends_with("tbl") {
+                    return false;
+                }
+            }
+            Event::Empty(_) | Event::Text(_) => {}
+            Event::Eof => return false,
         }
     }
 }
@@ -1459,12 +1485,14 @@ fn row_body(
                     column += pr.grid_before as usize;
                 }
                 "tc" => {
+                    if column >= MAX_COLUMNS {
+                        reader.skip();
+                        continue;
+                    }
                     let cell =
                         parse_cell(reader, env, head, column, columns, index, band, last_row);
                     column += cell.span;
-                    if cells.len() < 2000 {
-                        cells.push(cell);
-                    }
+                    cells.push(cell);
                 }
                 "sdt" | "sdtContent" | "customXml" => {}
                 _ => reader.skip(),
@@ -1500,7 +1528,8 @@ fn parse_cell(
         Event::Start(tag) if tag.local() == "tcPr" => pr = parse_tcpr(reader, env.theme),
         _ => *reader = Reader::from(reader.text(), before),
     }
-    let span = pr.span.unwrap_or(1) as usize;
+    let left = MAX_COLUMNS.saturating_sub(column).max(1);
+    let span = (pr.span.unwrap_or(1) as usize).clamp(1, left);
     let place = CellPlace {
         row,
         band_row: band,
@@ -1515,7 +1544,7 @@ fn parse_cell(
     merged.span = pr.span;
     merged.vmerge = pr.vmerge;
     merged.no_wrap = pr.no_wrap;
-    merged.vertical_text = pr.vertical_text;
+    merged.turn = pr.turn;
     let inner = env.nested(Some(&format));
     let content = if pr.vmerge == Some(VMerge::Continue) {
         reader.skip();

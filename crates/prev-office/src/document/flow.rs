@@ -9,17 +9,15 @@
 //! automatic spacing is 14 points; the single line height is the taller of
 //! the font's header and Windows lines. The code is our own.
 
-use std::sync::Arc;
-
 use super::body::{Env, TopItem, next_top};
 
-use super::frag::{Ctx, Previous, Texts, border_marks, gap};
+use super::frag::{Ctx, Previous, Texts, decor, gap};
 use super::marks::{Item, Mark, shift_all};
 use super::model::*;
 use super::numbering::{Counters, number_text};
 use super::props::{BreakKind, PartKind, PartWhich, SectPr};
 use super::shared::Shared;
-use super::text::{Line, LineEnd, NoteRef, Shaped};
+use super::text::{Line, LineEnd, Shaped};
 use super::xml::Reader;
 use crate::types::{Color, Rect};
 
@@ -51,7 +49,8 @@ pub struct Restart {
     pub section: u32,
     pub section_start: bool,
     pub counters: Counters,
-    pub notes: u32,
+    /// Footnotes and endnotes counted so far.
+    pub notes: [u32; 2],
     /// The page begins at a break the author asked for, so the first
     /// paragraph keeps its space before.
     pub forced: bool,
@@ -68,7 +67,7 @@ impl Restart {
             section: 0,
             section_start: true,
             counters: Counters::default(),
-            notes: 0,
+            notes: [0; 2],
             forced: true,
         }
     }
@@ -90,7 +89,6 @@ pub(super) struct Excl {
 
 pub(super) struct NoteSlot {
     pub id: i64,
-    pub end: bool,
     pub number: u32,
     pub height: f32,
 }
@@ -104,6 +102,8 @@ pub(super) struct Pg {
     pub col: usize,
     pub col_top: f32,
     pub y: f32,
+    /// The lowest any column of the section has come.
+    pub low: f32,
     pub bottom: f32,
     pub back: Vec<Item>,
     pub items: Vec<Item>,
@@ -190,6 +190,7 @@ impl<'a> Engine<'a> {
                 col: 0,
                 col_top: 72.0,
                 y: 72.0,
+                low: 72.0,
                 bottom: 720.0,
                 back: Vec::new(),
                 items: Vec::new(),
@@ -224,8 +225,8 @@ impl<'a> Engine<'a> {
             texts: self.texts.clone(),
             counters: Counters::default(),
             note_base: self.st.notes,
-            note_format: &sh.settings.note_format,
-            note_number: None,
+            note_format: sh.settings.note_formats(),
+            note_mark: String::new(),
             grid: self.pg.sect.grid_pitch,
             default_tab: sh.settings.default_tab,
             depth: 0,
@@ -397,7 +398,7 @@ impl<'a> Engine<'a> {
             section_start: false,
             counters: self.st.counters.clone(),
             notes: if self.sh.settings.note_restart_each_page {
-                0
+                [0, self.st.notes[1]]
             } else {
                 self.st.notes
             },
@@ -436,6 +437,7 @@ impl<'a> Engine<'a> {
             col: 0,
             col_top: sect.top,
             y: sect.top,
+            low: sect.top,
             bottom: height - sect.bottom,
             back: Vec::new(),
             items: Vec::new(),
@@ -572,12 +574,11 @@ impl<'a> Engine<'a> {
         y += self.sep();
         let slots = std::mem::take(&mut self.pg.notes);
         for slot in &slots {
-            let Some(blocks) = self.sh.note(slot.id, slot.end, &self.env) else {
+            let Some(blocks) = self.sh.note(slot.id, false, &self.env) else {
                 continue;
             };
             let mut ctx = self.ctx(true);
-            ctx.note_number = Some(slot.number);
-            ctx.note_base = slot.number.saturating_sub(1);
+            ctx.note_mark = self.note_mark(false, slot.number);
             let frag = self.frag(&blocks, width, &mut ctx);
             let mut items = frag.items;
             shift_all(&mut items, left, y);
@@ -739,21 +740,64 @@ impl<'a> Engine<'a> {
         flat.rpr.size.unwrap_or(10.0) * 1.17
     }
 
-    pub(super) fn note_height(&self, id: i64, end: bool, number: u32, width: f32) -> f32 {
-        let key = (id, end, width.to_bits());
+    /// The mark of note `number`, as its reference and its own text show it.
+    fn note_mark(&self, end: bool, number: u32) -> String {
+        number_text(&self.sh.settings.note_format[usize::from(end)], number)
+    }
+
+    pub(super) fn note_height(&self, id: i64, number: u32, width: f32) -> f32 {
+        let key = (id, false, width.to_bits());
         if let Some(found) = self.sh.note_height_cached(key) {
             return found;
         }
-        let Some(blocks) = self.sh.note(id, end, &self.env) else {
+        let Some(blocks) = self.sh.note(id, false, &self.env) else {
             return 0.0;
         };
         let mut ctx = self.ctx(false);
-        ctx.note_number = Some(number);
-        ctx.note_base = number.saturating_sub(1);
+        ctx.note_mark = self.note_mark(false, number);
         let made = self.frag(&blocks, width, &mut ctx);
         let height = made.height + made.tail;
         self.sh.note_height_store(key, height);
         height
+    }
+
+    /// Counts a note and makes room for it at the foot of the page. An
+    /// endnote takes none: it is shown where the text ends.
+    pub(super) fn add_note(&mut self, note: NoteRef) {
+        if !note.custom {
+            self.st.notes[usize::from(note.end)] += 1;
+        }
+        if note.end {
+            return;
+        }
+        let number = self.st.notes[0];
+        let height = self.note_height(note.id, number, self.text_width());
+        if self.pg.notes.is_empty() {
+            self.pg.notes_h += self.sep();
+        }
+        self.pg.notes_h += height;
+        self.pg.notes.push(NoteSlot {
+            id: note.id,
+            number,
+            height,
+        });
+    }
+
+    /// The room `notes` need at the foot of the page.
+    pub(super) fn notes_height_of<'n>(&self, notes: impl Iterator<Item = &'n NoteRef>) -> f32 {
+        let width = self.text_width();
+        let mut number = self.st.notes[0];
+        let mut total = 0.0;
+        let mut any = !self.pg.notes.is_empty();
+        for note in notes.filter(|note| !note.end) {
+            number += 1;
+            if !any {
+                total += self.sep();
+                any = true;
+            }
+            total += self.note_height(note.id, number, width);
+        }
+        total
     }
 
     fn text_width(&self) -> f32 {
@@ -831,16 +875,14 @@ impl<'a> Engine<'a> {
                 float_marks.push((rect, index));
             }
         }
-        let texts_page = self.texts.clone();
-        let _ = texts_page;
         let dynamic = super::text::Dynamic {
             page: &self.texts.page,
             pages: &self.texts.pages,
             section: &self.texts.section,
             section_pages: &self.texts.section_pages,
             note_base: self.st.notes,
-            note_format: &self.sh.settings.note_format,
-            note_number: None,
+            note_format: self.sh.settings.note_formats(),
+            note_mark: "",
         };
         let geom = super::text::ParaGeom {
             width: col_width,
@@ -865,20 +907,32 @@ impl<'a> Engine<'a> {
             let line = match carried.pop_front() {
                 Some(line) => Some(line),
                 None => {
-                    let estimate = lines.last().map_or(12.0, |(l, _)| l.height);
-                    let (left, right, ny) = self.free_range(colx, y, estimate);
-                    y = ny;
-                    shaped.next_line(left - colx.0, right - colx.0, self.emit)
+                    let mut band = lines.last().map_or(12.0, |(l, _)| l.fit);
+                    let mark = shaped.mark();
+                    // How far down the line reaches decides which objects are
+                    // beside it, and what is beside it decides its text.
+                    let mut tries = 0;
+                    loop {
+                        let (left, right, ny) = self.free_range(colx, y, band);
+                        let line = shaped.next_line(left - colx.0, right - colx.0, self.emit);
+                        tries += 1;
+                        let reach = line.as_ref().map_or(band, |l| l.fit);
+                        let same = self.free_range(colx, y, reach) == (left, right, ny);
+                        if same || tries > 3 {
+                            y = ny;
+                            break line;
+                        }
+                        band = reach;
+                        shaped.rewind(mark);
+                    }
                 }
             };
             let Some(line) = line else {
                 break Placed::Done;
             };
-            let extra_notes = self.notes_height_of(
-                &line.notes,
-                col_width,
-                lines.iter().map(|(l, _)| l.notes.len()).sum::<usize>(),
-            );
+            // Notes of the lines before this one are not placed yet.
+            let earlier = lines.iter().flat_map(|(l, _)| &l.notes);
+            let extra_notes = self.notes_height_of(earlier.chain(&line.notes));
             let limit = self.pg.bottom - self.pg.notes_h - extra_notes;
             let fits = y + line.fit <= limit + 0.01;
             let nothing_here =
@@ -1022,22 +1076,6 @@ impl<'a> Engine<'a> {
         }
     }
 
-    fn notes_height_of(&self, notes: &[NoteRef], width: f32, already: usize) -> f32 {
-        if notes.is_empty() {
-            return 0.0;
-        }
-        let mut total = if self.pg.notes.is_empty() && already == 0 {
-            self.sep()
-        } else {
-            0.0
-        };
-        for (n, note) in notes.iter().enumerate() {
-            let number = self.st.notes + self.pg.notes.len() as u32 + already as u32 + n as u32 + 1;
-            total += self.note_height(note.id, note.end, number, width);
-        }
-        total
-    }
-
     /// How many of `lines` stay on this page when the next one does not fit.
     fn cut_after(
         &self,
@@ -1059,7 +1097,7 @@ impl<'a> Engine<'a> {
         }
         if props.widow {
             let started_here = resume == 0;
-            if started_here && n == 1 && !(next_is_last && false) {
+            if started_here && n == 1 {
                 return 0;
             }
             if next_is_last && n >= 2 {
@@ -1102,27 +1140,14 @@ impl<'a> Engine<'a> {
                 self.pg.items.extend(marks);
             }
             for note in &line.notes {
-                let number = self.st.notes + 1;
-                let width = self.text_width();
-                let height = self.note_height(note.id, note.end, number, width);
-                if self.pg.notes.is_empty() {
-                    self.pg.notes_h += self.sep();
-                }
-                self.pg.notes_h += height;
-                self.pg.notes.push(NoteSlot {
-                    id: note.id,
-                    end: note.end,
-                    number,
-                    height,
-                });
-                self.st.notes = number;
+                self.add_note(*note);
             }
             bottom = y + line.height;
         }
         self.last_end = last_end;
         if self.emit {
             let width = col.1 - col.0;
-            let decor = self.decor(para, col.0, width, first_top, bottom);
+            let decor = decor(&para.props, col.0, width, first_top, bottom);
             self.pg.items.splice(item_start..item_start, decor);
         }
         if *first {
@@ -1147,6 +1172,7 @@ impl<'a> Engine<'a> {
             }
         }
         self.pg.y = bottom;
+        self.pg.low = self.pg.low.max(bottom);
         self.pg.at_top = false;
         self.pg.prev = Some(Previous::of(&para.props));
     }
@@ -1170,54 +1196,6 @@ impl<'a> Engine<'a> {
             }
         }
     }
-
-    pub(super) fn decor(
-        &self,
-        para: &Para,
-        x: f32,
-        width: f32,
-        top: f32,
-        bottom: f32,
-    ) -> Vec<Item> {
-        let props = &para.props;
-        let has_border = props.borders[..4].iter().flatten().any(|b| b.visible());
-        if props.shade.is_none() && !has_border {
-            return Vec::new();
-        }
-        let left = x + props.ind_start.min(props.ind_start + props.first);
-        let right = x + width - props.ind_end;
-        let pad = |side: usize| props.borders[side].map_or(0.0, |b| b.space + b.width);
-        let (t, b) = (top - pad(0), bottom + pad(2));
-        let (l, r) = (left - pad(1), right + pad(3));
-        let mut decor = Vec::new();
-        if let Some(color) = props.shade {
-            decor.push(Item {
-                top: t,
-                bottom: b,
-                mark: Mark::Rect {
-                    rect: Rect {
-                        x: l,
-                        y: t,
-                        width: (r - l).max(0.0),
-                        height: (b - t).max(0.0),
-                    },
-                    color,
-                },
-            });
-        }
-        let sides = [
-            (0, (l, t), (r, t)),
-            (2, (l, b), (r, b)),
-            (1, (l, t), (l, b)),
-            (3, (r, t), (r, b)),
-        ];
-        for (side, from, to) in sides {
-            if let Some(border) = props.borders[side] {
-                border_marks(&border, from, to, t, b, &mut decor);
-            }
-        }
-        decor
-    }
 }
 
 /// Room a paragraph's border takes beside its text: the gap and the line.
@@ -1226,6 +1204,3 @@ pub(super) fn border_pad(props: &ParaProps, side: usize) -> f32 {
         .filter(|b| b.visible())
         .map_or(0.0, |b| b.space + b.width)
 }
-
-#[allow(dead_code)]
-fn unused(_: Arc<()>) {}

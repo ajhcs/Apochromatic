@@ -90,15 +90,20 @@ pub enum Link {
     Bookmark(String),
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NoteRef {
+    pub id: i64,
+    pub end: bool,
+    /// The author typed the mark, and the note is not counted.
+    pub custom: bool,
+}
+
 #[derive(Debug, Clone)]
 pub enum Inline {
     Drawing(Arc<Drawing>),
     Field(FieldKind),
-    /// A reference to a footnote or endnote body.
-    Note {
-        id: i64,
-        end: bool,
-    },
+    /// A reference to a footnote or endnote.
+    Note(NoteRef),
     /// The number at the start of a note's own text.
     NoteMark,
 }

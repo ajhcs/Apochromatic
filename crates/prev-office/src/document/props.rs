@@ -246,18 +246,31 @@ pub enum VMerge {
     Continue,
 }
 
+/// How a cell's lines run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Turn {
+    #[default]
+    None,
+    /// Down the page, the first line at the right.
+    Right,
+    /// Up the page, the first line at the left.
+    Left,
+}
+
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct TcPr {
     pub width: Width,
     pub span: Option<u32>,
     pub vmerge: Option<VMerge>,
-    /// Top, left, bottom, right.
-    pub borders: [Option<Border>; 4],
+    /// Top, left, bottom, right, then the lines between the rows and between
+    /// the columns of the part of a table a style formats.
+    pub borders: [Option<Border>; 6],
     pub shade: Option<Color>,
     pub valign: Option<u8>,
     pub no_wrap: bool,
     pub margins: [Option<f32>; 4],
-    pub vertical_text: bool,
+    /// Which way the text is turned.
+    pub turn: Turn,
 }
 
 impl TcPr {
@@ -334,6 +347,8 @@ pub struct TrPr {
     pub header: bool,
     pub grid_before: u32,
     pub grid_after: u32,
+    /// A tracked change took the row away.
+    pub deleted: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -576,7 +591,7 @@ pub fn apply_rpr(rpr: &mut RPr, tag: &Tag<'_>, theme: &Theme) {
         "smallCaps" => rpr.small_caps = Some(tag.on("val")),
         "strike" => rpr.strike = Some(tag.on("val")),
         "dstrike" => rpr.dstrike = Some(tag.on("val")),
-        "vanish" | "webHidden" => rpr.vanish = Some(tag.on("val")),
+        "vanish" => rpr.vanish = Some(tag.on("val")),
         "u" => {
             rpr.underline = Some(match tag.attr("val").as_deref().unwrap_or("single") {
                 "none" => Underline::None,
@@ -718,6 +733,15 @@ fn parse_sides(
 }
 
 const SIDES: [&[&str]; 4] = [&["top"], &["left", "start"], &["bottom"], &["right", "end"]];
+
+const TABLE_SIDES: [&[&str]; 6] = [
+    &["top"],
+    &["left", "start"],
+    &["bottom"],
+    &["right", "end"],
+    &["insideH"],
+    &["insideV"],
+];
 
 /// Reads a `w:pPr` whose start tag was just read, through its end. A section
 /// that ends with the paragraph comes back beside it.
@@ -1029,15 +1053,7 @@ pub fn parse_tblpr(reader: &mut Reader<'_>, theme: &Theme) -> TblPr {
             "tblpPr" => pr.floating = true,
             "shd" => pr.shade = shading(&tag, theme),
             "tblBorders" if start => {
-                let names: [&[&str]; 6] = [
-                    &["top"],
-                    &["left", "start"],
-                    &["bottom"],
-                    &["right", "end"],
-                    &["insideH"],
-                    &["insideV"],
-                ];
-                parse_sides(reader, theme, "tblBorders", &names, &mut pr.borders);
+                parse_sides(reader, theme, "tblBorders", &TABLE_SIDES, &mut pr.borders);
             }
             "tblCellMar" if start => {
                 let mut sides = [None; 4];
@@ -1115,13 +1131,15 @@ pub fn parse_tcpr(reader: &mut Reader<'_>, theme: &Theme) -> TcPr {
             }
             "noWrap" => pr.no_wrap = tag.on("val"),
             "textDirection" => {
-                pr.vertical_text = tag
-                    .attr("val")
-                    .is_some_and(|v| v.starts_with("tb") || v.starts_with("bt"))
+                pr.turn = match tag.attr("val").as_deref() {
+                    Some("btLr") => Turn::Left,
+                    Some("tbRl" | "tbRlV" | "tbLrV") => Turn::Right,
+                    _ => Turn::None,
+                }
             }
             "shd" => pr.shade = shading(&tag, theme),
             "tcBorders" if start => {
-                parse_sides(reader, theme, "tcBorders", &SIDES, &mut pr.borders);
+                parse_sides(reader, theme, "tcBorders", &TABLE_SIDES, &mut pr.borders);
             }
             "tcMar" if start => parse_margins(reader, "tcMar", &mut pr.margins),
             _ => {
@@ -1148,6 +1166,12 @@ pub fn parse_trpr(reader: &mut Reader<'_>) -> TrPr {
             "trHeight" => {
                 pr.height = twips(&tag, "val").unwrap_or(0.0).max(0.0);
                 pr.exact = tag.attr("hRule").as_deref() == Some("exact");
+            }
+            "del" => {
+                pr.deleted = true;
+                if start {
+                    reader.skip();
+                }
             }
             "cantSplit" => pr.cant_split = tag.on("val"),
             "tblHeader" => pr.header = tag.on("val"),

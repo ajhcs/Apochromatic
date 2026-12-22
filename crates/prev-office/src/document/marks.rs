@@ -46,6 +46,13 @@ pub enum Mark {
         line: Option<(f32, Color)>,
         rot: f32,
     },
+    /// Marks laid out in a box of their own, turned `angle` degrees clockwise
+    /// about the box's top left corner, which goes at `at`.
+    Turned {
+        items: Vec<Item>,
+        angle: f32,
+        at: (f32, f32),
+    },
     Link {
         rect: Rect,
         target: Link,
@@ -76,6 +83,10 @@ impl Item {
             | Mark::Link { rect, .. } => {
                 rect.x += dx;
                 rect.y += dy;
+            }
+            Mark::Turned { at, .. } => {
+                at.0 += dx;
+                at.1 += dy;
             }
             Mark::Line { from, to, .. } => {
                 from.0 += dx;

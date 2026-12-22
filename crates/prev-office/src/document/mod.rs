@@ -9,6 +9,7 @@
 //! page count settles. Rules and sources: see flow.rs.
 
 mod body;
+mod columns;
 mod flow;
 mod frag;
 mod marks;
