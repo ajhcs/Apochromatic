@@ -263,8 +263,8 @@ impl Engine<'_> {
     ) -> Vec<RowLay> {
         let mut out: Vec<RowLay> = Vec::with_capacity(rows.len());
         let mut above = above;
-        for row in rows {
-            let made = self.layout_row(row, head, widths, above, ctx);
+        for (at, row) in rows.iter().enumerate() {
+            let made = self.layout_row(row, at == 0, head, widths, above, ctx);
             above = line_below(&made, head);
             out.push(made);
         }
@@ -295,9 +295,12 @@ impl Engine<'_> {
         out
     }
 
+    /// `first` in its group, a row has no cells that go on from above: those
+    /// parted from the rest by the end of a page keep an empty box.
     fn layout_row(
         &self,
         row: &Row,
+        first: bool,
         head: &TableHead,
         widths: &[f32],
         above: f32,
@@ -312,7 +315,7 @@ impl Engine<'_> {
         let mut rule = above;
         let mut foot = 0.0f32;
         for cell in &row.cells {
-            let covered = cell.pr.vmerge == Some(VMerge::Continue);
+            let covered = cell.pr.vmerge == Some(VMerge::Continue) && !first;
             if !covered {
                 let slot = if row.index == 0 { 0 } else { 4 };
                 rule = rule.max(weight(cell.pr.borders[0].or(head.borders[slot])));
@@ -320,9 +323,9 @@ impl Engine<'_> {
             if row.last {
                 foot = foot.max(weight(cell.pr.borders[2].or(head.borders[2])));
             }
-            let first = cell.column.min(widths.len());
+            let start = cell.column.min(widths.len());
             let last = (cell.column + cell.span).min(widths.len());
-            let width: f32 = widths[first..last].iter().sum();
+            let width: f32 = widths[start..last].iter().sum();
             let margins = self.cell_margins(head, &cell.pr);
             let (frag, length) = if covered {
                 (Frag::default(), 0.0)
@@ -340,19 +343,23 @@ impl Engine<'_> {
                 };
                 (self.frag(&cell.blocks, length, ctx), length)
             };
+            let mut pr = cell.pr.clone();
+            if !covered && pr.vmerge.is_some() {
+                pr.vmerge = Some(VMerge::Restart);
+            }
             let made = CellLay {
                 column: cell.column,
                 span: cell.span,
-                x: widths[..first].iter().sum(),
+                x: widths[..start].iter().sum(),
                 width,
                 frag,
-                pr: cell.pr.clone(),
+                pr,
                 margins,
                 rows: 1,
                 covered,
                 length,
             };
-            if !covered && cell.pr.vmerge != Some(VMerge::Restart) {
+            if !covered && made.pr.vmerge != Some(VMerge::Restart) {
                 height = height.max(made.content() + margins[1] + margins[3]);
             }
             cells.push(made);

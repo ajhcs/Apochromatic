@@ -735,12 +735,12 @@ fn run(reader: &mut Reader<'_>, b: &mut Builder<'_, '_>) {
                     let text = text_of(reader)
                         .replace("\r\n", " ")
                         .replace(['\n', '\r'], " ");
-                    // Without `xml:space="preserve"` Word ignores the spaces
+                    // Without `xml:space="preserve"` Word ignores the blanks
                     // at either end.
                     if tag.attr("space").is_some_and(|value| value == "preserve") {
                         b.push(&text, at);
                     } else {
-                        b.push(text.trim_matches(' '), at);
+                        b.push(text.trim_matches([' ', '\t']), at);
                     }
                 }
                 "instrText" => {
@@ -1517,7 +1517,7 @@ mod tests {
     #[test]
     fn spaces_at_the_ends_of_text_count_only_when_preserved() {
         let blocks = parse(
-            "<w:body><w:p><w:r><w:t> a\n</w:t></w:r><w:r><w:t xml:space=\"preserve\">\nb </w:t></w:r></w:p></w:body>",
+            "<w:body><w:p><w:r><w:t>\t a\n</w:t></w:r><w:r><w:t xml:space=\"preserve\">\nb </w:t></w:r></w:p></w:body>",
         );
         assert_eq!(only_para(&blocks).text, "a b ");
     }
