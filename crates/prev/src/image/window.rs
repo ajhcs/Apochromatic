@@ -39,8 +39,11 @@ use crate::ui::component::{self, Backdrop};
 use crate::ui::resize::{self, Drag, Width};
 use crate::ui::{self, Icon, Type, icon, style};
 
+use stages::{Refined, StandIn};
+
 mod dnd;
 mod markup;
+mod stages;
 #[cfg(test)]
 mod stress;
 
@@ -51,6 +54,8 @@ const SIDEBAR_THUMBNAIL_MARGIN: f32 =
     2.0 * 12.0 + 2.0 * style::THUMBNAIL_RING + resize::HANDLE_WIDTH;
 /// Full images kept in memory around the current one, in each direction.
 const KEEP_AROUND: usize = 1;
+/// Files read at once when the user moves on before the last one is there.
+const MOST_LOADING: usize = 3;
 /// At most 17 comic thumbnails (under 15 MiB of RGBA data at 480²).
 const COMIC_THUMBNAILS_AROUND: usize = 8;
 /// Animation frames kept on the GPU ahead of the one showing. iced draws
@@ -84,10 +89,13 @@ pub struct LoadedImage {
     pub height: u32,
     /// Raster frames with their delays; empty for SVG.
     frames: Vec<(Handle, Duration)>,
-    /// First frame pixels, for editing and making downscaled copies.
+    /// First frame pixels, for editing and making downscaled copies. `None`
+    /// for drawings, and while only the stand-in was read.
     full: Option<Bytes>,
     svg: Option<Svg>,
     thumbnail: Handle,
+    /// What large photos show before, and while more pixels come.
+    stand_in: Option<StandIn>,
 }
 
 enum ItemState {
@@ -119,6 +127,15 @@ struct Shown {
     frames_pending: HashSet<usize>,
     /// The full-size edited image, for saving and exporting.
     edited: Option<Arc<Frame>>,
+    token: u64,
+    /// Keeps the stand-in on the GPU.
+    stand_in_allocation: Option<Allocation>,
+    /// The level more pixels are being read for.
+    refining: Option<u32>,
+    /// The full picture is on its way to the GPU.
+    full_uploading: bool,
+    /// What to do once the full pixels are there.
+    when_full: Vec<Message>,
 }
 
 impl Shown {
@@ -138,11 +155,18 @@ impl Shown {
             edited: None,
             frame_allocations: HashMap::new(),
             frames_pending: HashSet::new(),
+            token: stages::next_token(),
+            stand_in_allocation: None,
+            refining: None,
+            full_uploading: false,
+            when_full: Vec::new(),
         }
     }
 
     fn is_editable(&self) -> bool {
-        self.image.svg.is_none() && self.image.frames.len() == 1 && self.image.full.is_some()
+        self.image.svg.is_none()
+            && self.image.frames.len() == 1
+            && (self.image.full.is_some() || self.image.stand_in.is_some())
     }
 
     /// The image as currently edited, or the original.
@@ -244,6 +268,10 @@ pub enum Message {
     CloseWindow,
     Loaded(usize, Result<LoadedImage, String>),
     ComicOpened(Result<Arc<prev_image::cbz::Comic>, String>),
+    /// More pixels of an image were read, for a level.
+    Refined(usize, u64, u32, Result<Refined, String>),
+    StandInReady(usize, u64, StandIn, Option<Allocation>),
+    FullUploaded(usize, u64, Option<Allocation>),
     LevelReady(usize, u32, Option<Handle>),
     LevelAllocated(usize, u32, Option<Allocation>),
     SvgRendered(usize, f32, Option<Handle>),
@@ -387,6 +415,8 @@ pub struct ImageWindow {
     /// Whether the pointer is over the sidebar, where an image annotation
     /// moved on the markup can be let go to join the images.
     pointer_over_sidebar: bool,
+    /// Full pictures being read after their stand-ins.
+    reading_full: usize,
 }
 
 /// Uploads `handle` to the GPU, then yields the allocation that keeps it
@@ -425,6 +455,7 @@ fn load(path: &Path, source: Source) -> Result<LoadedImage, String> {
                 full: None,
                 thumbnail: rgba_handle(thumbnail.width, thumbnail.height, thumbnail.pixels.into()),
                 svg: Some(svg),
+                stand_in: None,
             })
         }
         Source::Raster(format) => {
@@ -455,6 +486,7 @@ fn loaded_frames(decoded: prev_image::decode::Decoded) -> LoadedImage {
         full,
         svg: None,
         thumbnail,
+        stand_in: None,
     }
 }
 
@@ -512,19 +544,8 @@ fn sampled_thumbnail(frame: &Frame, width: u32, height: u32) -> ::image::RgbaIma
 }
 
 fn downscale(pixels: &Bytes, width: u32, height: u32, divisor: u32) -> Option<Handle> {
-    let buffer =
-        ::image::ImageBuffer::<::image::Rgba<u8>, &[u8]>::from_raw(width, height, pixels.as_ref())?;
-    let small = ::image::imageops::resize(
-        &buffer,
-        (width / divisor).max(1),
-        (height / divisor).max(1),
-        ::image::imageops::FilterType::Triangle,
-    );
-    Some(rgba_handle(
-        small.width(),
-        small.height(),
-        small.into_raw().into(),
-    ))
+    let small = prev_image::preview::average(pixels, width, height, divisor)?;
+    Some(rgba_handle(small.width, small.height, small.pixels.into()))
 }
 
 /// Between the details in the toolbar.
@@ -603,6 +624,7 @@ impl ImageWindow {
             sidebar_press: None,
             drag_started: false,
             pointer_over_sidebar: false,
+            reading_full: 0,
         };
         let task = if window.items[0].source == Source::Comic {
             let path = window.items[0].path.clone();
@@ -699,14 +721,17 @@ impl ImageWindow {
     /// their thumbnails, and drops full images far from the current one
     /// unless they are being edited.
     fn load_next(&mut self) -> Task<Message> {
-        if self
+        let current = self.current;
+        let loading = self
             .items
             .iter()
-            .any(|item| matches!(item.state, ItemState::Loading))
-        {
+            .filter(|item| matches!(item.state, ItemState::Loading))
+            .count();
+        // The picture to look at does not wait for a slow one before it.
+        let urgent = matches!(self.items[current].state, ItemState::Waiting);
+        if loading >= if urgent { MOST_LOADING } else { 1 } {
             return Task::none();
         }
-        let current = self.current;
         let next = std::iter::once(current)
             .chain((1..=KEEP_AROUND).flat_map(|step| [current + step, current.wrapping_sub(step)]))
             .filter(|index| *index < self.items.len())
@@ -738,6 +763,7 @@ impl ImageWindow {
         item.state = ItemState::Loading;
         let (path, source) = (item.path.clone(), item.source);
         let comic = self.comic.clone();
+        let side = self.stand_in_side();
         Task::perform(
             spawn(move || {
                 if let Some(comic) = comic {
@@ -746,7 +772,7 @@ impl ImageWindow {
                         frames: vec![frame],
                     }));
                 }
-                load(&path, source)
+                stages::load_first(&path, source, side)
             }),
             move |result| {
                 Message::Loaded(
@@ -785,12 +811,15 @@ impl ImageWindow {
                 let Some(item) = self.items.get_mut(index) else {
                     return Task::none();
                 };
+                let mut upload = Task::none();
                 item.state = match result {
                     Ok(image) => {
                         item.thumbnail = Some(image.thumbnail.clone());
                         item.size = Some((image.width, image.height));
                         if near {
-                            ItemState::Loaded(Box::new(Shown::new(image)))
+                            let shown = Shown::new(image);
+                            upload = stages::upload(index, &shown);
+                            ItemState::Loaded(Box::new(shown))
                         } else {
                             ItemState::Waiting
                         }
@@ -802,7 +831,16 @@ impl ImageWindow {
                 } else {
                     Task::none()
                 };
-                Task::batch([self.schedule(), self.load_next(), frames])
+                Task::batch([upload, self.schedule(), self.load_next(), frames])
+            }
+            Message::Refined(index, token, level, result) => {
+                self.refined(index, token, level, result)
+            }
+            Message::StandInReady(index, token, stand_in, allocation) => {
+                self.stand_in_ready(index, token, stand_in, allocation)
+            }
+            Message::FullUploaded(index, token, allocation) => {
+                self.full_uploaded(index, token, allocation)
             }
             Message::LevelReady(index, level, handle) => match handle {
                 Some(handle) => allocate(handle, move |allocation| {
@@ -1444,6 +1482,14 @@ impl ImageWindow {
             return Task::none();
         }
         let level = view::downscale_level(shown.image.width, placement.image.width * device_scale);
+        if shown.image.stand_in.is_some()
+            && let Some(task) = self.schedule_stages(index, level)
+        {
+            return task;
+        }
+        let Some(shown) = self.shown_mut(index) else {
+            return Task::none();
+        };
         if level == 1 || shown.levels.contains_key(&level) || !shown.levels_pending.insert(level) {
             return Task::none();
         }
@@ -1480,9 +1526,8 @@ impl ImageWindow {
         let level =
             view::downscale_level(shown.image.width, placement.image.width * self.device_scale);
         shown
-            .levels
-            .get(&level)
-            .map(Allocation::handle)
+            .staged_handle(level)
+            .or_else(|| shown.levels.get(&level).map(Allocation::handle))
             .or_else(|| shown.image.frames.first().map(|(handle, _)| handle))
     }
 
@@ -1500,6 +1545,9 @@ impl ImageWindow {
         if self.marked() {
             self.notice = Some(crate::fl!("image-marked-no-edit"));
             return Task::none();
+        }
+        if let Some(task) = self.wait_for_full(Message::Edit(edit)) {
+            return task;
         }
         let index = self.current;
         let selection = self.selection;
@@ -1693,6 +1741,8 @@ impl ImageWindow {
             |allocation| allocation.handle().clone(),
         );
         shown.full_allocation = allocation;
+        shown.image.stand_in = None;
+        shown.stand_in_allocation = None;
         shown.image.width = frame.width;
         shown.image.height = frame.height;
         shown.image.frames = vec![(handle, Duration::ZERO)];
@@ -1867,6 +1917,12 @@ impl ImageWindow {
     }
 
     fn run_export(&mut self, pending: PendingExport) -> Task<Message> {
+        if self.shown().is_some_and(Shown::awaits_full) {
+            self.pending_export = Some(pending);
+            return self
+                .wait_for_full(Message::ExportAsIs)
+                .unwrap_or_else(Task::none);
+        }
         let source = self.items[self.current].source;
         if let Some(svg) = self.shown().and_then(|shown| shown.image.svg.clone()) {
             let original = self.items[self.current].path.clone();
@@ -1937,6 +1993,9 @@ impl ImageWindow {
     /// Prints the image shown as export would write it, with its edits
     /// and any markup; an animation prints the frame shown.
     fn print(&mut self) -> Task<Message> {
+        if let Some(task) = self.wait_for_full(Message::Print) {
+            return task;
+        }
         let Some(shown) = self.shown() else {
             return Task::none();
         };

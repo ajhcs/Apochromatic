@@ -188,6 +188,18 @@ fn stress_one() {
     while std::io::stdin().read_line(&mut wait).is_ok_and(|n| n > 0) {}
 }
 
+/// How soon a large photo shows its stand-in, if it has one.
+fn stand_in(path: &Path, kind: &FileKind) -> Option<String> {
+    let FileKind::Image(format) = kind else {
+        return None;
+    };
+    let start = Instant::now();
+    let shown = stages::load_first(path, Source::Raster(*format), 1400).ok()?;
+    let time = millis(start.elapsed());
+    let (width, height) = shown.stand_in?.size();
+    Some(format!("{width}x{height} shown after {time:.0} ms"))
+}
+
 fn measure(path: &Path, kind: &FileKind) -> Result<Vec<(&'static str, String)>, String> {
     let start = Instant::now();
     let first = open_once(path, kind)?;
@@ -199,13 +211,14 @@ fn measure(path: &Path, kind: &FileKind) -> Result<Vec<(&'static str, String)>, 
         opens.push(millis(start.elapsed()));
         drop(again);
     }
+    let note = stand_in(path, kind).unwrap_or(first.note);
     let mut fields = vec![
         ("first_ms", format!("{first_open:.2}")),
         ("warm_ms", format!("{:.2}", median(&mut opens))),
         ("width", first.width.to_string()),
         ("height", first.height.to_string()),
         ("frames", first.frames.to_string()),
-        ("note", first.note.clone()),
+        ("note", note),
     ];
     if first.pixels.is_empty() {
         return Ok(fields);
