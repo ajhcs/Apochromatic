@@ -238,6 +238,7 @@ fn convert(function: u16, rec: &[u8], out: &mut Out, objects: &mut Vec<bool>, wi
             0x001E => out.ints(33, &[]),
             0x0127 => out.ints(34, &[p(0)?]),
             0x012E => out.ints(22, &[p(0)?]),
+            0x0201 => out.ints(25, &[le32(rec, 6)? as i32]),
             0x0209 => out.ints(24, &[le32(rec, 6)? as i32]),
             0x0214 => out.ints(27, &[p(1)?, p(0)?]),
             0x0213 => out.ints(54, &[p(1)?, p(0)?]),
@@ -283,21 +284,50 @@ fn convert(function: u16, rec: &[u8], out: &mut Out, objects: &mut Vec<bool>, wi
                 let (style, color) = (p(0)?, le32(rec, 8)? as i32);
                 let (style, color) = match style {
                     0 | 1 => (style, color),
-                    2 => (0, color),
+                    2 => (2, color),
                     _ => (0, 0x0080_8080),
                 };
-                out.ints(39, &[handle, style, color, 0]);
+                out.ints(39, &[handle, style, color, le16(rec, 12).map_or(0, i32::from)]);
             }
             0x02FB => font(rec, out, objects)?,
-            // A palette, a region, or a pattern brush: it takes a slot but is
-            // only drawn as a plain gray.
+            // A palette or a region: it takes a slot but is not drawn.
             0x00F7 => {
                 let handle = allocate(objects)? as i32;
                 let count = usize::from(le16(rec, 8)?);
                 window.palette = rec.get(10..10 + count * 4)?.to_vec();
                 out.ints(39, &[handle, 0, 0x0080_8080, 0]);
             }
-            0x06FF | 0x01F9 | 0x0142 => {
+            // A brush made of a small bitmap: the color it has from afar.
+            0x0142 => {
+                let handle = allocate(objects)? as i32;
+                let packed = rec
+                    .get(10..)
+                    .and_then(|dib| split_bitmap(dib, &window.palette));
+                // One of black and white takes the text's colors instead.
+                if let Some((head, bits)) = &packed
+                    && p(0)? == 3
+                    && le16(head, 14) == Some(1)
+                {
+                    let sizes = [32, head.len(), 32 + head.len(), bits.len()];
+                    let mut body = handle.to_le_bytes().to_vec();
+                    body.extend_from_slice(&[0; 4]);
+                    for size in sizes {
+                        body.extend_from_slice(&(size as u32).to_le_bytes());
+                    }
+                    body.extend_from_slice(head);
+                    body.extend_from_slice(bits);
+                    out.record(93, &body);
+                    return Some(());
+                }
+                let color = packed
+                    .and_then(|(head, bits)| crate::emf::mean_color(&head, bits))
+                    .map_or(0x0080_8080, |color| {
+                        let byte = |value: f32| (value * 255.0).round() as i32;
+                        byte(color.red) | byte(color.green) << 8 | byte(color.blue) << 16
+                    });
+                out.ints(39, &[handle, 0, color, 0]);
+            }
+            0x06FF | 0x01F9 => {
                 let handle = allocate(objects)? as i32;
                 out.ints(39, &[handle, 0, 0x0080_8080, 0]);
             }
@@ -513,15 +543,8 @@ fn bitmap(rec: &[u8], out: &mut Out, first: usize, dib_at: usize, palette: &[u8]
     )
 }
 
-/// A packed bitmap as an enhanced `StretchDIBits` record.
-fn stretched(
-    out: &mut Out,
-    operation: u32,
-    source: (i32, i32, i32, i32),
-    dest: (i32, i32, i32, i32),
-    dib: &[u8],
-    palette: &[u8],
-) -> Option<()> {
+/// The header of a packed bitmap with its colors, and its pixels.
+fn split_bitmap<'d>(dib: &'d [u8], palette: &[u8]) -> Option<(Vec<u8>, &'d [u8])> {
     let header = le32(dib, 0)? as usize;
     if header < 40 {
         return None;
@@ -566,8 +589,21 @@ fn stretched(
             let (b, g, r) = entry.map_or((gray, gray, gray), |e| (e[2], e[1], e[0]));
             head.extend_from_slice(&[b, g, r, 0]);
         }
-        info = head.len();
     }
+    Some((head, bits))
+}
+
+/// A packed bitmap as an enhanced `StretchDIBits` record.
+fn stretched(
+    out: &mut Out,
+    operation: u32,
+    source: (i32, i32, i32, i32),
+    dest: (i32, i32, i32, i32),
+    dib: &[u8],
+    palette: &[u8],
+) -> Option<()> {
+    let (head, bits) = split_bitmap(dib, palette)?;
+    let info = head.len();
     let head = head.as_slice();
     let pad = |n: usize| n.next_multiple_of(4);
     let mut body = Vec::with_capacity(72 + pad(info) + bits.len());

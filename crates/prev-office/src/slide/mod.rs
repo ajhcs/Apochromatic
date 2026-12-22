@@ -2,10 +2,14 @@
 //! and what a placeholder takes from its layout and master.
 
 mod draw;
+mod hatch;
 pub(crate) mod paint;
+mod legacy;
 mod recolor;
 mod shadow;
 mod tile;
+
+pub(crate) use draw::paint_area;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};

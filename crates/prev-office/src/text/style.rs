@@ -89,6 +89,8 @@ pub struct RunProps {
     pub sym: Option<Rc<str>>,
     /// `Some(None)` is `a:noFill`.
     pub color: Option<Option<Color>>,
+    /// A fill that is not one plain color, over `color`.
+    pub fancy: Option<Rc<str>>,
     pub highlight: Option<Color>,
     pub link: Option<Rc<HyperRef>>,
     /// The outline of the letters from `a:ln`; `Some(None)` is none.
@@ -110,7 +112,10 @@ pub struct RunStyle {
     pub ea: Option<Rc<str>>,
     pub cs: Option<Rc<str>>,
     pub sym: Option<Rc<str>>,
+    /// The one color, or what a fancy fill comes to.
     pub color: Color,
+    /// A gradient, pattern or picture in the letters, as its XML.
+    pub fancy: Option<Rc<str>>,
     pub visible: bool,
     pub highlight: Option<Color>,
     pub link: Option<Rc<HyperRef>>,
@@ -130,8 +135,40 @@ fn fill(node: Node<'_>, colors: &dyn Colors) -> Option<Option<Color>> {
         "solidFill" => colors.color(node).map(Some),
         "noFill" => Some(None),
         "gradFill" => average(node, colors).map(Some),
+        "pattFill" => ["fgClr", "bgClr"]
+            .iter()
+            .find_map(|name| colors.color(child(node, name)?))
+            .map(Some),
         _ => None,
     }
+}
+
+/// The fill as XML that can be read on its own, for one that paints more than
+/// one plain color.
+fn fancy(node: Node<'_>, colors: &dyn Colors) -> Option<Rc<str>> {
+    let many = match node.tag_name().name() {
+        "gradFill" => {
+            let mut stops = children(child(node, "gsLst")?, "gs").map(|stop| colors.color(stop));
+            let first = stops.next()?;
+            stops.any(|color| color != first)
+        }
+        "blipFill" | "pattFill" => true,
+        _ => false,
+    };
+    if !many {
+        return None;
+    }
+    let mut xml = String::from("<fill");
+    for space in node.namespaces() {
+        let name = space.name().map_or(String::new(), |name| format!(":{name}"));
+        if space.name() != Some("xml") {
+            xml.push_str(&format!(" xmlns{name}=\"{}\"", space.uri()));
+        }
+    }
+    xml.push('>');
+    xml.push_str(node.document().input_text().get(node.range())?);
+    xml.push_str("</fill>");
+    Some(xml.into())
 }
 
 fn average(node: Node<'_>, colors: &dyn Colors) -> Option<Color> {
@@ -228,8 +265,13 @@ impl RunProps {
                 }
             }
             _ => {
+                let fancy = fancy(element, colors);
                 if let Some(color) = fill(element, colors) {
                     self.color = Some(color);
+                    self.fancy = fancy;
+                } else if fancy.is_some() {
+                    self.color = self.color.filter(Option::is_some);
+                    self.fancy = fancy;
                 }
             }
         }
@@ -240,6 +282,7 @@ impl RunProps {
         let size = snapped_size(self.size.unwrap_or(18.0), scale);
         let link = self.link.clone();
         let hyperlink = link.is_some().then(|| colors.named("hlink")).flatten();
+        let fancy = self.fancy.clone().filter(|_| hyperlink.is_none());
         let color = match (hyperlink, self.color) {
             (Some(color), _) => Some(color),
             (None, Some(color)) => color,
@@ -267,6 +310,7 @@ impl RunProps {
             cs: self.cs.clone(),
             sym: self.sym.clone(),
             color: color.unwrap_or(Color::BLACK),
+            fancy,
             visible: color.is_some_and(|color| color.alpha > 0.0),
             highlight: self.highlight,
             link,
@@ -513,6 +557,7 @@ pub fn level_props(
     }
     if let Some(color) = base.color {
         run.color = Some(Some(color));
+        run.fancy = None;
     }
     if let Some(name) = base.typeface.filter(|name| !name.is_empty()) {
         run.latin = Some(Rc::from(name));

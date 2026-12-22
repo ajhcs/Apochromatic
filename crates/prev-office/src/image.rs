@@ -3,10 +3,10 @@
 //! JPEG and plain PNG data goes into the PDF as it is: the viewer's PDF
 //! engine decodes it when the page is drawn, and only if it is drawn.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::io::{Cursor, Read, Write};
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::sync::mpsc::{Receiver, SyncSender};
+use std::sync::mpsc::{Receiver, SyncSender, TrySendError};
 use std::sync::{Arc, Condvar, Mutex, Weak};
 
 use flate2::Compression;
@@ -498,14 +498,19 @@ impl Prepared {
 /// Packs decoded samples, no larger than `target` pixels when that is smaller
 /// than the picture.
 pub(crate) fn pack_shared(samples: Arc<Embedded>, target: (u32, u32)) -> Option<Prepared> {
+    pack_parts(&cut_down(samples, target))
+}
+
+/// The same picture with no more pixels than `target`.
+fn cut_down(samples: Arc<Embedded>, target: (u32, u32)) -> Arc<Embedded> {
     if target.0 >= samples.width && target.1 >= samples.height {
-        return pack_parts(&samples);
+        return samples;
     }
     // Only a reduced copy is made; the pixels are taken over when nobody else
     // holds them.
     let mut owned = Arc::try_unwrap(samples).unwrap_or_else(|shared| (*shared).clone());
     downscale(&mut owned, target.0.max(1), target.1.max(1));
-    pack_parts(&owned)
+    Arc::new(owned)
 }
 
 /// Deflates the samples of a decoded picture and its opacity.
@@ -777,28 +782,18 @@ fn slot_alive(slot: &Slot) -> bool {
 }
 
 /// Packs what is queued, one picture at a time, until the store is gone.
-/// A job that fails is only not kept.
 fn pack_jobs(receiver: &Receiver<Job>) {
-    while let Ok(Job {
-        key,
-        samples,
-        store,
-    }) = receiver.recv()
-    {
-        if store.strong_count() == 0 {
+    while let Ok(job) = receiver.recv() {
+        if job.store.strong_count() == 0 {
             break;
         }
-        let target = (key.1, key.2);
-        let made = catch_unwind(AssertUnwindSafe(|| pack_shared(samples, target)))
+        let made = catch_unwind(AssertUnwindSafe(|| pack_parts(&job.samples)))
             .ok()
             .flatten();
-        let Some(store) = store.upgrade() else {
+        let Some(store) = job.store.upgrade() else {
             break;
         };
-        if let Some(made) = made {
-            store.put(&key.0, target, &Arc::new(made));
-        }
-        store.finish_job(&key.0);
+        store.finish_job(&job.key, made);
     }
 }
 
@@ -808,7 +803,9 @@ fn pack_jobs(receiver: &Receiver<Job>) {
 ///
 /// The first slide that wants a picture is not made to wait for packing: it
 /// gets the decoded samples at once and one background thread packs them for
-/// the slides after.
+/// the slides after. Which of the two a slide gets depends on the order the
+/// slides are asked for, never on how far the thread has come, and both hold
+/// the same pixels.
 pub(crate) struct Pictures {
     budget: usize,
     inline_pixels: u64,
@@ -825,10 +822,19 @@ type Key = (String, u32, u32);
 #[derive(Default)]
 struct Store {
     entries: HashMap<Key, (Arc<Prepared>, u64)>,
-    /// Pictures waiting for, or being given, a packed copy, by name.
-    queued: HashSet<String>,
+    /// What became of every picture and size asked for.
+    asked: HashMap<Key, Packing>,
     bytes: usize,
     tick: u64,
+}
+
+/// How far the packed copy of a picture is.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Packing {
+    Waiting,
+    Done,
+    /// Cannot be packed, or would take up too much of the store.
+    Never,
 }
 
 struct Job {
@@ -841,7 +847,7 @@ struct Job {
 pub(crate) enum Picked {
     /// Already packed and cut to size.
     Packed(Arc<Prepared>),
-    /// Decoded at its own size, written as it is while a copy is packed.
+    /// Decoded and cut to size, written as it is while a copy is packed.
     Decoded(Arc<Embedded>),
 }
 
@@ -849,10 +855,11 @@ pub(crate) enum Picked {
 /// under a millisecond, about as long as handing them to another thread.
 const INLINE_PIXELS: u64 = 40_000;
 
-/// How long a slide waits for a picture that is being packed.
-const WAIT: std::time::Duration = std::time::Duration::from_millis(400);
+/// How long a slide waits for a picture that is being packed. Only a thread
+/// that died takes this long.
+const WAIT: std::time::Duration = std::time::Duration::from_secs(20);
 
-/// Jobs waiting for the packing thread; more are simply not kept.
+/// Jobs waiting for the packing thread; more are packed by who asks.
 const QUEUE: usize = 4;
 
 impl Default for Pictures {
@@ -873,8 +880,8 @@ impl Pictures {
         }
     }
 
-    /// The picture for a slide: the packed copy if there is one, else the
-    /// decoded samples with the packing going on in the background.
+    /// The picture for a slide: the packed copy, or for the first slide that
+    /// asks the decoded samples, with the packing going on in the background.
     pub(crate) fn view(
         self: &Arc<Self>,
         key: &str,
@@ -886,26 +893,38 @@ impl Pictures {
         }
         let slot = self.slot(key);
         let mut held = slot.lock().ok()?;
-        // Another thread may have finished while this one waited.
+        let known = (key.to_owned(), target.0, target.1);
+        // Another thread may have asked while this one waited.
+        let packing = self.packing(&known);
         if let Some(known) = self.get(key, target) {
             return Some(Picked::Packed(known));
         }
         let samples = Self::share(&mut held, source)?;
         let pixels = u64::from(samples.width) * u64::from(samples.height);
-        if pixels <= self.inline_pixels {
-            let made = Arc::new(pack_shared(samples, target)?);
-            self.put(key, target, &made);
+        let samples = cut_down(samples, target);
+        // One that had to leave the store is made again, so that a slide does
+        // not depend on what else was looked at.
+        if pixels <= self.inline_pixels || packing == Some(Packing::Done) {
+            let made = Arc::new(pack_parts(&samples)?);
+            self.keep(known, &made);
             return Some(Picked::Packed(made));
         }
-        if self.queue_job(key, target, &samples) {
-            return Some(Picked::Decoded(samples));
+        if packing.is_none() {
+            self.queue_job(known, &samples);
         }
-        // Being packed already: a short wait for it costs less than holding
-        // another copy of the pixels in this slide.
-        match self.wait_for(key, target) {
-            Some(known) => Some(Picked::Packed(known)),
-            None => Some(Picked::Decoded(samples)),
-        }
+        Some(Picked::Decoded(samples))
+    }
+
+    /// How far the packed copy is, once no thread is at it any more.
+    fn packing(&self, key: &Key) -> Option<Packing> {
+        let store = self.inner.lock().ok()?;
+        let (store, _) = self
+            .finished
+            .wait_timeout_while(store, WAIT, |store| {
+                store.asked.get(key) == Some(&Packing::Waiting)
+            })
+            .ok()?;
+        store.asked.get(key).copied()
     }
 
     /// The pixels of a picture for a file that is kept, shared with any other
@@ -936,42 +955,24 @@ impl Pictures {
         Arc::clone(slots.entry(key.to_owned()).or_default())
     }
 
-    /// Queues the packing, one job for each picture whatever the size wanted;
-    /// false when it is already queued or running.
-    fn queue_job(self: &Arc<Self>, key: &str, target: (u32, u32), samples: &Arc<Embedded>) -> bool {
-        let key = (key.to_owned(), target.0, target.1);
-        {
-            let Ok(mut store) = self.inner.lock() else {
-                return true;
-            };
-            if !store.queued.insert(key.0.clone()) {
-                return false;
-            }
+    /// Has a picture packed in the background, or at once when too many wait.
+    fn queue_job(self: &Arc<Self>, key: Key, samples: &Arc<Embedded>) {
+        if let Ok(mut store) = self.inner.lock() {
+            store.asked.insert(key.clone(), Packing::Waiting);
         }
         let job = Job {
-            key: key.clone(),
+            key,
             samples: Arc::clone(samples),
             store: Arc::downgrade(self),
         };
-        if !self.send(job) {
-            self.finish_job(&key.0);
+        if let Err(job) = self.send(job) {
+            self.finish_job(&job.key, pack_parts(&job.samples));
         }
-        true
     }
 
-    fn wait_for(&self, key: &str, target: (u32, u32)) -> Option<Arc<Prepared>> {
-        let store = self.inner.lock().ok()?;
-        let (store, _) = self
-            .finished
-            .wait_timeout_while(store, WAIT, |store| store.queued.contains(key))
-            .ok()?;
-        drop(store);
-        self.get(key, target)
-    }
-
-    fn send(&self, job: Job) -> bool {
+    fn send(&self, job: Job) -> Result<(), Job> {
         let Ok(mut queue) = self.queue.lock() else {
-            return false;
+            return Err(job);
         };
         if queue.is_none() {
             let (sender, receiver) = std::sync::mpsc::sync_channel::<Job>(QUEUE);
@@ -980,19 +981,26 @@ impl Pictures {
                 .spawn(move || pack_jobs(&receiver))
                 .is_ok();
             if !started {
-                return false;
+                return Err(job);
             }
             *queue = Some(sender);
         }
         let Some(sender) = queue.as_ref() else {
-            return false;
+            return Err(job);
         };
-        sender.try_send(job).is_ok()
+        sender.try_send(job).map_err(|error| match error {
+            TrySendError::Full(job) | TrySendError::Disconnected(job) => job,
+        })
     }
 
-    fn finish_job(&self, key: &str) {
-        if let Ok(mut store) = self.inner.lock() {
-            store.queued.remove(key);
+    fn finish_job(&self, key: &Key, made: Option<Prepared>) {
+        match made {
+            Some(made) => self.keep(key.clone(), &Arc::new(made)),
+            None => {
+                if let Ok(mut store) = self.inner.lock() {
+                    store.asked.insert(key.clone(), Packing::Never);
+                }
+            }
         }
         self.finished.notify_all();
     }
@@ -1006,17 +1014,19 @@ impl Pictures {
         Some(Arc::clone(&entry.0))
     }
 
-    pub(crate) fn put(&self, key: &str, size: (u32, u32), prepared: &Arc<Prepared>) {
+    /// Keeps a packed picture, unless it is too large for that.
+    pub(crate) fn keep(&self, key: Key, prepared: &Arc<Prepared>) {
         let weight = prepared.size();
-        if weight > self.budget / 2 {
-            return;
-        }
         let Ok(mut store) = self.inner.lock() else {
             return;
         };
+        if weight > self.budget / 2 {
+            store.asked.insert(key, Packing::Never);
+            return;
+        }
+        store.asked.insert(key.clone(), Packing::Done);
         store.tick += 1;
         let tick = store.tick;
-        let key = (key.to_owned(), size.0, size.1);
         if let Some((old, _)) = store.entries.insert(key, (Arc::clone(prepared), tick)) {
             store.bytes -= old.size();
         }
@@ -1047,7 +1057,7 @@ impl Pictures {
     #[cfg(test)]
     pub(crate) fn settle(&self) {
         for _ in 0..2000 {
-            if self.inner.lock().is_ok_and(|store| store.queued.is_empty()) {
+            if self.inner.lock().is_ok_and(|store| !store.asked.values().any(|at| *at == Packing::Waiting)) {
                 return;
             }
             std::thread::sleep(std::time::Duration::from_millis(5));

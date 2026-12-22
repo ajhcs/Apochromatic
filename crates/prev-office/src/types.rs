@@ -113,6 +113,31 @@ impl Color {
 pub enum Paint {
     Solid(Color),
     Gradient(Gradient),
+    Pattern(Hatch),
+}
+
+/// A small two color pattern repeated over an area.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Hatch {
+    /// Eight rows of eight pixels from the top, the leftmost the high bit;
+    /// set ones are `front`.
+    pub rows: [u8; 8],
+    pub front: Color,
+    pub back: Color,
+}
+
+impl Hatch {
+    /// The color it has from afar.
+    pub fn mean(&self) -> Color {
+        let ink = self.rows.iter().map(|row| row.count_ones()).sum::<u32>() as f32 / 64.0;
+        let blend = |back: f32, front: f32| back + (front - back) * ink;
+        Color {
+            red: blend(self.back.red, self.front.red),
+            green: blend(self.back.green, self.front.green),
+            blue: blend(self.back.blue, self.front.blue),
+            alpha: blend(self.back.alpha, self.front.alpha),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]

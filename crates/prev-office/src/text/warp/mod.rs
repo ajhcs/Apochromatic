@@ -7,6 +7,7 @@
 
 mod shape;
 
+use std::rc::Rc;
 use std::sync::Arc;
 
 use prev_fonts::{Face, Glyph, Stroke as Step};
@@ -17,7 +18,7 @@ use super::style::Align;
 use crate::package::{Node, children};
 use crate::pdf::Canvas;
 use crate::slide::Render;
-use crate::types::{Affine, Cap, Color, Join, Paint, Path, Point, Segment, Stroke};
+use crate::types::{Affine, Cap, Color, Join, Paint, Path, Point, Rect, Segment, Stroke};
 use shape::{Guides, Track};
 
 /// More letters than this are not bent.
@@ -62,6 +63,30 @@ struct Run {
     text: String,
     color: Color,
     outline: Option<(Color, f32)>,
+    /// A fill that is not one color, as its XML.
+    fancy: Option<Rc<str>>,
+}
+
+/// Where the letters go: onto the canvas, or first together when one fill
+/// runs over all of them.
+struct Ink<'c> {
+    canvas: &'c mut Canvas,
+    held: Vec<(Rc<str>, Path)>,
+}
+
+impl Ink<'_> {
+    fn fill(&mut self, run: &Run, path: &Path) {
+        let Some(fancy) = &run.fancy else {
+            if run.color.alpha > 0.0 {
+                self.canvas.fill(path, &Paint::Solid(run.color), false);
+            }
+            return;
+        };
+        match self.held.iter_mut().find(|(fill, _)| fill == fancy) {
+            Some((_, all)) => all.0.extend_from_slice(&path.0),
+            None => self.held.push((Rc::clone(fancy), path.clone())),
+        }
+    }
 }
 
 /// A line of text, from its letters.
@@ -88,6 +113,7 @@ fn lines(marks: Vec<Mark>) -> Vec<Line> {
             text,
             color,
             outline,
+            fancy,
         } = mark
         else {
             continue;
@@ -122,6 +148,7 @@ fn lines(marks: Vec<Mark>) -> Vec<Line> {
                 text,
                 color,
                 outline,
+                fancy,
             });
         }
     }
@@ -140,20 +167,53 @@ pub fn draw(render: &mut Render<'_>, warp: &Warp, laid: Laid, align: Align, plan
     let lines = lines(laid.marks);
     render.canvas.save();
     render.canvas.transform(plan.matrix);
+    let mut ink = Ink {
+        canvas: render.canvas,
+        held: Vec::new(),
+    };
     match guides {
         Guides::Bands(bands) => {
             for ((top, bottom), group) in bands.iter().zip(dealt(&lines, bands.len())) {
-                pour(render.canvas, group, top, bottom);
+                pour(&mut ink, group, top, bottom);
             }
         }
         Guides::Lines(tracks) => {
             for ((track, below), group) in tracks.iter().zip(dealt(&lines, tracks.len())) {
                 let hang = below.then_some(warp.fills);
-                walk(render.canvas, group, track, hang, warp.fills, align);
+                walk(&mut ink, group, track, hang, warp.fills, align);
             }
         }
     }
+    for (fill, letters) in ink.held {
+        let Some(area) = bounds(&letters) else {
+            continue;
+        };
+        render.canvas.save();
+        render.canvas.clip(&letters);
+        crate::slide::paint_area(render, &fill, area);
+        render.canvas.restore();
+    }
     render.canvas.restore();
+}
+
+/// The box around a path's points.
+fn bounds(path: &Path) -> Option<Rect> {
+    let points = path.0.iter().flat_map(|segment| match segment {
+        Segment::Move(to) | Segment::Line(to) => vec![*to],
+        Segment::Curve(a, b, to) => vec![*a, *b, *to],
+        Segment::Close => Vec::new(),
+    });
+    let (mut low, mut high) = ([f32::INFINITY; 2], [f32::NEG_INFINITY; 2]);
+    for point in points {
+        low = [low[0].min(point.x), low[1].min(point.y)];
+        high = [high[0].max(point.x), high[1].max(point.y)];
+    }
+    (low[0] < high[0] && low[1] < high[1]).then(|| Rect {
+        x: low[0],
+        y: low[1],
+        width: high[0] - low[0],
+        height: high[1] - low[1],
+    })
 }
 
 /// The lines in `count` groups, the later ones larger when it does not come
@@ -175,7 +235,7 @@ fn dealt<T>(lines: &[T], count: usize) -> Vec<&[T]> {
 }
 
 /// Stretches lines to the room between two paths.
-fn pour(canvas: &mut Canvas, lines: &[Line], top: &Track, bottom: &Track) {
+fn pour(ink: &mut Ink<'_>, lines: &[Line], top: &Track, bottom: &Track) {
     let (Some(first), Some(last)) = (lines.first(), lines.last()) else {
         return;
     };
@@ -197,14 +257,14 @@ fn pour(canvas: &mut Canvas, lines: &[Line], top: &Track, bottom: &Track) {
     for run in lines.iter().flat_map(|line| &line.runs) {
         let mut pen = run.x;
         for glyph in &run.glyphs {
-            letter(canvas, run, glyph, pen, width / 32.0, &bend);
+            letter(ink, run, glyph, pen, width / 32.0, &bend);
             pen += glyph.advance * run.size;
         }
         let at = |x: f32, y: f32| bend(Point { x, y });
         let middle = (run.x + pen) / 2.0;
         let (foot, head) = (at(middle, run.y), at(middle, run.y - run.size));
         let tall = (foot.x - head.x).hypot(foot.y - head.y);
-        unseen(canvas, run, at(run.x, run.y), at(pen, run.y), tall);
+        unseen(ink.canvas, run, at(run.x, run.y), at(pen, run.y), tall);
     }
 }
 
@@ -213,7 +273,7 @@ fn pour(canvas: &mut Canvas, lines: &[Line], top: &Track, bottom: &Track) {
 /// smaller; `fills` also makes short ones larger. `hang` puts the text below
 /// the path, or if true only as far as the last line stands on it.
 fn walk(
-    canvas: &mut Canvas,
+    ink: &mut Ink<'_>,
     lines: &[Line],
     track: &Track,
     hang: Option<bool>,
@@ -267,11 +327,11 @@ fn walk(
                         y: (point.y - run.y) * scale,
                     })
                 };
-                letter(canvas, run, glyph, pen, f32::MAX, &put);
+                letter(ink, run, glyph, pen, f32::MAX, &put);
                 pen += half * 2.0;
             }
             let (from, to) = (way.at(along(run.x)).0, way.at(along(pen)).0);
-            unseen(canvas, run, from, to, run.size * scale);
+            unseen(ink.canvas, run, from, to, run.size * scale);
         }
     }
 }
@@ -306,7 +366,7 @@ fn unseen(canvas: &mut Canvas, run: &Run, from: Point, to: Point, tall: f32) {
 /// Draws one letter whose pen is at `pen`, each point of it moved by `bend`.
 /// Straight steps longer than `piece` are cut, so that they can bend.
 fn letter(
-    canvas: &mut Canvas,
+    ink: &mut Ink<'_>,
     run: &Run,
     glyph: &Glyph,
     pen: f32,
@@ -349,9 +409,7 @@ fn letter(
         }
     }
     let path = Path(segments);
-    if run.color.alpha > 0.0 {
-        canvas.fill(&path, &Paint::Solid(run.color), false);
-    }
+    ink.fill(run, &path);
     let bold = run.face.fake_bold.then_some((run.color, run.size / 35.0));
     if let Some((color, width)) = run.outline.or(bold) {
         let stroke = Stroke {
@@ -361,7 +419,7 @@ fn letter(
             join: Join::Round,
             dash: Vec::new(),
         };
-        canvas.stroke(&path, &stroke);
+        ink.canvas.stroke(&path, &stroke);
     }
 }
 

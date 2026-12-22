@@ -5,7 +5,7 @@ use crate::color::{Palette, Theme};
 use crate::package::{Node, child, children, number};
 use crate::pdf::Canvas;
 use crate::types::{
-    Cap, Color, EMU, Gradient, GradientKind, Join, Paint, Path, Point, Rect, Segment, Stroke,
+    Cap, Color, EMU, Gradient, GradientKind, Hatch, Join, Paint, Path, Point, Rect, Segment, Stroke,
 };
 
 pub const FILLS: [&str; 6] = [
@@ -129,25 +129,13 @@ fn gradient(
     Some(Paint::Gradient(Gradient { stops, kind }))
 }
 
-/// Patterns become a blend of both colors by how much ink the pattern has.
 fn pattern(palette: &Palette, node: Node<'_>, placeholder: Option<Color>) -> Option<Paint> {
-    let front = child(node, "fgClr").and_then(|n| palette.color(n, placeholder))?;
-    let back = child(node, "bgClr")
-        .and_then(|n| palette.color(n, placeholder))
-        .unwrap_or(Color::WHITE);
-    let name = node.attribute("prst").unwrap_or("pct50");
-    let ink = if let Some(percent) = name.strip_prefix("pct") {
-        percent.parse::<f32>().unwrap_or(50.0) / 100.0
-    } else if name.starts_with("dk") || name.starts_with("wd") || name == "solidDmnd" {
-        0.6
-    } else if name.starts_with("lt") || name.starts_with("sm") {
-        0.3
-    } else if name.starts_with("dash") || name.contains("Cross") || name == "trellis" {
-        0.4
-    } else {
-        0.35
-    };
-    Some(Paint::Solid(mix(back, front, ink)))
+    let color = |name| child(node, name).and_then(|n| palette.color(n, placeholder));
+    Some(Paint::Pattern(Hatch {
+        rows: super::hatch::rows(node.attribute("prst").unwrap_or("pct50")),
+        front: color("fgClr")?,
+        back: color("bgClr").unwrap_or(Color::WHITE),
+    }))
 }
 
 pub fn mix(from: Color, to: Color, amount: f32) -> Color {
@@ -187,6 +175,11 @@ pub fn shade(paint: &Paint, amount: f32) -> Paint {
                 .map(|&(at, color)| (at, adjust(color)))
                 .collect(),
             kind: gradient.kind,
+        }),
+        Paint::Pattern(hatch) => Paint::Pattern(Hatch {
+            front: adjust(hatch.front),
+            back: adjust(hatch.back),
+            ..*hatch
         }),
     }
 }

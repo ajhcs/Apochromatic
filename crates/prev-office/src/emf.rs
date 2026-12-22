@@ -225,6 +225,19 @@ const SRCPAINT: u32 = 0x00EE_0086;
 /// Left, top, width and height in the metafile's units.
 type Box4 = (f64, f64, f64, f64);
 
+/// The average color of a bitmap, for a brush made of it.
+pub(crate) fn mean_color(header: &[u8], pixels: &[u8]) -> Option<Color> {
+    let pixels = colors(&dib(header, pixels, (0, 0, 0, 0))?)?;
+    let mut sum = [0u64; 3];
+    for pixel in &pixels {
+        for (total, value) in sum.iter_mut().zip(pixel) {
+            *total += u64::from(*value);
+        }
+    }
+    let mean = |total: u64| total as f32 / (pixels.len().max(1) as f32 * 255.0);
+    Some(Color::rgb(mean(sum[0]), mean(sum[1]), mean(sum[2])))
+}
+
 /// The colors of a decoded bitmap, three bytes a pixel.
 fn colors(bitmap: &Embedded) -> Option<Vec<[u8; 3]>> {
     let Data::Samples(samples) = &bitmap.data else {
@@ -320,6 +333,9 @@ enum Pen {
 enum Object {
     Pen(Pen),
     Brush(Option<Color>),
+    /// A black and white bitmap in the colors of the text and what is behind
+    /// it: the share of the latter.
+    Tone(f32),
     Font(Rc<FontSpec>),
 }
 
@@ -353,6 +369,7 @@ struct State {
     clip: Vec<Rc<ClipPart>>,
     font: Option<Rc<FontSpec>>,
     text_color: Color,
+    back_color: Color,
     text_align: u32,
     /// Arcs run clockwise instead of counterclockwise.
     clockwise: bool,
@@ -512,6 +529,7 @@ pub(crate) fn draw(pdf: &mut Pdf, key: &str, bytes: &[u8], effects: &Effects) ->
             clip: Vec::new(),
             font: None,
             text_color: Color::BLACK,
+            back_color: Color::WHITE,
             text_align: 0,
             clockwise: false,
         },
@@ -616,6 +634,7 @@ impl Player<'_> {
             37 => self.select(le32(rec, 8)?),
             38 => self.create_pen(rec)?,
             39 => self.create_brush(rec)?,
+            93 | 94 => self.create_pattern_brush(rec)?,
             40 => self.delete(le32(rec, 8)? as usize),
             42 => self.ellipse(rect_at(rec, 8)?),
             43 => self.rectangle(rect_at(rec, 8)?),
@@ -651,6 +670,7 @@ impl Player<'_> {
             45..=47 => self.arc(kind, rec)?,
             57 => self.state.clockwise = le32(rec, 8)? == 2,
             22 => self.state.text_align = le32(rec, 8)?,
+            25 => self.state.back_color = colorref(le32(rec, 8)?),
             24 => self.state.text_color = colorref(le32(rec, 8)?),
             82 => self.create_font(rec)?,
             83 => self.text(rec, false)?,
@@ -811,9 +831,36 @@ impl Player<'_> {
         let handle = le32(rec, 8)? as usize;
         let brush = match le32(rec, 12)? {
             1 => None,
+            // Thin lines eight pixels apart, on nothing: a light tone.
+            2 => {
+                let crossed = le32(rec, 20)? >= 4;
+                Some(Color {
+                    alpha: if crossed { 0.25 } else { 0.125 },
+                    ..colorref(le32(rec, 16)?)
+                })
+            }
             _ => Some(colorref(le32(rec, 16)?)),
         };
         self.slot(handle, Object::Brush(brush));
+        Some(())
+    }
+
+    /// Records 93 and 94: a brush made of a small bitmap, painted as the
+    /// color it has from afar.
+    fn create_pattern_brush(&mut self, rec: &[u8]) -> Option<()> {
+        let handle = le32(rec, 8)? as usize;
+        let (info, size) = (le32(rec, 16)? as usize, le32(rec, 20)? as usize);
+        let (bits, length) = (le32(rec, 24)? as usize, le32(rec, 28)? as usize);
+        let color = rec
+            .get(info..info.checked_add(size)?)
+            .zip(rec.get(bits..bits.checked_add(length)?))
+            .and_then(|(header, pixels)| mean_color(header, pixels));
+        let brush = match color {
+            // Black shows as the text's color, white as the one behind it.
+            Some(color) if le32(rec, 0)? == 93 => Object::Tone(color.green),
+            color => Object::Brush(color.or(Some(Color::WHITE))),
+        };
+        self.slot(handle, brush);
         Some(())
     }
 
@@ -839,6 +886,10 @@ impl Player<'_> {
         match object {
             Some(Object::Pen(pen)) => self.state.pen = pen,
             Some(Object::Brush(brush)) => self.state.brush = brush,
+            Some(Object::Tone(share)) => {
+                let (from, to) = (self.state.text_color, self.state.back_color);
+                self.state.brush = Some(crate::slide::paint::mix(from, to, share));
+            }
             Some(Object::Font(font)) => self.state.font = Some(font),
             _ => {}
         }

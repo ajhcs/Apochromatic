@@ -1246,6 +1246,30 @@ fn blip_parts(render: &Render<'_>, blip: Node<'_>) -> Vec<String> {
         .collect()
 }
 
+/// Paints `area` with a fill given as its own XML document, for letters.
+pub fn paint_area(render: &mut Render<'_>, fill: &str, area: Rect) {
+    let Some(document) = package::parse(fill) else {
+        return;
+    };
+    let Some(element) = paint::fill_element(document.root_element()) else {
+        return;
+    };
+    let palette = Arc::clone(&render.palette);
+    let own = Rect {
+        x: 0.0,
+        y: 0.0,
+        ..area
+    };
+    render.canvas.save();
+    render.canvas.transform(Affine::translate(area.x, area.y));
+    match paint::resolve_fill(&palette, element, None, area.width, area.height) {
+        Fill::Paint(paint) => render.canvas.fill(&Path::rect(own), &paint, false),
+        Fill::Blip(blip) => draw_blip(render, blip, own, None, None),
+        _ => {}
+    }
+    render.canvas.restore();
+}
+
 fn draw_blip(
     render: &mut Render<'_>,
     fill: Node<'_>,
@@ -1479,6 +1503,10 @@ fn draw_frame<'a>(
         draw_diagram(scene, render, context, ids, &xfrm);
     } else if let Some(picture) = find("pic") {
         draw_picture(scene, render, context, picture);
+    } else if let Some(old) = find("legacyDrawing") {
+        if let Some(spid) = old.attribute("spid") {
+            super::legacy::draw(render, spid, placed.bounds());
+        }
     } else if let Some(object) = find("oleObj") {
         // An old-style object keeps its preview in the slide's VML.
         let Some((part, _)) = object
