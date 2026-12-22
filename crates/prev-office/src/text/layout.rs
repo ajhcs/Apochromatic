@@ -944,6 +944,8 @@ impl Layouter<'_, '_> {
         }
         let pieces = self.pieces(segment, &line.range, &widths);
         // The tallest letters set the line, and their face places the baseline.
+        // A bullet does not count, however large: boxes PowerPoint sized to
+        // their text leave no room for one.
         let mut tallest: Option<(f32, f32)> = None;
         let mut consider = |size: f32, face: &Face| {
             if tallest.is_none_or(|(best, _)| size > best) {
@@ -955,9 +957,6 @@ impl Layouter<'_, '_> {
             if let Some(face) = &item.face {
                 consider(item.size, face);
             }
-        }
-        if let (Some(bullet), true) = (&bullet, line.first) {
-            consider(bullet.size, &bullet.face);
         }
         if tallest.is_none() {
             let position = segment
@@ -1006,13 +1005,15 @@ impl Layouter<'_, '_> {
                 baseline: top + baseline,
             };
             if let (Some(bullet), true) = (&bullet, line.first) {
-                // Without a hanging indent the bullet is part of the line, so
-                // centred or right-aligned lines move it with the text.
-                let follows = !style.rtl && style.indent >= 0.0;
-                let at = if follows {
+                // Without a hanging indent the bullet is part of the line.
+                // With one it keeps its distance from the text, so centred
+                // and right-aligned lines take it along.
+                let at = if style.rtl {
+                    geometry.bullet_x + (start + visible - span.end)
+                } else if style.indent >= 0.0 {
                     origin - bullet.width
                 } else {
-                    geometry.bullet_x
+                    geometry.bullet_x + (start - span.start)
                 };
                 emit_bullet(bullet, &frame, column_x + at, &mut state.marks);
             }

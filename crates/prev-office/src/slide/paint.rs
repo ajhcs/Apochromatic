@@ -292,10 +292,25 @@ impl<'p> LineBuilder<'p> {
             return None;
         }
         let unit = self.width.max(0.75);
+        // The lengths take in the caps, which stick out half a line width at
+        // each end: a round dot is a circle, not a pill that meets the next.
+        let caps = if self.cap == Cap::Butt {
+            0.0
+        } else {
+            self.width
+        };
         let dash = self
             .dash
             .iter()
-            .map(|part| (part * unit).max(0.05))
+            .enumerate()
+            .map(|(at, part)| {
+                let part = if at % 2 == 0 {
+                    part * unit - caps
+                } else {
+                    part * unit + caps
+                };
+                part.max(0.05)
+            })
             .collect();
         Some(Line {
             stroke: Stroke {

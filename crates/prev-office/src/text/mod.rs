@@ -6,6 +6,9 @@ mod layout;
 mod lines;
 mod read;
 mod style;
+mod warp;
+
+use std::sync::Arc;
 
 use crate::package::{Node, child, flag, number};
 use crate::slide::{Link, Render};
@@ -68,6 +71,8 @@ struct Props {
     scale: f32,
     reduction: f32,
     edge_spacing: bool,
+    /// The shape of WordArt.
+    warp: Option<Arc<warp::Warp>>,
 }
 
 impl Props {
@@ -84,6 +89,7 @@ impl Props {
             scale: 1.0,
             reduction: 0.0,
             edge_spacing: false,
+            warp: None,
         };
         let own = child(body.node, "bodyPr");
         for node in body.properties.iter().copied().chain(own) {
@@ -130,6 +136,10 @@ impl Props {
         }
         if let Some(rotation) = number(node, "rot") {
             self.rotation = rotation / 60_000.0;
+        }
+        if let Some(preset) = child(node, "prstTxWarp") {
+            let old = flag(node, "fromWordArt") == Some(true);
+            self.warp = warp::Warp::read(preset, old).map(Arc::new);
         }
         if let Some(fit) = child(node, "normAutofit") {
             self.scale = number(fit, "fontScale").map_or(1.0, |v| (v / 100_000.0).clamp(0.05, 1.0));
@@ -224,6 +234,18 @@ pub fn draw(render: &mut Render<'_>, body: &Body<'_>, area: Rect) {
         return;
     }
     let plan = plan(&props, area);
+    if let Some(warp) = &props.warp {
+        // Warped text is stretched to its box and never wraps.
+        let flow = Flow {
+            wrap: false,
+            columns: 1,
+            ..flow(&props, &plan, true)
+        };
+        let laid = layout::run(render, &paragraphs, &flow);
+        let align = paragraphs[0].style.align;
+        warp::draw(render, warp, laid, align, &plan);
+        return;
+    }
     let laid = layout::run(render, &paragraphs, &flow(&props, &plan, true));
     let shift_y = if props.columns > 1 {
         0.0

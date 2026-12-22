@@ -86,10 +86,17 @@ enum GState {
     Mask(usize),
 }
 
-/// A luminosity mask that carries the opacity of a gradient.
+/// A luminosity mask: where it is light, what is drawn shows.
 struct Mask {
     bbox: [f32; 4],
-    shading: Vec<u8>,
+    content: MaskContent,
+}
+
+enum MaskContent {
+    /// The opacity of a gradient.
+    Shading(Vec<u8>),
+    /// A picture stretched over the box: white, in its own opacity.
+    Picture(u32),
 }
 
 struct PageData {
@@ -600,7 +607,7 @@ fn reduced(native: u32, points: f32) -> u32 {
 }
 
 fn mask_form(object: u32, mask: &Mask) -> Extra {
-    let mut dictionary = Vec::with_capacity(160 + mask.shading.len());
+    let mut dictionary = Vec::with_capacity(512);
     dictionary.extend_from_slice(b"/Type /XObject /Subtype /Form /BBox [");
     for (at, value) in mask.bbox.iter().enumerate() {
         if at > 0 {
@@ -608,15 +615,27 @@ fn mask_form(object: u32, mask: &Mask) -> Extra {
         }
         num(&mut dictionary, *value);
     }
-    dictionary.extend_from_slice(
-        b"] /Group << /S /Transparency /CS /DeviceGray >> /Resources << /Shading << /S ",
-    );
-    dictionary.extend_from_slice(&mask.shading);
+    dictionary.extend_from_slice(b"] /Group << /S /Transparency /CS /DeviceGray >> /Resources << ");
+    let mut data = Vec::new();
+    match &mask.content {
+        MaskContent::Shading(shading) => {
+            dictionary.extend_from_slice(b"/Shading << /S ");
+            dictionary.extend_from_slice(shading);
+            data.extend_from_slice(b"/S sh\n");
+        }
+        MaskContent::Picture(picture) => {
+            let _ = write!(dictionary, "/XObject << /M {picture} 0 R");
+            let [left, top, right, bottom] = mask.bbox;
+            let place = Affine([right - left, 0.0, 0.0, top - bottom, left, bottom]);
+            matrix(&mut data, place, "cm");
+            data.extend_from_slice(b"/M Do\n");
+        }
+    }
     dictionary.extend_from_slice(b" >> >>");
     Extra {
         object,
         dictionary,
-        data: b"/S sh\n".to_vec(),
+        data,
     }
 }
 
@@ -1013,6 +1032,22 @@ impl Canvas {
         }
     }
 
+    /// Until `restore`, shows what is drawn only as far as `picture`, a white
+    /// one laid over `area`, is opaque, and nothing outside of it.
+    pub(crate) fn mask(&mut self, picture: Picture, area: Rect) {
+        let [a, b, c, d, ..] = self.ctm.0;
+        let size = [area.width * a.hypot(b), area.height * c.hypot(d)];
+        let used = self.uses.entry(picture.object).or_insert([0.0; 2]);
+        used[0] = used[0].max(size[0]);
+        used[1] = used[1].max(size[1]);
+        self.gstates.push(GState::Mask(self.masks.len()));
+        self.masks.push(Mask {
+            bbox: [area.x, area.y, area.x + area.width, area.y + area.height],
+            content: MaskContent::Picture(picture.object),
+        });
+        let _ = writeln!(self.ops, "/G{} gs", self.gstates.len() - 1);
+    }
+
     /// Fills with a gradient laid out in a space of its own: `shade` takes
     /// the gradient's coordinates to the drawing's.
     pub(crate) fn fill_shaded(
@@ -1088,7 +1123,7 @@ impl Canvas {
             let area = shade.map_or(area, |shade| unmapped_bounds(area, shade));
             self.masks.push(Mask {
                 bbox: [area[0] - 1.0, area[1] - 1.0, area[2] + 1.0, area[3] + 1.0],
-                shading,
+                content: MaskContent::Shading(shading),
             });
             self.gstates.push(GState::Mask(mask));
             let _ = writeln!(self.ops, "/G{} gs", self.gstates.len() - 1);
@@ -1305,6 +1340,27 @@ impl Canvas {
             return;
         }
         self.show(face, size, (x, y), glyphs, text, fill, Some((line, width)));
+    }
+
+    /// Text that is not seen but can be found and copied, for letters drawn
+    /// as shapes. Text rendering mode 3.
+    pub(crate) fn hidden_glyphs(
+        &mut self,
+        face: &Arc<Face>,
+        size: f32,
+        glyphs: &[Glyph],
+        text: &str,
+    ) {
+        if glyphs.is_empty() || !size.is_finite() || size <= 0.0 {
+            return;
+        }
+        self.record_glyphs(face, glyphs, text);
+        let _ = write!(self.ops, "q\nBT\n3 Tr\n/F{} ", face.id);
+        num(&mut self.ops, size);
+        self.ops.extend_from_slice(b" Tf\n");
+        let used = &self.fonts[&face.id];
+        put_text(&mut self.ops, glyphs, size, 0.0, 0.0, 0.0, used);
+        self.ops.extend_from_slice(b"ET\nQ\n");
     }
 
     /// Shows glyphs filled, outlined, both, or (when neither is given) not at
