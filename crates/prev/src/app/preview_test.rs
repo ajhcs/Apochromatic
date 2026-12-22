@@ -301,7 +301,7 @@ fn lens_probe(
     };
     let crop = render(Icon::Crop, Cursor::Unavailable, false);
     let oversized = render(Icon::Crop, Cursor::Unavailable, true);
-    let play = render(Icon::PlayArrow, Cursor::Unavailable, false);
+    let play = render(Icon::Check, Cursor::Unavailable, false);
     let center_x = BAR_PADDING + TOOL_WIDTH / 2. + 3. * stride;
     let tilt = render(
         Icon::Crop,

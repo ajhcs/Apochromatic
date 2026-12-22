@@ -13,16 +13,12 @@ pub const TEXT: Font = Font {
     family: Family::Name("Roboto Flex"),
     ..Font::DEFAULT
 };
-pub const ICONS: Font = Font::with_name("Material Symbols Rounded");
-pub const ICONS_FILLED: Font = Font::with_name("Material Symbols Rounded Filled");
 
 /// Font files to load at startup.
-pub const FILES: [&[u8]; 4] = [
+pub const FILES: [&[u8]; 2] = [
     include_bytes!("../assets/fonts/RobotoFlex.ttf"),
     // Bold text finds Roboto Flex only at a weight a face registers.
     include_bytes!("../assets/fonts/RobotoFlexBold.ttf"),
-    include_bytes!("../assets/fonts/MaterialSymbolsRounded.ttf"),
-    include_bytes!("../assets/fonts/MaterialSymbolsRoundedFilled.ttf"),
 ];
 
 pub fn files() -> impl Iterator<Item = Cow<'static, [u8]>> {

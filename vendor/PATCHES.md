@@ -14,6 +14,8 @@ A copy of [scramble-ui](https://github.com/scrambletools/scramble-ui) with this 
 
 **Change:** `src/legible.rs` (new) works out the limits from the scheme and from how much of the bar's color covers the backdrop, for 4.5:1 with `on_surface_variant`. `src/refract.rs` gives them to the glass of docked and floating bars. The software renderer and GPUs that cannot copy the surface have no backdrop to limit, so there the bar gets more of its own color. `src/component.rs` keeps the opacity of bars in one function, `bar_opacity`. The test is `crates/prev/src/app/bar_contrast_test.rs`, which can also write captures.
 
+The icons are this app's own drawings instead of Material Symbols, so the two icon fonts are gone. `src/icon.rs` holds the drawings as path data and `src/symbol.rs` reads and paints them. `cargo test --bin Apochromatic icon_sheet -- --ignored` draws them all on a sheet.
+
 ## iced_wgpu 0.14.0
 
 The local copy preserves the Scramble UI patches to iced and asks the swapchain for copy access where supported. The optional flags let Apochromatic capture the document underneath an iced toolbar, composite a frosted version with liquid-rust, and magnify just the activated controls after painting the glyphs. These copies remain on the GPU. Unsupported surfaces retain the translucent toolbar. See the two MIT licenses in the vendored directory.

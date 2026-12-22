@@ -994,19 +994,7 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer>
             let Some(visible) = area.intersection(&clip) else {
                 return;
             };
-            if state.icon.try_draw(renderer, glyph, content, area, visible) {
-                return;
-            }
-            renderer.fill_text(
-                text::Text {
-                    align_x: text::Alignment::Center,
-                    shaping: text::Shaping::Basic,
-                    ..line(glyph.codepoint().to_string(), font::ICONS, side, side, side)
-                },
-                center,
-                content,
-                clip,
-            );
+            state.icon.try_draw(renderer, glyph, content, area, visible);
         };
         if let Some(glyph) = self.glyph {
             glyph_at(glyph, Height::Small.icon(), bounds.center());
