@@ -254,9 +254,8 @@ mod tests {
     fn only_fonts_that_draw_letters_show_text() {
         let mut database = Database::new();
         database.load_font_data(include_bytes!("../../assets/fonts/RobotoFlex.ttf").to_vec());
-        database.load_font_data(
-            include_bytes!("../../assets/fonts/MaterialSymbolsRounded.ttf").to_vec(),
-        );
+        database
+            .load_font_data(include_bytes!("../../../iced_graphics/fonts/Iced-Icons.ttf").to_vec());
         let faces: Vec<ID> = database.faces().map(|face| face.id).collect();
         assert!(draws_letters(&database, faces[0]));
         assert!(!draws_letters(&database, faces[1]));

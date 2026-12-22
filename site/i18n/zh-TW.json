@@ -382,7 +382,7 @@
  "58a5c50de021": "resvg；pulldown-cmark 搭配 syntect 進行醒目標示",
  "4bd9be830185": "Project Fluent",
  "ffe688a50143": "字型",
- "35c771fcde4f": "Roboto Flex、Material Symbols Rounded 和 Dancing Script，已內建",
+ "cf4bdb60d243": "Roboto Flex 和 Dancing Script，已內建",
  "2aa3f35f0aaf": "系統整合",
  "25134d2432ec": "Linux 上使用 XDG 桌面入口；Windows 上使用 Win32 和 OLE；macOS 上使用 AppKit 和 Launch Services，並透過 muda 提供選單列",
  "0562f32dc56f": "相依套件",

@@ -4,6 +4,8 @@
 
 A copy of [scramble-ui](https://github.com/scrambletools/scramble-ui) with this app's flat look: neutral greys, one fill for each state of a control, and no motion in the controls. The colors are in `src/scheme.rs` and the fills in `src/style.rs`. `src/motion.rs` keeps the spring that documents glide on. The contrast test is `crates/prev/src/app/bar_contrast_test.rs`.
 
+The icons are this app's own drawings instead of Material Symbols, so the two icon fonts are gone. `src/icon.rs` holds the drawings as path data and `src/symbol.rs` reads and paints them. `cargo test --bin Apochromatic icon_sheet -- --ignored` draws them all on a sheet.
+
 ## iced_wgpu 0.14.0
 
 The local copy preserves the Scramble UI patches to iced. What this app adds is listed under the iced sections below. See the two MIT licenses in the vendored directory.

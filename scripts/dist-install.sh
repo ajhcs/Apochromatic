@@ -37,7 +37,7 @@ gzip -9n <"$root/docs/Apochromatic.1" >"$share/man/man1/Apochromatic.1.gz"
 chmod 644 "$share/man/man1/Apochromatic.1.gz"
 install -Dm644 "$root/LICENSE" "$share/licenses/Apochromatic/LICENSE"
 install -Dm644 "$root/docs/THIRD-PARTY.md" "$share/licenses/Apochromatic/THIRD-PARTY.md"
-for font_license in OFL.txt OFL-DancingScript.txt LICENSE-MaterialSymbols.txt; do
+for font_license in OFL.txt OFL-DancingScript.txt; do
     install -Dm644 "$root/crates/prev/assets/fonts/$font_license" \
         "$share/licenses/Apochromatic/fonts/$font_license"
 done

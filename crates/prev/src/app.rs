@@ -26,6 +26,8 @@ use crate::External;
 #[cfg(test)]
 mod bar_contrast_test;
 #[cfg(test)]
+mod icon_sheet_test;
+#[cfg(test)]
 mod preview_test;
 mod settings_view;
 mod welcome;

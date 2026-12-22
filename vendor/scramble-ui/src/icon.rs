@@ -1,28 +1,31 @@
-//! Material Symbols Rounded icons. `scripts/build-fonts.py` reads the
-//! table below to subset the icon fonts, so every icon an app using this
-//! crate draws must be listed here, with its Material Symbols name.
+//! The interface's own icons, drawn for this app on a grid of 20 units with
+//! strokes of 1.35, round ends and about 3 units of clear space. Each row of
+//! the table holds the stroked and the filled part of a drawing, written like
+//! the path data of an SVG. `symbol.rs` reads and paints them.
 
-use iced::widget::{Text, text};
-use iced::{Font, Pixels};
+use iced::Pixels;
 
-use super::font;
+pub use super::symbol::Symbol;
 
-/// A scalable, optically centered symbol that inherits the surrounding ink.
+/// A scalable symbol that inherits the surrounding ink.
 pub fn symbol<'a, Message: 'a>(glyph: Icon, side: f32) -> iced::Element<'a, Message> {
-    super::symbol::tool(glyph, side)
+    icon(glyph, side).into()
 }
 
 macro_rules! icons {
-    ($($variant:ident = $codepoint:literal, $name:literal;)*) => {
+    ($($($variant:ident)|+ = $stroked:literal, $filled:literal;)*) => {
         #[derive(Debug, Clone, Copy, PartialEq, Eq)]
         pub enum Icon {
-            $($variant,)*
+            $($($variant,)+)*
         }
 
         impl Icon {
-            pub fn codepoint(self) -> char {
+            pub const ALL: &'static [Icon] = &[$($(Icon::$variant,)+)*];
+
+            /// The stroked and the filled part of the drawing. Either may be empty.
+            pub(crate) fn drawing(self) -> (&'static str, &'static str) {
                 match self {
-                    $(Icon::$variant => char::from_u32($codepoint).unwrap_or('?'),)*
+                    $($(Icon::$variant)|+ => ($stroked, $filled),)*
                 }
             }
         }
@@ -30,230 +33,115 @@ macro_rules! icons {
 }
 
 icons! {
-    AccountTree = 0xe97a, "account_tree";
-    Add = 0xe145, "add";
-    Album = 0xe019, "album";
-    ArrowBack = 0xe5c4, "arrow_back";
-    ArrowDropDown = 0xe5c5, "arrow_drop_down";
-    ArrowForward = 0xe5c8, "arrow_forward";
-    ArrowRightAlt = 0xe941, "arrow_right_alt";
-    ArrowSelector = 0xf82f, "arrow_selector_tool";
-    ArrowUpward = 0xe5d8, "arrow_upward";
-    AspectRatio = 0xe85b, "aspect_ratio";
-    AudioFile = 0xeb82, "audio_file";
-    AutoStories = 0xe666, "auto_stories";
-    Bookmark = 0xe8e7, "bookmark";
-    BookmarkAdd = 0xe598, "bookmark_add";
-    Bookmarks = 0xe98b, "bookmarks";
-    BorderColor = 0xe22b, "border_color";
-    BrokenImage = 0xe3ad, "broken_image";
-    Cable = 0xefe6, "cable";
-    Cast = 0xe307, "cast";
-    CastConnected = 0xe308, "cast_connected";
-    ChangeCircle = 0xe2e7, "change_circle";
-    ChatBubble = 0xe0cb, "chat_bubble";
-    Check = 0xe668, "check";
-    CheckCircle = 0xe86c, "check_circle";
-    Checklist = 0xe6b1, "checklist";
-    ChevronLeft = 0xe5cb, "chevron_left";
-    ChevronRight = 0xe5cc, "chevron_right";
-    Circle = 0xef4a, "circle";
-    Close = 0xe5cd, "close";
-    ClosedCaption = 0xe996, "closed_caption";
-    Code = 0xe86f, "code";
-    CodeBlocks = 0xf84d, "code_blocks";
-    Compress = 0xe94d, "compress";
-    Computer = 0xe31e, "computer";
-    ContentCopy = 0xe14d, "content_copy";
-    ContentCut = 0xe14e, "content_cut";
-    ContentPaste = 0xe14f, "content_paste";
-    Crop = 0xe3be, "crop";
-    CropFree = 0xe3c2, "crop_free";
-    DarkMode = 0xe51c, "dark_mode";
-    Delete = 0xe92e, "delete";
-    DesktopWindows = 0xe30c, "desktop_windows";
-    Draft = 0xe66d, "draft";
-    Draw = 0xe746, "draw";
-    Edit = 0xf097, "edit";
-    EditDocument = 0xf88c, "edit_document";
-    EditSquare = 0xf88d, "edit_square";
-    Encrypted = 0xe593, "encrypted";
-    Equalizer = 0xe01d, "equalizer";
-    Error = 0xf8b6, "error";
-    ExpandLess = 0xe5ce, "expand_less";
-    ExpandMore = 0xe5cf, "expand_more";
-    FileExport = 0xf3b2, "file_export";
-    FileOpen = 0xeaf3, "file_open";
-    FilterAlt = 0xef4f, "filter_alt";
-    FilterList = 0xe152, "filter_list";
-    FitPage = 0xf77a, "fit_page";
-    FitScreen = 0xea10, "fit_screen";
-    FitWidth = 0xf779, "fit_width";
-    FormatListBulleted = 0xe241, "format_list_bulleted";
-    FormatListNumbered = 0xe242, "format_list_numbered";
-    FormatQuote = 0xe244, "format_quote";
-    Forward10 = 0xe056, "forward_10";
-    Fullscreen = 0xe5d0, "fullscreen";
-    FullscreenExit = 0xe5d1, "fullscreen_exit";
-    Language = 0xea07, "language";
-    LibraryMusic = 0xe030, "library_music";
-    MicOff = 0xe02b, "mic_off";
-    Movie = 0xe404, "movie";
-    MovieEdit = 0xf840, "movie_edit";
-    MusicNote = 0xe405, "music_note";
-    OpenInNew = 0xe89e, "open_in_new";
-    Pause = 0xe034, "pause";
-    PictureInPicture = 0xe911, "picture_in_picture_alt";
-    PlayArrow = 0xe037, "play_arrow";
-    PlaylistPlay = 0xe05f, "playlist_play";
-    QueueMusic = 0xe03d, "queue_music";
-    Record = 0xe061, "fiber_manual_record";
-    Repeat = 0xe040, "repeat";
-    RepeatOne = 0xe041, "repeat_one";
-    Replay = 0xe042, "replay";
-    Replay10 = 0xe059, "replay_10";
-    ScreenRecord = 0xf679, "screen_record";
-    ScreenshotMonitor = 0xec08, "screenshot_monitor";
-    Shuffle = 0xe043, "shuffle";
-    SkipNext = 0xe044, "skip_next";
-    SkipPrevious = 0xe045, "skip_previous";
-    SlowMotionVideo = 0xe068, "slow_motion_video";
-    Speed = 0xe9e4, "speed";
-    StopCircle = 0xef71, "stop_circle";
-    Subtitles = 0xe048, "subtitles";
-    SubtitlesOff = 0xef72, "subtitles_off";
-    VideoFile = 0xeb87, "video_file";
-    Videocam = 0xe04b, "videocam";
-    VideocamOff = 0xe04c, "videocam_off";
-    VolumeDown = 0xe04d, "volume_down";
-    VolumeMute = 0xe04e, "volume_mute";
-    VolumeOff = 0xe04f, "volume_off";
-    VolumeUp = 0xe050, "volume_up";
-    WidthNormal = 0xf8f6, "width_normal";
-    Flare = 0xe3e4, "flare";
-    Flip = 0xe3e8, "flip";
-    FlipVertical = 0xe005, "flip rotated a quarter turn";
-    FolderOpen = 0xe2c8, "folder_open";
-    FormatAlignCenter = 0xe234, "format_align_center";
-    FormatAlignLeft = 0xe236, "format_align_left";
-    FormatAlignRight = 0xe237, "format_align_right";
-    FormatBold = 0xe238, "format_bold";
-    FormatClear = 0xe239, "format_clear";
-    FormatColorFill = 0xe23a, "format_color_fill";
-    FormatColorText = 0xe23c, "format_color_text";
-    FormatItalic = 0xe23f, "format_italic";
-    FormatStrikethrough = 0xe246, "format_strikethrough";
-    FormatUnderlined = 0xe249, "format_underlined";
-    Gesture = 0xe155, "gesture";
-    GraphicEq = 0xe1b8, "graphic_eq";
-    GridOn = 0xe3ec, "grid_on";
-    GridView = 0xe9b0, "grid_view";
-    Hexagon = 0xeb39, "hexagon";
-    HighlightAlt = 0xef52, "highlight_alt";
-    History = 0xe8b3, "history";
-    HorizontalRule = 0xf108, "horizontal_rule";
-    Hub = 0xe9f4, "hub";
-    HubWifi = 0xe008, "hub under Wi-Fi arcs";
-    Image = 0xe3f4, "image";
-    Info = 0xe88e, "info";
-    InkHighlighter = 0xe6d1, "ink_highlighter";
-    Input = 0xe890, "input";
-    InputCircleLeft = 0xe006, "input_circle rotated a quarter turn";
-    KeyboardArrowDown = 0xe313, "keyboard_arrow_down";
-    KeyboardArrowUp = 0xe316, "keyboard_arrow_up";
-    Lan = 0xeb2f, "lan";
-    LeftPanelClose = 0xf717, "left_panel_close";
-    LeftPanelOpen = 0xf716, "left_panel_open";
-    LightMode = 0xe518, "light_mode";
-    Lightbulb = 0xe90f, "lightbulb";
-    LineStyle = 0xe919, "line_style";
-    LineWeight = 0xe91a, "line_weight";
-    Link = 0xe250, "link";
-    LinkOff = 0xe16f, "link_off";
-    LocationOff = 0xe0c7, "location_off";
-    LocationOn = 0xf1db, "location_on";
-    Lock = 0xe899, "lock";
-    Loupe = 0xe402, "loupe";
-    Mic = 0xe31d, "mic";
-    MonitorHeart = 0xeaa2, "monitor_heart";
-    MoreVert = 0xe5d4, "more_vert";
-    NoteAdd = 0xe89c, "note_add";
-    OneToOne = 0xefcd, "1x_mobiledata";
-    Output = 0xebbe, "output";
-    OutputCircleRight = 0xe007, "output_circle rotated a quarter turn";
-    Pending = 0xef64, "pending";
-    Photo = 0xe412, "photo_camera";
-    PhotoLibrary = 0xe413, "photo_library";
-    PictureAsPdf = 0xe415, "picture_as_pdf";
-    Print = 0xe8ad, "print";
-    ProgressActivity = 0xe9d0, "progress_activity";
-    RadioButtonUnchecked = 0xe836, "radio_button_unchecked";
-    Rectangle = 0xeb54, "rectangle";
-    Redo = 0xe15a, "redo";
-    Refresh = 0xe5d5, "refresh";
-    Remove = 0xe15b, "remove";
-    RemoveSelection = 0xe9d5, "remove_selection";
-    ResetAll = 0xf053, "restart_alt";
-    Resize = 0xf1ce, "open_in_full";
-    RightPanelClose = 0xf705, "right_panel_close";
-    RightPanelOpen = 0xf704, "right_panel_open";
-    RotateLeft = 0xe419, "rotate_left";
-    RotateRight = 0xe41a, "rotate_right";
-    RoundedCorner = 0xe920, "rounded_corner";
-    Router = 0xe328, "router";
-    Schedule = 0xefd6, "schedule";
-    Search = 0xef7a, "search";
-    SelectAll = 0xe162, "select_all";
-    Sell = 0xf05b, "sell";
-    Settings = 0xe8b8, "settings";
-    Shapes = 0xe602, "shapes";
-    Signature = 0xf74c, "signature";
-    South = 0xf1e3, "south";
-    Speaker = 0xe32d, "speaker";
-    Stacks = 0xf500, "stacks";
-    Star = 0xf09a, "star";
-    StickyNote = 0xf1fc, "sticky_note_2";
-    Stop = 0xe047, "stop";
-    Stream = 0xe9e9, "stream";
-    SyncProblem = 0xe629, "sync_problem";
-    TextFields = 0xe262, "text_fields";
-    TextFormat = 0xe165, "text_format";
-    Timer = 0xe425, "timer";
-    Toc = 0xe8de, "toc";
-    TopPanelClose = 0xf733, "top_panel_close";
-    TopPanelOpen = 0xf732, "top_panel_open";
-    Traffic = 0xe565, "traffic";
-    Tune = 0xe429, "tune";
-    TwoPager = 0xf51f, "two_pager";
-    Undo = 0xe166, "undo";
-    Upload = 0xf09b, "upload";
-    ViewAgenda = 0xe8e9, "view_agenda";
-    ViewDay = 0xe8ed, "view_day";
-    ViewList = 0xe8ef, "view_list";
-    Vignette = 0xe435, "vignette";
-    Warning = 0xf083, "warning";
-    West = 0xf1e6, "west";
-    WifiTethering = 0xe1e2, "wifi_tethering";
-    ZoomIn = 0xe8ff, "zoom_in";
-    ZoomOut = 0xe900, "zoom_out";
+    Add | ZoomIn = "M10.5 4.75v11.5M4.75 10.5h11.5", "";
+    ArrowRightAlt = "M3.5 10.5h13M11.75 5.75 16.5 10.5l-4.75 4.75", "";
+    ArrowSelector = "M4.5 3.65 15.9 8.1c.65.25.63 1.15-.02 1.38l-4.2 1.5a1.1 1.1 0 0 0-.67.67l-1.5 4.2c-.23.65-1.14.67-1.39.02L3.65 4.5a.66.66 0 0 1 .85-.85z", "";
+    Bookmark = "M5.25 5.75A2.5 2.5 0 0 1 7.75 3.25h4.5a2.5 2.5 0 0 1 2.5 2.5v10.1c0 .6-.68.95-1.17.6L10 13.9l-3.58 2.55a.74.74 0 0 1-1.17-.6z", "";
+    Bookmarks = "M3.75 8.25A2.25 2.25 0 0 1 6 6h4.5a2.25 2.25 0 0 1 2.25 2.25v8.1c0 .55-.6.85-1.05.55L8.25 14.6 4.8 16.9c-.45.3-1.05 0-1.05-.55zM7.75 3.25h5.75A2.75 2.75 0 0 1 16.25 6v7.5", "";
+    BorderColor = "M10 3c3 3.1 5.1 5.8 5.1 8.5a5.1 5.1 0 0 1-10.2 0C4.9 8.8 7 6.1 10 3zM10 13.9a2.4 2.4 0 0 0 2.4-2.4", "";
+    BrokenImage = "M3 9.5V6.25A3.25 3.25 0 0 1 6.25 3h7.5A3.25 3.25 0 0 1 17 6.25V7l-4.65 2.5L7.65 7zM3 13.5l4.65-2.5 4.7 2.5L17 11v2.75A3.25 3.25 0 0 1 13.75 17h-7.5A3.25 3.25 0 0 1 3 13.75z", "";
+    ChatBubble = "M6 3.5h8a2.75 2.75 0 0 1 2.75 2.75v5A2.75 2.75 0 0 1 14 14H9.75l-2.9 2.6a.6.6 0 0 1-1-.45V14A2.65 2.65 0 0 1 3.25 11.25v-5A2.75 2.75 0 0 1 6 3.5z", "";
+    Check = "M4.25 10.75l3.9 4 7.6-9", "";
+    Checklist = "M10 5.5h6.5M10 14.5h6.5M3.1 5.6l1.4 1.4L7.1 4M3.1 14.6l1.4 1.4 2.6-3", "";
+    Circle = "M3.1 10a6.9 6.9 0 1 0 13.8 0a6.9 6.9 0 1 0-13.8 0z", "";
+    Close = "M5 5l10 10M15 5 5 15", "";
+    Code = "M7 6 3 10l4 4M13 6l4 4-4 4", "";
+    CodeBlocks = "M6 3.75h8a3.25 3.25 0 0 1 3.25 3.25v6a3.25 3.25 0 0 1-3.25 3.25h-8a3.25 3.25 0 0 1-3.25-3.25v-6a3.25 3.25 0 0 1 3.25-3.25zM8.25 7.5 5.75 10l2.5 2.5M11.75 7.5l2.5 2.5-2.5 2.5", "";
+    ContentCopy = "M9.6 7h4.8a2.6 2.6 0 0 1 2.6 2.6v4.8a2.6 2.6 0 0 1-2.6 2.6h-4.8a2.6 2.6 0 0 1-2.6-2.6v-4.8a2.6 2.6 0 0 1 2.6-2.6zM13 4.6A2.4 2.4 0 0 0 10.75 3H5.5A2.5 2.5 0 0 0 3 5.5v5.25A2.4 2.4 0 0 0 4.6 13", "";
+    ContentPaste = "M7 4.5H6.25A2.25 2.25 0 0 0 4 6.75V15A2.25 2.25 0 0 0 6.25 17.25h7.5A2.25 2.25 0 0 0 16 15V6.75A2.25 2.25 0 0 0 13.75 4.5H13M7.25 10h5.5M7.25 13.25h3.5M8.25 2.75h3.5a1.25 1.25 0 0 1 1.25 1.25v1a1.25 1.25 0 0 1-1.25 1.25h-3.5a1.25 1.25 0 0 1-1.25-1.25v-1a1.25 1.25 0 0 1 1.25-1.25z", "";
+    Crop = "M6 2.75v9.25A2 2 0 0 0 8 14h9.25M2.75 6H12A2 2 0 0 1 14 8v9.25", "";
+    DarkMode = "M16.6 11.75A6.9 6.9 0 1 1 8.25 3.4a5.45 5.45 0 0 0 8.35 8.35z", "";
+    Delete = "M3.75 5.75h12.5M7.6 5.5V4.4a1.15 1.15 0 0 1 1.15-1.15h2.5A1.15 1.15 0 0 1 12.4 4.4V5.5M5 5.75l.6 8.75a2.4 2.4 0 0 0 2.4 2.25h4a2.4 2.4 0 0 0 2.4-2.25l.6-8.75", "";
+    DesktopWindows = "M5.25 3.5h9.5a2.5 2.5 0 0 1 2.5 2.5v5.25a2.5 2.5 0 0 1-2.5 2.5h-9.5a2.5 2.5 0 0 1-2.5-2.5v-5.25a2.5 2.5 0 0 1 2.5-2.5zM10 13.75v3M7 16.75h6", "";
+    Draft = "M11.5 2.75H7A2.5 2.5 0 0 0 4.5 5.25v9.5A2.5 2.5 0 0 0 7 17.25h6a2.5 2.5 0 0 0 2.5-2.5V6.75zM11.5 2.75V5.25A1.5 1.5 0 0 0 13 6.75h2.5", "";
+    Draw | Edit = "M13.05 3.95a2.12 2.12 0 0 1 3 3L7.3 15.7l-3.9.9.9-3.9zM11.4 5.6l3 3", "";
+    EditDocument = "M9.75 3.75H6.5a3 3 0 0 0-3 3v6.75a3 3 0 0 0 3 3h6.75a3 3 0 0 0 3-3V10.25M14.45 3.55a1.42 1.42 0 0 1 2 2l-5.95 5.95-2.65.65.65-2.65z", "";
+    Error = "M2.75 10a7.25 7.25 0 1 0 14.5 0a7.25 7.25 0 1 0-14.5 0zM10 6.5v4.25", "M9.1 13.45a.9 .9 0 1 0 1.8 0a.9 .9 0 1 0-1.8 0z";
+    FileExport | Upload = "M10 12.25V3.25M6.75 6.25 10 3l3.25 3.25M3.75 11.5v2.25a2.75 2.75 0 0 0 2.75 2.75h7a2.75 2.75 0 0 0 2.75-2.75V11.5", "";
+    FileOpen = "M11.5 2.75H7A2.5 2.5 0 0 0 4.5 5.25v9.5A2.5 2.5 0 0 0 7 17.25h6a2.5 2.5 0 0 0 2.5-2.5V6.75zM11.5 2.75V5.25A1.5 1.5 0 0 0 13 6.75h2.5M10 9.25v5M7.9 12.2l2.1 2.1 2.1-2.1", "";
+    FitPage = "M3.5 7V6A2.5 2.5 0 0 1 6 3.5H7M13 3.5h1A2.5 2.5 0 0 1 16.5 6V7M16.5 13v1A2.5 2.5 0 0 1 14 16.5H13M7 16.5H6A2.5 2.5 0 0 1 3.5 14V13M8.5 6.25h3a1.25 1.25 0 0 1 1.25 1.25v5a1.25 1.25 0 0 1-1.25 1.25h-3a1.25 1.25 0 0 1-1.25-1.25v-5a1.25 1.25 0 0 1 1.25-1.25z", "";
+    FitWidth = "M3.5 4.5v11M16.5 4.5v11M6.25 10h7.5M8.25 8l-2 2 2 2M11.75 8l2 2-2 2", "";
+    Flare = "M9 4.75c.55 3.6 1.9 4.95 5.5 5.5C10.9 10.8 9.55 12.15 9 15.75 8.45 12.15 7.1 10.8 3.5 10.25 7.1 9.7 8.45 8.35 9 4.75zM15.25 3.75v3.5M17 5.5h-3.5", "";
+    Flip = "M10 3v1.5M10 7.5V9M10 12v1.5M10 16v1M7.25 5.25v9.5H3.2zM12.75 5.25v9.5h4.05z", "";
+    FlipVertical = "M3 10h1.5M7.5 10H9M12 10h1.5M16 10h1M5.25 7.25h9.5V3.2zM5.25 12.75h9.5v4.05z", "";
+    FolderOpen = "M2.75 6.5A2.5 2.5 0 0 1 5.25 4h2.3c.7 0 1.35.3 1.8.85l.55.65c.35.4.85.65 1.4.65h3.45a2.5 2.5 0 0 1 2.5 2.5v4.85a2.5 2.5 0 0 1-2.5 2.5h-9.5a2.5 2.5 0 0 1-2.5-2.5z", "";
+    FormatAlignCenter = "M3.5 5.5h13M6.25 10.5h7.5M4.75 15.5h10.5", "";
+    FormatAlignLeft = "M3.5 5.5h13M3.5 10.5H11M3.5 15.5H14", "";
+    FormatAlignRight = "M3.5 5.5h13M9 10.5h7.5M6 15.5h10.5", "";
+    FormatBold = "M6 4.25h4.75a2.85 2.85 0 0 1 0 5.7H6zM6 9.95h5.4a2.9 2.9 0 0 1 0 5.8H6z", "";
+    FormatClear = "M3.75 6V5.15A1.15 1.15 0 0 1 4.9 4h7.2a1.15 1.15 0 0 1 1.15 1.15V6M8.5 4v12M6.75 16h3.5M13.25 12.25 17 16M17 12.25 13.25 16", "";
+    FormatColorText = "M5.5 12 10 3.25 14.5 12M7 9.25h6", "M4.75 15h10.5a1 1 0 0 1 1 1v0a1 1 0 0 1-1 1h-10.5a1 1 0 0 1-1-1v0a1 1 0 0 1 1-1z";
+    FormatItalic = "M8.5 4.25h5.5M6 15.75h5.5M11.5 4.25l-3 11.5", "";
+    FormatListBulleted = "M9 5.5h7.5M9 14.5h7.5", "M3.25 5.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0zM3.25 14.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0z";
+    FormatListNumbered = "M9.5 5.5h7M9.5 14.5h7M3.6 4.1 5 3.25V7.6M3.5 13.4a1.35 1.35 0 0 1 2.7.1c0 .95-2.7 2-2.7 3.25h2.85", "";
+    FormatQuote = "M8.25 10H4.9A1.15 1.15 0 0 1 3.75 8.85V6.4A1.15 1.15 0 0 1 4.9 5.25H7.1A1.15 1.15 0 0 1 8.25 6.4V10c0 2.4-1.1 3.9-3.25 4.75M16.25 10H12.9A1.15 1.15 0 0 1 11.75 8.85V6.4A1.15 1.15 0 0 1 12.9 5.25H15.1A1.15 1.15 0 0 1 16.25 6.4V10c0 2.4-1.1 3.9-3.25 4.75", "";
+    FormatStrikethrough = "M3.5 10h13M13.75 6.6C13.4 5.1 12 4.1 10 4.1c-2.2 0-3.75 1.1-3.75 2.9 0 .25.03.5.1.7M6 13.3c.4 1.6 1.9 2.6 4 2.6 2.4 0 4-1.15 4-3 0-.2-.02-.4-.06-.6", "";
+    FormatUnderlined = "M6 3.5v5.25a4 4 0 0 0 8 0V3.5M5 16.5h10", "";
+    Fullscreen = "M3.5 7V6A2.5 2.5 0 0 1 6 3.5H7M13 3.5h1A2.5 2.5 0 0 1 16.5 6V7M16.5 13v1A2.5 2.5 0 0 1 14 16.5H13M7 16.5H6A2.5 2.5 0 0 1 3.5 14V13", "";
+    FullscreenExit = "M7 3.5v1A2.5 2.5 0 0 1 4.5 7h-1M13 3.5v1A2.5 2.5 0 0 0 15.5 7h1M16.5 13h-1a2.5 2.5 0 0 0-2.5 2.5v1M7 16.5v-1A2.5 2.5 0 0 0 4.5 13h-1", "";
+    Gesture = "M3.25 8.25c1.5-3 4.5-5 5.75-3.6 1.6 1.8-4 6.4-2.4 8.2 1.5 1.7 5.2-4.6 7-3 1.5 1.4-2.4 4.6-1 6 .8.8 2.4.1 4-1.6", "";
+    GridOn = "M6 3.5h8a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-8a3 3 0 0 1-3-3v-7a3 3 0 0 1 3-3zM3 8h14M8.25 8v8.5", "";
+    GridView = "M4.85 3.25h2.3a1.6 1.6 0 0 1 1.6 1.6v2.3a1.6 1.6 0 0 1-1.6 1.6h-2.3a1.6 1.6 0 0 1-1.6-1.6v-2.3a1.6 1.6 0 0 1 1.6-1.6zM12.85 3.25h2.3a1.6 1.6 0 0 1 1.6 1.6v2.3a1.6 1.6 0 0 1-1.6 1.6h-2.3a1.6 1.6 0 0 1-1.6-1.6v-2.3a1.6 1.6 0 0 1 1.6-1.6zM4.85 11.25h2.3a1.6 1.6 0 0 1 1.6 1.6v2.3a1.6 1.6 0 0 1-1.6 1.6h-2.3a1.6 1.6 0 0 1-1.6-1.6v-2.3a1.6 1.6 0 0 1 1.6-1.6zM12.85 11.25h2.3a1.6 1.6 0 0 1 1.6 1.6v2.3a1.6 1.6 0 0 1-1.6 1.6h-2.3a1.6 1.6 0 0 1-1.6-1.6v-2.3a1.6 1.6 0 0 1 1.6-1.6z", "";
+    Hexagon = "M17.25 10l-3.6 6.25h-7.3L2.75 10l3.6-6.25h7.3z", "";
+    HighlightAlt = "M3.5 6.5V6A2.5 2.5 0 0 1 6 3.5h.5M9 3.5h2M13.5 3.5H14A2.5 2.5 0 0 1 16.5 6v.5M3.5 9v2M3.5 13.5v.5A2.5 2.5 0 0 0 6 16.5h.5M9.75 9.75l7.25 2.6-3.2 1.45-1.45 3.2z", "";
+    History = "M3.6 3.75v3.9h3.9M3.9 7.3A6.75 6.75 0 1 1 3.4 11.4M10 6.75V10.3l2.4 1.5", "";
+    HorizontalRule | ZoomOut = "M4.25 10.5h11.5", "";
+    Image = "M6.25 3h7.5a3.25 3.25 0 0 1 3.25 3.25v7.5a3.25 3.25 0 0 1-3.25 3.25h-7.5a3.25 3.25 0 0 1-3.25-3.25v-7.5a3.25 3.25 0 0 1 3.25-3.25zM6.1 7.6a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0zM3.75 15.4l5.6-4.85a2 2 0 0 1 2.62 0l4.8 4.2", "";
+    Info = "M2.75 10a7.25 7.25 0 1 0 14.5 0a7.25 7.25 0 1 0-14.5 0zM10 9.25v4.25", "M9.1 6.55a.9 .9 0 1 0 1.8 0a.9 .9 0 1 0-1.8 0z";
+    InkHighlighter = "M11.9 3.9a1.7 1.7 0 0 1 2.4 0l1.8 1.8a1.7 1.7 0 0 1 0 2.4l-5.2 5.2H7.6l-.9-.9V9.1zM7.1 12.9 4.75 15.25H3M11 16.5h6", "";
+    KeyboardArrowDown | ArrowDropDown = "M5.5 8l4.5 4.5L14.5 8", "";
+    KeyboardArrowUp = "M5.5 12 10 7.5l4.5 4.5", "";
+    LeftPanelClose | LeftPanelOpen = "M6 3.75h8a3.25 3.25 0 0 1 3.25 3.25v6a3.25 3.25 0 0 1-3.25 3.25h-8a3.25 3.25 0 0 1-3.25-3.25v-6a3.25 3.25 0 0 1 3.25-3.25zM7.75 3.75v12.5", "";
+    LightMode = "M6.8 10a3.2 3.2 0 1 0 6.4 0a3.2 3.2 0 1 0-6.4 0zM10 2.5v1.25M10 16.25v1.25M2.5 10h1.25M16.25 10h1.25M4.7 4.7l.9.9M14.4 14.4l.9.9M15.3 4.7l-.9.9M5.6 14.4l-.9.9", "";
+    LineStyle = "M3.5 5.5h13M3.5 10.5h2.75M8.65 10.5h2.7M13.75 10.5h2.75", "M3.05 15.5a.95 .95 0 1 0 1.9 0a.95 .95 0 1 0-1.9 0zM7.05 15.5a.95 .95 0 1 0 1.9 0a.95 .95 0 1 0-1.9 0zM11.05 15.5a.95 .95 0 1 0 1.9 0a.95 .95 0 1 0-1.9 0zM15.05 15.5a.95 .95 0 1 0 1.9 0a.95 .95 0 1 0-1.9 0z";
+    Link = "M8.4 11.6a3 3 0 0 0 4.25 0l3-3A3 3 0 0 0 11.4 4.35l-.9.9M11.6 8.4a3 3 0 0 0-4.25 0l-3 3A3 3 0 0 0 8.6 15.65l.9-.9", "";
+    LinkOff = "M9.9 5.85l1.5-1.5A3 3 0 0 1 15.65 8.6l-1.5 1.5M10.1 14.15l-1.5 1.5A3 3 0 0 1 4.35 11.4l1.5-1.5M4 4l12 12", "";
+    LocationOff = "M7.2 3.93A5.5 5.5 0 0 1 15.5 8.65c0 .95-.25 1.85-.7 2.75M4.62 7.5a5.5 5.5 0 0 0-.12 1.15c0 2.7 2.1 5.4 5.5 8.6.7-.65 1.35-1.3 1.9-1.95M3.5 3.5l13 13", "";
+    LocationOn = "M10 17.25c-3.4-3.2-5.5-5.9-5.5-8.6a5.5 5.5 0 0 1 11 0c0 2.7-2.1 5.4-5.5 8.6zM8.1 8.6a1.9 1.9 0 1 0 3.8 0a1.9 1.9 0 1 0-3.8 0z", "";
+    Lock = "M6.5 8.5h7a2.5 2.5 0 0 1 2.5 2.5v3.25a2.5 2.5 0 0 1-2.5 2.5h-7a2.5 2.5 0 0 1-2.5-2.5v-3.25a2.5 2.5 0 0 1 2.5-2.5zM6.75 8.5V6.25a3.25 3.25 0 0 1 6.5 0V8.5", "";
+    Loupe = "M3.25 9a5.75 5.75 0 1 0 11.5 0a5.75 5.75 0 1 0-11.5 0zM13.25 13.25 17 17M9 6.75v4.5M6.75 9h4.5", "";
+    MoreVert = "", "M3.3 10a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0zM8.8 10a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0zM14.3 10a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0z";
+    NoteAdd = "M11.5 2.75H7A2.5 2.5 0 0 0 4.5 5.25v9.5A2.5 2.5 0 0 0 7 17.25h6a2.5 2.5 0 0 0 2.5-2.5V6.75zM11.5 2.75V5.25A1.5 1.5 0 0 0 13 6.75h2.5M10 9.5V14M7.75 11.75h4.5", "";
+    OpenInNew = "M11.75 3.75h4.5v4.5M16 4l-6.4 6.4M8.5 4.25H6.25a2.75 2.75 0 0 0-2.75 2.75v6.75a2.75 2.75 0 0 0 2.75 2.75H13a2.75 2.75 0 0 0 2.75-2.75V11.5", "";
+    PhotoLibrary = "M8.85 3h5.55a2.6 2.6 0 0 1 2.6 2.6v5.55a2.6 2.6 0 0 1-2.6 2.6h-5.55a2.6 2.6 0 0 1-2.6-2.6v-5.55a2.6 2.6 0 0 1 2.6-2.6zM13.75 17H6.25A3.25 3.25 0 0 1 3 13.75V6.25M6.5 11.75 9.1 9.2a1.5 1.5 0 0 1 2.1 0l4.2 4.2", "M12.45 6.6a.95 .95 0 1 0 1.9 0a.95 .95 0 1 0-1.9 0z";
+    Print = "M6 7V4.4a1.15 1.15 0 0 1 1.15-1.15h5.7A1.15 1.15 0 0 1 14 4.4V7M6 14H5.25A2.25 2.25 0 0 1 3 11.75v-2.5A2.25 2.25 0 0 1 5.25 7h9.5A2.25 2.25 0 0 1 17 9.25v2.5A2.25 2.25 0 0 1 14.75 14H14M7.15 11.5h5.7a1.15 1.15 0 0 1 1.15 1.15v2.95a1.15 1.15 0 0 1-1.15 1.15h-5.7a1.15 1.15 0 0 1-1.15-1.15v-2.95a1.15 1.15 0 0 1 1.15-1.15z", "";
+    Rectangle = "M3.25 4.75h13.5v10.5H3.25z", "";
+    Redo = "M13.25 4.5 16.75 8l-3.5 3.5M16.5 8H8.25a4.25 4.25 0 0 0 0 8.5H11.5", "";
+    RemoveSelection = "M3.5 4.5h13M3.5 15.5h7.5", "M4 8h12a1.2 1.2 0 0 1 1.2 1.2v1.6a1.2 1.2 0 0 1-1.2 1.2h-12a1.2 1.2 0 0 1-1.2-1.2v-1.6a1.2 1.2 0 0 1 1.2-1.2z";
+    ResetAll = "M3.6 3.5v4h4M3.9 7.2A6.75 6.75 0 1 1 3.4 11.4", "M8.6 10a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0z";
+    Resize = "M11.75 3.75h4.5v4.5M8.25 16.25h-4.5v-4.5M16 4l-4.6 4.6M4 16l4.6-4.6", "";
+    RotateLeft = "M3.6 3.5v4h4M3.9 7.2A6.75 6.75 0 1 1 3.4 11.4", "";
+    RotateRight = "M16.4 3.5v4h-4M16.1 7.2A6.75 6.75 0 1 0 16.6 11.4", "";
+    RoundedCorner = "M7 4.75h6a3.75 3.75 0 0 1 3.75 3.75v3a3.75 3.75 0 0 1-3.75 3.75h-6a3.75 3.75 0 0 1-3.75-3.75v-3a3.75 3.75 0 0 1 3.75-3.75z", "";
+    Search = "M3.25 9a5.75 5.75 0 1 0 11.5 0a5.75 5.75 0 1 0-11.5 0zM13.25 13.25 17 17", "";
+    SelectAll = "M3.5 6.5V6A2.5 2.5 0 0 1 6 3.5h.5M9 3.5h2M13.5 3.5H14A2.5 2.5 0 0 1 16.5 6v.5M16.5 9v2M16.5 13.5v.5A2.5 2.5 0 0 1 14 16.5h-.5M11 16.5H9M6.5 16.5H6A2.5 2.5 0 0 1 3.5 14v-.5M3.5 11V9M7.25 10.25l2 2 3.6-4.25", "";
+    Settings = "M8.6 3.15a2.8 2.8 0 0 1 2.8 0l3.55 2.05a2.8 2.8 0 0 1 1.4 2.42v4.76a2.8 2.8 0 0 1-1.4 2.42L11.4 16.85a2.8 2.8 0 0 1-2.8 0L5.05 14.8a2.8 2.8 0 0 1-1.4-2.42V7.62a2.8 2.8 0 0 1 1.4-2.42zM7.6 10a2.4 2.4 0 1 0 4.8 0a2.4 2.4 0 1 0-4.8 0z", "";
+    Shapes = "M6.3 11.5H5.5A2.5 2.5 0 0 1 3 9V5.5A2.5 2.5 0 0 1 5.5 3H9a2.5 2.5 0 0 1 2.5 2.5v.8M7.5 12.25a4.75 4.75 0 1 0 9.5 0a4.75 4.75 0 1 0-9.5 0z", "";
+    Signature = "M2.75 14.25c4-1.5 7.4-5.4 6.9-8.45-.2-1.3-1.85-1.2-2.55.3C5.55 9.4 5.6 15 7.6 15c1.6 0 2.4-3.4 3.6-3.4 1.05 0 .1 2.75 1.35 2.75.9 0 1.2-1.35 2.15-1.35.8 0 1 .75 2.55.75", "";
+    Stacks = "M10 4l7 3.75-7 3.75-7-3.75zM3 12.25 10 16l7-3.75", "";
+    Star = "M10 3 12.06 7.77 17.23 8.25 13.33 11.68 14.47 16.75 10 14.1 5.53 16.75 6.67 11.68 2.77 8.25 7.94 7.77z", "";
+    StickyNote = "M6 3.25h8A2.75 2.75 0 0 1 16.75 6v5.1a2 2 0 0 1-.6 1.4l-3.65 3.65a2 2 0 0 1-1.4.6H6A2.75 2.75 0 0 1 3.25 14V6A2.75 2.75 0 0 1 6 3.25zM11.5 16.5V13.5a2 2 0 0 1 2-2h3", "";
+    TextFields = "M4.5 6V4.9a1.15 1.15 0 0 1 1.15-1.15h8.7A1.15 1.15 0 0 1 15.5 4.9V6M10 3.75v12.5M8 16.25h4", "";
+    TextFormat = "M2.75 14.75 6.9 5.25l4.15 9.5M4.2 11.5h5.4M17.1 9.6v5.15M12.1 12.2a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0z", "";
+    Toc = "M7.5 5.5h9M7.5 10.5h9M7.5 15.5h6", "M3.05 5.5a.95 .95 0 1 0 1.9 0a.95 .95 0 1 0-1.9 0zM3.05 10.5a.95 .95 0 1 0 1.9 0a.95 .95 0 1 0-1.9 0zM3.05 15.5a.95 .95 0 1 0 1.9 0a.95 .95 0 1 0-1.9 0z";
+    TopPanelClose = "M6 3.75h8a3.25 3.25 0 0 1 3.25 3.25v6a3.25 3.25 0 0 1-3.25 3.25h-8a3.25 3.25 0 0 1-3.25-3.25v-6a3.25 3.25 0 0 1 3.25-3.25zM2.75 7.75h14.5M8 13l2-2 2 2", "";
+    TopPanelOpen = "M6 3.75h8a3.25 3.25 0 0 1 3.25 3.25v6a3.25 3.25 0 0 1-3.25 3.25h-8a3.25 3.25 0 0 1-3.25-3.25v-6a3.25 3.25 0 0 1 3.25-3.25zM2.75 7.75h14.5M8 11l2 2 2-2", "";
+    Tune = "M3 6.5h5.1M12.4 6.5H17M3 13.5h2.6M9.9 13.5H17M8.1 6.5a2.15 2.15 0 1 0 4.3 0a2.15 2.15 0 1 0-4.3 0zM5.6 13.5a2.15 2.15 0 1 0 4.3 0a2.15 2.15 0 1 0-4.3 0z", "";
+    TwoPager = "M10 5.25A2 2 0 0 0 8 3.75H4.25a1.5 1.5 0 0 0-1.5 1.5v8.5a1.5 1.5 0 0 0 1.5 1.5H8.5a1.5 1.5 0 0 1 1.5 1.25 1.5 1.5 0 0 1 1.5-1.25h4.25a1.5 1.5 0 0 0 1.5-1.5v-8.5a1.5 1.5 0 0 0-1.5-1.5H12A2 2 0 0 0 10 5.25zM10 5.25V16.25", "";
+    Undo = "M6.75 4.5 3.25 8l3.5 3.5M3.5 8h8.25a4.25 4.25 0 0 1 0 8.5H8.5", "";
+    ViewDay = "M4.75 2.75V6.5a2.25 2.25 0 0 0 2.25 2.25h6A2.25 2.25 0 0 0 15.25 6.5V2.75M4.75 17.25V13.5A2.25 2.25 0 0 1 7 11.25h6a2.25 2.25 0 0 1 2.25 2.25v3.75", "";
+    Vignette = "M6 3.75h8a3.25 3.25 0 0 1 3.25 3.25v6a3.25 3.25 0 0 1-3.25 3.25h-8a3.25 3.25 0 0 1-3.25-3.25v-6a3.25 3.25 0 0 1 3.25-3.25zM6 10a4 2.75 0 1 0 8 0a4 2.75 0 1 0-8 0z", "";
+    Warning = "M8.4 4.1a1.85 1.85 0 0 1 3.2 0l5.3 9.4a1.85 1.85 0 0 1-1.6 2.75H4.7a1.85 1.85 0 0 1-1.6-2.75zM10 7.75V11", "M9.1 13.4a.9 .9 0 1 0 1.8 0a.9 .9 0 1 0-1.8 0z";
+    WidthNormal = "M3.5 4.5v11M16.5 4.5v11M6.75 6.5h6.5M6.75 10h6.5M6.75 13.5h4", "";
 }
 
-/// An outlined icon at `size` pixels.
-pub fn icon<'a>(icon: Icon, size: impl Into<Pixels>) -> Text<'a> {
-    glyph(icon, size, font::ICONS)
+/// An icon `size` pixels wide and high.
+pub fn icon(glyph: Icon, size: impl Into<Pixels>) -> Symbol {
+    Symbol::new(glyph, size.into().0)
 }
 
-/// A filled icon, used for selected states.
-pub fn filled<'a>(icon: Icon, size: impl Into<Pixels>) -> Text<'a> {
-    glyph(icon, size, font::ICONS_FILLED)
-}
-
-fn glyph<'a>(icon: Icon, size: impl Into<Pixels>, font: Font) -> Text<'a> {
-    let size = size.into();
-    text(icon.codepoint())
-        .font(font)
-        .size(size)
-        .line_height(iced::widget::text::LineHeight::Absolute(size))
-        .shaping(iced::widget::text::Shaping::Advanced)
-        .center()
+/// The icon of a selected control. The drawing is the same, as the control
+/// shows its state with a fill behind it.
+pub fn filled(glyph: Icon, size: impl Into<Pixels>) -> Symbol {
+    icon(glyph, size)
 }

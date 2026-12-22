@@ -28,7 +28,6 @@ BUNDLED = [
     ("stet start-up files", "MIT OR Apache-2.0", "the part of the PostScript interpreter written in PostScript, with changes marked in crates/prev-pdf/resources/postscript", "https://github.com/AndyCappDev/stet"),
     ("Roboto Flex", "OFL-1.1", "interface font", "https://github.com/googlefonts/roboto-flex"),
     ("Dancing Script", "OFL-1.1", "font for typed signatures", "https://github.com/googlefonts/DancingScript"),
-    ("Material Symbols Rounded", "Apache-2.0", "icons", "https://github.com/google/material-design-icons"),
     ("smithay-clipboard", "MIT", "vendored with a drag and drop patch, see vendor/PATCHES.md", "https://github.com/Smithay/smithay-clipboard"),
     ("scramble-ui", "MIT OR Apache-2.0", "local copy of the controls and desktop integration shared by Scramble Tools apps, drawn flat", "https://github.com/scrambletools/scramble-ui"),
     ("iced_widget", "MIT", "with right to left text input patches, from scramble-ui's vendor/", "https://github.com/iced-rs/iced"),
@@ -54,7 +53,6 @@ NOTICES = [
     ("DM Serif Display", "crates/prev/assets/OFL-DMSerifDisplay.txt"),
     ("Roboto Flex", "crates/prev/assets/fonts/OFL.txt"),
     ("Dancing Script", "crates/prev/assets/fonts/OFL-DancingScript.txt"),
-    ("Material Symbols Rounded", "crates/prev/assets/fonts/LICENSE-MaterialSymbols.txt"),
 ]
 
 
