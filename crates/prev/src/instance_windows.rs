@@ -7,11 +7,17 @@
 
 use std::io::{self, Read, Write};
 use std::path::PathBuf;
+use std::sync::mpsc;
+use std::time::Duration;
 
 use interprocess::local_socket::{GenericNamespaced, ListenerOptions, Stream, prelude::*};
 
 const ACK: &[u8] = b"ok";
 const MAX_REQUEST: u32 = 1 << 20;
+/// How long a launch waits for the running app. One that is being killed
+/// keeps its pipe for as long as the graphics driver takes to let go, which
+/// can be many seconds, and never answers.
+const ANSWER_TIME: Duration = Duration::from_secs(1);
 
 pub enum Role {
     /// This process owns the pipe and should serve requests.
@@ -50,10 +56,10 @@ pub fn claim_or_forward(name: &str, paths: &[PathBuf]) -> io::Result<Role> {
                     io::ErrorKind::AddrInUse | io::ErrorKind::PermissionDenied
                 ) =>
             {
-                match forward(name, &request) {
+                match forward_in_time(name, &request) {
                     Ok(()) => return Ok(Role::Forwarded),
                     // The owner may have just quit; try to take over.
-                    Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
+                    Err(error) if owner_is_gone(&error) => continue,
                     Err(error) => return Err(error),
                 }
             }
@@ -63,8 +69,31 @@ pub fn claim_or_forward(name: &str, paths: &[PathBuf]) -> io::Result<Role> {
     Err(io::Error::other("instance pipe keeps changing hands"))
 }
 
-fn forward(name: &str, request: &[u8]) -> io::Result<()> {
+/// Whether the pipe went away, before or while it was asked.
+fn owner_is_gone(error: &io::Error) -> bool {
+    matches!(
+        error.kind(),
+        io::ErrorKind::NotFound | io::ErrorKind::BrokenPipe | io::ErrorKind::UnexpectedEof
+    )
+}
+
+/// Pipes have no time limit of their own, so another thread waits.
+fn forward_in_time(name: &str, request: &[u8]) -> io::Result<()> {
     allow_foreground();
+    let (sender, answer) = mpsc::channel();
+    let (name, request) = (name.to_owned(), request.to_vec());
+    std::thread::Builder::new()
+        .name("prev-forward".into())
+        .spawn(move || sender.send(forward(&name, &request)))?;
+    answer.recv_timeout(ANSWER_TIME).unwrap_or_else(|_| {
+        Err(io::Error::new(
+            io::ErrorKind::TimedOut,
+            "running instance does not answer",
+        ))
+    })
+}
+
+fn forward(name: &str, request: &[u8]) -> io::Result<()> {
     let mut stream = Stream::connect(name.to_ns_name::<GenericNamespaced>()?)?;
     let length = u32::try_from(request.len()).map_err(io::Error::other)?;
     stream.write_all(&length.to_le_bytes())?;
@@ -126,7 +155,9 @@ fn serve(stream: &mut Stream) -> io::Result<Vec<PathBuf>> {
 
 impl Listener {
     /// Serves requests on a background thread, calling `on_request` for each.
-    pub fn spawn(self, on_request: impl Fn(Vec<PathBuf>) + Send + 'static) {
+    /// One it does not take, because the app is closing, is not
+    /// acknowledged, and the launch it came from opens the files itself.
+    pub fn spawn(self, on_request: impl Fn(Vec<PathBuf>) -> bool + Send + 'static) {
         std::thread::Builder::new()
             .name("Apochromatic-instance".into())
             .spawn(move || {
@@ -135,7 +166,9 @@ impl Listener {
                     let Ok(paths) = serve(&mut stream) else {
                         continue;
                     };
-                    on_request(paths);
+                    if !on_request(paths) {
+                        continue;
+                    }
                     let _ = stream.write_all(ACK);
                     let _ = stream.flush();
                 }
@@ -147,8 +180,6 @@ impl Listener {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::mpsc;
-    use std::time::Duration;
 
     #[test]
     fn second_launch_forwards_paths() {
@@ -157,7 +188,7 @@ mod tests {
             panic!("first launch must be primary");
         };
         let (sender, receiver) = mpsc::channel();
-        listener.spawn(move |paths| sender.send(paths).unwrap());
+        listener.spawn(move |paths| sender.send(paths).is_ok());
 
         let files = [
             PathBuf::from(r"C:\Temp\a b.pdf"),
@@ -181,6 +212,27 @@ mod tests {
                 .unwrap()
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn a_closing_app_does_not_swallow_files() {
+        let name = format!("Apochromatic-test-closing-{}", std::process::id());
+        let Role::Primary(listener) = claim_or_forward(&name, &[]).unwrap() else {
+            panic!("first launch must be primary");
+        };
+        listener.spawn(|_| false);
+        // An error, on which a launch goes on without the other instance.
+        assert!(claim_or_forward(&name, &[PathBuf::from("a.pdf")]).is_err());
+    }
+
+    #[test]
+    fn a_launch_does_not_wait_for_an_instance_that_never_answers() {
+        let name = format!("Apochromatic-test-stuck-{}", std::process::id());
+        // Owns the pipe and serves nobody, as a process being killed does.
+        let _owner = claim_or_forward(&name, &[]).unwrap();
+        let start = std::time::Instant::now();
+        assert!(claim_or_forward(&name, &[PathBuf::from("a.pdf")]).is_err());
+        assert!(start.elapsed() < ANSWER_TIME * 3);
     }
 
     #[test]
