@@ -25,7 +25,7 @@ use crate::index::{Index, font_roots};
 use crate::info::{Entry, has_symbol_cmap, kind_of};
 use crate::names::{Wanted, clean_family, normalize, parse_pdf_name, split_trailing_style};
 pub use crate::subst::{Kind, Script};
-use crate::subst::{guess_kind, metric_twins, preferred, script_of, stand_ins};
+use crate::subst::{guess_kind, metric_twins, near, preferred, script_of, stand_ins};
 
 const BUNDLED_REGULAR: &[u8] =
     include_bytes!("../../../vendor/scramble-ui/assets/fonts/RobotoFlex.ttf");
@@ -107,6 +107,8 @@ pub struct Face {
     pub id: u64,
     /// The family it was found under, such as "Segoe UI".
     pub family: String,
+    /// The name of this one face, such as "SegoeUI-Bold".
+    pub postscript: String,
     /// Line metrics as shares of the font size. `descent` is positive.
     pub ascent: f32,
     pub descent: f32,
@@ -266,8 +268,22 @@ impl FontBook {
     /// This family, or the closest there is: a font with the same metrics,
     /// one of the same kind, then any at all.
     pub fn closest(&self, family: &str, style: Style) -> Arc<Face> {
-        let name = clean_family(family);
-        let want = Want::new(style);
+        self.closest_wanted(clean_family(family), Want::new(style))
+    }
+
+    /// The same for a name that is a family or, as in Apple's files, the
+    /// PostScript name of a face, such as "HelveticaNeue-Light".
+    pub fn closest_named(&self, name: &str, style: Style) -> Arc<Face> {
+        let found = self
+            .find(name, style)
+            .or_else(|| self.find_pdf_name(name, style));
+        found.unwrap_or_else(|| {
+            let parsed = parse_pdf_name(name);
+            self.closest_wanted(parsed.family, Want::new(style).with(parsed.wanted))
+        })
+    }
+
+    fn closest_wanted(&self, name: &str, want: Want) -> Arc<Face> {
         if let Some(face) = self.find_wanted(name, want) {
             return face;
         }
@@ -275,7 +291,10 @@ impl FontBook {
         let want = want.with(wanted);
         let index = self.index();
         let twins = metric_twins(base);
-        let found = twins.iter().find_map(|twin| self.find_exact(twin, want));
+        let found = twins
+            .iter()
+            .chain(near(base))
+            .find_map(|name| self.find_exact(name, want));
         if let Some(face) = found {
             return face;
         }
@@ -548,6 +567,7 @@ impl Face {
         let weight = parsed.weight().to_number();
         let italic = parsed.is_italic() || parsed.is_oblique();
         let units_per_em = parsed.units_per_em();
+        let postscript = info::postscript_name(&parsed);
         let shaper = match &source {
             Source::Fixed(bytes) => Some(rustybuzz::Face::from_slice(bytes, index)?),
             Source::Owned(_) => None,
@@ -555,6 +575,7 @@ impl Face {
         Some(Face {
             id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
             family: family.to_string(),
+            postscript,
             ascent,
             descent,
             line_gap,
@@ -597,6 +618,15 @@ impl Face {
     /// is a collection.
     pub fn data(&self) -> (&[u8], u32) {
         (self.source.bytes(), self.index)
+    }
+
+    /// The file of an installed font, which stays mapped for as long as the
+    /// process runs. `None` for a font from a document.
+    pub fn installed_data(&self) -> Option<&'static [u8]> {
+        match self.source {
+            Source::Fixed(bytes) => Some(bytes),
+            Source::Owned(_) => None,
+        }
     }
 
     /// What this face looks like, roughly.
@@ -839,6 +869,19 @@ mod tests {
             assert_eq!(face.family, "Roboto Flex");
             assert!(face.has('A'));
         }
+    }
+
+    #[test]
+    fn names_of_faces_find_their_family_too() {
+        let (_dir, book) = book_with_roboto();
+        for name in ["Roboto Flex", "RobotoFlex-Bold", "HelveticaNeue-Bold"] {
+            let face = book.closest_named(name, Style::default());
+            assert_eq!(face.family, "Roboto Flex", "{name}");
+            assert_eq!(face.fake_bold, name.ends_with("Bold"), "{name}");
+            assert!(!face.postscript.is_empty() && face.installed_data().is_some());
+        }
+        assert_eq!(near("aptos narrow")[0], "Calibri");
+        assert!(near("Georgia").is_empty());
     }
 
     #[test]

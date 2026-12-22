@@ -216,6 +216,15 @@ pub(crate) fn entry_for(path: &Path, data: &[u8], index: u32) -> Option<Entry> {
     })
 }
 
+/// The name of one face, such as "SegoeUI-Bold", or nothing.
+pub(crate) fn postscript_name(face: &rustybuzz::ttf_parser::Face<'_>) -> String {
+    face.names()
+        .into_iter()
+        .filter(|name| name.name_id == name_id::POST_SCRIPT_NAME)
+        .find_map(|name| decode(&name))
+        .unwrap_or_default()
+}
+
 /// Every face in a font file.
 pub(crate) fn entries_for(path: &Path, data: &[u8]) -> Vec<Entry> {
     let count = rustybuzz::ttf_parser::fonts_in_collection(data)
