@@ -58,6 +58,7 @@ pub(crate) fn open_fb2(
 struct Fb2 {
     text: Rc<str>,
     pictures: HashMap<String, Rc<[u8]>>,
+    cover: Option<String>,
 }
 
 fn address<'a>(node: Node<'a, '_>) -> &'a str {
@@ -234,6 +235,7 @@ pub(super) fn take_apart(bytes: &[u8]) -> Result<(Box<dyn Shelf>, About)> {
         contents: Vec::new(),
         named: 0,
     };
+    let mut front = None;
     let info = child(root, "description").and_then(|node| child(node, "title-info"));
     if let Some(info) = info {
         let text = |name| child(info, name).map(all_text).unwrap_or_default();
@@ -252,6 +254,7 @@ pub(super) fn take_apart(bytes: &[u8]) -> Result<(Box<dyn Shelf>, About)> {
             .to_owned();
         about.language = text("lang");
         if let Some(cover) = child(info, "coverpage") {
+            front = child(cover, "image").map(|image| address(image).to_owned());
             writer.out.push_str("<div class=\"cover\">");
             writer.inside(cover, 0);
             writer.out.push_str("</div>");
@@ -282,6 +285,7 @@ pub(super) fn take_apart(bytes: &[u8]) -> Result<(Box<dyn Shelf>, About)> {
     let book = Fb2 {
         text: writer.out.into(),
         pictures,
+        cover: front.and_then(|name| Some(name.trim().strip_prefix('#')?.to_owned())),
     };
     Ok((Box::new(book), about))
 }
@@ -298,7 +302,7 @@ impl Shelf for Fb2 {
     fn resource(&self, _base: &str, address: &str) -> Option<(String, Rc<[u8]>)> {
         let name = address.trim().strip_prefix('#')?;
         let bytes = self.pictures.get(name)?;
-        Some((String::new(), Rc::clone(bytes)))
+        Some((name.to_owned(), Rc::clone(bytes)))
     }
 
     fn target(&self, _part: usize, address: &str) -> Option<Target> {
@@ -309,5 +313,9 @@ impl Shelf for Fb2 {
             })),
             None => outside(address),
         }
+    }
+
+    fn is_cover(&self, _part: usize, name: &str, _bytes: &[u8]) -> bool {
+        self.cover.as_deref() == Some(name)
     }
 }

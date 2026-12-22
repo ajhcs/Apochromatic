@@ -21,7 +21,8 @@ The first version of Apochromatic that sets out to open everything.
   and TSV of any size, Numbers, Parquet, SPSS and Stata, in a grid that
   reads only the rows on screen.
 - **Keynote and Pages**, from iWork '08 to today's files.
-- **Books and web pages**: EPUB, MOBI, AZW, FictionBook and HTML.
+- **Books and web pages**: EPUB, MOBI, AZW, FictionBook and HTML, with
+  the cover as large as the page.
 - **PostScript, EPS, DjVu and TeX output** (`.dvi`).
 - **reStructuredText and AsciiDoc**, formatted and with their source, and
   TeX source with its headings as contents.
@@ -53,6 +54,8 @@ The first version of Apochromatic that sets out to open everything.
 - Color profiles of JPEG, PNG, WebP, TIFF and HEIC files are applied.
 - A launch no longer waits without end for a copy of the app that was
   stopped a moment ago.
+- Vim's visual line mode highlights the last line of the selection, and
+  empty ones, as wide as the others.
 
 ## [2.5.0] - 2026-12-14
 

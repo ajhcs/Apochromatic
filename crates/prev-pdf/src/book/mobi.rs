@@ -153,6 +153,8 @@ struct Mobi {
     old: bool,
     /// The part each place of a new book is in.
     places: BTreeMap<String, usize>,
+    /// The number of the cover's picture.
+    cover: Option<usize>,
 }
 
 pub(super) fn take_apart(bytes: Vec<u8>) -> Result<(Box<dyn Shelf>, About)> {
@@ -206,10 +208,10 @@ pub(super) fn take_apart(bytes: Vec<u8>) -> Result<(Box<dyn Shelf>, About)> {
         flows: made.flows,
         old,
         places: made.places,
+        cover: header.cover.and_then(|cover| cover.checked_add(1)),
     };
     // The cover is kept apart from the text, which may show it too.
-    if let Some(cover) = header.cover
-        && let Some(cover) = cover.checked_add(1)
+    if let Some(cover) = book.cover
         && book.picture(cover).is_some()
     {
         let start: String = book.parts[0].chars().take(3000).collect();
@@ -678,5 +680,9 @@ impl Shelf for Mobi {
 
     fn mobi(&self) -> bool {
         self.old
+    }
+
+    fn is_cover(&self, _part: usize, _name: &str, bytes: &[u8]) -> bool {
+        self.cover.and_then(|cover| self.picture(cover)) == Some(bytes)
     }
 }
