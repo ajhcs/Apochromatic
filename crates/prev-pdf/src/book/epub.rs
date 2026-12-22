@@ -44,6 +44,9 @@ struct Epub {
     parts: Vec<String>,
     /// A cover the text does not show, as a part before the others.
     cover: Option<String>,
+    /// The picture the file calls its cover, and the part it does.
+    picture: Option<String>,
+    page: Option<usize>,
 }
 
 pub(super) fn parse(text: &str) -> std::result::Result<Xml<'_>, roxmltree::Error> {
@@ -91,6 +94,8 @@ pub(super) fn take_apart(bytes: Vec<u8>) -> Result<(Box<dyn Shelf>, About)> {
         names,
         parts: Vec::new(),
         cover: None,
+        picture: None,
+        page: None,
     };
     let package_name = book.package_name()?;
     let package = book
@@ -165,11 +170,24 @@ pub(super) fn take_apart(bytes: Vec<u8>) -> Result<(Box<dyn Shelf>, About)> {
         .map(|(name, _)| name.clone());
 
     // The cover is put before a text that does not begin with a picture.
+    book.picture.clone_from(&cover);
     if !begins_with_picture(&book.read_text(&book.parts[0]).unwrap_or_default()) {
         book.cover = cover;
     }
+    book.page = child(root, "guide")
+        .and_then(|guide| {
+            named(guide, "reference")
+                .find(|node| node.attribute("type") == Some("cover"))?
+                .attribute("href")
+        })
+        .and_then(|address| book.place(&package_name, address))
+        .map(|place| place.part);
+    let navigation = navigation.and_then(|name| book.navigation(&name));
     about.contents = navigation
-        .and_then(|name| book.navigation(&name))
+        .map(|(entries, page)| {
+            book.page = page.or(book.page);
+            entries
+        })
         .filter(|entries| !entries.is_empty())
         .or_else(|| ncx.and_then(|name| book.ncx(&name)))
         .unwrap_or_default();
@@ -297,18 +315,25 @@ impl Epub {
         })
     }
 
-    /// The contents of an EPUB 3: nested lists in a web page.
-    fn navigation(&self, name: &str) -> Option<Vec<Entry>> {
+    /// The contents of an EPUB 3: nested lists in a web page. Its landmarks
+    /// may say which part is the cover.
+    fn navigation(&self, name: &str) -> Option<(Vec<Entry>, Option<usize>)> {
         let text = self.read_text(name)?;
         let xml = parse(&text).ok()?;
+        let is = |node: Node<'_, '_>, kind: &str| {
+            node.attributes()
+                .any(|attribute| attribute.name() == "type" && attribute.value() == kind)
+        };
         let nav = named(xml.root(), "nav")
-            .find(|node| {
-                node.attributes()
-                    .any(|attribute| attribute.name() == "type" && attribute.value() == "toc")
-            })
+            .find(|node| is(*node, "toc"))
             .or_else(|| named(xml.root(), "nav").next())?;
         let list = named(nav, "ol").next()?;
-        Some(self.list(name, list, 0, &mut { MAX_ENTRIES }))
+        let cover = named(xml.root(), "nav")
+            .find(|node| is(*node, "landmarks"))
+            .and_then(|marks| named(marks, "a").find(|node| is(*node, "cover")))
+            .and_then(|node| self.place(name, node.attribute("href")?))
+            .map(|place| place.part);
+        Some((self.list(name, list, 0, &mut { MAX_ENTRIES }), cover))
     }
 
     fn list(&self, base: &str, list: Node<'_, '_>, depth: usize, left: &mut usize) -> Vec<Entry> {
@@ -395,5 +420,10 @@ impl Shelf for Epub {
 
     fn target(&self, part: usize, address: &str) -> Option<Target> {
         outside(address).or_else(|| self.place(&self.path(part), address).map(Target::Place))
+    }
+
+    fn is_cover(&self, part: usize, name: &str, _bytes: &[u8]) -> bool {
+        let named = |cover: &String| cover.eq_ignore_ascii_case(name);
+        self.page == Some(part) || self.picture.as_ref().is_some_and(named)
     }
 }

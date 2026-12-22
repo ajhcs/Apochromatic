@@ -9,6 +9,11 @@ pub trait Buffer {
     /// The cursor and, while text is selected, the selection's other end.
     fn cursor(&self) -> (Position, Option<Position>);
     fn set_cursor(&mut self, position: Position, anchor: Option<Position>);
+
+    /// Selects the whole lines from `anchor` to the cursor at `position`, which stand at their ends.
+    fn set_lines(&mut self, position: Position, anchor: Position) {
+        self.set_cursor(position, Some(anchor));
+    }
     /// `text` may hold line breaks; the cursor ends up after it.
     fn replace(&mut self, start: Position, end: Position, text: &str);
     /// Moves the cursor a screen down or up.

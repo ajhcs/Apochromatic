@@ -9,6 +9,7 @@
 //! nothing in the pages tells where one ends.
 
 mod charset;
+mod cover;
 mod css;
 mod epub;
 mod fb2;
@@ -110,6 +111,11 @@ trait Shelf {
     fn mobi(&self) -> bool {
         false
     }
+    /// Whether the file says that this picture, the first of the part, is
+    /// its cover. `name` is what `resource` calls it.
+    fn is_cover(&self, _part: usize, _name: &str, _bytes: &[u8]) -> bool {
+        false
+    }
 }
 
 /// An address outside the file, when it is one to open.
@@ -145,6 +151,8 @@ struct Carrier<'a> {
     breaks: &'a css::Breaks,
     names: HashMap<String, Option<String>>,
     carried: Vec<(String, Rc<[u8]>)>,
+    /// What the file calls the first of the pictures.
+    first: Option<String>,
     size: usize,
 }
 
@@ -156,18 +164,17 @@ impl Surroundings for Carrier<'_> {
             return known.clone();
         }
         let found = if let Some(data) = pack::data_address(address) {
-            Some(Rc::from(data))
+            Some((String::new(), Rc::from(data)))
         } else {
-            self.shelf
-                .resource(&self.base, address)
-                .map(|(_, bytes)| bytes)
+            self.shelf.resource(&self.base, address)
         };
-        let name = found.and_then(|bytes: Rc<[u8]>| {
+        let name = found.and_then(|(own, bytes): (String, Rc<[u8]>)| {
             let kind = pack::picture_kind(&bytes)?;
             self.size = self.size.checked_add(bytes.len())?;
             if self.size > MAX_CARRIED {
                 return None;
             }
+            self.first.get_or_insert(own);
             let name = format!("p{}.{kind}", self.carried.len());
             self.carried.push((name.clone(), bytes));
             Some(name)
@@ -220,6 +227,9 @@ struct Laid {
     piece: Piece,
     pages: usize,
     pictures: usize,
+    /// The first picture, when the book begins with this piece and the file
+    /// calls it the cover.
+    cover: Option<Rc<[u8]>>,
 }
 
 impl Laid {
@@ -277,6 +287,8 @@ pub(crate) struct Book {
     /// which makes the first try fit the next time.
     lead: Cell<f32>,
     places: HashMap<Place, (usize, f32)>,
+    /// The page that holds only the cover.
+    cover: Option<cover::Cover>,
     /// Least recently used first.
     laid: RefCell<Vec<(usize, Rc<Laid>)>>,
     parts: RefCell<Vec<(usize, Rc<Part>)>>,
@@ -386,6 +398,7 @@ impl Book {
             }),
             lead: Cell::new(0.0),
             places: HashMap::new(),
+            cover: None,
             laid: RefCell::new(Vec::new()),
             parts: RefCell::new(Vec::new()),
         };
@@ -395,6 +408,10 @@ impl Book {
         if book.pages == 0 {
             return Err(invalid("the file has no text"));
         }
+        book.cover = book.laid(0).ok().and_then(|laid| {
+            let shown = book.sections[0].count;
+            cover::Cover::find(&laid.document, shown, laid.cover.clone()?)
+        });
         Ok(book)
     }
 
@@ -453,6 +470,7 @@ impl Book {
             breaks: &source.breaks,
             names: HashMap::new(),
             carried: Vec::new(),
+            first: None,
             size: 0,
         };
         let start = if cursor.offset < source.head.offset {
@@ -509,11 +527,17 @@ impl Book {
             mupdf::Document::from_bytes(&pack.finish(), "application/epub+zip").map_err(engine)?;
         document.layout(PAGE.0, PAGE.1, TEXT_SIZE).map_err(engine)?;
         let pages = document.page_count().map_err(engine)?.max(1) as usize;
+        let cover = (part == 0 && cursor.offset == 0)
+            .then(|| carrier.carried.first().zip(carrier.first.as_ref()))
+            .flatten()
+            .filter(|((_, bytes), name)| self.shelf.is_cover(part, name, bytes))
+            .map(|((_, bytes), _)| Rc::clone(bytes));
         Ok(Laid {
             document,
             piece,
             pages,
             pictures: carrier.carried.len(),
+            cover,
         })
     }
 
@@ -743,10 +767,22 @@ impl Book {
                 .then(|| self.places.get(&start))
                 .flatten()
         });
-        found.map(|(page, height)| LinkTarget::Page {
-            index: *page,
-            point: Some(Point::new(0.0, (*height - 8.0).max(0.0))),
+        found.map(|(page, height)| {
+            // All of the cover is where its picture was laid out.
+            let height = if self.cover_at(*page).is_some() {
+                0.0
+            } else {
+                *height
+            };
+            LinkTarget::Page {
+                index: *page,
+                point: Some(Point::new(0.0, (height - 8.0).max(0.0))),
+            }
         })
+    }
+
+    fn cover_at(&self, page: usize) -> Option<&cover::Cover> {
+        self.cover.as_ref().filter(|cover| cover.page == page)
     }
 
     fn links(&self, laid: &Laid, page: usize) -> Vec<Link> {
@@ -901,11 +937,20 @@ impl PageSource for Book {
 
     fn display(&self, page: usize) -> Option<Result<Shown>> {
         let shown = || {
+            let cover = self.cover_at(page);
             let (index, page) = self.find_page(page)?;
             let laid = self.laid(index)?;
+            let mut links = self.links(&laid, page);
+            if let Some(cover) = cover
+                && let Ok(display) = cover.display()
+            {
+                // What the page leads to is on its only picture.
+                links.iter_mut().for_each(|link| link.bounds = cover.area);
+                return Ok((display, links));
+            }
             let display = document_page_display(&laid.document, page)
                 .map_err(|error| invalid(error.to_string()))?;
-            Ok((display, self.links(&laid, page)))
+            Ok((display, links))
         };
         Some(shown())
     }
@@ -914,6 +959,12 @@ impl PageSource for Book {
         let failed = |error: crate::engine::Error| invalid(error.to_string());
         let mut whole = mupdf_pages::Binder::new();
         for page in pages {
+            if let Some(cover) = self.cover_at(*page)
+                && let Ok(part) = cover.pdf()
+            {
+                whole.append(&part).map_err(failed)?;
+                continue;
+            }
             let (index, page) = self.find_page(*page)?;
             let laid = self.laid(index)?;
             // One page at a time: over several, the binding's conversion

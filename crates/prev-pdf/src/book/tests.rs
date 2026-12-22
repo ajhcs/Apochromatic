@@ -18,17 +18,20 @@ fn paragraphs(count: usize) -> String {
         .collect()
 }
 
-fn epub(package_extra: &str, spine: &str, files: &[(&str, &[u8])]) -> Vec<u8> {
+const CONTAINER: &[u8] =
+    b"<container><rootfiles><rootfile full-path=\"OPS/b.opf\"/></rootfiles></container>";
+
+fn zipped(files: &[(&str, &[u8])]) -> Vec<u8> {
     let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
-    let mut add = |name: &str, bytes: &[u8]| {
-        zip.start_file(name, SimpleFileOptions::default()).unwrap();
+    let start = [("mimetype", &b"application/epub+zip"[..])];
+    for (name, bytes) in start.iter().chain(files) {
+        zip.start_file(*name, SimpleFileOptions::default()).unwrap();
         zip.write_all(bytes).unwrap();
-    };
-    add("mimetype", b"application/epub+zip");
-    add(
-        "META-INF/container.xml",
-        b"<container><rootfiles><rootfile full-path=\"OPS/b.opf\"/></rootfiles></container>",
-    );
+    }
+    zip.finish().unwrap().into_inner()
+}
+
+fn epub(package_extra: &str, spine: &str, files: &[(&str, &[u8])]) -> Vec<u8> {
     let package = format!(
         "<package><metadata><title>The Lamp</title><creator>A. Keeper</creator>{package_extra}\
          </metadata><manifest><item id=\"a\" href=\"a.xhtml\"/><item id=\"b\" href=\"b.xhtml\"/>\
@@ -36,11 +39,12 @@ fn epub(package_extra: &str, spine: &str, files: &[(&str, &[u8])]) -> Vec<u8> {
          <item id=\"c\" href=\"c.png\" media-type=\"image/png\" properties=\"cover-image\"/>\
          </manifest><spine {spine}><itemref idref=\"a\"/><itemref idref=\"b\"/></spine></package>"
     );
-    add("OPS/b.opf", package.as_bytes());
-    for (name, bytes) in files {
-        add(name, bytes);
-    }
-    zip.finish().unwrap().into_inner()
+    let mut all = vec![
+        ("META-INF/container.xml", CONTAINER),
+        ("OPS/b.opf", package.as_bytes()),
+    ];
+    all.extend(files);
+    zipped(&all)
 }
 
 fn novel() -> Vec<u8> {
@@ -80,8 +84,12 @@ fn fb2() -> Vec<u8> {
     .into_bytes()
 }
 
-/// A MOBI book of the old kind, not packed.
 fn mobi(text: &str) -> Vec<u8> {
+    mobi_with(text, None)
+}
+
+/// A MOBI book of the old kind, not packed, that may have a cover.
+fn mobi_with(text: &str, cover: Option<&[u8]>) -> Vec<u8> {
     let mut header = vec![0; 16 + 232];
     header[1] = 1;
     header[4..8].copy_from_slice(&(text.len() as u32).to_be_bytes());
@@ -94,8 +102,19 @@ fn mobi(text: &str) -> Vec<u8> {
     header[36..40].copy_from_slice(&6u32.to_be_bytes());
     header[84..88].copy_from_slice(&248u32.to_be_bytes());
     header[88..92].copy_from_slice(&5u32.to_be_bytes());
+    if cover.is_some() {
+        // The first picture is the record after the text, and the cover.
+        header[108..112].copy_from_slice(&(1 + chunks.len() as u32).to_be_bytes());
+        header[128..132].copy_from_slice(&0x40u32.to_be_bytes());
+        header[84..88].copy_from_slice(&272u32.to_be_bytes());
+        header.extend(b"EXTH\0\0\0\x18\0\0\0\x01");
+        header.extend(b"\0\0\0\xc9\0\0\0\x0c\0\0\0\0");
+    }
     header.extend(b"Lamps");
-    let records: Vec<&[u8]> = std::iter::once(&header[..]).chain(chunks).collect();
+    let records: Vec<&[u8]> = std::iter::once(&header[..])
+        .chain(chunks)
+        .chain(cover)
+        .collect();
 
     let mut out = vec![0; 60];
     out.extend(b"BOOKMOBI\0\0\0\0\0\0\0\0");
@@ -168,6 +187,167 @@ fn an_epub_has_its_cover_contents_and_notes() {
     assert_eq!(copy.page_count().unwrap(), last + 1);
     assert!(words_of(copy.as_ref(), 1).contains("One"));
     assert!(words_of(copy.as_ref(), last).contains("Two"));
+}
+
+/// A picture of one color, as a file.
+fn picture(width: u32, height: u32, color: [u8; 3]) -> Vec<u8> {
+    let picture = image::RgbImage::from_pixel(width, height, image::Rgb(color));
+    let mut out = std::io::Cursor::new(Vec::new());
+    picture.write_to(&mut out, image::ImageFormat::Png).unwrap();
+    out.into_inner()
+}
+
+const BLUE: [u8; 3] = [20, 60, 90];
+
+/// The colors of the first page in its corner and its middle, drawn small,
+/// where MuPDF does it, and large.
+fn corner_and_middle(document: &dyn Document) -> Vec<[u8; 3]> {
+    use crate::engine::page_pixels;
+    use crate::geometry::PixelRect;
+
+    let display = document.display(0).unwrap();
+    let mut colors = Vec::new();
+    for scale in [0.1, 1.0, 2.5] {
+        let (width, height) = page_pixels(display.size(), scale);
+        let area = PixelRect {
+            x: 0,
+            y: 0,
+            width,
+            height,
+        };
+        let bitmap = display.render(scale, area).unwrap();
+        let middle = ((height / 2 * width + width / 2) * 4) as usize;
+        for at in [0, middle] {
+            colors.push([0, 1, 2].map(|channel| bitmap.pixels[at + channel]));
+        }
+    }
+    colors
+}
+
+/// A book of a page with `front` and one of text. `says` goes into its
+/// metadata, its entry for the picture, after its reading order, and beside
+/// its contents.
+fn covered(front: &str, picture: &[u8], says: [&str; 4]) -> Vec<u8> {
+    let [meta, cover, guide, landmarks] = says;
+    let package = format!(
+        "<package><metadata>{meta}</metadata><manifest>\
+         <item id=\"a\" href=\"a.xhtml\"/><item id=\"b\" href=\"b.xhtml\"/>\
+         <item id=\"n\" href=\"nav.xhtml\" properties=\"nav\"/>\
+         <item id=\"c\" href=\"c.png\" media-type=\"image/png\" {cover}/></manifest>\
+         <spine><itemref idref=\"a\"/><itemref idref=\"b\"/></spine>{guide}</package>"
+    );
+    let contents = format!(
+        "<html><nav type=\"toc\"><ol><li><a href=\"a.xhtml\">Cover</a></li>\
+         <li><a href=\"b.xhtml\">Two</a></li></ol></nav>{landmarks}</html>"
+    );
+    zipped(&[
+        ("META-INF/container.xml", CONTAINER),
+        ("OPS/b.opf", package.as_bytes()),
+        ("OPS/nav.xhtml", contents.as_bytes()),
+        ("OPS/a.xhtml", front.as_bytes()),
+        ("OPS/b.xhtml", b"<html><body><p>Two</p></body></html>"),
+        ("OPS/c.png", picture),
+    ])
+}
+
+const FRONT: &str = "<html><body><a href=\"b.xhtml\"><img src=\"c.png\"/></a></body></html>";
+const GUIDE: &str = "<guide><reference type=\"cover\" href=\"a.xhtml\"/></guide>";
+
+#[test]
+fn a_page_with_only_the_cover_is_all_cover() {
+    let square = picture(300, 300, BLUE);
+    let landmarks = "<nav type=\"landmarks\"><a type=\"cover\" href=\"a.xhtml\">c</a></nav>";
+    let ways = [
+        ["<meta name=\"cover\" content=\"c\"/>", "", "", ""],
+        ["", "properties=\"cover-image\"", "", ""],
+        ["", "", GUIDE, ""],
+        ["", "", "", landmarks],
+    ];
+    for says in ways {
+        let mut book = opened("covered.epub", &covered(FRONT, &square, says));
+        assert_eq!(corner_and_middle(book.as_ref()), [BLUE; 6], "{says:?}");
+        assert_eq!(book.page_count().unwrap(), 2);
+        // The link on the picture and those to it still lead there.
+        let link = &book.links(0).unwrap()[0];
+        assert_eq!(link.bounds.y0.round(), 108.0);
+        assert!(matches!(link.target, LinkTarget::Page { index: 1, .. }));
+        let start = LinkTarget::Page {
+            index: 0,
+            point: Some(Point::new(0.0, 0.0)),
+        };
+        assert_eq!(book.outline().unwrap()[0].target, Some(start));
+
+        let copy = book.export(&ExportOptions::default()).unwrap();
+        let folder = tempfile::tempdir().unwrap();
+        let copy = try_open(folder.path(), "copy.pdf", &copy).unwrap();
+        assert_eq!(copy.page_count().unwrap(), 2);
+        assert_eq!(corner_and_middle(copy.as_ref()), [BLUE; 6]);
+    }
+}
+
+#[test]
+fn the_room_beside_a_cover_is_the_color_of_its_edge() {
+    // A light frame runs just inside the edge.
+    let mut framed = image::RgbImage::from_pixel(1200, 1200, image::Rgb(BLUE));
+    for (x, y, pixel) in framed.enumerate_pixels_mut() {
+        if (12..20).contains(&x.min(y).min(1199 - x).min(1199 - y)) {
+            *pixel = image::Rgb([255; 3]);
+        }
+    }
+    let mut file = std::io::Cursor::new(Vec::new());
+    framed.write_to(&mut file, image::ImageFormat::Png).unwrap();
+    let front = covered(FRONT, file.get_ref(), ["", "", GUIDE, ""]);
+    let book = opened("framed.epub", &front);
+    assert_eq!(corner_and_middle(book.as_ref()), [BLUE; 6]);
+}
+
+#[test]
+fn other_pages_with_pictures_keep_their_margins() {
+    let blue = picture(300, 450, BLUE);
+    let corner = |book: Vec<u8>| corner_and_middle(opened("plain.epub", &book).as_ref())[2];
+    // The file says of no picture that it is the cover.
+    assert_eq!(corner(covered(FRONT, &blue, [""; 4])), [255; 3]);
+    // The page has words, or a second picture.
+    for more in ["<p>Words</p>", "<img src=\"c.png\" width=\"9\"/>"] {
+        let small = "<img src=\"c.png\" width=\"90\"/>";
+        let front = format!("<html><body>{more}{small}</body></html>");
+        assert_eq!(
+            corner(covered(&front, &blue, ["", "", GUIDE, ""])),
+            [255; 3]
+        );
+    }
+}
+
+#[test]
+fn fb2_and_mobi_covers_fill_the_page() {
+    let blue = picture(300, 300, BLUE);
+    let front = "<coverpage><image l:href=\"#c\"/></coverpage></title-info>";
+    let file = format!("<binary id=\"c\">{}</binary></FictionBook>", base64(&blue));
+    let text = String::from_utf8(fb2())
+        .unwrap()
+        .replace("</title-info>", front)
+        .replace("</FictionBook>", &file);
+    let book = opened("covered.fb2", text.as_bytes());
+    assert_eq!(corner_and_middle(book.as_ref()), [BLUE; 6]);
+    assert!(all_words(book.as_ref()).contains("One"));
+
+    let text = "<html><body><p>The text of a book</p></body></html>";
+    let book = opened("covered.mobi", &mobi_with(text, Some(&blue)));
+    assert_eq!(corner_and_middle(book.as_ref()), [BLUE; 6]);
+    assert!(words_of(book.as_ref(), 1).contains("The text"));
+}
+
+fn base64(bytes: &[u8]) -> String {
+    const DIGITS: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::new();
+    for part in bytes.chunks(3) {
+        let byte = |at: usize| u32::from(part.get(at).copied().unwrap_or(0));
+        let bits = byte(0) << 16 | byte(1) << 8 | byte(2);
+        for digit in 0..=part.len() {
+            out.push(char::from(DIGITS[(bits >> (18 - 6 * digit) & 63) as usize]));
+        }
+    }
+    out
 }
 
 #[test]

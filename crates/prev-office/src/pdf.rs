@@ -675,12 +675,25 @@ fn reduced(native: u32, points: f32) -> u32 {
     }
 }
 
-/// The tile of a pattern: its front pixels, on nothing, eight to a side and
-/// 96 to the inch as Office shows them.
+/// How many pixels of a pattern one tile goes on for.
+const HATCH_STEP: u32 = 32;
+/// How many more it has, under or over the tiles after it.
+const HATCH_LAP: u32 = 8;
+
+/// The tile of a pattern: its pixels, eight to a side repeated a few times,
+/// and 96 to the inch as Office shows them.
+///
+/// Tiles seldom start on a screen pixel, so between two that only touch the
+/// page would show. A tile with both colors of the pattern reaches over the
+/// next ones, which look the same there.
 fn hatch_tile(object: u32, hatch: &Hatch, base: Affine) -> Extra {
+    let covers = unit(hatch.front.alpha) >= 0.999 && unit(hatch.back.alpha) >= 0.999;
+    let side = HATCH_STEP + if covers { HATCH_LAP } else { 0 };
     let mut dictionary = Vec::with_capacity(160);
-    dictionary.extend_from_slice(
-        b"/Type /Pattern /PatternType 1 /PaintType 1 /TilingType 2 /BBox [0 0 8 8] /XStep 8 /YStep 8 /Resources << >> /Matrix [",
+    let _ = write!(
+        dictionary,
+        "/Type /Pattern /PatternType 1 /PaintType 1 /TilingType 2 /BBox [0 0 {side} {side}] \
+         /XStep {HATCH_STEP} /YStep {HATCH_STEP} /Resources << >> /Matrix [",
     );
     for value in Affine::scale(0.75, 0.75).then(base).0 {
         num(&mut dictionary, value);
@@ -688,11 +701,16 @@ fn hatch_tile(object: u32, hatch: &Hatch, base: Affine) -> Extra {
     }
     dictionary.push(b']');
     let mut data = Vec::new();
+    if covers {
+        color_operator(&mut data, hatch.back, "rg");
+        let _ = writeln!(data, "0 0 {side} {side} re f");
+    }
     color_operator(&mut data, hatch.front, "rg");
-    for (y, row) in hatch.rows.iter().enumerate() {
-        let mut x = 0u32;
-        while x < 8 {
-            let length = (row << x).leading_ones();
+    for (y, row) in (0..side).zip(hatch.rows.iter().cycle()) {
+        let row = u64::from_be_bytes([*row; 8]);
+        let mut x = 0;
+        while x < side {
+            let length = (row << x).leading_ones().min(side - x);
             if length > 0 {
                 let _ = writeln!(data, "{x} {y} {length} 1 re");
             }

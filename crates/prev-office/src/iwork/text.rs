@@ -10,6 +10,7 @@ use prev_iwork::model::{
 };
 
 use super::draw::{Painter, color};
+use crate::fills;
 use crate::text::layout::set::{Label, Line, Pitch, Setting, Step, fit_label};
 use crate::text::layout::{ADDRESS, ParaIn};
 use crate::text::lines::Span;
@@ -477,30 +478,38 @@ impl Painter<'_, '_> {
 
     /// The fills and rules of paragraphs, which lie behind the text.
     pub fn behind(&mut self, story: &Story, lines: &[Set], at: (f32, f32)) {
+        let (mut fills, mut paints) = (Vec::new(), Vec::new());
+        for set in lines {
+            let Some(paragraph) = story.paragraphs.get(set.paragraph) else {
+                continue;
+            };
+            let style = &*paragraph.style;
+            if let Some(fill) = style.fill {
+                let mut fill = color(fill);
+                fill.alpha *= self.alpha;
+                let left = at.0 + set.x + style.left.max(0.0);
+                let area = Rect {
+                    x: left,
+                    y: at.1 + set.y,
+                    width: at.0 + set.x + set.width - style.right.max(0.0) - left,
+                    height: set.line.height,
+                };
+                let paint = Paint::Solid(fill);
+                fills.push(fills::Fill::new(area, &paint, 0));
+                paints.push(paint);
+            }
+        }
+        for (at, outline) in fills::seamless(&fills) {
+            self.render.canvas.fill(&outline, &paints[at], false);
+        }
         for (index, set) in lines.iter().enumerate() {
             let Some(paragraph) = story.paragraphs.get(set.paragraph) else {
                 continue;
             };
             let style = &*paragraph.style;
-            if style.fill.is_none() && (style.borders == 0 || style.rule.is_none()) {
-                continue;
-            }
             let (left, top) = (at.0 + set.x + style.left.max(0.0), at.1 + set.y);
             let right = at.0 + set.x + set.width - style.right.max(0.0);
             let bottom = top + set.line.height;
-            if let Some(fill) = style.fill {
-                let mut fill = color(fill);
-                fill.alpha *= self.alpha;
-                let area = Rect {
-                    x: left,
-                    y: top,
-                    width: right - left,
-                    height: bottom - top,
-                };
-                self.render
-                    .canvas
-                    .fill(&Path::rect(area), &Paint::Solid(fill), false);
-            }
             let Some(rule) = &style.rule else {
                 continue;
             };

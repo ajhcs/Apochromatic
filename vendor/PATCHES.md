@@ -86,6 +86,9 @@ of memory and many seconds.
 - A move or scroll over many screens goes there without laying out all it
   passes, and lines far out of view are let go again.
 - The selection is worked out for the lines in view.
+- A selection of whole lines (`Action::SelectLine`) shows its last line, or an
+  empty one, as wide as the text, and takes in the lines already selected.
+  Vim's visual line mode selects so.
 - A line over 128 KB is held in parts, whose ending is `LineEnding::None`.
   Copying joins them, and the source editor makes such a text read only.
 

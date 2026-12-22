@@ -10,6 +10,7 @@ use prev_iwork::model::{
 };
 
 use super::draw::Painter;
+use crate::fills::seamless;
 use crate::types::{Path, Rect};
 
 /// Cells whose text is measured to find the height of rows.
@@ -203,6 +204,7 @@ impl Painter<'_, '_> {
                 .copied()
                 .unwrap_or(0)
         };
+        let (mut fills, mut paints) = (Vec::new(), Vec::new());
         for row in first..last {
             if y(row + 1) <= y(row) {
                 continue;
@@ -239,8 +241,16 @@ impl Painter<'_, '_> {
                 let base = table.style(table.parts[part]).map(|style| &style.fill);
                 let plain = *own == Fill::None || Some(own) == base;
                 let banded = part == 0 && plain && table.band(row as u32).is_some();
-                self.fill(&Path::rect(area), area, if banded { &band } else { own });
+                let fill = if banded { &band } else { own };
+                if let Some(flat) = self.flat(area, fill) {
+                    fills.push(flat);
+                    paints.push((area, fill.clone()));
+                }
             }
+        }
+        for (at, outline) in seamless(&fills) {
+            let (area, fill) = &paints[at];
+            self.fill(&outline, *area, fill, false);
         }
         self.grid_lines(table, &x, &y, first..last, &cover);
         for row in first..last {

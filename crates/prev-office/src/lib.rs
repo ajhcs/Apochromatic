@@ -11,6 +11,7 @@ mod color;
 mod document;
 mod effects;
 mod emf;
+mod fills;
 mod geometry;
 mod image;
 mod iwork;
