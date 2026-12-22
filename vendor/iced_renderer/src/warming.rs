@@ -260,3 +260,37 @@ impl<R: image::Renderer<Handle = Handle>> Moving<R> {
 fn locked<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_driver_that_fails_or_dies_leaves_the_cpu_drawing() {
+        let (sender, receiver) = mpsc::channel::<Result<u8, Error>>();
+        let mut gpu = Gpu::Warming(Warming(receiver));
+        assert!(gpu.look().is_none() && gpu.is_warming());
+        drop(sender);
+        assert!(gpu.look().is_none() && !gpu.is_warming());
+    }
+
+    #[test]
+    fn a_driver_that_loaded_is_taken_once() {
+        let (sender, receiver) = mpsc::channel::<Result<u8, Error>>();
+        let mut gpu = Gpu::Warming(Warming(receiver));
+        sender.send(Ok(7)).unwrap();
+        assert_eq!(gpu.look(), Some(&mut 7));
+        assert_eq!(gpu.look(), Some(&mut 7));
+    }
+
+    #[test]
+    fn a_picture_is_wanted_once_a_frame_and_not_after_it() {
+        let mut pictures = Pictures::default();
+        let handle = Handle::from_rgba(1, 1, vec![0; 4]);
+        pictures.draw(&handle);
+        pictures.draw(&handle);
+        assert_eq!(pictures.wanted().len(), 1);
+        pictures.reset();
+        assert!(pictures.wanted().is_empty());
+    }
+}

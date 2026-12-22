@@ -34,7 +34,9 @@ def launch(build, home, file, idle):
     env.update(pair.split("=", 1) for pair in extra)
     env["APOCHROMATIC_STARTUP"] = str(time.time_ns() // 1000)
     command = [exe] + ([file] if file else [])
-    app = subprocess.Popen(command, env=env, stderr=subprocess.PIPE, text=True)
+    # Shown without being activated, not to take the keyboard.
+    quiet = subprocess.STARTUPINFO(dwFlags=subprocess.STARTF_USESHOWWINDOW, wShowWindow=4)
+    app = subprocess.Popen(command, env=env, stderr=subprocess.PIPE, text=True, startupinfo=quiet)
     steps, done = [], threading.Event()
 
     def read():
