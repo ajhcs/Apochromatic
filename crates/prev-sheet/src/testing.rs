@@ -15,7 +15,7 @@ impl Temp {
     pub fn new(bytes: &[u8]) -> Self {
         static COUNT: AtomicU32 = AtomicU32::new(0);
         let count = COUNT.fetch_add(1, Ordering::Relaxed);
-        let name = format!("prev-sheet-data-{}-{count}", std::process::id());
+        let name = format!("apochromatic-sheet-data-{}-{count}", std::process::id());
         let path = std::env::temp_dir().join(name);
         std::fs::write(&path, bytes).unwrap();
         Self(path)

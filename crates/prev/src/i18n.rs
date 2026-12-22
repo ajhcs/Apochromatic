@@ -1,8 +1,8 @@
 //! The interface's text in the user's language.
 //!
-//! Every string prev shows lives in `i18n/<language>/apochromatic.ftl` at the top
+//! Every string Apochromatic shows lives in `i18n/<language>/apochromatic.ftl` at the top
 //! of the repository, in Project Fluent's format. `i18n/en` is the source:
-//! the `fl!` macro checks each key against it when prev is compiled, and
+//! the `fl!` macro checks each key against it when Apochromatic is compiled, and
 //! other languages fall back to it for keys they lack. Adding a language
 //! is adding its folder; no code changes.
 
@@ -18,7 +18,7 @@ use rust_embed::RustEmbed;
 #[folder = "../../i18n/"]
 struct Localizations;
 
-/// The loaded text, in the first language the user asks for that prev
+/// The loaded text, in the first language the user asks for that Apochromatic
 /// has, else English.
 pub static LOADER: LazyLock<FluentLanguageLoader> = LazyLock::new(|| {
     let loader = fluent_language_loader!();
@@ -40,7 +40,7 @@ fn select(loader: &FluentLanguageLoader) {
     crate::ui::dir::set_right_to_left(right_to_left);
 }
 
-/// The languages the user asks for, most wanted first: `PREV_LANG` (a
+/// The languages the user asks for, most wanted first: `APOCHROMATIC_LANG` (a
 /// language tag such as `he` or `pt-BR`, for trying translations), then
 /// the one chosen in Settings, then the system's.
 fn requested_languages() -> Vec<LanguageIdentifier> {
@@ -52,7 +52,7 @@ fn requested_languages() -> Vec<LanguageIdentifier> {
         .read()
         .unwrap_or_else(PoisonError::into_inner)
         .clone();
-    let mut languages: Vec<LanguageIdentifier> = std::env::var("PREV_LANG")
+    let mut languages: Vec<LanguageIdentifier> = std::env::var("APOCHROMATIC_LANG")
         .ok()
         .and_then(|tag| tag.parse().ok())
         .into_iter()
@@ -62,8 +62,8 @@ fn requested_languages() -> Vec<LanguageIdentifier> {
     with_aliases(languages)
 }
 
-/// `languages` with, after each macrolanguage tag, the language prev has
-/// for it: systems name Norwegian `no`, which prev's `nb` answers.
+/// `languages` with, after each macrolanguage tag, the language Apochromatic has
+/// for it: systems name Norwegian `no`, which Apochromatic's `nb` answers.
 fn with_aliases(languages: Vec<LanguageIdentifier>) -> Vec<LanguageIdentifier> {
     let mut out = Vec::with_capacity(languages.len());
     for language in languages {
@@ -79,7 +79,7 @@ fn with_aliases(languages: Vec<LanguageIdentifier>) -> Vec<LanguageIdentifier> {
 }
 
 /// Shows the interface in the language tagged `tag` (such as `he`), or in
-/// the system's language for `None` or a tag prev has no text for. Text
+/// the system's language for `None` or a tag Apochromatic has no text for. Text
 /// shown from then on is in that language.
 pub fn set_language(tag: Option<&str>) {
     *CHOSEN.write().unwrap_or_else(PoisonError::into_inner) = tag.and_then(|tag| tag.parse().ok());
@@ -93,7 +93,7 @@ pub fn set_language(tag: Option<&str>) {
     });
 }
 
-/// The languages prev has text for: each one's tag and its name in its
+/// The languages Apochromatic has text for: each one's tag and its name in its
 /// own language, such as ("he", "עברית"), sorted by tag.
 pub fn languages() -> &'static [(String, String)] {
     static LANGUAGES: LazyLock<Vec<(String, String)>> = LazyLock::new(|| {
@@ -114,7 +114,7 @@ fn name_of(language: &LanguageIdentifier) -> String {
     loader.get("language-name")
 }
 
-/// The name of the language the system asks for, as prev would show it
+/// The name of the language the system asks for, as Apochromatic would show it
 /// when following the system.
 pub fn system_language_name() -> String {
     let loader = fluent_language_loader!();
@@ -127,7 +127,7 @@ pub fn system_language_name() -> String {
 }
 
 /// Text that must outlive the view showing it, such as a placeholder iced
-/// borrows. Each distinct text is kept once for the life of prev, so after
+/// borrows. Each distinct text is kept once for the life of Apochromatic, so after
 /// a language change the new text is kept too.
 pub fn lasting(text: String) -> &'static str {
     static KEPT: Mutex<BTreeSet<&'static str>> = Mutex::new(BTreeSet::new());
@@ -162,7 +162,7 @@ pub fn is_right_to_left(tag: &str) -> bool {
         .is_ok_and(|language| direction_of(&language) == CharacterDirection::RTL)
 }
 
-/// The languages prev has text for.
+/// The languages Apochromatic has text for.
 pub fn available() -> Vec<LanguageIdentifier> {
     LOADER
         .available_languages(&Localizations)
@@ -178,7 +178,7 @@ pub fn format_name(format: prev_image::ImageFormat) -> String {
     }
 }
 
-/// Errors from prev's libraries, worded in the user's language. Their
+/// Errors from Apochromatic's libraries, worded in the user's language. Their
 /// `Display` stays English for logs; details they carry from MuPDF or the
 /// system stay as those give them.
 pub trait Describe {

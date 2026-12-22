@@ -312,7 +312,7 @@ pub enum Message {
     Revert(Version),
     Reverted(Result<(), String>),
     Export,
-    /// Choices in prev's export dialog, before the save dialog.
+    /// Choices in Apochromatic's export dialog, before the save dialog.
     ExportFormat(&'static str),
     ExportQuality(&'static str),
     ExportSize(&'static str),
@@ -349,7 +349,7 @@ pub enum Message {
 
 /// An export waiting for the user to confirm a name whose extension does
 /// not match the chosen format.
-/// What prev's export dialog asks: the format, the JPEG quality and, for
+/// What Apochromatic's export dialog asks: the format, the JPEG quality and, for
 /// SVG drawings, the size.
 #[derive(Debug, Clone)]
 struct ExportChoice {
@@ -2308,7 +2308,7 @@ impl ImageWindow {
             .is_some_and(|choice| choice.open)
     }
 
-    /// prev's export dialog: the format, the JPEG quality and, for SVG
+    /// Apochromatic's export dialog: the format, the JPEG quality and, for SVG
     /// drawings, the size.
     fn export_dialog_view<'a>(
         &'a self,

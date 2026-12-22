@@ -53,13 +53,13 @@ fn main() -> iced::Result {
                 }
                 Some("-V" | "--version") => {
                     let build = if prev_store::paths::PRODUCTION {
-                        concat!(" (", env!("PREV_COMMIT"), ")")
+                        concat!(" (", env!("APOCHROMATIC_COMMIT"), ")")
                     } else {
                         concat!(
                             " (dev build, ",
-                            env!("PREV_COMMIT"),
+                            env!("APOCHROMATIC_COMMIT"),
                             ", ",
-                            env!("PREV_BUILT"),
+                            env!("APOCHROMATIC_BUILT"),
                             " UTC)"
                         )
                     };
@@ -110,7 +110,7 @@ fn main() -> iced::Result {
     }
 
     // Files Finder and the Dock hand the app, which macOS sends to the
-    // running prev instead of starting another.
+    // running Apochromatic instead of starting another.
     #[cfg(target_os = "macos")]
     {
         let files = sender.clone();
@@ -162,7 +162,7 @@ fn main() -> iced::Result {
     .run()
 }
 
-/// Writes `--help` and `--version` output to the terminal prev was started
+/// Writes `--help` and `--version` output to the terminal Apochromatic was started
 /// from: an app without a console window has nowhere else to print.
 #[cfg(windows)]
 #[allow(unsafe_code)]

@@ -13,8 +13,10 @@ impl TempFile {
     fn new(bytes: &[u8]) -> Self {
         static COUNTER: AtomicUsize = AtomicUsize::new(0);
         let n = COUNTER.fetch_add(1, Ordering::Relaxed);
-        let path =
-            std::env::temp_dir().join(format!("prev-sheet-delim-{}-{n}", std::process::id()));
+        let path = std::env::temp_dir().join(format!(
+            "apochromatic-sheet-delim-{}-{n}",
+            std::process::id()
+        ));
         std::fs::write(&path, bytes).unwrap();
         Self(path)
     }
@@ -141,9 +143,9 @@ fn plain(d: &[u8], sep: u8, cap: usize) -> Plain {
     out
 }
 
-/// How many random inputs a test tries; `PREV_SHEET_ROUNDS` asks for more.
+/// How many random inputs a test tries; `APOCHROMATIC_SHEET_ROUNDS` asks for more.
 fn rounds(usual: usize) -> usize {
-    std::env::var("PREV_SHEET_ROUNDS")
+    std::env::var("APOCHROMATIC_SHEET_ROUNDS")
         .ok()
         .and_then(|n| n.parse().ok())
         .unwrap_or(usual)

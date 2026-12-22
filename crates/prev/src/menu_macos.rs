@@ -5,7 +5,7 @@
 //! A menu item with a key equivalent takes the key before the window
 //! sees it. Cut, Copy, Paste and Select All are therefore the system's
 //! own items, which only take their keys when something answers
-//! `copy:` and the like; prev's window does not, so the keys reach its
+//! `copy:` and the like; Apochromatic's window does not, so the keys reach its
 //! text fields, pages and images as before. Items show the shortcuts in
 //! effect, the settings' `[keys]` included.
 
@@ -211,7 +211,7 @@ fn item(id: &str, label: String) -> MenuItem {
 }
 
 /// Copy, Paste and Select All: the system's own items while they keep
-/// their standard shortcuts, so text fields still get those keys; prev's,
+/// their standard shortcuts, so text fields still get those keys; Apochromatic's,
 /// with the shortcut the settings give, when that changed.
 fn standard(
     id: &str,

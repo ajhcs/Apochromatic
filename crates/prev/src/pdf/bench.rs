@@ -1,5 +1,5 @@
 //! A scripted scroll and zoom run for comparing renderers, enabled with
-//! `PREV_BENCH=<seconds>`. It idles first to measure idle CPU, then drives
+//! `APOCHROMATIC_BENCH=<seconds>`. It idles first to measure idle CPU, then drives
 //! one step per frame and prints frame, CPU, memory and tile statistics.
 
 use std::time::{Duration, Instant};
@@ -74,7 +74,7 @@ fn percentile(sorted: &[f32], share: f64) -> f32 {
 
 impl Bench {
     pub fn from_env() -> Option<Self> {
-        let seconds: f64 = std::env::var("PREV_BENCH").ok()?.parse().ok()?;
+        let seconds: f64 = std::env::var("APOCHROMATIC_BENCH").ok()?.parse().ok()?;
         Some(Self {
             active: Duration::from_secs_f64(seconds.max(1.0)),
             phase: Phase::Idle,

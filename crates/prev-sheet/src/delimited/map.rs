@@ -50,8 +50,8 @@ pub(crate) struct Tuning {
 impl Tuning {
     pub(crate) fn standard() -> Self {
         let cores = std::thread::available_parallelism().map_or(1, usize::from);
-        // For measuring: `PREV_SHEET_THREADS=1` reads with one thread.
-        let threads = std::env::var("PREV_SHEET_THREADS")
+        // For measuring: `APOCHROMATIC_SHEET_THREADS=1` reads with one thread.
+        let threads = std::env::var("APOCHROMATIC_SHEET_THREADS")
             .ok()
             .and_then(|n| n.parse().ok())
             .unwrap_or_else(|| worker_count(cores));

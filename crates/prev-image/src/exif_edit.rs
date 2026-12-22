@@ -1,4 +1,4 @@
-//! The EXIF edits prev makes, done in place on the TIFF structure of an EXIF
+//! The EXIF edits Apochromatic makes, done in place on the TIFF structure of an EXIF
 //! block (or a whole TIFF file): resetting the orientation, naming the color
 //! space, and removing GPS data, including overwriting it.
 
@@ -203,14 +203,14 @@ pub(crate) mod fixture {
     pub const LATITUDE: [u32; 6] = [52, 1, 30, 1, 0, 1];
     pub const LONGITUDE: [u32; 6] = [13, 1, 24, 1, 0, 1];
 
-    /// Make "prevcam", the given orientation, and GPS 52°30' N, 13°24' W.
+    /// Make "testcam", the given orientation, and GPS 52°30' N, 13°24' W.
     pub fn exif(orientation: u16) -> Vec<u8> {
         let mut out = b"II*\0".to_vec();
         out.extend_from_slice(&8u32.to_le_bytes());
         // IFD0 at 8: make, orientation, GPS pointer.
         let ifd0_size = 2 + 3 * 12 + 4;
         let make_offset = 8 + ifd0_size;
-        let make = b"prevcam\0";
+        let make = b"testcam\0";
         let gps_offset = make_offset + make.len();
         out.extend_from_slice(&3u16.to_le_bytes());
         entry(&mut out, 0x010F, 2, make.len() as u32, make_offset as u32);

@@ -1,5 +1,5 @@
 //! Reading the system clipboard for Paste: an image, text, or a marker
-//! that pages copied in prev are the latest thing copied; and copying
+//! that pages copied in Apochromatic are the latest thing copied; and copying
 //! images and that marker. Through wl-clipboard on Linux, the Windows
 //! clipboard on Windows, and the general pasteboard on macOS.
 
@@ -9,14 +9,14 @@ use std::process::{Command, Stdio};
 use prev_image::ImageFormat;
 use prev_pdf::engine::Bitmap;
 
-/// Offered while pages copied in prev are what the clipboard holds, so
+/// Offered while pages copied in Apochromatic are what the clipboard holds, so
 /// Paste knows they are newer than any text or image.
-pub const PAGES_TYPE: &str = "application/x-prev-pages";
+pub const PAGES_TYPE: &str = "application/x-apochromatic-pages";
 
 /// What Paste would put in.
 #[derive(Debug, Clone)]
 pub enum Clip {
-    /// Pages copied in prev.
+    /// Pages copied in Apochromatic.
     Pages,
     Image(Bitmap),
     Text(String),
@@ -70,7 +70,7 @@ pub fn read() -> Result<Clip, String> {
 }
 
 /// Picks what to paste from the offered `types`, fetching contents with
-/// `fetch`: prev's pages, then an image, an image file copied in a file
+/// `fetch`: Apochromatic's pages, then an image, an image file copied in a file
 /// manager, then text.
 fn choose(types: &[&str], fetch: impl Fn(&str) -> Vec<u8>) -> Clip {
     if types.contains(&PAGES_TYPE) {
@@ -172,7 +172,7 @@ pub fn copy_image(bitmap: &Bitmap) -> Result<(), String> {
 #[cfg(target_os = "macos")]
 pub use mac::{copy_image, mark_pages, read};
 
-/// The macOS general pasteboard, its types named for `choose`: prev's
+/// The macOS general pasteboard, its types named for `choose`: Apochromatic's
 /// page marker, images, a copied file's URL and UTF-8 text.
 #[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
@@ -186,7 +186,7 @@ mod mac {
 
     /// Pasteboard types and the names `choose` knows them by.
     const TYPES: [(&str, &str); 10] = [
-        ("run.prev.pages", PAGES_TYPE),
+        ("io.github.ajhcs.Apochromatic.pages", PAGES_TYPE),
         ("public.png", "image/png"),
         ("public.jpeg", "image/jpeg"),
         ("org.webmproject.webp", "image/webp"),
@@ -257,7 +257,7 @@ pub(crate) use windows::{bmp_file, dib};
 #[cfg(windows)]
 pub use windows::{copy_image, mark_pages, read};
 
-/// The Windows clipboard, in the types `choose` understands: prev's page
+/// The Windows clipboard, in the types `choose` understands: Apochromatic's page
 /// marker and PNG as registered formats, bitmaps as BMP files, copied
 /// files as a URI list, and Unicode text.
 #[cfg(windows)]

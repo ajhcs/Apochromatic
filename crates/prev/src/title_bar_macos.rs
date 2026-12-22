@@ -1,5 +1,5 @@
-//! The macOS title bar, which prev's windows draw their own chrome behind:
-//! the system bar is transparent, so prev's toolbar color runs up behind
+//! The macOS title bar, which Apochromatic's windows draw their own chrome behind:
+//! the system bar is transparent, so Apochromatic's toolbar color runs up behind
 //! the traffic lights and the title rather than the system's, which
 //! macOS tints with the wallpaper.
 
@@ -30,8 +30,8 @@ pub fn height(view: usize) -> f32 {
 /// Does what a double-click on the title bar does in the user's settings
 /// (Desktop & Dock, "Double-click a window's title bar to"): zoom,
 /// minimize, or nothing. macOS does this itself only for clicks it
-/// receives, and the ones on prev's content under the transparent bar go
-/// to prev.
+/// receives, and the ones on Apochromatic's content under the transparent bar go
+/// to Apochromatic.
 pub fn double_clicked(view: usize) {
     if view == 0 {
         return;

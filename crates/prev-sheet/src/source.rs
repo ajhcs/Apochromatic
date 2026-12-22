@@ -128,7 +128,8 @@ mod tests {
     use std::io::Write;
 
     fn temp(name: &str, bytes: &[u8]) -> std::path::PathBuf {
-        let path = std::env::temp_dir().join(format!("prev-sheet-{}-{name}", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("apochromatic-sheet-{}-{name}", std::process::id()));
         std::fs::write(&path, bytes).unwrap();
         path
     }

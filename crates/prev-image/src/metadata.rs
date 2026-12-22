@@ -578,7 +578,7 @@ mod tests {
                 .fields
                 .iter()
                 .any(|field| field.label == Label::Make
-                    && field.value == Value::Text("prevcam".into())),
+                    && field.value == Value::Text("testcam".into())),
             "{details:?}"
         );
         let (latitude, longitude) = details.location.unwrap();

@@ -1,5 +1,5 @@
-# Where prev's text lives, for i18n-embed and its fl! macro, which checks
-# every key against the fallback language when prev is compiled.
+# Where Apochromatic's text lives, for i18n-embed and its fl! macro, which checks
+# every key against the fallback language when Apochromatic is compiled.
 fallback_language = "en"
 
 [fluent]

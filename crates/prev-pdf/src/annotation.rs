@@ -1,4 +1,4 @@
-//! Engine-neutral annotations and form fields: what prev reads from a page
+//! Engine-neutral annotations and form fields: what Apochromatic reads from a page
 //! and what it asks the engine to write. Coordinates are page points with
 //! the origin at the top-left, as everywhere in `prev-pdf`.
 
@@ -151,12 +151,12 @@ pub enum Kind {
     /// An area marked for redaction; applying redactions removes what is
     /// under it for good.
     Redact,
-    /// A type prev shows but does not edit.
+    /// A type Apochromatic shows but does not edit.
     Other(String),
 }
 
 impl Kind {
-    /// Whether prev can move, resize and restyle it.
+    /// Whether Apochromatic can move, resize and restyle it.
     pub fn is_editable(&self) -> bool {
         !matches!(self, Kind::Other(_))
     }
@@ -215,7 +215,7 @@ pub struct Annotation {
     /// text; their text together is `contents`. Empty when the box's own
     /// style is the whole text's.
     pub runs: Vec<TextRun>,
-    /// Stored as `/Subj`; prev names its shapes there ("Star",
+    /// Stored as `/Subj`; Apochromatic names its shapes there ("Star",
     /// "Signature") so they read back as what the user drew.
     pub subject: Option<String>,
     pub author: Option<String>,
@@ -359,7 +359,7 @@ impl Annotation {
     }
 }
 
-/// How a stamp is drawn, when prev creates or replaces its appearance.
+/// How a stamp is drawn, when Apochromatic creates or replaces its appearance.
 #[derive(Debug, Clone, PartialEq)]
 pub enum StampContent {
     /// An RGBA image filling the rect, clipped to an ellipse when `round`,
@@ -422,7 +422,7 @@ impl Field {
     }
 }
 
-/// Makes a new annotation id: prev, the time and a counter, which is
+/// Makes a new annotation id: Apochromatic, the time and a counter, which is
 /// unique enough within one document.
 pub fn new_id() -> String {
     use std::sync::atomic::{AtomicU64, Ordering};
@@ -431,10 +431,10 @@ pub fn new_id() -> String {
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_nanos());
     let count = COUNTER.fetch_add(1, Ordering::Relaxed);
-    format!("prev-{nanos:x}-{count}")
+    format!("apochromatic-{nanos:x}-{count}")
 }
 
-/// How dark a redaction mark shades what it covers, as prev draws it.
+/// How dark a redaction mark shades what it covers, as Apochromatic draws it.
 pub const REDACTION_SHADE: f32 = 0.35;
 
 #[cfg(test)]

@@ -1,4 +1,4 @@
-//! Shared pieces of the prev application.
+//! Shared pieces of the Apochromatic application.
 
 pub mod default_app;
 pub mod dialog;
@@ -38,5 +38,5 @@ pub mod startup;
 pub mod title_bar_macos;
 pub mod ui;
 // scramble-ui's layout macros, which follow the interface's direction,
-// where prev's own were.
+// where Apochromatic's own were.
 pub use scramble_ui::{column, line, row};

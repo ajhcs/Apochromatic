@@ -1,5 +1,5 @@
 //! Scripted scrolling for measuring whole frames, enabled with
-//! `PREV_SHEET_BENCH=<how>:<seconds>`, where how is `wheel` (three rows a
+//! `APOCHROMATIC_SHEET_BENCH=<how>:<seconds>`, where how is `wheel` (three rows a
 //! frame), `page` (a screen a frame, as holding Page Down does) or `drag`
 //! (the scrollbar from end to end). It prints the times between frames and
 //! ends the program. With `ICED_PRESENT_MODE=immediate` the screen's rate
@@ -31,12 +31,12 @@ pub struct Bench {
 
 pub fn enabled() -> bool {
     static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ENABLED.get_or_init(|| std::env::var_os("PREV_SHEET_BENCH").is_some())
+    *ENABLED.get_or_init(|| std::env::var_os("APOCHROMATIC_SHEET_BENCH").is_some())
 }
 
 impl Bench {
     pub fn from_env() -> Option<Self> {
-        let value = std::env::var("PREV_SHEET_BENCH").ok()?;
+        let value = std::env::var("APOCHROMATIC_SHEET_BENCH").ok()?;
         let (how, seconds) = value.split_once(':').unwrap_or((&value, "5"));
         Some(Self {
             how: how.to_owned(),

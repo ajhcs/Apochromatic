@@ -56,7 +56,7 @@ fn scaled_copy(frame: &Frame, longest: u32) -> Frame {
 pub fn spawn<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> oneshot::Receiver<T> {
     let (sender, receiver) = oneshot::channel();
     std::thread::Builder::new()
-        .name("prev-image-edit".into())
+        .name("image-edit".into())
         .spawn(move || {
             let _ = sender.send(work());
         })
@@ -263,7 +263,7 @@ pub fn format_for_choice(format: &str, quality: &str) -> Option<SaveFormat> {
     })
 }
 
-/// The suggested export format: the same one if prev can write it,
+/// The suggested export format: the same one if Apochromatic can write it,
 /// otherwise JPEG, as Preview suggests for RAW and HEIC.
 pub fn default_format_choice(format: ImageFormat, animated: bool) -> &'static str {
     if matches!(
@@ -388,7 +388,7 @@ pub fn markup_document(frame: &Frame) -> Result<PathBuf, String> {
     };
     let bytes = prev_pdf::image_document(&bitmap, size).map_err(|error| error.describe())?;
     let file = tempfile::Builder::new()
-        .prefix("prev-markup-")
+        .prefix("apochromatic-markup-")
         .suffix(".pdf")
         .tempfile()
         .map_err(markup_failed)?;

@@ -32,9 +32,9 @@ mod preview_test;
 mod settings_view;
 mod welcome;
 
-/// The app id desktops match windows and launchers by: prev.run
-/// reversed. Inside the Flatpak it is the Flatpak's own, which takes three
-/// parts and names the desktop entry the Flatpak exports.
+/// The app id desktops match windows and launchers by: the name
+/// of the desktop entry. Inside the Flatpak it is the Flatpak's own, which
+/// takes three parts and names the desktop entry the Flatpak exports.
 #[cfg(target_os = "linux")]
 fn app_id() -> String {
     match std::env::var("FLATPAK_ID") {
@@ -86,14 +86,14 @@ pub struct Prev {
     storage_drafts: [String; 3],
     /// Why a typed or chosen path was refused, per storage row.
     storage_errors: [Option<String>; 3],
-    /// How the last attempt to make prev the system's default app went.
+    /// How the last attempt to make Apochromatic the system's default app went.
     /// Not a setting: only the system's own setting changes.
     default_app: Option<Result<default_app::Outcome, default_app::Failure>>,
-    /// How many of the file types prev opens now, as last read.
+    /// How many of the file types Apochromatic opens now, as last read.
     default_app_status: Option<default_app::Status>,
 }
 
-/// The files and folders prev keeps, whose places the settings choose.
+/// The files and folders Apochromatic keeps, whose places the settings choose.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Storage {
     Signatures,
@@ -134,7 +134,7 @@ impl Storage {
     }
 }
 
-/// Whether prev can keep `storage` at `path`: a full path to an existing
+/// Whether Apochromatic can keep `storage` at `path`: a full path to an existing
 /// folder it can write in (for bookmarks, a file in one).
 fn check_storage(storage: Storage, path: &std::path::Path) -> Result<(), String> {
     let shown = shown_path(path);
@@ -163,7 +163,7 @@ fn check_storage(storage: Storage, path: &std::path::Path) -> Result<(), String>
         ));
     }
     // Writing a file is the only sure test of permission.
-    let probe = folder.join(format!(".prev-write-test-{}", std::process::id()));
+    let probe = folder.join(format!(".apochromatic-write-test-{}", std::process::id()));
     match std::fs::write(&probe, b"") {
         Ok(()) => {
             let _ = std::fs::remove_file(&probe);
@@ -207,7 +207,7 @@ struct Window {
     /// The window's size, for telling when the pointer leaves it.
     size: Size,
     /// The height of the system title bar over the window's content, which
-    /// prev leaves room for in its chrome color: on macOS, where the bar is
+    /// Apochromatic leaves room for in its chrome color: on macOS, where the bar is
     /// transparent; zero elsewhere and in full screen.
     title_bar: f32,
 }
@@ -268,7 +268,7 @@ pub enum Message {
     External(External),
     WindowOpened(window::Id),
     SurfaceKnown(window::Id, Option<usize>),
-    /// The user double-clicked prev's strip under a transparent title bar.
+    /// The user double-clicked Apochromatic's strip under a transparent title bar.
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     TitleBarDoubleClicked(window::Id),
     WindowClosed(window::Id),
@@ -284,7 +284,7 @@ pub enum Message {
     MonitorSize(window::Id, Option<Size>),
     /// The pointer moved, reported while a drag may leave its window.
     PointerMoved(window::Id, iced::Point),
-    /// A file dropped through the windowing system rather than prev's own
+    /// A file dropped through the windowing system rather than Apochromatic's own
     /// drag and drop: on Windows and X11.
     FileDropped(window::Id, PathBuf),
     /// A notice has shown for NOTICE_TIME.
@@ -335,7 +335,7 @@ pub enum Message {
     InputLanguageSelected(String),
     /// The raw text font's family, or empty for the system's.
     EditorFontSelected(String),
-    /// The Markdown font's family, or empty for prev's own.
+    /// The Markdown font's family, or empty for Apochromatic's own.
     DocumentFontSelected(String),
     VimModeToggled(bool),
     OpenReleases,
@@ -778,7 +778,7 @@ impl Prev {
         Task::batch([task, self.time_notices()])
     }
 
-    /// Writes the text edits not saved yet and lets prev go.
+    /// Writes the text edits not saved yet and lets Apochromatic go.
     fn quit_now(&mut self) -> Task<Message> {
         for window in self.windows.values_mut() {
             if let Content::Document(Document {
@@ -1881,7 +1881,7 @@ impl Prev {
         self.reset_storage_drafts();
     }
 
-    /// The interface's language: the system's, or one prev has text for,
+    /// The interface's language: the system's, or one Apochromatic has text for,
     /// each named in its own language.
     fn language_field(&self) -> Element<'_, Message> {
         let system = LanguageChoice {
@@ -1900,7 +1900,7 @@ impl Prev {
                     label: name.clone(),
                 }),
         );
-        // A language prev no longer has shows as following the system.
+        // A language Apochromatic no longer has shows as following the system.
         let selected = choices
             .iter()
             .find(|choice| choice.tag == self.settings.language)
@@ -1975,7 +1975,7 @@ impl Prev {
         )
     }
 
-    /// The Markdown font: prev's own, or any installed.
+    /// The Markdown font: Apochromatic's own, or any installed.
     fn document_font_field(&self) -> Element<'_, Message> {
         font_field(
             prev::fl!("settings-document-font-default"),
@@ -2024,14 +2024,14 @@ fn font_field<'a>(
     .into()
 }
 
-/// Reads again how many file types prev opens.
+/// Reads again how many file types Apochromatic opens.
 fn refresh_default_app_status() -> Task<Message> {
     Task::perform(default_app::status(), Message::DefaultAppStatus)
 }
 
 /// Languages for the input language setting, named in themselves. The
 /// setting only sets the side an empty field starts on, so any language
-/// can be offered, not only those prev has text for.
+/// can be offered, not only those Apochromatic has text for.
 const INPUT_LANGUAGES: &[(&str, &str)] = &[
     ("ar", "العربية"),
     ("bn", "বাংলা"),
@@ -2121,7 +2121,7 @@ fn read_system_accent() -> Task<Message> {
 
 /// The seed color and whether the scheme is dark. With the system accent
 /// on, the Omarchy theme's accent is the seed, else the system's own, else
-/// prev's; in "Follow system" the Omarchy theme's own mode wins over the
+/// Apochromatic's; in "Follow system" the Omarchy theme's own mode wins over the
 /// system's.
 fn theme_choice(
     settings: &Settings,
@@ -2197,7 +2197,7 @@ fn platform_settings() -> PlatformSpecific {
     }
 }
 
-/// On Windows, prev's own OLE drop target takes drops instead of winit's.
+/// On Windows, Apochromatic's own OLE drop target takes drops instead of winit's.
 #[cfg(windows)]
 fn platform_settings() -> PlatformSpecific {
     PlatformSpecific {
@@ -2206,7 +2206,7 @@ fn platform_settings() -> PlatformSpecific {
     }
 }
 
-/// On macOS, the title bar is transparent over a strip of prev's own; see `title_bar`.
+/// On macOS, the title bar is transparent over a strip of Apochromatic's own; see `title_bar`.
 #[cfg(target_os = "macos")]
 fn platform_settings() -> PlatformSpecific {
     PlatformSpecific {
@@ -2407,7 +2407,11 @@ mod storage_tests {
             .is_err()
         );
         assert!(
-            check_storage(Storage::Signatures, std::path::Path::new("/proc/prev-test")).is_err()
+            check_storage(
+                Storage::Signatures,
+                std::path::Path::new("/proc/apochromatic-test")
+            )
+            .is_err()
         );
         // Nothing is left behind by the write test.
         assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 0);

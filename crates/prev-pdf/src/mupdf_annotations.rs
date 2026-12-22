@@ -19,7 +19,7 @@ fn engine_error(error: mupdf::Error) -> Error {
     Error::Engine(error.to_string())
 }
 
-/// Converts between prev's page space (origin at the page's top-left) and
+/// Converts between Apochromatic's page space (origin at the page's top-left) and
 /// MuPDF's, which is offset by the page bounds' origin.
 #[derive(Clone, Copy)]
 pub(crate) struct Space {
@@ -141,7 +141,7 @@ fn string_entry(object: &PdfObject, key: &str) -> Option<String> {
         .filter(|value| !value.is_empty())
 }
 
-/// The id prev uses: `/NM` when present, otherwise the object number.
+/// The id Apochromatic uses: `/NM` when present, otherwise the object number.
 fn annotation_id(annot: &PdfAnnotation) -> String {
     string_entry(&annot.object(), "NM")
         .unwrap_or_else(|| format!("object-{}", annot.xref().unwrap_or(0)))
@@ -582,7 +582,7 @@ fn write_rich_text(annot: &mut PdfAnnotation, annotation: &Annotation) -> Result
     Ok(())
 }
 
-/// PDF user space for a rect in prev's page space.
+/// PDF user space for a rect in Apochromatic's page space.
 fn pdf_rect(page: &PdfPage, rect: Rect, space: Space) -> Result<mupdf::Rect> {
     let inverse = page
         .ctm()
@@ -786,7 +786,7 @@ fn set_note_appearance(
 }
 
 /// A redaction mark's look: a see-through dark box with no outline, which
-/// prev outlines itself as it does a selection, so the outline keeps its
+/// Apochromatic outlines itself as it does a selection, so the outline keeps its
 /// width at every zoom. MuPDF's own is a red line a point wide.
 fn set_redaction_appearance(
     document: &mut PdfDocument,

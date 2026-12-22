@@ -62,7 +62,7 @@ impl Shape {
         }
     }
 
-    /// The subject saved in the file, which stays in English: prev reads
+    /// The subject saved in the file, which stays in English: Apochromatic reads
     /// it back to tell loupes and masks from other stamps.
     pub fn subject(self) -> &'static str {
         match self {

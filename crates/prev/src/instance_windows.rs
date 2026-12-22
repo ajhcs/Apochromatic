@@ -1,4 +1,4 @@
-//! Single instance on Windows: the first `prev` owns a named pipe, later
+//! Single instance on Windows: the first `Apochromatic` owns a named pipe, later
 //! launches send their file paths to it and exit.
 //!
 //! Pipes cannot be half closed, so a request is its length (four bytes,
@@ -92,7 +92,7 @@ fn forward_in_time(name: &str, request: &[u8]) -> io::Result<()> {
     let (sender, answer) = mpsc::channel();
     let (name, request) = (name.to_owned(), request.to_vec());
     std::thread::Builder::new()
-        .name("prev-forward".into())
+        .name("forward".into())
         .spawn(move || sender.send(forward(&name, &request)))?;
     answer.recv_timeout(ANSWER_TIME).unwrap_or_else(|_| {
         Err(io::Error::new(
@@ -117,7 +117,7 @@ fn forward(name: &str, request: &[u8]) -> io::Result<()> {
     }
 }
 
-/// Lets the running prev bring the window it opens to the front. Windows
+/// Lets the running Apochromatic bring the window it opens to the front. Windows
 /// only allows that to the program in front, which is this launch.
 #[allow(unsafe_code)]
 fn allow_foreground() {

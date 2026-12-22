@@ -3,8 +3,8 @@
 //! absorbs anti-aliasing and hinting noise but not missing content.
 //!
 //! The corpus is fetched with `scripts/fetch-render-corpus.sh <dir>`. Set
-//! `PREV_CORPUS=<dir>` to run; `PREV_CORPUS_REQUIRED=1` fails when it is
-//! missing (CI) and `PREV_CORPUS_UPDATE=1` rewrites the references.
+//! `APOCHROMATIC_CORPUS=<dir>` to run; `APOCHROMATIC_CORPUS_REQUIRED=1` fails when it is
+//! missing (CI) and `APOCHROMATIC_CORPUS_UPDATE=1` rewrites the references.
 
 use std::path::{Path, PathBuf};
 
@@ -135,15 +135,15 @@ fn differing_share(actual: &Gray, expected: &Gray) -> f64 {
 
 #[test]
 fn first_pages_match_references() {
-    let Some(corpus) = std::env::var_os("PREV_CORPUS").map(PathBuf::from) else {
+    let Some(corpus) = std::env::var_os("APOCHROMATIC_CORPUS").map(PathBuf::from) else {
         assert!(
-            std::env::var_os("PREV_CORPUS_REQUIRED").is_none(),
-            "PREV_CORPUS is not set"
+            std::env::var_os("APOCHROMATIC_CORPUS_REQUIRED").is_none(),
+            "APOCHROMATIC_CORPUS is not set"
         );
-        eprintln!("skipping render regression: PREV_CORPUS is not set");
+        eprintln!("skipping render regression: APOCHROMATIC_CORPUS is not set");
         return;
     };
-    let update = std::env::var_os("PREV_CORPUS_UPDATE").is_some();
+    let update = std::env::var_os("APOCHROMATIC_CORPUS_UPDATE").is_some();
     let mut failures = Vec::new();
     for name in corpus_files() {
         let actual = render_first_page(&corpus.join(&name));

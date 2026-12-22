@@ -1,4 +1,4 @@
-//! Checks that the MuPDF bindings cover the PDF features prev relies on.
+//! Checks that the MuPDF bindings cover the PDF features Apochromatic relies on.
 
 mod common;
 

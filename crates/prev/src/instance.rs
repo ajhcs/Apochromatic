@@ -1,4 +1,4 @@
-//! Single instance: the first `prev` owns a Unix socket, later launches send
+//! Single instance: the first `Apochromatic` owns a Unix socket, later launches send
 //! their file paths to it and exit.
 //!
 //! A request is a sequence of NUL-terminated absolute paths; an empty request
@@ -101,7 +101,7 @@ impl Listener {
     /// Serves requests on a background thread, calling `on_request` for each.
     pub fn spawn(self, on_request: impl Fn(Vec<PathBuf>) + Send + 'static) {
         std::thread::Builder::new()
-            .name("prev-instance".into())
+            .name("instance".into())
             .spawn(move || {
                 for stream in self.listener.incoming() {
                     let Ok(mut stream) = stream else { continue };
@@ -128,7 +128,7 @@ mod tests {
     use std::sync::mpsc;
 
     fn socket_in(dir: &tempfile::TempDir) -> PathBuf {
-        dir.path().join("prev").join(SOCKET_NAME)
+        dir.path().join("Apochromatic").join(SOCKET_NAME)
     }
 
     #[test]

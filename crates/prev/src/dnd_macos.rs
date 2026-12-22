@@ -1,7 +1,7 @@
 //! Drag and drop on macOS, in the types the Wayland side uses: drags over
-//! a window reach prev through the vendored winit's hook and are reported
-//! as `DragEvent`s with the data in the MIME types prev reads, and drags
-//! prev starts put their data on the drag pasteboard in the types other
+//! a window reach Apochromatic through the vendored winit's hook and are reported
+//! as `DragEvent`s with the data in the MIME types Apochromatic reads, and drags
+//! Apochromatic starts put their data on the drag pasteboard in the types other
 //! Mac apps read.
 
 #![allow(unsafe_code)]
@@ -34,10 +34,10 @@ static PREFER_MOVE: AtomicBool = AtomicBool::new(false);
 const TEXT_MIME: &str = "text/plain;charset=utf-8";
 const PAGES_MIME: &str = crate::paste::PAGES_TYPE;
 
-/// Pasteboard types and the MIME types prev knows them by, most wanted
+/// Pasteboard types and the MIME types Apochromatic knows them by, most wanted
 /// first. Files and web addresses both become a URI list.
 const TYPES: &[(&str, &str)] = &[
-    (PAGES_MIME, "run.prev.pages"),
+    (PAGES_MIME, "io.github.ajhcs.Apochromatic.pages"),
     ("image/png", "public.png"),
     ("image/jpeg", "public.jpeg"),
     ("image/webp", "org.webmproject.webp"),
@@ -84,7 +84,7 @@ fn emit(event: DragEvent) {
     }
 }
 
-/// Lets the window whose content view is `view` take the types prev
+/// Lets the window whose content view is `view` take the types Apochromatic
 /// reads. On the main thread, once the window exists.
 pub fn register(view: usize) {
     // SAFETY: `view` is the content view winit made for a live window.
@@ -98,7 +98,7 @@ pub fn register(view: usize) {
     window.registerForDraggedTypes(&NSArray::from_retained_slice(&names));
 }
 
-// --- Drops onto prev ---------------------------------------------------
+// --- Drops onto Apochromatic ---------------------------------------------------
 
 thread_local! {
     /// The type the drag over a window would be taken in.
@@ -228,7 +228,7 @@ fn move_held() -> bool {
 }
 
 /// Whether Control, which sends a drop to the sidebar, is held. Asked of
-/// the keyboard: while another app's drag is under way, prev is not the
+/// the keyboard: while another app's drag is under way, Apochromatic is not the
 /// active app and hears no key changes.
 pub fn control_held() -> bool {
     NSEvent::modifierFlags_class().contains(NSEventModifierFlags::Control)
@@ -236,7 +236,7 @@ pub fn control_held() -> bool {
 
 /// What the drop would do: move with Shift or Command when the source
 /// allows it, else copy. AppKit narrows what other apps offer while a key
-/// is held (Control to a link, Command to a generic operation); prev
+/// is held (Control to a link, Command to a generic operation); Apochromatic
 /// takes those as copies, since it reads what is dropped either way.
 fn operation(info: &ProtocolObject<dyn NSDraggingInfo>) -> NSDragOperation {
     let allowed = info.draggingSourceOperationMask();
@@ -313,13 +313,13 @@ fn over_window(
     }
 }
 
-// --- Drags out of prev -------------------------------------------------
+// --- Drags out of Apochromatic -------------------------------------------------
 
 define_class!(
-    /// Reports how a drag prev started ended.
+    /// Reports how a drag Apochromatic started ended.
     #[unsafe(super(NSObject))]
     #[thread_kind = MainThreadOnly]
-    #[name = "PrevDragSource"]
+    #[name = "ApochromaticDragSource"]
     #[ivars = bool]
     struct DragSource;
 
@@ -343,7 +343,7 @@ define_class!(
             }
         }
 
-        /// What prev offers decides alone: AppKit would otherwise narrow
+        /// What Apochromatic offers decides alone: AppKit would otherwise narrow
         /// it while Command is held, leaving no move.
         #[unsafe(method(ignoreModifierKeysForDraggingSession:))]
         fn ignore_modifier_keys(&self, _session: &NSDraggingSession) -> bool {
@@ -399,7 +399,7 @@ fn items(data: &[(String, Vec<u8>)]) -> Vec<Retained<NSPasteboardItem>> {
             PAGES_MIME => {
                 first.setData_forType(
                     &NSData::with_bytes(bytes),
-                    &NSString::from_str("run.prev.pages"),
+                    &NSString::from_str("io.github.ajhcs.Apochromatic.pages"),
                 );
             }
             "application/pdf" => {

@@ -1,4 +1,4 @@
-//! Image formats prev can open.
+//! Image formats Apochromatic can open.
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ImageFormat {

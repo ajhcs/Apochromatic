@@ -1,6 +1,6 @@
 //! Drag and drop on Windows, through OLE, in the types the Wayland side
 //! uses: a drop target on each window reports drags as `DragEvent`s with
-//! the data in the MIME types prev reads, and drags prev starts offer
+//! the data in the MIME types Apochromatic reads, and drags Apochromatic starts offer
 //! their data in the clipboard formats other apps read.
 
 #![allow(unsafe_code)]
@@ -54,7 +54,7 @@ pub fn set_accepted_mimes(mimes: Vec<String>) {
 }
 
 /// Whether Ctrl, which sends a drop to the sidebar, is held. Asked of the
-/// keyboard: during another app's drag, prev's window is not focused and
+/// keyboard: during another app's drag, Apochromatic's window is not focused and
 /// hears no key changes.
 pub fn control_held() -> bool {
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_CONTROL};
@@ -125,9 +125,9 @@ pub fn register(hwnd: usize) {
     let _ = unsafe { RegisterDragDrop(hwnd, &target) };
 }
 
-// --- Drops onto prev ---------------------------------------------------
+// --- Drops onto Apochromatic ---------------------------------------------------
 
-/// The Windows formats a drag carries, as prev's MIME types.
+/// The Windows formats a drag carries, as Apochromatic's MIME types.
 fn offered(data: &IDataObject) -> Vec<String> {
     let has = |format: u16, tymed: u32| {
         // SAFETY: the FORMATETC lives through the call.
@@ -414,10 +414,10 @@ impl IDropTarget_Impl for Target_Impl {
     }
 }
 
-// --- Drags out of prev -------------------------------------------------
+// --- Drags out of Apochromatic -------------------------------------------------
 
 /// `data` in Windows formats: files as CF_HDROP, PNG also as a bitmap,
-/// text as UTF-16, and prev's pages as its own format.
+/// text as UTF-16, and Apochromatic's pages as its own format.
 fn formats(data: &[(String, Vec<u8>)]) -> Vec<(u16, Vec<u8>)> {
     let mut formats: Vec<(u16, Vec<u8>)> = Vec::new();
     let mut add = |format: u16, bytes: Vec<u8>| {

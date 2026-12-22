@@ -1159,7 +1159,7 @@ impl PdfWindow {
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_default();
         let file = tempfile::Builder::new()
-            .prefix("prev-print-")
+            .prefix("apochromatic-print-")
             .suffix(".pdf")
             .tempfile();
         let file = match file {
@@ -1341,7 +1341,7 @@ impl PdfWindow {
     }
 
     /// Pastes what the clipboard holds, whatever tool is chosen: an image
-    /// or text onto the current page, or pages copied in prev after the
+    /// or text onto the current page, or pages copied in Apochromatic after the
     /// selected page. Pages go first once their thumbnails were clicked.
     fn paste(&mut self) -> Task<Message> {
         if self.pages_focus && !self.image_mode && pages_ui::has_copied_pages() {

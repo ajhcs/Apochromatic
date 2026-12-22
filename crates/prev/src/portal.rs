@@ -1,4 +1,4 @@
-//! Opening links and printing, in prev's own words: through the XDG
+//! Opening links and printing, in Apochromatic's own words: through the XDG
 //! desktop portal on Linux, and through the system itself elsewhere. The
 //! desktop's settings, its accent color, light or dark and animations, are
 //! read by scramble-ui.
@@ -132,7 +132,7 @@ mod linux {
     async fn prepare_print(connection: &Connection, title: &str) -> zbus::Result<Option<u32>> {
         const DESKTOP: &str = "org.freedesktop.portal.Desktop";
         // The dialog answers on a request named from this connection and
-        // a token of prev's, listened to before asking so no answer is
+        // a token of Apochromatic's, listened to before asking so no answer is
         // missed.
         let sender = connection
             .unique_name()
@@ -140,7 +140,7 @@ mod linux {
             .unwrap_or_default();
         static PRINTS: AtomicU32 = AtomicU32::new(0);
         let count = PRINTS.fetch_add(1, Ordering::Relaxed);
-        let handle = format!("prev_print_{}_{count}", std::process::id());
+        let handle = format!("apochromatic_print_{}_{count}", std::process::id());
         let request = Proxy::new(
             connection,
             DESKTOP,
@@ -588,7 +588,7 @@ mod other {
         }
         let (sender, receiver) = iced::futures::channel::oneshot::channel();
         std::thread::Builder::new()
-            .name("prev-print".into())
+            .name("print".into())
             .spawn(move || {
                 let _ = sender.send(crate::print_windows::print(&path, &title));
             })
