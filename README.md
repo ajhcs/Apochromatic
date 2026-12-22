@@ -4,9 +4,9 @@
 
 <h1 align="center">Apochromatic</h1>
 
-<p align="center"><strong>Open and view all files, instantly, in one app.</strong></p>
+<p align="center"><strong>Universal File Viewer</strong><br>Open and view all files, instantly, in one app.</p>
 
-That’s our vision for Apochromatic, a native Rust viewer for **Windows, Linux, and macOS**. Beautiful, thoughtful design that keeps your file in focus. No fluff.
+That’s our vision for Apochromatic, a native Rust app for **Windows, Linux, and macOS**. Beautiful, thoughtful design that keeps your file in focus. No fluff.
 
 **We’re looking for contributors.** Our two priorities are [more file formats](#what-opens-today) and [extreme speed](#contribute).
 

@@ -5,7 +5,7 @@
   <project_license>AGPL-3.0-or-later</project_license>
 
   <name>Apochromatic</name>
-  <summary>View, mark up and sign PDFs and images</summary>
+  <summary>Universal File Viewer</summary>
 
   <developer id="io.github.ajhcs">
     <name>ajhcs</name>
@@ -13,11 +13,11 @@
 
   <description>
     <p>
-      Apochromatic is a fast document and image viewer and editor, similar to
-      macOS Preview. It opens PDFs, images, camera RAW photos, SVG drawings,
-      Markdown and other text files, and edits them in place. PowerPoint decks open
-      for viewing, slide by slide, EPUB, MOBI and FB2 books and web pages as
-      pages, and spreadsheets and CSV files as a grid.
+      Apochromatic is a fast, universal file viewer. It opens PDFs, images,
+      camera RAW photos, SVG drawings, Markdown and other text files, and
+      edits them in place. Word, PowerPoint, Pages and Keynote files, books,
+      web pages, PostScript and DjVu open for viewing as pages, and Excel,
+      Numbers, CSV, Parquet, SPSS and Stata files as a grid.
     </p>
     <ul>
       <li>Read PDFs with continuous, single and two-page layouts, sharp at any zoom, with search, a table of contents, thumbnails and bookmarks</li>
@@ -27,7 +27,7 @@
       <li>Edit photos: rotate, flip, crop, resize and adjust color, keeping their metadata, and mark them up</li>
       <li>Edit Markdown in the document itself or as source beside it, and any text file, in a fixed width font with optional Vim motions</li>
       <li>Drag and drop, copy and paste with other apps both ways</li>
-      <li>Autosave with versions kept, Material 3 design, and colors from the system accent color</li>
+      <li>Autosave with versions kept, a flat interface that stays out of the way, and light and dark themes</li>
     </ul>
   </description>
 

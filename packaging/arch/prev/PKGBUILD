@@ -2,7 +2,7 @@
 pkgname=apochromatic
 pkgver=2.5.0
 pkgrel=1
-pkgdesc='View, mark up and sign PDFs and images'
+pkgdesc='Universal file viewer for documents, slides, spreadsheets, books and images'
 arch=('x86_64' 'aarch64' 'riscv64')
 url='https://github.com/ajhcs/Apochromatic'
 license=('AGPL-3.0-or-later')

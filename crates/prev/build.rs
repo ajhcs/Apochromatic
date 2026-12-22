@@ -81,7 +81,7 @@ fn main() {
         .set("ProductName", "Apochromatic")
         .set(
             "FileDescription",
-            "Apochromatic, a document and image viewer",
+            "Apochromatic, Universal File Viewer",
         )
         .set("CompanyName", "ajhcs")
         .set(

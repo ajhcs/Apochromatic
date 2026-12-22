@@ -497,7 +497,7 @@ dialog-choose-picture = Choose an image
 usage-help =
     Usage: Apochromatic [FILE]...
 
-    View and edit PDFs and images. Files open in windows of the running Apochromatic,
+    Universal File Viewer. Files open in windows of the running Apochromatic,
     which starts if needed.
 
     Options:

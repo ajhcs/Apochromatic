@@ -1,9 +1,9 @@
 # Apochromatic design notes
 
-Apochromatic is a fast, open source document and image viewer for Linux, Windows
-and macOS, similar to macOS Preview. It views and edits PDFs (markup, forms,
+Apochromatic is a fast, open source, universal file viewer for Linux, Windows
+and macOS. It views and edits PDFs (markup, forms,
 signatures, page editing, redaction, export), views and edits images, and
-opens SVG, Markdown and plain text. See the [README](../README.md).
+opens SVG, Markdown, plain text and the other formats listed in the README. See the [README](../README.md).
 
 ## Guiding priorities
 
