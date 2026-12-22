@@ -38,6 +38,7 @@ impl PageSource for AppleDocument {
         Ok(MadePage {
             pdf: made.pdf,
             links: links(&made.links, self.page_count()),
+            settled: true,
         })
     }
 

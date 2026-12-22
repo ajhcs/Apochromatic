@@ -9,28 +9,36 @@
 //! page count settles. Rules and sources: see flow.rs.
 
 mod body;
+mod chain;
+mod columns;
+mod drawing;
+mod floats;
 mod flow;
 mod frag;
 mod marks;
+mod math;
 mod model;
 mod numbering;
+mod page;
 mod props;
 mod render;
 mod shared;
 mod styles;
 mod table;
 mod text;
-mod theme;
-mod xml;
+mod vml;
+mod vml_path;
+pub(crate) mod word_art;
+pub(crate) mod xml;
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use prev_fonts::FontBook;
 
-use self::flow::{Engine, Restart};
+use self::flow::{Engine, PageOut, Restart, Total};
 use self::shared::Shared;
 use crate::image::Pictures;
 use crate::package::{self, Package};
@@ -40,6 +48,9 @@ use crate::{Error, Result};
 
 /// More pages than this are not laid out.
 const MAX_PAGES: usize = 100_000;
+/// How long a page that shows the number of pages waits for the layout to be
+/// complete.
+const COMPLETE_WITHIN: Duration = Duration::from_millis(8);
 
 /// Where a link on a page goes.
 #[derive(Debug, Clone, PartialEq)]
@@ -60,9 +71,9 @@ pub struct DocPage {
     pub pdf: Vec<u8>,
     pub links: Vec<DocLink>,
     pub size: (f32, f32),
-    /// Whether the page count that `NUMPAGES` fields show was settled when
-    /// the page was made; if not, make the page again once it is.
-    pub total_exact: bool,
+    /// Whether the page will always look like this. One that shows how many
+    /// pages there are has to be made again once the layout is complete.
+    pub settled: bool,
 }
 
 /// An entry of the outline built from headings.
@@ -94,7 +105,6 @@ pub struct Document {
     shared: Arc<Shared>,
     pictures: Arc<Pictures>,
     layout: Mutex<Layout>,
-    shows_total: OnceLock<bool>,
 }
 
 pub use crate::slide::Properties;
@@ -117,7 +127,6 @@ impl Document {
             shared,
             pictures: Arc::default(),
             layout: Mutex::new(layout),
-            shows_total: OnceLock::new(),
         })
     }
 
@@ -162,7 +171,7 @@ impl Document {
             return false;
         };
         let page = layout.restarts.len() - 1;
-        let mut engine = Engine::new(&self.shared, false, self.total_hint_for(layout));
+        let mut engine = Engine::new(&self.shared, false, None);
         let out = engine.run(&start);
         for (level, title) in out.headings {
             if layout.headings.len() < MAX_PAGES * 10 {
@@ -182,11 +191,6 @@ impl Document {
                 false
             }
         }
-    }
-
-    fn total_hint_for(&self, layout: &Layout) -> (usize, bool) {
-        let stated = self.shared.stated_pages.map_or(0, |n| n as usize);
-        (layout.restarts.len().max(stated), layout.done)
     }
 
     /// Lays out pages ahead for up to `budget`, stopping early when `cancel`
@@ -216,23 +220,6 @@ impl Document {
         self.page_count()
     }
 
-    /// Whether a header, footer or the body shows the number of pages, so a
-    /// page made before the count is settled would show a wrong number.
-    fn shows_total(&self) -> bool {
-        *self.shows_total.get_or_init(|| {
-            let shared = &self.shared;
-            shared.text.contains("NUMPAGES")
-                || shared.package.names().any(|name| {
-                    let lower = name.to_ascii_lowercase();
-                    (lower.contains("header") || lower.contains("footer"))
-                        && shared
-                            .package
-                            .text(name)
-                            .is_some_and(|text| text.contains("NUMPAGES"))
-                })
-        })
-    }
-
     /// Width and height of page `index` in points, from where it starts and
     /// without making it. `None` past the pages found so far.
     pub fn page_size(&self, index: usize) -> Option<(f32, f32)> {
@@ -243,69 +230,88 @@ impl Document {
 
     /// Page `index` (from 0), or an error past the end.
     pub fn page(&self, index: usize) -> Result<DocPage> {
-        let mut pdf = Pdf::with_pictures(Arc::clone(&self.pictures));
-        let (size, links, total_exact) = self.draw_page(index, &mut pdf)?;
+        let mut pdf = self.new_pdf();
+        let mut out = self.lay_out(index)?;
+        if !out.1 {
+            // The rest of a short document takes less time than showing the
+            // page twice would.
+            self.layout_step(&AtomicBool::new(false), COMPLETE_WITHIN);
+            if self.is_complete() {
+                out = self.lay_out(index)?;
+            }
+        }
+        let (out, settled) = out;
         Ok(DocPage {
+            size: out.size,
+            links: self.draw(&out, &mut pdf),
             pdf: pdf.finish(false),
-            links,
-            size,
-            total_exact,
+            settled,
         })
     }
 
     /// One compressed PDF with these pages, in this order.
     pub fn pdf(&self, pages: &[usize]) -> Result<Vec<u8>> {
-        let mut pdf = Pdf::with_pictures(Arc::clone(&self.pictures));
+        let mut pdf = self.new_pdf();
         for &index in pages {
-            self.draw_page(index, &mut pdf)?;
+            let mut out = self.lay_out(index)?;
+            if !out.1 {
+                self.layout_all();
+                out = self.lay_out(index)?;
+            }
+            self.draw(&out.0, &mut pdf);
         }
         Ok(pdf.finish(true))
     }
 
-    fn draw_page(&self, index: usize, pdf: &mut Pdf) -> Result<((f32, f32), Vec<DocLink>, bool)> {
-        if self.shows_total() {
-            self.layout_all();
-        }
-        let (start, total, bookmarks) = {
+    fn new_pdf(&self) -> Pdf {
+        Pdf::with_pictures(Arc::clone(&self.pictures)).with_fonts(self.shared.fonts.book())
+    }
+
+    /// A page's marks, and whether they will stay as they are.
+    fn lay_out(&self, index: usize) -> Result<(PageOut, bool)> {
+        let (start, total) = {
             let mut layout = self.locked();
             while layout.restarts.len() <= index && self.advance(&mut layout) {}
             let Some(start) = layout.restarts.get(index).cloned() else {
                 return Err(Error::Invalid("no such page".into()));
             };
-            (
-                start,
-                self.total_hint_for(&layout),
-                layout.bookmarks.clone(),
-            )
+            let in_section = |other: &&Restart| other.section == start.section;
+            let total = layout.done.then(|| Total {
+                pages: layout.restarts.len(),
+                section: layout.restarts.iter().filter(in_section).count(),
+            });
+            (start, total)
         };
-        let mut engine = Engine::new(&self.shared, true, total);
-        let out = engine.run(&start);
-        let (width, height) = out.size;
-        let mut canvas = pdf.page(width, height);
-        let found = render::draw(&self.shared, pdf, &mut canvas, &out.back, &out.items);
+        let out = Engine::new(&self.shared, true, total).run(&start);
+        let settled = total.is_some() || !out.asks_total;
+        Ok((out, settled))
+    }
+
+    fn draw(&self, page: &PageOut, pdf: &mut Pdf) -> Vec<DocLink> {
+        let mut canvas = pdf.page(page.size.0, page.size.1);
+        let found = render::draw(&self.shared, pdf, &mut canvas, &page.back, &page.items);
         let mut links = Vec::new();
         let mut web = Vec::new();
+        let layout = self.locked();
         for link in found {
-            match link.target {
+            let target = match link.target {
                 model::Link::External(address) => {
                     web.push((link.area, address.clone()));
-                    links.push(DocLink {
-                        area: link.area,
-                        target: Goto::Address(address),
-                    });
+                    Goto::Address(address)
                 }
-                model::Link::Bookmark(name) => {
-                    if let Some((page, y)) = bookmarks.get(&name) {
-                        links.push(DocLink {
-                            area: link.area,
-                            target: Goto::Page(*page, *y),
-                        });
-                    }
-                }
-            }
+                model::Link::Bookmark(name) => match layout.bookmarks.get(&name) {
+                    Some((page, y)) => Goto::Page(*page, *y),
+                    None => continue,
+                },
+            };
+            links.push(DocLink {
+                area: link.area,
+                target,
+            });
         }
+        drop(layout);
         pdf.finish_page(canvas, &web);
-        Ok(((width, height), links, total.1))
+        links
     }
 
     /// Headings found so far, in order.
@@ -314,43 +320,7 @@ impl Document {
     }
 
     pub fn properties(&self) -> Properties {
-        let mut found = Properties::default();
-        let read = |part: &str, fields: &mut dyn FnMut(&str, &str)| {
-            let Some(text) = self.shared.package.text(part) else {
-                return;
-            };
-            let mut reader = xml::Reader::new(&text);
-            let mut name = String::new();
-            loop {
-                match reader.next() {
-                    xml::Event::Start(tag) => name = tag.local().to_string(),
-                    xml::Event::Text(value) => {
-                        let value = xml::unescape(value);
-                        let value = value.trim();
-                        if !value.is_empty() {
-                            fields(&name, value);
-                        }
-                    }
-                    xml::Event::Eof => return,
-                    _ => {}
-                }
-            }
-        };
-        read("docProps/core.xml", &mut |name, value| match name {
-            "title" => found.title = value.to_string(),
-            "creator" => found.author = value.to_string(),
-            "subject" => found.subject = value.to_string(),
-            "keywords" => found.keywords = value.to_string(),
-            "created" => found.created = value.to_string(),
-            "modified" => found.modified = value.to_string(),
-            _ => {}
-        });
-        read("docProps/app.xml", &mut |name, value| {
-            if name == "Application" {
-                found.application = value.to_string();
-            }
-        });
-        found
+        crate::slide::properties(&self.shared.package)
     }
 }
 
@@ -365,6 +335,18 @@ mod tests {
     /// A document of one section, 200 by 200 points with 20 point margins,
     /// whose body is `body`.
     fn open(body: &str) -> Document {
+        open_with(body, &[])
+    }
+
+    /// The same with more `parts` beside the body: the kind of its relation,
+    /// which is its id too, its file name in `word/`, and its text.
+    fn open_with(body: &str, parts: &[(&str, &str, &str)]) -> Document {
+        let bytes = packed(body, parts);
+        assert!(Document::recognizes(&bytes));
+        Document::open(bytes, prev_fonts::FontBook::system(None)).unwrap()
+    }
+
+    fn packed(body: &str, more: &[(&str, &str, &str)]) -> Vec<u8> {
         let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
         let options = zip::write::SimpleFileOptions::default();
         let parts = [
@@ -372,13 +354,34 @@ mod tests {
             ("_rels/.rels", r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"#.to_string()),
             ("word/document.xml", format!(r#"<w:document {NS}><w:body>{body}<w:sectPr><w:pgSz w:w="4000" w:h="4000"/><w:pgMar w:top="400" w:right="400" w:bottom="400" w:left="400" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body></w:document>"#)),
         ];
-        for (name, text) in parts {
+        let mut relations = String::new();
+        for (kind, name, text) in more {
+            relations += &format!(
+                r#"<Relationship Id="{kind}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/{kind}" Target="{name}"/>"#
+            );
+            zip.start_file(format!("word/{name}"), options).unwrap();
+            zip.write_all(text.as_bytes()).unwrap();
+        }
+        let relations = format!(
+            r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">{relations}</Relationships>"#
+        );
+        let relations = ("word/_rels/document.xml.rels", relations);
+        for (name, text) in parts.into_iter().chain([relations]) {
             zip.start_file(name, options).unwrap();
             zip.write_all(text.as_bytes()).unwrap();
         }
-        let bytes = zip.finish().unwrap().into_inner();
-        assert!(Document::recognizes(&bytes));
-        Document::open(bytes, prev_fonts::FontBook::system(None)).unwrap()
+        zip.finish().unwrap().into_inner()
+    }
+
+    fn lines(count: usize) -> String {
+        "<w:p><w:r><w:t>Line</w:t></w:r></w:p>".repeat(count)
+    }
+
+    /// The end of a section of the test page in `columns` columns.
+    fn section(kind: &str, columns: usize) -> String {
+        format!(
+            r#"<w:p><w:pPr><w:sectPr><w:type w:val="{kind}"/><w:pgSz w:w="4000" w:h="4000"/><w:pgMar w:top="400" w:right="400" w:bottom="400" w:left="400" w:header="0" w:footer="0" w:gutter="0"/><w:cols w:num="{columns}" w:space="200"/></w:sectPr></w:pPr></w:p>"#
+        )
     }
 
     fn paragraphs(count: usize) -> String {
@@ -425,6 +428,167 @@ mod tests {
         let count = document.layout_step(&cancel, Duration::from_secs(60));
         assert!(!count.exact);
         assert!(document.pages_found() <= 2);
+    }
+
+    #[test]
+    fn a_page_that_shows_the_page_count_never_shows_a_wrong_one() {
+        let count =
+            r#"<w:p><w:fldSimple w:instr="NUMPAGES"><w:r><w:t>2</w:t></w:r></w:fldSimple></w:p>"#;
+        let long = open(&format!("{count}{}", paragraphs(20_000)));
+        assert!(!long.page(0).unwrap().settled);
+        long.layout_all();
+        assert!(long.page(0).unwrap().settled);
+        assert!(long.page(1).unwrap().settled);
+        let short = open(count);
+        assert!(short.page(0).unwrap().settled);
+    }
+
+    #[test]
+    fn endnotes_follow_the_text_and_run_onto_more_pages() {
+        let note = format!(r#"<w:endnote w:id="1">{}</w:endnote>"#, lines(30));
+        let notes = format!("<w:endnotes {NS}>{note}</w:endnotes>");
+        let body =
+            r#"<w:p><w:r><w:t>Text</w:t></w:r><w:r><w:endnoteReference w:id="1"/></w:r></w:p>"#;
+        let document = open_with(body, &[("endnotes", "endnotes.xml", &notes)]);
+        let last = document.layout_all().pages - 1;
+        assert!(last >= 2, "{last}");
+        let alone = document.page(last).unwrap().pdf;
+        assert_eq!(document.page(last).unwrap().pdf, alone);
+        assert_eq!(open(body).layout_all().pages, 1);
+    }
+
+    #[test]
+    fn columns_before_a_continuous_break_come_out_even() {
+        // Eleven lines and the mark of the section fill one column; what
+        // follows only fits on the page where two columns share them.
+        let shared = format!("{}{}", lines(11), section("continuous", 2));
+        let after = format!("{}{}", lines(4), section("continuous", 1));
+        let last = format!("{}{}", lines(4), section("nextPage", 1));
+        let follows = open(&format!("{shared}{after}")).layout_all().pages;
+        let on_its_own = open(&format!("{shared}{last}")).layout_all().pages;
+        assert_eq!((follows, on_its_own), (1, 2));
+    }
+
+    /// The items on a page, and how many of them are rules across it.
+    fn rules(document: &Document) -> usize {
+        let page = document.lay_out(0).unwrap().0;
+        let across = page.items.iter().filter(|item| match &item.mark {
+            marks::Mark::Rect { rect, .. } => rect.width > 100.0 && rect.height < 2.0,
+            marks::Mark::Line { from, to, .. } => to.0 - from.0 > 100.0,
+            _ => false,
+        });
+        across.count()
+    }
+
+    #[test]
+    fn paragraphs_with_the_same_borders_stand_in_one_box() {
+        let boxed = |ind: u32| {
+            format!(
+                r#"<w:p><w:pPr><w:pBdr><w:top w:val="single" w:sz="8" w:space="1"/><w:bottom w:val="single" w:sz="8" w:space="1"/></w:pBdr><w:ind w:left="{ind}"/></w:pPr><w:r><w:t>a</w:t></w:r></w:p>"#
+            )
+        };
+        assert_eq!(rules(&open(&boxed(0).repeat(3))), 2);
+        assert_eq!(rules(&open(&(boxed(0) + &boxed(100)))), 4);
+        let cell = format!(
+            "<w:tbl><w:tblPr><w:tblLayout w:type=\"fixed\"/></w:tblPr><w:tblGrid><w:gridCol w:w=\"3000\"/></w:tblGrid><w:tr><w:tc>{}</w:tc></w:tr></w:tbl><w:p/>",
+            boxed(0).repeat(3)
+        );
+        assert_eq!(rules(&open(&cell)), 2);
+        // The end of the page closes a box too.
+        assert_eq!(rules(&open(&boxed(0).repeat(40))), 2);
+    }
+
+    #[test]
+    fn a_row_that_is_only_too_high_moves_on_whole() {
+        let row = |height: i64, header: &str| {
+            format!(
+                r#"<w:tr><w:trPr>{header}<w:trHeight w:val="{height}"/></w:trPr><w:tc><w:p><w:r><w:t>row</w:t></w:r></w:p></w:tc></w:tr>"#
+            )
+        };
+        let pages = |rows: String| open(&format!("<w:tbl>{rows}</w:tbl>")).layout_all().pages;
+        // Split rows would need one page less.
+        assert_eq!(pages(row(1800, "").repeat(3)), 3);
+        // One that no page has room for does not leave the header row alone.
+        let header = row(300, "<w:tblHeader/>");
+        assert_eq!(pages(header + &row(3200, "")), 1);
+        // Headers that fill a page are shown once, and so are only headers.
+        let tall = row(1500, "<w:tblHeader/>").repeat(3);
+        assert_eq!(pages(tall.clone() + &row(300, "").repeat(4)), 2);
+        assert_eq!(pages(tall), 2);
+    }
+
+    /// The end of a section in a paragraph of its own.
+    const SECTION_END: &str = r#"<w:p><w:pPr><w:sectPr><w:pgSz w:w="4000" w:h="4000"/><w:pgMar w:top="1000" w:bottom="1000"/></w:sectPr></w:pPr></w:p>"#;
+
+    #[test]
+    fn the_end_of_a_section_makes_no_page_of_its_own() {
+        let broken = r#"<w:p><w:r><w:br w:type="page"/></w:r></w:p>"#;
+        let document = open(&format!("{broken}{SECTION_END}{}", paragraphs(1)));
+        assert_eq!(document.layout_all().pages, 2);
+        let full = r#"<w:tbl><w:tr><w:trPr><w:trHeight w:val="1980"/></w:trPr><w:tc><w:p/></w:tc></w:tr></w:tbl>"#;
+        let document = open(&format!("{full}{SECTION_END}{}", paragraphs(1)));
+        assert_eq!(document.layout_all().pages, 2);
+    }
+
+    #[test]
+    fn text_above_the_anchor_goes_around_a_drawing_at_a_fixed_place() {
+        let drawing = r#"<w:p><w:r><w:drawing><wp:anchor xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" behindDoc="0"><wp:positionH relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:positionH><wp:positionV relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="2000000" cy="1900000"/><wp:wrapTopAndBottom/><wp:docPr id="1"/></wp:anchor></w:drawing></w:r></w:p>"#;
+        let text = paragraphs(4);
+        assert_eq!(open(&text).layout_all().pages, 1);
+        // The text and the drawing do not fit one page together.
+        assert_eq!(open(&format!("{text}{drawing}")).layout_all().pages, 2);
+    }
+
+    #[test]
+    fn a_section_reads_on_after_columns_written_out() {
+        let first = r#"<w:p><w:pPr><w:sectPr><w:pgSz w:w="4000" w:h="4000"/><w:cols w:num="1"><w:col w:w="100"/></w:cols><w:titlePg></w:titlePg></w:sectPr></w:pPr></w:p>"#;
+        let document = open(&(first.to_string() + &paragraphs(1)));
+        assert_eq!(document.layout_all().pages, 2);
+    }
+
+    #[test]
+    fn a_section_on_an_odd_page_leaves_an_empty_page_before_it() {
+        let first = section("nextPage", 1);
+        let odd = section("oddPage", 1);
+        let document = open(&format!("{}{first}{}{odd}", lines(1), lines(1)));
+        // One, an empty one, and three. The section after it has no text.
+        assert_eq!(document.layout_all().pages, 3);
+    }
+
+    #[test]
+    fn hostile_bodies_end_with_pages_or_an_error() {
+        let cell = |inner: &str| format!("<w:tbl><w:tr><w:tc>{inner}<w:p/></w:tc></w:tr></w:tbl>");
+        let nested = (0..300).fold(String::new(), |inner, _| cell(&inner));
+        let spans = r#"<w:tbl><w:tr><w:tc><w:tcPr><w:gridSpan w:val="2000000000"/></w:tcPr><w:p/></w:tc><w:tc><w:tcPr><w:gridSpan w:val="-5"/><w:tcW w:w="99999999999" w:type="dxa"/></w:tcPr><w:p/></w:tc></w:tr></w:tbl>"#;
+        let huge = r#"<w:p><w:pPr><w:ind w:left="99999999" w:right="-99999999"/><w:spacing w:before="99999999" w:line="1" w:lineRule="exact"/></w:pPr><w:r><w:rPr><w:sz w:val="99999999"/></w:rPr><w:t>Big</w:t></w:r></w:p>"#;
+        let row = r#"<w:tbl><w:tr><w:trPr><w:trHeight w:val="99999999" w:hRule="exact"/><w:cantSplit/></w:trPr><w:tc><w:p/></w:tc></w:tr></w:tbl>"#;
+        let page = r#"<w:p><w:pPr><w:sectPr><w:pgSz w:w="1" w:h="0"/><w:pgMar w:top="999999" w:left="NaN" w:right="999999"/><w:cols w:num="1000000"/></w:sectPr></w:pPr><w:r><w:t>No room at all</w:t></w:r></w:p>"#;
+        // Text far taller than the columns that are to come out even.
+        let tall = format!(
+            r#"<w:p><w:r><w:rPr><w:sz w:val="900"/></w:rPr><w:t>I</w:t></w:r></w:p>{}{}"#,
+            section("continuous", 3),
+            section("continuous", 1)
+        );
+        for body in [nested.as_str(), spans, huge, row, page, tall.as_str()] {
+            let document = open(&format!("{body}{}", lines(3)));
+            let count = document.layout_all();
+            assert!(count.pages > 0 && count.pages < 5000, "{count:?}");
+            let _ = document.page(0);
+        }
+    }
+
+    #[test]
+    fn a_file_cut_short_or_without_its_parts_gives_an_error_or_what_is_there() {
+        let missing = r#"<w:p><w:r><w:footnoteReference w:id="9"/><w:endnoteReference w:id="9"/><w:drawing><a:blip xmlns:a="a" r:embed="nothing"/></w:drawing></w:r></w:p>"#;
+        let bytes = packed(&format!("{missing}{}", paragraphs(20)), &[]);
+        for end in (0..bytes.len()).step_by(bytes.len() / 40 + 1) {
+            let cut = bytes[..end].to_vec();
+            if let Ok(document) = Document::open(cut, prev_fonts::FontBook::system(None)) {
+                document.layout_all();
+            }
+        }
+        let whole = Document::open(bytes, prev_fonts::FontBook::system(None)).unwrap();
+        assert!(whole.layout_all().pages > 1);
     }
 
     #[test]

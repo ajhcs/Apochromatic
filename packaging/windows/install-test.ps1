@@ -60,6 +60,7 @@ $expected = @{
     pdf='PDF'; png='PNG'; jpg='JPG'; jpeg='JPG'; jfif='JPG'; jpe='JPG'
     gif='GIF'; webp='WEBP'; heic='HEIC'; heif='HEIC'; bmp='BMP'
     tif='TIFF'; tiff='TIFF'; svg='SVG'; svgz='SVG'; md='Document'
+    docx='Document'; docm='Document'; dotx='Document'; dotm='Document'
     pptx='Document'; potx='Document'; csv='Document'; xlsx='Document'
     epub='Document'; html='Document'
 }

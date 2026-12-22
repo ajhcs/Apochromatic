@@ -1,6 +1,6 @@
-//! The page: where each paragraph and table goes, which lines a page holds,
-//! headers and footers that push the body, columns, notes at the foot and
-//! objects that text flows around.
+//! The text on its way down the page: where each paragraph and table goes,
+//! which lines a page or a column holds, columns made equally long, and the
+//! endnotes after the last page of the body.
 //!
 //! The rules follow ECMA-376 and what f-office (MIT, github.com/f-hq/f-office)
 //! recorded of Word for Windows in its quirks.rs: a page that starts because
@@ -9,19 +9,18 @@
 //! automatic spacing is 14 points; the single line height is the taller of
 //! the font's header and Windows lines. The code is our own.
 
-use std::sync::Arc;
-
 use super::body::{Env, TopItem, next_top};
-
-use super::frag::{Ctx, Previous, Texts, border_marks, gap};
-use super::marks::{Item, Mark, shift_all};
+use super::floats::{Beside, Early, Excl};
+use super::frag::{Ctx, Previous, Texts, decor, gap};
+use super::marks::{Item, shift_all};
 use super::model::*;
-use super::numbering::{Counters, number_text};
-use super::props::{BreakKind, PartKind, PartWhich, SectPr};
+use super::numbering::Counters;
+use super::page::{NOTE_RULE, NoteSlot};
+use super::props::{BreakKind, SectPr};
 use super::shared::Shared;
-use super::text::{Line, LineEnd, NoteRef, Shaped};
+use super::text::{Dynamic, Line, LineEnd, ParaGeom, Shaped};
 use super::xml::Reader;
-use crate::types::{Color, Rect};
+use crate::types::Rect;
 
 /// Where a table's rows resume.
 #[derive(Debug, Clone, PartialEq)]
@@ -40,21 +39,28 @@ pub struct RowAt {
 /// for every page.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Restart {
-    /// The body block the page starts with.
+    /// The block the page starts with, in the body or among the endnotes.
     pub offset: usize,
     /// Where in that paragraph's text it starts.
     pub resume: u32,
     pub row: Option<RowAt>,
+    /// The endnote the page starts in.
+    pub endnote: Option<u32>,
     pub page: u32,
     /// The number shown on the page.
     pub number: i64,
     pub section: u32,
     pub section_start: bool,
     pub counters: Counters,
-    pub notes: u32,
-    /// The page begins at a break the author asked for, so the first
-    /// paragraph keeps its space before.
-    pub forced: bool,
+    /// Footnotes and endnotes counted so far.
+    pub notes: [u32; 2],
+    /// Numbered lines so far.
+    pub lines: u32,
+    /// How much of the first paragraph's space before is already taken by the
+    /// one above the break; `None` when none of it is kept.
+    pub above: Option<f32>,
+    /// An empty page, before a section that starts on an even or odd one.
+    pub blank: bool,
 }
 
 impl Restart {
@@ -63,16 +69,30 @@ impl Restart {
             offset: 0,
             resume: 0,
             row: None,
+            endnote: None,
             page: 0,
             number: 1,
             section: 0,
             section_start: true,
             counters: Counters::default(),
-            notes: 0,
-            forced: true,
+            notes: [0; 2],
+            lines: 0,
+            above: Some(0.0),
+            blank: false,
         }
     }
 }
+
+/// How many pages there are, once every page is laid out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Total {
+    pub pages: usize,
+    /// Those of the section the page is in.
+    pub section: usize,
+}
+
+/// Stands for a number of pages that is not known yet.
+pub(super) const UNKNOWN: &str = "\u{2026}";
 
 pub struct PageOut {
     pub size: (f32, f32),
@@ -81,18 +101,8 @@ pub struct PageOut {
     pub next: Option<Restart>,
     pub headings: Vec<(u8, String)>,
     pub bookmarks: Vec<(String, f32)>,
-}
-
-pub(super) struct Excl {
-    pub rect: Rect,
-    pub wrap: Wrap,
-}
-
-pub(super) struct NoteSlot {
-    pub id: i64,
-    pub end: bool,
-    pub number: u32,
-    pub height: f32,
+    /// The page shows how many pages there are.
+    pub asks_total: bool,
 }
 
 /// The page being made.
@@ -103,10 +113,18 @@ pub(super) struct Pg {
     pub cols: Vec<(f32, f32)>,
     pub col: usize,
     pub col_top: f32,
+    /// How long the columns may be while they are made equally long.
+    pub cap: f32,
     pub y: f32,
+    /// The lowest any column of the section has come.
+    pub low: f32,
     pub bottom: f32,
     pub back: Vec<Item>,
+    /// How many of `back` do not belong to the text.
+    pub headers: usize,
     pub items: Vec<Item>,
+    /// The drawings before and behind the text, with their levels.
+    pub placed: Vec<(i64, bool, Item)>,
     pub floats: Vec<Excl>,
     pub notes: Vec<NoteSlot>,
     pub notes_h: f32,
@@ -117,41 +135,113 @@ pub(super) struct Pg {
     pub body_top: f32,
 }
 
+impl Pg {
+    pub fn new(sect: SectPr) -> Self {
+        Self {
+            width: sect.width,
+            height: sect.height,
+            cols: vec![(sect.left, sect.width - sect.right)],
+            col: 0,
+            col_top: sect.top,
+            cap: f32::INFINITY,
+            y: sect.top,
+            low: sect.top,
+            bottom: sect.height - sect.bottom,
+            back: Vec::new(),
+            headers: 0,
+            items: Vec::new(),
+            placed: Vec::new(),
+            floats: Vec::new(),
+            notes: Vec::new(),
+            notes_h: 0.0,
+            prev: None,
+            at_top: true,
+            headings: Vec::new(),
+            bookmarks: Vec::new(),
+            body_top: sect.top,
+            sect,
+        }
+    }
+
+    /// The columns of a section start at `top`.
+    pub fn start_columns(&mut self, top: f32) {
+        self.col = 0;
+        self.col_top = top;
+        self.y = top;
+        self.low = top;
+        self.cap = f32::INFINITY;
+    }
+}
+
+/// Why the text goes on elsewhere.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Forced {
+    /// There is no more room.
+    No,
+    /// The author asked for another column, or for another page.
+    Column,
+    Page,
+}
+
 pub(super) enum Placed {
     Done,
     Break {
         resume: u32,
         row: Option<RowAt>,
-        /// Whether any of the block went on this page.
+        /// Whether any of the block went here.
         any: bool,
-        forced: bool,
+        forced: Forced,
     },
 }
+
+/// Where the text goes on.
+#[derive(Clone, Default)]
+struct Cursor {
+    offset: usize,
+    resume: u32,
+    row: Option<RowAt>,
+}
+
+/// How often a page is laid out again for drawings that text above their
+/// anchors goes around.
+const MAX_AGAIN: usize = 4;
 
 pub struct Engine<'a> {
     pub sh: &'a Shared,
     pub env: Env<'a>,
     pub emit: bool,
     pub texts: Texts,
-    pub total: (usize, bool),
+    pub(super) total: Option<Total>,
     pub(super) st: Restart,
     pub(super) sections: Vec<SectPr>,
     pub(super) pg: Pg,
     pub(super) reader: Reader<'a>,
-    pub(super) section_break: bool,
-    pub(super) last_end: u32,
+    /// The mark the endnote being laid out starts with.
+    mark: String,
+    section_break: bool,
+    balance: Option<Balance>,
+    /// Drawings the text of this page goes around from its top on.
+    pub(super) early: Vec<Early>,
+    /// Such drawings met since, which ask for the page to be laid out again.
+    pub(super) seen_early: Vec<Early>,
+    /// Where the block being placed starts in the text.
+    pub(super) para_at: usize,
+    /// Where the page ends, for the drawing there has no room on it.
+    stop: Option<usize>,
 }
 
 /// A saved place, to go back to when a chain of kept paragraphs cannot stay
-/// on one page.
+/// on one page or columns are tried at another length.
 struct Snap {
     offset: usize,
     items: usize,
     back: usize,
+    placed: usize,
     floats: usize,
     notes: usize,
     notes_h: f32,
     y: f32,
+    low: f32,
     col: usize,
     prev: Option<Previous>,
     at_top: bool,
@@ -160,17 +250,31 @@ struct Snap {
     bookmarks: usize,
 }
 
+/// The search for the shortest columns that hold a section, which Word makes
+/// equally long where the next one goes on below them.
+struct Balance {
+    start: Snap,
+    cursor: Cursor,
+    /// A length that is too short, and one that is enough.
+    short: f32,
+    enough: f32,
+    settled: bool,
+}
+
+/// Lengths of columns closer than this are the same.
+const EVEN: f32 = 2.0;
+
 fn compatible(a: &SectPr, b: &SectPr) -> bool {
     (a.width - b.width).abs() < 1.0 && (a.height - b.height).abs() < 1.0
 }
 
 impl<'a> Engine<'a> {
-    pub fn new(sh: &'a Shared, emit: bool, total: (usize, bool)) -> Self {
+    pub fn new(sh: &'a Shared, emit: bool, total: Option<Total>) -> Self {
         let env = Env {
             styles: &sh.styles,
             numbering: &sh.numbering,
             theme: &sh.theme,
-            rels: &sh.rels,
+            part: &sh.body,
             cell: None,
             depth: 0,
         };
@@ -182,30 +286,25 @@ impl<'a> Engine<'a> {
             total,
             st: Restart::first(),
             sections: Vec::new(),
-            pg: Pg {
-                width: 612.0,
-                height: 792.0,
-                sect: SectPr::default(),
-                cols: vec![(72.0, 540.0)],
-                col: 0,
-                col_top: 72.0,
-                y: 72.0,
-                bottom: 720.0,
-                back: Vec::new(),
-                items: Vec::new(),
-                floats: Vec::new(),
-                notes: Vec::new(),
-                notes_h: 0.0,
-                prev: None,
-                at_top: true,
-                headings: Vec::new(),
-                bookmarks: Vec::new(),
-                body_top: 72.0,
-            },
-            reader: Reader::new(&sh.text),
+            pg: Pg::new(SectPr::default()),
+            reader: Reader::new(&sh.body.text),
+            mark: String::new(),
             section_break: false,
-            last_end: 0,
+            balance: None,
+            early: Vec::new(),
+            seen_early: Vec::new(),
+            para_at: 0,
+            stop: None,
         }
+    }
+
+    /// The text being laid out: the body's, or that of the endnotes.
+    pub(super) fn text(&self) -> &'a str {
+        &self.env.part.text
+    }
+
+    pub(super) fn in_notes(&self) -> bool {
+        self.st.endnote.is_some()
     }
 
     pub(super) fn section_props(&mut self, index: usize) -> SectPr {
@@ -217,19 +316,24 @@ impl<'a> Engine<'a> {
     }
 
     pub(super) fn ctx(&self, emit: bool) -> Ctx<'a> {
-        let sh: &'a Shared = self.sh;
         Ctx {
-            shared: sh,
+            shared: self.sh,
             emit,
             texts: self.texts.clone(),
             counters: Counters::default(),
             note_base: self.st.notes,
-            note_format: &sh.settings.note_format,
-            note_number: None,
+            note_format: self.note_formats(),
+            note_mark: self.mark.clone(),
             grid: self.pg.sect.grid_pitch,
-            default_tab: sh.settings.default_tab,
+            default_tab: self.sh.settings.default_tab,
             depth: 0,
+            origin: None,
         }
+    }
+
+    /// How far down text may come in this column.
+    pub(super) fn limit(&self) -> f32 {
+        (self.pg.bottom - self.pg.notes_h).min(self.pg.col_top + self.pg.cap)
     }
 
     fn snapshot(&self, offset: usize) -> Snap {
@@ -237,10 +341,12 @@ impl<'a> Engine<'a> {
             offset,
             items: self.pg.items.len(),
             back: self.pg.back.len(),
+            placed: self.pg.placed.len(),
             floats: self.pg.floats.len(),
             notes: self.pg.notes.len(),
             notes_h: self.pg.notes_h,
             y: self.pg.y,
+            low: self.pg.low,
             col: self.pg.col,
             prev: self.pg.prev.clone(),
             at_top: self.pg.at_top,
@@ -253,10 +359,12 @@ impl<'a> Engine<'a> {
     fn restore(&mut self, snap: &Snap) {
         self.pg.items.truncate(snap.items);
         self.pg.back.truncate(snap.back);
+        self.pg.placed.truncate(snap.placed);
         self.pg.floats.truncate(snap.floats);
         self.pg.notes.truncate(snap.notes);
         self.pg.notes_h = snap.notes_h;
         self.pg.y = snap.y;
+        self.pg.low = snap.low;
         self.pg.col = snap.col;
         self.pg.prev = snap.prev.clone();
         self.pg.at_top = snap.at_top;
@@ -267,114 +375,76 @@ impl<'a> Engine<'a> {
 
     /// Lays out the page `start` begins and says where the next one begins.
     pub fn run(&mut self, start: &Restart) -> PageOut {
-        self.st = start.clone();
-        self.texts = Texts {
-            page: String::new(),
-            pages: String::new(),
-            section: String::new(),
-            section_pages: String::new(),
-        };
-        self.begin_page();
-        self.reader = Reader::from(&self.sh.text, start.offset);
-        let mut resume = start.resume;
-        let mut row = start.row.clone();
-        let mut keep: Option<Snap> = None;
-        let mut chain = 0;
-        let next = loop {
-            let at = self.reader.position();
-            let item = if let Some(row_at) = row.take() {
-                self.reader = Reader::from(&self.sh.text, row_at.table);
-                match next_top(&mut self.reader, &self.env) {
-                    Some(TopItem::Table(head)) => Some(TopItem::Table(head)),
-                    _ => None,
-                }
-                .map(|item| (item, Some(row_at)))
+        self.early.clear();
+        self.stop = None;
+        let mut out = self.lay_out(start);
+        // Drawings change where the text above their anchors goes, and with
+        // it which anchors are on the page.
+        for _ in 0..MAX_AGAIN {
+            if self.seen_early.is_empty() {
+                break;
+            }
+            let found = std::mem::take(&mut self.seen_early);
+            self.early.extend(found);
+            out = self.lay_out(start);
+            let reached = self.pg_end(&out);
+            if let Some(lost) = self.early.iter().position(|early| early.at >= reached) {
+                // Its anchor has no room beside it: both go on to the next
+                // page, and the text above stays as it was.
+                self.stop = Some(self.early[lost].at);
+                self.early.truncate(lost);
+                self.seen_early.clear();
+                out = self.lay_out(start);
+                self.seen_early.clear();
+                break;
+            }
+        }
+        self.seen_early.clear();
+        out
+    }
+
+    /// Where in the text the page after `page` starts.
+    fn pg_end(&self, page: &PageOut) -> usize {
+        page.next.as_ref().map_or(usize::MAX, |next| {
+            if next.resume > 0 {
+                next.offset + 1
             } else {
-                next_top(&mut self.reader, &self.env).map(|item| (item, None))
-            };
-            let Some((item, row_at)) = item else {
-                break None;
-            };
-            if self.section_break && row_at.is_none() && resume == 0 {
-                self.section_break = false;
-                let next_index = self.st.section as usize;
-                let next = self.section_props(next_index);
-                let current = self.pg.sect.clone();
-                if next.kind == BreakKind::Continuous && compatible(&current, &next) {
-                    self.begin_continuous(&next);
-                } else if next.kind == BreakKind::NextColumn && next.columns > 1 {
-                    self.next_column_or_page();
-                } else {
-                    let mut again = self.restart_at(at, 0, None, true);
-                    again.section_start = true;
-                    break Some(again);
-                }
+                next.offset
             }
-            let placed = match item {
-                TopItem::Block(Block::Para(para)) => {
-                    let keep_next = para.props.keep_next;
-                    let before = self.snapshot(at);
-                    let placed = self.place_para(&para, resume);
-                    match &placed {
-                        Placed::Done => {
-                            if keep_next && chain < 8 {
-                                if keep.is_none() {
-                                    keep = Some(before);
-                                }
-                                chain += 1;
-                            } else {
-                                keep = None;
-                                chain = 0;
-                            }
-                            if para.section.is_some() {
-                                self.st.section += 1;
-                                self.section_break = true;
-                                self.st.section_start = false;
-                            }
-                        }
-                        Placed::Break { any: false, .. } => {}
-                        _ => {
-                            keep = None;
-                            chain = 0;
-                        }
-                    }
-                    placed
-                }
-                TopItem::Block(Block::Table(_)) => Placed::Done,
-                TopItem::Table(head) => {
-                    keep = None;
-                    chain = 0;
-                    self.place_table(*head, at, row_at)
-                }
-            };
-            resume = 0;
-            match placed {
-                Placed::Done => {}
-                Placed::Break {
-                    resume: at_text,
-                    row,
-                    any,
-                    forced,
-                } => {
-                    if !any
-                        && let Some(snap) = keep.take()
-                        && !snap.at_top
-                    {
-                        self.restore(&snap);
-                        break Some(self.restart_at(snap.offset, 0, None, false));
-                    }
-                    // A paragraph that is all on this page leaves the next
-                    // page to start with the block after it.
-                    let offset = if any && at_text == 0 && row.is_none() {
-                        self.reader.position()
-                    } else {
-                        at
-                    };
-                    break Some(self.restart_at(offset, at_text, row, forced));
-                }
+        })
+    }
+
+    fn lay_out(&mut self, start: &Restart) -> PageOut {
+        self.st = start.clone();
+        self.section_break = false;
+        let next = if start.blank {
+            self.pg = Pg::new(self.sh.section(start.section as usize));
+            Some(Restart {
+                page: start.page + 1,
+                number: start.number + 1,
+                blank: false,
+                ..start.clone()
+            })
+        } else {
+            self.begin_page();
+            let early = self
+                .early
+                .iter()
+                .flat_map(|early| early.around.iter().cloned());
+            self.pg.floats.extend(early);
+            if let Some(n) = start.endnote {
+                self.open_endnote(n);
+                let begins = n == 0 && start.offset == self.reader.position() && start.resume == 0;
+                self.endnote_rule(!begins);
             }
+            let next = self.fill(Cursor {
+                offset: start.offset,
+                resume: start.resume,
+                row: start.row.clone(),
+            });
+            self.finish_page();
+            next
         };
-        self.finish_page();
         let pg = &mut self.pg;
         PageOut {
             size: (pg.width, pg.height),
@@ -383,715 +453,463 @@ impl<'a> Engine<'a> {
             next,
             headings: std::mem::take(&mut pg.headings),
             bookmarks: std::mem::take(&mut pg.bookmarks),
+            asks_total: self.texts.asked.get(),
         }
     }
 
-    fn restart_at(&self, offset: usize, resume: u32, row: Option<RowAt>, forced: bool) -> Restart {
-        Restart {
-            offset,
-            resume,
-            row,
-            page: self.st.page + 1,
-            number: self.st.number + 1,
-            section: self.st.section,
-            section_start: false,
-            counters: self.st.counters.clone(),
-            notes: if self.sh.settings.note_restart_each_page {
-                0
-            } else {
-                self.st.notes
-            },
-            forced,
-        }
-    }
-
-    // --------------------------------------------------------------- pages
-
-    fn page_text(&self, number: i64, format: Option<&str>) -> String {
-        let value = number.clamp(0, i64::from(u32::MAX)) as u32;
-        number_text(format.unwrap_or("decimal"), value)
-    }
-
-    fn begin_page(&mut self) {
-        let section_index = self.st.section as usize;
-        let sect = self.section_props(section_index);
-        if self.st.section_start
-            && let Some(start) = sect.page_start
-        {
-            self.st.number = i64::from(start);
-        }
-        let format = sect.page_format.as_deref().map(str::to_string);
-        self.texts = Texts {
-            page: self.page_text(self.st.number, format.as_deref()),
-            pages: self.total.0.to_string(),
-            section: (section_index + 1).to_string(),
-            section_pages: String::new(),
-        };
-        let (width, height) = (sect.width, sect.height);
-        self.pg = Pg {
-            width,
-            height,
-            sect: sect.clone(),
-            cols: Vec::new(),
-            col: 0,
-            col_top: sect.top,
-            y: sect.top,
-            bottom: height - sect.bottom,
-            back: Vec::new(),
-            items: Vec::new(),
-            floats: Vec::new(),
-            notes: Vec::new(),
-            notes_h: 0.0,
-            prev: None,
-            at_top: true,
-            headings: Vec::new(),
-            bookmarks: Vec::new(),
-            body_top: sect.top,
-        };
-        let first_of_section = self.st.section_start;
-        let which = if sect.title_page && first_of_section {
-            PartWhich::First
-        } else if self.sh.settings.even_odd && self.st.number % 2 == 0 {
-            PartWhich::Even
-        } else {
-            PartWhich::Default
-        };
-        let sections: Vec<SectPr> = (0..=section_index).map(|i| self.section_props(i)).collect();
-        let text_left = sect.left + sect.gutter;
-        let text_width = (width - text_left - sect.right).max(36.0);
-        let mut body_top = sect.top;
-        if let Some(part) = self
-            .sh
-            .header_footer(&sections, section_index, PartKind::Header, which)
-        {
-            let blocks = self.sh.part_blocks(&part, &self.env);
-            let top = sect.header;
-            let mut ctx = self.ctx(self.emit);
-            ctx.counters = Counters::default();
-            let frag = self.frag(&blocks, text_width, &mut ctx);
-            if self.emit {
-                let mut items = frag.items;
-                shift_all(&mut items, text_left, top);
-                self.pg.back.extend(items);
+    /// Puts text on the page from `cursor` on until it is full, and says
+    /// where the next page starts.
+    fn fill(&mut self, mut cursor: Cursor) -> Option<Restart> {
+        self.go_to(&cursor);
+        self.watch_columns(&cursor);
+        let mut keep: Option<Snap> = None;
+        let mut chain = 0;
+        loop {
+            let at = self.reader.position();
+            if self.stop == Some(at) && !self.pg.at_top && cursor.resume == 0 {
+                let here = Cursor {
+                    offset: at,
+                    ..Cursor::default()
+                };
+                return Some(self.restart_at(here, None));
             }
-            body_top = body_top.max(top + frag.height);
-        }
-        let mut body_bottom = height - sect.bottom;
-        if let Some(part) = self
-            .sh
-            .header_footer(&sections, section_index, PartKind::Footer, which)
-        {
-            let blocks = self.sh.part_blocks(&part, &self.env);
-            let mut ctx = self.ctx(self.emit);
-            let frag = self.frag(&blocks, text_width, &mut ctx);
-            let top = height - sect.footer - frag.height;
-            if self.emit {
-                let mut items = frag.items;
-                shift_all(&mut items, text_left, top);
-                self.pg.back.extend(items);
+            self.para_at = at;
+            let row_at = cursor.row.take();
+            if let Some(row) = &row_at {
+                self.reader = Reader::from(self.text(), row.table);
             }
-            body_bottom = body_bottom.min(top);
-        }
-        self.pg.body_top = body_top;
-        self.pg.col_top = body_top;
-        self.pg.y = body_top;
-        self.pg.bottom = body_bottom.max(body_top + 20.0);
-        self.set_columns(&sect, text_left, text_width);
-        self.pg.at_top = true;
-    }
-
-    fn set_columns(&mut self, sect: &SectPr, left: f32, width: f32) {
-        let count = sect.columns.max(1) as usize;
-        self.pg.cols.clear();
-        if count == 1 {
-            self.pg.cols.push((left, left + width));
-        } else if sect.equal || sect.column_list.len() < count {
-            let gap = sect.column_space;
-            let each = ((width - gap * (count as f32 - 1.0)) / count as f32).max(10.0);
-            for n in 0..count {
-                let x = left + n as f32 * (each + gap);
-                self.pg.cols.push((x, x + each));
+            let Some(item) = next_top(&mut self.reader, &self.env) else {
+                keep = None;
+                chain = 0;
+                self.section_break = false;
+                if self.next_endnote() {
+                    continue;
+                }
+                return None;
+            };
+            if std::mem::take(&mut self.section_break) {
+                if let Some(again) = self.even_columns(true) {
+                    cursor = again;
+                    keep = None;
+                    chain = 0;
+                    continue;
+                }
+                if let Some(next) = self.next_section(at) {
+                    return Some(next);
+                }
+                let here = Cursor {
+                    offset: at,
+                    ..Cursor::default()
+                };
+                self.watch_columns(&here);
             }
-        } else {
-            let mut x = left;
-            for column in sect.column_list.iter().take(count) {
-                self.pg.cols.push((x, x + column.width));
-                x += column.width + column.space;
-            }
-        }
-        if sect.rtl {
-            self.pg.cols.reverse();
-        }
-    }
-
-    fn begin_continuous(&mut self, next: &SectPr) {
-        let y = self.pg.y;
-        let bottom_notes = self.pg.bottom;
-        let left = next.left + next.gutter;
-        let width = (next.width - left - next.right).max(36.0);
-        self.pg.sect = next.clone();
-        self.set_columns(next, left, width);
-        self.pg.col = 0;
-        self.pg.col_top = y;
-        self.pg.y = y;
-        self.pg.bottom = bottom_notes;
-        self.pg.at_top = false;
-    }
-
-    fn next_column_or_page(&mut self) {
-        if self.pg.col + 1 < self.pg.cols.len() {
-            self.pg.col += 1;
-            self.pg.y = self.pg.col_top;
-            self.pg.at_top = true;
-            self.pg.prev = None;
-        }
-    }
-
-    fn finish_page(&mut self) {
-        if self.pg.notes.is_empty() || !self.emit {
-            self.column_rules();
-            return;
-        }
-        let (left, right) = (self.pg.cols[0].0, self.pg.cols[self.pg.cols.len() - 1].1);
-        let width = right - left;
-        let mut y = self.pg.bottom - self.pg.notes_h;
-        let rule = Rect {
-            x: left,
-            y: y + self.sep() / 2.0,
-            width: width / 3.0,
-            height: 0.5,
-        };
-        self.pg.items.push(Item {
-            top: rule.y,
-            bottom: rule.y + 0.5,
-            mark: Mark::Rect {
-                rect: rule,
-                color: Color::BLACK,
-            },
-        });
-        y += self.sep();
-        let slots = std::mem::take(&mut self.pg.notes);
-        for slot in &slots {
-            let Some(blocks) = self.sh.note(slot.id, slot.end, &self.env) else {
+            let before = self.snapshot(at);
+            let resume = std::mem::take(&mut cursor.resume);
+            let mut keeps = false;
+            let placed = match item {
+                TopItem::Block(Block::Para(para)) => match para.props.frame {
+                    Some(frame) if resume == 0 => self.place_frame(para, &frame),
+                    _ => {
+                        keeps = para.props.keep_next && chain < 8;
+                        let placed = self.place_para(&para, resume);
+                        if matches!(placed, Placed::Done) && para.section.is_some() {
+                            self.st.section += 1;
+                            self.section_break = true;
+                            self.st.section_start = false;
+                        }
+                        placed
+                    }
+                },
+                TopItem::Block(Block::Table(_)) => Placed::Done,
+                TopItem::Table(head) => {
+                    let floating = head.pr.floating.filter(|_| row_at.is_none());
+                    floating
+                        .and_then(|frame| self.place_floating(&frame, at))
+                        .unwrap_or_else(|| self.place_table(*head, at, row_at))
+                }
+            };
+            let Placed::Break {
+                resume,
+                row,
+                any,
+                forced,
+            } = placed
+            else {
+                if keeps {
+                    keep.get_or_insert(before);
+                    chain += 1;
+                } else {
+                    keep = None;
+                    chain = 0;
+                }
                 continue;
             };
-            let mut ctx = self.ctx(true);
-            ctx.note_number = Some(slot.number);
-            ctx.note_base = slot.number.saturating_sub(1);
-            let frag = self.frag(&blocks, width, &mut ctx);
-            let mut items = frag.items;
-            shift_all(&mut items, left, y);
-            self.pg.items.extend(items);
-            y += slot.height;
+            chain = 0;
+            // Paragraphs kept with this one move with it.
+            let kept = keep.take().filter(|snap| !any && !snap.at_top);
+            cursor = if let Some(snap) = kept {
+                self.restore(&snap);
+                Cursor {
+                    offset: snap.offset,
+                    ..Cursor::default()
+                }
+            } else {
+                // A paragraph that is all here leaves the next page to start
+                // with the block after it.
+                let whole = any && resume == 0 && row.is_none();
+                let offset = if whole { self.reader.position() } else { at };
+                Cursor {
+                    offset,
+                    resume,
+                    row,
+                }
+            };
+            if forced != Forced::Page && self.next_column(forced) {
+                self.go_to(&cursor);
+                continue;
+            }
+            if let Some(again) = self.even_columns(false) {
+                cursor = again;
+                continue;
+            }
+            return Some(self.restart_at(cursor, self.above(forced)));
         }
-        self.column_rules();
     }
 
-    fn column_rules(&mut self) {
-        if !self.emit || !self.pg.sect.separator || self.pg.cols.len() < 2 {
-            return;
+    fn go_to(&mut self, cursor: &Cursor) {
+        self.reader = Reader::from(self.text(), cursor.offset);
+    }
+
+    /// What a paragraph after a break keeps of its space before: nothing on a
+    /// new page, unless the document is laid out as Word did before 2013 and
+    /// its author asked for the page (f-office quirks.rs,
+    /// `PageBreakBeforeSpace`).
+    fn above(&self, forced: Forced) -> Option<f32> {
+        (forced != Forced::No && self.sh.settings.compat_mode < 15).then_some(0.0)
+    }
+
+    fn restart_at(&self, cursor: Cursor, above: Option<f32>) -> Restart {
+        Restart {
+            offset: cursor.offset,
+            resume: cursor.resume,
+            row: cursor.row,
+            page: self.st.page + 1,
+            number: self.st.number + 1,
+            section_start: false,
+            notes: [self.notes_on_next(), self.st.notes[1]],
+            above,
+            blank: false,
+            ..self.st.clone()
         }
-        let (top, bottom) = (self.pg.body_top, self.pg.bottom - self.pg.notes_h);
-        for pair in self.pg.cols.windows(2) {
-            let x = (pair[0].1 + pair[1].0) / 2.0;
-            self.pg.back.push(Item {
-                top,
-                bottom,
-                mark: Mark::Line {
-                    from: (x, top),
-                    to: (x, bottom),
-                    width: 0.5,
-                    color: Color::BLACK,
-                    dash: 0,
-                },
+    }
+
+    /// Starts the section whose first block is at `at`: on this page, or by
+    /// saying how the next page starts.
+    fn next_section(&mut self, at: usize) -> Option<Restart> {
+        let next = self.section_props(self.st.section as usize);
+        let kind = next.kind;
+        if kind == BreakKind::Continuous && compatible(&self.pg.sect, &next) {
+            self.begin_continuous(next);
+            return None;
+        }
+        let start = next.page_start.map(i64::from);
+        if kind == BreakKind::NextColumn && next.columns > 1 && self.next_column(Forced::Column) {
+            return None;
+        }
+        let here = Cursor {
+            offset: at,
+            ..Cursor::default()
+        };
+        let last = self.pg.prev.as_ref().map_or(0.0, Previous::space);
+        let mut again = self.restart_at(here, Some(last));
+        again.section_start = true;
+        // The number the section starts with, on the side it asks for.
+        let odd = |number: i64| number % 2 != 0;
+        let wants = match kind {
+            BreakKind::EvenPage => Some(false),
+            BreakKind::OddPage => Some(true),
+            _ => None,
+        };
+        if let Some(side) = wants {
+            let mut number = start.unwrap_or(again.number);
+            if odd(number) != side && start.is_none() {
+                number += 1;
+            }
+            again.blank = odd(number) == odd(self.st.number);
+        }
+        Some(again)
+    }
+
+    fn next_column(&mut self, forced: Forced) -> bool {
+        if self.pg.col + 1 >= self.pg.cols.len() {
+            return false;
+        }
+        if forced == Forced::Column {
+            // Columns the author broke stay as they are.
+            self.balance = None;
+            self.pg.cap = f32::INFINITY;
+        }
+        self.close_box();
+        self.pg.col += 1;
+        self.pg.y = self.pg.col_top;
+        self.pg.at_top = true;
+        self.pg.prev = None;
+        // Below other text of the page the space stays.
+        let low = self.pg.col_top > self.pg.body_top + 0.5;
+        self.st.above = if low { Some(0.0) } else { self.above(forced) };
+        true
+    }
+
+    /// Remembers where the columns of a section start on this page when they
+    /// are to be made equally long.
+    fn watch_columns(&mut self, cursor: &Cursor) {
+        self.balance = None;
+        let section = self.st.section as usize;
+        let on_page = self.section_props(section + 1).kind == BreakKind::Continuous;
+        if self.pg.cols.len() > 1 && on_page && !self.in_notes() {
+            self.balance = Some(Balance {
+                start: self.snapshot(cursor.offset),
+                cursor: cursor.clone(),
+                short: 0.0,
+                enough: f32::INFINITY,
+                settled: false,
             });
         }
     }
 
-    // -------------------------------------------------------- floating
-
-    /// The free span of the column at `y` for a line `height` tall, and the
-    /// `y` the line goes at when objects push it down.
-    pub(super) fn free_range(&self, col: (f32, f32), mut y: f32, height: f32) -> (f32, f32, f32) {
-        for _ in 0..16 {
-            let mut moved = false;
-            let (mut left, mut right) = col;
-            let mut segments: Vec<(f32, f32)> = vec![(left, right)];
-            for excl in &self.pg.floats {
-                let r = excl.rect;
-                if y + height <= r.y || y >= r.y + r.height {
-                    continue;
-                }
-                if excl.wrap == Wrap::TopBottom {
-                    y = r.y + r.height;
-                    moved = true;
-                    break;
-                }
-                let mut next = Vec::new();
-                for (a, b) in segments.drain(..) {
-                    if r.x + r.width <= a || r.x >= b {
-                        next.push((a, b));
-                        continue;
-                    }
-                    if r.x > a {
-                        next.push((a, r.x));
-                    }
-                    if r.x + r.width < b {
-                        next.push((r.x + r.width, b));
-                    }
-                }
-                segments = next;
-            }
-            if moved {
-                continue;
-            }
-            let best = segments
-                .iter()
-                .copied()
-                .max_by(|a, b| (a.1 - a.0).total_cmp(&(b.1 - b.0)));
-            match best {
-                Some((a, b)) if b - a >= 24.0f32.min(col.1 - col.0) => {
-                    left = a;
-                    right = b;
-                    return (left, right, y);
-                }
-                _ => {
-                    // No room beside the object: below it.
-                    let below = self
-                        .pg
-                        .floats
-                        .iter()
-                        .filter(|e| y < e.rect.y + e.rect.height && y + height > e.rect.y)
-                        .map(|e| e.rect.y + e.rect.height)
-                        .fold(y, f32::max);
-                    if below <= y {
-                        return (col.0, col.1, y);
-                    }
-                    y = below;
-                }
-            }
+    /// Takes note of whether the section fitted its columns, and goes back to
+    /// its start when another length is to be tried.
+    fn even_columns(&mut self, fitted: bool) -> Option<Cursor> {
+        let balance = self.balance.as_mut()?;
+        if balance.settled || (!fitted && self.pg.cap.is_infinite()) {
+            self.balance = None;
+            return None;
         }
-        (col.0, col.1, y)
-    }
-
-    fn anchor_rect(
-        &self,
-        drawing: &Drawing,
-        anchor: &Anchor,
-        para_top: f32,
-        line_top: f32,
-    ) -> Rect {
-        let pg = &self.pg;
-        let (col_l, col_r) = pg.cols[pg.col.min(pg.cols.len() - 1)];
-        let margin_l = pg.sect.left + pg.sect.gutter;
-        let margin_r = pg.width - pg.sect.right;
-        let frame_x = |rel: Relative| -> (f32, f32) {
-            match rel {
-                Relative::Page => (0.0, pg.width),
-                Relative::Margin | Relative::InsideMargin | Relative::OutsideMargin => {
-                    (margin_l, margin_r)
-                }
-                Relative::LeftMargin => (0.0, margin_l),
-                Relative::RightMargin => (margin_r, pg.width),
-                _ => (col_l, col_r),
-            }
-        };
-        let frame_y = |rel: Relative| -> (f32, f32) {
-            match rel {
-                Relative::Page => (0.0, pg.height),
-                Relative::Margin => (pg.sect.top, pg.height - pg.sect.bottom),
-                Relative::TopMargin => (0.0, pg.sect.top),
-                Relative::BottomMargin => (pg.height - pg.sect.bottom, pg.height),
-                Relative::Line => (line_top, line_top),
-                _ => (para_top, para_top),
-            }
-        };
-        let (xl, xr) = frame_x(anchor.h.0);
-        let x = match anchor.h.1 {
-            Place::Offset(o) => xl + o,
-            Place::Start | Place::Inside => xl,
-            Place::Center => (xl + xr - drawing.width) / 2.0,
-            Place::End | Place::Outside => xr - drawing.width,
-            _ => xl,
-        };
-        let (yt, yb) = frame_y(anchor.v.0);
-        let y = match anchor.v.1 {
-            Place::Offset(o) => yt + o,
-            Place::Top | Place::Start => yt,
-            Place::Center => (yt + yb - drawing.height) / 2.0,
-            Place::Bottom | Place::End => yb - drawing.height,
-            _ => yt,
-        };
-        Rect {
-            x,
-            y,
-            width: drawing.width,
-            height: drawing.height,
+        if fitted {
+            // What is too tall for a column stands in it all the same, and
+            // must not keep the search from closing in.
+            balance.enough = (self.pg.low - self.pg.col_top).min(self.pg.cap);
+        } else {
+            balance.short = self.pg.cap;
         }
-    }
-
-    // ------------------------------------------------------ paragraphs
-
-    /// Room for the line that sets the notes apart: a single line of the
-    /// default paragraph font, with the rule in its middle.
-    pub(super) fn sep(&self) -> f32 {
-        let flat = self.sh.styles.paragraph(None);
-        flat.rpr.size.unwrap_or(10.0) * 1.17
-    }
-
-    pub(super) fn note_height(&self, id: i64, end: bool, number: u32, width: f32) -> f32 {
-        let key = (id, end, width.to_bits());
-        if let Some(found) = self.sh.note_height_cached(key) {
-            return found;
-        }
-        let Some(blocks) = self.sh.note(id, end, &self.env) else {
-            return 0.0;
+        let cap = if balance.enough - balance.short < EVEN {
+            balance.settled = true;
+            balance.enough + 0.1
+        } else {
+            (balance.enough + balance.short) / 2.0
         };
-        let mut ctx = self.ctx(false);
-        ctx.note_number = Some(number);
-        ctx.note_base = number.saturating_sub(1);
-        let made = self.frag(&blocks, width, &mut ctx);
-        let height = made.height + made.tail;
-        self.sh.note_height_store(key, height);
-        height
+        let cursor = balance.cursor.clone();
+        let balance = self.balance.take()?;
+        self.restore(&balance.start);
+        self.balance = Some(balance);
+        self.pg.cap = cap;
+        self.section_break = false;
+        self.go_to(&cursor);
+        Some(cursor)
     }
 
-    fn text_width(&self) -> f32 {
-        let cols = &self.pg.cols;
-        cols[cols.len() - 1].1 - cols[0].0
+    /// Turns to the endnotes, or from one to the next.
+    fn next_endnote(&mut self) -> bool {
+        let n = self.st.endnote.map_or(0, |n| n + 1);
+        if n == 0 {
+            self.balance = None;
+            self.pg.cap = f32::INFINITY;
+        }
+        let found = self.open_endnote(n);
+        if found && n == 0 {
+            self.endnote_rule(false);
+        }
+        found
+    }
+
+    fn open_endnote(&mut self, n: u32) -> bool {
+        let Some((part, start, number)) = self.sh.endnote(n as usize) else {
+            return false;
+        };
+        self.st.endnote = Some(n);
+        self.env.part = part;
+        self.mark = match number {
+            0 => String::new(),
+            number => self.note_mark(true, number),
+        };
+        self.reader = Reader::from(self.text(), start);
+        true
+    }
+
+    /// The rule above the first endnote, or the longer one above those that go
+    /// on from the page before. Where no line fits below it the notes start
+    /// on the next page.
+    fn endnote_rule(&mut self, goes_on: bool) {
+        let mut y = self.pg.y;
+        self.close_box();
+        if let Some(prev) = self.pg.prev.take() {
+            y += prev.space();
+        }
+        let sep = self.sep();
+        if y + 2.0 * sep > self.limit() {
+            self.pg.y = self.limit();
+            return;
+        }
+        let (left, right) = self.pg.cols[self.pg.col];
+        if self.emit {
+            let width = right - left;
+            let short = width.min(NOTE_RULE);
+            self.separator(left, y, if goes_on { width } else { short });
+        }
+        self.pg.y = y + sep;
+        self.pg.low = self.pg.low.max(self.pg.y);
     }
 
     pub(super) fn place_para(&mut self, para: &Para, resume: u32) -> Placed {
-        let props = para.props.clone();
-        let started_page = self.pg.at_top;
+        let props = &*para.props;
         // An empty paragraph that only carries the end of a section before a
         // continuous one shows nothing, and the spacing carries on (f-office
         // quirks.rs, `ContinuousSectionEnd`).
-        if para.section.is_some()
-            && para.text.is_empty()
-            && para.objects.is_empty()
-            && !started_page
-        {
+        if para.only_ends_section() && !self.pg.at_top {
             let next = self.section_props(self.st.section as usize + 1);
             if next.kind == BreakKind::Continuous {
                 return Placed::Done;
             }
         }
-        if props.page_break_before && resume == 0 && !started_page {
+        if props.page_break_before && resume == 0 && !self.pg.at_top {
             return Placed::Break {
                 resume: 0,
                 row: None,
                 any: false,
-                forced: true,
+                forced: Forced::Page,
             };
         }
-        let mut trial = self.st.counters.clone();
-        let label = if resume == 0 {
-            self.label_for(para, &mut trial)
-        } else {
-            None
-        };
+        let mut counters = self.st.counters.clone();
+        let label = (resume == 0)
+            .then(|| self.label_for(para, &mut counters))
+            .flatten();
         let col = self.pg.cols[self.pg.col];
-        let col_width = col.1 - col.0;
-        let space = if resume > 0 || (self.pg.at_top && !self.st.forced) {
+        let space = if resume > 0 {
             0.0
         } else if self.pg.at_top {
-            gap(None, &props)
+            let left = |above: f32| (gap(None, props) - above).max(0.0);
+            let above = self.st.above.filter(|_| !props.before_auto);
+            above.map_or(0.0, left)
         } else {
-            gap(self.pg.prev.as_ref(), &props)
+            gap(self.pg.prev.as_ref(), props)
         };
-        let top_y = self.pg.y
-            + space
-            + if resume == 0 {
-                border_pad(&props, 0)
-            } else {
-                0.0
-            };
-        // Floating objects take room before the lines are broken.
-        let float_mark = self.pg.floats.len();
-        let mut float_marks: Vec<(Rect, usize)> = Vec::new();
+        let joined = self
+            .pg
+            .prev
+            .as_ref()
+            .filter(|_| resume == 0 && !self.pg.at_top)
+            .and_then(|prev| prev.joins(props));
+        // The foot of a box is left out where the box goes on.
+        let mut y = self.pg.y + space - joined.map_or(0.0, |_| border_pad(props, 2));
+        let floats = self.pg.floats.len();
+        let mut places = Vec::new();
         if resume == 0 {
-            for (index, float) in para.floats.iter().enumerate() {
-                let Some(anchor) = float.drawing.anchor else {
-                    continue;
-                };
-                let rect = self.anchor_rect(&float.drawing, &anchor, top_y, top_y);
-                if anchor.wrap != Wrap::None {
-                    let d = anchor.distance;
-                    self.pg.floats.push(Excl {
-                        rect: Rect {
-                            x: rect.x - d[1],
-                            y: rect.y - d[0],
-                            width: rect.width + d[1] + d[3],
-                            height: rect.height + d[0] + d[2],
-                        },
-                        wrap: anchor.wrap,
-                    });
-                }
-                float_marks.push((rect, index));
-            }
+            y += pad_above(props, joined.is_some());
         }
-        let texts_page = self.texts.clone();
-        let _ = texts_page;
-        let dynamic = super::text::Dynamic {
+        if para.starts_at(resume) {
+            // Floating objects take room before the lines are broken.
+            places = self.anchor_drawings(para, resume, y);
+        }
+        let formats = self.note_formats();
+        let dynamic = Dynamic {
             page: &self.texts.page,
             pages: &self.texts.pages,
             section: &self.texts.section,
             section_pages: &self.texts.section_pages,
+            asked: &self.texts.asked,
             note_base: self.st.notes,
-            note_format: &self.sh.settings.note_format,
-            note_number: None,
+            note_format: [&formats[0], &formats[1]],
+            note_mark: &self.mark,
         };
-        let geom = super::text::ParaGeom {
-            width: col_width,
+        let geom = ParaGeom {
+            width: col.1 - col.0,
             default_tab: self.sh.settings.default_tab,
             grid: self.pg.sect.grid_pitch,
         };
         let mut shaped = Shaped::new(self.sh, para, resume, label.as_ref(), &dynamic, &geom);
-        let mut lines: Vec<(Line, f32)> = Vec::new();
-        let mut carried: std::collections::VecDeque<Line> = std::collections::VecDeque::new();
-        let mut y = top_y;
-        let mut col_index = self.pg.col;
-        let mut committed_any = false;
-        let mut committed_text = resume;
-        let mut first_commit = true;
-        let mut guard = 0;
-        let out = loop {
-            guard += 1;
-            if guard > 200_000 {
-                break Placed::Done;
-            }
-            let colx = self.pg.cols[col_index];
-            let line = match carried.pop_front() {
-                Some(line) => Some(line),
-                None => {
-                    let estimate = lines.last().map_or(12.0, |(l, _)| l.height);
-                    let (left, right, ny) = self.free_range(colx, y, estimate);
-                    y = ny;
-                    shaped.next_line(left - colx.0, right - colx.0, self.emit)
-                }
-            };
-            let Some(line) = line else {
-                break Placed::Done;
-            };
-            let extra_notes = self.notes_height_of(
-                &line.notes,
-                col_width,
-                lines.iter().map(|(l, _)| l.notes.len()).sum::<usize>(),
-            );
-            let limit = self.pg.bottom - self.pg.notes_h - extra_notes;
-            let fits = y + line.fit <= limit + 0.01;
-            let nothing_here =
-                lines.is_empty() && self.pg.at_top && !committed_any && col_index == self.pg.col;
-            if fits || nothing_here {
-                let top = y;
-                y += line.height;
-                let last = line.end == LineEnd::Last && shaped.done();
-                let forced_break = matches!(line.end, LineEnd::PageBreak | LineEnd::ColumnBreak);
-                let end_kind = line.end;
-                lines.push((line, top));
-                if forced_break {
-                    let more = !shaped.done();
-                    let n = lines.len();
-                    let resume_at = lines[n - 1].0.text_end;
-                    self.commit(
-                        para,
-                        &mut lines,
-                        n,
-                        col_index,
-                        top_y,
-                        &float_marks,
-                        &mut first_commit,
-                        &mut trial,
-                        resume,
-                    );
-                    committed_any = true;
-                    committed_text = resume_at;
-                    if end_kind == LineEnd::ColumnBreak && col_index + 1 < self.pg.cols.len() {
-                        self.pg.col = col_index + 1;
-                        col_index += 1;
-                        self.pg.y = self.pg.col_top;
-                        y = self.pg.y;
-                        self.pg.at_top = true;
-                        self.pg.prev = None;
-                        if more {
-                            continue;
-                        }
-                        break Placed::Done;
-                    }
-                    if more || self.has_more_blocks() {
-                        break Placed::Break {
-                            resume: if more { resume_at } else { 0 },
-                            row: None,
-                            any: true,
-                            forced: true,
-                        };
-                    }
-                    break Placed::Done;
-                }
-                if last {
-                    let n = lines.len();
-                    self.commit(
-                        para,
-                        &mut lines,
-                        n,
-                        col_index,
-                        top_y,
-                        &float_marks,
-                        &mut first_commit,
-                        &mut trial,
-                        resume,
-                    );
-                    self.pg.y += border_pad(&props, 2);
-                    break Placed::Done;
-                }
-                continue;
-            }
-            // The line does not fit: decide how many lines stay.
-            let is_last = line.end == LineEnd::Last && shaped.done();
-            let other_content = !self.pg.at_top || committed_any || col_index != self.pg.col;
-            let keep = self.cut_after(&props, &lines, is_last, resume, other_content);
-            let leftover: Vec<Line> = lines.drain(keep..).map(|(l, _)| l).collect();
-            if keep > 0 {
-                let lines_len = lines.len();
-                self.commit(
-                    para,
-                    &mut lines,
-                    lines_len,
-                    col_index,
-                    top_y,
-                    &float_marks,
-                    &mut first_commit,
-                    &mut trial,
-                    resume,
-                );
-                committed_any = true;
-                committed_text = leftover.first().map_or(line.text_end, |_| 0);
-            }
-            let resume_at = if keep == 0 {
-                if committed_any {
-                    committed_text
-                } else {
-                    resume
-                }
-            } else {
-                // The next line starts where the last kept one ended.
-                self.last_end
-            };
-            // Another column, or the next page.
-            if col_index + 1 < self.pg.cols.len() {
-                col_index += 1;
-                self.pg.col = col_index;
-                self.pg.y = self.pg.col_top;
-                self.pg.at_top = true;
-                self.pg.prev = None;
-                y = self.pg.col_top;
-                carried = leftover.into_iter().collect();
-                carried.push_back(line);
-                lines.clear();
-                continue;
-            }
-            if keep == 0 && !committed_any {
-                self.pg.floats.truncate(float_mark);
-            }
-            let _ = committed_text;
-            break Placed::Break {
-                resume: resume_at,
-                row: None,
-                any: keep > 0 || committed_any,
-                forced: false,
-            };
+        let mut flowing = Flowing {
+            para,
+            resume,
+            lines: Vec::new(),
+            places,
+            counters,
+            joined,
         };
-        if matches!(out, Placed::Done) {
-            self.pg.prev = Some(Previous::of(&props));
-            self.pg.at_top = false;
-        }
-        out
-    }
-
-    fn has_more_blocks(&self) -> bool {
-        let mut probe = Reader::from(&self.sh.text, self.reader.position());
+        let mut beside = Beside::default();
         loop {
-            match probe.next() {
-                super::xml::Event::Start(tag) => {
-                    return matches!(tag.local(), "p" | "tbl" | "sdt");
+            let lines = &flowing.lines;
+            let next = beside.next(&self.pg.floats, &mut shaped, col, y, self.emit);
+            let Some((line, at, low)) = next else { break };
+            // Notes of the lines before this one are not placed yet.
+            let earlier = lines.iter().flat_map(|(line, _)| &line.notes);
+            let limit = self.limit() - self.notes_height_of(earlier.chain(&line.notes));
+            let alone = lines.is_empty() && self.pg.at_top;
+            if !alone && at + line.fit > limit + 0.01 {
+                if para.only_ends_section() {
+                    // Word makes no page for it alone.
+                    self.pg.floats.truncate(floats);
+                    return Placed::Done;
                 }
-                super::xml::Event::Empty(_) | super::xml::Event::Text(_) => {}
-                _ => return false,
+                let last = line.end == LineEnd::Last && shaped.done();
+                let kept = cut_after(props, lines, last, resume, !self.pg.at_top);
+                flowing.lines.truncate(kept);
+                let Some((last, _)) = flowing.lines.last() else {
+                    self.pg.floats.truncate(floats);
+                    return Placed::Break {
+                        resume,
+                        row: None,
+                        any: false,
+                        forced: Forced::No,
+                    };
+                };
+                let resume = last.text_end;
+                self.commit(flowing);
+                return Placed::Break {
+                    resume,
+                    row: None,
+                    any: true,
+                    forced: Forced::No,
+                };
             }
-        }
-    }
-
-    fn notes_height_of(&self, notes: &[NoteRef], width: f32, already: usize) -> f32 {
-        if notes.is_empty() {
-            return 0.0;
-        }
-        let mut total = if self.pg.notes.is_empty() && already == 0 {
-            self.sep()
-        } else {
-            0.0
-        };
-        for (n, note) in notes.iter().enumerate() {
-            let number = self.st.notes + self.pg.notes.len() as u32 + already as u32 + n as u32 + 1;
-            total += self.note_height(note.id, note.end, number, width);
-        }
-        total
-    }
-
-    /// How many of `lines` stay on this page when the next one does not fit.
-    fn cut_after(
-        &self,
-        props: &ParaProps,
-        lines: &[(Line, f32)],
-        next_is_last: bool,
-        resume: u32,
-        other_content: bool,
-    ) -> usize {
-        let n = lines.len();
-        if n == 0 {
-            return 0;
-        }
-        if !other_content {
-            return n;
-        }
-        if props.keep_lines && resume == 0 {
-            return 0;
-        }
-        if props.widow {
-            let started_here = resume == 0;
-            if started_here && n == 1 && !(next_is_last && false) {
-                return 0;
-            }
-            if next_is_last && n >= 2 {
-                if n > 2 || !started_here {
-                    return n - 1;
+            y = low;
+            let forced = match line.end {
+                LineEnd::PageBreak => Forced::Page,
+                LineEnd::ColumnBreak => Forced::Column,
+                _ => Forced::No,
+            };
+            let end = line.text_end;
+            flowing.lines.push((line, at));
+            if forced != Forced::No {
+                let more = !shaped.done();
+                self.commit(flowing);
+                let needless = !more
+                    && (para.section.is_some() || !self.more_follows() || self.section_ends_next());
+                if needless {
+                    return Placed::Done;
                 }
-                return 0;
+                return Placed::Break {
+                    resume: if more { end } else { 0 },
+                    row: None,
+                    any: true,
+                    forced,
+                };
             }
         }
-        n
+        self.commit(flowing);
+        self.pg.y += border_pad(props, 2);
+        Placed::Done
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn commit(
-        &mut self,
-        para: &Para,
-        lines: &mut Vec<(Line, f32)>,
-        count: usize,
-        col_index: usize,
-        top_y: f32,
-        floats: &[(Rect, usize)],
-        first: &mut bool,
-        trial: &mut Counters,
-        resume: u32,
-    ) {
-        let col = self.pg.cols[col_index];
-        let item_start = self.pg.items.len();
+    /// Puts the lines of a paragraph on the page.
+    fn commit(&mut self, flowing: Flowing<'_>) {
+        let para = flowing.para;
+        let col = self.pg.cols[self.pg.col];
+        let first_item = self.pg.items.len();
+        let top = flowing.lines.first().map_or(self.pg.y, |line| line.1);
         let mut bottom = self.pg.y;
-        let first_top = lines.first().map_or(top_y, |l| l.1);
-        let mut last_end = resume;
-        for (line, y) in lines.drain(..count) {
-            last_end = line.text_end;
+        let ctx = self.ctx(self.emit);
+        for (line, y) in flowing.lines {
+            bottom = bottom.max(y + line.height);
             if self.emit {
                 let mut marks = line.marks;
                 shift_all(&mut marks, col.0, y);
@@ -1099,59 +917,56 @@ impl<'a> Engine<'a> {
                     item.top = y;
                     item.bottom = y + line.height;
                 }
+                self.fill_drawings(&mut marks, &ctx);
                 self.pg.items.extend(marks);
             }
             for note in &line.notes {
-                let number = self.st.notes + 1;
-                let width = self.text_width();
-                let height = self.note_height(note.id, note.end, number, width);
-                if self.pg.notes.is_empty() {
-                    self.pg.notes_h += self.sep();
-                }
-                self.pg.notes_h += height;
-                self.pg.notes.push(NoteSlot {
-                    id: note.id,
-                    end: note.end,
-                    number,
-                    height,
-                });
-                self.st.notes = number;
+                self.add_note(*note);
             }
-            bottom = y + line.height;
+            if para.props.line_numbers {
+                self.number_line(col, y, line.height);
+            }
         }
-        self.last_end = last_end;
+        let mut closing = Vec::new();
         if self.emit {
-            let width = col.1 - col.0;
-            let decor = self.decor(para, col.0, width, first_top, bottom);
-            self.pg.items.splice(item_start..item_start, decor);
+            let ends = (top, bottom);
+            let (decor, last) = decor(&para.props, col.0, col.1 - col.0, ends, flowing.joined);
+            self.pg.items.splice(first_item..first_item, decor);
+            closing = last;
         }
-        if *first {
-            *first = false;
-            self.st.counters = trial.clone();
-            if resume == 0 {
-                self.record_para(para, first_top);
-                if self.emit {
-                    for (rect, index) in floats {
-                        let drawing = para.floats[*index].drawing.clone();
-                        let behind = drawing.anchor.is_some_and(|a| a.behind);
-                        let mut ctx = self.ctx(true);
-                        let mut out = Vec::new();
-                        self.draw_drawing(&drawing, *rect, &mut ctx, &mut out);
-                        if behind {
-                            self.pg.back.extend(out);
-                        } else {
-                            self.pg.items.extend(out);
-                        }
-                    }
-                }
-            }
+        if flowing.joined.is_none() {
+            self.close_box();
+        }
+        self.st.counters = flowing.counters;
+        if flowing.resume == 0 {
+            self.record_para(para, top);
+        }
+        if self.emit && para.starts_at(flowing.resume) {
+            self.draw_anchored(para, flowing.resume, &flowing.places);
+        }
+        if para.starts_at(flowing.resume) && !flowing.places.is_empty() {
+            self.note_early(para, flowing.resume, &flowing.places, top);
         }
         self.pg.y = bottom;
+        self.pg.low = self.pg.low.max(bottom);
         self.pg.at_top = false;
-        self.pg.prev = Some(Previous::of(&para.props));
+        self.pg.prev = Some(Previous {
+            props: para.props.clone(),
+            open: Some(bottom),
+            closing,
+        });
     }
 
-    fn record_para(&mut self, para: &Para, top: f32) {
+    /// Ends the box around the last paragraph with its rule.
+    pub(super) fn close_box(&mut self) {
+        if let Some(prev) = &mut self.pg.prev {
+            prev.open = None;
+            self.pg.items.append(&mut prev.closing);
+        }
+    }
+
+    /// Notes the bookmarks and the heading of a paragraph.
+    pub(super) fn record_para(&mut self, para: &Para, top: f32) {
         for (_, name) in &para.bookmarks {
             if self.pg.bookmarks.len() < 100_000 {
                 self.pg.bookmarks.push((name.to_string(), top));
@@ -1170,54 +985,51 @@ impl<'a> Engine<'a> {
             }
         }
     }
+}
 
-    pub(super) fn decor(
-        &self,
-        para: &Para,
-        x: f32,
-        width: f32,
-        top: f32,
-        bottom: f32,
-    ) -> Vec<Item> {
-        let props = &para.props;
-        let has_border = props.borders[..4].iter().flatten().any(|b| b.visible());
-        if props.shade.is_none() && !has_border {
-            return Vec::new();
-        }
-        let left = x + props.ind_start.min(props.ind_start + props.first);
-        let right = x + width - props.ind_end;
-        let pad = |side: usize| props.borders[side].map_or(0.0, |b| b.space + b.width);
-        let (t, b) = (top - pad(0), bottom + pad(2));
-        let (l, r) = (left - pad(1), right + pad(3));
-        let mut decor = Vec::new();
-        if let Some(color) = props.shade {
-            decor.push(Item {
-                top: t,
-                bottom: b,
-                mark: Mark::Rect {
-                    rect: Rect {
-                        x: l,
-                        y: t,
-                        width: (r - l).max(0.0),
-                        height: (b - t).max(0.0),
-                    },
-                    color,
-                },
-            });
-        }
-        let sides = [
-            (0, (l, t), (r, t)),
-            (2, (l, b), (r, b)),
-            (1, (l, t), (l, b)),
-            (3, (r, t), (r, b)),
-        ];
-        for (side, from, to) in sides {
-            if let Some(border) = props.borders[side] {
-                border_marks(&border, from, to, t, b, &mut decor);
-            }
-        }
-        decor
+/// A paragraph on its way onto the page.
+struct Flowing<'p> {
+    para: &'p Para,
+    resume: u32,
+    lines: Vec<(Line, f32)>,
+    /// Where its anchored drawings go.
+    places: Vec<Rect>,
+    counters: Counters,
+    /// Where the text of the paragraph above ends, when both stand in one box.
+    joined: Option<f32>,
+}
+
+/// How many of `lines` stay on this page when the next one does not fit.
+fn cut_after(
+    props: &ParaProps,
+    lines: &[(Line, f32)],
+    next_is_last: bool,
+    resume: u32,
+    other_content: bool,
+) -> usize {
+    let n = lines.len();
+    if !other_content {
+        return n;
     }
+    let starts_here = resume == 0;
+    if props.keep_lines && starts_here {
+        return 0;
+    }
+    if props.widow {
+        if starts_here && n == 1 {
+            return 0;
+        }
+        if next_is_last && n >= 2 {
+            return if n > 2 || !starts_here { n - 1 } else { 0 };
+        }
+    }
+    n
+}
+
+/// The same above it: in the box of the paragraph above, for the line that
+/// stands between the two.
+pub(super) fn pad_above(props: &ParaProps, joined: bool) -> f32 {
+    border_pad(props, if joined { 4 } else { 0 })
 }
 
 /// Room a paragraph's border takes beside its text: the gap and the line.
@@ -1226,6 +1038,3 @@ pub(super) fn border_pad(props: &ParaProps, side: usize) -> f32 {
         .filter(|b| b.visible())
         .map_or(0.0, |b| b.space + b.width)
 }
-
-#[allow(dead_code)]
-fn unused(_: Arc<()>) {}

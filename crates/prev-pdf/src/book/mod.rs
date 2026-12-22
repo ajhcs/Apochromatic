@@ -895,6 +895,7 @@ impl PageSource for Book {
         Ok(MadePage {
             pdf: self.pdf(&[page])?,
             links: Vec::new(),
+            settled: true,
         })
     }
 

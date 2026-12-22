@@ -693,6 +693,7 @@ impl PageSource for Dvi {
         Ok(MadePage {
             pdf: self.made(&[page], false)?,
             links: Vec::new(),
+            settled: true,
         })
     }
 

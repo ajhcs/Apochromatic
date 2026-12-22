@@ -610,6 +610,12 @@ impl Face {
             .flatten()
     }
 
+    /// How wide a glyph is by itself, as a share of the font size.
+    pub fn advance(&self, glyph: u16) -> Option<f32> {
+        let units = self.with_parsed(|face| face.glyph_hor_advance(GlyphId(glyph)))??;
+        Some(f32::from(units) / f32::from(self.units_per_em.max(1)))
+    }
+
     /// The outline of a glyph, for letters drawn as shapes. Lengths are shares
     /// of the font size and `y` is up. `None` for one that shows nothing.
     pub fn outline(&self, glyph: u16) -> Option<Vec<Stroke>> {
@@ -719,7 +725,7 @@ fn shape_features(
     buffer.guess_segment_properties();
     let shaped = rustybuzz::shape(face, features, buffer);
     let em = face.units_per_em().max(1) as f32;
-    shaped
+    let mut glyphs: Vec<Glyph> = shaped
         .glyph_infos()
         .iter()
         .zip(shaped.glyph_positions())
@@ -730,7 +736,14 @@ fn shape_features(
             x: position.x_offset as f32 / em,
             y: position.y_offset as f32 / em,
         })
-        .collect()
+        .collect();
+    // With kerning off, rustybuzz 0.20 leaves text that runs from the right
+    // the wrong way round for each `kern` table of the font.
+    let ends = glyphs.first().zip(glyphs.last());
+    if right_to_left && ends.is_some_and(|(first, last)| first.cluster < last.cluster) {
+        glyphs.reverse();
+    }
+    glyphs
 }
 
 impl std::fmt::Debug for Face {
@@ -753,6 +766,15 @@ mod tests {
     use super::*;
 
     const ROBOTO: &[u8] = BUNDLED_REGULAR;
+
+    #[test]
+    fn text_from_the_right_comes_in_the_order_it_is_drawn() {
+        let face = Face::from_bytes("Test", ROBOTO.to_vec(), Style::default()).unwrap();
+        let clusters =
+            |glyphs: Vec<Glyph>| -> Vec<u32> { glyphs.iter().map(|glyph| glyph.cluster).collect() };
+        assert_eq!(clusters(face.shape_plain("abc", true)), [2, 1, 0]);
+        assert_eq!(clusters(face.shape_plain("abc", false)), [0, 1, 2]);
+    }
 
     fn book_with_roboto() -> (tempfile::TempDir, FontBook) {
         let dir = tempfile::tempdir().unwrap();

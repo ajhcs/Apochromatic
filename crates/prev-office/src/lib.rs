@@ -41,7 +41,7 @@ impl std::fmt::Display for Error {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Invalid(reason) => formatter.write_str(reason),
-            Self::Encrypted => formatter.write_str("the presentation is password protected"),
+            Self::Encrypted => formatter.write_str("the file is password protected"),
         }
     }
 }

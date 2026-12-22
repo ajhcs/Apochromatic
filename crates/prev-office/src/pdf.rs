@@ -1652,15 +1652,14 @@ impl Canvas {
         let mut clusters: Option<Vec<u32>> = None;
         let mut given: Vec<u32> = Vec::new();
         for glyph in glyphs {
-            let width = (glyph.advance * 1000.0).round().clamp(0.0, 65535.0);
-            let width = if glyph.advance.is_finite() {
-                width as u32
-            } else {
-                0
-            };
-            let info = used.glyphs.entry(glyph.id).or_insert(GlyphInfo {
-                width,
-                text: String::new(),
+            let info = used.glyphs.entry(glyph.id).or_insert_with(|| {
+                // The font's own width, not that of the glyph here, which
+                // may be spaced out: other pages share the list of widths.
+                let width = face.advance(glyph.id).unwrap_or(glyph.advance);
+                GlyphInfo {
+                    width: (finite_or_zero(width) * 1000.0).round().clamp(0.0, 65535.0) as u32,
+                    text: String::new(),
+                }
             });
             if !info.text.is_empty() || given.contains(&glyph.cluster) {
                 continue;
@@ -2327,11 +2326,14 @@ mod tests {
             x: 0.0,
             y,
         };
-        // "fi" as one ligature glyph, then a kerned pair, then a raised glyph.
+        // As the list of widths has them, in whole thousandths.
+        let own = |id| (face.advance(id).expect("a width") * 1000.0).round() / 1000.0;
+        // "fi" as one ligature glyph, then a pair, then a raised glyph after
+        // one that is spaced out.
         let glyphs = [
-            glyph(5, 0, 0.5, 0.0),
-            glyph(6, 2, 0.5, 0.0),
-            glyph(7, 3, 0.5, 0.0),
+            glyph(5, 0, own(5), 0.0),
+            glyph(6, 2, own(6), 0.0),
+            glyph(7, 3, 1.5 - own(5) - own(6), 0.0),
             glyph(8, 4, 0.5, 0.25),
         ];
         let mut canvas = Pdf::new().page(100.0, 100.0);
@@ -2343,7 +2345,8 @@ mod tests {
         assert!(content.contains("1 0 0.212557 -1 20 47.5 Tm\n[<0008>] TJ"));
         let used = &canvas.fonts[&face.id];
         assert_eq!(used.glyphs[&5].text, "fi");
-        assert_eq!(used.glyphs[&5].width, 500);
+        let widths = [5, 7].map(|id| used.glyphs[&id].width);
+        assert_eq!(widths, [5, 7].map(|id| (own(id) * 1000.0).round() as u32));
     }
 
     #[test]
