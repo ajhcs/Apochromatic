@@ -17,8 +17,8 @@ Copied from crates.io and wired in with `[patch.crates-io]` in the root
 
 **Why:** winit 0.30 has no file drag and drop on Wayland, and Hyprland
 delivers drag events only to the first `wl_data_device` a client creates.
-iced's clipboard creates that device, so a second device in prev would never
-see a drag.
+iced's clipboard creates that device, so a second device in Apochromatic would
+never see a drag.
 
 **Change:** `src/dnd.rs` is new, and `src/state.rs` (whose drag hooks are
 empty upstream) now handles drag and drop both ways, reported to a handler
@@ -42,16 +42,16 @@ installed with `smithay_clipboard::dnd::set_drag_handler`:
 
 **Change:** `src/lib.rs` shares one worker among all `Clipboard`s on a
 display, and dropping them no longer stops it; `smithay_clipboard::shutdown`
-does, and prev calls it just before exiting, while the Wayland connection
+does, and Apochromatic calls it just before exiting, while the Wayland connection
 is still open.
 
 **Why:** iced makes a clipboard per window and drops it with the window.
-When prev replaced its start window with a document window, the worker
+When Apochromatic replaced its start window with a document window, the worker
 released its data devices just as Hyprland sent them a new selection
 offer. libwayland discards events for destroyed objects without taking
 the server-allocated ids they carry, so the next offer's id left a gap in
 its object map ("not a valid new object id"), and the connection, and
-prev, ended.
+Apochromatic, ended.
 
 Clipboard behaviour is otherwise unchanged. The full diff is
 `smithay-clipboard-dnd.patch` (`diff -ruN` of `src/` against the crates.io
@@ -66,7 +66,7 @@ equivalent drag API.
 Patched for right to left text input and pick lists; the copy lives
 in [scramble-ui](https://github.com/scrambletools/scramble-ui), with its
 notes in its `vendor/PATCHES.md`. The root `Cargo.toml` patches it from
-the same scramble-ui commit prev depends on, so they move together.
+the same scramble-ui commit Apochromatic depends on, so they move together.
 
 ## iced_graphics 0.14.0
 
@@ -77,7 +77,7 @@ right to left text. License: MIT (see its `LICENSE`).
 laid all of them out again at the size of the window: a 6 MB text took 2 GB
 of memory and many seconds.
 
-**Change:** `src/text/editor.rs`, marked `prev:`:
+**Change:** `src/text/editor.rs`, marked `Apochromatic:`:
 
 - The lines of a new editor are made without shaping any, without copying the
   whole text and without holding the font system.
@@ -90,7 +90,7 @@ of memory and many seconds.
   Copying joins them, and the source editor makes such a text read only.
 
 **Updating:** copy the crate again from the new scramble-ui commit and make
-the changes marked `prev:`.
+the changes marked `Apochromatic:`.
 
 Also for starting quickly, see docs/PREVIEW-PERFORMANCE.md:
 
@@ -107,7 +107,7 @@ Also for starting quickly, see docs/PREVIEW-PERFORMANCE.md:
 
 ## iced_renderer 0.14.0
 
-The crates.io release with one change, marked `prev:` in the source. On
+The crates.io release with one change, marked `Apochromatic:` in the source. On
 Windows, when no renderer is asked for with `ICED_BACKEND`, the secondary
 renderer (tiny-skia) draws every window from its first frame. The primary
 compositor (wgpu) takes far more memory, so it is made, on a thread of its
@@ -124,7 +124,7 @@ GPU fails, the secondary renderer stays. Other systems start as before.
 
 ## iced_tiny_skia 0.14.1
 
-The crates.io release with these changes, marked `prev:` in the source:
+The crates.io release with these changes, marked `Apochromatic:` in the source:
 
 - `src/engine.rs`: a shadow is worked out only for the part being drawn and
   not under an opaque quad. It used to be drawn over the whole window for
@@ -163,7 +163,7 @@ keeps to itself:
   when the state is made) it looks up what that layout types on the
   three letter rows.
 - `src/platform/keyboard_layout.rs` (new): `letters()` returns those
-  letters. prev tells the layout's direction from their script
+  letters. Apochromatic tells the layout's direction from their script
   (`crates/prev/src/input.rs`), so it needs no list of layout names.
 - `src/platform_impl/linux/wayland/window/mod.rs` and
   `event_loop/mod.rs`: when `request_inner_size` changes a floating
@@ -171,7 +171,7 @@ keeps to itself:
   `Resized` with the new size before the window's next redraw, as it
   does after the compositor configures the window. iced throws away the
   size `request_inner_size` returns and draws at the size `Resized` gave
-  it, so a window prev resized, through `set_window` or to fit the
+  it, so a window Apochromatic resized, through `set_window` or to fit the
   monitor, showed its old frame stretched to the new size (seen under
   labwc on Raspberry Pi OS).
 - `src/platform_impl/linux/wayland/event_loop/mod.rs`: a window the
@@ -184,27 +184,27 @@ keeps to itself:
   mode on Wayland.
 - `src/platform_impl/macos/app_state.rs`: the application delegate
   implements `application:openURLs:` and hands the file paths to
-  `src/platform/open_files.rs` (new), which keeps them until prev sets a
+  `src/platform/open_files.rs` (new), which keeps them until Apochromatic sets a
   handler; `Cargo.toml` adds the `NSURL` feature it needs.
 - `src/platform_impl/macos/window_delegate.rs`: the window's dragging
   destination methods (and `draggingUpdated:`, which it adds) hand the
   `NSWindow` and the `NSDraggingInfo` to a hook in
-  `src/platform/drag_drop.rs` (new) when prev has set one, and return
-  its drag operation; without a hook they behave as before. prev reads
+  `src/platform/drag_drop.rs` (new) when Apochromatic has set one, and return
+  its drag operation; without a hook they behave as before. Apochromatic reads
   the drag's pasteboard with its own bindings (`crates/prev/src/dnd_macos.rs`).
 - `src/platform/mod.rs`: the new modules.
 - `src/platform_impl/macos/app_state.rs`: winit's default menu goes up
-  only when the application has none, since iced starts prev, which puts
+  only when the application has none, since iced starts Apochromatic, which puts
   up its menu bar, before winit's launch handler runs.
 - `src/platform_impl/macos/view.rs`: the view answers `cut:`, `copy:`,
   `paste:` and `selectAll:` from the menu bar by handing the application
   the Command key press, the one that chose the item or, when it was
   chosen with the mouse, one made for it; without this, the menu's key
-  equivalents would keep those keys from prev's text fields.
+  equivalents would keep those keys from Apochromatic's text fields.
 - `src/platform_impl/macos/window_delegate.rs` and `view.rs`: a new
   cursor is also set straight away when the pointer is over the view.
   winit sets it through cursor rects alone, which AppKit applies only
-  when the mouse moves and not while a button is held, so a cursor prev
+  when the mouse moves and not while a button is held, so a cursor Apochromatic
   sets on a key press or as a drag starts waited for the pointer to
   move.
 - `src/platform_impl/macos/window_delegate.rs`: each window also
@@ -215,7 +215,7 @@ keeps to itself:
   system.
 - `src/window.rs`: `set_cursor` shows the standard arrow for
   `CursorIcon::Pointer`, `CursorIcon::Grab` and `CursorIcon::Grabbing`.
-  prev uses no hand cursors, and iced's own widgets, such as buttons,
+  Apochromatic uses no hand cursors, and iced's own widgets, such as buttons,
   checkboxes, menus and sliders, ask for them; this one place catches
   them all, on every system.
 - `src/platform_impl/windows/hidden.rs` (new), and its uses in `window.rs`,

@@ -29,7 +29,7 @@ pub enum Renderer<A, B> {
     Secondary(Software<A, B>),
 }
 
-/// prev: the secondary renderer, with what a window needs to move over to
+/// Apochromatic: the secondary renderer, with what a window needs to move over to
 /// the primary one while that is still possible.
 #[derive(Debug)]
 pub struct Software<A, B> {
@@ -42,14 +42,14 @@ pub struct Software<A, B> {
 }
 
 impl<A, B> Renderer<A, B> {
-    /// prev: says that a window that will want the primary renderer is about
+    /// Apochromatic: says that a window that will want the primary renderer is about
     /// to open, so that it is made as soon as there is a window to make it
     /// for, rather than when the new one draws.
     pub fn expect_primary() {
         warming::expect(true);
     }
 
-    /// prev: has the window this draws move over to the primary renderer.
+    /// Apochromatic: has the window this draws move over to the primary renderer.
     /// Called while drawing. A window that never does stays on the
     /// secondary one, and costs no graphics device.
     pub fn want_primary(&mut self) {
@@ -337,12 +337,12 @@ where
     Primary(A),
     /// The secondary (or fallback) compositing option.
     Secondary(B),
-    /// prev: the secondary option draws every window until it has moved
+    /// Apochromatic: the secondary option draws every window until it has moved
     /// over to the primary one, which only those do that want it.
     Paired(B, Pair<A>),
 }
 
-/// prev: the primary compositor beside the secondary one.
+/// Apochromatic: the primary compositor beside the secondary one.
 #[derive(Debug)]
 pub struct Pair<A> {
     gpu: Gpu<A>,
@@ -364,7 +364,7 @@ impl<A: graphics::Compositor> Pair<A> {
 /// It works analogously to [`Renderer`].
 pub enum Surface<A, B> {
     /// The primary surface option.
-    /// prev: with what counts the surfaces, if they are counted.
+    /// Apochromatic: with what counts the surfaces, if they are counted.
     Primary(A, Option<Arc<()>>),
     /// The secondary (or fallback) surface option.
     Secondary(B, SharedWindow),
@@ -385,7 +385,7 @@ where
     A::Renderer: image::Renderer<Handle = image::Handle>,
     B: graphics::Compositor,
 {
-    /// prev: draws with `B`, and makes `A` once a window wants it.
+    /// Apochromatic: draws with `B`, and makes `A` once a window wants it.
     async fn paired(
         settings: graphics::Settings,
         display: impl compositor::Display + Clone,
@@ -412,7 +412,7 @@ where
     }
 }
 
-/// prev: moves a window over to the primary renderer when that holds all
+/// Apochromatic: moves a window over to the primary renderer when that holds all
 /// the window's pictures, and says whether it did.
 fn move_over<A>(
     primary: &mut A,
@@ -487,7 +487,7 @@ where
             .unwrap_or_default();
 
         if candidates.is_empty() {
-            // prev: nobody asked for a renderer, so do not wait for the GPU.
+            // Apochromatic: nobody asked for a renderer, so do not wait for the GPU.
             if let Some(compositor) = Self::paired(
                 settings,
                 display.clone(),

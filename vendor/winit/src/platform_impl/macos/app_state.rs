@@ -73,7 +73,7 @@ declare_class!(
             self.will_terminate(notification)
         }
 
-        // prev: files Finder, the Dock or `open` hand the app, at launch
+        // Apochromatic: files Finder, the Dock or `open` hand the app, at launch
         // and while it runs.
         #[method(application:openURLs:)]
         fn app_open_urls(&self, _application: &NSApplication, urls: &NSArray<NSURL>) {
@@ -151,7 +151,7 @@ impl ApplicationDelegate {
         #[allow(deprecated)]
         app.activateIgnoringOtherApps(self.ivars().activate_ignoring_other_apps);
 
-        // prev: only when the application has no menu yet; iced starts
+        // Apochromatic: only when the application has no menu yet; iced starts
         // the application, which may put up its own, before this runs.
         if self.ivars().default_menu && unsafe { app.mainMenu() }.is_none() {
             // The menubar initialization should be before the `NewEvents` event, to allow

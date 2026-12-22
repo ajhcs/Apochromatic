@@ -704,7 +704,7 @@ fn new_window(
 }
 
 impl WindowDelegate {
-    /// prev: hands a dragging destination call to the application's hook,
+    /// Apochromatic: hands a dragging destination call to the application's hook,
     /// if one is set.
     fn drag_hook(
         &self,

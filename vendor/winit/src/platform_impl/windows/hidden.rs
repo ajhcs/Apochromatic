@@ -1,4 +1,4 @@
-//! prev: windows that are made but never shown, to measure the app on a computer someone is using.
+//! Apochromatic: windows that are made but never shown, to measure the app on a computer someone is using.
 //!
 //! While `APOCHROMATIC_HIDDEN` is set, whatever its value, nothing here shows, focuses or flashes a
 //! window, sends keys or opens a menu. Windows does not paint a hidden window, so a redraw is

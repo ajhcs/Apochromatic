@@ -27,9 +27,9 @@ struct Internal {
     bounds: Size,
     topmost_line_changed: Option<usize>,
     version: text::Version,
-    /// prev: where the last click went down, for a drag from it: the cursor there, its visual line and the x.
+    /// Apochromatic: where the last click went down, for a drag from it: the cursor there, its visual line and the x.
     pressed: Option<(cosmic_text::Cursor, usize, f32)>,
-    /// prev: the line at the top when the lines out of view were last let go.
+    /// Apochromatic: the line at the top when the lines out of view were last let go.
     kept_at: usize,
 }
 
@@ -99,7 +99,7 @@ impl editor::Editor for Editor {
             line_height: 1.0,
         });
 
-        // prev: the lines are made here and not by the buffer, which copies the whole text twice and holds the fonts
+        // Apochromatic: the lines are made here and not by the buffer, which copies the whole text twice and holds the fonts
         // meanwhile. They are laid out as they come into view.
         buffer.lines = lines_of(text);
 
@@ -137,7 +137,7 @@ impl editor::Editor for Editor {
     }
 
     fn copy(&self) -> Option<String> {
-        // prev: the parts of a long line are one line.
+        // Apochromatic: the parts of a long line are one line.
         let editor = &self.internal().editor;
         let (start, end) = editor.selection_bounds()?;
         let lines = &buffer_from_editor(editor).lines;
@@ -175,7 +175,7 @@ impl editor::Editor for Editor {
         let cursor = match internal.editor.selection_bounds() {
             Some((start, end)) => {
                 let line_height = buffer.metrics().line_height;
-                // prev: only the part in view, as lines out of it are not laid out.
+                // Apochromatic: only the part in view, as lines out of it are not laid out.
                 let first = start.line.max(buffer.scroll().line);
                 let selected_lines = (end.line + 1).saturating_sub(first);
 
@@ -244,7 +244,7 @@ impl editor::Editor for Editor {
                         layout.len().saturating_sub(1),
                         layout.last().map(|line| line.w).unwrap_or(0.0),
                     ));
-                // prev: a caret at a right to left line's start is on the right edge, where it would be cut off.
+                // Apochromatic: a caret at a right to left line's start is on the right edge, where it would be cut off.
                 let offset = offset.min((width - 1.0).max(0.0));
 
                 Selection::Caret(Point::new(
@@ -299,7 +299,7 @@ impl editor::Editor for Editor {
             let editor = &mut internal.editor;
             let cursor = editor.cursor();
 
-            // prev: anything but the mouse ends what a click started.
+            // Apochromatic: anything but the mouse ends what a click started.
             if !matches!(
                 action,
                 Action::Click(_) | Action::Drag(_) | Action::Scroll { .. }
@@ -329,7 +329,7 @@ impl editor::Editor for Editor {
                             }
                             // Other motions simply move the cursor to one end of the selection
                             _ => {
-                                // prev: on a right to left line, the end of the selection is on the left.
+                                // Apochromatic: on a right to left line, the end of the selection is on the left.
                                 let rtl = reads_right_to_left(
                                     buffer_from_editor(editor),
                                     editor.cursor().line,
@@ -416,7 +416,7 @@ impl editor::Editor for Editor {
 
                     match edit {
                         Edit::Insert(c) => {
-                            // prev: a letter typed beside a word in the other direction shows at the caret.
+                            // Apochromatic: a letter typed beside a word in the other direction shows at the caret.
                             if editor.selection_bounds().is_none()
                                 && let Some(cursor) = typing_at(
                                     buffer_from_editor(editor),
@@ -432,7 +432,7 @@ impl editor::Editor for Editor {
                                 cosmic_text::Action::Insert(c),
                             );
 
-                            // prev: the caret stays beside the character just typed, where the next one goes.
+                            // Apochromatic: the caret stays beside the character just typed, where the next one goes.
                             let cursor = editor.cursor();
                             editor.set_cursor(cosmic_text::Cursor {
                                 affinity: cosmic_text::Affinity::Before,
@@ -489,7 +489,7 @@ impl editor::Editor for Editor {
                 Action::Click(position) => {
                     editor.set_selection(cosmic_text::Selection::None);
 
-                    // prev: cosmic-text places a click by the line's direction, not the character's.
+                    // Apochromatic: cosmic-text places a click by the line's direction, not the character's.
                     let target = hit_at(buffer_from_editor(editor), position);
                     internal.pressed = target
                         .map(|(cursor, visual)| (cursor, visual, position.x));
@@ -507,7 +507,7 @@ impl editor::Editor for Editor {
                             | cosmic_text::Selection::Normal(_)
                     );
 
-                    // prev: a drag selects what it goes over, as it shows, where the text changes direction.
+                    // Apochromatic: a drag selects what it goes over, as it shows, where the text changes direction.
                     let selection = match (internal.pressed, target) {
                         (Some(from), Some((to, visual))) if plain => {
                             Some(swept(buffer, from, (to, visual, position.x)))
@@ -553,7 +553,7 @@ impl editor::Editor for Editor {
                         editor.set_selection(cosmic_text::Selection::None);
                     }
                 }
-                // prev: a scroll over many screens goes by the lines, not laying out all it passes.
+                // Apochromatic: a scroll over many screens goes by the lines, not laying out all it passes.
                 Action::Scroll { lines }
                     if lines.unsigned_abs() as usize
                         > 4 * rows(bounds, buffer_from_editor(editor)) =>
@@ -664,7 +664,7 @@ impl editor::Editor for Editor {
                 internal.topmost_line_changed = Some(0);
             }
 
-            // prev: the size and metrics change together, as either alone lays out lines out of view.
+            // Apochromatic: the size and metrics change together, as either alone lays out lines out of view.
             let metrics = buffer.metrics();
             let new_line_height = new_line_height.to_absolute(new_size);
 
@@ -705,7 +705,7 @@ impl editor::Editor for Editor {
 
             internal.editor.shape_as_needed(font_system.raw(), false);
 
-            // prev: the caret is measured even out of view.
+            // Apochromatic: the caret is measured even out of view.
             let line = internal.editor.cursor().line;
             let buffer = buffer_mut_from_editor(&mut internal.editor);
             let _ = buffer.line_layout(font_system.raw(), line);
@@ -875,7 +875,7 @@ fn highlight_line(
     let rtl = line.shape_opt().is_some_and(|shape| shape.rtl);
     let count = layout.len();
 
-    // prev: glyphs are in visual order, so a selection is drawn over each selected run of characters as shown.
+    // Apochromatic: glyphs are in visual order, so a selection is drawn over each selected run of characters as shown.
     layout.iter().enumerate().map(move |(index, visual_line)| {
         let mut spans: Vec<(f32, f32)> = Vec::new();
         for cell in cells(line.text(), &visual_line.glyphs) {
@@ -890,7 +890,7 @@ fn highlight_line(
             }
         }
 
-        // prev: where the selection goes on past the line's end, it reaches the edge the line ends at.
+        // Apochromatic: where the selection goes on past the line's end, it reaches the edge the line ends at.
         let end = visual_line.glyphs.iter().map(|glyph| glyph.end).max();
         let goes_on = if index + 1 == count {
             through
@@ -1511,15 +1511,15 @@ fn move_visually<'buffer>(
     }
 }
 
-/// prev: a longer line, in bytes, is laid out in parts, as laying it out takes 300 times its size in memory.
+/// Apochromatic: a longer line, in bytes, is laid out in parts, as laying it out takes 300 times its size in memory.
 const LONGEST_LINE: usize = 128 * 1024;
 const PART: usize = 8 * 1024;
 
-/// prev: how much out of view stays laid out, before it and after it.
+/// Apochromatic: how much out of view stays laid out, before it and after it.
 const KEPT_LINES: usize = 200;
 const KEPT_BYTES: usize = 200 * 1024;
 
-/// prev: the lines of `text`, divided as the buffer does it.
+/// Apochromatic: the lines of `text`, divided as the buffer does it.
 fn lines_of(text: &str) -> Vec<cosmic_text::BufferLine> {
     use cosmic_text::LineEnding;
 
@@ -1562,14 +1562,14 @@ fn lines_of(text: &str) -> Vec<cosmic_text::BufferLine> {
     lines
 }
 
-/// prev: how many rows fit in view.
+/// Apochromatic: how many rows fit in view.
 fn rows(bounds: Size, buffer: &cosmic_text::Buffer) -> usize {
     let rows = bounds.height / buffer.metrics().line_height;
 
     if rows >= 1.0 { rows.min(1000.0) as usize } else { 50 }
 }
 
-/// prev: takes the view near a cursor far below it, as all the lines in between are laid out otherwise.
+/// Apochromatic: takes the view near a cursor far below it, as all the lines in between are laid out otherwise.
 fn approach(editor: &mut cosmic_text::Editor<'static>, bounds: Size) {
     let line = editor.cursor().line;
     let buffer = buffer_mut_from_editor(editor);
@@ -1580,7 +1580,7 @@ fn approach(editor: &mut cosmic_text::Editor<'static>, bounds: Size) {
     }
 }
 
-/// prev: lets go of how lines far out of view are laid out, except the cursor's.
+/// Apochromatic: lets go of how lines far out of view are laid out, except the cursor's.
 fn forget(
     buffer: &mut cosmic_text::Buffer,
     cursor: usize,
@@ -1650,7 +1650,7 @@ fn visual_lines_offset(line: usize, buffer: &cosmic_text::Buffer) -> i32 {
     let visual_lines_offset: usize = buffer.lines[start..]
         .iter()
         .take(end - start)
-        // prev: a line not laid out takes at least one.
+        // Apochromatic: a line not laid out takes at least one.
         .map(|line| line.layout_opt().map_or(1, Vec::len))
         .sum();
 

@@ -78,7 +78,7 @@ impl Engine {
                 .into_iter()
                 .map(|radius| radius * transformation.scale_factor())
                 .collect::<Vec<_>>();
-            // prev: only the part being drawn. The rest was drawn before,
+            // Apochromatic: only the part being drawn. The rest was drawn before,
             // and a shadow over it once more made it darker each time.
             let shadow_bounds = shadow_bounds
                 .intersection(&clip_bounds)
@@ -90,7 +90,7 @@ impl Engine {
                 shadow_bounds.width,
                 shadow_bounds.height,
             );
-            // prev: what the quad covers needs no shadow worked out.
+            // Apochromatic: what the quad covers needs no shadow worked out.
             let covered = covered_by(quad, background, &fill_border_radius)
                 .map(|covered| covered * transformation);
             let half_width = physical_bounds.width / 2.0;
@@ -593,7 +593,7 @@ impl Engine {
                     return;
                 }
 
-                // prev: nearly every picture.
+                // Apochromatic: nearly every picture.
                 if image.rotation.0 == 0.0
                     && image.opacity >= 1.0
                     && image.border_radius == Default::default()
@@ -692,7 +692,7 @@ impl Engine {
     }
 }
 
-/// prev: the part of a quad that surely hides what is under it: its inside,
+/// Apochromatic: the part of a quad that surely hides what is under it: its inside,
 /// away from the soft edge and the round corners.
 fn covered_by(
     quad: &Quad,

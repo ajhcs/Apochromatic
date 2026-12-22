@@ -20,7 +20,7 @@ use crate::platform_impl::common::xkb::{make_string_with, XKBH};
 pub struct XkbState {
     state: NonNull<xkb_state>,
     modifiers: ModifiersState,
-    // prev: the keymap the state was made from, which lives as long as the
+    // Apochromatic: the keymap the state was made from, which lives as long as the
     // state, to read what the active layout types.
     keymap: *mut xkb_keymap,
 }
@@ -49,7 +49,7 @@ impl XkbState {
         this
     }
 
-    /// prev: publishes the letters the active layout types, for
+    /// Apochromatic: publishes the letters the active layout types, for
     /// `winit::platform::keyboard_layout`.
     fn publish_layout_letters(&mut self) {
         let layout = unsafe {

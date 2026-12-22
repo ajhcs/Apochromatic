@@ -153,7 +153,7 @@ impl Window {
         // NOTE: mark that we requested a redraw to handle requests during `WM_PAINT` handling.
         let asked =
             mem::replace(&mut self.window_state.lock().unwrap().redraw_requested, true);
-        // prev: a hidden window is not painted; one message at a time asks for it.
+        // Apochromatic: a hidden window is not painted; one message at a time asks for it.
         if hidden::is_on() {
             if !asked {
                 hidden::post_redraw(self.hwnd());
@@ -707,7 +707,7 @@ impl Window {
 
     #[inline]
     pub fn set_fullscreen(&self, fullscreen: Option<Fullscreen>) {
-        // prev: this would show the window and could change the display's mode.
+        // Apochromatic: this would show the window and could change the display's mode.
         if hidden::is_on() {
             return;
         }
@@ -1553,7 +1553,7 @@ pub(crate) unsafe fn set_skip_taskbar(hwnd: HWND, skip: bool) {
 }
 
 unsafe fn force_window_active(handle: HWND) {
-    // prev: neither the keys nor the focus.
+    // Apochromatic: neither the keys nor the focus.
     if hidden::is_on() {
         return;
     }

@@ -13,7 +13,7 @@ diff -ruN '--exclude=hand_cursors' a/src/platform/drag_drop.rs b/src/platform/dr
 --- a/src/platform/drag_drop.rs	1969-12-31 16:00:00.000000000 -0800
 +++ b/src/platform/drag_drop.rs	2026-09-30 12:11:28.232686161 -0700
 @@ -0,0 +1,37 @@
-+//! prev: drags over a window, for the application to handle itself.
++//! Apochromatic: drags over a window, for the application to handle itself.
 +//!
 +//! winit's macOS window takes only file names from a drag. With a hook
 +//! set, the window's dragging destination methods call it instead, with
@@ -54,7 +54,7 @@ diff -ruN '--exclude=hand_cursors' a/src/platform/keyboard_layout.rs b/src/platf
 --- a/src/platform/keyboard_layout.rs	1969-12-31 16:00:00.000000000 -0800
 +++ b/src/platform/keyboard_layout.rs	2026-09-29 20:59:21.130810023 -0700
 @@ -0,0 +1,20 @@
-+//! prev: the keyboard layout the user is typing with.
++//! Apochromatic: the keyboard layout the user is typing with.
 +//!
 +//! X11 and Wayland tell clients which of the keymap's layouts is active,
 +//! but winit keeps it to itself. This publishes what the active layout
@@ -94,7 +94,7 @@ diff -ruN '--exclude=hand_cursors' a/src/platform/open_files.rs b/src/platform/o
 --- a/src/platform/open_files.rs	1969-12-31 16:00:00.000000000 -0800
 +++ b/src/platform/open_files.rs	2026-09-29 20:59:21.130810023 -0700
 @@ -0,0 +1,35 @@
-+//! prev: files macOS asks the application to open.
++//! Apochromatic: files macOS asks the application to open.
 +//!
 +//! Finder, the Dock and `open` hand a Mac application its files through
 +//! the application delegate's `application:openURLs:`, not as arguments,
@@ -146,7 +146,7 @@ diff -ruN '--exclude=hand_cursors' a/src/platform_impl/linux/common/xkb/state.rs
  pub struct XkbState {
      state: NonNull<xkb_state>,
      modifiers: ModifiersState,
-+    // prev: the keymap the state was made from, which lives as long as the
++    // Apochromatic: the keymap the state was made from, which lives as long as the
 +    // state, to read what the active layout types.
 +    keymap: *mut xkb_keymap,
  }
@@ -178,7 +178,7 @@ diff -ruN '--exclude=hand_cursors' a/src/platform_impl/linux/common/xkb/state.rs
          this
      }
  
-+    /// prev: publishes the letters the active layout types, for
++    /// Apochromatic: publishes the letters the active layout types, for
 +    /// `winit::platform::keyboard_layout`.
 +    fn publish_layout_letters(&mut self) {
 +        let layout = unsafe {
@@ -227,7 +227,7 @@ diff -ruN '--exclude=hand_cursors' a/src/platform_impl/linux/wayland/event_loop/
          // Drain the pending compositor updates.
          self.with_state(|state| compositor_updates.append(&mut state.window_compositor_updates));
  
-+        // prev: windows the compositor just resized draw without waiting for a frame callback.
++        // Apochromatic: windows the compositor just resized draw without waiting for a frame callback.
 +        let mut resized_by_compositor = Vec::new();
          for mut compositor_update in compositor_updates.drain(..) {
              let window_id = compositor_update.window_id;
@@ -241,7 +241,7 @@ diff -ruN '--exclude=hand_cursors' a/src/platform_impl/linux/wayland/event_loop/
          });
  
          for window_id in window_ids.iter() {
-+            // prev: a size the window took at once, reported before it redraws.
++            // Apochromatic: a size the window took at once, reported before it redraws.
 +            let resized = self.with_state(|state| {
 +                if !state.window_requests.get_mut().get(window_id)?.take_resized() {
 +                    return None;
@@ -290,7 +290,7 @@ diff -ruN '--exclude=hand_cursors' a/src/platform_impl/linux/wayland/window/mod.
          let mut window_state = self.window_state.lock().unwrap();
 +        let old_size = window_state.inner_size();
          let new_size = window_state.request_inner_size(size);
-+        // prev: a size applied at once is reported as Resized, as one from the
++        // Apochromatic: a size applied at once is reported as Resized, as one from the
 +        // compositor is, since apps such as iced draw at the size Resized gave
 +        // them; otherwise the compositor stretches the old frame to fit.
 +        if window_state.inner_size() != old_size {
@@ -305,7 +305,7 @@ diff -ruN '--exclude=hand_cursors' a/src/platform_impl/linux/wayland/window/mod.
      /// Redraw Requested.
      pub redraw_requested: AtomicBool,
 +
-+    /// prev: the window took a size it asked for, so Resized is due.
++    /// Apochromatic: the window took a size it asked for, so Resized is due.
 +    pub resized: AtomicBool,
  }
  
@@ -340,7 +340,7 @@ diff -ruN '--exclude=hand_cursors' a/src/platform_impl/macos/app_state.rs b/src/
              self.will_terminate(notification)
          }
 +
-+        // prev: files Finder, the Dock or `open` hand the app, at launch
++        // Apochromatic: files Finder, the Dock or `open` hand the app, at launch
 +        // and while it runs.
 +        #[method(application:openURLs:)]
 +        fn app_open_urls(&self, _application: &NSApplication, urls: &NSArray<NSURL>) {
@@ -360,7 +360,7 @@ diff -ruN '--exclude=hand_cursors' a/src/platform_impl/macos/app_state.rs b/src/
          app.activateIgnoringOtherApps(self.ivars().activate_ignoring_other_apps);
  
 -        if self.ivars().default_menu {
-+        // prev: only when the application has no menu yet; iced starts
++        // Apochromatic: only when the application has no menu yet; iced starts
 +        // the application, which may put up its own, before this runs.
 +        if self.ivars().default_menu && unsafe { app.mainMenu() }.is_none() {
              // The menubar initialization should be before the `NewEvents` event, to allow
@@ -373,7 +373,7 @@ diff -ruN '--exclude=hand_cursors' a/src/platform_impl/macos/view.rs b/src/platf
              self.update_modifiers(event, true);
          }
  
-+        // prev: the menu bar's Cut, Copy, Paste and Select All take their
++        // Apochromatic: the menu bar's Cut, Copy, Paste and Select All take their
 +        // keys before the view sees them; these hand the keys on, so the
 +        // application handles them as it does without a menu.
 +        #[method(cut:)]
@@ -403,7 +403,7 @@ diff -ruN '--exclude=hand_cursors' a/src/platform_impl/macos/view.rs b/src/platf
  );
  
  impl WinitView {
-+    /// prev: sends the application Command and `character` (virtual key
++    /// Apochromatic: sends the application Command and `character` (virtual key
 +    /// `key_code`), for an edit command from the menu bar. When the menu
 +    /// item's key equivalent chose it, that key press is the current
 +    /// event and goes on as it is; chosen with the mouse, a press and
@@ -571,7 +571,7 @@ diff -ruN '--exclude=hand_cursors' a/src/platform_impl/macos/window_delegate.rs 
  }
  
  impl WindowDelegate {
-+    /// prev: hands a dragging destination call to the application's hook,
++    /// Apochromatic: hands a dragging destination call to the application's hook,
 +    /// if one is set.
 +    fn drag_hook(
 +        &self,
@@ -631,7 +631,7 @@ diff -ruN '--exclude=hand_cursors' a/src/window.rs b/src/window.rs
      #[inline]
      pub fn set_cursor(&self, cursor: impl Into<Cursor>) {
 -        let cursor = cursor.into();
-+        // prev shows the standard arrow where a widget asks for a hand.
++        // Apochromatic shows the standard arrow where a widget asks for a hand.
 +        let cursor = match cursor.into() {
 +            Cursor::Icon(CursorIcon::Pointer | CursorIcon::Grab | CursorIcon::Grabbing) => {
 +                Cursor::Icon(CursorIcon::Default)
@@ -658,7 +658,7 @@ diff -ruN a/src/platform_impl/windows/event_loop.rs b/src/platform_impl/windows/
              // used for delivering events during resizes), but it isn't displayed to
              // the user because of the LAYERED style.
 -            (WS_VISIBLE | WS_POPUP) as isize,
-+            // prev: not even that for an app that is to show nothing.
++            // Apochromatic: not even that for an app that is to show nothing.
 +            (if hidden::is_on() { WS_POPUP } else { WS_VISIBLE | WS_POPUP }) as isize,
          );
          window
@@ -669,7 +669,7 @@ diff -ruN a/src/platform_impl/windows/event_loop.rs b/src/platform_impl/windows/
          WM_PAINT => {
 -            userdata.window_state_lock().redraw_requested =
 -                userdata.event_loop_runner.should_buffer();
-+            // prev: read once, as a hidden window is asked again below only if it was buffered.
++            // Apochromatic: read once, as a hidden window is asked again below only if it was buffered.
 +            let buffered = userdata.event_loop_runner.should_buffer();
 +            userdata.window_state_lock().redraw_requested = buffered;
  
@@ -696,7 +696,7 @@ diff -ruN a/src/platform_impl/windows/event_loop.rs b/src/platform_impl/windows/
              }
          },
          WM_WINDOWPOSCHANGING => {
-+            // prev: a window made to stay hidden does.
++            // Apochromatic: a window made to stay hidden does.
 +            hidden::refuse(unsafe { &mut *(lparam as *mut WINDOWPOS) });
              let mut window_state = userdata.window_state_lock();
              if let Some(ref mut fullscreen) = window_state.fullscreen {
@@ -705,7 +705,7 @@ diff -ruN a/src/platform_impl/windows/hidden.rs b/src/platform_impl/windows/hidd
 --- /dev/null
 +++ b/src/platform_impl/windows/hidden.rs
 @@ -0,0 +1,39 @@
-+//! prev: windows that are made but never shown, to measure the app on a computer someone is using.
++//! Apochromatic: windows that are made but never shown, to measure the app on a computer someone is using.
 +//!
 +//! While `APOCHROMATIC_HIDDEN` is set, whatever its value, nothing here shows, focuses or flashes a
 +//! window, sends keys or opens a menu. Windows does not paint a hidden window, so a redraw is
@@ -774,7 +774,7 @@ diff -ruN a/src/platform_impl/windows/window.rs b/src/platform_impl/windows/wind
 -        self.window_state.lock().unwrap().redraw_requested = true;
 +        let asked =
 +            mem::replace(&mut self.window_state.lock().unwrap().redraw_requested, true);
-+        // prev: a hidden window is not painted; one message at a time asks for it.
++        // Apochromatic: a hidden window is not painted; one message at a time asks for it.
 +        if hidden::is_on() {
 +            if !asked {
 +                hidden::post_redraw(self.hwnd());
@@ -798,7 +798,7 @@ diff -ruN a/src/platform_impl/windows/window.rs b/src/platform_impl/windows/wind
  
      #[inline]
      pub fn set_fullscreen(&self, fullscreen: Option<Fullscreen>) {
-+        // prev: this would show the window and could change the display's mode.
++        // Apochromatic: this would show the window and could change the display's mode.
 +        if hidden::is_on() {
 +            return;
 +        }
@@ -819,7 +819,7 @@ diff -ruN a/src/platform_impl/windows/window.rs b/src/platform_impl/windows/wind
  }
  
  unsafe fn force_window_active(handle: HWND) {
-+    // prev: neither the keys nor the focus.
++    // Apochromatic: neither the keys nor the focus.
 +    if hidden::is_on() {
 +        return;
 +    }
@@ -842,7 +842,7 @@ diff -ruN a/src/platform_impl/windows/window_state.rs b/src/platform_impl/window
      {
          let old_flags = this.window_flags;
          f(&mut this.window_flags);
-+        // prev: see `hidden`.
++        // Apochromatic: see `hidden`.
 +        hidden::limit(&mut this.window_flags);
          let new_flags = this.window_flags;
  

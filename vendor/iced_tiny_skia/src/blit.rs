@@ -1,4 +1,4 @@
-//! prev: draws an upright picture on whole pixels, as the GPU renderer does.
+//! Apochromatic: draws an upright picture on whole pixels, as the GPU renderer does.
 //!
 //! tiny-skia's own way takes 60 ns a pixel for a scaled picture, which is
 //! 150 ms for one that fills a window, and moves it by up to a pixel of the

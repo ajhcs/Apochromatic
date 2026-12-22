@@ -957,7 +957,7 @@ fn create_event_target_window() -> HWND {
             // The window technically has to be visible to receive WM_PAINT messages (which are
             // used for delivering events during resizes), but it isn't displayed to
             // the user because of the LAYERED style.
-            // prev: not even that for an app that is to show nothing.
+            // Apochromatic: not even that for an app that is to show nothing.
             (if hidden::is_on() { WS_POPUP } else { WS_VISIBLE | WS_POPUP }) as isize,
         );
         window
@@ -1275,7 +1275,7 @@ unsafe fn public_window_callback_inner(
         },
 
         WM_PAINT => {
-            // prev: read once, as a hidden window is asked again below only if it was buffered.
+            // Apochromatic: read once, as a hidden window is asked again below only if it was buffered.
             let buffered = userdata.event_loop_runner.should_buffer();
             userdata.window_state_lock().redraw_requested = buffered;
 
@@ -1304,7 +1304,7 @@ unsafe fn public_window_callback_inner(
             }
         },
         WM_WINDOWPOSCHANGING => {
-            // prev: a window made to stay hidden does.
+            // Apochromatic: a window made to stay hidden does.
             hidden::refuse(unsafe { &mut *(lparam as *mut WINDOWPOS) });
             let mut window_state = userdata.window_state_lock();
             if let Some(ref mut fullscreen) = window_state.fullscreen {
