@@ -2068,7 +2068,6 @@ dependencies = [
 [[package]]
 name = "iced_graphics"
 version = "0.14.0"
-source = "git+https://github.com/scrambletools/scramble-ui?rev=aee5b74ac65bf184c61c0eaa8975b11df521d432#aee5b74ac65bf184c61c0eaa8975b11df521d432"
 dependencies = [
  "bitflags 2.13.2",
  "bytemuck",
@@ -3896,9 +3895,11 @@ name = "prev-image"
 version = "2.6.1"
 dependencies = [
  "bytes",
+ "crc32fast",
  "dicom-core",
  "dicom-object",
  "dicom-pixeldata",
+ "fdeflate",
  "flate2",
  "image",
  "img-parts",
@@ -3906,13 +3907,26 @@ dependencies = [
  "kamadak-exif",
  "libloading 0.9.0",
  "mermaid-rs-renderer",
+ "moxcms",
  "mupdf",
  "rawler",
+ "rayon",
  "resvg",
  "roxmltree 0.20.0",
  "tempfile",
  "tiny-skia",
  "usvg",
+ "zip",
+ "zune-core",
+ "zune-jpeg",
+]
+
+[[package]]
+name = "prev-iwork"
+version = "2.6.1"
+dependencies = [
+ "flate2",
+ "roxmltree 0.20.0",
  "zip",
 ]
 
@@ -3923,6 +3937,7 @@ dependencies = [
  "flate2",
  "image",
  "prev-fonts",
+ "prev-iwork",
  "roxmltree 0.20.0",
  "tiny-skia",
  "unicode-bidi",
@@ -3943,11 +3958,15 @@ dependencies = [
  "prev-office",
  "roxmltree 0.20.0",
  "tempfile",
+ "zip",
 ]
 
 [[package]]
 name = "prev-sheet"
 version = "2.6.1"
+dependencies = [
+ "prev-iwork",
+]
 
 [[package]]
 name = "prev-store"

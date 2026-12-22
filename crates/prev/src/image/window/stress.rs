@@ -30,8 +30,6 @@ const WARM_ROUNDS: usize = 10;
 /// A PDF page is drawn to fit this many pixels, about a window at fit zoom.
 const FIT_BOX: (f32, f32) = (1600.0, 1000.0);
 const CHILD_TIMEOUT: Duration = Duration::from_secs(240);
-/// The editor refuses text files larger than this, so they never open.
-const LARGEST_TEXT: u64 = 32 * 1024 * 1024;
 /// Extensions the stress folder holds that other work covers.
 const SKIPPED: &[&str] = &["pptx", "ppsx", "potx", "pptm", "ppsm", "potm"];
 
@@ -59,9 +57,13 @@ fn open_once(path: &Path, kind: &FileKind) -> Result<Shown, String> {
         FileKind::Mermaid => raster(path, Source::Mermaid),
         FileKind::Comic => comic(path),
         FileKind::Pdf => pdf(path),
-        FileKind::Markdown => text(path, crate::markdown::Kind::Markdown),
-        FileKind::Text => text(path, crate::markdown::Kind::Text),
-        FileKind::Pages(_) => Err("skipped".into()),
+        // Text has its own tool, `examples/text_bench.rs`.
+        FileKind::Markdown
+        | FileKind::Rst
+        | FileKind::Asciidoc
+        | FileKind::Tex
+        | FileKind::Text
+        | FileKind::Pages(_) => Err("skipped".into()),
     }
 }
 
@@ -137,25 +139,6 @@ fn pdf(path: &Path) -> Result<Shown, String> {
     })
 }
 
-fn text(path: &Path, kind: crate::markdown::Kind) -> Result<Shown, String> {
-    use crate::markdown::{Editing, MarkdownWindow, Message};
-    let size = std::fs::metadata(path).map_or(0, |meta| meta.len());
-    if kind == crate::markdown::Kind::Text && size > LARGEST_TEXT {
-        return Err("too large for the editor".into());
-    }
-    let (mut window, _) = MarkdownWindow::open(path.to_owned(), kind, Editing::default());
-    let text = std::fs::read_to_string(path).map_err(|error| error.to_string())?;
-    let _ = window.update(Message::Loaded(Ok(text)));
-    let (words, lines) = window.counts();
-    Ok(Shown {
-        width: 0,
-        height: 0,
-        pixels: Bytes::new(),
-        frames: 1,
-        note: format!("{lines} lines, {words} words"),
-    })
-}
-
 fn median(times: &mut [f64]) -> f64 {
     times.sort_by(f64::total_cmp);
     times[times.len() / 2]
@@ -188,6 +171,18 @@ fn stress_one() {
     while std::io::stdin().read_line(&mut wait).is_ok_and(|n| n > 0) {}
 }
 
+/// How soon a large photo shows its stand-in, if it has one.
+fn stand_in(path: &Path, kind: &FileKind) -> Option<String> {
+    let FileKind::Image(format) = kind else {
+        return None;
+    };
+    let start = Instant::now();
+    let shown = stages::load_first(path, Source::Raster(*format), 1400).ok()?;
+    let time = millis(start.elapsed());
+    let (width, height) = shown.stand_in?.size();
+    Some(format!("{width}x{height} shown after {time:.0} ms"))
+}
+
 fn measure(path: &Path, kind: &FileKind) -> Result<Vec<(&'static str, String)>, String> {
     let start = Instant::now();
     let first = open_once(path, kind)?;
@@ -199,13 +194,14 @@ fn measure(path: &Path, kind: &FileKind) -> Result<Vec<(&'static str, String)>, 
         opens.push(millis(start.elapsed()));
         drop(again);
     }
+    let note = stand_in(path, kind).unwrap_or(first.note);
     let mut fields = vec![
         ("first_ms", format!("{first_open:.2}")),
         ("warm_ms", format!("{:.2}", median(&mut opens))),
         ("width", first.width.to_string()),
         ("height", first.height.to_string()),
         ("frames", first.frames.to_string()),
-        ("note", first.note.clone()),
+        ("note", note),
     ];
     if first.pixels.is_empty() {
         return Ok(fields);

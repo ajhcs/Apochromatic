@@ -13,6 +13,7 @@ mod effects;
 mod emf;
 mod geometry;
 mod image;
+mod iwork;
 mod package;
 mod pdf;
 mod slide;
@@ -24,6 +25,7 @@ mod types;
 mod wmf;
 
 pub use document::{Count, DocLink, DocPage, Document, Goto, Heading};
+pub use iwork::AppleDocument;
 pub use slide::{Link, Presentation, Properties, Target};
 pub use types::Rect;
 

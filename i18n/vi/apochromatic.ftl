@@ -656,6 +656,7 @@ editor-vim-visual-line = DÒNG VISUAL
 editor-vim-unknown = Không phải là câu lệnh của trình soạn thảo: { $command }
 editor-vim-not-found = Không tìm thấy: { $text }
 editor-too-large = Tệp này quá lớn để mở dưới dạng văn bản.
+editor-read-only = Chỉ đọc: có dòng quá dài để chỉnh sửa
 editor-changed-elsewhere = Một ứng dụng khác đã thay đổi tệp này. Khi được lưu, các chỉnh sửa của bạn sẽ thay thế văn bản của tệp; văn bản trước đó được giữ trong “Khôi phục về”.
 editor-save-failed = Không thể lưu tệp: { $error }
 editor-keep-failed = Không thể giữ phiên bản trước của tệp: { $error }

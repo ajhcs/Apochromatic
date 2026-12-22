@@ -26,6 +26,7 @@ mod styles;
 mod table;
 mod text;
 mod vml;
+pub(crate) mod word_art;
 pub(crate) mod xml;
 
 use std::collections::HashMap;
@@ -483,7 +484,13 @@ mod tests {
         let huge = r#"<w:p><w:pPr><w:ind w:left="99999999" w:right="-99999999"/><w:spacing w:before="99999999" w:line="1" w:lineRule="exact"/></w:pPr><w:r><w:rPr><w:sz w:val="99999999"/></w:rPr><w:t>Big</w:t></w:r></w:p>"#;
         let row = r#"<w:tbl><w:tr><w:trPr><w:trHeight w:val="99999999" w:hRule="exact"/><w:cantSplit/></w:trPr><w:tc><w:p/></w:tc></w:tr></w:tbl>"#;
         let page = r#"<w:p><w:pPr><w:sectPr><w:pgSz w:w="1" w:h="0"/><w:pgMar w:top="999999" w:left="NaN" w:right="999999"/><w:cols w:num="1000000"/></w:sectPr></w:pPr><w:r><w:t>No room at all</w:t></w:r></w:p>"#;
-        for body in [nested.as_str(), spans, huge, row, page] {
+        // Text far taller than the columns that are to come out even.
+        let tall = format!(
+            r#"<w:p><w:r><w:rPr><w:sz w:val="900"/></w:rPr><w:t>I</w:t></w:r></w:p>{}{}"#,
+            section("continuous", 3),
+            section("continuous", 1)
+        );
+        for body in [nested.as_str(), spans, huge, row, page, tall.as_str()] {
             let document = open(&format!("{body}{}", lines(3)));
             let count = document.layout_all();
             assert!(count.pages > 0 && count.pages < 5000, "{count:?}");

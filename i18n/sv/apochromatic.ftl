@@ -664,6 +664,7 @@ editor-vim-visual-line = VISUELL RAD
 editor-vim-unknown = Inte ett redigerarkommando: { $command }
 editor-vim-not-found = Hittades inte: { $text }
 editor-too-large = Filen är för stor för att öppnas som text.
+editor-read-only = Skrivskyddad: en rad är för lång för att redigeras
 editor-changed-elsewhere = En annan app har ändrat filen. Dina ändringar ersätter filens text när de sparas; texten den hade behålls under Återställ till.
 editor-save-failed = Det gick inte att spara filen: { $error }
 editor-keep-failed = Det gick inte att behålla filens tidigare version: { $error }

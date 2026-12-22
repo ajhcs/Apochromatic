@@ -665,6 +665,7 @@ editor-vim-visual-line = VALINTARIVI
 editor-vim-unknown = Ei ole editorikomento: { $command }
 editor-vim-not-found = Ei löytynyt: { $text }
 editor-too-large = Tämä tiedosto on liian suuri avattavaksi tekstinä.
+editor-read-only = Vain luku: rivi on liian pitkä muokattavaksi
 editor-changed-elsewhere = Toinen sovellus muutti tätä tiedostoa. Muokkauksesi korvaavat sen tekstin tallennettaessa; aiempi teksti säilyy kohdassa ”Palauta versioon”.
 editor-save-failed = Tiedoston tallentaminen epäonnistui: { $error }
 editor-keep-failed = Tiedoston aiemman version säilyttäminen epäonnistui: { $error }

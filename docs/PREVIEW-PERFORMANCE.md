@@ -70,7 +70,7 @@ For future changes, compare identical files and builds under similar system load
 
 ## Stress folder results
 
-`stress_folder` in `crates/prev/src/image/window/stress.rs` takes a folder and runs every file through the code the app opens it with: `load` for images, SVG and Mermaid, the comic reader for CBZ, the MuPDF engine for PDF (open, page sizes and labels, parse and draw page 1 at a scale that fits 1600 × 1000), and the Markdown window's own load step for Markdown and text (text files over 32 MiB are refused, as in the app). Each file gets a fresh process, three times. A process reads and decodes once for the first-open figure, repeats that ten times for the warm median, then encodes the display pixels to PNG eleven times with the app's own export function. The parent then reads the child's peak working set. PowerPoint extensions and folders named `Sources` are skipped. Pages or frames counts pages for PDF and CBZ and frames for animations.
+`stress_folder` in `crates/prev/src/image/window/stress.rs` takes a folder and runs every file through the code the app opens it with: `load` for images, SVG and Mermaid, the comic reader for CBZ, the MuPDF engine for PDF (open, page sizes and labels, parse and draw page 1 at a scale that fits 1600 × 1000), and, for the results below, the Markdown window's load step for Markdown and text. Text is now measured by `crates/prev/examples/text_bench.rs`, which draws the window too. Each file gets a fresh process, three times. A process reads and decodes once for the first-open figure, repeats that ten times for the warm median, then encodes the display pixels to PNG eleven times with the app's own export function. The parent then reads the child's peak working set. PowerPoint extensions and folders named `Sources` are skipped. Pages or frames counts pages for PDF and CBZ and frames for animations.
 
 ```powershell
 $env:CARGO_PROFILE_DEV_OPT_LEVEL = "2"
@@ -236,7 +236,7 @@ Each display PNG was compared with a second decoder (Pillow 11.3, ffmpeg, pdftop
 Real faults:
 
 1. **Large text files exhaust memory and time.** Opening a text file creates the editor content in one step that costs about 340 bytes of memory and 1.4 microseconds per byte of file: War and Peace (3.3 MB, 66,041 lines) took 2.8 to 4.6 s and peaked at 1.1 GiB, and a 9.6 MB copy took 14.4 s and 3.3 GiB. The editor accepts files up to 32 MiB, which extrapolates to about 11 GiB and close to a minute. Reading and counting are a small part (15 to 20 ms for War and Peace).
-2. **Embedded ICC profiles are ignored** for JPEG, PNG, TIFF and HEIC. The large-profile JPEG shows its stored values, and applying its profile would move the pixels by 9 levels on average and 21 at most. Only JPEG XL is color managed.
+2. **Embedded ICC profiles were ignored** for JPEG, PNG, TIFF and HEIC (since fixed, see "Large photos in two stages"). The large-profile JPEG shows its stored values, and applying its profile would move the pixels by 9 levels on average and 21 at most. Only JPEG XL is color managed.
 3. **Gain maps are not applied.** The AVIF with a gain map shows its SDR base, which matches the catalog's note that this depends on the codec.
 4. Not a fault of the app but a trap for tests: without `heif.dll` the four HEIC and AVIF files fail with a missing-library message. A packaged build carries the library.
 
@@ -254,3 +254,30 @@ Stage times came from small throwaway timers around the decoder stages. They sha
 ### Observations that are not faults
 
 Markdown pays a one-time cost the first time a file with fenced code opens: a three line example with one fence went from 47 ms to 0.4 ms on the second open, and the CommonMark specification from 416 ms to 42 ms. The cause is probably lazy initialization of syntax highlighting, which I did not confirm.
+
+## Large photos in two stages
+
+The stress folder led to these changes. Old and new optimized builds of the decoder ran alternately on the same 32-thread machine while other work was going on. Times are the best of the runs in milliseconds, file reading included. GPU upload and drawing are not included. Peak memory is the working set of a process that decodes the file once. These figures come from a small harness in release mode, so compare them with each other and not with the stress tables above.
+
+| File | First picture, before | First picture, now | All pixels, before | All pixels, now | Peak MiB before | Peak MiB, first picture | Peak MiB, all pixels |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Canon CR2, 21 MP | 2710 | 31 | 2710 | 603 | 675 | 78 | 322 |
+| Nikon NEF, 16 MP | 2030 | 33 | 2030 | 476 | 514 | 60 | 260 |
+| JPEG, 45 MP | 449 | 41 | 449 | 364 | 326 | 55 | 194 |
+| JPEG XL logo, 218 bytes | 241 | 173 | 241 | 173 | 107 | 107 | 107 |
+| JPEG XL, 1 MP with alpha | 78 | 53 | 78 | 53 | not measured | not measured | not measured |
+
+| PNG export | Before, ms | Now, ms | Before, MB | Now, MB |
+|---|---:|---:|---:|---:|
+| 45 MP photo | 509 | 75 | 69.5 | 59.6 |
+| 4K texture | 110 | 17 | 9.20 | 9.20 |
+
+* **First picture.** `preview::first` reads a JPEG of 6 MP or more at 1/2, 1/4 or 1/8 of its size. A baseline file keeps only the low frequencies of each block and unpacks its codes on all threads: every thread starts at a guessed bit, falls into step after a few blocks, and goes on until it meets the next thread's work. Progressive and CMYK files are read whole. A RAW file shows the JPEG the camera stored, trimmed and turned like the developed picture, unless its shape differs by more than 1.5 percent.
+* **All pixels.** `window/stages.rs` swaps them in only once they are on the GPU. A JPEG reads them when the zoom, an edit, an export, a print or markup needs them, so a photo that is only looked at never holds its full RGBA copy. A RAW file is developed at once, one file at a time. Placement goes by the full size from the start.
+* **RAW development** runs in bands of 64 rows with 8 rows of margin and looks the sRGB and curve step up in a table. Against the old output, 0.61 percent of the CR2's bytes and 0.34 percent of the NEF's differ, all by one level. The camera's JPEG and the development agree within one level in mean brightness and do not shift against each other. Single colors differ a little more, because the camera renders some hues differently.
+* **PNG export** compresses bands of about 1 MiB on all threads and joins them into one zlib stream. Pillow reads the same pixels back.
+* **Color profiles** of JPEG, PNG, WebP, TIFF, HEIC and comic pages are applied when the file is read. An sRGB profile is recognized and leaves the pixels alone. Against Little CMS, the large table profile differs by 0.3 levels on average (7 at most) and a CMYK JPEG by 0.5 (4 at most). A CMYK file without a profile looks as before. A saved copy leaves the old profile behind when its pixels were converted, and its EXIF names sRGB.
+* **JPEG 2000** is unchanged. MuPDF's image call has no way to ask for a lower resolution. The OpenJPEG inside it has one, so it would take an unsafe call to that library or a patch to the MuPDF wrapper. The pure Rust decoder hayro-jpeg2000 took 690 ms for the half size picture under load, no better than MuPDF's whole decode.
+* **Mermaid** layout already ran off the window's thread, and the window shows its waiting state meanwhile. Moving on to another file no longer waits for a slow diagram to finish.
+
+Every other image in folders 03 to 07 decodes to the same bytes as before. The exception is the photo with the large ICC profile, which changes as intended.

@@ -807,6 +807,7 @@ editor-vim-visual-line = VISUELE REGEL
 editor-vim-unknown = Geen editoropdracht: { $command }
 editor-vim-not-found = Niet gevonden: { $text }
 editor-too-large = Dit bestand is te groot om als tekst te openen.
+editor-read-only = Alleen-lezen: een regel is te lang om te bewerken
 editor-changed-elsewhere = Een andere app heeft dit bestand gewijzigd. Bij het opslaan vervangen je wijzigingen de tekst ervan; de tekst die het had, blijft bewaard onder Terugzetten naar.
 editor-save-failed = Kan het bestand niet opslaan: { $error }
 editor-keep-failed = Kan de eerdere versie van het bestand niet behouden: { $error }

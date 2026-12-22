@@ -1,8 +1,10 @@
-//! The two EXIF edits prev makes, done in place on the TIFF structure of
-//! an EXIF block (or a whole TIFF file): resetting the orientation, and
-//! removing GPS data, including overwriting it.
+//! The EXIF edits prev makes, done in place on the TIFF structure of an EXIF
+//! block (or a whole TIFF file): resetting the orientation, naming the color
+//! space, and removing GPS data, including overwriting it.
 
 const ORIENTATION: u16 = 0x0112;
+const EXIF_POINTER: u16 = 0x8769;
+const COLOR_SPACE: u16 = 0xa001;
 const GPS_POINTER: u16 = 0x8825;
 const ENTRY: usize = 12;
 
@@ -110,6 +112,25 @@ pub fn reset_orientation(tiff: &mut [u8]) -> bool {
         return false;
     };
     let Some(entry) = tiff.find(ifd, ORIENTATION) else {
+        return false;
+    };
+    if tiff.u16(entry + 2) != Some(3) || tiff.u16(entry + 8) == Some(1) {
+        return false;
+    }
+    tiff.put_u16(entry + 8, 1).is_some()
+}
+
+/// Names sRGB as the color space, where the EXIF names any, for pixels that
+/// were converted. Returns whether it changed.
+pub fn set_srgb(tiff: &mut [u8]) -> bool {
+    let Some(mut tiff) = Tiff::new(tiff) else {
+        return false;
+    };
+    let entry = (|| {
+        let pointer = tiff.find(tiff.first_ifd()?, EXIF_POINTER)?;
+        tiff.find(tiff.u32(pointer + 8)? as usize, COLOR_SPACE)
+    })();
+    let Some(entry) = entry else {
         return false;
     };
     if tiff.u16(entry + 2) != Some(3) || tiff.u16(entry + 8) == Some(1) {

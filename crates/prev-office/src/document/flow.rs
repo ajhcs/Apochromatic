@@ -609,7 +609,9 @@ impl<'a> Engine<'a> {
             return None;
         }
         if fitted {
-            balance.enough = self.pg.low - self.pg.col_top;
+            // What is too tall for a column stands in it all the same, and
+            // must not keep the search from closing in.
+            balance.enough = (self.pg.low - self.pg.col_top).min(self.pg.cap);
         } else {
             balance.short = self.pg.cap;
         }

@@ -844,6 +844,7 @@ editor-vim-visual-line = VISUAL LINE
 editor-vim-unknown = ليس أمرًا من أوامر المحرر: { $command }
 editor-vim-not-found = لم يُعثر على: { $text }
 editor-too-large = هذا الملف أكبر من أن يُفتح كنص.
+editor-read-only = للقراءة فقط: أحد الأسطر أطول من أن يُحرَّر
 editor-changed-elsewhere = غيّر تطبيق آخر هذا الملف. عند الحفظ تحل تعديلاتك محل نصه، ويُحتفظ بنصه السابق في “الرجوع إلى”.
 editor-save-failed = تعذّر حفظ الملف: { $error }
 editor-keep-failed = تعذّر الاحتفاظ بالإصدار السابق من الملف: { $error }

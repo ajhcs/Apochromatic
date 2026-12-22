@@ -287,7 +287,9 @@ impl FontLoader for Fonts {
         hints: FontHints,
     ) -> Option<mupdf::Font> {
         let (script, letter) = script_and_sample(script, language)?;
-        let face = book().covering(script, letter, style_of(hints), hints.serif)?;
+        // MuPDF asks once for a script and keeps the answer for regular and
+        // bold text alike, so it is always the regular one.
+        let face = book().covering(script, letter, Style::default(), hints.serif)?;
         to_mupdf(&face)
     }
 }

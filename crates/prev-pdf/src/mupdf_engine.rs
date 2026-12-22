@@ -397,6 +397,21 @@ pub(crate) fn page_display(
     }))
 }
 
+/// A page of any document MuPDF reads.
+pub(crate) fn document_page_display(
+    document: &mupdf::Document,
+    page: usize,
+) -> Result<Arc<dyn PageDisplay>> {
+    let page = document.load_page(page as i32).map_err(engine_error)?;
+    let bounds = page.bounds().map_err(engine_error)?;
+    let list = page.to_display_list(true).map_err(engine_error)?;
+    Ok(Arc::new(MupdfPage {
+        list,
+        bounds,
+        transparent: false,
+    }))
+}
+
 struct MupdfPage {
     list: DisplayList,
     bounds: mupdf::Rect,

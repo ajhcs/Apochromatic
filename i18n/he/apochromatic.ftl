@@ -671,6 +671,7 @@ editor-vim-visual-line = VISUAL LINE
 editor-vim-unknown = זו לא פקודה של העורך: { $command }
 editor-vim-not-found = לא נמצא: { $text }
 editor-too-large = הקובץ הזה גדול מדי לפתיחה כטקסט.
+editor-read-only = לקריאה בלבד: יש שורה ארוכה מדי לעריכה
 editor-changed-elsewhere = אפליקציה אחרת שינתה את הקובץ הזה. בשמירה, העריכות שלך יחליפו את הטקסט שלו; הטקסט הקודם נשמר תחת "שחזור לגרסה".
 editor-save-failed = לא ניתן לשמור את הקובץ: { $error }
 editor-keep-failed = לא ניתן לשמור את הגרסה הקודמת של הקובץ: { $error }

@@ -804,6 +804,7 @@ editor-vim-visual-line = VISUELL ZEILE
 editor-vim-unknown = Kein Editorbefehl: { $command }
 editor-vim-not-found = Nicht gefunden: { $text }
 editor-too-large = Diese Datei ist zu groß, um sie als Text zu öffnen.
+editor-read-only = Schreibgeschützt: Eine Zeile ist zu lang zum Bearbeiten
 editor-changed-elsewhere = Eine andere App hat diese Datei geändert. Beim Speichern ersetzen Ihre Änderungen den Text der Datei; der bisherige Text bleibt unter „Zurücksetzen auf“ erhalten.
 editor-save-failed = Die Datei konnte nicht gespeichert werden: { $error }
 editor-keep-failed = Die frühere Version der Datei konnte nicht behalten werden: { $error }

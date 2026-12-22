@@ -11,12 +11,14 @@ workspace = true
 
 [dependencies]
 futures-channel = "0.3"
-image = { version = "0.25", default-features = false, features = ["jpeg"] }
-mupdf = { version = "0.8", default-features = false, features = ["base14-fonts", "brotli", "html"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+mupdf = { version = "0.8", default-features = false, features = ["base14-fonts", "brotli", "epub", "html", "svg"] }
 prev-fonts.workspace = true
 prev-office.workspace = true
 roxmltree = "0.20"
+zip = { version = "9.10", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [dev-dependencies]
 futures = "0.3"
+image = { version = "0.25", default-features = false, features = ["png"] }
 tempfile = "3"

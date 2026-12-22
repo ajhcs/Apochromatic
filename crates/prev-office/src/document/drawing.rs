@@ -9,6 +9,7 @@ use super::body::{Env, blocks};
 use super::model::{Anchor, Block, Link, Place, Relative, Wrap};
 use super::shared::PartText;
 use super::vml;
+use super::word_art;
 use super::xml::Reader;
 use crate::package::{self, Node, Related, attr_ns, child, flag, number};
 use crate::slide::draw;
@@ -158,6 +159,7 @@ impl Drawing {
         };
         draw::text_places(document.root_element(), area)
             .into_iter()
+            .filter(|found| word_art::bent(found.shape).is_none())
             .filter_map(|found| {
                 let content = child(child(found.shape, "txbx")?, "txbxContent")?;
                 let mut blocks = text_at(&env, content.range().start - offset + self.start);

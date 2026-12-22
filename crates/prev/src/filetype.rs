@@ -18,6 +18,10 @@ pub enum FileKind {
     /// Shown page by page in the PDF window, view only.
     Pages(Pages),
     Markdown,
+    Rst,
+    Asciidoc,
+    /// Shown as its source, with its headings listed.
+    Tex,
     /// Any other text: UTF-8 without NUL bytes, opened in the text editor.
     Text,
 }
@@ -29,6 +33,12 @@ pub use prev_image::ImageFormat;
 pub enum Pages {
     PowerPoint,
     Word,
+    Keynote,
+    ApplePages,
+    Epub,
+    Mobi,
+    FictionBook,
+    Html,
 }
 
 /// How a kind of file is named and recognized.
@@ -43,9 +53,14 @@ pub struct Naming {
     pub magic: &'static [&'static [u8]],
     /// Whether the first bytes are enough, without the extension.
     pub magic_is_proof: bool,
+    /// Whether its files are text, in any encoding.
+    pub text: bool,
 }
 
 const ZIP: &[&[u8]] = &[b"PK\x03\x04"];
+
+/// For text, which begins with anything; see [`Naming::text`].
+const ANY: &[&[u8]] = &[b""];
 
 pub const PAGES: &[Naming] = &[
     Naming {
@@ -57,6 +72,7 @@ pub const PAGES: &[Naming] = &[
         extensions: PRESENTATION_EXTENSIONS,
         magic: ZIP,
         magic_is_proof: false,
+        text: false,
     },
     Naming {
         pages: Pages::Word,
@@ -67,6 +83,71 @@ pub const PAGES: &[Naming] = &[
         extensions: WORD_EXTENSIONS,
         magic: ZIP,
         magic_is_proof: false,
+        text: false,
+    },
+    Naming {
+        pages: Pages::Keynote,
+        name: "Keynote",
+        mime_types: &[
+            "application/vnd.apple.keynote",
+            "application/x-iwork-keynote-sffkey",
+        ],
+        extensions: &["key"],
+        magic: ZIP,
+        magic_is_proof: false,
+        text: false,
+    },
+    Naming {
+        pages: Pages::ApplePages,
+        name: "Pages",
+        mime_types: &[
+            "application/vnd.apple.pages",
+            "application/x-iwork-pages-sffpages",
+        ],
+        extensions: &["pages"],
+        magic: ZIP,
+        magic_is_proof: false,
+        text: false,
+    },
+    Naming {
+        pages: Pages::Epub,
+        name: "EPUB",
+        mime_types: &["application/epub+zip"],
+        extensions: &["epub"],
+        magic: ZIP,
+        magic_is_proof: false,
+        text: false,
+    },
+    Naming {
+        pages: Pages::Mobi,
+        name: "Kindle",
+        mime_types: &[
+            "application/x-mobipocket-ebook",
+            "application/vnd.amazon.mobi8-ebook",
+        ],
+        extensions: &["mobi", "azw", "azw3", "prc"],
+        // Any name for the book comes first, so the reader looks further.
+        magic: ANY,
+        magic_is_proof: false,
+        text: false,
+    },
+    Naming {
+        pages: Pages::FictionBook,
+        name: "FictionBook",
+        mime_types: &["application/x-fictionbook+xml"],
+        extensions: &["fb2"],
+        magic: ANY,
+        magic_is_proof: false,
+        text: true,
+    },
+    Naming {
+        pages: Pages::Html,
+        name: "HTML",
+        mime_types: &["text/html", "application/xhtml+xml"],
+        extensions: &["html", "htm", "xhtml"],
+        magic: ANY,
+        magic_is_proof: false,
+        text: true,
     },
 ];
 
@@ -79,12 +160,28 @@ impl Pages {
     }
 }
 
+/// The kind of a text document in markup other than Markdown.
+fn markup(extension: &str) -> Option<FileKind> {
+    MARKUP
+        .iter()
+        .find(|markup| markup.extensions.contains(&extension))
+        .map(|markup| markup.kind)
+}
+
 fn pages(header: &[u8], extension: Option<&str>) -> Option<Pages> {
+    if header.is_empty() {
+        return None;
+    }
+    let wide = header.starts_with(b"\xff\xfe") || header.starts_with(b"\xfe\xff");
+    let text = wide || !header.contains(&0);
+    let book = header.get(60..68) == Some(b"BOOKMOBI");
     PAGES
         .iter()
         .find(|naming| {
             let named = extension.is_some_and(|ext| naming.extensions.contains(&ext));
-            naming.magic.iter().any(|magic| header.starts_with(magic))
+            (!naming.text || text)
+                && (naming.pages != Pages::Mobi || book)
+                && naming.magic.iter().any(|magic| header.starts_with(magic))
                 && (named || naming.magic_is_proof)
         })
         .map(|naming| naming.pages)
@@ -148,6 +245,37 @@ pub const SVG_MIME_TYPES: &[&str] = &["image/svg+xml", "image/svg+xml-compressed
 
 pub const MARKDOWN_MIME_TYPES: &[&str] = &["text/markdown"];
 
+/// How text in markup other than Markdown is named.
+pub struct Markup {
+    pub kind: FileKind,
+    /// The same in every language.
+    pub name: &'static str,
+    pub mime_type: &'static str,
+    pub extensions: &'static [&'static str],
+}
+
+/// Text documents in other markup, shown laid out as Markdown is, or as their source.
+pub const MARKUP: &[Markup] = &[
+    Markup {
+        kind: FileKind::Rst,
+        name: "reStructuredText",
+        mime_type: "text/x-rst",
+        extensions: &["rst", "rest"],
+    },
+    Markup {
+        kind: FileKind::Asciidoc,
+        name: "AsciiDoc",
+        mime_type: "text/asciidoc",
+        extensions: &["adoc", "asciidoc"],
+    },
+    Markup {
+        kind: FileKind::Tex,
+        name: "TeX",
+        mime_type: "text/x-tex",
+        extensions: &["tex", "ltx", "latex", "sty", "cls"],
+    },
+];
+
 const PRESENTATION_MIME_TYPES: &[&str] = &[
     "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     "application/vnd.openxmlformats-officedocument.presentationml.slideshow",
@@ -180,13 +308,17 @@ pub fn supported_mime_types() -> impl Iterator<Item = &'static str> {
     .chain(PAGES.iter().map(|naming| naming.mime_types))
     .flatten()
     .copied()
+    .chain(MARKUP.iter().map(|markup| markup.mime_type))
 }
 
 /// The MIME types the "make default" button claims. The kinds in
 /// [`PAGES`] are left out: they are only shown, so the app is offered for
-/// them (the desktop file) but never made their default.
+/// them (the desktop file) but never made their default. So are those in
+/// other markup, which people have editors of their own for.
 pub fn default_mime_types() -> impl Iterator<Item = &'static str> {
-    supported_mime_types().filter(|mime| !PAGES.iter().any(|kind| kind.mime_types.contains(mime)))
+    supported_mime_types()
+        .filter(|mime| !PAGES.iter().any(|kind| kind.mime_types.contains(mime)))
+        .filter(|mime| !MARKUP.iter().any(|markup| markup.mime_type == *mime))
 }
 
 /// The extensions the "make default" button counts; see
@@ -196,6 +328,7 @@ pub fn default_extensions() -> impl Iterator<Item = &'static str> {
         .iter()
         .copied()
         .filter(|extension| !PAGES.iter().any(|kind| kind.extensions.contains(extension)))
+        .filter(|extension| markup(extension).is_none())
 }
 
 pub const MARKDOWN_EXTENSIONS: &[&str] = &["md", "markdown", "mdown", "mkd", "mkdn"];
@@ -206,8 +339,8 @@ pub const TEXT_MIME_TYPES: &[&str] = &["text/plain"];
 /// Text files the Open dialog shows, where it filters by extension.
 pub const TEXT_EXTENSIONS: &[&str] = &[
     "txt", "text", "log", "csv", "tsv", "conf", "cfg", "ini", "toml", "yaml", "yml", "json", "xml",
-    "html", "css", "js", "ts", "rs", "py", "rb", "go", "c", "h", "cpp", "hpp", "java", "kt",
-    "swift", "sh", "bash", "zsh", "fish", "ps1", "bat", "sql", "lua", "tex", "rst", "org", "adoc",
+    "css", "js", "ts", "rs", "py", "rb", "go", "c", "h", "cpp", "hpp", "java", "kt", "swift", "sh",
+    "bash", "zsh", "fish", "ps1", "bat", "sql", "lua", "org",
 ];
 
 /// Every file extension prev opens, as the Windows installer registers
@@ -218,7 +351,8 @@ pub const EXTENSIONS: &[&str] = &[
     "dicom", "jxl", "psd", "ff", "cbz", "mmd", "mermaid", "svg", "svgz", "md", "markdown", "pptx",
     "pptm", "ppsx", "ppsm", "potx", "potm", "docx", "docm", "dotx", "dotm", "3fr", "arw", "cr2",
     "cr3", "crw", "dcr", "dng", "erf", "iiq", "kdc", "mef", "mos", "mrw", "nef", "nrw", "orf",
-    "pef", "raf", "rw2", "rwl", "sr2", "srf", "srw", "x3f",
+    "pef", "raf", "rw2", "rwl", "sr2", "srf", "srw", "x3f", "rst", "adoc", "asciidoc", "tex",
+    "ltx", "key", "pages", "epub", "mobi", "azw", "azw3", "prc", "fb2", "html", "htm", "xhtml",
 ];
 
 pub fn detect_path(path: &Path) -> io::Result<Option<FileKind>> {
@@ -260,10 +394,10 @@ pub fn detect(header: &[u8], extension: Option<&str>) -> Option<FileKind> {
         Some("tga") => Some(FileKind::Image(ImageFormat::Tga)),
         Some(_) if has_raw_extension => Some(FileKind::Image(ImageFormat::Raw)),
         // An empty file is text, unless it is named as one of the others.
-        _ if header.is_empty() => {
+        _ if header.is_empty() && extension.and_then(markup).is_none() => {
             (!extension.is_some_and(|ext| EXTENSIONS.contains(&ext))).then_some(FileKind::Text)
         }
-        _ if is_text(header) => Some(FileKind::Text),
+        _ if is_text(header) => extension.and_then(markup).or(Some(FileKind::Text)),
         _ => None,
     }
 }
@@ -490,6 +624,23 @@ mod tests {
             );
         }
         assert_eq!(detect(b"not a zip", Some("docx")), Some(Text));
+        let mut book = vec![b'a'; 60];
+        book.extend(b"BOOKMOBI");
+        for (header, extension, pages) in [
+            (&b"PK\x03\x04\0"[..], "epub", super::Pages::Epub),
+            (&book, "azw3", super::Pages::Mobi),
+            (b"<?xml version=\"1.0\"?>", "fb2", super::Pages::FictionBook),
+            (b"caf\xe9", "htm", super::Pages::Html),
+            (b"\xff\xfe<\0", "HTML", super::Pages::Html),
+        ] {
+            assert_eq!(
+                detect(header, Some(extension)),
+                Some(FileKind::Pages(pages))
+            );
+        }
+        assert_eq!(detect(b"GIF89a", Some("html")), Some(Image(Gif)));
+        assert_eq!(detect(b"\0\x01\x02", Some("html")), None);
+        assert_eq!(detect(b"\0\x01\x02", Some("mobi")), None);
         // Only a ZIP is a deck, whatever it is named.
         assert_eq!(detect(b"%PDF-1.7", Some("pptx")), Some(Pdf));
         assert_eq!(detect(b"not a deck", Some("pptx")), Some(Text));
@@ -498,6 +649,10 @@ mod tests {
         assert_eq!(detect(b"8BPS\0\x02", Some("psb")), None);
         assert_eq!(detect(b"# Title\n", Some("md")), Some(Markdown));
         assert_eq!(detect(b"# Title\n", Some("MARKDOWN")), Some(Markdown));
+        assert_eq!(detect(b"Title\n=====\n", Some("rst")), Some(Rst));
+        assert_eq!(detect(b"= Title\n", Some("ADOC")), Some(Asciidoc));
+        assert_eq!(detect(b"\\part{One}", Some("tex")), Some(Tex));
+        assert_eq!(detect(&[0, 0xff], Some("tex")), None);
         assert_eq!(detect(&[0, 0, 2, 0], Some("tga")), Some(Image(Tga)));
     }
 
@@ -568,7 +723,7 @@ mod tests {
     fn make_default_leaves_decks_alone() {
         assert!(default_mime_types().all(|mime| !mime.contains("presentation")));
         assert!(default_mime_types().any(|mime| mime == "application/pdf"));
-        assert!(default_extensions().all(|ext| ext != "pptx"));
+        assert!(default_extensions().all(|ext| ext != "pptx" && ext != "tex"));
         assert!(default_extensions().any(|ext| ext == "pdf"));
     }
 

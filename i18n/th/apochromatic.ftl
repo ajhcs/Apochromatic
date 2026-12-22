@@ -655,6 +655,7 @@ editor-vim-visual-line = VISUAL LINE
 editor-vim-unknown = ไม่ใช่คำสั่งของตัวแก้ไข: { $command }
 editor-vim-not-found = ไม่พบ: { $text }
 editor-too-large = ไฟล์นี้ใหญ่เกินกว่าจะเปิดเป็นข้อความได้
+editor-read-only = อ่านอย่างเดียว: มีบรรทัดที่ยาวเกินกว่าจะแก้ไขได้
 editor-changed-elsewhere = แอปอื่นเปลี่ยนแปลงไฟล์นี้ เมื่อบันทึก การแก้ไขของคุณจะแทนที่ข้อความของไฟล์ ส่วนข้อความเดิมจะเก็บไว้ใน “ย้อนกลับเป็น”
 editor-save-failed = ไม่สามารถบันทึกไฟล์ได้: { $error }
 editor-keep-failed = ไม่สามารถเก็บเวอร์ชันก่อนหน้าของไฟล์ไว้ได้: { $error }

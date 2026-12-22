@@ -125,6 +125,11 @@ mod portal {
                     .iter()
                     .map(|kind| filter(kind.name, kind.mime_types.iter().copied())),
             )
+            .chain(
+                filetype::MARKUP
+                    .iter()
+                    .map(|markup| filter(markup.name, [markup.mime_type])),
+            )
             .collect()
         };
         let current = filters[0].clone();
@@ -324,6 +329,7 @@ mod native {
         ]
         .concat();
         all.extend(filetype::PAGES.iter().flat_map(|kind| kind.extensions));
+        all.extend(filetype::MARKUP.iter().flat_map(|markup| markup.extensions));
         let dialog = starting(AsyncFileDialog::new()).set_title(crate::fl!("dialog-open"));
         let dialog = if let Some(format) = format {
             dialog
@@ -343,6 +349,9 @@ mod native {
         };
         let dialog = filetype::PAGES.iter().fold(dialog, |dialog, kind| {
             dialog.add_filter(kind.name, kind.extensions)
+        });
+        let dialog = filetype::MARKUP.iter().fold(dialog, |dialog, markup| {
+            dialog.add_filter(markup.name, markup.extensions)
         });
         let files = dialog.pick_files().await;
         let files: Vec<PathBuf> = files

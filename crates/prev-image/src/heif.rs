@@ -26,6 +26,8 @@ const LIBRARY_NAMES: &[&str] = &[
 /// Found beside prev.exe or on the PATH, when a build ships it.
 #[cfg(windows)]
 const LIBRARY_NAMES: &[&str] = &["libheif.dll", "heif.dll"];
+/// Color profiles larger than this are not worth reading.
+const LARGEST_PROFILE: usize = 16 * 1024 * 1024;
 const COLORSPACE_RGB: c_int = 1;
 const CHROMA_INTERLEAVED_RGBA: c_int = 11;
 const CHANNEL_INTERLEAVED: c_int = 10;
@@ -47,6 +49,8 @@ type DecodeImage =
     unsafe extern "C" fn(*const c_void, *mut *mut c_void, c_int, c_int, *const c_void) -> HeifError;
 type HandleQuery = unsafe extern "C" fn(*const c_void) -> c_int;
 type ImageSize = unsafe extern "C" fn(*const c_void, c_int) -> c_int;
+type ProfileSize = unsafe extern "C" fn(*const c_void) -> usize;
+type ProfileData = unsafe extern "C" fn(*const c_void, *mut c_void) -> HeifError;
 type Plane = unsafe extern "C" fn(*const c_void, c_int, *mut c_int) -> *const u8;
 
 struct Api {
@@ -56,6 +60,8 @@ struct Api {
     primary_handle: PrimaryHandle,
     handle_release: Free,
     handle_premultiplied: HandleQuery,
+    profile_size: ProfileSize,
+    profile_data: ProfileData,
     decode_image: DecodeImage,
     image_width: ImageSize,
     image_height: ImageSize,
@@ -94,6 +100,12 @@ fn load() -> Option<Api> {
             handle_release: *library.get(b"heif_image_handle_release\0").ok()?,
             handle_premultiplied: *library
                 .get(b"heif_image_handle_is_premultiplied_alpha\0")
+                .ok()?,
+            profile_size: *library
+                .get(b"heif_image_handle_get_raw_color_profile_size\0")
+                .ok()?,
+            profile_data: *library
+                .get(b"heif_image_handle_get_raw_color_profile\0")
                 .ok()?,
             decode_image: *library.get(b"heif_decode_image\0").ok()?,
             image_width: *library.get(b"heif_image_get_width\0").ok()?,
@@ -160,6 +172,20 @@ pub fn decode(bytes: &[u8]) -> Result<Decoded> {
         };
         let premultiplied = (api.handle_premultiplied)(handle.pointer) != 0;
 
+        // Zero without an ICC profile. Codes that only name a color space
+        // are left to libheif.
+        let size = (api.profile_size)(handle.pointer);
+        let mut profile = vec![0u8; if size > LARGEST_PROFILE { 0 } else { size }];
+        if !profile.is_empty()
+            && check((api.profile_data)(
+                handle.pointer,
+                profile.as_mut_ptr().cast(),
+            ))
+            .is_err()
+        {
+            profile.clear();
+        }
+
         let mut image = std::ptr::null_mut();
         check((api.decode_image)(
             handle.pointer,
@@ -189,6 +215,9 @@ pub fn decode(bytes: &[u8]) -> Result<Decoded> {
         }
         if premultiplied {
             unpremultiply(&mut pixels);
+        }
+        if !profile.is_empty() {
+            crate::color::to_srgb(&mut pixels, &profile, false);
         }
         Ok(Decoded {
             frames: vec![Frame {

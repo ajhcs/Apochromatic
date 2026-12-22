@@ -1,6 +1,8 @@
 //! Turns styled paragraphs into lines of glyphs: items of one style, face
 //! and direction are shaped once, broken over their clusters and placed.
 
+pub mod set;
+
 use std::collections::HashMap;
 use std::ops::Range;
 use std::sync::Arc;
@@ -17,6 +19,9 @@ use crate::package::Related;
 use crate::slide::{Render, Target};
 use crate::types::{Color, Rect};
 
+/// Starts the action of a link that holds its address itself.
+pub const ADDRESS: &str = "address:";
+
 /// A paragraph with its styles settled.
 pub struct ParaIn {
     /// Its text; a line break is a `\n`.
@@ -28,6 +33,11 @@ pub struct ParaIn {
     pub level: usize,
     /// The style of an empty line.
     pub end_style: usize,
+    /// Objects that stand in the text like letters: where, in bytes, and how
+    /// wide and tall. In order.
+    pub objects: Vec<(usize, f32, f32)>,
+    /// Letters are as wide as the font says, not on PowerPoint's grid.
+    pub exact: bool,
 }
 
 /// The room text flows into.
@@ -305,7 +315,12 @@ impl Builder<'_, '_, '_> {
         let rtl = open.level % 2 == 1;
         let mut glyphs = open.face.shape(&open.text, rtl);
         for glyph in glyphs.iter_mut().filter(|glyph| glyph.advance > 0.0) {
-            glyph.advance = on_grid(glyph.advance + style.spacing / size, size);
+            let advance = glyph.advance + style.spacing / size;
+            glyph.advance = if self.para.exact {
+                advance
+            } else {
+                on_grid(advance, size)
+            };
         }
         let item = self.segment.items.len();
         for cluster in clusters(&glyphs, open.text.len(), rtl) {
@@ -341,10 +356,11 @@ impl Builder<'_, '_, '_> {
         });
     }
 
-    fn tab(&mut self, at: usize, style: usize, level: u8) {
+    /// A tab, or an object `width` wide.
+    fn tab(&mut self, at: Range<usize>, style: usize, level: u8, width: Option<f32>) {
         let item = self.segment.items.len();
         self.segment.items.push(Item {
-            start: at,
+            start: at.start,
             style,
             level,
             size: self.para.styles[style].size,
@@ -352,16 +368,16 @@ impl Builder<'_, '_, '_> {
             glyphs: Vec::new(),
         });
         self.segment.units.push(Unit {
-            width: 0.0,
+            width: width.unwrap_or(0.0),
             hang: false,
-            tab: true,
+            tab: width.is_none(),
             allow_break: false,
         });
         self.segment.infos.push(Info {
             item,
             glyphs: 0..0,
-            start: at,
-            end: at + 1,
+            start: at.start,
+            end: at.end,
         });
     }
 
@@ -417,11 +433,17 @@ fn items<'a>(
             .as_ref()
             .and_then(|levels| levels.get(offset))
             .map_or(base_level, Level::number);
-        if character == '\t' {
+        let object = para
+            .objects
+            .binary_search_by_key(&absolute, |object| object.0)
+            .ok()
+            .map(|index| para.objects[index].1);
+        if character == '\t' || object.is_some() {
             if let Some(done) = open.take() {
                 builder.close(done);
             }
-            builder.tab(offset, style, level);
+            let range = offset..offset + character.len_utf8();
+            builder.tab(range, style, level, object);
             continue;
         }
         let run = &para.styles[style];
@@ -545,6 +567,43 @@ pub fn run(render: &Render<'_>, paras: &[ParaIn], flow: &Flow) -> Laid {
         },
         baseline: state.baseline.unwrap_or(0.0),
     }
+}
+
+/// A piece of a paragraph that wraps as one, for callers that try many sizes.
+#[derive(Debug, Clone, Copy)]
+pub struct WrapPiece {
+    /// In points at `size`.
+    pub width: f32,
+    pub size: f32,
+    /// A space, which may hang past the end of a line.
+    pub hang: bool,
+    pub allow_break: bool,
+}
+
+/// The pieces of each stretch of a paragraph between its line breaks.
+pub fn pieces(render: &Render<'_>, para: &ParaIn) -> Vec<Vec<WrapPiece>> {
+    let mut faces = Faces::default();
+    faces.reset(para.styles.len());
+    let mut start = 0;
+    let mut out = Vec::new();
+    for part in para.text.split('\n') {
+        let segment = items(render, para, &mut faces, start..start + part.len());
+        start += part.len() + 1;
+        out.push(
+            segment
+                .units
+                .iter()
+                .zip(&segment.infos)
+                .map(|(unit, info)| WrapPiece {
+                    width: unit.width,
+                    size: segment.items.get(info.item).map_or(0.0, |item| item.size),
+                    hang: unit.hang,
+                    allow_break: unit.allow_break,
+                })
+                .collect(),
+        );
+    }
+    out
 }
 
 struct Layouter<'a, 'd> {
@@ -944,6 +1003,8 @@ impl Layouter<'_, '_> {
         }
         let pieces = self.pieces(segment, &line.range, &widths);
         // The tallest letters set the line, and their face places the baseline.
+        // A bullet does not count, however large: boxes PowerPoint sized to
+        // their text leave no room for one.
         let mut tallest: Option<(f32, f32)> = None;
         let mut consider = |size: f32, face: &Face| {
             if tallest.is_none_or(|(best, _)| size > best) {
@@ -955,9 +1016,6 @@ impl Layouter<'_, '_> {
             if let Some(face) = &item.face {
                 consider(item.size, face);
             }
-        }
-        if let (Some(bullet), true) = (&bullet, line.first) {
-            consider(bullet.size, &bullet.face);
         }
         if tallest.is_none() {
             let position = segment
@@ -1006,13 +1064,15 @@ impl Layouter<'_, '_> {
                 baseline: top + baseline,
             };
             if let (Some(bullet), true) = (&bullet, line.first) {
-                // Without a hanging indent the bullet is part of the line, so
-                // centred or right-aligned lines move it with the text.
-                let follows = !style.rtl && style.indent >= 0.0;
-                let at = if follows {
+                // Without a hanging indent the bullet is part of the line.
+                // With one it keeps its distance from the text, so centred
+                // and right-aligned lines take it along.
+                let at = if style.rtl {
+                    geometry.bullet_x + (start + visible - span.end)
+                } else if style.indent >= 0.0 {
                     origin - bullet.width
                 } else {
-                    geometry.bullet_x
+                    geometry.bullet_x + (start - span.start)
                 };
                 emit_bullet(bullet, &frame, column_x + at, &mut state.marks);
             }
@@ -1256,6 +1316,9 @@ fn emit_bullet(bullet: &Bullet, frame: &Frame, x: f32, marks: &mut Vec<Mark>) {
 }
 
 fn link_target(render: &Render<'_>, link: &HyperRef) -> Option<Target> {
+    if let Some(address) = link.action.strip_prefix(ADDRESS) {
+        return Some(Target::Address(address.to_string()));
+    }
     if let Some(jump) = link.action.strip_prefix("ppaction://hlinkshowjump?jump=") {
         return match jump {
             "nextslide" => Some(Target::Slide(render.number)),

@@ -28,6 +28,9 @@ const FALLBACK_SIZE: Size = Size {
     height: 540.0,
 };
 
+/// A page as MuPDF draws it, with its links.
+pub(crate) type Shown = (Arc<dyn PageDisplay>, Vec<Link>);
+
 /// A reader that makes pages. Its methods may be slow or panic on a damaged
 /// file; `MadeDocument` keeps the pages made and turns a panic into a blank
 /// page.
@@ -42,6 +45,10 @@ pub(crate) trait PageSource {
     /// Width and height in points. It must not make the page.
     fn size(&self, page: usize) -> (f32, f32);
     fn page(&self, page: usize) -> prev_office::Result<MadePage>;
+    /// The page and its links from a reader that has them without a PDF.
+    fn display(&self, _page: usize) -> Option<prev_office::Result<Shown>> {
+        None
+    }
     /// One PDF with these pages, in this order, to print, export or copy.
     fn pdf(&self, pages: &[usize]) -> prev_office::Result<Vec<u8>>;
 
@@ -158,6 +165,9 @@ impl<S: PageSource> MadeDocument<S> {
     }
 
     fn make(&self, index: usize) -> Result<Prepared> {
+        if let Some(Some(Ok((display, links)))) = guard(|| self.source.display(index)) {
+            return Ok(Prepared { display, links });
+        }
         let made = guard(|| self.source.page(index));
         if let Some(Ok(page)) = &made
             && let Ok(document) = PdfDocument::from_bytes(&page.pdf)

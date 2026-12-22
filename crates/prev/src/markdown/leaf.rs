@@ -1818,6 +1818,10 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Leaf<'_, Message> {
                         region.position() - Vector::new(span.padding.left, span.padding.top),
                         region.size() + Size::new(span.padding.x(), span.padding.y()),
                     );
+                    // Where a line breaks at a space in it, a part of the span may be less than nothing wide.
+                    if region.width <= 0.0 || region.height <= 0.0 {
+                        continue;
+                    }
                     renderer.fill_quad(
                         renderer::Quad {
                             bounds: region + translation,
