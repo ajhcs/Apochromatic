@@ -186,6 +186,10 @@ fn read_one(part: &Arc<PartText>, source: &Source, node: Node<'_>, end: usize) -
             _ => Wrap::None,
         },
         behind: style.get("z-index").is_some_and(|z| z.starts_with('-')),
+        level: style
+            .get("z-index")
+            .and_then(|z| z.parse().ok())
+            .unwrap_or(0),
         distance: [
             style.length("mso-wrap-distance-top").unwrap_or(0.0),
             style.length("mso-wrap-distance-left").unwrap_or(9.0),

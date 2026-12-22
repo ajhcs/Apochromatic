@@ -40,6 +40,8 @@ pub struct Frag {
     pub notes: Vec<NoteRef>,
     /// What text goes around.
     floats: Vec<Excl>,
+    /// The drawings before the text, with their levels.
+    front: Vec<(i64, Item)>,
 }
 
 pub struct Ctx<'a> {
@@ -90,6 +92,7 @@ impl Frag {
     /// Takes in something laid out on its own, at `rect`.
     fn stand(&mut self, made: Frag, rect: Rect) {
         self.notes.extend(made.notes);
+        self.cuts.extend(made.cuts.iter().map(|cut| rect.y + cut));
         let mut items = made.items;
         shift_all(&mut items, rect.x, rect.y);
         self.items.extend(items);
@@ -285,6 +288,9 @@ impl super::flow::Engine<'_> {
                 out.tail = last.space();
             }
         }
+        out.front.sort_by_key(|(level, _)| *level);
+        let front = std::mem::take(&mut out.front);
+        out.items.extend(front.into_iter().map(|(_, item)| item));
         // A box grows around what floats in it, but a header does not.
         if ctx.origin.is_none() {
             let low = |float: &Excl| float.rect.y + float.rect.height;
@@ -382,7 +388,8 @@ impl super::flow::Engine<'_> {
         if anchor.behind {
             out.items.splice(0..0, items);
         } else {
-            out.items.extend(items);
+            out.front
+                .extend(items.into_iter().map(|item| (anchor.level, item)));
         }
     }
 
@@ -409,7 +416,11 @@ impl super::flow::Engine<'_> {
     ) {
         let (mut made, mut height) = (Frag::default(), 0.0);
         let (left, wide) = self.frag_table(table, width, ctx, &mut made, &mut height);
-        let rect = self.place_in(ctx, (frame.h, frame.v), (wide, height), y, width);
+        let mut rect = self.place_in(ctx, (frame.h, frame.v), (wide, height), y, width);
+        if ctx.origin.is_none() {
+            // It does not leave the cell it is in.
+            rect.y = rect.y.max(0.0);
+        }
         let within = Rect {
             x: rect.x - left,
             ..rect

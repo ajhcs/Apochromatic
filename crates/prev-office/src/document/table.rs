@@ -342,12 +342,22 @@ impl Engine<'_> {
             cells.push(made);
         }
         height += rule + foot;
-        if row.pr.exact && row.pr.height > 0.0 {
-            height = row.pr.height;
+        // A least height leaves out the margins of the cells and the line
+        // above, an exact one the margin below (f-office's quirks.rs,
+        // `ExactRowMargin`).
+        let mut stated = row.pr.height;
+        if stated > 0.0 {
+            let most = |room: fn(&CellLay) -> f32| cells.iter().map(room).fold(0.0, f32::max);
+            if row.pr.exact {
+                stated += most(|cell| cell.margins[3]);
+                height = stated;
+            } else {
+                stated += most(|cell| cell.margins[1] + cell.margins[3]) + rule;
+            }
         }
         RowLay {
             cells,
-            height: height.max(row.pr.height),
+            height: height.max(stated),
             last: row.last,
             exact: row.pr.exact,
             cant_split: row.pr.cant_split,
@@ -419,7 +429,7 @@ impl Engine<'_> {
                     width: cell.width,
                     height: if window.is_some() { chunk } else { full },
                 };
-                if let Some(color) = cell.pr.shade.or(head.pr.shade) {
+                if let Some(color) = cell.pr.shade {
                     shading.push(Item {
                         top: rect.y,
                         bottom: rect.y + rect.height,

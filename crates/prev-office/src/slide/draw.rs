@@ -259,7 +259,24 @@ pub fn drawing(job: DrawingJob<'_>, root: Node<'_>, area: Rect) {
                 draw_blip(&mut render, fill, area, None, None);
             }
         }
-        "wgp" | "wpc" => draw_children(&scene, &mut render, &context, content),
+        "wgp" | "wpc" | "lockedCanvas" => {
+            let fill = child(content, "bg").and_then(paint::fill_element);
+            let (width, height) = (area.width, area.height);
+            let fill =
+                fill.map(|fill| paint::resolve_fill(&render.palette, fill, None, width, height));
+            if let Some(Fill::Paint(paint)) = fill {
+                let whole = Rect {
+                    x: 0.0,
+                    y: 0.0,
+                    ..area
+                };
+                render.canvas.save();
+                render.canvas.transform(Affine::translate(area.x, area.y));
+                render.canvas.fill(&Path::rect(whole), &paint, false);
+                render.canvas.restore();
+            }
+            draw_children(&scene, &mut render, &context, content);
+        }
         "chart" => {
             let part = attr_ns(content, "id").and_then(|id| render.relations.part(id));
             if let Some(part) = part.map(str::to_string) {
@@ -362,7 +379,7 @@ fn places_in<'a>(tree: Node<'a>, frame: &Frame, found: &mut Vec<TextPlace<'a>>) 
         }
         match node.tag_name().name() {
             "wsp" => found.extend(text_place(node, frame)),
-            "grpSp" if frame.depth < MAX_GROUP_DEPTH => {
+            "grpSp" | "wgp" if frame.depth < MAX_GROUP_DEPTH => {
                 if let Some(place) = own_place(node) {
                     places_in(node, &frame.inside(&place), found);
                 }
@@ -544,7 +561,7 @@ impl Frame {
         let own = own_place(content);
         let place = match content.tag_name().name() {
             // A group turns with everything in it.
-            "wgp" => own.map(|own| Xfrm {
+            "wgp" | "lockedCanvas" => own.map(|own| Xfrm {
                 x: whole.x,
                 y: whole.y,
                 w: whole.w,
@@ -774,7 +791,7 @@ fn draw_children<'a>(
         match node.tag_name().name() {
             "sp" | "cxnSp" | "wsp" => draw_shape(scene, render, context, node),
             "pic" => draw_picture(scene, render, context, node),
-            "grpSp" => draw_group(scene, render, context, node),
+            "grpSp" | "wgp" => draw_group(scene, render, context, node),
             "graphicFrame" => draw_frame(scene, render, context, node),
             _ => {}
         }

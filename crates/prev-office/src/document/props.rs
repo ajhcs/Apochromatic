@@ -695,6 +695,19 @@ pub fn mix(a: Color, b: Color, share: f32) -> Color {
     )
 }
 
+/// Stands for a shading that is stated and has no colour.
+const NO_SHADE: Color = Color {
+    alpha: 0.0,
+    ..Color::WHITE
+};
+
+/// The colour, if there is one to be seen.
+pub fn seen(shade: Option<Color>) -> Option<Color> {
+    shade.filter(|color| color.alpha > 0.0)
+}
+
+/// The colour behind text or a cell. One stated as none is
+/// [`NO_SHADE`]: it takes away what a style says.
 fn shading(tag: &Tag<'_>, theme: &Palette) -> Option<Color> {
     let pattern = tag.attr("val").unwrap_or_default();
     let fill = tag.attr("fill").and_then(|text| hex(&text));
@@ -725,9 +738,9 @@ fn shading(tag: &Tag<'_>, theme: &Palette) -> Option<Color> {
         _ => Color::BLACK,
     };
     match pattern.trim() {
-        "nil" => None,
+        "nil" => Some(NO_SHADE),
         "solid" => Some(ink),
-        "clear" | "" => fill,
+        "clear" | "" => fill.or(Some(NO_SHADE)),
         other => {
             let percent = other
                 .strip_prefix("pct")
@@ -1081,6 +1094,7 @@ pub fn parse_ppr(reader: &mut Reader<'_>, theme: &Palette) -> (PPr, Option<SectP
             }
             "rPr" if start => ppr.mark = parse_rpr(reader, theme),
             "sectPr" if start => section = Some(parse_sectpr(reader, theme)),
+            "sectPr" => section = Some(SectPr::default()),
             _ => {
                 if start {
                     reader.skip();

@@ -299,7 +299,15 @@ impl<'p> Shaped<'p> {
         self.atoms_for_owned(item, &text, 0, 0, Kind::Text);
         match label.level.suffix {
             super::numbering::Suffix::Tab => {
-                let tab_item = self.push_metric_item(shared, &style);
+                // The gap after a number has no line under it.
+                let plain = RunStyle {
+                    underline: Underline::None,
+                    strike: false,
+                    dstrike: false,
+                    highlight: None,
+                    ..style.clone()
+                };
+                let tab_item = self.push_metric_item(shared, &plain);
                 self.atoms.push(Atom {
                     kind: Kind::Tab,
                     width: 0.0,
@@ -537,14 +545,12 @@ impl<'p> Shaped<'p> {
         let a1 = a0 + OBJECT.len_utf8() as u32;
         let text = match object {
             Inline::Drawing(drawing) => {
-                let limit = (self.width - 2.0).max(10.0);
                 let props = &self.para.props;
                 let (width, height) = if drawing.whole_line {
                     let room = self.width - props.ind_start - props.ind_end;
                     (room.max(1.0), drawing.height)
                 } else {
-                    let scale = (limit / drawing.width.max(limit)).min(1.0);
-                    (drawing.width * scale, drawing.height * scale)
+                    (drawing.width, drawing.height)
                 };
                 if let Some(previous) = self.atoms.last_mut() {
                     previous.brk = true;

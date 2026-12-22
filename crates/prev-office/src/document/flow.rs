@@ -123,6 +123,8 @@ pub(super) struct Pg {
     /// How many of `back` do not belong to the text.
     pub headers: usize,
     pub items: Vec<Item>,
+    /// The drawings before and behind the text, with their levels.
+    pub placed: Vec<(i64, bool, Item)>,
     pub floats: Vec<Excl>,
     pub notes: Vec<NoteSlot>,
     pub notes_h: f32,
@@ -148,6 +150,7 @@ impl Pg {
             back: Vec::new(),
             headers: 0,
             items: Vec::new(),
+            placed: Vec::new(),
             floats: Vec::new(),
             notes: Vec::new(),
             notes_h: 0.0,
@@ -221,6 +224,7 @@ struct Snap {
     offset: usize,
     items: usize,
     back: usize,
+    placed: usize,
     floats: usize,
     notes: usize,
     notes_h: f32,
@@ -321,6 +325,7 @@ impl<'a> Engine<'a> {
             offset,
             items: self.pg.items.len(),
             back: self.pg.back.len(),
+            placed: self.pg.placed.len(),
             floats: self.pg.floats.len(),
             notes: self.pg.notes.len(),
             notes_h: self.pg.notes_h,
@@ -338,6 +343,7 @@ impl<'a> Engine<'a> {
     fn restore(&mut self, snap: &Snap) {
         self.pg.items.truncate(snap.items);
         self.pg.back.truncate(snap.back);
+        self.pg.placed.truncate(snap.placed);
         self.pg.floats.truncate(snap.floats);
         self.pg.notes.truncate(snap.notes);
         self.pg.notes_h = snap.notes_h;

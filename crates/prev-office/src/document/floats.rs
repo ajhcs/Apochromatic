@@ -454,11 +454,10 @@ impl Engine<'_> {
                 },
             }];
             self.fill_drawings(&mut items, &ctx);
-            if float.drawing.anchor.is_some_and(|anchor| anchor.behind) {
-                self.pg.back.extend(items);
-            } else {
-                self.pg.items.extend(items);
-            }
+            let anchor = float.drawing.anchor;
+            let (level, behind) = anchor.map_or((0, false), |a| (a.level, a.behind));
+            let placed = items.into_iter().map(|item| (level, behind, item));
+            self.pg.placed.extend(placed);
         }
     }
 

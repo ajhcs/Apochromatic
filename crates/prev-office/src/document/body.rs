@@ -274,7 +274,7 @@ fn make_style(rpr: &RPr) -> RunStyle {
         underline_color: color(rpr.underline_color),
         color: color(rpr.color),
         highlight: rpr.highlight,
-        shade: rpr.shade,
+        shade: seen(rpr.shade),
         vert: rpr.vert.unwrap_or(0),
         spacing: rpr.spacing.unwrap_or(0.0),
         position: rpr.position.unwrap_or(0.0),
@@ -305,7 +305,7 @@ fn make_props(ppr: &PPr) -> ParaProps {
         page_break_before: ppr.page_break_before.unwrap_or(false),
         widow: ppr.widow.unwrap_or(true),
         tabs: ppr.tabs.clone(),
-        shade: ppr.shade,
+        shade: seen(ppr.shade),
         borders: ppr.borders,
         outline: ppr.outline,
         bidi: ppr.bidi.unwrap_or(false),
@@ -1247,7 +1247,16 @@ fn parse_cell(
         blocks(reader, &inner)
     };
     let mut content = content;
-    if let Some(shade) = merged.shade.or(head.pr.shade).filter(dark) {
+    // What makes its table float is repeated at its paragraphs.
+    for block in &mut content {
+        if let Block::Para(para) = block
+            && para.props.frame.is_some()
+        {
+            Arc::make_mut(&mut para.props).frame = None;
+        }
+    }
+    merged.shade = seen(merged.shade.or(head.pr.shade));
+    if let Some(shade) = merged.shade.filter(dark) {
         lighten_blocks(&mut content, shade);
     }
     Cell {
@@ -1357,6 +1366,19 @@ mod tests {
             panic!("no table");
         };
         assert!(table.rows[0].cells[0].pr.shade.is_some());
+    }
+
+    #[test]
+    fn frames_in_cells_and_shading_taken_away_leave_no_trace() {
+        let blocks = parse(
+            r#"<w:body><w:tbl><w:tblPr><w:shd w:val="clear" w:fill="FF0000"/></w:tblPr><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:shd w:val="clear" w:color="auto" w:fill="auto"/></w:tcPr><w:p><w:pPr><w:framePr w:wrap="around" w:hAnchor="page" w:y="10"/></w:pPr></w:p></w:tc></w:tr></w:tbl></w:body>"#,
+        );
+        let Block::Table(table) = &blocks[0] else {
+            panic!("no table");
+        };
+        let cell = &table.rows[0].cells[0];
+        assert_eq!(cell.pr.shade, None);
+        assert!(matches!(&cell.blocks[0], Block::Para(para) if para.props.frame.is_none()));
     }
 
     #[test]

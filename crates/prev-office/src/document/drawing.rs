@@ -117,7 +117,12 @@ fn anchor(node: Node<'_>) -> Anchor {
         h: axis(child(node, "positionH")),
         v: axis(child(node, "positionV")),
         wrap,
-        behind: flag(node, "behindDoc").unwrap_or(false),
+        // What text goes around is not behind it.
+        level: node
+            .attribute("relativeHeight")
+            .and_then(|v| v.trim().parse().ok())
+            .unwrap_or(0),
+        behind: wrap == Wrap::None && flag(node, "behindDoc").unwrap_or(false),
         distance,
     };
     if flag(node, "simplePos") == Some(true)

@@ -154,8 +154,10 @@ impl Para {
     /// What is anchored between `from` and the next break its author made.
     pub fn floats_from(&self, from: u32) -> impl Iterator<Item = &Float> {
         let rest = self.text.get(from as usize..).unwrap_or("");
+        // What follows a break that ends the text stays before it.
         let end = rest
             .find([PAGE_BREAK, COLUMN_BREAK])
+            .filter(|at| at + 1 < rest.len())
             .map_or(u32::MAX, |at| from.saturating_add(at as u32));
         self.floats
             .iter()
@@ -264,6 +266,8 @@ pub struct Anchor {
     pub v: (Relative, Place),
     pub wrap: Wrap,
     pub behind: bool,
+    /// Which of the drawings that meet is on top: the higher.
+    pub level: i64,
     /// Distance of the text from the object: top, left, bottom, right.
     pub distance: [f32; 4],
 }

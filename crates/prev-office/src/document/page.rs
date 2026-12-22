@@ -248,6 +248,14 @@ impl Engine<'_> {
     pub(super) fn finish_page(&mut self) {
         self.close_box();
         self.column_rules();
+        self.pg.placed.sort_by_key(|(level, _, _)| *level);
+        for (_, behind, item) in std::mem::take(&mut self.pg.placed) {
+            if behind {
+                self.pg.back.push(item);
+            } else {
+                self.pg.items.push(item);
+            }
+        }
         self.align_down();
         if !self.pg.notes.is_empty() && self.emit {
             self.draw_notes();
