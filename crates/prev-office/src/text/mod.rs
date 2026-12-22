@@ -8,11 +8,13 @@ mod read;
 pub(crate) mod style;
 mod warp;
 
+use std::rc::Rc;
 use std::sync::Arc;
 
 pub use layout::WrapPiece;
 
 use crate::package::{Node, child, flag, number};
+use crate::pdf::GlyphRun;
 use crate::slide::{Link, Render};
 use crate::types::{Affine, Color, EMU, Paint, Path, Point, Rect, Segment};
 use layout::{Flow, Laid, Mark, ParaIn};
@@ -283,8 +285,21 @@ pub(crate) fn paint(render: &mut Render<'_>, laid: Laid, matrix: Affine) {
         render.canvas.save();
         render.canvas.transform(matrix);
     }
-    for mark in laid.marks {
+    let mut marks = laid.marks.into_iter().peekable();
+    while let Some(mark) = marks.next() {
         match mark {
+            Mark::Glyphs {
+                fancy: Some(ref fill),
+                ref y,
+                ..
+            } => {
+                let (fill, line) = (Rc::clone(fill), *y);
+                let mut runs = vec![mark];
+                while let Some(more) = marks.next_if(|next| same_line(next, &fill, line)) {
+                    runs.push(more);
+                }
+                paint_letters(render, &runs, &fill, (dx, dy));
+            }
             Mark::Glyphs {
                 face,
                 size,
@@ -294,6 +309,7 @@ pub(crate) fn paint(render: &mut Render<'_>, laid: Laid, matrix: Affine) {
                 text,
                 color,
                 outline,
+                ..
             } => draw_glyphs(
                 render,
                 &face,
@@ -331,6 +347,75 @@ pub(crate) fn paint(render: &mut Render<'_>, laid: Laid, matrix: Affine) {
     if !plain {
         render.canvas.restore();
     }
+}
+
+/// Whether `mark` is letters on the line at `line` with the same fill, so
+/// that the fill runs on over them.
+fn same_line(mark: &Mark, fill: &Rc<str>, line: f32) -> bool {
+    matches!(mark, Mark::Glyphs { fancy: Some(other), y, .. } if other == fill && *y == line)
+}
+
+/// Paints `fill` once over all the letters of `marks`, seen through them.
+fn paint_letters(render: &mut Render<'_>, marks: &[Mark], fill: &str, (dx, dy): (f32, f32)) {
+    let mut runs = Vec::new();
+    let mut line = None;
+    let mut area: Option<[f32; 4]> = None;
+    for mark in marks {
+        let Mark::Glyphs {
+            face,
+            size,
+            x,
+            y,
+            glyphs,
+            text,
+            color,
+            outline,
+            ..
+        } = mark
+        else {
+            continue;
+        };
+        let (x, y) = (x + dx, y + dy);
+        let width: f32 = glyphs.iter().map(|glyph| glyph.advance * size).sum();
+        let own = [
+            x,
+            y - face.ascent * size,
+            x + width,
+            y + face.descent * size,
+        ];
+        area = Some(area.map_or(own, |all| {
+            [
+                all[0].min(own[0]),
+                all[1].min(own[1]),
+                all[2].max(own[2]),
+                all[3].max(own[3]),
+            ]
+        }));
+        line = line
+            .or(*outline)
+            .or(face.fake_bold.then_some((*color, size / 35.0)));
+        runs.push(GlyphRun {
+            face,
+            size: *size,
+            x,
+            y,
+            glyphs,
+            text,
+        });
+    }
+    let Some([left, top, right, bottom]) = area else {
+        return;
+    };
+    let area = Rect {
+        x: left,
+        y: top,
+        width: right - left,
+        height: bottom - top,
+    };
+    render.canvas.save();
+    render.canvas.clip_glyphs(&runs, line);
+    crate::slide::paint_area(render, fill, area);
+    render.canvas.restore();
 }
 
 /// Draws letters, with an outline if the run has one.
@@ -475,6 +560,7 @@ fn line_of(text: &str, typeface: &str, size: f32, bold: bool, color: Color) -> P
         visible: true,
         highlight: None,
         link: None,
+        fancy: None,
         outline: None,
     };
     let paragraph = style::ParaProps::default().resolve(0.0);

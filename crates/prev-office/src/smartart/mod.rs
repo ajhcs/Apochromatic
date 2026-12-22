@@ -70,6 +70,15 @@ pub fn drawing(input: &Input<'_>) -> Option<String> {
         })
 }
 
+/// The diagram's own fill and outline, when it has any, as a `dsp:drawing` of
+/// this size in points to go behind the drawing that was saved.
+pub fn background(data: &str, width: f32, height: f32) -> Option<String> {
+    let document = package::parse(data)?;
+    let root = document.root_element();
+    let size = [width, height].map(|v| v / solve::PT_PER_MM);
+    emit::background_only(root, data, &namespaces_of(root), size)
+}
+
 fn solve_and_write(
     input: &Input<'_>,
     model: &model::Model<'_>,
@@ -281,6 +290,79 @@ mod tests {
                 .expect("drawn")
                 .contains("123456")
         );
+    }
+
+    #[test]
+    fn a_saved_drawing_gets_only_the_background() {
+        let plain = data(&["a"]);
+        assert!(background(&plain, 100.0, 50.0).is_none());
+        let fill = r#"<dgm:bg><a:solidFill><a:srgbClr val="123456"/></a:solidFill></dgm:bg>"#;
+        let filled = plain.replace("</dgm:dataModel>", &format!("{fill}</dgm:dataModel>"));
+        let xml = background(&filled, 100.0, 50.0).expect("a background");
+        assert!(package::parse(&xml).is_some());
+        assert_eq!(xml.matches("<dsp:sp ").count(), 1);
+    }
+
+    /// Each node is a label and an arrow from it, set right to left.
+    fn arrows(own: &str, rtl: bool) -> (String, String) {
+        let (from, rot) = if rtl { ("fromR", 180) } else { ("fromL", 0) };
+        let layout = format!(
+            r#"<dgm:layoutDef {NS} uniqueId="test"><dgm:layoutNode name="root"><dgm:alg type="lin"><dgm:param type="linDir" val="fromT"/></dgm:alg><dgm:shape/><dgm:presOf/><dgm:constrLst><dgm:constr type="w" for="ch" forName="row" refType="w"/><dgm:constr type="h" for="ch" forName="row" refType="h"/></dgm:constrLst><dgm:forEach name="e" axis="ch" ptType="node"><dgm:layoutNode name="row"><dgm:alg type="lin"><dgm:param type="linDir" val="{from}"/></dgm:alg><dgm:shape/><dgm:presOf/><dgm:constrLst><dgm:constr type="w" for="ch" forName="label" refType="w" fact="0.4"/><dgm:constr type="h" for="ch" forName="label" refType="h"/><dgm:constr type="w" for="ch" forName="arrow" refType="w" fact="0.6"/><dgm:constr type="h" for="ch" forName="arrow" refType="h"/><dgm:constr type="primFontSz" for="ch" forName="label" val="10"/><dgm:constr type="primFontSz" for="ch" forName="arrow" val="10"/></dgm:constrLst><dgm:layoutNode name="label"><dgm:alg type="tx"/><dgm:shape type="rect"/><dgm:presOf axis="self"/></dgm:layoutNode><dgm:layoutNode name="arrow"><dgm:alg type="tx"/><dgm:shape rot="{rot}" type="rightArrow"/><dgm:presOf axis="ch"/></dgm:layoutNode></dgm:layoutNode></dgm:forEach></dgm:layoutNode></dgm:layoutDef>"#
+        );
+        (family(&[("a", "doc"), ("b", "a")], own), layout)
+    }
+
+    /// Left and right edge of the area the words of a shape have.
+    fn words_of(xml: &str, word: &str) -> [f64; 2] {
+        let doc = package::parse(xml).expect("well formed");
+        let mut areas = doc
+            .descendants()
+            .filter(|n| n.tag_name().name() == "txXfrm")
+            .filter(|n| {
+                let mut near = n.parent().into_iter().flat_map(|p| p.descendants());
+                near.any(|t| t.tag_name().name() == "t" && t.text() == Some(word))
+            });
+        let area = areas.next().expect("words");
+        let read = |name: &str, key: &str| -> f64 {
+            let node = area.children().find(|n| n.tag_name().name() == name);
+            node.and_then(|n| n.attribute(key)?.parse().ok())
+                .unwrap_or(f64::NAN)
+        };
+        [read("off", "x"), read("off", "x") + read("ext", "cx")]
+    }
+
+    #[test]
+    fn right_to_left_arrows_keep_their_words_clear_of_the_label() {
+        for rtl in [false, true] {
+            let (data, layout) = arrows("", rtl);
+            let xml = run(&data, &layout).expect("laid out");
+            let boxes = boxes(&xml);
+            let (label, arrow) = (rect_of(&boxes, "a"), rect_of(&boxes, "b"));
+            let words = words_of(&xml, "b");
+            // The head, which holds fewer words, is on the side away from
+            // the label.
+            let ends = [words[0] - arrow[0], arrow[0] + arrow[2] - words[1]];
+            if rtl {
+                assert!(words[1] <= label[0] + 2.0 && ends[0] > ends[1], "{boxes:?}");
+            } else {
+                assert!(words[0] >= label[0] + label[2] - 2.0 && ends[1] > ends[0]);
+            }
+        }
+    }
+
+    #[test]
+    fn a_row_the_author_mirrored_by_hand_does_not_overlap() {
+        // The label is moved past the arrow and the arrow back by the
+        // label's size, both before the author's scale.
+        let own = r#"<dgm:pt modelId="x" type="pres"><dgm:prSet presAssocID="a" presName="label" custScaleX="50000" custLinFactX="50000" custLinFactNeighborX="100000"/></dgm:pt><dgm:pt modelId="y" type="pres"><dgm:prSet presAssocID="a" presName="arrow" custFlipHor="1" custScaleX="120000" custLinFactNeighborX="-60000"/></dgm:pt>"#;
+        let (data, layout) = arrows(own, false);
+        let xml = run(&data, &layout).expect("laid out");
+        let boxes = boxes(&xml);
+        let (label, arrow) = (rect_of(&boxes, "a"), rect_of(&boxes, "b"));
+        assert!(arrow[0] + arrow[2] <= label[0] + 2.0, "{boxes:?}");
+        assert!(xml.contains(r#"flipH="1""#));
+        let words = words_of(&xml, "b");
+        assert!(words[0] - arrow[0] > arrow[0] + arrow[2] - words[1]);
     }
 
     #[test]

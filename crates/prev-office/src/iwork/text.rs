@@ -143,6 +143,7 @@ impl Painter<'_, '_> {
                 Caps::None | Caps::Title => style::Caps::None,
             },
             baseline,
+            fancy: None,
             spacing: (from.tracking * size).clamp(-size, size * 10.0),
             latin: Some((&*family).into()),
             ea: Some((&*family).into()),

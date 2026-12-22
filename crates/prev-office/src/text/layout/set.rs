@@ -503,6 +503,7 @@ fn set_label(
         glyphs,
         text: label.text.clone(),
         color: label.style.color,
+        fancy: label.style.fancy.clone(),
         outline: None,
     });
 }
