@@ -91,6 +91,8 @@ enum State {
 #[derive(Debug, Clone)]
 pub enum Message {
     Opened(Result<Opened, String>),
+    /// The toolbar's Edit source button, for a web page.
+    ShowSource,
     PasswordChanged(String),
     SubmitPassword,
     Unlocked(Result<Option<DocumentInfo>, String>),
@@ -210,6 +212,10 @@ pub enum Effect {
     Quit,
     Open(Vec<PathBuf>),
     ToSidebar(prev_pdf::engine::Bitmap),
+    /// Show the text the pages are made of, in the text editor.
+    ShowSource,
+    /// The same, because there are no pages to show.
+    NoPages,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -300,6 +306,8 @@ pub struct PdfWindow {
     /// The document can only be looked at, as a presentation: every edit
     /// is hidden or ignored, and the file is never written.
     read_only: bool,
+    /// The file is text, which the user can turn to: a web page.
+    has_source: bool,
     /// Show the entire practice sheet on its first layout.
     fit_page_on_open: bool,
     /// For image markup: the zoom and point to show first, handed to the
@@ -385,6 +393,7 @@ impl PdfWindow {
             fullscreen: false,
             image_mode: false,
             read_only: false,
+            has_source: false,
             fit_page_on_open: false,
             start_view: None,
             canvas_bounds: std::cell::Cell::default(),
@@ -538,6 +547,11 @@ impl PdfWindow {
             State::Ready(viewer) => viewer.info.title.clone(),
             _ => None,
         }
+    }
+
+    /// Offers the text the pages are made of.
+    pub fn offer_source(&mut self) {
+        self.has_source = true;
     }
 
     pub fn take_effects(&mut self) -> Vec<Effect> {
@@ -819,6 +833,9 @@ impl PdfWindow {
                 Task::none()
             }
             Message::Opened(Err(error)) => {
+                if self.has_source {
+                    self.effects.push(Effect::NoPages);
+                }
                 self.state = State::Failed(error);
                 Task::none()
             }
@@ -917,6 +934,10 @@ impl PdfWindow {
             }
             Message::ToggleBookmark(page) => {
                 self.toggle_bookmark(page);
+                Task::none()
+            }
+            Message::ShowSource => {
+                self.effects.push(Effect::ShowSource);
                 Task::none()
             }
             Message::Print if self.read_only => self.print_deck(),
@@ -1841,6 +1862,13 @@ impl PdfWindow {
                 crate::fl!("pdf-markup"),
                 self.markup_bar,
                 Some(Message::ToggleMarkupBar),
+            );
+        }
+        if self.has_source {
+            bar.edit(
+                crate::fl!("markdown-edit-source"),
+                false,
+                Some(Message::ShowSource),
             );
         }
         bar.tool(

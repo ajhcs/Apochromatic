@@ -10,6 +10,7 @@ Open a file with **Ctrl+O** (**⌘O** on Mac) or drop it into the window. The sh
 - **Markup.** Choose **Markup** and open **Mark** to underline, circle, box, highlight, strike through, cross out, or bracket a passage. Drag over the page or start with a text selection. Hand-drawn marks are editable PDF ink. Image markup is drawn into the exported pixels.
 - **Images.** Open several photos together to browse them in the sidebar. Crop, resize, adjust color, and export to another format. HEIC and AVIF need libheif. Camera RAW support depends on the camera models supported by [rawler](https://github.com/dnglab/dnglab).
 - **Text and Markdown.** Find text, edit source files, or work in a formatted Markdown view. Choose the editor font and enable Vim motions in Settings.
+- **Web pages.** An HTML file opens as pages. **Edit source** turns the window to its text, to edit it as before, and back to the pages.
 - **Inspector.** Press **Ctrl+I** outside a text box to see file details. Drag the panel’s left edge to resize it. Long paths and descriptions wrap below their labels.
 
 ## Preview formats
@@ -20,6 +21,8 @@ Open a file with **Ctrl+O** (**⌘O** on Mac) or drop it into the window. The sh
 | Photoshop (`.psd`) | The saved 8-bit RGB or grayscale composite with raw or RLE compression. The viewer skips the layer stack. |
 | Farbfeld (`.ff`) | 16-bit channels converted to 8-bit display pixels. |
 | PowerPoint (`.pptx`, `.pptm`, `.ppsx`, `.ppsm`, `.potx`, `.potm`) | View only: the file is never written. Each slide is drawn when you first show it, so a large deck opens at once, and you can page through, search, copy text, follow links, print, and export the slides as a PDF or images. Fonts the deck carries are used, then installed ones, then the closest match. Animations, transitions, audio and video are not shown. SmartArt appears as PowerPoint saved it, and charts are drawn from the values saved in the file. Macros are never run. Password-protected decks and the older `.ppt` format do not open. |
+| Books (`.epub`, `.mobi`, `.azw`, `.azw3`, `.prc`, `.fb2`) | View only. The text is laid out for a page of 6 by 9 inches, with the look the book gives it. The first page shows at once and the others come in behind it. Contents, links, notes, the cover, search, printing and export as a PDF work. Right-to-left books read from the right. Books protected against copying do not open. |
+| Web pages (`.html`, `.htm`, `.xhtml`) | Laid out as pages like a book, with the headings as contents. Scripts are not run and nothing is fetched from the network: only pictures in the page's own folder, or below it, are shown. Pages made for a browser window look plain, and formulas read as a line of text. A page that shows nothing without its scripts opens as source. |
 | Comics (`.cbz`) | Stored or deflated ZIP archives containing PNG, JPEG, WebP, GIF, or BMP pages. Use the arrow keys or sidebar to turn pages. Export saves the current page. |
 | Mermaid (`.mmd`, `.mermaid`) | Standalone UTF-8 diagrams in the scalable SVG viewer. Syntax coverage varies. External images are disabled. |
 | DICOM (`.dcm`, `.dicom`) | Single-frame Part 10 images with supported compression. Multi-frame studies are unsupported. |

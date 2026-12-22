@@ -1,6 +1,8 @@
 //! Page operations, redaction and export with MuPDF.
 
+use std::collections::hash_map::DefaultHasher;
 use std::collections::{HashMap, HashSet};
+use std::hash::{Hash, Hasher};
 
 use mupdf::pdf::{
     Encryption, InsertPdfOptions, InsertPosition, PageSelection, PdfAnnotationType, PdfDocument,
@@ -173,6 +175,114 @@ pub(crate) fn insert_document(
     let pairs: Vec<(usize, usize)> = (0..count).map(|page| (page, at + page)).collect();
     copy_annotations(document, &source, &pairs, &|_| true)?;
     Ok(inserted.page_count)
+}
+
+/// Puts pages MuPDF made one by one into one document, with each font
+/// once: every page brings whole font files of its own.
+pub(crate) struct Binder {
+    whole: PdfDocument,
+    /// The object of each font, by its name and the size and hash of its
+    /// file.
+    fonts: HashMap<(Vec<u8>, usize, u64), i32>,
+}
+
+impl Binder {
+    pub(crate) fn new() -> Self {
+        Self {
+            whole: PdfDocument::new(),
+            fonts: HashMap::new(),
+        }
+    }
+
+    pub(crate) fn whole(&self) -> &PdfDocument {
+        &self.whole
+    }
+
+    /// Adds the first page of `source` at the end.
+    pub(crate) fn append(&mut self, source: &PdfDocument) -> Result<()> {
+        self.add(source).map_err(engine_error)
+    }
+
+    fn add(&mut self, source: &PdfDocument) -> std::result::Result<(), mupdf::Error> {
+        let mut map = self.whole.new_graft_map()?;
+        let page = source.find_page(0)?;
+        let mut shared = Vec::new();
+        if let Some(mut fonts) = page_fonts(&page)? {
+            for (name, font) in fonts
+                .dict_iter()?
+                .collect::<std::result::Result<Vec<_>, _>>()?
+            {
+                let Some(key) = font_key(&font)? else {
+                    continue;
+                };
+                let object = match self.fonts.get(&key) {
+                    Some(object) => *object,
+                    None => {
+                        let copy = map.graft_object(&font)?;
+                        let object = match copy.is_indirect()? {
+                            true => copy.as_indirect()?,
+                            false => self.whole.add_object(&copy)?.as_indirect()?,
+                        };
+                        self.fonts.insert(key, object);
+                        object
+                    }
+                };
+                let name = String::from_utf8_lossy(&name.as_name()?).into_owned();
+                fonts.dict_delete(name.as_str())?;
+                shared.push((name, object));
+            }
+        }
+        let mut copy = self.whole.new_dict()?;
+        for entry in page.dict_iter()? {
+            let (key, value) = entry?;
+            if key.as_name()? != b"Parent" {
+                copy.dict_put(key, map.graft_object(&value)?)?;
+            }
+        }
+        if let Some(mut fonts) = page_fonts(&copy)? {
+            for (name, object) in shared {
+                fonts.dict_put(name.as_str(), self.whole.new_indirect(object, 0)?)?;
+            }
+        }
+        let copy = self.whole.add_object(&copy)?;
+        let end = self.whole.page_count()?;
+        self.whole.insert_page(end, &copy)
+    }
+}
+
+fn page_fonts(page: &PdfObject) -> std::result::Result<Option<PdfObject>, mupdf::Error> {
+    match page.get_dict("Resources")? {
+        Some(resources) => resources.get_dict("Font"),
+        None => Ok(None),
+    }
+}
+
+/// What tells a font with its file in it from others. MuPDF writes the
+/// rest of such a font from the file alone.
+fn font_key(font: &PdfObject) -> std::result::Result<Option<(Vec<u8>, usize, u64)>, mupdf::Error> {
+    let Some(inner) = font.get_dict("DescendantFonts")? else {
+        return Ok(None);
+    };
+    let Some(descriptor) = inner
+        .get_array(0)?
+        .map(|inner| inner.get_dict("FontDescriptor"))
+        .transpose()?
+        .flatten()
+    else {
+        return Ok(None);
+    };
+    let Some(name) = font.get_dict("BaseFont")? else {
+        return Ok(None);
+    };
+    for file in ["FontFile2", "FontFile3"] {
+        if let Some(file) = descriptor.get_dict(file)? {
+            let bytes = file.read_raw_stream()?;
+            let mut hash = DefaultHasher::new();
+            bytes.hash(&mut hash);
+            return Ok(Some((name.as_name()?, bytes.len(), hash.finish())));
+        }
+    }
+    Ok(None)
 }
 
 /// Whether a link goes to a place in its own document, which a copy of

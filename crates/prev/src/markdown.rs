@@ -113,6 +113,8 @@ pub enum Message {
     Source(source_editor::Message),
     /// Shows or hides the Markdown's source beside the document.
     ToggleSource,
+    /// Goes back from a web page's source to its pages.
+    ShowPages,
     /// A pause after a change has passed: time to save, or to draw the document again.
     Tick,
     /// A save of the editor's revision finished.
@@ -342,6 +344,8 @@ pub enum Effect {
     Close,
     /// The line between the source and the document was let go, leaving the source this share of the width.
     SourceShare(f32),
+    /// Show the web page this is the source of.
+    ShowPages,
 }
 
 pub struct MarkdownWindow {
@@ -353,6 +357,8 @@ pub struct MarkdownWindow {
     source: Option<source::Source>,
     /// The source shows; a text file's always does.
     source_shown: bool,
+    /// The text is a web page's, which has pages to go back to.
+    has_pages: bool,
     editing: Editing,
     editor_id: Id,
     /// A timer is running for the next save or redraw.
@@ -645,6 +651,7 @@ impl MarkdownWindow {
             text: String::new(),
             source: None,
             source_shown: kind == Kind::Text,
+            has_pages: false,
             editing,
             editor_id: Id::unique(),
             ticking: false,
@@ -750,6 +757,15 @@ impl MarkdownWindow {
 
     pub fn take_effects(&mut self) -> Vec<Effect> {
         std::mem::take(&mut self.effects)
+    }
+
+    /// Offers the pages of the web page this is the source of, and says so
+    /// when it is shown because the page shows nothing.
+    pub fn offer_pages(&mut self, none_shown: bool) {
+        self.has_pages = true;
+        if none_shown {
+            self.notice = Some(crate::fl!("editor-page-shows-nothing"));
+        }
     }
 
     pub fn set_pointer_inside(&mut self, inside: bool) {
@@ -871,6 +887,18 @@ impl MarkdownWindow {
                 }
             }
             Message::ToggleSource => self.toggle_source(),
+            Message::ShowPages => {
+                // The pages are made of the file, so it is written first;
+                // the text stays when it cannot be.
+                self.flush_now();
+                match self.flush() {
+                    Some(save) => save,
+                    None => {
+                        self.effects.push(Effect::ShowPages);
+                        Task::none()
+                    }
+                }
+            }
             Message::Drawn(drawing, revision, document) => {
                 let document = document
                     .lock()
@@ -3510,6 +3538,13 @@ impl MarkdownWindow {
                     Message::ExportMenu,
                 ),
                 Priority::Export,
+            );
+        }
+        if self.has_pages {
+            bar.edit(
+                crate::fl!("markdown-edit-source"),
+                true,
+                Some(Message::ShowPages),
             );
         }
         bar.tool(

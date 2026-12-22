@@ -28,6 +28,10 @@ pub use prev_image::ImageFormat;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Pages {
     PowerPoint,
+    Epub,
+    Mobi,
+    FictionBook,
+    Html,
 }
 
 /// How a kind of file is named and recognized.
@@ -42,20 +46,68 @@ pub struct Naming {
     pub magic: &'static [&'static [u8]],
     /// Whether the first bytes are enough, without the extension.
     pub magic_is_proof: bool,
+    /// Whether its files are text, in any encoding.
+    pub text: bool,
 }
 
 const ZIP: &[&[u8]] = &[b"PK\x03\x04"];
 
-pub const PAGES: &[Naming] = &[Naming {
-    pages: Pages::PowerPoint,
-    name: "PowerPoint",
-    mime_types: PRESENTATION_MIME_TYPES,
-    // Presentations, slideshows and templates, with or without macros,
-    // which are never run.
-    extensions: PRESENTATION_EXTENSIONS,
-    magic: ZIP,
-    magic_is_proof: false,
-}];
+/// For text, which begins with anything; see [`Naming::text`].
+const ANY: &[&[u8]] = &[b""];
+
+pub const PAGES: &[Naming] = &[
+    Naming {
+        pages: Pages::PowerPoint,
+        name: "PowerPoint",
+        mime_types: PRESENTATION_MIME_TYPES,
+        // Presentations, slideshows and templates, with or without macros,
+        // which are never run.
+        extensions: PRESENTATION_EXTENSIONS,
+        magic: ZIP,
+        magic_is_proof: false,
+        text: false,
+    },
+    Naming {
+        pages: Pages::Epub,
+        name: "EPUB",
+        mime_types: &["application/epub+zip"],
+        extensions: &["epub"],
+        magic: ZIP,
+        magic_is_proof: false,
+        text: false,
+    },
+    Naming {
+        pages: Pages::Mobi,
+        name: "Kindle",
+        mime_types: &[
+            "application/x-mobipocket-ebook",
+            "application/vnd.amazon.mobi8-ebook",
+        ],
+        extensions: &["mobi", "azw", "azw3", "prc"],
+        // Any name for the book comes first, so the reader looks further.
+        magic: ANY,
+        magic_is_proof: false,
+        text: false,
+    },
+    Naming {
+        pages: Pages::FictionBook,
+        name: "FictionBook",
+        mime_types: &["application/x-fictionbook+xml"],
+        extensions: &["fb2"],
+        magic: ANY,
+        magic_is_proof: false,
+        text: true,
+    },
+    Naming {
+        pages: Pages::Html,
+        name: "HTML",
+        mime_types: &["text/html", "application/xhtml+xml"],
+        extensions: &["html", "htm", "xhtml"],
+        magic: ANY,
+        magic_is_proof: false,
+        text: true,
+    },
+];
 
 impl Pages {
     pub fn naming(self) -> &'static Naming {
@@ -67,11 +119,19 @@ impl Pages {
 }
 
 fn pages(header: &[u8], extension: Option<&str>) -> Option<Pages> {
+    if header.is_empty() {
+        return None;
+    }
+    let wide = header.starts_with(b"\xff\xfe") || header.starts_with(b"\xfe\xff");
+    let text = wide || !header.contains(&0);
+    let book = header.get(60..68) == Some(b"BOOKMOBI");
     PAGES
         .iter()
         .find(|naming| {
             let named = extension.is_some_and(|ext| naming.extensions.contains(&ext));
-            naming.magic.iter().any(|magic| header.starts_with(magic))
+            (!naming.text || text)
+                && (naming.pages != Pages::Mobi || book)
+                && naming.magic.iter().any(|magic| header.starts_with(magic))
                 && (named || naming.magic_is_proof)
         })
         .map(|naming| naming.pages)
@@ -184,8 +244,8 @@ pub const TEXT_MIME_TYPES: &[&str] = &["text/plain"];
 /// Text files the Open dialog shows, where it filters by extension.
 pub const TEXT_EXTENSIONS: &[&str] = &[
     "txt", "text", "log", "csv", "tsv", "conf", "cfg", "ini", "toml", "yaml", "yml", "json", "xml",
-    "html", "css", "js", "ts", "rs", "py", "rb", "go", "c", "h", "cpp", "hpp", "java", "kt",
-    "swift", "sh", "bash", "zsh", "fish", "ps1", "bat", "sql", "lua", "tex", "rst", "org", "adoc",
+    "css", "js", "ts", "rs", "py", "rb", "go", "c", "h", "cpp", "hpp", "java", "kt", "swift", "sh",
+    "bash", "zsh", "fish", "ps1", "bat", "sql", "lua", "tex", "rst", "org", "adoc",
 ];
 
 /// Every file extension prev opens, as the Windows installer registers
@@ -194,9 +254,9 @@ pub const EXTENSIONS: &[&str] = &[
     "pdf", "png", "jpg", "jpeg", "jpe", "jfif", "gif", "webp", "avif", "heic", "heif", "bmp",
     "ico", "tif", "tiff", "tga", "pnm", "pbm", "pgm", "ppm", "qoi", "hdr", "exr", "jp2", "dcm",
     "dicom", "jxl", "psd", "ff", "cbz", "mmd", "mermaid", "svg", "svgz", "md", "markdown", "pptx",
-    "pptm", "ppsx", "ppsm", "potx", "potm", "3fr", "arw", "cr2", "cr3", "crw", "dcr", "dng", "erf",
-    "iiq", "kdc", "mef", "mos", "mrw", "nef", "nrw", "orf", "pef", "raf", "rw2", "rwl", "sr2",
-    "srf", "srw", "x3f",
+    "pptm", "ppsx", "ppsm", "potx", "potm", "epub", "mobi", "azw", "azw3", "prc", "fb2", "html",
+    "htm", "xhtml", "3fr", "arw", "cr2", "cr3", "crw", "dcr", "dng", "erf", "iiq", "kdc", "mef",
+    "mos", "mrw", "nef", "nrw", "orf", "pef", "raf", "rw2", "rwl", "sr2", "srf", "srw", "x3f",
 ];
 
 pub fn detect_path(path: &Path) -> io::Result<Option<FileKind>> {
@@ -461,6 +521,23 @@ mod tests {
                 Some(FileKind::Pages(super::Pages::PowerPoint))
             );
         }
+        let mut book = vec![b'a'; 60];
+        book.extend(b"BOOKMOBI");
+        for (header, extension, pages) in [
+            (&b"PK\x03\x04\0"[..], "epub", super::Pages::Epub),
+            (&book, "azw3", super::Pages::Mobi),
+            (b"<?xml version=\"1.0\"?>", "fb2", super::Pages::FictionBook),
+            (b"caf\xe9", "htm", super::Pages::Html),
+            (b"\xff\xfe<\0", "HTML", super::Pages::Html),
+        ] {
+            assert_eq!(
+                detect(header, Some(extension)),
+                Some(FileKind::Pages(pages))
+            );
+        }
+        assert_eq!(detect(b"GIF89a", Some("html")), Some(Image(Gif)));
+        assert_eq!(detect(b"\0\x01\x02", Some("html")), None);
+        assert_eq!(detect(b"\0\x01\x02", Some("mobi")), None);
         // Only a ZIP is a deck, whatever it is named.
         assert_eq!(detect(b"%PDF-1.7", Some("pptx")), Some(Pdf));
         assert_eq!(detect(b"not a deck", Some("pptx")), Some(Text));
