@@ -15,7 +15,7 @@ use super::frag::{Ctx, Previous, Texts, decor, gap};
 use super::marks::{Item, shift_all};
 use super::model::*;
 use super::numbering::Counters;
-use super::page::NoteSlot;
+use super::page::{NOTE_RULE, NoteSlot};
 use super::props::{BreakKind, SectPr};
 use super::shared::Shared;
 use super::text::{Dynamic, Line, LineEnd, ParaGeom, Shaped};
@@ -366,6 +366,8 @@ impl<'a> Engine<'a> {
             self.begin_page();
             if let Some(n) = start.endnote {
                 self.open_endnote(n);
+                let begins = n == 0 && start.offset == self.reader.position() && start.resume == 0;
+                self.endnote_rule(!begins);
             }
             let next = self.fill(Cursor {
                 offset: start.offset,
@@ -634,7 +636,11 @@ impl<'a> Engine<'a> {
             self.balance = None;
             self.pg.cap = f32::INFINITY;
         }
-        self.open_endnote(n)
+        let found = self.open_endnote(n);
+        if found && n == 0 {
+            self.endnote_rule(false);
+        }
+        found
     }
 
     fn open_endnote(&mut self, n: u32) -> bool {
@@ -648,15 +654,13 @@ impl<'a> Engine<'a> {
             number => self.note_mark(true, number),
         };
         self.reader = Reader::from(self.text(), start);
-        if n == 0 && (self.st.offset < start || !self.pg.at_top || self.st.offset == start) {
-            self.endnote_rule();
-        }
         true
     }
 
-    /// The rule above the first endnote. Where no line fits below it the
-    /// notes start on the next page.
-    fn endnote_rule(&mut self) {
+    /// The rule above the first endnote, or the longer one above those that go
+    /// on from the page before. Where no line fits below it the notes start
+    /// on the next page.
+    fn endnote_rule(&mut self, goes_on: bool) {
         let mut y = self.pg.y;
         if let Some(prev) = self.pg.prev.take() {
             y += prev.space();
@@ -668,7 +672,9 @@ impl<'a> Engine<'a> {
         }
         let (left, right) = self.pg.cols[self.pg.col];
         if self.emit {
-            self.separator(left, y, right - left);
+            let width = right - left;
+            let short = width.min(NOTE_RULE);
+            self.separator(left, y, if goes_on { width } else { short });
         }
         self.pg.y = y + sep;
         self.pg.low = self.pg.low.max(self.pg.y);

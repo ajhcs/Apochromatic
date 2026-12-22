@@ -111,15 +111,21 @@ struct ItemData {
     glyphs: Vec<Glyph>,
     /// The string that was shaped, when it is not a slice of the paragraph.
     owned: Option<String>,
+    /// Room above and below, for East Asian text.
+    extra: f32,
 }
+
+/// Word gives the line of a font for East Asian text this share of its height
+/// more above and below (f-office params.rs, `EAST_ASIAN_LINE_EXTRA`).
+const EAST_ASIAN_EXTRA: f32 = 0.15;
 
 impl ItemData {
     fn asc(&self) -> f32 {
-        self.face.ascent * self.size
+        self.face.ascent * self.size + self.extra
     }
 
     fn desc(&self) -> f32 {
-        self.face.descent * self.size
+        self.face.descent * self.size + self.extra
     }
 
     fn gap(&self) -> f32 {
@@ -158,6 +164,8 @@ pub struct Shaped<'p> {
     grid: Option<f32>,
     mark_metrics: (f32, f32, f32),
     paragraph_shade: Option<Color>,
+    /// The spaces of its lines may shrink to take one more word.
+    shrinks: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -244,6 +252,8 @@ impl<'p> Shaped<'p> {
             grid: geom.grid,
             mark_metrics,
             paragraph_shade: para.props.shade,
+            shrinks: shared.settings.compat_mode >= 15
+                && matches!(para.props.align, Align::Both | Align::Distribute),
         };
         if resume == 0
             && let Some(label) = label
@@ -327,6 +337,7 @@ impl<'p> Shaped<'p> {
             level: 0,
             glyphs: Vec::new(),
             owned: Some(String::new()),
+            extra: 0.0,
         });
         self.items.len() as u32 - 1
     }
@@ -342,6 +353,7 @@ impl<'p> Shaped<'p> {
             level: 0,
             glyphs,
             owned: Some(text),
+            extra: 0.0,
         });
         self.items.len() as u32 - 1
     }
@@ -794,8 +806,15 @@ impl<'p> Shaped<'p> {
                 extra: 0,
             });
         }
+        let line = (face.ascent + face.descent + face.line_gap) * size;
+        let extra = if shown.contains(ideograph) {
+            line * EAST_ASIAN_EXTRA
+        } else {
+            0.0
+        };
         self.items.push(ItemData {
             face,
+            extra,
             size,
             lift: lift_of(style),
             style: style_index,
@@ -1062,6 +1081,19 @@ impl<'p> Shaped<'p> {
                         };
                         break;
                     }
+                    if over
+                        && tabs.is_empty()
+                        && let Some(at) = best.filter(|at| *at > begin)
+                        && let Some(end) = self.squeezed(begin, at, room)
+                    {
+                        i = end;
+                        end_kind = if i < self.atoms.len() {
+                            LineEnd::Wrap
+                        } else {
+                            LineEnd::Last
+                        };
+                        break;
+                    }
                     if over && (committed + pending) > 0.0 {
                         match best {
                             Some(at) if at > begin => {
@@ -1107,6 +1139,36 @@ impl<'p> Shaped<'p> {
         self.first_line = false;
         self.pending_empty = end_kind == LineEnd::Hard && i >= self.atoms.len();
         Some(line)
+    }
+
+    /// Where a justified line from `begin` ends when it takes the word at `at`,
+    /// which does not quite fit, by shrinking its spaces. From Word 2013 on
+    /// each gives up to a quarter of its width, and up to half of what each
+    /// would be stretched by without the word (f-office params.rs,
+    /// `JUSTIFIED_SPACE_SHRINK` and `NEXT_WORD_STRETCH_SHARE`).
+    fn squeezed(&self, begin: usize, at: usize, room: f32) -> Option<usize> {
+        if !self.shrinks {
+            return None;
+        }
+        let is_space = |atom: &&Atom| atom.kind == Kind::Space;
+        let line = &self.atoms[begin..at];
+        let spaces = line.iter().filter(is_space).count() as f32;
+        let space = line.last().filter(is_space)?.width;
+        let word = self.atoms[at..]
+            .iter()
+            .position(|atom| atom.brk || atom.kind != Kind::Text)?;
+        let last = &self.atoms[at + word];
+        let mut end = at + word + usize::from(last.kind == Kind::Text);
+        let width = |atoms: &[Atom]| atoms.iter().map(|atom| atom.width).sum::<f32>();
+        let word = width(&self.atoms[at..end]);
+        let over = width(line) + word - room;
+        let fits =
+            over * (3.0 * spaces - 2.0) <= spaces * (word + space) && over <= spaces * space * 0.25;
+        if !fits {
+            return None;
+        }
+        end += self.atoms[end..].iter().take_while(is_space).count();
+        Some(end)
     }
 
     /// Whether the mark at `at` may stand past the end of a line that is full:
@@ -1281,7 +1343,8 @@ impl<'p> Shaped<'p> {
                         self.atoms[*k].kind == Kind::Space || *k + 1 < content_end && self.wide(*k)
                     })
                     .count();
-                if justify && inner_spaces > 0 && room > used {
+                let narrow = self.shrinks && used > room;
+                if inner_spaces > 0 && (justify && room > used || narrow) {
                     extra_per_space = (room - used) / inner_spaces as f32;
                 }
             }

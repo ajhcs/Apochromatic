@@ -11,6 +11,8 @@ use super::numbering::number_text;
 use super::props::{LineRestart, Name, PageBorders, PartKind, PartWhich, SectPr};
 use crate::types::{Color, Rect};
 
+/// The length of the rule above notes.
+pub(super) const NOTE_RULE: f32 = 144.0;
 /// Distance of line numbers from the text where the file states none.
 const NUMBER_GAP: f32 = 18.0;
 const NUMBER_GAP_COLUMNS: f32 = 9.0;
@@ -270,7 +272,7 @@ impl Engine<'_> {
             .min(self.pg.cols[self.pg.cols.len() - 1].0);
         let width = self.text_width();
         let mut y = self.pg.bottom - self.pg.notes_h;
-        self.separator(left, y, width);
+        self.separator(left, y, width.min(NOTE_RULE));
         y += self.sep();
         for slot in std::mem::take(&mut self.pg.notes) {
             let Some(blocks) = self.sh.note(slot.id, false, &self.env) else {
@@ -285,12 +287,12 @@ impl Engine<'_> {
         }
     }
 
-    /// The short rule that sets notes apart, in the middle of its line.
+    /// The rule that sets notes apart, in the middle of its line.
     pub(super) fn separator(&mut self, x: f32, y: f32, width: f32) {
         let rect = Rect {
             x,
             y: y + self.sep() / 2.0,
-            width: width / 3.0,
+            width,
             height: 0.5,
         };
         self.pg.items.push(Item {
