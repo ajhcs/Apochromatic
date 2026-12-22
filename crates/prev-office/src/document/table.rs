@@ -19,6 +19,12 @@ use crate::types::{Affine, Rect};
 /// that a table of any length starts to show at once.
 const MEASURED_CELLS: usize = 2_000;
 
+/// The most header rows a page repeats.
+const MAX_HEADERS: usize = 40;
+
+/// The room header rows must leave on a page for other rows.
+const LEAST_BODY: f32 = 24.0;
+
 pub(super) struct CellLay {
     pub column: usize,
     pub span: usize,
@@ -685,20 +691,36 @@ impl Engine<'_> {
         Placed::Done
     }
 
-    /// The rows at the start of a table that every page of it repeats.
+    /// The rows at the start of a table that every page of it repeats: none
+    /// if they would leave a page no room for others, or if there are no
+    /// others.
     fn header_rows(&self, head: &TableHead, rows_start: usize, widths: &[f32]) -> Vec<RowLay> {
         let mut reader = Reader::from(self.text(), rows_start);
         let mut rows = Vec::new();
-        while rows.len() < 8 {
+        let mut others = false;
+        while rows.len() < MAX_HEADERS {
             let at = rows.len() as u32;
             match parse_row(&mut reader, &self.env, head, at, at) {
                 Some(row) if row.pr.header => rows.push(row),
-                _ => break,
+                next => {
+                    others = next.is_some();
+                    break;
+                }
             }
+        }
+        if !others {
+            return Vec::new();
         }
         let mut ctx = self.ctx(self.emit);
         ctx.counters = self.st.counters.clone();
-        self.layout_group(&rows, head, widths, 0.0, &mut ctx)
+        let rows = self.layout_group(&rows, head, widths, 0.0, &mut ctx);
+        let height: f32 = rows.iter().map(|row| row.height).sum();
+        let room = self.pg.bottom - self.pg.body_top;
+        if height < room - LEAST_BODY {
+            rows
+        } else {
+            Vec::new()
+        }
     }
 
     /// Reads on for as long as rows continue cells merged down, so that they

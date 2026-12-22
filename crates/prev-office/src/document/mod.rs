@@ -511,6 +511,10 @@ mod tests {
         // One that no page has room for does not leave the header row alone.
         let header = row(300, "<w:tblHeader/>");
         assert_eq!(pages(header + &row(3200, "")), 1);
+        // Headers that fill a page are shown once, and so are only headers.
+        let tall = row(1500, "<w:tblHeader/>").repeat(3);
+        assert_eq!(pages(tall.clone() + &row(300, "").repeat(4)), 2);
+        assert_eq!(pages(tall), 2);
     }
 
     /// The end of a section in a paragraph of its own.
