@@ -5,6 +5,7 @@ use prev_iwork::lists::Numbering;
 use prev_iwork::model::{self, Content, Drawable, Fill, Frame, Picture, Placing, Shape};
 
 use super::text::Names;
+use crate::fills::Fill as Flat;
 use crate::pdf;
 use crate::slide::paint::{self, End, EndKind, Line, Shadow};
 use crate::slide::{Link, Render, Target, shadow};
@@ -295,18 +296,47 @@ impl Painter<'_, '_> {
         self.render.canvas.picture(picture, into, self.alpha);
     }
 
+    /// What `fill` does to what is under it in `area`, or `None` when it
+    /// paints nothing.
+    pub fn flat(&self, area: Rect, fill: &Fill) -> Option<Flat> {
+        let paint = match fill {
+            Fill::None => return None,
+            Fill::Solid(ink) => {
+                let mut ink = color(*ink);
+                ink.alpha *= self.alpha;
+                if ink.alpha <= 0.0 {
+                    return None;
+                }
+                Paint::Solid(ink)
+            }
+            Fill::Gradient(ramp) => Paint::Gradient(gradient(ramp, area, self.alpha)),
+            // It may be clear in places.
+            Fill::Picture(_) => {
+                return Some(Flat {
+                    rect: area,
+                    plain: None,
+                    opaque: false,
+                    batch: 0,
+                });
+            }
+        };
+        Some(Flat::new(area, &paint, 0))
+    }
+
     /// Fills a path; `area` is what pictures and gradients spread over.
-    pub fn fill(&mut self, path: &Path, area: Rect, fill: &Fill) {
+    pub fn fill(&mut self, path: &Path, area: Rect, fill: &Fill, even_odd: bool) {
         match fill {
             Fill::None => {}
             Fill::Solid(ink) => {
                 let mut ink = color(*ink);
                 ink.alpha *= self.alpha;
-                self.render.canvas.fill(path, &Paint::Solid(ink), true);
+                self.render.canvas.fill(path, &Paint::Solid(ink), even_odd);
             }
             Fill::Gradient(ramp) => {
                 let ramp = gradient(ramp, area, self.alpha);
-                self.render.canvas.fill(path, &Paint::Gradient(ramp), true);
+                self.render
+                    .canvas
+                    .fill(path, &Paint::Gradient(ramp), even_odd);
             }
             Fill::Picture(fill) => {
                 let Some(picture) = self.load(&fill.name) else {
@@ -467,7 +497,7 @@ impl Painter<'_, '_> {
                 &shadow,
             );
         }
-        self.fill(&outline, area, &shape.fill);
+        self.fill(&outline, area, &shape.fill, true);
         if let Some(from) = &shape.stroke {
             let line = Line {
                 stroke: stroke(from, self.alpha),
@@ -579,6 +609,6 @@ pub fn slide(painter: &mut Painter<'_, '_>, slide: &model::Slide, (width, height
         width,
         height,
     };
-    painter.fill(&Path::rect(area), area, &slide.fill);
+    painter.fill(&Path::rect(area), area, &slide.fill, true);
     painter.items(&slide.items);
 }

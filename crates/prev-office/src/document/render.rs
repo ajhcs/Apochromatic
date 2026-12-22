@@ -7,6 +7,7 @@ use super::marks::{Item, Mark};
 use super::model::Link;
 use super::shared::Shared;
 use super::vml;
+use crate::fills::{Fill, seamless};
 use crate::geometry::preset_outline;
 use crate::package::{self, Relations};
 use crate::pdf::{Canvas, Pdf};
@@ -47,10 +48,44 @@ pub fn draw(
     front: &[Item],
 ) -> Vec<Found> {
     let mut links = Vec::new();
-    for item in back.iter().chain(front) {
-        draw_mark(shared, pdf, canvas, &item.mark, &mut links);
-    }
+    let marks: Vec<&Mark> = back.iter().chain(front).map(|item| &item.mark).collect();
+    draw_marks(shared, pdf, canvas, &marks, &mut links);
     links
+}
+
+/// Draws marks that lie on each other in this order.
+fn draw_marks(
+    shared: &Shared,
+    pdf: &mut Pdf,
+    canvas: &mut Canvas,
+    marks: &[&Mark],
+    links: &mut Vec<Found>,
+) {
+    let mut fills = Vec::new();
+    let mut places = Vec::new();
+    let mut batch = 0;
+    for (place, mark) in marks.iter().enumerate() {
+        match mark {
+            Mark::Rect { rect, color } => {
+                if finite(rect) && rect.width > 0.0 && rect.height > 0.0 {
+                    fills.push(Fill::new(*rect, &Paint::Solid(*color), batch));
+                    places.push(place);
+                }
+            }
+            Mark::Link { .. } => {}
+            _ => batch += 1,
+        }
+    }
+    let mut outlines = seamless(&fills).into_iter().peekable();
+    for (place, mark) in marks.iter().enumerate() {
+        let Mark::Rect { color, .. } = mark else {
+            draw_mark(shared, pdf, canvas, mark, links);
+            continue;
+        };
+        if let Some((_, outline)) = outlines.next_if(|(fill, _)| places[*fill] == place) {
+            canvas.fill(&outline, &Paint::Solid(*color), false);
+        }
+    }
 }
 
 fn draw_mark(
@@ -74,11 +109,8 @@ fn draw_mark(
                 canvas.glyphs(face, *size, *x, *y, glyphs, text, *color);
             }
         }
-        Mark::Rect { rect, color } => {
-            if finite(rect) && rect.width > 0.0 && rect.height > 0.0 {
-                canvas.fill(&Path::rect(*rect), &Paint::Solid(*color), false);
-            }
-        }
+        // Drawn with those around it.
+        Mark::Rect { .. } => {}
         Mark::Line {
             from,
             to,
@@ -111,9 +143,8 @@ fn draw_mark(
                 return;
             }
             draw_drawing(shared, pdf, canvas, drawing, *rect);
-            for item in text {
-                draw_mark(shared, pdf, canvas, &item.mark, links);
-            }
+            let marks: Vec<&Mark> = text.iter().map(|item| &item.mark).collect();
+            draw_marks(shared, pdf, canvas, &marks, links);
             if let Some(target) = &drawing.link {
                 links.push(Found {
                     area: *rect,
@@ -131,9 +162,8 @@ fn draw_mark(
                 canvas.clip(&Path::rect(*cut));
             }
             let first = links.len();
-            for item in items {
-                draw_mark(shared, pdf, canvas, &item.mark, links);
-            }
+            let marks: Vec<&Mark> = items.iter().map(|item| &item.mark).collect();
+            draw_marks(shared, pdf, canvas, &marks, links);
             canvas.restore();
             for link in &mut links[first..] {
                 link.area = turned(link.area, *to);

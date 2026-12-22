@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 
 use crate::color::{Palette, Theme, tinted};
+use crate::fills;
 use crate::package::{self, Node, child, children, flag, number};
 use crate::slide::Render;
 use crate::slide::paint::{self, Fill, LineBuilder, StyleRef};
@@ -218,6 +219,7 @@ pub fn draw<'a>(
         render.canvas.fill(&Path::rect(whole), &paint, false);
     }
     // Fills, then the lines between cells, then text on top of both.
+    let (mut fills, mut paints) = (Vec::new(), Vec::new());
     for (r, row) in grid.iter().enumerate() {
         for (c, cell) in row.iter().enumerate() {
             let (
@@ -231,9 +233,13 @@ pub fn draw<'a>(
             };
             if let Some(paint) = &style.fill {
                 let rect = span(&xs, &ys, r, c, *rs, *cs);
-                render.canvas.fill(&Path::rect(rect), paint, false);
+                fills.push(fills::Fill::new(rect, paint, 0));
+                paints.push(paint);
             }
         }
+    }
+    for (at, outline) in fills::seamless(&fills) {
+        render.canvas.fill(&outline, paints[at], false);
     }
     let mut edges: HashMap<(bool, usize, usize), (u8, Edge)> = HashMap::new();
     for (r, row) in grid.iter().enumerate() {
