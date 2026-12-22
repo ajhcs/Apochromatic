@@ -30,7 +30,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 use cursor::{Cursor, Format, Scratch};
 use map::{Map, Tuning};
 pub use text::Encoding;
-use text::{CELL_CHARS, Sink};
+use text::Sink;
+pub(crate) use text::{CELL_CHARS, CUT, Matcher};
 
 use crate::{
     Block, Cancel, Column, Count, Error, Hit, Layout, Query, Result, Row, Shape, Sheet, Style,

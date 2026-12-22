@@ -27,8 +27,8 @@ impl Encoding {
 
 /// The longest text a cell hands to the grid, in characters. A cut is marked
 /// by [`CUT`] at the end.
-pub(super) const CELL_CHARS: usize = 1024;
-pub(super) const CUT: char = '\u{2026}';
+pub(crate) const CELL_CHARS: usize = 1024;
+pub(crate) const CUT: char = '\u{2026}';
 
 const WINDOWS_1252: [char; 32] = [
     '\u{20AC}', '\u{81}', '\u{201A}', '\u{192}', '\u{201E}', '\u{2026}', '\u{2020}', '\u{2021}',
@@ -233,7 +233,7 @@ enum Filter {
 
 /// A query made ready for many cells.
 #[derive(Debug)]
-pub(super) struct Matcher {
+pub(crate) struct Matcher {
     needle: String,
     finder: memmem::Finder<'static>,
     match_case: bool,

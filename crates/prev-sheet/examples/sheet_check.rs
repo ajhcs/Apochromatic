@@ -1,15 +1,22 @@
 //! Times the sheet engine on a file: `cargo run --release -p prev-sheet --example
 //! sheet_check -- FILE [SEARCH TEXT]`.
 //!
+//! `-- --dump FILE [SHEET] [END] [START]` prints the columns and cells instead, one
+//! to a line, to compare with another reader: row, column, kind, text.
+//!
 //! Prints the time to open, to the first rows, to map the whole file and its
 //! speed, 100 random jumps (median and worst), a search, and the peak memory
 //! the process used above what it held before the file was opened. The file's
 //! kind is told by its name. Run it twice to see the system's cache at work.
 
+use std::io::Write as _;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use prev_sheet::{Block, Cancel, Count, DelimitedOptions, Hit, Query, Sheet, open_delimited};
+use prev_sheet::{
+    Block, Cancel, Column, Count, DelimitedOptions, Hit, NamedSheet, Query, Sheet, open_delimited,
+    open_parquet,
+};
 
 fn main() {
     let mut args = std::env::args().skip(1);
@@ -17,6 +24,21 @@ fn main() {
         eprintln!("usage: sheet_check FILE [SEARCH TEXT]");
         std::process::exit(2);
     };
+    if path == "--dump" {
+        let path = args.next().unwrap_or_default();
+        let number = |text: Option<String>| text.and_then(|text| text.parse().ok());
+        let index = number(args.next()).unwrap_or(0);
+        if let Err(error) = dump(
+            Path::new(&path),
+            index as usize,
+            number(args.next()),
+            number(args.next()).unwrap_or(0),
+        ) {
+            println!("failed: {error}");
+            std::process::exit(1);
+        }
+        return;
+    }
     let needle = args.next().unwrap_or_else(|| "zzzz-not-there".into());
     let path = Path::new(&path);
     let size = std::fs::metadata(path).map_or(0, |meta| meta.len());
@@ -106,7 +128,61 @@ fn main() {
 }
 
 fn open(path: &Path) -> prev_sheet::Result<std::sync::Arc<dyn Sheet>> {
-    open_delimited(path, DelimitedOptions::default())
+    let sheet = sheets(path)?.into_iter().next();
+    sheet
+        .map(|sheet| sheet.sheet)
+        .ok_or_else(|| prev_sheet::Error::Damaged("no sheets".into()))
+}
+
+fn sheets(path: &Path) -> prev_sheet::Result<Vec<NamedSheet>> {
+    let ending = path.extension().map(|ending| ending.to_ascii_lowercase());
+    match ending.as_ref().and_then(|ending| ending.to_str()) {
+        Some("parquet") => open_parquet(path),
+        _ => Ok(vec![NamedSheet {
+            name: String::new(),
+            sheet: open_delimited(path, DelimitedOptions::default())?,
+        }]),
+    }
+}
+
+fn dump(path: &Path, index: usize, rows: Option<u64>, first: u64) -> prev_sheet::Result<()> {
+    let mut out = std::io::BufWriter::new(std::io::stdout().lock());
+    let cancel = Cancel::default();
+    let sheets = sheets(path)?;
+    for (at, sheet) in sheets.iter().enumerate() {
+        let _ = writeln!(out, "# sheet {at}: {}", sheet.name);
+    }
+    let Some(NamedSheet { sheet, .. }) = sheets.get(index) else {
+        return Ok(());
+    };
+    for (at, field) in sheet.layout().fields.iter().enumerate() {
+        let _ = writeln!(
+            out,
+            "# column {at}\t{}\t{}\t{}",
+            field.name, field.label, field.kind
+        );
+    }
+    sheet.map(&cancel, &mut |_| {})?;
+    let end = rows.unwrap_or_else(|| sheet.shape().rows.rows());
+    let mut block = Block::default();
+    for start in (first..end).step_by(1000) {
+        sheet.read(
+            start..end.min(start + 1000),
+            0..Column::MAX,
+            &cancel,
+            &mut block,
+        )?;
+        for cell in block.cells() {
+            let text = block.text(cell).replace('\\', "\\\\").replace('\n', "\\n");
+            let text = text.replace('\t', "\\t").replace('\r', "\\r");
+            let _ = writeln!(
+                out,
+                "{}\t{}\t{:?}\t{text}",
+                cell.row, cell.column, cell.kind
+            );
+        }
+    }
+    Ok(())
 }
 
 fn ms(time: Duration) -> String {
