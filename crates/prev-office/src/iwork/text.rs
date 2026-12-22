@@ -166,10 +166,6 @@ impl Painter<'_, '_> {
         }
     }
 
-    fn page_number(&self) -> String {
-        self.numbering.write(self.number)
-    }
-
     /// Prepares a paragraph with its letters at `scale` times their size.
     pub fn ready<'s>(&mut self, paragraph: &'s Paragraph, scale: f32) -> Ready<'s> {
         let mut text = String::with_capacity(paragraph.text.len());
@@ -192,7 +188,9 @@ impl Painter<'_, '_> {
                 if index > 0 {
                     let at = text.len();
                     match inlines.next() {
-                        Some(Inline::PageNumber) => text.push_str(&self.page_number()),
+                        Some(Inline::PageNumber(format)) => {
+                            text.push_str(&format.unwrap_or(self.numbering).write(self.number));
+                        }
                         Some(Inline::PageCount) => text.push_str(&self.count.to_string()),
                         Some(Inline::Footnote { mark, note }) => {
                             notes.push((at, *note));
@@ -397,9 +395,29 @@ impl Painter<'_, '_> {
 
     /// Draws the text of a shape in its box, which is `width` by `height`.
     pub fn text_box(&mut self, text: &TextBox, width: f32, height: f32) {
-        let [left, top, right, bottom] = text.insets;
-        let wide = (width - left - right).max(1.0);
+        let [mut left, top, right, bottom] = text.insets;
+        let mut wide = (width - left - right).max(1.0);
         let high = (height - top - bottom).max(0.0);
+        if text.grows {
+            // Other fonts than the author's may need more room for the same
+            // lines.
+            let paragraphs = text.story.paragraphs.iter();
+            let usual: usize = paragraphs.map(|p| 1 + p.text.matches('\n').count()).sum();
+            let own = wide;
+            for wider in [1.0, 1.1, 1.25, 1.5, 2.0, 3.0, 10.0] {
+                wide = own.max(20.0) * wider;
+                let (lines, _) = self.set(&text.story, (wide, high), &text.columns, 1.0);
+                if lines.len() <= usual {
+                    break;
+                }
+            }
+            let align = text.story.paragraphs.first().map(|p| p.style.align);
+            left -= match align {
+                Some(Align::Center) => (wide - own) / 2.0,
+                Some(Align::Right) => wide - own,
+                _ => 0.0,
+            };
+        }
         let room = (wide, high);
         let mut scale = 1.0;
         let (mut lines, mut tall) = self.set(&text.story, room, &text.columns, scale);

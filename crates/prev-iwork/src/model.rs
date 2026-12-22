@@ -222,6 +222,8 @@ pub struct TextBox {
     pub columns: Columns,
     /// The letters get smaller until the text fits.
     pub shrink: bool,
+    /// It is as wide as its text, whatever the frame says.
+    pub grows: bool,
     pub story: Story,
 }
 
@@ -302,7 +304,8 @@ pub enum Break {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Inline {
-    PageNumber,
+    /// Written as said, or else as the section's are.
+    PageNumber(Option<crate::lists::Numbering>),
     PageCount,
     /// The number of a footnote, and the note.
     Footnote {

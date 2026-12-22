@@ -368,7 +368,17 @@ pub fn around(chart: &model::Chart, width: f32, height: f32) -> [f32; 4] {
         let beside = digits as f32 * 0.556 * size + 0.75 * size;
         let below = 1.6 * size;
         (reach[0], reach[3]) = if chart.horizontal {
-            (chart.categories.iter().map(|c| c.chars().count()).max().unwrap_or(0) as f32 * 0.5 * size, below)
+            (
+                chart
+                    .categories
+                    .iter()
+                    .map(|c| c.chars().count())
+                    .max()
+                    .unwrap_or(0) as f32
+                    * 0.5
+                    * size,
+                below,
+            )
         } else {
             (beside, below)
         };
@@ -381,7 +391,13 @@ pub fn around(chart: &model::Chart, width: f32, height: f32) -> [f32; 4] {
         reach[3] = reach[3].max(legend.y + legend.height - height);
         reach[2] = (legend.x + legend.width / 2.0 - width).max(0.0);
     }
-    reach.map(|far| if far.is_finite() { far.clamp(0.0, 1000.0) } else { 0.0 })
+    reach.map(|far| {
+        if far.is_finite() {
+            far.clamp(0.0, 1000.0)
+        } else {
+            0.0
+        }
+    })
 }
 
 pub fn draw(render: &mut Render<'_>, chart: &model::Chart, width: f32, height: f32) {

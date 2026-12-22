@@ -8,7 +8,7 @@ use std::cell::Cell;
 use std::sync::Arc;
 
 use prev_iwork::model::{
-    self, Align, Break, Columns, Content, Drawable, Frame, Margin, OBJECT, ParaStyle, Pages,
+    self, Align, Break, Columns, Content, Drawable, Frame, Margin, OBJECT, Pages, ParaStyle,
     Section, Start, Story, Table, WrapKind,
 };
 
@@ -271,8 +271,16 @@ impl Flow {
         // A tall header or footer pushes the text away.
         let head = band_height(painter, &margin.header, width);
         let foot = band_height(painter, &margin.footer, width);
-        let top = top.max(if head > 0.0 { self.pages.header + head } else { 0.0 });
-        let low = bottom.max(if foot > 0.0 { self.pages.footer + foot } else { 0.0 });
+        let top = top.max(if head > 0.0 {
+            self.pages.header + head
+        } else {
+            0.0
+        });
+        let low = bottom.max(if foot > 0.0 {
+            self.pages.footer + foot
+        } else {
+            0.0
+        });
         let bottom = (self.pages.height - low).max(top + 20.0);
 
         let mut obstacles: Vec<Obstacle> = self
@@ -296,7 +304,14 @@ impl Flow {
                 top,
                 bottom,
             };
-            end = self.fill(painter, body, &mut cursor, &column, &mut sheet, &mut obstacles);
+            end = self.fill(
+                painter,
+                body,
+                &mut cursor,
+                &column,
+                &mut sheet,
+                &mut obstacles,
+            );
             if !matches!(end, End::Full | End::Column) {
                 break;
             }
@@ -497,8 +512,7 @@ impl Flow {
         let mut drop = 0;
         let own = here(trace, cursor.paragraph);
         let style = &body.paragraphs[cursor.paragraph].style;
-        let from_start =
-            own > 0 && trace[trace.len() - own].before == Place::default();
+        let from_start = own > 0 && trace[trace.len() - own].before == Place::default();
         if own > 0 && from_start && style.keep_lines && own < trace.len() {
             drop = own;
         } else if own > 0 && style.widows {
@@ -579,7 +593,11 @@ impl Flow {
         if nothing && y > column.top {
             return None;
         }
-        let end = if nothing { (first + 1).min(table.rows()) } else { end };
+        let end = if nothing {
+            (first + 1).min(table.rows())
+        } else {
+            end
+        };
         let tall = grid.rows[end as usize] - from;
         sheet.tables.push(Rows {
             table,
@@ -669,7 +687,11 @@ impl Flow {
                 if index > 0 {
                     for paragraph in &mut story.to_mut().paragraphs {
                         if matches!(paragraph.style.align, Align::Natural | Align::Left) {
-                            let align = if index == 1 { Align::Center } else { Align::Right };
+                            let align = if index == 1 {
+                                Align::Center
+                            } else {
+                                Align::Right
+                            };
                             Arc::make_mut(&mut paragraph.style).align = align;
                         }
                     }
@@ -686,20 +708,18 @@ impl Flow {
         }
     }
 
-    fn notes(
-        &self,
-        painter: &mut Painter<'_, '_>,
-        body: &Story,
-        notes: &[usize],
-        margin: &Margin,
-    ) {
+    fn notes(&self, painter: &mut Painter<'_, '_>, body: &Story, notes: &[usize], margin: &Margin) {
         if notes.is_empty() {
             return;
         }
         let [left, _, right, bottom] = self.pages.margins;
         let width = (self.pages.width - left - right).max(10.0);
         let foot = band_height(painter, &margin.footer, width);
-        let low = bottom.max(if foot > 0.0 { self.pages.footer + foot } else { 0.0 });
+        let low = bottom.max(if foot > 0.0 {
+            self.pages.footer + foot
+        } else {
+            0.0
+        });
         let tall = self.notes_height(painter, body, notes, width);
         let mut y = self.pages.height - low - tall + NOTE_GAP;
         let rule = model::Stroke {

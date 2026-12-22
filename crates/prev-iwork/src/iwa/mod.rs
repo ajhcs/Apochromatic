@@ -19,6 +19,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 pub use keynote::Deck;
+pub use look::end_named;
 pub use numbers::Book;
 
 use crate::format::Format;

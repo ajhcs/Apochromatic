@@ -444,7 +444,7 @@ impl Reader {
         match object.kind {
             2043 => Some(match msg.int(2) {
                 Some(1) => Inline::PageCount,
-                _ => Inline::PageNumber,
+                _ => Inline::PageNumber(None),
             }),
             2003 => {
                 let drawable = self.drawable(msg.id(1), depth + 1)?;

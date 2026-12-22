@@ -31,7 +31,7 @@ fn main() {
                     continue;
                 }
             };
-            let read = sheet.read(0..60, 0..30, &Cancel::default(), &mut block);
+            let read = sheet.read(0..2000, 0..30, &Cancel::default(), &mut block);
             println!(
                 "# {name}: {:?} {read:?} in {:?}",
                 sheet.shape(),

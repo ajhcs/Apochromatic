@@ -608,7 +608,7 @@ pub fn date(seconds: f64, pattern: &str, out: &mut String) {
             'K' => hour % 12,
             'm' => minute,
             's' => second,
-            'Q' | 'q' => i64::from(month - 1) / 3 + 1,
+            'Q' | 'q' if count <= 2 => i64::from(month - 1) / 3 + 1,
             'W' | 'F' => i64::from(day.div_ceil(7)),
             'w' => (days - days_before(year) + 6) / 7,
             _ => {
@@ -619,6 +619,14 @@ pub fn date(seconds: f64, pattern: &str, out: &mut String) {
                     'S' => {
                         let text = format!("{:03}000000", millis.rem_euclid(1000));
                         out.push_str(&text[..width.min(text.len())]);
+                    }
+                    'Q' | 'q' if count == 3 => {
+                        let _ = write!(out, "Q{}", (month + 2) / 3);
+                    }
+                    'Q' | 'q' if count <= 2 => {
+                        const QUARTERS: [&str; 4] = ["1st", "2nd", "3rd", "4th"];
+                        out.push_str(QUARTERS[(month as usize + 2) / 3 - 1]);
+                        out.push_str(" quarter");
                     }
                     'G' => out.push_str(if year > 0 { "AD" } else { "BC" }),
                     _ => {}

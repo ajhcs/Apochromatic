@@ -204,7 +204,12 @@ impl Reader {
     fn shape<'m>(&self, msg: Msg<'m>, depth: usize) -> (Msg<'m>, Content, Graphic) {
         let shape = msg.msg(1);
         let story = self.story(msg.id(4).or_else(|| msg.id(2)), depth + 1);
-        let text = (!story.is_blank()).then(|| self.text_box(shape.id(2), story));
+        // Without the first flag the width is only what the text once took.
+        let flags = shape.at(&[1, 1]).int(3);
+        let text = (!story.is_blank()).then(|| crate::model::TextBox {
+            grows: flags.is_some_and(|flags| flags & 1 == 0),
+            ..self.text_box(shape.id(2), story)
+        });
         self.plain_shape(shape, text)
     }
 

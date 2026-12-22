@@ -471,8 +471,9 @@ impl Painter<'_, '_> {
         if let Some(from) = &shape.stroke {
             let line = Line {
                 stroke: stroke(from, self.alpha),
-                head: shape.head.map(end),
-                tail: shape.tail.map(end),
+                // A line starts at its tail here, and at its head in Office.
+                head: shape.tail.map(end),
+                tail: shape.head.map(end),
             };
             let trimmed = paint::trimmed(&outline, &line);
             self.render.canvas.stroke(&trimmed, &line.stroke);

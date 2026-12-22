@@ -79,21 +79,21 @@ fn story<'t>(table: &'t Table, cell: &Cell, style: &CellStyle) -> Cow<'t, Story>
 
 fn name_story(table: &Table) -> Story {
     Story {
-            paragraphs: vec![Paragraph {
-                text: table.name.clone(),
-                runs: vec![(table.name.len(), Arc::clone(&table.name_style))],
-                inlines: Vec::new(),
-                style: Arc::new(ParaStyle {
-                    align: Align::Center,
-                    ..ParaStyle::default()
-                }),
-                lead: Arc::clone(&table.name_style),
-                level: 0,
-                label: None,
-                before: Default::default(),
-            }],
-            footnotes: Vec::new(),
-        }
+        paragraphs: vec![Paragraph {
+            text: table.name.clone(),
+            runs: vec![(table.name.len(), Arc::clone(&table.name_style))],
+            inlines: Vec::new(),
+            style: Arc::new(ParaStyle {
+                align: Align::Center,
+                ..ParaStyle::default()
+            }),
+            lead: Arc::clone(&table.name_style),
+            level: 0,
+            label: None,
+            before: Default::default(),
+        }],
+        footnotes: Vec::new(),
+    }
 }
 
 impl Painter<'_, '_> {

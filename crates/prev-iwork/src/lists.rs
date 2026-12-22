@@ -80,6 +80,11 @@ pub enum Around {
 pub struct Counters([u32; 9]);
 
 impl Counters {
+    /// Whether nothing was counted at `level` yet.
+    pub fn is_new(&self, level: usize) -> bool {
+        self.0[level.min(8)] == 0
+    }
+
     /// Counts an item at `level`. Deeper levels start over.
     pub fn next(&mut self, level: usize, start: Option<u32>) {
         let level = level.min(8);
