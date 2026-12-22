@@ -1,5 +1,20 @@
 use crate::core::{Size, Transformation};
 
+use std::sync::atomic::{AtomicU32, Ordering};
+
+/// prev: the bits of the scale of the viewport made last, 0 before any.
+static LATEST_SCALE: AtomicU32 = AtomicU32::new(0);
+
+/// prev: the scale of the viewport made last. When a window says it has
+/// opened this is almost always its own, known without asking the event loop,
+/// which answers only after the frames already waiting.
+pub fn latest_scale() -> Option<f32> {
+    match LATEST_SCALE.load(Ordering::Relaxed) {
+        0 => None,
+        bits => Some(f32::from_bits(bits)),
+    }
+}
+
 /// A viewing region for displaying computer graphics.
 #[derive(Debug, Clone)]
 pub struct Viewport {
@@ -13,6 +28,7 @@ impl Viewport {
     /// Creates a new [`Viewport`] with the given physical dimensions and scale
     /// factor.
     pub fn with_physical_size(size: Size<u32>, scale_factor: f32) -> Viewport {
+        LATEST_SCALE.store(scale_factor.to_bits(), Ordering::Relaxed);
         Viewport {
             physical_size: size,
             logical_size: Size::new(

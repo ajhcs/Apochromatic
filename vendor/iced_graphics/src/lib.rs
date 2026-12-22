@@ -38,7 +38,8 @@ pub use mesh::Mesh;
 pub use settings::Settings;
 pub use shell::Shell;
 pub use text::Text;
-pub use viewport::Viewport;
+// prev: `latest_scale`.
+pub use viewport::{Viewport, latest_scale};
 
 pub use iced_core as core;
 pub use iced_futures as futures;

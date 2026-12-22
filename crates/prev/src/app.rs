@@ -931,8 +931,12 @@ impl Prev {
             Message::External(External::Drag(event)) => self.handle_drag(event),
             Message::WindowOpened(id) => {
                 prev::font_index::warm();
+                // The answer to the question below comes after the frames
+                // that wait already, and pages are not made before it.
+                let likely = iced::advanced::graphics::latest_scale()
+                    .map(|scale| self.update(Message::ScaleFactor(id, scale)));
                 Task::batch([
-                    // First, as pages wait for it to be drawn.
+                    likely.unwrap_or_else(Task::none),
                     window::scale_factor(id).map(move |scale| Message::ScaleFactor(id, scale)),
                     window::run(id, wayland_surface)
                         .map(move |surface| Message::SurfaceKnown(id, surface)),
