@@ -236,9 +236,6 @@
  "3e68ce34870c": "<strong>Ngôn ngữ nhập</strong>: ngôn ngữ bạn gõ, quyết định ô văn bản trống bắt đầu ở phía nào: bên phải với tiếng Ả Rập, tiếng Do Thái, tiếng Ba Tư, tiếng Urdu và các ngôn ngữ viết từ phải sang trái khác. Theo mặc định, nó theo bố cục bàn phím đang dùng (trên Windows là ngôn ngữ nhập; trên macOS là nguồn nhập liệu trên thanh menu), nên khi đổi bố cục, con trỏ của ô trống cũng di chuyển. Văn bản bạn gõ vẫn giữ hướng riêng của nó dù bạn chọn gì.",
  "370c832c961a": "<strong>Dùng màu nhấn của hệ thống</strong>: màu sắc được tạo từ màu nhấn của hệ thống: màu của chủ đề desktop trên Linux, và màu được đặt trong cài đặt của Windows hoặc macOS. Khi tắt, hoặc khi hệ thống không có màu nhấn, một hàng màu bên dưới sẽ được dùng để chọn màu; màu xanh của Apochromatic đứng đầu.",
  "b38ed57e89ca": "<strong>Ẩn thanh công cụ khi con trỏ rời đi</strong>: xem bên dưới.",
- "8478ef987bbe": "<strong>Hiệu ứng động</strong>: ban đầu tắt, nên các thanh, bảng và hộp thoại xuất hiện ngay lập tức; khi bật, chúng trượt vào vị trí. Apochromatic cũng ngừng các chuyển động khi hệ thống yêu cầu giảm chuyển động.",
- "192e3a42905f": "<strong>Độ trong suốt lớp phủ</strong>: cho trang hiện xuyên qua thanh công cụ nổi, từ 0 đến 90%, ban đầu 25%; các nút vẫn giữ màu đặc.",
- "852e44551d45": "<strong>Bán kính góc</strong>: bo tròn hộp thoại và thanh công cụ nổi, từ góc vuông ở 0 đến hình viên thuốc hoàn toàn ở 32; ban đầu là 20.",
  "f4a53a8c641a": "Trên Linux, nút này đặt Apochromatic cho cả 41 loại tệp trong <code>~/.config/mimeapps.list</code>. Việc này cần mục desktop của Apochromatic, được các gói và <code>scripts/install.sh</code> cài đặt.",
  "e65c6732af3b": "Trên macOS, nút này yêu cầu đặt Apochromatic cho PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP và AVIF, và macOS sẽ hỏi bạn xác nhận từng loại. Với các loại khác, như RAW của máy ảnh, hãy dùng Lấy thông tin trên một tệp trong Finder, rồi Mở bằng và Thay đổi tất cả. Apochromatic phải chạy từ Apochromatic.app.",
  "c00e31c5418b": "Windows chỉ cho phép chính bạn chọn ứng dụng mặc định, nên ở đó nút này mở trang của Apochromatic trong Cài đặt, Ứng dụng, Ứng dụng mặc định.",
@@ -417,5 +414,7 @@
  "fdb9a990a9df": "GNU AGPL-3.0 hoặc mới hơn, theo yêu cầu của MuPDF; các phông chữ đi kèm giữ giấy phép riêng (SIL Open Font License 1.1, Apache 2.0)",
  "6da13addb000": "Mã nguồn",
  "9937360f1ade": "<a1>github.com/ajhcs/Apochromatic</a1>",
- "b8235ff714d8": "Thông số kỹ thuật của Apochromatic: hệ thống và bộ xử lý nó chạy trên, các định dạng tệp nó mở và xuất, ngôn ngữ và nhập liệu, phần mềm nó được xây dựng trên, và hiệu năng."
+ "b8235ff714d8": "Thông số kỹ thuật của Apochromatic: hệ thống và bộ xử lý nó chạy trên, các định dạng tệp nó mở và xuất, ngôn ngữ và nhập liệu, phần mềm nó được xây dựng trên, và hiệu năng.",
+ "90fbd259d19d": "<strong>Hiệu ứng động</strong>: Tài liệu lướt mượt khi bạn cuộn và thu phóng. Tắt khi hệ thống yêu cầu giảm chuyển động.",
+ "4f1c27cc03a1": "<strong>Bán kính góc</strong>: Dành cho hộp thoại. 0–32 (20)."
 }

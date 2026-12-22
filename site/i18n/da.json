@@ -236,9 +236,6 @@
  "3e68ce34870c": "<strong>Indtastningssprog</strong>: det sprog, du skriver på, som bestemmer, i hvilken side et tomt tekstfelt starter: til højre for arabisk, hebraisk, persisk, urdu og de andre sprog, der skrives fra højre mod venstre. Som standard følger det det tastaturlayout, der er i brug (på Windows indtastningssproget, på macOS inputkilden i menulinjen), så et skift af layout flytter markøren i et tomt felt. Tekst, du skriver, beholder sin egen retning, uanset hvad du vælger.",
  "370c832c961a": "<strong>Brug systemets accentfarve</strong>: Farverne dannes ud fra systemets accentfarve: skrivebordstemaets på Linux og den, der er valgt i indstillingerne i Windows eller macOS. Slået fra, eller hvor systemet ikke har nogen, vælger en række farver nedenunder farven i stedet; prevs blå er den første.",
  "b38ed57e89ca": "<strong>Skjul værktøjslinjen, når markøren forlader vinduet</strong>: se nedenfor.",
- "8478ef987bbe": "<strong>Animationer</strong>: slået fra fra start, så linjer, paneler og dialoger vises med det samme; slået til glider de på plads. Apochromatic holder også op med at bevæge ting, når systemet beder om reduceret bevægelse.",
- "192e3a42905f": "<strong>Gennemsigtighed for overlay</strong>: lader siden skinne igennem den svævende værktøjslinje, 0 til 90 %, 25 % fra start; knapperne forbliver uigennemsigtige.",
- "852e44551d45": "<strong>Hjørneradius</strong>: runder dialoger og den svævende værktøjslinje, fra firkantede hjørner ved 0 til en hel pilleform ved 32; 20 fra start.",
  "f4a53a8c641a": "På Linux sætter den Apochromatic for alle 41 typer i <code>~/.config/mimeapps.list</code>. Det kræver prevs skrivebordspost, som pakkerne og <code>scripts/install.sh</code> installerer.",
  "e65c6732af3b": "På macOS spørger den efter PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP og AVIF, og macOS beder dig bekræfte hver enkelt. For andre typer, f.eks. kamera-RAW, bruger du Vis info på en fil i Finder og derefter Åbn med og Skift alle. Apochromatic skal køre fra Apochromatic.app.",
  "c00e31c5418b": "Windows lader kun dig selv vælge standardapps, så der åbner knappen prevs side i Indstillinger, Apps, Standardapps.",
@@ -417,5 +414,7 @@
  "fdb9a990a9df": "GNU AGPL-3.0 eller senere, som MuPDF kræver; de medfølgende skrifttyper beholder deres egne licenser (SIL Open Font License 1.1, Apache 2.0)",
  "6da13addb000": "Kildekode",
  "9937360f1ade": "<a1>github.com/ajhcs/Apochromatic</a1>",
- "b8235ff714d8": "prevs specifikationer: de systemer og processorer, den kører på, de filformater, den åbner og eksporterer, dens sprog og input, den software, den er bygget på, og dens ydeevne."
+ "b8235ff714d8": "prevs specifikationer: de systemer og processorer, den kører på, de filformater, den åbner og eksporterer, dens sprog og input, den software, den er bygget på, og dens ydeevne.",
+ "90fbd259d19d": "<strong>Animationer</strong>: Dokumenter glider, når du ruller og zoomer. Slået fra, mens systemet beder om reduceret bevægelse.",
+ "4f1c27cc03a1": "<strong>Hjørneradius</strong>: Til dialoger. 0–32 (20)."
 }

@@ -564,15 +564,12 @@ settings-accent-chosen-note = Kolory są tworzone na podstawie koloru wybranego 
 settings-auto-hide = Ukrywaj pasek narzędzi, gdy wskaźnik opuści okno
 settings-auto-hide-note = Pasek narzędzi unosi się nad dokumentem i chowa się, gdy wskaźnik jest poza oknem.
 settings-animations = Animacje
-settings-animations-note = Wysuwane paski i panele, rozwijane okna dialogowe i sprężyste przyciski.
+settings-animations-note = Dokumenty płynnie się przesuwają podczas przewijania i powiększania.
 settings-animations-reduced = Wyłączone, gdy system prosi o ograniczenie ruchu.
 settings-corner-radius = Promień narożników
-settings-corner-radius-note = Dla okien dialogowych i pływającego paska narzędzi.
+settings-corner-radius-note = Dla okien dialogowych.
 # $radius is a whole number of pixels.
 settings-corner-radius-value = { $radius } px
-settings-overlay = Przezroczystość paska
-settings-overlay-note = Na ile strona prześwituje przez pływający pasek narzędzi.
-settings-overlay-value = { $percent }%
 settings-storage-signatures = Folder podpisów
 settings-storage-versions = Folder historii wersji
 settings-storage-bookmarks = Plik zakładek

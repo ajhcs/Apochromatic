@@ -21,7 +21,7 @@ For HEIC and AVIF, put [heif.dll](../packaging/windows/vcpkg/README.md) in `.loc
 
 ## GPU previews
 
-The ignored render test draws the app offscreen with wgpu, using a temporary profile. It covers the welcome view, compact and regular Settings, the PDF toolbar at 1× and 2×, the inspector at two widths, a menu, and an open note. The 4× lens samples check that normal glyphs stay clear of the rim. A deliberately oversized glyph must still affect the rim while leaving the neighboring control and the center under pointer movement unchanged. It requires a working GPU adapter. Run it from the project directory with your Clang environment configured as above.
+The ignored render test draws the app offscreen with wgpu, using a temporary profile. In light and dark, it covers the start screen, a PDF with the markup bar, a menu, Settings, the side panel and inspector, a spreadsheet, a photo, a Markdown file and a narrow window. It requires a working GPU adapter. Run it from the project directory with your Clang environment configured as above.
 
 ```powershell
 $env:APOCHROMATIC_PREVIEWS = "$PWD\.local\previews"

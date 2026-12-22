@@ -43,7 +43,7 @@ iced_graphics = { path = "vendor/iced_graphics" }
 # The first frames are drawn on the CPU while the graphics driver loads.
 iced_renderer = { path = "vendor/iced_renderer" }
 iced_tiny_skia = { path = "vendor/iced_tiny_skia" }
-# The same revision, with surface copies enabled for live glass backdrops.
+# The same revision, letting go of the memory pictures were uploaded from.
 iced_wgpu = { path = "vendor/iced_wgpu" }
 # The keyboard layout in use, for the side empty text fields start on; see
 # vendor/PATCHES.md.

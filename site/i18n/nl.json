@@ -236,9 +236,6 @@
  "3e68ce34870c": "<strong>Invoertaal</strong>: de taal waarin je typt, die bepaalt aan welke kant een leeg tekstveld begint: rechts voor Arabisch, Hebreeuws, Perzisch, Urdu en de andere talen die van rechts naar links lopen. Standaard volgt ze de toetsenbordindeling die in gebruik is (op Windows de invoertaal, op macOS de invoerbron in de menubalk), zodat wisselen van indeling de cursor van een leeg veld verplaatst. Getypte tekst behoudt zijn eigen richting, wat je ook kiest.",
  "370c832c961a": "<strong>Accentkleur van het systeem gebruiken</strong>: de kleuren worden afgeleid van de accentkleur van het systeem: die van het desktopthema op Linux, en die uit de instellingen van Windows of macOS. Staat dit uit, of heeft het systeem er geen, dan kiest een rij kleuren eronder de kleur; het blauw van Apochromatic staat vooraan.",
  "b38ed57e89ca": "<strong>Knoppenbalk verbergen als de aanwijzer het venster verlaat</strong>: zie hieronder.",
- "8478ef987bbe": "<strong>Animaties</strong>: standaard uit, zodat balken, panelen en dialoogvensters meteen verschijnen; aan schuiven ze op hun plek. Apochromatic stopt ook met bewegen als het systeem om minder beweging vraagt.",
- "192e3a42905f": "<strong>Transparantie van de overlay</strong>: laat de pagina door de zwevende knoppenbalk schijnen, 0 tot 90%, standaard 25%; de knoppen blijven dekkend.",
- "852e44551d45": "<strong>Hoekradius</strong>: rondt dialoogvensters en de zwevende knoppenbalk af, van vierkante hoeken bij 0 tot een volle pil bij 32; standaard 20.",
  "f4a53a8c641a": "Op Linux stelt het Apochromatic in voor alle 41 typen in <code>~/.config/mimeapps.list</code>. Daarvoor is het desktopbestand van Apochromatic nodig, dat de pakketten en <code>scripts/install.sh</code> installeren.",
  "e65c6732af3b": "Op macOS vraagt het dit aan voor PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP en AVIF, en macOS vraagt je elk te bevestigen. Gebruik voor andere typen, zoals camera-RAW, ‘Toon info’ op een bestand in de Finder, dan ‘Open met’ en ‘Wijzig alles’. Apochromatic moet draaien vanuit Apochromatic.app.",
  "c00e31c5418b": "Windows laat alleen jou standaardapps kiezen, dus daar opent de knop de pagina van Apochromatic in Instellingen, Apps, Standaard-apps.",
@@ -417,5 +414,7 @@
  "fdb9a990a9df": "GNU AGPL-3.0 of later, zoals MuPDF vereist; de meegeleverde lettertypen houden hun eigen licenties (SIL Open Font License 1.1, Apache 2.0)",
  "6da13addb000": "Broncode",
  "9937360f1ade": "<a1>github.com/ajhcs/Apochromatic</a1>",
- "b8235ff714d8": "De specificaties van Apochromatic: de systemen en processors waarop het draait, de bestandsformaten die het opent en exporteert, de talen en invoer, de software waarop het is gebouwd, en de prestaties."
+ "b8235ff714d8": "De specificaties van Apochromatic: de systemen en processors waarop het draait, de bestandsformaten die het opent en exporteert, de talen en invoer, de software waarop het is gebouwd, en de prestaties.",
+ "90fbd259d19d": "<strong>Animaties</strong>: Documenten glijden tijdens het scrollen en zoomen. Uit zolang het systeem om minder beweging vraagt.",
+ "4f1c27cc03a1": "<strong>Hoekradius</strong>: Voor dialoogvensters. 0–32 (20)."
 }

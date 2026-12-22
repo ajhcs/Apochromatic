@@ -236,9 +236,6 @@
  "3e68ce34870c": "<strong>Bahasa input</strong>: bahasa yang Anda ketik, yang menentukan sisi awal kolom teks kosong: kanan untuk bahasa Arab, Ibrani, Persia, Urdu, dan bahasa kanan ke kiri lainnya. Secara bawaan, ini mengikuti tata letak keyboard yang sedang dipakai (di Windows, bahasa input; di macOS, sumber input di bilah menu), sehingga mengganti tata letak akan memindahkan kursor kolom yang kosong. Teks yang Anda ketik tetap memakai arahnya sendiri apa pun pilihan Anda.",
  "370c832c961a": "<strong>Gunakan warna aksen sistem</strong>: warna dibentuk dari warna aksen sistem: milik tema desktop di Linux, dan yang diatur di pengaturan Windows atau macOS. Jika nonaktif, atau jika sistem tidak memilikinya, deretan warna di bawahnya menentukan warnanya; biru khas Apochromatic ada di urutan pertama.",
  "b38ed57e89ca": "<strong>Sembunyikan bilah alat saat penunjuk keluar</strong>: lihat di bawah.",
- "8478ef987bbe": "<strong>Animasi</strong>: awalnya nonaktif, sehingga bilah, panel, dan dialog langsung muncul; jika aktif, semuanya bergerak ke tempatnya. Apochromatic juga berhenti menggerakkan elemen saat sistem meminta gerakan dikurangi.",
- "192e3a42905f": "<strong>Transparansi lapisan</strong>: membuat halaman terlihat menembus bilah alat melayang, 0 sampai 90%, awalnya 25%; tombol-tombolnya tetap pekat.",
- "852e44551d45": "<strong>Radius sudut</strong>: membulatkan dialog dan bilah alat melayang, dari sudut siku di 0 hingga bentuk pil penuh di 32; awalnya 20.",
  "f4a53a8c641a": "Di Linux, ini menetapkan Apochromatic untuk ke-41 jenis di <code>~/.config/mimeapps.list</code>. Untuk itu diperlukan entri desktop Apochromatic, yang dipasang oleh paket-paketnya dan <code>scripts/install.sh</code>.",
  "e65c6732af3b": "Di macOS, ini meminta PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP, dan AVIF, dan macOS meminta Anda mengonfirmasi masing-masing. Untuk jenis lain, seperti RAW kamera, gunakan Get Info pada berkas di Finder, lalu Open with dan Change All. Apochromatic harus dijalankan dari Apochromatic.app.",
  "c00e31c5418b": "Windows hanya mengizinkan Anda sendiri memilih aplikasi bawaan, jadi di sana tombolnya membuka halaman Apochromatic di Settings, Apps, Default apps.",
@@ -417,5 +414,7 @@
  "fdb9a990a9df": "GNU AGPL-3.0 atau yang lebih baru, sebagaimana disyaratkan MuPDF; fon yang disertakan tetap memakai lisensinya sendiri (SIL Open Font License 1.1, Apache 2.0)",
  "6da13addb000": "Kode sumber",
  "9937360f1ade": "<a1>github.com/ajhcs/Apochromatic</a1>",
- "b8235ff714d8": "Spesifikasi Apochromatic: sistem dan prosesor tempatnya berjalan, format berkas yang dibuka dan diekspornya, bahasa dan inputnya, perangkat lunak yang menjadi dasarnya, dan kinerjanya."
+ "b8235ff714d8": "Spesifikasi Apochromatic: sistem dan prosesor tempatnya berjalan, format berkas yang dibuka dan diekspornya, bahasa dan inputnya, perangkat lunak yang menjadi dasarnya, dan kinerjanya.",
+ "90fbd259d19d": "<strong>Animasi</strong>: Dokumen bergerak halus saat digulir dan diperbesar. Nonaktif selama sistem meminta gerakan dikurangi.",
+ "4f1c27cc03a1": "<strong>Radius sudut</strong>: Untuk dialog. 0–32 (20)."
 }

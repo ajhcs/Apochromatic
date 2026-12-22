@@ -236,9 +236,6 @@
  "3e68ce34870c": "<strong>Beviteli nyelv</strong>: az a nyelv, amelyen gépel, és amely meghatározza, melyik oldalon kezdődik egy üres szövegmező: jobb oldalon az arab, a héber, a perzsa, az urdu és a többi jobbról balra írt nyelv esetén. Alapértelmezés szerint a használt billentyűzetkiosztást követi (Windowson a beviteli nyelvet, macOS-en a menüsorban lévő beviteli forrást), így a kiosztás váltása áthelyezi egy üres mező kurzorát. A begépelt szöveg megtartja saját irányát, bármit is választ.",
  "370c832c961a": "<strong>A rendszer kiemelőszínének használata</strong>: a színek a rendszer kiemelőszínéből készülnek: Linuxon az asztali témáéból, Windowson és macOS-en a beállításaikban megadottból. Kikapcsolva, vagy ha a rendszernek nincs ilyen, az alatta lévő színsor választja ki a színt; a Apochromatic kékje az első.",
  "b38ed57e89ca": "<strong>Az eszköztár elrejtése, amikor a mutató elhagyja az ablakot</strong>: lásd alább.",
- "8478ef987bbe": "<strong>Animációk</strong>: kezdetben kikapcsolva, így a sávok, panelek és párbeszédpanelek azonnal megjelennek; bekapcsolva a helyükre mozognak. A Apochromatic akkor is leállítja a mozgást, ha a rendszer csökkentett mozgást kér.",
- "192e3a42905f": "<strong>Átfedés átlátszósága</strong>: az oldal átlátszik a lebegő eszköztáron, 0 és 90% között, kezdetben 25%; a gombjai átlátszatlanok maradnak.",
- "852e44551d45": "<strong>Sarkok lekerekítése</strong>: a párbeszédpanelek és a lebegő eszköztár sarkait kerekíti le, 0-nál szögletes sarkoktól 32-nél teljes kapszulaformáig; kezdetben 20.",
  "f4a53a8c641a": "Linuxon a <code>~/.config/mimeapps.list</code> fájlban mind a 41 típushoz a prevet állítja be. Ehhez szükség van a Apochromatic .desktop fájljára, amelyet a csomagok és a <code>scripts/install.sh</code> telepítenek.",
  "e65c6732af3b": "macOS-en a PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP és AVIF típusokat kéri, a macOS pedig mindegyik megerősítését kéri. Más típusokhoz, például a fényképezőgépes RAW-hoz, használja a Finderben egy fájlon az Információk parancsot, majd a Megnyitás ezzel és Az összes módosítása lehetőséget. A prevnek a Apochromatic.app-ból kell futnia.",
  "c00e31c5418b": "A Windows csak Önnek engedi az alapértelmezett alkalmazások kiválasztását, ezért ott a gomb a Apochromatic oldalát nyitja meg a Gépház Alkalmazások, Alapértelmezett alkalmazások részében.",
@@ -417,5 +414,7 @@
  "fdb9a990a9df": "GNU AGPL-3.0 vagy újabb, ahogy a MuPDF megköveteli; a mellékelt betűtípusok megtartják saját licencüket (SIL Open Font License 1.1, Apache 2.0)",
  "6da13addb000": "Forráskód",
  "9937360f1ade": "<a1>github.com/ajhcs/Apochromatic</a1>",
- "b8235ff714d8": "A Apochromatic műszaki adatai: a rendszerek és processzorok, amelyeken fut, a fájlformátumok, amelyeket megnyit és exportál, a nyelvei és a bevitel, a szoftverek, amelyekre épül, és a teljesítménye."
+ "b8235ff714d8": "A Apochromatic műszaki adatai: a rendszerek és processzorok, amelyeken fut, a fájlformátumok, amelyeket megnyit és exportál, a nyelvei és a bevitel, a szoftverek, amelyekre épül, és a teljesítménye.",
+ "90fbd259d19d": "<strong>Animációk</strong>: A dokumentumok görgetéskor és nagyításkor siklanak. Kikapcsolva, amíg a rendszer csökkentett mozgást kér.",
+ "4f1c27cc03a1": "<strong>Sarkok lekerekítése</strong>: A párbeszédpanelekhez. 0–32 (20)."
 }

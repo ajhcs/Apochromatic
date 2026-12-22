@@ -236,9 +236,6 @@
  "3e68ce34870c": "<strong>Eingabesprache</strong>: die Sprache, in der Sie tippen; sie bestimmt, auf welcher Seite ein leeres Textfeld beginnt: rechts für Arabisch, Hebräisch, Persisch, Urdu und die anderen Sprachen, die von rechts nach links geschrieben werden. Standardmäßig folgt sie der verwendeten Tastaturbelegung (unter Windows der Eingabesprache, unter macOS der Eingabequelle in der Menüleiste), sodass ein Wechsel der Belegung den Cursor eines leeren Feldes versetzt. Getippter Text behält seine eigene Richtung, egal was Sie wählen.",
  "370c832c961a": "<strong>Akzentfarbe des Systems verwenden</strong>: Die Farben werden aus der Akzentfarbe des Systems abgeleitet: unter Linux aus der des Desktop-Themes, sonst aus der in den Einstellungen von Windows oder macOS. Ist das aus oder hat das System keine, wählt eine Farbreihe darunter die Farbe; das Blau von Apochromatic steht an erster Stelle.",
  "b38ed57e89ca": "<strong>Symbolleiste ausblenden, wenn der Zeiger das Fenster verlässt</strong>: siehe unten.",
- "8478ef987bbe": "<strong>Animationen</strong>: anfangs aus, sodass Leisten, Bereiche und Dialoge sofort erscheinen; an, gleiten sie an ihren Platz. Apochromatic hält Bewegungen außerdem an, wenn das System reduzierte Bewegung verlangt.",
- "192e3a42905f": "<strong>Transparenz der Überlagerung</strong>: lässt die Seite durch die schwebende Symbolleiste scheinen, 0 bis 90 %, anfangs 25 %; ihre Tasten bleiben deckend.",
- "852e44551d45": "<strong>Eckenradius</strong>: rundet Dialoge und die schwebende Symbolleiste, von eckig bei 0 bis zur vollen Pillenform bei 32; anfangs 20.",
  "f4a53a8c641a": "Unter Linux setzt es Apochromatic für alle 41 Typen in <code>~/.config/mimeapps.list</code>. Dafür braucht es den Desktop-Eintrag von Apochromatic, den die Pakete und <code>scripts/install.sh</code> installieren.",
  "e65c6732af3b": "Unter macOS fragt es für PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP und AVIF an, und macOS bittet Sie, jeden zu bestätigen. Für andere Typen, etwa Kamera-RAW, verwenden Sie „Informationen“ auf einer Datei im Finder, dann „Öffnen mit“ und „Alle ändern“. Apochromatic muss aus Apochromatic.app laufen.",
  "c00e31c5418b": "Windows lässt Standard-Apps nur von Ihnen selbst wählen, daher öffnet die Taste dort die Seite von Apochromatic unter Einstellungen, Apps, Standard-Apps.",
@@ -417,5 +414,7 @@
  "fdb9a990a9df": "GNU AGPL-3.0 oder neuer, wie MuPDF es verlangt; die mitgelieferten Schriften behalten ihre eigenen Lizenzen (SIL Open Font License 1.1, Apache 2.0)",
  "6da13addb000": "Quellcode",
  "9937360f1ade": "<a1>github.com/ajhcs/Apochromatic</a1>",
- "b8235ff714d8": "Die technischen Daten von Apochromatic: die Systeme und Prozessoren, auf denen es läuft, die Dateiformate, die es öffnet und exportiert, seine Sprachen und Eingabe, die Software, auf der es aufbaut, und seine Leistung."
+ "b8235ff714d8": "Die technischen Daten von Apochromatic: die Systeme und Prozessoren, auf denen es läuft, die Dateiformate, die es öffnet und exportiert, seine Sprachen und Eingabe, die Software, auf der es aufbaut, und seine Leistung.",
+ "90fbd259d19d": "<strong>Animationen</strong>: Dokumente gleiten beim Scrollen und Zoomen. Aus, solange im System „Bewegung reduzieren“ aktiv ist.",
+ "4f1c27cc03a1": "<strong>Eckenradius</strong>: Für Dialoge. 0–32 (20)."
 }

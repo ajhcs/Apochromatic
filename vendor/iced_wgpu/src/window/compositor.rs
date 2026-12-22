@@ -17,19 +17,6 @@ pub struct Compositor {
     settings: Settings,
 }
 
-// Apochromatic takes an in-GPU snapshot of the pixels underneath floating
-// controls. Only request transfer directions the surface actually supports.
-// The validation probe and each real window must use the same policy.
-fn surface_usage(
-    surface: &wgpu::Surface<'_>,
-    adapter: &wgpu::Adapter,
-) -> wgpu::TextureUsages {
-    use wgpu::TextureUsages as Usage;
-
-    let supported = surface.get_capabilities(adapter).usages;
-    Usage::RENDER_ATTACHMENT | (supported & (Usage::COPY_SRC | Usage::COPY_DST))
-}
-
 /// A compositor error.
 #[derive(Debug, Clone, thiserror::Error)]
 pub enum Error {
@@ -232,7 +219,7 @@ impl Compositor {
                         surface.configure(
                             &device,
                             &wgpu::SurfaceConfiguration {
-                                usage: surface_usage(surface, &adapter),
+                                usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
                                 format,
                                 present_mode: settings.present_mode,
                                 width: 1,
@@ -448,7 +435,7 @@ impl graphics::Compositor for Compositor {
         surface.configure(
             &self.engine.device,
             &wgpu::SurfaceConfiguration {
-                usage: surface_usage(surface, &self.adapter),
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
                 format: self.format,
                 present_mode: self.settings.present_mode,
                 width: width.min(largest),

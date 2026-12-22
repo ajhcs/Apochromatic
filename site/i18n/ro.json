@@ -236,9 +236,6 @@
  "3e68ce34870c": "<strong>Limba de introducere</strong>: limba în care scrii, care stabilește partea din care pornește un câmp de text gol: din dreapta pentru arabă, ebraică, persană, urdu și celelalte limbi scrise de la dreapta la stânga. Implicit urmează aspectul de tastatură folosit (pe Windows, limba de introducere; pe macOS, sursa de introducere din bara de meniu), așa că schimbarea aspectului mută cursorul unui câmp gol. Textul pe care îl scrii își păstrează propria direcție, orice ai alege.",
  "370c832c961a": "<strong>Folosește culoarea de accent a sistemului</strong>: culorile sunt create din culoarea de accent a sistemului: cea a temei desktopului pe Linux și cea setată în configurările Windows sau macOS. Dezactivată, sau acolo unde sistemul nu are una, un rând de culori de sub ea alege culoarea; albastrul Apochromatic este primul.",
  "b38ed57e89ca": "<strong>Ascunde bara de instrumente când indicatorul iese din fereastră</strong>: vezi mai jos.",
- "8478ef987bbe": "<strong>Animații</strong>: inițial dezactivate, așa că barele, panourile și dialogurile apar imediat; activate, se deplasează în poziție. Apochromatic oprește mișcările și atunci când sistemul cere mișcare redusă.",
- "192e3a42905f": "<strong>Transparența suprapunerii</strong>: lasă pagina să se vadă prin bara de instrumente plutitoare, de la 0 la 90%, inițial 25%; butoanele ei rămân opace.",
- "852e44551d45": "<strong>Raza colțurilor</strong>: rotunjește dialogurile și bara de instrumente plutitoare, de la colțuri drepte la 0 până la o formă complet rotunjită la 32; inițial 20.",
  "f4a53a8c641a": "Pe Linux setează Apochromatic pentru toate cele 41 de tipuri în <code>~/.config/mimeapps.list</code>. Pentru asta este nevoie de fișierul .desktop al Apochromatic, pe care îl instalează pachetele și <code>scripts/install.sh</code>.",
  "e65c6732af3b": "Pe macOS cere PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP și AVIF, iar macOS îți cere să confirmi fiecare tip. Pentru alte tipuri, precum RAW de cameră, folosește Obține informații pe un fișier în Finder, apoi Deschide cu și Modifică tot. Apochromatic trebuie să ruleze din Apochromatic.app.",
  "c00e31c5418b": "Windows te lasă doar pe tine să alegi aplicațiile implicite, așa că acolo butonul deschide pagina Apochromatic din Setări, Aplicații, Aplicații implicite.",
@@ -417,5 +414,7 @@
  "fdb9a990a9df": "GNU AGPL-3.0 sau ulterioară, după cum cere MuPDF; fonturile incluse își păstrează propriile licențe (SIL Open Font License 1.1, Apache 2.0)",
  "6da13addb000": "Cod sursă",
  "9937360f1ade": "<a1>github.com/ajhcs/Apochromatic</a1>",
- "b8235ff714d8": "Specificațiile Apochromatic: sistemele și procesoarele pe care rulează, formatele de fișiere pe care le deschide și le exportă, limbile și metodele de introducere, software-ul pe care este construit și performanța sa."
+ "b8235ff714d8": "Specificațiile Apochromatic: sistemele și procesoarele pe care rulează, formatele de fișiere pe care le deschide și le exportă, limbile și metodele de introducere, software-ul pe care este construit și performanța sa.",
+ "90fbd259d19d": "<strong>Animații</strong>: Documentele glisează când derulați și măriți. Dezactivate cât timp sistemul cere mișcare redusă.",
+ "4f1c27cc03a1": "<strong>Raza colțurilor</strong>: Pentru dialoguri. 0–32 (20)."
 }

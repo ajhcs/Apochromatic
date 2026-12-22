@@ -236,9 +236,6 @@
  "3e68ce34870c": "<strong>Giriş dili</strong>: yazdığınız dil; boş bir metin alanının hangi taraftan başlayacağını belirler: Arapça, İbranice, Farsça, Urduca ve sağdan sola yazılan diğer diller için sağdan. Varsayılan olarak kullanılan klavye düzenini izler (Windows'ta giriş dilini, macOS'ta menü çubuğundaki giriş kaynağını); bu yüzden düzen değiştirmek boş bir alanın imlecini taşır. Yazdığınız metin, hangisini seçerseniz seçin kendi yönünü korur.",
  "370c832c961a": "<strong>Sistem vurgu rengini kullan</strong>: renkler sistemin vurgu renginden oluşturulur: Linux'ta masaüstü temasınınkinden, Windows'ta ve macOS'ta ise sistem ayarlarında belirlenenden. Kapalıyken veya sistemde vurgu rengi yoksa altındaki bir renk sırası rengi seçer; Apochromatic'in mavisi ilk sıradadır.",
  "b38ed57e89ca": "<strong>İşaretçi ayrılınca araç çubuğunu gizle</strong>: aşağıya bakın.",
- "8478ef987bbe": "<strong>Animasyonlar</strong>: başta kapalıdır, böylece çubuklar, paneller ve iletişim kutuları hemen görünür; açıkken yerlerine kayarlar. Sistem azaltılmış hareket istediğinde Apochromatic de bir şeyleri hareket ettirmeyi bırakır.",
- "192e3a42905f": "<strong>Katman saydamlığı</strong>: sayfanın yüzen araç çubuğunun ardından görünmesini sağlar, %0 ile %90 arası, başta %25; düğmeleri opak kalır.",
- "852e44551d45": "<strong>Köşe yarıçapı</strong>: iletişim kutularını ve yüzen araç çubuğunu yuvarlatır; 0'da kare köşelerden 32'de tam hap şekline kadar; başta 20.",
  "f4a53a8c641a": "Linux'ta, <code>~/.config/mimeapps.list</code> içinde Apochromatic'i 41 türün tümü için ayarlar. Bunun için, paketlerin ve <code>scripts/install.sh</code> betiğinin kurduğu Apochromatic masaüstü girdisi gerekir.",
  "e65c6732af3b": "macOS'ta PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP ve AVIF için ister ve macOS her birini onaylamanızı ister. Kamera RAW gibi diğer türler için Finder'da bir dosyada Bilgi Al'ı, ardından Birlikte Aç'ı ve Tümünü Değiştir'i kullanın. Apochromatic'in Apochromatic.app'ten çalışması gerekir.",
  "c00e31c5418b": "Windows varsayılan uygulamaları yalnızca sizin seçmenize izin verir; bu yüzden orada düğme, Apochromatic'in Ayarlar, Uygulamalar, Varsayılan uygulamalar altındaki sayfasını açar.",
@@ -417,5 +414,7 @@
  "fdb9a990a9df": "MuPDF'nin gerektirdiği gibi GNU AGPL-3.0 veya sonrası; birlikte gelen yazı tipleri kendi lisanslarını korur (SIL Open Font License 1.1, Apache 2.0)",
  "6da13addb000": "Kaynak",
  "9937360f1ade": "<a1>github.com/ajhcs/Apochromatic</a1>",
- "b8235ff714d8": "Apochromatic'in teknik özellikleri: çalıştığı sistemler ve işlemciler, açtığı ve dışa aktardığı dosya biçimleri, dilleri ve giriş yöntemleri, üzerine kurulduğu yazılım ve performansı."
+ "b8235ff714d8": "Apochromatic'in teknik özellikleri: çalıştığı sistemler ve işlemciler, açtığı ve dışa aktardığı dosya biçimleri, dilleri ve giriş yöntemleri, üzerine kurulduğu yazılım ve performansı.",
+ "90fbd259d19d": "<strong>Animasyonlar</strong>: Kaydırırken ve yakınlaştırırken belgeler yumuşakça hareket eder. Sistem hareketin azaltılmasını istediğinde kapalıdır.",
+ "4f1c27cc03a1": "<strong>Köşe yarıçapı</strong>: İletişim kutuları için. 0–32 (20)."
 }

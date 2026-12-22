@@ -38,7 +38,7 @@ Open a file with **Ctrl+O** (**⌘O** on Mac) or drop it into the window. The sh
 
 ## Appearance
 
-Use the sun or moon on the welcome screen to switch themes, or choose **System** in Settings. You can dock or float the toolbar, adjust transparency, and turn off animations. On supported GPUs, the toolbar blurs the content behind it. Hovering or selecting a tool magnifies its icon and softens only the rim.
+Use the sun or moon on the start screen to switch themes, or choose **System** in Settings. You can dock the toolbar above the document or let it float over it and hide when the pointer leaves the window. **Animations** makes documents glide as you scroll and zoom; the controls themselves never move.
 
 ## Keyboard shortcuts
 
@@ -127,4 +127,4 @@ language. See [docs/TRANSLATING.md](TRANSLATING.md) to add one.
 
 Apochromatic builds on [prev by Scramble Tools](https://github.com/scrambletools/prev/commit/5538135). It keeps its own settings, bookmarks, signatures, and version history. The fork removes the assistant, model services, API key setup, and external agent control.
 
-The glass renderer adapts [liquid-rust](https://github.com/al1h3n/liquid-rust) with a software fallback. The markup tools adapt [Rough Notation](https://github.com/rough-stuff/rough-notation) to native Rust. See [third-party notices](THIRD-PARTY.md) for sources and licenses.
+The markup tools adapt [Rough Notation](https://github.com/rough-stuff/rough-notation) to native Rust. See [third-party notices](THIRD-PARTY.md) for sources and licenses.

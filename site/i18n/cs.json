@@ -236,9 +236,6 @@
  "3e68ce34870c": "<strong>Jazyk zadávání</strong>: jazyk, ve kterém píšete a který určuje, na které straně prázdné textové pole začíná: vpravo pro arabštinu, hebrejštinu, perštinu, urdštinu a další jazyky psané zprava doleva. Ve výchozím stavu se řídí používaným rozložením klávesnice (ve Windows jazykem zadávání, v macOS zdrojem vstupu v řádku nabídek), takže přepnutí rozložení přesune kurzor prázdného pole. Napsaný text si zachová vlastní směr, ať zvolíte cokoli.",
  "370c832c961a": "<strong>Použít zvýrazňující barvu systému</strong>: barvy vycházejí ze zvýrazňující barvy systému: v Linuxu z motivu pracovního prostředí, ve Windows a macOS z barvy nastavené v jejich nastavení. Když je volba vypnutá nebo systém žádnou nemá, barvu určuje řada barev pod ní; modrá barva Apochromatic je první.",
  "b38ed57e89ca": "<strong>Skrýt panel nástrojů, když ukazatel opustí okno</strong>: viz níže.",
- "8478ef987bbe": "<strong>Animace</strong>: zpočátku vypnuté, takže lišty, panely a dialogy se objeví hned; když je zapnete, přesunou se na místo plynule. Apochromatic také přestane věci animovat, když systém požaduje omezení pohybu.",
- "192e3a42905f": "<strong>Průhlednost překryvu</strong>: nechá stránku prosvítat plovoucím panelem nástrojů, 0 až 90 %, zpočátku 25 %; jeho tlačítka zůstávají neprůhledná.",
- "852e44551d45": "<strong>Zaoblení rohů</strong>: zaobluje dialogy a plovoucí panel nástrojů, od hranatých rohů při 0 po plný ovál při 32; zpočátku 20.",
  "f4a53a8c641a": "V Linuxu nastaví Apochromatic pro všech 41 typů v <code>~/.config/mimeapps.list</code>. K tomu je potřeba soubor .desktop aplikace Apochromatic, který instalují balíčky a <code>scripts/install.sh</code>.",
  "e65c6732af3b": "V macOS požádá o PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP a AVIF a macOS vás požádá o potvrzení každého z nich. Pro ostatní typy, například RAW z fotoaparátu, použijte na souboru ve Finderu Informace, pak Otevřít v aplikaci a Změnit vše. Apochromatic musí běžet z Apochromatic.app.",
  "c00e31c5418b": "Windows umožňují vybrat výchozí aplikace jen vám, takže tam tlačítko otevře stránku Apochromatic v Nastavení, Aplikace, Výchozí aplikace.",
@@ -417,5 +414,7 @@
  "fdb9a990a9df": "GNU AGPL-3.0 nebo novější, jak vyžaduje MuPDF; přibalená písma mají vlastní licence (SIL Open Font License 1.1, Apache 2.0)",
  "6da13addb000": "Zdrojový kód",
  "9937360f1ade": "<a1>github.com/ajhcs/Apochromatic</a1>",
- "b8235ff714d8": "Specifikace Apochromatic: systémy a procesory, na kterých běží, formáty souborů, které otevírá a exportuje, jeho jazyky a vstup, software, na kterém je postaven, a jeho výkon."
+ "b8235ff714d8": "Specifikace Apochromatic: systémy a procesory, na kterých běží, formáty souborů, které otevírá a exportuje, jeho jazyky a vstup, software, na kterém je postaven, a jeho výkon.",
+ "90fbd259d19d": "<strong>Animace</strong>: Dokumenty se při posouvání a změně velikosti plynule pohybují. Vypnuto, dokud systém požaduje omezení pohybu.",
+ "4f1c27cc03a1": "<strong>Zaoblení rohů</strong>: Pro dialogy. 0–32 (20)."
 }

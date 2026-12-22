@@ -236,9 +236,6 @@
  "3e68ce34870c": "<strong>Lingua di immissione</strong>: la lingua in cui scrivi, che determina il lato da cui parte un campo di testo vuoto: la destra per arabo, ebraico, persiano, urdu e le altre lingue da destra a sinistra. Per impostazione predefinita segue il layout di tastiera in uso (su Windows, la lingua di input; su macOS, la sorgente di input nella barra dei menu), quindi cambiare layout sposta il cursore di un campo vuoto. Il testo che scrivi mantiene la propria direzione qualunque sia la scelta.",
  "370c832c961a": "<strong>Usa il colore principale del sistema</strong>: i colori vengono costruiti a partire dal colore principale del sistema: quello del tema del desktop su Linux, e quello impostato nelle impostazioni di Windows o di macOS. Se disattivato, o se il sistema non ne ha uno, una fila di colori sotto permette di sceglierlo; il blu di Apochromatic è il primo.",
  "b38ed57e89ca": "<strong>Nascondi la barra degli strumenti quando il puntatore esce</strong>: vedi sotto.",
- "8478ef987bbe": "<strong>Animazioni</strong>: disattivate all’inizio, così barre, pannelli e finestre di dialogo appaiono subito; se attivate, scorrono in posizione. Apochromatic smette di animare anche quando il sistema chiede di ridurre il movimento.",
- "192e3a42905f": "<strong>Trasparenza della sovrapposizione</strong>: lascia trasparire la pagina attraverso la barra degli strumenti mobile, dallo 0 al 90%, 25% all’inizio; i suoi pulsanti restano opachi.",
- "852e44551d45": "<strong>Raggio degli angoli</strong>: arrotonda le finestre di dialogo e la barra degli strumenti mobile, dagli angoli vivi a 0 fino a una pillola completa a 32; 20 all’inizio.",
  "f4a53a8c641a": "Su Linux imposta Apochromatic per tutti i 41 tipi in <code>~/.config/mimeapps.list</code>. Serve la voce desktop di Apochromatic, che i pacchetti e <code>scripts/install.sh</code> installano.",
  "e65c6732af3b": "Su macOS lo richiede per PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP e AVIF, e macOS ti chiede di confermare ciascuno. Per gli altri tipi, come il RAW della fotocamera, usa Ottieni informazioni su un file nel Finder, poi Apri con e Modifica tutto. Apochromatic deve essere avviato da Apochromatic.app.",
  "c00e31c5418b": "Windows permette solo a te di scegliere le app predefinite, quindi lì il pulsante apre la pagina di Apochromatic in Impostazioni, App, App predefinite.",
@@ -417,5 +414,7 @@
  "fdb9a990a9df": "GNU AGPL-3.0 o successiva, come richiede MuPDF; i font inclusi mantengono le proprie licenze (SIL Open Font License 1.1, Apache 2.0)",
  "6da13addb000": "Codice sorgente",
  "9937360f1ade": "<a1>github.com/ajhcs/Apochromatic</a1>",
- "b8235ff714d8": "Le specifiche di Apochromatic: i sistemi e i processori su cui funziona, i formati di file che apre ed esporta, le sue lingue e l’input, il software su cui si basa e le sue prestazioni."
+ "b8235ff714d8": "Le specifiche di Apochromatic: i sistemi e i processori su cui funziona, i formati di file che apre ed esporta, le sue lingue e l’input, il software su cui si basa e le sue prestazioni.",
+ "90fbd259d19d": "<strong>Animazioni</strong>: I documenti scivolano durante lo scorrimento e lo zoom. Disattivate finché il sistema richiede di ridurre il movimento.",
+ "4f1c27cc03a1": "<strong>Raggio degli angoli</strong>: Per le finestre di dialogo. 0–32 (20)."
 }

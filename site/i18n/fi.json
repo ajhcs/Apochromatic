@@ -236,9 +236,6 @@
  "3e68ce34870c": "<strong>Syöttökieli</strong>: kieli, jolla kirjoitat ja joka määrää, kummasta reunasta tyhjä tekstikenttä alkaa: oikeasta arabialle, heprealle, persialle, urdulle ja muille oikealta vasemmalle kirjoitettaville kielille. Oletuksena se seuraa käytössä olevaa näppäimistöasettelua (Windowsissa syöttökieltä, macOS:ssä valikkorivin syöttölähdettä), joten asettelun vaihtaminen siirtää tyhjän kentän kohdistinta. Kirjoittamasi teksti säilyttää oman suuntansa valinnasta riippumatta.",
  "370c832c961a": "<strong>Käytä järjestelmän korostusväriä</strong>: värit muodostetaan järjestelmän korostusväristä: Linuxissa työpöytäteeman väristä ja Windowsin tai macOS:n asetuksissa valitusta väristä. Kun asetus on pois päältä tai järjestelmässä ei ole korostusväriä, sen alla oleva väririvi valitsee värin; previn sininen on ensimmäinen.",
  "b38ed57e89ca": "<strong>Piilota työkalupalkki, kun osoitin poistuu ikkunasta</strong>: katso alla.",
- "8478ef987bbe": "<strong>Animaatiot</strong>: aluksi pois päältä, joten palkit, paneelit ja valintaikkunat ilmestyvät heti; päällä ne liukuvat paikoilleen. Apochromatic lopettaa liikkeet myös, kun järjestelmä pyytää vähentämään liikettä.",
- "192e3a42905f": "<strong>Peittokuvan läpinäkyvyys</strong>: antaa sivun näkyä kelluvan työkalupalkin läpi, 0–90 %, aluksi 25 %; sen painikkeet pysyvät peittävinä.",
- "852e44551d45": "<strong>Kulmien pyöristys</strong>: pyöristää valintaikkunat ja kelluvan työkalupalkin, terävistä kulmista arvolla 0 täyteen pillerinmuotoon arvolla 32; aluksi 20.",
  "f4a53a8c641a": "Linuxissa se asettaa previn kaikille 41 tyypille tiedostossa <code>~/.config/mimeapps.list</code>. Se vaatii previn työpöytämerkinnän, jonka paketit ja <code>scripts/install.sh</code> asentavat.",
  "e65c6732af3b": "macOS:ssä se pyytää PDF-, PNG-, JPEG-, HEIC-, GIF-, TIFF-, WebP- ja AVIF-tyyppejä, ja macOS pyytää vahvistamaan jokaisen. Muille tyypeille, kuten kameran RAW-kuville, käytä Finderissa tiedoston kohdalla Näytä tiedot -toimintoa, sitten Avaa sovelluksella ja Muuta kaikki. previn on oltava käynnissä Apochromatic.app-paketista.",
  "c00e31c5418b": "Windowsissa vain sinä voit valita oletussovellukset, joten siellä painike avaa previn sivun kohdassa Asetukset, Sovellukset, Oletussovellukset.",
@@ -417,5 +414,7 @@
  "fdb9a990a9df": "GNU AGPL-3.0 tai uudempi, kuten MuPDF edellyttää; mukana olevilla fonteilla on omat lisenssinsä (SIL Open Font License 1.1, Apache 2.0)",
  "6da13addb000": "Lähdekoodi",
  "9937360f1ade": "<a1>github.com/ajhcs/Apochromatic</a1>",
- "b8235ff714d8": "previn tekniset tiedot: järjestelmät ja suorittimet, joilla se toimii, tiedostomuodot, jotka se avaa ja vie, sen kielet ja syöte, ohjelmistot, joiden varaan se on rakennettu, sekä sen suorituskyky."
+ "b8235ff714d8": "previn tekniset tiedot: järjestelmät ja suorittimet, joilla se toimii, tiedostomuodot, jotka se avaa ja vie, sen kielet ja syöte, ohjelmistot, joiden varaan se on rakennettu, sekä sen suorituskyky.",
+ "90fbd259d19d": "<strong>Animaatiot</strong>: Asiakirjat liukuvat vieritettäessä ja zoomattaessa. Pois käytöstä, kun järjestelmä pyytää vähentämään liikettä.",
+ "4f1c27cc03a1": "<strong>Kulmien pyöristys</strong>: Valintaikkunoille. 0–32 (20)."
 }

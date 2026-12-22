@@ -541,15 +541,12 @@ settings-accent-chosen-note = As cores são criadas a partir da cor escolhida ab
 settings-auto-hide = Ocultar a barra de ferramentas quando o ponteiro sair
 settings-auto-hide-note = A barra de ferramentas flutua sobre o documento e se recolhe enquanto o ponteiro está fora da janela.
 settings-animations = Animações
-settings-animations-note = Barras e painéis deslizantes, diálogos que crescem e botões com efeito de mola.
+settings-animations-note = Os documentos deslizam ao rolar e aplicar zoom.
 settings-animations-reduced = Desativadas enquanto o sistema pedir movimento reduzido.
 settings-corner-radius = Raio dos cantos
-settings-corner-radius-note = Para diálogos e a barra de ferramentas flutuante.
+settings-corner-radius-note = Para os diálogos.
 # $radius is a whole number of pixels.
 settings-corner-radius-value = { $radius } px
-settings-overlay = Transparência da sobreposição
-settings-overlay-note = Quanto da página aparece através da barra de ferramentas flutuante.
-settings-overlay-value = { $percent }%
 settings-storage-signatures = Pasta de assinaturas
 settings-storage-versions = Pasta do histórico de versões
 settings-storage-bookmarks = Arquivo de marcadores

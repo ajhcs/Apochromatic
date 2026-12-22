@@ -236,9 +236,6 @@
  "3e68ce34870c": "<strong>Lugha ya kuingiza</strong>: lugha unayoandika, inayoamua upande ambao sehemu tupu ya maandishi huanzia: kulia kwa Kiarabu, Kiebrania, Kiajemi, Kiurdu na lugha nyingine za kulia kwenda kushoto. Kwa chaguomsingi hufuata mpangilio wa kibodi unaotumika (kwenye Windows, lugha ya kuingiza; kwenye macOS, chanzo cha kuingiza kwenye upau wa menyu), kwa hiyo kubadilisha mpangilio husogeza kishale cha sehemu tupu. Maandishi unayoandika hubaki na mwelekeo wake bila kujali unachochagua.",
  "370c832c961a": "<strong>Tumia rangi ya msisitizo ya mfumo</strong>: rangi hujengwa kutoka rangi ya msisitizo ya mfumo: ya mandhari ya eneo-kazi kwenye Linux, na ile iliyowekwa katika mipangilio ya Windows au macOS. Ikiwa imezimwa, au pale mfumo hauna, safu ya rangi chini yake huchagua rangi badala yake; buluu ya Apochromatic ndiyo ya kwanza.",
  "b38ed57e89ca": "<strong>Ficha upau wa zana kielekezi kinapoondoka</strong>: tazama hapa chini.",
- "8478ef987bbe": "<strong>Uhuishaji</strong>: umezimwa mwanzoni, kwa hiyo pau, vidirisha na madirisha ya mazungumzo huonekana mara moja; ukiwashwa, husogea hadi mahali pake. Apochromatic pia huacha kusogeza vitu mfumo unapoomba mwendo uliopunguzwa.",
- "192e3a42905f": "<strong>Uwazi wa kiwekelezo</strong>: huruhusu ukurasa uonekane kupitia upau wa zana unaoelea, 0 hadi 90%, 25% mwanzoni; vitufe vyake hubaki imara.",
- "852e44551d45": "<strong>Mviringo wa pembe</strong>: huzungusha pembe za vidirisha na upau wa zana unaoelea, kutoka pembe za mraba kwa 0 hadi umbo kamili la kidonge kwa 32; 20 mwanzoni.",
  "f4a53a8c641a": "Kwenye Linux huweka Apochromatic kwa aina zote 41 katika <code>~/.config/mimeapps.list</code>. Hilo linahitaji kiingizo cha eneo-kazi cha Apochromatic, ambacho vifurushi na <code>scripts/install.sh</code> husakinisha.",
  "e65c6732af3b": "Kwenye macOS huomba PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP na AVIF, na macOS hukuomba uthibitishe kila moja. Kwa aina nyingine, kama RAW ya kamera, tumia Get Info kwenye faili ndani ya Finder, kisha Open with na Change All. Apochromatic lazima iendeshwe kutoka Apochromatic.app.",
  "c00e31c5418b": "Windows humruhusu mtumiaji pekee kuchagua programu chaguomsingi, kwa hiyo huko kitufe hufungua ukurasa wa Apochromatic katika Settings, Apps, Default apps.",
@@ -417,5 +414,7 @@
  "fdb9a990a9df": "GNU AGPL-3.0 au toleo jipya zaidi, kama MuPDF inavyohitaji; fonti zilizojumuishwa hubaki na leseni zake (SIL Open Font License 1.1, Apache 2.0)",
  "6da13addb000": "Msimbo chanzo",
  "9937360f1ade": "<a1>github.com/ajhcs/Apochromatic</a1>",
- "b8235ff714d8": "Vipimo vya Apochromatic: mifumo na prosesa inazoendeshwa nazo, miundo ya faili inayofungua na kuhamisha, lugha zake na uingizaji, programu ambayo imejengwa juu yake, na utendaji wake."
+ "b8235ff714d8": "Vipimo vya Apochromatic: mifumo na prosesa inazoendeshwa nazo, miundo ya faili inayofungua na kuhamisha, lugha zake na uingizaji, programu ambayo imejengwa juu yake, na utendaji wake.",
+ "90fbd259d19d": "<strong>Uhuishaji</strong>: Hati huteleza unapotembeza na kukuza. Umezimwa wakati mfumo unaomba mwendo uliopunguzwa.",
+ "4f1c27cc03a1": "<strong>Mviringo wa pembe</strong>: Kwa vidirisha. 0–32 (20)."
 }

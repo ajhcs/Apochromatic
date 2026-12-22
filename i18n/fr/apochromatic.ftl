@@ -544,15 +544,12 @@ settings-accent-chosen-note = Les couleurs sont dérivées de la couleur choisie
 settings-auto-hide = Masquer la barre d’outils quand le pointeur quitte la fenêtre
 settings-auto-hide-note = La barre d’outils flotte au-dessus du document et s’escamote tant que le pointeur est hors de la fenêtre.
 settings-animations = Animations
-settings-animations-note = Barres et panneaux qui glissent, zones de dialogue qui s’agrandissent et boutons élastiques.
+settings-animations-note = Les documents glissent pendant le défilement et le zoom.
 settings-animations-reduced = Désactivées tant que le système demande de réduire les animations.
 settings-corner-radius = Arrondi des angles
-settings-corner-radius-note = Pour les zones de dialogue et la barre d’outils flottante.
+settings-corner-radius-note = Pour les zones de dialogue.
 # $radius is a whole number of pixels.
 settings-corner-radius-value = { $radius } px
-settings-overlay = Transparence de la superposition
-settings-overlay-note = La part de la page visible à travers la barre d’outils flottante.
-settings-overlay-value = { $percent } %
 settings-storage-signatures = Dossier des signatures
 settings-storage-versions = Dossier de l’historique des versions
 settings-storage-bookmarks = Fichier des signets

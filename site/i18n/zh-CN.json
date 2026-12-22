@@ -236,9 +236,6 @@
  "3e68ce34870c": "<strong>输入语言</strong>：你输入时使用的语言，它决定空文本字段从哪一侧开始：对于阿拉伯语、希伯来语、波斯语、乌尔都语以及其他从右到左书写的语言，从右侧开始。默认情况下，它跟随正在使用的键盘布局（在 Windows 上是输入语言；在 macOS 上是菜单栏中的输入法），因此切换布局会移动空字段中的光标。无论你选择哪种，输入的文本都保持其自身的方向。",
  "370c832c961a": "<strong>使用系统强调色</strong>：颜色根据系统的强调色生成：在 Linux 上是桌面主题的强调色，在 Windows 或 macOS 上是其设置中指定的强调色。关闭此项，或系统没有强调色时，可以从其下方的一排颜色中选择；第一个是 Apochromatic 的蓝色。",
  "b38ed57e89ca": "<strong>指针离开时隐藏工具栏</strong>：见下文。",
- "8478ef987bbe": "<strong>动画</strong>：默认关闭，因此栏、面板和对话框会立即出现；打开后，它们会移动到位。当系统要求减弱动态效果时，Apochromatic 也会停止移动元素。",
- "192e3a42905f": "<strong>叠层透明度</strong>：让页面透过浮动工具栏显示出来，范围 0 到 90%，默认 25%；按钮始终不透明。",
- "852e44551d45": "<strong>圆角半径</strong>：让对话框和浮动工具栏的角变圆，从 0 的直角到 32 的完整胶囊形；默认 20。",
  "f4a53a8c641a": "在 Linux 上，它会在 <code>~/.config/mimeapps.list</code> 中将全部 41 种类型设为用 Apochromatic 打开。这需要 Apochromatic 的桌面条目，软件包和 <code>scripts/install.sh</code> 会安装它。",
  "e65c6732af3b": "在 macOS 上，它会请求处理 PDF、PNG、JPEG、HEIC、GIF、TIFF、WebP 和 AVIF，macOS 会请你逐一确认。对于其他类型，例如相机 RAW，请在“访达”中对文件使用“显示简介”，然后使用“打开方式”和“全部更改”。Apochromatic 必须从 Apochromatic.app 运行。",
  "c00e31c5418b": "Windows 只允许你本人选择默认应用，因此在 Windows 上该按钮会打开“设置”>“应用”>“默认应用”中 Apochromatic 的页面。",
@@ -417,5 +414,7 @@
  "fdb9a990a9df": "GNU AGPL-3.0 或更高版本，这是 MuPDF 的要求；随附字体保留各自的许可证（SIL Open Font License 1.1、Apache 2.0）",
  "6da13addb000": "源代码",
  "9937360f1ade": "<a1>github.com/ajhcs/Apochromatic</a1>",
- "b8235ff714d8": "Apochromatic 的规格：它运行的系统和处理器、它打开和导出的文件格式、它的语言和输入、它所基于的软件，以及它的性能。"
+ "b8235ff714d8": "Apochromatic 的规格：它运行的系统和处理器、它打开和导出的文件格式、它的语言和输入、它所基于的软件，以及它的性能。",
+ "90fbd259d19d": "<strong>动画</strong>: 滚动和缩放时，文档会平滑移动。 系统要求减弱动态效果时关闭。",
+ "4f1c27cc03a1": "<strong>圆角半径</strong>: 用于对话框。 0–32 (20)."
 }

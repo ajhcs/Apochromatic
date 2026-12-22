@@ -236,9 +236,6 @@
  "3e68ce34870c": "<strong>Inndataspråk</strong>: språket du skriver på, som bestemmer hvilken side et tomt tekstfelt starter på: høyre for arabisk, hebraisk, persisk, urdu og de andre språkene som skrives fra høyre mot venstre. Som standard følger det tastaturoppsettet som er i bruk (i Windows inndataspråket; i macOS inndatakilden i menylinjen), så når du bytter oppsett, flyttes markøren i et tomt felt. Tekst du skriver, beholder sin egen retning uansett hva du velger.",
  "370c832c961a": "<strong>Bruk aksentfargen fra systemet</strong>: fargene bygger på systemets aksentfarge: skrivebordstemaets i Linux, og den som er valgt i innstillingene i Windows eller macOS. Når den er av, eller der systemet ikke har noen, velger en rad med farger under den fargen i stedet; prevs blå er den første.",
  "b38ed57e89ca": "<strong>Skjul verktøylinjen når pekeren forlater vinduet</strong>: se nedenfor.",
- "8478ef987bbe": "<strong>Animasjoner</strong>: av fra starten, så linjer, paneler og dialogbokser vises med én gang; på glir de på plass. Apochromatic slutter også å bevege ting når systemet ber om redusert bevegelse.",
- "192e3a42905f": "<strong>Gjennomsiktighet for overlegg</strong>: lar siden synes gjennom den svevende verktøylinjen, 0 til 90 %, 25 % fra starten; knappene forblir heldekkende.",
- "852e44551d45": "<strong>Hjørneradius</strong>: runder av dialogbokser og den svevende verktøylinjen, fra firkantede hjørner ved 0 til en hel pilleform ved 32; 20 fra starten.",
  "f4a53a8c641a": "I Linux setter den Apochromatic for alle 41 typene i <code>~/.config/mimeapps.list</code>. Det krever skrivebordsoppføringen til Apochromatic, som pakkene og <code>scripts/install.sh</code> installerer.",
  "e65c6732af3b": "I macOS ber den om PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP og AVIF, og macOS ber deg bekrefte hver av dem. For andre typer, som kamera-RAW, bruker du Vis info på en fil i Finder, og deretter Åpne med og Endre alle. Apochromatic må kjøre fra Apochromatic.app.",
  "c00e31c5418b": "Windows lar bare deg velge standardapper, så der åpner knappen siden til Apochromatic i Innstillinger, Apper, Standardapper.",
@@ -417,5 +414,7 @@
  "fdb9a990a9df": "GNU AGPL-3.0 eller nyere, slik MuPDF krever; de medfølgende skriftene beholder sine egne lisenser (SIL Open Font License 1.1, Apache 2.0)",
  "6da13addb000": "Kildekode",
  "9937360f1ade": "<a1>github.com/ajhcs/Apochromatic</a1>",
- "b8235ff714d8": "Spesifikasjonene til Apochromatic: systemene og prosessorene det kjører på, filformatene det åpner og eksporterer, språk og inndata, programvaren det bygger på, og ytelsen."
+ "b8235ff714d8": "Spesifikasjonene til Apochromatic: systemene og prosessorene det kjører på, filformatene det åpner og eksporterer, språk og inndata, programvaren det bygger på, og ytelsen.",
+ "90fbd259d19d": "<strong>Animasjoner</strong>: Dokumenter glir når du ruller og zoomer. Av så lenge systemet ber om redusert bevegelse.",
+ "4f1c27cc03a1": "<strong>Hjørneradius</strong>: For dialogbokser. 0–32 (20)."
 }

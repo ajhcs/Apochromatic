@@ -330,7 +330,7 @@ What is left is the driver. In separate processes on the same computer:
 | Apochromatic's start window, on the GPU | 121 | 187 |
 | Apochromatic's start window, on the CPU | 34 | 57 |
 
-So a working set under 100 MB is out of reach while a device of this driver is open. Drawing the start window on the CPU for good would meet it, but its glass is only imitated there.
+So a working set under 100 MB is out of reach while a device of this driver is open. Drawing the start window on the CPU for good would meet it.
 
 A launch used to wait without limit for an answer from the running app. A killed app keeps its pipe until the driver lets go, for seconds, and never answers, so the next launch showed no window. It now waits one second. In six launches right after a kill the window came after 0.2 to 1.7 s.
 

@@ -236,9 +236,6 @@
  "3e68ce34870c": "<strong>Bahasa input</strong>: bahasa yang anda taip, yang menetapkan sisi permulaan medan teks kosong: kanan untuk bahasa Arab, Ibrani, Parsi, Urdu dan bahasa kanan ke kiri yang lain. Secara lalai ia mengikut susun atur papan kekunci yang digunakan (pada Windows, bahasa input; pada macOS, sumber input dalam bar menu), jadi menukar susun atur mengalihkan kursor medan yang kosong. Teks yang anda taip mengekalkan arahnya sendiri walau apa pun pilihan anda.",
  "370c832c961a": "<strong>Guna warna aksen sistem</strong>: warna dibina daripada warna aksen sistem: warna tema desktop pada Linux, dan warna yang ditetapkan dalam tetapan Windows atau macOS. Jika dimatikan, atau jika sistem tidak mempunyainya, barisan warna di bawahnya memilih warna itu; biru Apochromatic ialah yang pertama.",
  "b38ed57e89ca": "<strong>Sembunyikan bar alat apabila penuding beredar</strong>: lihat di bawah.",
- "8478ef987bbe": "<strong>Animasi</strong>: mati pada mulanya, jadi bar, panel dan dialog muncul serta-merta; jika hidup, semuanya bergerak ke tempatnya. Apochromatic juga berhenti menggerakkan sesuatu apabila sistem meminta pergerakan dikurangkan.",
- "192e3a42905f": "<strong>Kelutsinaran tindanan</strong>: membolehkan halaman kelihatan menembusi bar alat terapung, 0 hingga 90%, 25% pada mulanya; butangnya kekal padat.",
- "852e44551d45": "<strong>Jejari bucu</strong>: membulatkan dialog dan bar alat terapung, daripada bucu tajam pada 0 hingga bentuk pil penuh pada 32; 20 pada mulanya.",
  "f4a53a8c641a": "Pada Linux ia menetapkan Apochromatic untuk kesemua 41 jenis dalam <code>~/.config/mimeapps.list</code>. Ini memerlukan entri desktop Apochromatic, yang dipasang oleh pakej dan <code>scripts/install.sh</code>.",
  "e65c6732af3b": "Pada macOS ia meminta PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP dan AVIF, dan macOS meminta anda mengesahkan setiap satu. Untuk jenis lain, seperti RAW kamera, gunakan Get Info pada fail dalam Finder, kemudian Open with dan Change All. Apochromatic mesti dijalankan daripada Apochromatic.app.",
  "c00e31c5418b": "Windows hanya membenarkan anda sendiri memilih apl lalai, jadi di situ butang itu membuka halaman Apochromatic dalam Settings, Apps, Default apps.",
@@ -417,5 +414,7 @@
  "fdb9a990a9df": "GNU AGPL-3.0 atau lebih baharu, seperti yang dikehendaki MuPDF; fon yang disertakan mengekalkan lesennya sendiri (SIL Open Font License 1.1, Apache 2.0)",
  "6da13addb000": "Kod sumber",
  "9937360f1ade": "<a1>github.com/ajhcs/Apochromatic</a1>",
- "b8235ff714d8": "Spesifikasi Apochromatic: sistem dan pemproses yang menjalankannya, format fail yang dibuka dan dieksportnya, bahasa dan inputnya, perisian yang menjadi asasnya, dan prestasinya."
+ "b8235ff714d8": "Spesifikasi Apochromatic: sistem dan pemproses yang menjalankannya, format fail yang dibuka dan dieksportnya, bahasa dan inputnya, perisian yang menjadi asasnya, dan prestasinya.",
+ "90fbd259d19d": "<strong>Animasi</strong>: Dokumen meluncur semasa anda menatal dan mengezum. Dimatikan selagi sistem meminta pergerakan dikurangkan.",
+ "4f1c27cc03a1": "<strong>Jejari bucu</strong>: Untuk dialog. 0–32 (20)."
 }

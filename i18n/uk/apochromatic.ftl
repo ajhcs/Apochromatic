@@ -569,15 +569,12 @@ settings-accent-chosen-note = Кольори побудовано на осно�
 settings-auto-hide = Ховати панель інструментів, коли вказівник поза вікном
 settings-auto-hide-note = Панель інструментів розташовується над документом і ховається, поки вказівник поза вікном.
 settings-animations = Анімація
-settings-animations-note = Висувні панелі, діалоги, що розгортаються, і пружні кнопки.
+settings-animations-note = Документи плавно рухаються під час прокручування й масштабування.
 settings-animations-reduced = Вимкнено, поки в системі ввімкнено зменшення руху.
 settings-corner-radius = Радіус заокруглення
-settings-corner-radius-note = Для діалогів і плаваючої панелі інструментів.
+settings-corner-radius-note = Для діалогів.
 # $radius is a whole number of pixels.
 settings-corner-radius-value = { $radius } px
-settings-overlay = Прозорість панелі
-settings-overlay-note = Наскільки сторінка просвічує крізь плаваючу панель інструментів.
-settings-overlay-value = { $percent }%
 settings-storage-signatures = Папка підписів
 settings-storage-versions = Папка історії версій
 settings-storage-bookmarks = Файл закладок

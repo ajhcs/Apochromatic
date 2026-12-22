@@ -236,9 +236,6 @@
  "3e68ce34870c": "<strong>Język wprowadzania</strong>: język, w którym piszesz; od niego zależy, z której strony zaczyna się puste pole tekstowe: z prawej dla arabskiego, hebrajskiego, perskiego, urdu i innych języków pisanych od prawej do lewej. Domyślnie podąża za używanym układem klawiatury (w systemie Windows za językiem wprowadzania, w macOS za źródłem wprowadzania na pasku menu), więc zmiana układu przesuwa kursor pustego pola. Wpisany tekst zachowuje własny kierunek bez względu na wybór.",
  "370c832c961a": "<strong>Użyj koloru akcentu systemu</strong>: kolory powstają z koloru akcentu systemu, czyli motywu pulpitu w Linuksie i koloru ustawionego w ustawieniach systemu Windows lub macOS. Gdy opcja jest wyłączona albo system nie ma takiego koloru, kolor wybiera się z rzędu kolorów poniżej; pierwszy jest niebieski kolor Apochromatic.",
  "b38ed57e89ca": "<strong>Ukrywaj pasek narzędzi, gdy wskaźnik opuści okno</strong>: zobacz niżej.",
- "8478ef987bbe": "<strong>Animacje</strong>: na początku wyłączone, więc paski, panele i okna dialogowe pojawiają się od razu; po włączeniu wsuwają się na miejsce. Apochromatic przestaje też poruszać elementami, gdy system prosi o ograniczenie ruchu.",
- "192e3a42905f": "<strong>Przezroczystość paska</strong>: pozwala stronie prześwitywać przez pływający pasek narzędzi, od 0 do 90%, na początku 25%; jego przyciski pozostają pełne.",
- "852e44551d45": "<strong>Promień narożników</strong>: zaokrągla okna dialogowe i pływający pasek narzędzi, od prostych narożników przy 0 po pełną pigułkę przy 32; na początku 20.",
  "f4a53a8c641a": "W Linuksie ustawia Apochromatic dla wszystkich 41 typów w <code>~/.config/mimeapps.list</code>. Wymaga to pliku desktop Apochromatic, który instalują pakiety i <code>scripts/install.sh</code>.",
  "e65c6732af3b": "W macOS prosi o PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP i AVIF, a macOS prosi Cię o potwierdzenie każdego z nich. Dla innych typów, na przykład RAW z aparatów, użyj polecenia „Pokaż info” na pliku w Finderze, a potem „Otwórz za pomocą” i „Zmień wszystko”. Apochromatic musi działać z Apochromatic.app.",
  "c00e31c5418b": "Windows pozwala wybierać domyślne aplikacje tylko Tobie, więc tam przycisk otwiera stronę Apochromatic w Ustawieniach, w sekcji Aplikacje, Aplikacje domyślne.",
@@ -417,5 +414,7 @@
  "fdb9a990a9df": "GNU AGPL-3.0 lub nowsza, jak wymaga MuPDF; dołączone czcionki zachowują własne licencje (SIL Open Font License 1.1, Apache 2.0)",
  "6da13addb000": "Kod źródłowy",
  "9937360f1ade": "<a1>github.com/ajhcs/Apochromatic</a1>",
- "b8235ff714d8": "Specyfikacja Apochromatic: systemy i procesory, na których działa, formaty plików, które otwiera i eksportuje, języki i wprowadzanie, oprogramowanie, na którym jest zbudowany, oraz wydajność."
+ "b8235ff714d8": "Specyfikacja Apochromatic: systemy i procesory, na których działa, formaty plików, które otwiera i eksportuje, języki i wprowadzanie, oprogramowanie, na którym jest zbudowany, oraz wydajność.",
+ "90fbd259d19d": "<strong>Animacje</strong>: Dokumenty płynnie się przesuwają podczas przewijania i powiększania. Wyłączone, gdy system prosi o ograniczenie ruchu.",
+ "4f1c27cc03a1": "<strong>Promień narożników</strong>: Dla okien dialogowych. 0–32 (20)."
 }

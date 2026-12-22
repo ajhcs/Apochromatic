@@ -236,9 +236,6 @@
  "3e68ce34870c": "<strong>Inmatningsspråk</strong>: språket du skriver på, som avgör vilken sida ett tomt textfält börjar på: höger för arabiska, hebreiska, persiska, urdu och de andra språken som skrivs från höger till vänster. Som standard följer det tangentbordslayouten som används (i Windows inmatningsspråket; i macOS inmatningskällan i menyraden), så när du byter layout flyttas markören i ett tomt fält. Text du skriver behåller sin egen riktning vilket du än väljer.",
  "370c832c961a": "<strong>Använd systemets accentfärg</strong>: färgerna bygger på systemets accentfärg: skrivbordstemats i Linux, och den som är vald i inställningarna i Windows eller macOS. Om det är av, eller om systemet saknar en, väljer en rad färger under det färgen i stället; prevs blå är den första.",
  "b38ed57e89ca": "<strong>Göm verktygsfältet när pekaren lämnar fönstret</strong>: se nedan.",
- "8478ef987bbe": "<strong>Animeringar</strong>: av från början, så fält, paneler och dialogrutor visas direkt; på glider de på plats. Apochromatic slutar också flytta saker när systemet begär minskad rörelse.",
- "192e3a42905f": "<strong>Genomskinlighet för överlägg</strong>: låter sidan synas genom det svävande verktygsfältet, 0 till 90 %, 25 % från början; knapparna förblir täckande.",
- "852e44551d45": "<strong>Hörnradie</strong>: rundar dialogrutor och det svävande verktygsfältet, från fyrkantiga hörn vid 0 till en hel pillerform vid 32; 20 från början.",
  "f4a53a8c641a": "I Linux ställer den in Apochromatic för alla 41 typer i <code>~/.config/mimeapps.list</code>. Det kräver prevs skrivbordspost, som paketen och <code>scripts/install.sh</code> installerar.",
  "e65c6732af3b": "I macOS ber den om PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP och AVIF, och macOS ber dig bekräfta var och en. För andra typer, som kamera-RAW, använder du Visa info på en fil i Finder och sedan Öppna med och Ändra alla. Apochromatic måste köras från Apochromatic.app.",
  "c00e31c5418b": "I Windows får bara du välja standardappar, så där öppnar knappen prevs sida i Inställningar, Appar, Standardappar.",
@@ -417,5 +414,7 @@
  "fdb9a990a9df": "GNU AGPL-3.0 eller senare, som MuPDF kräver; de medföljande typsnitten behåller sina egna licenser (SIL Open Font License 1.1, Apache 2.0)",
  "6da13addb000": "Källkod",
  "9937360f1ade": "<a1>github.com/ajhcs/Apochromatic</a1>",
- "b8235ff714d8": "Specifikationer för Apochromatic: system och processorer det körs på, filformat det öppnar och exporterar, språk och inmatning, programvaran det bygger på och dess prestanda."
+ "b8235ff714d8": "Specifikationer för Apochromatic: system och processorer det körs på, filformat det öppnar och exporterar, språk och inmatning, programvaran det bygger på och dess prestanda.",
+ "90fbd259d19d": "<strong>Animeringar</strong>: Dokument glider när du rullar och zoomar. Av så länge systemet begär minskad rörelse.",
+ "4f1c27cc03a1": "<strong>Hörnradie</strong>: För dialogrutor. 0–32 (20)."
 }

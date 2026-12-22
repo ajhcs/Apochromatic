@@ -236,9 +236,6 @@
  "3e68ce34870c": "<strong>Llengua d’entrada</strong>: la llengua en què escrius, que determina el costat per on comença un camp de text buit: la dreta per a l’àrab, l’hebreu, el persa, l’urdú i les altres llengües de dreta a esquerra. Per defecte segueix la distribució de teclat en ús (al Windows, la llengua d’entrada; al macOS, la font d’entrada de la barra de menús), de manera que canviar de distribució mou el cursor d’un camp buit. El text que escrius conserva la seva pròpia direcció triïs el que triïs.",
  "370c832c961a": "<strong>Utilitza el color d’accent del sistema</strong>: els colors es construeixen a partir del color d’accent del sistema: el del tema de l’escriptori al Linux, i el definit a la configuració del Windows o del macOS. Desactivat, o quan el sistema no en té, una filera de colors a sota tria el color; el blau del Apochromatic és el primer.",
  "b38ed57e89ca": "<strong>Amaga la barra d’eines quan el punter surt</strong>: consulta més avall.",
- "8478ef987bbe": "<strong>Animacions</strong>: desactivades d’entrada, de manera que les barres, els taulers i els diàlegs apareixen de cop; activades, es mouen fins al seu lloc. El Apochromatic també deixa de moure coses quan el sistema demana menys moviment.",
- "192e3a42905f": "<strong>Transparència de la superposició</strong>: deixa veure la pàgina a través de la barra d’eines flotant, del 0 al 90%, 25% d’entrada; els seus botons es mantenen opacs.",
- "852e44551d45": "<strong>Radi de les cantonades</strong>: arrodoneix els diàlegs i la barra d’eines flotant, des de cantonades rectes a 0 fins a una píndola completa a 32; 20 d’entrada.",
  "f4a53a8c641a": "Al Linux defineix el Apochromatic per als 41 tipus a <code>~/.config/mimeapps.list</code>. Per a això cal l’entrada d’escriptori del Apochromatic, que instal·len els paquets i <code>scripts/install.sh</code>.",
  "e65c6732af3b": "Al macOS ho demana per a PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP i AVIF, i el macOS et demana que confirmis cadascun. Per a altres tipus, com el RAW de càmera, fes servir Obtén informació sobre un fitxer al Finder, i després Obre amb i Canvia-ho tot. El Apochromatic s’ha d’executar des de Apochromatic.app.",
  "c00e31c5418b": "El Windows només et deixa triar a tu les aplicacions per defecte, així que allà el botó obre la pàgina del Apochromatic a Configuració, Aplicacions, Aplicacions per defecte.",
@@ -417,5 +414,7 @@
  "fdb9a990a9df": "GNU AGPL-3.0 o posterior, com exigeix MuPDF; els tipus de lletra inclosos mantenen les seves pròpies llicències (SIL Open Font License 1.1, Apache 2.0)",
  "6da13addb000": "Codi font",
  "9937360f1ade": "<a1>github.com/ajhcs/Apochromatic</a1>",
- "b8235ff714d8": "Les especificacions del Apochromatic: els sistemes i processadors en què funciona, els formats de fitxer que obre i exporta, les seves llengües i l’entrada, el programari en què es basa i el seu rendiment."
+ "b8235ff714d8": "Les especificacions del Apochromatic: els sistemes i processadors en què funciona, els formats de fitxer que obre i exporta, les seves llengües i l’entrada, el programari en què es basa i el seu rendiment.",
+ "90fbd259d19d": "<strong>Animacions</strong>: Els documents llisquen en desplaçar-los i fer zoom. Desactivades mentre el sistema demani moviment reduït.",
+ "4f1c27cc03a1": "<strong>Radi de les cantonades</strong>: Per als diàlegs. 0–32 (20)."
 }
