@@ -27,13 +27,13 @@ settings-title = Réglages
 settings-appearance = Apparence
 settings-windows = Fenêtres
 settings-default-app = App par défaut
-settings-default-app-note = Faire de Apochromatic l’app qui ouvre les PDF, les images, les dessins SVG et les fichiers Markdown.
-settings-default-app-note-windows = Windows ne permet de choisir les apps par défaut que dans ses propres Paramètres. Ceci y ouvre la page de Apochromatic.
+settings-default-app-note = Faire d’Apochromatic l’app qui ouvre les PDF, les images, les dessins SVG et les fichiers Markdown.
+settings-default-app-note-windows = Windows ne permet de choisir les apps par défaut que dans ses propres Paramètres. Ceci y ouvre la page d’Apochromatic.
 settings-default-app-note-macos = macOS vous demande de confirmer chaque type : PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP et AVIF.
 settings-default-app-status = { $set } types de fichiers sur { $total } s’ouvrent avec Apochromatic.
 settings-default-app-button = Définir par défaut
 settings-default-app-button-windows = Ouvrir les Paramètres
-settings-default-app-no-entry = L’entrée de bureau de Apochromatic n’est pas installée, le système ne peut donc pas ouvrir de fichiers avec elle. Installez Apochromatic depuis un paquet ou avec scripts/install.sh.
+settings-default-app-no-entry = L’entrée de bureau d’Apochromatic n’est pas installée, le système ne peut donc pas ouvrir de fichiers avec elle. Installez Apochromatic depuis un paquet ou avec scripts/install.sh.
 settings-default-app-no-bundle = Ouvrez Apochromatic depuis Apochromatic.app pour le définir par défaut.
 settings-default-app-failed = Impossible de définir Apochromatic par défaut : { $error }
 settings-storage = Stockage
@@ -166,7 +166,7 @@ signature-no-data-folder = aucun dossier de données : HOME n’est pas défini
 signature-removing-stopped = la suppression s’est interrompue
 signature-saving-stopped = l’enregistrement s’est interrompu
 signature-reading-stopped = la lecture s’est interrompue
-signature-not-an-image = ce fichier n’est pas une image que Apochromatic peut lire
+signature-not-an-image = ce fichier n’est pas une image qu’Apochromatic peut lire
 signature-no-frames = l’image ne contient aucune trame
 signature-not-found = aucune signature trouvée dans l’image
 
@@ -328,7 +328,7 @@ pages-copy-failed = Impossible de copier les pages : { $error }
 pages-reading-stopped = la lecture s’est interrompue
 # Shown after a file name when an image dropped among the pages could
 # not be read.
-pages-image-unreadable = n’est pas une image que Apochromatic peut lire
+pages-image-unreadable = n’est pas une image qu’Apochromatic peut lire
 pages-read-failed = Impossible de lire le fichier : { $error }
 pages-at-least-one = Un document doit contenir au moins une page.
 pages-crop-needs-area = Choisissez d’abord une zone avec l’outil de sélection rectangulaire.
@@ -491,7 +491,7 @@ usage-help =
     Utilisation : Apochromatic [FILE]...
 
     Visionneuse de fichiers universelle. Les fichiers s’ouvrent dans les
-    fenêtres de Apochromatic s’il est déjà lancé ; sinon, Apochromatic démarre.
+    fenêtres d’Apochromatic s’il est déjà lancé ; sinon, Apochromatic démarre.
 
     Options :
       -h, --help     Afficher cette aide
@@ -547,7 +547,7 @@ settings-storage-bookmarks = Fichier des signets
 settings-storage-apply = Appliquer
 settings-storage-choose = Choisir…
 # $file is where the settings file is.
-settings-storage-note = Les fichiers déjà stockés à l’ancien emplacement y restent ; déplacez-les pour continuer à les utiliser. Les réglages de Apochromatic sont enregistrés dans { $file }.
+settings-storage-note = Les fichiers déjà stockés à l’ancien emplacement y restent ; déplacez-les pour continuer à les utiliser. Les réglages d’Apochromatic sont enregistrés dans { $file }.
 settings-save-failed = Impossible d’enregistrer les réglages : { $error }
 settings-no-location = Aucun emplacement pour les réglages : HOME n’est pas défini
 settings-full-path = Utilisez un chemin complet, par exemple ~/Documents/Apochromatic.
@@ -972,7 +972,7 @@ error-xmp-unsupported = les mots-clés et descriptions ne peuvent être enregist
 format-camera-raw = RAW d’appareil photo
 
 ## The macOS menu bar, named as in macOS's own apps.
-menu-about = À propos de Apochromatic
+menu-about = À propos d’Apochromatic
 menu-settings = Réglages…
 menu-services = Services
 menu-hide = Masquer Apochromatic
