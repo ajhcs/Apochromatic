@@ -7,8 +7,8 @@ use std::sync::Arc;
 use super::drawing::Drawing;
 use super::math::Node;
 use super::props::{
-    Align, Border, Frame, Leader, LineRule, Name, SectPr, TabKind, TabStop, TblPr, TcPr, TrPr,
-    Underline,
+    Align, Border, Emphasis, Frame, Leader, LineRule, Name, SectPr, TabKind, TabStop, TblPr, TcPr,
+    TrPr, Underline,
 };
 use super::styles::TableStyle;
 use crate::types::Color;
@@ -49,6 +49,31 @@ pub struct RunStyle {
     pub scale: f32,
     pub rtl: bool,
     pub force_cs: bool,
+    pub emphasis: Emphasis,
+}
+
+/// How the reading above some words is spread over them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GuideAlign {
+    Left,
+    Center,
+    Right,
+    /// Room between the letters, and half as much at either end.
+    Spaced,
+    /// Room between the letters only.
+    Letters,
+}
+
+/// The reading set in small letters above some words (`w:ruby`).
+#[derive(Debug, Clone)]
+pub struct Guide {
+    pub start: u32,
+    pub end: u32,
+    pub text: String,
+    pub style: Arc<RunStyle>,
+    pub align: GuideAlign,
+    /// How far its baseline is above that of the words.
+    pub raise: f32,
 }
 
 /// A paragraph's formatting, settled.
@@ -179,6 +204,8 @@ pub struct Para {
     pub objects: Vec<Inline>,
     pub floats: Vec<Float>,
     pub links: Vec<(u32, u32, Link)>,
+    /// Few paragraphs have any, so they take little room when empty.
+    pub guides: Box<[Guide]>,
     pub bookmarks: Vec<(u32, Name)>,
     pub section: Option<Box<SectPr>>,
     /// The style of the paragraph mark, for an empty paragraph's height.
@@ -302,6 +329,8 @@ pub struct Row {
     pub pr: TrPr,
     pub cells: Vec<Cell>,
     pub index: u32,
+    /// Has the format of the table's first row.
+    pub heads: bool,
     /// The last row of its table, when that is known.
     pub last: bool,
 }

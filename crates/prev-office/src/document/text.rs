@@ -20,7 +20,7 @@ use super::marks::{Item, Mark, shift_all};
 use super::math::Setter;
 use super::model::*;
 use super::numbering::{Label, number_text};
-use super::props::{Align, Leader, LineRule, TabKind, TabStop, Underline};
+use super::props::{Align, Emphasis, Leader, LineRule, TabKind, TabStop, Underline};
 use super::shared::Shared;
 use crate::types::{Affine, Color, Rect};
 
@@ -166,6 +166,10 @@ pub struct Shaped<'p> {
     paragraph_shade: Option<Color>,
     /// The spaces of its lines may shrink to take one more word.
     shrinks: bool,
+    /// The readings above words, shaped, as they stand in the paragraph.
+    guides: Vec<(Arc<Face>, Vec<Glyph>)>,
+    /// The marks that stress characters, by their kind.
+    stresses: Vec<(Emphasis, Arc<Face>, Glyph)>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -254,7 +258,14 @@ impl<'p> Shaped<'p> {
             paragraph_shade: para.props.shade,
             shrinks: shared.settings.compat_mode >= 15
                 && matches!(para.props.align, Align::Both | Align::Distribute),
+            guides: para
+                .guides
+                .iter()
+                .map(|g| shaped_guide(shared, g))
+                .collect(),
+            stresses: Vec::new(),
         };
+        shaped.shape_stresses(shared);
         if resume == 0
             && let Some(label) = label
         {
@@ -268,6 +279,116 @@ impl<'p> Shaped<'p> {
     /// Whether every line has been taken.
     pub fn done(&self) -> bool {
         self.started && self.next >= self.atoms.len() && !self.pending_empty
+    }
+
+    fn shape_stresses(&mut self, shared: &Shared) {
+        for style in &self.para.styles {
+            let kind = style.emphasis;
+            let character = match kind {
+                Emphasis::None => continue,
+                Emphasis::Dot | Emphasis::UnderDot => '\u{2022}',
+                Emphasis::Comma => '\u{FE45}',
+                Emphasis::Circle => '\u{25CB}',
+            };
+            if self.stresses.iter().any(|found| found.0 == kind) {
+                continue;
+            }
+            let own = shared.face(&style.fonts[2], false, false);
+            let face = shared.fonts.with_character(character, &own);
+            let glyph = face.shape_plain(&character.to_string(), false);
+            if let Some(glyph) = glyph.first().copied().filter(|_| face.has(character)) {
+                self.stresses.push((kind, face, glyph));
+            }
+        }
+    }
+
+    /// The marks at the characters of a piece whose text starts at `x`.
+    fn stress(
+        &self,
+        style: &RunStyle,
+        (text, glyphs): (&str, &[Glyph]),
+        size: f32,
+        (x, y): (f32, f32),
+        (color, height): (Color, f32),
+        out: &mut Vec<Item>,
+    ) {
+        let kind = style.emphasis;
+        let Some((_, face, mark)) = self.stresses.iter().find(|found| found.0 == kind) else {
+            return;
+        };
+        let small = size * STRESS_SIZE;
+        // The marks are drawn in the middle of their letter height.
+        let middle = match kind {
+            Emphasis::UnderDot => y + size * 0.3,
+            _ => y - size * 1.0,
+        };
+        let mut pen = x;
+        let mut last = u32::MAX;
+        for glyph in glyphs {
+            let width = glyph.advance * size;
+            let character = text.get(glyph.cluster as usize..);
+            let character = character.and_then(|text| text.chars().next());
+            if glyph.cluster != last && character.is_some_and(char::is_alphanumeric) {
+                out.push(Item {
+                    top: 0.0,
+                    bottom: height,
+                    mark: Mark::Glyphs {
+                        face: face.clone(),
+                        size: small,
+                        x: pen + (width - mark.advance * small) / 2.0,
+                        y: middle + small * 0.37,
+                        glyphs: vec![*mark],
+                        text: String::new(),
+                        color,
+                    },
+                });
+            }
+            last = glyph.cluster;
+            pen += width;
+        }
+    }
+
+    /// The readings above the words of a line, which stand from `x` to `x1`.
+    fn guide_over(&self, at: usize, (x, x1): (f32, f32), (y, height): (f32, f32)) -> Option<Item> {
+        let guide = self.para.guides.get(at)?;
+        let (face, glyphs) = self.guides.get(at)?;
+        let size = guide.style.size;
+        let mut glyphs = glyphs.clone();
+        let count = glyphs.len();
+        let free = x1 - x - pen_width(&glyphs, size);
+        let spread = free.max(0.0);
+        let (start, gap) = match guide.align {
+            GuideAlign::Left => (0.0, 0.0),
+            GuideAlign::Right => (free, 0.0),
+            GuideAlign::Spaced if free > 0.0 => {
+                let gap = spread / count.max(1) as f32;
+                (gap / 2.0, gap)
+            }
+            GuideAlign::Letters if free > 0.0 && count > 1 => (0.0, spread / (count - 1) as f32),
+            _ => (free / 2.0, 0.0),
+        };
+        for glyph in &mut glyphs {
+            glyph.advance += gap / size.max(0.1);
+        }
+        Some(Item {
+            top: 0.0,
+            bottom: height,
+            mark: Mark::Glyphs {
+                face: face.clone(),
+                size,
+                x: x + start,
+                y: y - guide.raise,
+                glyphs,
+                text: guide.text.clone(),
+                color: guide.style.color.unwrap_or(Color::BLACK),
+            },
+        })
+    }
+
+    /// Which reading stands above the text of an atom.
+    fn guide_of(&self, atom: &Atom) -> Option<usize> {
+        let mut guides = self.para.guides.iter();
+        guides.position(|guide| guide.start <= atom.a0 && atom.a0 < guide.end && atom.a1 > atom.a0)
     }
 
     fn add_label(&mut self, shared: &Shared, label: &Label) {
@@ -1251,6 +1372,12 @@ impl<'p> Shaped<'p> {
                 text_asc = text_asc.max(item.asc() + item.lift.max(0.0));
                 desc = desc.max(item.desc() + (-item.lift).max(0.0));
                 gap = gap.max(item.gap());
+                if let Some(at) = self.guide_of(atom) {
+                    let (guide, (face, _)) = (&self.para.guides[at], &self.guides[at]);
+                    let top = guide.raise + face.ascent * guide.style.size;
+                    asc = asc.max(top);
+                    text_asc = text_asc.max(top);
+                }
             }
         }
         // A line that holds only pictures has nothing below them, but is no
@@ -1443,6 +1570,7 @@ impl<'p> Shaped<'p> {
         let mut front = Vec::new();
         let mut lines = Vec::new();
         let mut piece: Option<Piece> = None;
+        let mut guides: Vec<(usize, f32, f32)> = Vec::new();
         let flush = |piece: &mut Option<Piece>,
                      back: &mut Vec<Item>,
                      front: &mut Vec<Item>,
@@ -1498,9 +1626,23 @@ impl<'p> Shaped<'p> {
                 }
                 _ => {}
             }
+            if let Some(at) = self.guide_of(atom) {
+                match guides.iter_mut().find(|found| found.0 == at) {
+                    Some((_, from, to)) => (*from, *to) = (from.min(x), to.max(x + width)),
+                    None => guides.push((at, x, x + width)),
+                }
+            }
             x += width;
         }
         flush(&mut piece, &mut back, &mut front, &mut lines, self);
+        for (at, from, to) in guides {
+            // Words that go on in the next line have their reading once.
+            let guide = &self.para.guides[at];
+            let starts = self.atoms[begin..end].iter().any(|a| a.a0 == guide.start);
+            if starts {
+                front.extend(self.guide_over(at, (from, to), (baseline, height)));
+            }
+        }
         out.extend(back);
         out.extend(front);
         out.extend(lines);
@@ -1706,6 +1848,15 @@ impl<'p> Shaped<'p> {
         }
         let y = baseline - item.lift;
         let along = (piece.x, piece.width);
+        let spot = (piece.x, y);
+        self.stress(
+            style,
+            (&text, &glyphs),
+            item.size,
+            spot,
+            (color, height),
+            lines,
+        );
         front.push(Item {
             top: 0.0,
             bottom: height,
@@ -1722,6 +1873,21 @@ impl<'p> Shaped<'p> {
         text_lines(style, item.size, along, y, color, height, lines);
         self.links_over(piece.a0, piece.a1, along, height, lines);
     }
+}
+
+/// How large the marks that stress characters are beside the text.
+const STRESS_SIZE: f32 = 0.5;
+
+fn shaped_guide(shared: &Shared, guide: &Guide) -> (Arc<Face>, Vec<Glyph>) {
+    let style = &guide.style;
+    let first = guide.text.chars().next().unwrap_or(' ');
+    let slot = usize::from(script_of(first, false) == Script::East) * 2;
+    let mut face = shared.face(&style.fonts[slot], style.bold, style.italic);
+    if !face.has(first) {
+        face = shared.fonts.with_character(first, &face);
+    }
+    let glyphs = face.shape_plain(&guide.text, false);
+    (face, glyphs)
 }
 
 fn filled(x: f32, y: f32, width: f32, height: f32, color: Color, line: f32) -> Item {

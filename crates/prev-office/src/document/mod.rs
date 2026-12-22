@@ -508,6 +508,14 @@ mod tests {
         let pages = |rows: String| open(&format!("<w:tbl>{rows}</w:tbl>")).layout_all().pages;
         // Split rows would need one page less.
         assert_eq!(pages(row(1800, "").repeat(3)), 3);
+        // Cells merged down join rows, which part where no page holds them.
+        let merged = |at: usize| {
+            let kind = ["", r#" w:val="restart""#][usize::from(at == 0)];
+            format!(
+                r#"<w:tr><w:trPr><w:trHeight w:val="1200"/></w:trPr><w:tc><w:tcPr><w:vMerge{kind}/></w:tcPr><w:p/></w:tc><w:tc><w:p/></w:tc></w:tr>"#
+            )
+        };
+        assert_eq!(pages((0..5).map(merged).collect()), 3);
         // One that no page has room for does not leave the header row alone.
         let header = row(300, "<w:tblHeader/>");
         assert_eq!(pages(header + &row(3200, "")), 1);

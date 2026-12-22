@@ -386,18 +386,40 @@ fn legend_block(ctx: &Ctx<'_>, area: &mut Rect) -> Option<LegendBlock> {
         .collect();
     let pad = 5.0;
     let vertical = !matches!(legend.side, LegendSide::Top | LegendSide::Bottom);
+    // Where the author put it, which also says how large it is.
+    let manual = legend.layout.filter(|m| m.x.is_some() && m.y.is_some());
+    let stated = |share: fn(&Manual) -> Option<f32>, whole: f32| {
+        let length = manual.as_ref().and_then(share)? * whole;
+        (length > 20.0).then_some(length.min(whole))
+    };
+    let own_width = stated(|m| m.width, ctx.width);
+    let own_height = stated(|m| m.height, ctx.height);
+    // In a wide and low box the names stand beside each other.
+    let widest = widths.iter().copied().fold(0.0, f32::max) + 14.0;
+    let column = list.len() as f32 * line_height;
+    let wide = own_width.is_some_and(|w| w >= 2.0 * widest)
+        && own_height.is_some_and(|height| height < column);
+    let vertical = vertical && !wide;
     let mut placed = Vec::new();
     let (mut width, mut height);
     if vertical {
-        let rows = ((area.height - 2.0 * pad) / line_height).floor().max(1.0) as usize;
+        let tall = own_height.unwrap_or(0.0).max(area.height);
+        let rows = ((tall - 2.0 * pad) / line_height).floor().max(1.0) as usize;
         let shown = list.len().min(rows);
         list.truncate(shown);
         width = widths.iter().take(shown).copied().fold(0.0, f32::max) + 2.0 * pad;
-        width = width.min(area.width * 0.45);
+        // Other fonts than the author's may need a little more than the box.
+        let most = own_width.map_or(area.width * 0.45, |own| {
+            let start = manual.and_then(|m| m.x).unwrap_or(0.0) * ctx.width;
+            own.max(ctx.width - start - 2.0)
+        });
+        width = width.min(most);
         height = shown as f32 * line_height + 2.0 * pad;
-        let room = width - 2.0 * pad - key_width(&font) - 4.0;
+        // A name may take most of the room at the right end.
+        let most = width - pad - 1.0;
+        let room = most - key_width(&font) - 4.0;
         for (entry, w) in list.iter_mut().zip(&widths) {
-            if *w > width - 2.0 * pad {
+            if *w > most {
                 entry.text = cartesian::clip_text(ctx, &entry.text, &font, room.max(20.0));
             }
         }
@@ -405,7 +427,7 @@ fn legend_block(ctx: &Ctx<'_>, area: &mut Rect) -> Option<LegendBlock> {
             placed.push((entry, pad, pad + i as f32 * line_height));
         }
     } else {
-        let limit = (area.width - 2.0 * pad).max(40.0);
+        let limit = (own_width.unwrap_or(area.width) - 2.0 * pad).max(40.0);
         let (mut x, mut row) = (0.0f32, 0usize);
         let mut widest = 0.0f32;
         let mut widths = widths;
@@ -427,27 +449,41 @@ fn legend_block(ctx: &Ctx<'_>, area: &mut Rect) -> Option<LegendBlock> {
         }
         width = widest + 2.0 * pad;
         height = (row + 1) as f32 * line_height + 2.0 * pad;
-        if height > area.height * 0.4 {
-            height = area.height * 0.4;
+        let most = own_height.unwrap_or(0.0).max(area.height * 0.4);
+        if height > most {
+            height = most;
             placed.retain(|(_, _, y)| *y + line_height <= height);
         }
     }
-    let manual = legend.layout.filter(|m| m.x.is_some() && m.y.is_some());
     let rect = match manual {
         Some(m) => Rect {
             x: m.x.unwrap_or(0.0) * ctx.width,
             y: m.y.unwrap_or(0.0) * ctx.height,
-            width: m.width.map_or(width, |w| w * ctx.width),
-            height: m.height.map_or(height, |h| h * ctx.height),
+            width: own_width.unwrap_or(width),
+            height: own_height.unwrap_or(height),
         },
         None => position(legend.side, *area, width, height),
     };
-    if manual.is_none() && !legend.overlay {
-        shrink(area, legend.side, width, height);
+    if !legend.overlay {
+        let side = side_of(legend.side, *area, rect);
+        let (wide, tall) = room_taken(side, *area, rect);
+        shrink(area, side, wide, tall);
     }
+    // In a larger box the lines spread out evenly.
+    let lines = ((height - 2.0 * pad) / line_height).round().max(1.0);
+    let spread = ((rect.height - height) / lines).max(0.0);
+    let aside = if vertical {
+        0.0
+    } else {
+        ((rect.width - width) / 2.0).max(0.0)
+    };
     let placed = placed
         .into_iter()
-        .map(|(entry, x, y)| (entry, rect.x + x, rect.y + y))
+        .map(|(entry, x, y)| {
+            let line = (y - pad) / line_height;
+            let down = spread * (line + 0.5);
+            (entry, rect.x + aside + x, rect.y + y + down)
+        })
         .collect();
     let outline = Line::from_spec(&legend.shape.line, None, 0.75);
     let fill = match legend.shape.fill {
@@ -483,6 +519,58 @@ fn position(side: LegendSide, area: Rect, width: f32, height: f32) -> Rect {
         width,
         height,
     }
+}
+
+/// The side a legend at `rect` takes its room from: the stated one, unless the
+/// author moved it so that another edge gives up much less of the plot.
+fn side_of(stated: LegendSide, area: Rect, rect: Rect) -> LegendSide {
+    // All of the area from the legend's inner edge to that side.
+    let share = |side: LegendSide| {
+        let (wide, tall) = (area.width.max(1.0), area.height.max(1.0));
+        match side {
+            LegendSide::Top => (rect.y + rect.height - area.y) / tall,
+            LegendSide::Bottom => (area.y + area.height - rect.y) / tall,
+            LegendSide::Left => (rect.x + rect.width - area.x) / wide,
+            _ => (area.x + area.width - rect.x) / wide,
+        }
+    };
+    let sides = [
+        LegendSide::Right,
+        LegendSide::Bottom,
+        LegendSide::Left,
+        LegendSide::Top,
+    ];
+    let best = sides
+        .into_iter()
+        .min_by(|a, b| share(*a).total_cmp(&share(*b)));
+    best.filter(|best| share(*best) * 2.0 < share(stated))
+        .unwrap_or(stated)
+}
+
+/// How much of `area` a legend at `rect` takes on its side: all up to its
+/// inner edge, or its own size where the author moved it past the middle.
+fn room_taken(side: LegendSide, area: Rect, rect: Rect) -> (f32, f32) {
+    let pick = |up_to_edge: f32, own: f32, whole: f32| {
+        let taken = if up_to_edge > whole / 2.0 {
+            own
+        } else {
+            up_to_edge
+        };
+        taken.clamp(0.0, whole / 2.0)
+    };
+    let (right, bottom) = (area.x + area.width, area.y + area.height);
+    let wide = match side {
+        LegendSide::Left => rect.x + rect.width - area.x,
+        _ => right - rect.x,
+    };
+    let tall = match side {
+        LegendSide::Top => rect.y + rect.height - area.y,
+        _ => bottom - rect.y,
+    };
+    (
+        pick(wide, rect.width, area.width),
+        pick(tall, rect.height, area.height),
+    )
 }
 
 fn shrink(area: &mut Rect, side: LegendSide, width: f32, height: f32) {
@@ -722,6 +810,45 @@ pub(crate) mod tests {
         assert!(side("l").0 < 100.0);
         assert!(side("t").1 < 60.0);
         assert!(side("b").1 > 240.0);
+    }
+
+    #[test]
+    fn a_legend_put_by_hand_takes_its_room_from_the_plot() {
+        let bars_end = |layout_xml: &str, overlay: u8| {
+            let legend = format!(
+                r#"<c:legend><c:legendPos val="r"/><c:layout><c:manualLayout><c:xMode val="edge"/><c:yMode val="edge"/>{layout_xml}</c:manualLayout></c:layout><c:overlay val="{overlay}"/></c:legend>"#
+            );
+            let rects = fills(&layout(&column_chart("", 2, &legend), 400.0, 300.0, &Half));
+            let bars = rects.iter().filter(|r| r.height > 20.0);
+            bars.map(|r| r.x + r.width).fold(0.0, f32::max)
+        };
+        let put = r#"<c:x val="0.6"/><c:y val="0.4"/><c:w val="0.3"/><c:h val="0.3"/>"#;
+        let low = r#"<c:x val="0.6"/><c:y val="0.1"/><c:w val="0.35"/><c:h val="0.07"/>"#;
+        let legend = format!(
+            r#"<c:legend><c:legendPos val="r"/><c:layout><c:manualLayout>{low}</c:manualLayout></c:layout></c:legend>"#
+        );
+        let words = texts(&layout(&column_chart("", 2, &legend), 400.0, 300.0, &Half));
+        assert!(
+            ["A", "B"]
+                .iter()
+                .all(|name| words.iter().any(|w| w == name))
+        );
+        let corner = Rect {
+            x: 330.0,
+            y: 150.0,
+            width: 60.0,
+            height: 140.0,
+        };
+        let whole = Rect {
+            x: 0.0,
+            y: 0.0,
+            width: 400.0,
+            height: 300.0,
+        };
+        let side = side_of(LegendSide::Bottom, whole, corner);
+        assert!(matches!(side, LegendSide::Right));
+        assert!(bars_end(put, 0) < 240.0);
+        assert!(bars_end(put, 1) > 300.0);
     }
 
     #[test]

@@ -206,6 +206,10 @@ fn joined(mut first: Para, mut last: Para) -> Para {
         *start += text;
         *end += text;
     }
+    for guide in &mut last.guides {
+        guide.start += text;
+        guide.end += text;
+    }
     for (at, _) in &mut last.bookmarks {
         *at += text;
     }
@@ -217,6 +221,7 @@ fn joined(mut first: Para, mut last: Para) -> Para {
     first.links.append(&mut last.links);
     first.bookmarks.append(&mut last.bookmarks);
     Para {
+        guides: first.guides.into_iter().chain(last.guides).collect(),
         props: last.props,
         section: last.section,
         mark: last.mark + styles,
@@ -281,6 +286,7 @@ fn make_style(rpr: &RPr) -> RunStyle {
         scale: rpr.scale.unwrap_or(1.0),
         rtl: rpr.rtl.unwrap_or(false),
         force_cs: rpr.force_cs.unwrap_or(false),
+        emphasis: rpr.emphasis.unwrap_or(Emphasis::None),
     }
 }
 
@@ -339,6 +345,7 @@ struct Builder<'a, 'e> {
     objects: Vec<Inline>,
     floats: Vec<Float>,
     links: Vec<(u32, u32, Link)>,
+    guides: Vec<Guide>,
     bookmarks: Vec<(u32, Name)>,
     fields: Vec<Field>,
     last_style: u32,
@@ -488,6 +495,7 @@ fn parse_para(reader: &mut Reader<'_>, env: &Env<'_>) -> (Para, bool) {
         objects: Vec::new(),
         floats: Vec::new(),
         links: Vec::new(),
+        guides: Vec::new(),
         bookmarks: Vec::new(),
         fields: Vec::new(),
         last_style: 0,
@@ -514,6 +522,7 @@ fn parse_para(reader: &mut Reader<'_>, env: &Env<'_>) -> (Para, bool) {
         objects,
         floats,
         links,
+        guides,
         bookmarks,
         ..
     } = builder;
@@ -526,6 +535,7 @@ fn parse_para(reader: &mut Reader<'_>, env: &Env<'_>) -> (Para, bool) {
         objects,
         floats,
         links,
+        guides: guides.into_boxed_slice(),
         bookmarks,
         section: section.map(Box::new),
         mark,
@@ -721,13 +731,16 @@ fn run(reader: &mut Reader<'_>, b: &mut Builder<'_, '_>) {
                 }
                 "t" => {
                     let at = run_style(b, &direct, &mut style);
-                    let text = text_of(reader);
-                    // Without `xml:space="preserve"` Word ignores the spaces
+                    // Line ends in the file are spaces.
+                    let text = text_of(reader)
+                        .replace("\r\n", " ")
+                        .replace(['\n', '\r'], " ");
+                    // Without `xml:space="preserve"` Word ignores the blanks
                     // at either end.
                     if tag.attr("space").is_some_and(|value| value == "preserve") {
                         b.push(&text, at);
                     } else {
-                        b.push(text.trim_matches([' ', '\n', '\r']), at);
+                        b.push(text.trim_matches([' ', '\t']), at);
                     }
                 }
                 "instrText" => {
@@ -755,8 +768,7 @@ fn run(reader: &mut Reader<'_>, b: &mut Builder<'_, '_>) {
                 "AlternateContent" => {
                     enter_alternate(reader);
                 }
-                // The words with a reading above them; the reading is left out.
-                "ruby" | "rubyBase" => {}
+                "ruby" => ruby(reader, b),
                 "r" => run(reader, b),
                 "fldChar" => {
                     let at = run_style(b, &direct, &mut style);
@@ -785,6 +797,85 @@ fn run(reader: &mut Reader<'_>, b: &mut Builder<'_, '_>) {
         }
     }
     b.depth -= 1;
+}
+
+/// Words with their reading above them, whose `w:ruby` was just read.
+fn ruby(reader: &mut Reader<'_>, b: &mut Builder<'_, '_>) {
+    let mut align = GuideAlign::Center;
+    let (mut size, mut raise) = (None, None);
+    let mut reading = String::new();
+    let mut direct = RPr::default();
+    loop {
+        match reader.next() {
+            Event::Start(tag) | Event::Empty(tag) if tag.local() == "rubyAlign" => {
+                align = match tag.attr("val").as_deref() {
+                    Some("left") => GuideAlign::Left,
+                    Some("right") => GuideAlign::Right,
+                    Some("distributeSpace") => GuideAlign::Spaced,
+                    Some("distributeLetter") => GuideAlign::Letters,
+                    _ => GuideAlign::Center,
+                };
+            }
+            Event::Start(tag) | Event::Empty(tag) if tag.local() == "hps" => {
+                size = tag.num("val").map(|v| v / 2.0).filter(|v| *v > 0.0);
+            }
+            Event::Start(tag) | Event::Empty(tag) if tag.local() == "hpsRaise" => {
+                raise = tag.num("val").map(|v| v / 2.0).filter(|v| v.abs() < 1000.0);
+            }
+            Event::Start(tag) => match tag.local() {
+                "rubyPr" | "rt" | "r" => {}
+                "rPr" => direct = parse_rpr(reader, b.env.theme),
+                "t" => reading.push_str(&text_of(reader)),
+                "rubyBase" => {
+                    let start = b.text.len() as u32;
+                    ruby_base(reader, b);
+                    let end = b.text.len() as u32;
+                    if end > start && !reading.trim().is_empty() {
+                        guide(b, (start, end), &reading, &direct, (align, size, raise));
+                    }
+                }
+                _ => reader.skip(),
+            },
+            Event::End(name) if name.ends_with("ruby") => return,
+            Event::Eof => return,
+            _ => {}
+        }
+    }
+}
+
+fn ruby_base(reader: &mut Reader<'_>, b: &mut Builder<'_, '_>) {
+    loop {
+        match reader.next() {
+            Event::Start(tag) if tag.local() == "r" => run(reader, b),
+            Event::Start(_) => reader.skip(),
+            Event::End(_) | Event::Eof => return,
+            _ => {}
+        }
+    }
+}
+
+fn guide(
+    b: &mut Builder<'_, '_>,
+    (start, end): (u32, u32),
+    reading: &str,
+    direct: &RPr,
+    (align, size, raise): (GuideAlign, Option<f32>, Option<f32>),
+) {
+    let made = b.style_for(direct) as usize;
+    let Some(mut style) = b.styles.get(made).map(|style| (**style).clone()) else {
+        return;
+    };
+    let words = b.spans.last().and_then(|s| b.styles.get(s.style as usize));
+    let words = words.map_or(style.size, |style| style.size);
+    style.size = size.unwrap_or(style.size);
+    b.guides.push(Guide {
+        start,
+        end,
+        text: reading.trim().chars().take(200).collect(),
+        style: Arc::new(style),
+        align,
+        raise: raise.unwrap_or(words * 0.9),
+    });
 }
 
 /// What a run holds besides text: tabs, breaks, marks of notes and the like.
@@ -842,6 +933,79 @@ fn single(b: &mut Builder<'_, '_>, tag: &Tag<'_>, direct: &RPr, style: u32) {
     }
 }
 
+/// One word over another as `EQ \o(\s\up 9(reading),words)` writes it, which
+/// is how Word has kept readings since before `w:ruby`. With `\ac` the first
+/// is a circle around the words, of which only the words are shown.
+struct OldReading<'a> {
+    reading: Option<(&'a str, f32)>,
+    words: &'a str,
+    size: Option<f32>,
+    align: GuideAlign,
+}
+
+impl<'a> OldReading<'a> {
+    fn of(instr: &'a str) -> Option<Self> {
+        let rest = instr.trim();
+        let rest = rest.get(2..).filter(|_| {
+            let name = rest.get(..2);
+            name.is_some_and(|name| name.eq_ignore_ascii_case("eq"))
+        })?;
+        let (switches, inside) = rest.split_once('(')?;
+        let (first, words) = inside.trim_end().strip_suffix(')')?.rsplit_once(',')?;
+        if !switches.contains("\\o") || words.is_empty() || words.contains(['\\', '(', ')']) {
+            return None;
+        }
+        let number = |name: &str| {
+            let digits = switches.split_once(name)?.1;
+            let end = digits.find(|c: char| !c.is_ascii_digit());
+            digits.get(..end.unwrap_or(digits.len()))?.parse().ok()
+        };
+        let raised = first.trim().strip_prefix("\\s\\up");
+        let reading = raised.and_then(|raised| {
+            let (height, reading) = raised.strip_suffix(')')?.split_once('(')?;
+            let height: f32 = height.trim().parse().ok()?;
+            (height.abs() < 500.0).then_some((reading, height))
+        });
+        if reading.is_none() && !switches.contains("\\ac") {
+            return None;
+        }
+        Some(OldReading {
+            reading,
+            words,
+            size: number("hps").map(|size: f32| size / 2.0),
+            align: match number("jc") {
+                Some(1.0) => GuideAlign::Letters,
+                Some(2.0) => GuideAlign::Spaced,
+                Some(3.0) => GuideAlign::Left,
+                Some(4.0) => GuideAlign::Right,
+                _ => GuideAlign::Center,
+            },
+        })
+    }
+
+    fn put(&self, b: &mut Builder<'_, '_>, style: u32) {
+        let start = b.text.len() as u32;
+        b.push(self.words, style);
+        let end = b.text.len() as u32;
+        let Some((reading, raise)) = self.reading.filter(|_| end > start) else {
+            return;
+        };
+        let Some(made) = b.styles.get(style as usize) else {
+            return;
+        };
+        let mut made = (**made).clone();
+        made.size = self.size.filter(|s| *s > 0.0).unwrap_or(made.size / 2.0);
+        b.guides.push(Guide {
+            start,
+            end,
+            text: reading.trim().chars().take(200).collect(),
+            style: Arc::new(made),
+            align: self.align,
+            raise,
+        });
+    }
+}
+
 fn field_char(b: &mut Builder<'_, '_>, tag: &Tag<'_>, style: u32) {
     match tag.attr("fldCharType").as_deref() {
         Some("begin") if b.fields.len() < 1_000 => b.fields.push(Field::default()),
@@ -874,6 +1038,8 @@ fn field_char(b: &mut Builder<'_, '_>, tag: &Tag<'_>, style: u32) {
                 );
             } else if let (Some(choice), false) = (&field.choice, field.in_result) {
                 b.push(choice, style);
+            } else if let (false, Some(old)) = (field.in_result, OldReading::of(&field.instr)) {
+                old.put(b, style);
             } else if let (false, Some(kind)) = (field.in_result, field_kind(&field.instr)) {
                 b.object(Inline::Field(kind), style);
             }
@@ -953,6 +1119,8 @@ fn place_drawing(b: &mut Builder<'_, '_>, drawing: Drawing, style: u32) {
 /// Which parts of a table style a cell takes, and what it adds up to.
 pub struct CellPlace {
     pub row: u32,
+    /// One of the header rows at the top, which all look like the first row.
+    pub heads: bool,
     pub band_row: u32,
     pub last_row: bool,
     pub column: usize,
@@ -974,7 +1142,7 @@ pub fn cell_format(head: &TableHead, place: &CellPlace) -> Format {
     let no_v = look & 0x400 != 0;
     let row_band = style_band(head.pr.row_band);
     let col_band = style_band(head.pr.col_band);
-    let is_first_row = first_row && place.row == 0;
+    let is_first_row = first_row && place.heads;
     // The cells a part formats form a block: its outer lines go around the
     // block, and its lines between rows and columns inside it (f-office
     // quirks.rs, `StyleRegionBorders`). `inner` says which sides of this cell,
@@ -1175,11 +1343,16 @@ fn row_body(
     let mut cells = Vec::new();
     let mut column = 0usize;
     let columns = head.grid.len();
+    let first_row = head.pr.look.unwrap_or(0x04A0) & 0x20 != 0;
+    let mut heads = index == 0;
     loop {
         match reader.next() {
             Event::Start(tag) => match tag.local() {
                 "trPr" => {
                     pr = parse_trpr(reader);
+                    // Word marks all the header rows a table starts with as
+                    // its first row (`cnfStyle`); no band counts them.
+                    heads |= first_row && pr.header && band == 0;
                     column += pr.grid_before as usize;
                 }
                 "tc" => {
@@ -1187,8 +1360,16 @@ fn row_body(
                         reader.skip();
                         continue;
                     }
-                    let cell =
-                        parse_cell(reader, env, head, column, columns, index, band, last_row);
+                    let cell = parse_cell(
+                        reader,
+                        env,
+                        head,
+                        column,
+                        columns,
+                        (index, heads),
+                        band,
+                        last_row,
+                    );
                     column += cell.span;
                     cells.push(cell);
                 }
@@ -1204,6 +1385,7 @@ fn row_body(
         pr,
         cells,
         index,
+        heads: heads && first_row,
         last: last_row,
     }
 }
@@ -1215,7 +1397,7 @@ fn parse_cell(
     head: &TableHead,
     column: usize,
     columns: usize,
-    row: u32,
+    (row, heads): (u32, bool),
     band: u32,
     last_row: bool,
 ) -> Cell {
@@ -1235,6 +1417,7 @@ fn parse_cell(
     let span = (pr.span.unwrap_or(1) as usize).clamp(1, left);
     let place = CellPlace {
         row,
+        heads,
         band_row: band,
         last_row,
         column,
@@ -1282,13 +1465,9 @@ pub fn parse_table(reader: &mut Reader<'_>, env: &Env<'_>) -> Table {
     let head = parse_table_head(reader, env);
     let mut rows = Vec::new();
     let mut band = 0;
-    let first_is_header = head.pr.look.unwrap_or(0x04A0) & 0x20 != 0;
     let mut index = 0u32;
     while let Some(row) = parse_row(reader, env, &head, index, band) {
-        let counts = !(first_is_header && index == 0);
-        if counts {
-            band += 1;
-        }
+        band += u32::from(!row.heads);
         index += 1;
         rows.push(row);
         if index > MAX_ROWS || rows.len() > 20_000 {
@@ -1338,7 +1517,7 @@ mod tests {
     #[test]
     fn spaces_at_the_ends_of_text_count_only_when_preserved() {
         let blocks = parse(
-            r#"<w:body><w:p><w:r><w:t> a </w:t></w:r><w:r><w:t xml:space="preserve"> b </w:t></w:r></w:p></w:body>"#,
+            "<w:body><w:p><w:r><w:t>\t a\n</w:t></w:r><w:r><w:t xml:space=\"preserve\">\nb </w:t></w:r></w:p></w:body>",
         );
         assert_eq!(only_para(&blocks).text, "a b ");
     }
@@ -1480,6 +1659,61 @@ mod tests {
         let p = only_para(&blocks);
         assert_eq!(p.text, "Page \u{FFFC}kept");
         assert!(matches!(p.objects[0], Inline::Field(FieldKind::Page)));
+    }
+
+    #[test]
+    fn words_keep_the_reading_above_them_apart_from_their_text() {
+        let blocks = parse(
+            r#"<w:p><w:r><w:t>a</w:t></w:r><w:r><w:ruby><w:rubyPr><w:rubyAlign w:val="distributeSpace"/><w:hps w:val="10"/><w:hpsRaise w:val="18"/></w:rubyPr><w:rt><w:r><w:t>read</w:t></w:r></w:rt><w:rubyBase><w:r><w:t>bc</w:t></w:r></w:rubyBase></w:ruby></w:r><w:r><w:rPr><w:em w:val="dot"/></w:rPr><w:t>d</w:t></w:r></w:p>"#,
+        );
+        let p = only_para(&blocks);
+        assert_eq!(p.text, "abcd");
+        let guide = &p.guides[0];
+        assert_eq!(
+            (guide.start, guide.end, guide.text.as_str()),
+            (1, 3, "read")
+        );
+        assert_eq!((guide.style.size, guide.raise), (5.0, 9.0));
+        assert_eq!(guide.align, GuideAlign::Spaced);
+        let last = p.spans.last().unwrap();
+        assert_eq!(p.styles[last.style as usize].emphasis, Emphasis::Dot);
+
+        let old = |instr: &str| {
+            parse(&format!(
+                r#"<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText>{instr}</w:instrText></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#
+            ))
+        };
+        let blocks = old(r"EQ \* jc2 \* hps10 \o(\s\up 9(read),bc)");
+        let p = only_para(&blocks);
+        let guide = &p.guides[0];
+        assert_eq!((p.text.as_str(), guide.text.as_str()), ("bc", "read"));
+        assert_eq!((guide.style.size, guide.raise), (5.0, 9.0));
+        assert_eq!(guide.align, GuideAlign::Spaced);
+        assert_eq!(only_para(&old(r"eq \o\ac(O,b)")).text, "b");
+        for bad in ["EQ", "EQ \\o(", "EQ \\o(\\s\\up (,", "eq \\f(1,2)", "é"] {
+            assert_eq!(only_para(&old(bad)).text, "");
+        }
+    }
+
+    #[test]
+    fn all_header_rows_at_the_top_look_like_the_first() {
+        let row =
+            |header: &str| format!("<w:tr><w:trPr>{header}</w:trPr><w:tc><w:p/></w:tc></w:tr>");
+        let heads = |look: &str, headers: [&str; 4]| {
+            let rows: String = headers.into_iter().map(row).collect();
+            let xml = format!(
+                r#"<w:tbl><w:tblPr><w:tblLook w:val="{look}"/></w:tblPr><w:tblGrid><w:gridCol w:w="100"/></w:tblGrid>{rows}</w:tbl>"#
+            );
+            let blocks = parse(&xml);
+            let Some(Block::Table(table)) = blocks.first() else {
+                panic!("no table");
+            };
+            table.rows.iter().map(|row| row.heads).collect::<Vec<_>>()
+        };
+        let header = "<w:tblHeader/>";
+        let rows = [header, header, "", header];
+        assert_eq!(heads("0020", rows), [true, true, false, false]);
+        assert_eq!(heads("0000", rows), [false; 4]);
     }
 
     #[test]
