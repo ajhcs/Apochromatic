@@ -582,6 +582,11 @@ image-file = קובץ
 image-format = פורמט
 image-dimensions-label = ממדים
 image-pixels = { $width } × { $height } פיקסלים
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = התמונה המוצגת
+image-raw-camera = תצוגה מקדימה מהמצלמה
+image-raw-developed = פותחה מ-RAW
 image-no-camera = אין מידע על המצלמה.
 image-location = מיקום
 image-remove-location = הסרת פרטי המיקום
@@ -659,6 +664,83 @@ markdown-document = מסמך
 markdown-words = מילים
 markdown-lines = שורות
 markdown-pictures = תמונות
+
+## Spreadsheet window
+
+sheet-rows =
+    { $count ->
+        [one] שורה אחת
+        [two] שתי שורות
+       *[other] { $shown } שורות
+    }
+sheet-rows-estimate = כ-{ $shown } שורות
+sheet-selection-size = נבחרו { $rows_text } × { $columns_text }
+sheet-sum = סכום { $value }
+sheet-average = ממוצע { $value }
+sheet-row-bubble = שורה { $row }
+sheet-search = חיפוש
+sheet-searching = בחיפוש…
+sheet-not-found = לא נמצא
+sheet-match = { $current } מתוך { $total }
+sheet-match-more = { $current } מתוך { $total }+
+sheet-copy-too-much = זה יותר ממה שניתן להעתיק בבת אחת. יש לבחור עד { $limit } תאים.
+sheet-copy-failed = לא ניתן להעתיק: { $error }
+sheet-read-failed = Apochromatic לא יכול לקרוא את הגיליון האלקטרוני הזה
+sheet-changed = הקובץ השתנה
+sheet-changed-detail = תוכנה אחרת שינתה אותו בזמן שהיה פתוח. יש לטעון אותו מחדש כדי לראות את התוכן החדש.
+sheet-reload = טעינה מחדש
+sheet-go-to = מעבר לתא או לשורה
+sheet-smaller = הקטנה
+sheet-larger = הגדלה
+sheet-zoom = { $percent }%
+sheet-actual-size = גודל אמיתי
+sheet-open-as-text = פתיחה כטקסט
+sheet-settings = הגדרות
+sheet-export-csv = ייצוא כ-CSV…
+sheet-exporting = בייצוא { $percent }%
+sheet-export-same-file = יש לבחור שם אחר; הגיליון נקרא מהקובץ הזה
+sheet-export-too-long = תא מכיל יותר טקסט ממה שניתן לכתוב
+sheet-cell-empty = התא הזה ריק
+sheet-cell-clipped = מוצגים רק { $count } התווים הראשונים. בהעתקה יועתקו כולם.
+sheet-cell-value = ערך מאוחסן
+sheet-cell-formula = נוסחה
+sheet-chart = הגיליון הזה הוא תרשים
+sheet-chart-detail = Apochromatic מציג את התאים של חוברת עבודה, לא את התרשימים שלה.
+sheet-cut-off = הקובץ פגום: אי אפשר לקרוא את השורות שאחרי אלה
+sheet-missing = לא מוצגים: { $list }
+sheet-missing-charts =
+    { $count ->
+        [one] תרשים אחד
+        [two] שני תרשימים
+       *[other] { $count } תרשימים
+    }
+sheet-missing-pictures =
+    { $count ->
+        [one] תמונה אחת
+        [two] שתי תמונות
+       *[other] { $count } תמונות
+    }
+sheet-missing-shapes =
+    { $count ->
+        [one] צורה אחת
+        [two] שתי צורות
+       *[other] { $count } צורות
+    }
+sheet-missing-comments =
+    { $count ->
+        [one] הערה אחת
+        [two] שתי הערות
+       *[other] { $count } הערות
+    }
+sheet-missing-conditional = עיצוב מותנה
+sheet-missing-sparklines = תרשימים זעירים
+sheet-missing-table-colors = צבעי טבלה
+sheet-missing-sheets =
+    { $count ->
+        [one] גיליון מוסתר אחד
+        [two] שני גיליונות מוסתרים
+       *[other] { $count } גיליונות מוסתרים
+    }
 
 ## Text editor
 

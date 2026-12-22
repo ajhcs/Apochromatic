@@ -733,6 +733,11 @@ image-file = الملف
 image-format = التنسيق
 image-dimensions-label = الأبعاد
 image-pixels = { $width } × { $height } بكسل
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = الصورة المعروضة
+image-raw-camera = معاينة الكاميرا
+image-raw-developed = مُظهَّرة من RAW
 image-no-camera = لا توجد معلومات عن الكاميرا.
 image-location = الموقع
 image-remove-location = إزالة معلومات الموقع
@@ -826,6 +831,95 @@ markdown-document = المستند
 markdown-words = الكلمات
 markdown-lines = الأسطر
 markdown-pictures = الصور
+
+## Spreadsheet window
+
+sheet-rows = { $count ->
+    [zero] { $shown } صف
+    [one] صف واحد
+    [two] صفان
+    [few] { $shown } صفوف
+    [many] { $shown } صفًا
+   *[other] { $shown } صف
+}
+sheet-rows-estimate = نحو { $shown } صف
+sheet-selection-size = تم تحديد { $rows_text } × { $columns_text }
+sheet-sum = المجموع { $value }
+sheet-average = المتوسط { $value }
+sheet-row-bubble = الصف { $row }
+sheet-search = بحث
+sheet-searching = جارٍ البحث…
+sheet-not-found = لم يُعثر على نتائج
+sheet-match = { $current } من { $total }
+sheet-match-more = { $current } من { $total }+
+sheet-copy-too-much = هذا أكثر مما يمكن نسخه دفعة واحدة. حدّد ما لا يزيد على { $limit } خلية.
+sheet-copy-failed = تعذّر النسخ: { $error }
+sheet-read-failed = لا يمكن لـ Apochromatic قراءة جدول البيانات هذا
+sheet-changed = تغيّر الملف
+sheet-changed-detail = غيّره برنامج آخر أثناء فتحه. أعد تحميله لرؤية المحتويات الجديدة.
+sheet-reload = إعادة التحميل
+sheet-go-to = الانتقال إلى خلية أو صف
+sheet-smaller = أصغر
+sheet-larger = أكبر
+sheet-zoom = { $percent }%
+sheet-actual-size = الحجم الفعلي
+sheet-open-as-text = فتح كنص
+sheet-settings = الإعدادات
+sheet-export-csv = تصدير كملف CSV…
+sheet-exporting = جارٍ التصدير { $percent }%
+sheet-export-same-file = اختر اسمًا آخر؛ فالورقة تُقرأ من هذا الملف
+sheet-export-too-long = تحتوي إحدى الخلايا على نص أطول مما يمكن كتابته
+sheet-cell-empty = هذه الخلية فارغة
+sheet-cell-clipped = تظهر أول { $count } حرف فقط. يشمل النسخ النص كله.
+sheet-cell-value = القيمة المخزنة
+sheet-cell-formula = الصيغة
+sheet-chart = هذه الورقة مخطط
+sheet-chart-detail = يعرض Apochromatic خلايا المصنف، لا مخططاته.
+sheet-cut-off = الملف تالف: تتعذر قراءة الصفوف التالية
+sheet-missing = غير معروض: { $list }
+sheet-missing-charts = { $count ->
+    [zero] { $count } مخطط
+    [one] مخطط واحد
+    [two] مخططان
+    [few] { $count } مخططات
+    [many] { $count } مخططًا
+   *[other] { $count } مخطط
+}
+sheet-missing-pictures = { $count ->
+    [zero] { $count } صورة
+    [one] صورة واحدة
+    [two] صورتان
+    [few] { $count } صور
+    [many] { $count } صورة
+   *[other] { $count } صورة
+}
+sheet-missing-shapes = { $count ->
+    [zero] { $count } شكل
+    [one] شكل واحد
+    [two] شكلان
+    [few] { $count } أشكال
+    [many] { $count } شكلًا
+   *[other] { $count } شكل
+}
+sheet-missing-comments = { $count ->
+    [zero] { $count } تعليق
+    [one] تعليق واحد
+    [two] تعليقان
+    [few] { $count } تعليقات
+    [many] { $count } تعليقًا
+   *[other] { $count } تعليق
+}
+sheet-missing-conditional = التنسيق الشرطي
+sheet-missing-sparklines = خطوط المؤشرات
+sheet-missing-table-colors = ألوان الجداول
+sheet-missing-sheets = { $count ->
+    [zero] { $count } ورقة مخفية
+    [one] ورقة مخفية واحدة
+    [two] ورقتان مخفيتان
+    [few] { $count } أوراق مخفية
+    [many] { $count } ورقة مخفية
+   *[other] { $count } ورقة مخفية
+}
 
 ## Text editor
 # Text files open in the editor, and Markdown's source can be edited.

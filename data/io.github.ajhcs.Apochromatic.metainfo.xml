@@ -16,8 +16,8 @@
       Apochromatic is a fast document and image viewer and editor, similar to
       macOS Preview. It opens PDFs, images, camera RAW photos, SVG drawings,
       Markdown and other text files, and edits them in place. PowerPoint decks open
-      for viewing, slide by slide, and EPUB, MOBI and FB2 books and web pages
-      as pages.
+      for viewing, slide by slide, EPUB, MOBI and FB2 books and web pages as
+      pages, and spreadsheets and CSV files as a grid.
     </p>
     <ul>
       <li>Read PDFs with continuous, single and two-page layouts, sharp at any zoom, with search, a table of contents, thumbnails and bookmarks</li>

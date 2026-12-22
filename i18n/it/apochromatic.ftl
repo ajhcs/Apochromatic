@@ -697,6 +697,11 @@ image-file = File
 image-format = Formato
 image-dimensions-label = Dimensioni
 image-pixels = { $width } × { $height } pixel
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Immagine mostrata
+image-raw-camera = Anteprima della fotocamera
+image-raw-developed = Sviluppata dal RAW
 image-no-camera = Nessuna informazione sulla fotocamera.
 image-location = Posizione
 image-remove-location = Rimuovi informazioni sulla posizione
@@ -786,6 +791,77 @@ markdown-document = Documento
 markdown-words = Parole
 markdown-lines = Righe
 markdown-pictures = Immagini
+
+## Spreadsheet window
+
+sheet-rows =
+    { $count ->
+        [one] { $shown } riga
+       *[other] { $shown } righe
+    }
+sheet-rows-estimate = circa { $shown } righe
+sheet-selection-size = { $rows_text } × { $columns_text } selezionate
+sheet-sum = Somma { $value }
+sheet-average = Media { $value }
+sheet-row-bubble = Riga { $row }
+sheet-search = Cerca
+sheet-searching = Ricerca…
+sheet-not-found = Nessun risultato
+sheet-match = { $current } di { $total }
+sheet-match-more = { $current } di { $total }+
+sheet-copy-too-much = Troppe celle da copiare in una volta. Selezionane al massimo { $limit }.
+sheet-copy-failed = Impossibile copiare: { $error }
+sheet-read-failed = Apochromatic non può leggere questo foglio di calcolo
+sheet-changed = Il file è cambiato
+sheet-changed-detail = Un altro programma lo ha modificato mentre era aperto. Ricaricalo per vedere il nuovo contenuto.
+sheet-reload = Ricarica
+sheet-go-to = Vai a cella o riga
+sheet-smaller = Riduci
+sheet-larger = Ingrandisci
+sheet-zoom = { $percent }%
+sheet-actual-size = Dimensioni reali
+sheet-open-as-text = Apri come testo
+sheet-settings = Impostazioni
+sheet-export-csv = Esporta come CSV…
+sheet-exporting = Esportazione { $percent }%
+sheet-export-same-file = scegli un altro nome; il foglio viene letto da questo file
+sheet-export-too-long = una cella contiene più testo di quanto se ne possa scrivere
+sheet-cell-empty = Questa cella è vuota
+sheet-cell-clipped = Sono mostrati solo i primi { $count } caratteri. La copia li include tutti.
+sheet-cell-value = Valore memorizzato
+sheet-cell-formula = Formula
+sheet-chart = Questo foglio è un grafico
+sheet-chart-detail = Apochromatic mostra le celle di una cartella di lavoro, non i grafici.
+sheet-cut-off = File danneggiato: le righe successive non sono leggibili
+sheet-missing = Non visualizzati: { $list }
+sheet-missing-charts =
+    { $count ->
+        [one] { $count } grafico
+       *[other] { $count } grafici
+    }
+sheet-missing-pictures =
+    { $count ->
+        [one] { $count } immagine
+       *[other] { $count } immagini
+    }
+sheet-missing-shapes =
+    { $count ->
+        [one] { $count } forma
+       *[other] { $count } forme
+    }
+sheet-missing-comments =
+    { $count ->
+        [one] { $count } commento
+       *[other] { $count } commenti
+    }
+sheet-missing-conditional = formattazione condizionale
+sheet-missing-sparklines = grafici sparkline
+sheet-missing-table-colors = colori delle tabelle
+sheet-missing-sheets =
+    { $count ->
+        [one] { $count } foglio nascosto
+       *[other] { $count } fogli nascosti
+    }
 
 ## Text editor
 # Text files open in the editor, and Markdown's source can be edited.

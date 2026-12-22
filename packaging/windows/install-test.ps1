@@ -60,7 +60,8 @@ $expected = @{
     pdf='PDF'; png='PNG'; jpg='JPG'; jpeg='JPG'; jfif='JPG'; jpe='JPG'
     gif='GIF'; webp='WEBP'; heic='HEIC'; heif='HEIC'; bmp='BMP'
     tif='TIFF'; tiff='TIFF'; svg='SVG'; svgz='SVG'; md='Document'
-    pptx='Document'; potx='Document'; epub='Document'; html='Document'
+    pptx='Document'; potx='Document'; csv='Document'; xlsx='Document'
+    epub='Document'; html='Document'
 }
 foreach ($extension in $expected.Keys) {
     $type = $expected[$extension]

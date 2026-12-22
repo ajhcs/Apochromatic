@@ -59,3 +59,40 @@ Half the cores are used, at most eight, and one when there are only two.
 - Text files are still editable: the grid offers to open the file as text,
   within the text editor's limit.
 - Formulas are shown with the result stored in the file and never computed.
+- Table styles, conditional formatting, charts and pictures are not drawn. The
+  window says which of them a sheet has.
+
+## Column widths
+
+A value is never shown as `###`. A column is widened for the numbers and dates
+that are read, up to a cap, unless a person has set its width. Columns on
+screen change only while the view rests, so nothing moves under the pointer.
+What still does not fit ends in an ellipsis.
+
+## Drawing without a graphics card
+
+The software renderer redraws each changed region by walking everything in the
+window. A scrolled grid made dozens of regions, and a frame took 290 ms. The
+grid therefore marks its whole area as one region when it changes. It relies on
+content that stays inside its cell, because that renderer does not clip text
+that lies partly under a frozen row: the text is shortened before it is drawn,
+and frozen parts are painted over what slides under them.
+
+## Export and copying
+
+Export writes the open sheet as CSV, 128 rows at a time, to a file beside the
+target that takes its name at the end. Copying stops at a million cells or 64
+MB and says so.
+
+## Printing
+
+Not built. It would take:
+
+- Dividing the used cells into pages: paper, margins, scaling to a width, page
+  breaks, repeated header rows and columns, and the print area. Excel files
+  state all of these; the engine does not read them yet.
+- Row heights for wrapped text that was never on screen.
+- Writing pages as PDF, a few at a time, with the fonts embedded, so that the
+  existing print dialog can take them. The grid draws with the interface's
+  renderer, which has no pages.
+- A limit with a clear message: a million rows are about 20,000 pages.

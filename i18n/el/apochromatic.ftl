@@ -578,6 +578,11 @@ image-file = Αρχείο
 image-format = Μορφή
 image-dimensions-label = Διαστάσεις
 image-pixels = { $width } × { $height } εικονοστοιχεία
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Εικόνα που εμφανίζεται
+image-raw-camera = Προεπισκόπηση κάμερας
+image-raw-developed = Επεξεργασμένη από RAW
 image-no-camera = Δεν υπάρχουν πληροφορίες κάμερας.
 image-location = Τοποθεσία
 image-remove-location = Αφαίρεση πληροφοριών τοποθεσίας
@@ -655,6 +660,71 @@ markdown-document = Έγγραφο
 markdown-words = Λέξεις
 markdown-lines = Γραμμές
 markdown-pictures = Εικόνες
+
+## Spreadsheet window
+
+sheet-rows = { $count ->
+    [one] { $shown } γραμμή
+   *[other] { $shown } γραμμές
+}
+sheet-rows-estimate = περίπου { $shown } γραμμές
+sheet-selection-size = Επιλογή: { $rows_text } × { $columns_text }
+sheet-sum = Άθροισμα { $value }
+sheet-average = Μέσος όρος { $value }
+sheet-row-bubble = Γραμμή { $row }
+sheet-search = Αναζήτηση
+sheet-searching = Αναζήτηση…
+sheet-not-found = Δεν βρέθηκε
+sheet-match = { $current } από { $total }
+sheet-match-more = { $current } από { $total }+
+sheet-copy-too-much = Δεν είναι δυνατή η αντιγραφή τόσων κελιών μαζί. Επιλέξτε έως { $limit } κελιά.
+sheet-copy-failed = Δεν ήταν δυνατή η αντιγραφή: { $error }
+sheet-read-failed = Το Apochromatic δεν μπορεί να διαβάσει αυτό το υπολογιστικό φύλλο
+sheet-changed = Το αρχείο άλλαξε
+sheet-changed-detail = Ένα άλλο πρόγραμμα το άλλαξε ενώ ήταν ανοιχτό. Φορτώστε το ξανά για να δείτε το νέο περιεχόμενο.
+sheet-reload = Επαναφόρτωση
+sheet-go-to = Μετάβαση σε κελί ή γραμμή
+sheet-smaller = Μικρότερα
+sheet-larger = Μεγαλύτερα
+sheet-zoom = { $percent }%
+sheet-actual-size = Πραγματικό μέγεθος
+sheet-open-as-text = Άνοιγμα ως κείμενο
+sheet-settings = Ρυθμίσεις
+sheet-export-csv = Εξαγωγή ως CSV…
+sheet-exporting = Εξαγωγή { $percent }%
+sheet-export-same-file = επιλέξτε άλλο όνομα· το φύλλο διαβάζεται από αυτό το αρχείο
+sheet-export-too-long = ένα κελί περιέχει περισσότερο κείμενο από όσο μπορεί να γραφτεί
+sheet-cell-empty = Αυτό το κελί είναι κενό
+sheet-cell-clipped = Εμφανίζονται μόνο οι πρώτοι { $count } χαρακτήρες. Με την αντιγραφή λαμβάνονται όλοι.
+sheet-cell-value = Αποθηκευμένη τιμή
+sheet-cell-formula = Τύπος
+sheet-chart = Αυτό το φύλλο είναι γράφημα
+sheet-chart-detail = Το Apochromatic εμφανίζει τα κελιά ενός βιβλίου εργασίας, όχι τα γραφήματά του.
+sheet-cut-off = Κατεστραμμένο αρχείο: οι επόμενες γραμμές δεν διαβάζονται
+sheet-missing = Δεν εμφανίζονται: { $list }
+sheet-missing-charts = { $count ->
+    [one] { $count } γράφημα
+   *[other] { $count } γραφήματα
+}
+sheet-missing-pictures = { $count ->
+    [one] { $count } εικόνα
+   *[other] { $count } εικόνες
+}
+sheet-missing-shapes = { $count ->
+    [one] { $count } σχήμα
+   *[other] { $count } σχήματα
+}
+sheet-missing-comments = { $count ->
+    [one] { $count } σχόλιο
+   *[other] { $count } σχόλια
+}
+sheet-missing-conditional = μορφοποίηση υπό όρους
+sheet-missing-sparklines = γραφήματα sparkline
+sheet-missing-table-colors = χρώματα πίνακα
+sheet-missing-sheets = { $count ->
+    [one] { $count } κρυφό φύλλο
+   *[other] { $count } κρυφά φύλλα
+}
 
 ## Text editor
 

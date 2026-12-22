@@ -39,13 +39,30 @@ pub fn first(path: &Path, format: ImageFormat, target: u32) -> crate::decode::Re
         std::fs::read(path).map_err(|error| crate::decode::DecodeError::Io(error.to_string()))?;
     let preview = match format {
         #[cfg(feature = "raw")]
-        ImageFormat::Raw => crate::raw::preview(&bytes, target),
+        ImageFormat::Raw => crate::raw::preview(&bytes, target, target / 2),
         ImageFormat::Jpeg => jpeg(&bytes, target),
         _ => None,
     };
     match preview {
         Some(preview) => Ok(First::Preview(preview)),
         None => decode_with(bytes, format).map(First::Whole),
+    }
+}
+
+/// The JPEG the camera stored in a RAW file, with a long side of `target` if
+/// there is one, and else the largest. `None` if none has `least`, and only
+/// developing the RAW data gives as many pixels.
+pub fn camera(path: &Path, target: u32, least: u32) -> crate::decode::Result<Option<Preview>> {
+    #[cfg(feature = "raw")]
+    {
+        let bytes = std::fs::read(path)
+            .map_err(|error| crate::decode::DecodeError::Io(error.to_string()))?;
+        Ok(crate::raw::preview(&bytes, target, least))
+    }
+    #[cfg(not(feature = "raw"))]
+    {
+        let _ = (path, target, least);
+        Ok(None)
     }
 }
 

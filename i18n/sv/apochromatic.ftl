@@ -575,6 +575,11 @@ image-file = Fil
 image-format = Filformat
 image-dimensions-label = Mått
 image-pixels = { $width } × { $height } pixlar
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Visad bild
+image-raw-camera = Kamerans förhandsvisning
+image-raw-developed = Framkallad från RAW
 image-no-camera = Ingen kamerainformation.
 image-location = Plats
 image-remove-location = Ta bort platsinformation
@@ -652,6 +657,71 @@ markdown-document = Dokument
 markdown-words = Ord
 markdown-lines = Rader
 markdown-pictures = Bilder
+
+## Spreadsheet window
+
+sheet-rows = { $count ->
+    [one] { $shown } rad
+   *[other] { $shown } rader
+}
+sheet-rows-estimate = ungefär { $shown } rader
+sheet-selection-size = { $rows_text } × { $columns_text } markerade
+sheet-sum = Summa { $value }
+sheet-average = Medel { $value }
+sheet-row-bubble = Rad { $row }
+sheet-search = Sök
+sheet-searching = Söker…
+sheet-not-found = Hittades inte
+sheet-match = { $current } av { $total }
+sheet-match-more = { $current } av { $total }+
+sheet-copy-too-much = Det är mer än vad som kan kopieras på en gång. Markera högst { $limit } celler.
+sheet-copy-failed = Det gick inte att kopiera: { $error }
+sheet-read-failed = Apochromatic kan inte läsa det här kalkylarket
+sheet-changed = Filen har ändrats
+sheet-changed-detail = Ett annat program ändrade den medan den var öppen. Läs in den igen för att se det nya innehållet.
+sheet-reload = Läs in igen
+sheet-go-to = Gå till cell eller rad
+sheet-smaller = Mindre
+sheet-larger = Större
+sheet-zoom = { $percent } %
+sheet-actual-size = Verklig storlek
+sheet-open-as-text = Öppna som text
+sheet-settings = Inställningar
+sheet-export-csv = Exportera som CSV…
+sheet-exporting = Exporterar { $percent } %
+sheet-export-same-file = välj ett annat namn; bladet läses från den här filen
+sheet-export-too-long = en cell innehåller mer text än vad som kan skrivas
+sheet-cell-empty = Den här cellen är tom
+sheet-cell-clipped = Endast de första { $count } tecknen visas. Vid kopiering kommer alla med.
+sheet-cell-value = Lagrat värde
+sheet-cell-formula = Formel
+sheet-chart = Det här bladet är ett diagram
+sheet-chart-detail = Apochromatic visar cellerna i en arbetsbok, inte dess diagram.
+sheet-cut-off = Filen är skadad: raderna efter dessa går inte att läsa
+sheet-missing = Visas inte: { $list }
+sheet-missing-charts = { $count ->
+    [one] { $count } diagram
+   *[other] { $count } diagram
+}
+sheet-missing-pictures = { $count ->
+    [one] { $count } bild
+   *[other] { $count } bilder
+}
+sheet-missing-shapes = { $count ->
+    [one] { $count } form
+   *[other] { $count } former
+}
+sheet-missing-comments = { $count ->
+    [one] { $count } kommentar
+   *[other] { $count } kommentarer
+}
+sheet-missing-conditional = villkorsstyrd formatering
+sheet-missing-sparklines = miniatyrdiagram
+sheet-missing-table-colors = tabellfärger
+sheet-missing-sheets = { $count ->
+    [one] { $count } dolt blad
+   *[other] { $count } dolda blad
+}
 
 ## Text editor
 

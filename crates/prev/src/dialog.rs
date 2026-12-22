@@ -125,6 +125,12 @@ mod portal {
                     .iter()
                     .map(|kind| filter(kind.name, kind.mime_types.iter().copied())),
             )
+            .chain([filter(
+                &crate::fl!("dialog-filter-sheets"),
+                filetype::SHEETS
+                    .iter()
+                    .flat_map(|kind| kind.mime_types.iter().copied()),
+            )])
             .chain(
                 filetype::MARKUP
                     .iter()
@@ -329,6 +335,7 @@ mod native {
         ]
         .concat();
         all.extend(filetype::PAGES.iter().flat_map(|kind| kind.extensions));
+        all.extend(filetype::SHEETS.iter().flat_map(|kind| kind.extensions));
         all.extend(filetype::MARKUP.iter().flat_map(|markup| markup.extensions));
         let dialog = starting(AsyncFileDialog::new()).set_title(crate::fl!("dialog-open"));
         let dialog = if let Some(format) = format {
@@ -350,6 +357,11 @@ mod native {
         let dialog = filetype::PAGES.iter().fold(dialog, |dialog, kind| {
             dialog.add_filter(kind.name, kind.extensions)
         });
+        let sheets: Vec<&str> = filetype::SHEETS
+            .iter()
+            .flat_map(|kind| kind.extensions.iter().copied())
+            .collect();
+        let dialog = dialog.add_filter(crate::fl!("dialog-filter-sheets"), &sheets);
         let dialog = filetype::MARKUP.iter().fold(dialog, |dialog, markup| {
             dialog.add_filter(markup.name, markup.extensions)
         });

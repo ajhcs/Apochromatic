@@ -585,6 +585,11 @@ image-file = Ficheiro
 image-format = Formato
 image-dimensions-label = Dimensões
 image-pixels = { $width } × { $height } píxeis
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Imagem apresentada
+image-raw-camera = Pré-visualização da câmara
+image-raw-developed = Revelada a partir do RAW
 image-no-camera = Sem informações da câmara.
 image-location = Localização
 image-remove-location = Remover informações de localização
@@ -662,6 +667,72 @@ markdown-document = Documento
 markdown-words = Palavras
 markdown-lines = Linhas
 markdown-pictures = Imagens
+
+## Spreadsheet window
+
+sheet-rows = { $count ->
+    [one] { $shown } linha
+    [many] { $shown } de linhas
+   *[other] { $shown } linhas
+}
+sheet-rows-estimate = cerca de { $shown } linhas
+sheet-selection-size = Seleção: { $rows_text } × { $columns_text }
+sheet-sum = Soma { $value }
+sheet-average = Média { $value }
+sheet-row-bubble = Linha { $row }
+sheet-search = Pesquisar
+sheet-searching = A pesquisar…
+sheet-not-found = Não encontrado
+sheet-match = { $current } de { $total }
+sheet-match-more = { $current } de { $total }+
+sheet-copy-too-much = A seleção é demasiado grande para ser copiada de uma só vez. Selecione até { $limit } células.
+sheet-copy-failed = Não foi possível copiar: { $error }
+sheet-read-failed = O Apochromatic não consegue ler esta folha de cálculo
+sheet-changed = O ficheiro foi alterado
+sheet-changed-detail = Outro programa alterou-o enquanto estava aberto. Recarregue-o para ver o novo conteúdo.
+sheet-reload = Recarregar
+sheet-go-to = Ir para célula ou linha
+sheet-smaller = Diminuir
+sheet-larger = Aumentar
+sheet-zoom = { $percent }%
+sheet-actual-size = Tamanho real
+sheet-open-as-text = Abrir como texto
+sheet-settings = Definições
+sheet-export-csv = Exportar como CSV…
+sheet-exporting = A exportar { $percent }%
+sheet-export-same-file = escolha outro nome; a folha está a ser lida deste ficheiro
+sheet-export-too-long = uma célula contém mais texto do que é possível gravar
+sheet-cell-empty = Esta célula está vazia
+sheet-cell-clipped = Só são mostrados os primeiros { $count } caracteres. Ao copiar, são incluídos todos.
+sheet-cell-value = Valor armazenado
+sheet-cell-formula = Fórmula
+sheet-chart = Esta folha é um gráfico
+sheet-chart-detail = O Apochromatic mostra as células de um livro, não os gráficos.
+sheet-cut-off = Ficheiro danificado: não é possível ler as linhas seguintes
+sheet-missing = Não mostrado: { $list }
+sheet-missing-charts = { $count ->
+    [one] { $count } gráfico
+   *[other] { $count } gráficos
+}
+sheet-missing-pictures = { $count ->
+    [one] { $count } imagem
+   *[other] { $count } imagens
+}
+sheet-missing-shapes = { $count ->
+    [one] { $count } forma
+   *[other] { $count } formas
+}
+sheet-missing-comments = { $count ->
+    [one] { $count } comentário
+   *[other] { $count } comentários
+}
+sheet-missing-conditional = formatação condicional
+sheet-missing-sparklines = gráficos sparkline
+sheet-missing-table-colors = cores de tabela
+sheet-missing-sheets = { $count ->
+    [one] { $count } folha oculta
+   *[other] { $count } folhas ocultas
+}
 
 ## Text editor
 

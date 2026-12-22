@@ -31,6 +31,7 @@ pub mod print;
 mod print_macos;
 #[cfg(windows)]
 mod print_windows;
+pub mod sheet;
 pub mod shortcuts;
 pub mod startup;
 #[cfg(target_os = "macos")]

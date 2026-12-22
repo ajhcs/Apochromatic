@@ -17,6 +17,8 @@ pub enum FileKind {
     Comic,
     /// Shown page by page in the PDF window, view only.
     Pages(Pages),
+    /// Shown as a grid, view only.
+    Sheet(Sheets),
     Markdown,
     Rst,
     Asciidoc,
@@ -39,6 +41,9 @@ pub enum Pages {
     Mobi,
     FictionBook,
     Html,
+    DjVu,
+    PostScript,
+    Dvi,
 }
 
 /// How a kind of file is named and recognized.
@@ -149,6 +154,33 @@ pub const PAGES: &[Naming] = &[
         magic_is_proof: false,
         text: true,
     },
+    Naming {
+        pages: Pages::DjVu,
+        name: "DjVu",
+        mime_types: &["image/vnd.djvu", "image/vnd.djvu+multipage", "image/x-djvu"],
+        extensions: &["djvu", "djv"],
+        magic: &[b"AT&TFORM"],
+        magic_is_proof: true,
+        text: false,
+    },
+    Naming {
+        pages: Pages::PostScript,
+        name: "PostScript",
+        mime_types: &["application/postscript", "image/x-eps"],
+        extensions: &["ps", "eps", "epsf"],
+        magic: &[b"%!", b"\x04%!", b"\x1B%-12345X", b"\xC5\xD0\xD3\xC6"],
+        magic_is_proof: false,
+        text: false,
+    },
+    Naming {
+        pages: Pages::Dvi,
+        name: "DVI",
+        mime_types: &["application/x-dvi"],
+        extensions: &["dvi"],
+        magic: &[b"\xF7\x02", b"\xF7\x03"],
+        magic_is_proof: false,
+        text: false,
+    },
 ];
 
 impl Pages {
@@ -158,6 +190,151 @@ impl Pages {
             .find(|naming| naming.pages == self)
             .expect("every kind is in the table")
     }
+}
+
+/// Tables and workbooks, shown in the grid window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Sheets {
+    Csv,
+    Tsv,
+    Excel,
+    Parquet,
+    /// SPSS data, and the older portable form of it.
+    Spss,
+    SpssPortable,
+    Stata,
+    Numbers,
+}
+
+/// How a kind of sheet is named and recognized.
+pub struct SheetNaming {
+    pub sheets: Sheets,
+    /// A product or format name, which is the same in every language.
+    pub name: &'static str,
+    pub mime_types: &'static [&'static str],
+    pub extensions: &'static [&'static str],
+    /// What its files begin with; none for text, which is the kind when it
+    /// is named so and is text.
+    pub magic: &'static [&'static [u8]],
+}
+
+/// The kinds of sheet.
+pub const SHEETS: &[SheetNaming] = &[
+    SheetNaming {
+        sheets: Sheets::Csv,
+        name: "CSV",
+        mime_types: &["text/csv"],
+        extensions: &["csv"],
+        magic: &[],
+    },
+    SheetNaming {
+        sheets: Sheets::Tsv,
+        name: "TSV",
+        mime_types: &["text/tab-separated-values"],
+        extensions: &["tsv", "tab"],
+        magic: &[],
+    },
+    SheetNaming {
+        sheets: Sheets::Excel,
+        name: "Excel",
+        mime_types: EXCEL_MIME_TYPES,
+        // Workbooks and templates, with or without macros, which are never
+        // run.
+        extensions: EXCEL_EXTENSIONS,
+        magic: &[b"PK\x03\x04", b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1"],
+    },
+    SheetNaming {
+        sheets: Sheets::Parquet,
+        name: "Parquet",
+        mime_types: &["application/vnd.apache.parquet"],
+        extensions: &["parquet"],
+        magic: &[b"PAR1"],
+    },
+    SheetNaming {
+        sheets: Sheets::Spss,
+        name: "SPSS",
+        mime_types: &["application/x-spss-sav"],
+        extensions: &["sav", "zsav"],
+        magic: &[b"$FL2", b"$FL3"],
+    },
+    SheetNaming {
+        sheets: Sheets::SpssPortable,
+        name: "SPSS",
+        mime_types: &["application/x-spss-por"],
+        extensions: &["por"],
+        magic: &[],
+    },
+    SheetNaming {
+        sheets: Sheets::Stata,
+        name: "Stata",
+        mime_types: &["application/x-stata-dta"],
+        extensions: &["dta"],
+        // The older ones begin with their version, 104 to 115.
+        magic: &[
+            b"<stata_dta>",
+            b"\x68",
+            b"\x69",
+            b"\x6A",
+            b"\x6B",
+            b"\x6C",
+            b"\x6D",
+            b"\x6E",
+            b"\x6F",
+            b"\x70",
+            b"\x71",
+            b"\x72",
+            b"\x73",
+        ],
+    },
+    SheetNaming {
+        sheets: Sheets::Numbers,
+        name: "Numbers",
+        mime_types: &[
+            "application/vnd.apple.numbers",
+            "application/x-iwork-numbers-sffnumbers",
+        ],
+        extensions: &["numbers"],
+        magic: ZIP,
+    },
+];
+
+const EXCEL_MIME_TYPES: &[&str] = &[
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.template",
+    "application/vnd.ms-excel.sheet.macroEnabled.12",
+    "application/vnd.ms-excel.template.macroEnabled.12",
+    "application/vnd.ms-excel.sheet.binary.macroEnabled.12",
+    "application/vnd.ms-excel",
+];
+
+const EXCEL_EXTENSIONS: &[&str] = &["xlsx", "xlsm", "xltx", "xltm", "xlsb", "xls"];
+
+impl Sheets {
+    pub fn naming(self) -> &'static SheetNaming {
+        SHEETS
+            .iter()
+            .find(|naming| naming.sheets == self)
+            .expect("every kind is in the table")
+    }
+}
+
+fn sheets(header: &[u8], extension: Option<&str>) -> Option<Sheets> {
+    let extension = extension?;
+    SHEETS
+        .iter()
+        .find(|naming| {
+            naming.extensions.contains(&extension)
+                && if naming.sheets == Sheets::SpssPortable {
+                    // It names itself in the letters of the computer that
+                    // wrote it, which its reader makes out.
+                    true
+                } else if naming.magic.is_empty() {
+                    header.is_empty() || is_text(header)
+                } else {
+                    naming.magic.iter().any(|magic| header.starts_with(magic))
+                }
+        })
+        .map(|naming| naming.sheets)
 }
 
 /// The kind of a text document in markup other than Markdown.
@@ -306,6 +483,7 @@ pub fn supported_mime_types() -> impl Iterator<Item = &'static str> {
     ]
     .into_iter()
     .chain(PAGES.iter().map(|naming| naming.mime_types))
+    .chain(SHEETS.iter().map(|naming| naming.mime_types))
     .flatten()
     .copied()
     .chain(MARKUP.iter().map(|markup| markup.mime_type))
@@ -316,19 +494,23 @@ pub fn supported_mime_types() -> impl Iterator<Item = &'static str> {
 /// them (the desktop file) but never made their default. So are those in
 /// other markup, which people have editors of their own for.
 pub fn default_mime_types() -> impl Iterator<Item = &'static str> {
-    supported_mime_types()
-        .filter(|mime| !PAGES.iter().any(|kind| kind.mime_types.contains(mime)))
-        .filter(|mime| !MARKUP.iter().any(|markup| markup.mime_type == *mime))
+    supported_mime_types().filter(|mime| {
+        !PAGES.iter().any(|kind| kind.mime_types.contains(mime))
+            && !SHEETS.iter().any(|kind| kind.mime_types.contains(mime))
+            && !MARKUP.iter().any(|markup| markup.mime_type == *mime)
+    })
 }
 
 /// The extensions the "make default" button counts; see
 /// [`default_mime_types`].
 pub fn default_extensions() -> impl Iterator<Item = &'static str> {
-    EXTENSIONS
-        .iter()
-        .copied()
-        .filter(|extension| !PAGES.iter().any(|kind| kind.extensions.contains(extension)))
-        .filter(|extension| markup(extension).is_none())
+    EXTENSIONS.iter().copied().filter(|extension| {
+        !PAGES.iter().any(|kind| kind.extensions.contains(extension))
+            && !SHEETS
+                .iter()
+                .any(|kind| kind.extensions.contains(extension))
+            && markup(extension).is_none()
+    })
 }
 
 pub const MARKDOWN_EXTENSIONS: &[&str] = &["md", "markdown", "mdown", "mkd", "mkdn"];
@@ -338,9 +520,9 @@ pub const TEXT_MIME_TYPES: &[&str] = &["text/plain"];
 
 /// Text files the Open dialog shows, where it filters by extension.
 pub const TEXT_EXTENSIONS: &[&str] = &[
-    "txt", "text", "log", "csv", "tsv", "conf", "cfg", "ini", "toml", "yaml", "yml", "json", "xml",
-    "css", "js", "ts", "rs", "py", "rb", "go", "c", "h", "cpp", "hpp", "java", "kt", "swift", "sh",
-    "bash", "zsh", "fish", "ps1", "bat", "sql", "lua", "org",
+    "txt", "text", "log", "conf", "cfg", "ini", "toml", "yaml", "yml", "json", "xml", "css", "js",
+    "ts", "rs", "py", "rb", "go", "c", "h", "cpp", "hpp", "java", "kt", "swift", "sh", "bash",
+    "zsh", "fish", "ps1", "bat", "sql", "lua", "org",
 ];
 
 /// Every file extension prev opens, as the Windows installer registers
@@ -349,10 +531,12 @@ pub const EXTENSIONS: &[&str] = &[
     "pdf", "png", "jpg", "jpeg", "jpe", "jfif", "gif", "webp", "avif", "heic", "heif", "bmp",
     "ico", "tif", "tiff", "tga", "pnm", "pbm", "pgm", "ppm", "qoi", "hdr", "exr", "jp2", "dcm",
     "dicom", "jxl", "psd", "ff", "cbz", "mmd", "mermaid", "svg", "svgz", "md", "markdown", "pptx",
-    "pptm", "ppsx", "ppsm", "potx", "potm", "docx", "docm", "dotx", "dotm", "3fr", "arw", "cr2",
-    "cr3", "crw", "dcr", "dng", "erf", "iiq", "kdc", "mef", "mos", "mrw", "nef", "nrw", "orf",
-    "pef", "raf", "rw2", "rwl", "sr2", "srf", "srw", "x3f", "rst", "adoc", "asciidoc", "tex",
-    "ltx", "key", "pages", "epub", "mobi", "azw", "azw3", "prc", "fb2", "html", "htm", "xhtml",
+    "pptm", "ppsx", "ppsm", "potx", "potm", "csv", "tsv", "tab", "xlsx", "xlsm", "xltx", "xltm",
+    "xlsb", "xls", "parquet", "sav", "zsav", "por", "dta", "3fr", "arw", "cr2", "cr3", "crw",
+    "dcr", "dng", "erf", "iiq", "kdc", "mef", "mos", "mrw", "nef", "nrw", "orf", "pef", "raf",
+    "rw2", "rwl", "sr2", "srf", "srw", "x3f", "docx", "docm", "dotx", "dotm", "rst", "adoc",
+    "asciidoc", "tex", "ltx", "key", "pages", "epub", "mobi", "azw", "azw3", "prc", "fb2", "html",
+    "htm", "xhtml", "djvu", "djv", "ps", "eps", "epsf", "dvi", "numbers",
 ];
 
 pub fn detect_path(path: &Path) -> io::Result<Option<FileKind>> {
@@ -385,6 +569,10 @@ pub fn detect(header: &[u8], extension: Option<&str>) -> Option<FileKind> {
 
     if let Some(pages) = pages(header, extension) {
         return Some(FileKind::Pages(pages));
+    }
+
+    if let Some(sheets) = sheets(header, extension) {
+        return Some(FileKind::Sheet(sheets));
     }
 
     match extension {
@@ -654,6 +842,33 @@ mod tests {
         assert_eq!(detect(b"\\part{One}", Some("tex")), Some(Tex));
         assert_eq!(detect(&[0, 0xff], Some("tex")), None);
         assert_eq!(detect(&[0, 0, 2, 0], Some("tga")), Some(Image(Tga)));
+    }
+
+    #[test]
+    fn sheets_are_named_by_extension_and_content() {
+        for naming in SHEETS {
+            for extension in naming.extensions {
+                let shouted = extension.to_uppercase();
+                let header: &[u8] = if naming.magic.is_empty() {
+                    b"a,b\n1,2\n"
+                } else {
+                    naming.magic[0]
+                };
+                assert_eq!(
+                    detect(header, Some(&shouted)),
+                    Some(Sheet(naming.sheets)),
+                    "{extension}"
+                );
+            }
+        }
+        assert_eq!(detect(b"", Some("csv")), Some(Sheet(Sheets::Csv)));
+        assert_eq!(detect(b"a\tb\n", Some("tab")), Some(Sheet(Sheets::Tsv)));
+        // Only a ZIP is a workbook, and only text is a table.
+        assert_eq!(detect(b"not a workbook", Some("xlsx")), Some(Text));
+        assert_eq!(detect(b"\0\x01\x02", Some("csv")), None);
+        // They are shown, never made the default.
+        assert!(default_extensions().all(|extension| !["csv", "xlsx"].contains(&extension)));
+        assert!(default_mime_types().all(|mime| mime != "text/csv"));
     }
 
     #[test]

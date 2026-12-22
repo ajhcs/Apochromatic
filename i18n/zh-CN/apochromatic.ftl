@@ -670,6 +670,11 @@ image-file = 文件
 image-format = 格式
 image-dimensions-label = 尺寸
 image-pixels = { $width } × { $height } 像素
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = 显示的图片
+image-raw-camera = 相机预览图
+image-raw-developed = 由 RAW 显影
 image-no-camera = 没有相机信息。
 image-location = 位置
 image-remove-location = 移除位置信息
@@ -756,6 +761,55 @@ markdown-document = 文档
 markdown-words = 字数
 markdown-lines = 行数
 markdown-pictures = 图片
+
+## Spreadsheet window
+
+sheet-rows = { $count ->
+   *[other] { $shown } 行
+}
+sheet-rows-estimate = 约 { $shown } 行
+sheet-selection-size = 已选择 { $rows_text } × { $columns_text }
+sheet-sum = 求和 { $value }
+sheet-average = 平均值 { $value }
+sheet-row-bubble = 第 { $row } 行
+sheet-search = 搜索
+sheet-searching = 正在搜索…
+sheet-not-found = 未找到
+sheet-match = { $current } / { $total }
+sheet-match-more = { $current } / { $total }+
+sheet-copy-too-much = 所选内容过多，无法一次复制。最多可选择 { $limit } 个单元格。
+sheet-copy-failed = 无法复制：{ $error }
+sheet-read-failed = Apochromatic 无法读取此电子表格
+sheet-changed = 文件已更改
+sheet-changed-detail = 文件打开期间被另一个程序更改。请重新加载以查看新内容。
+sheet-reload = 重新加载
+sheet-go-to = 转到单元格或行
+sheet-smaller = 缩小
+sheet-larger = 放大
+sheet-zoom = { $percent }%
+sheet-actual-size = 实际大小
+sheet-open-as-text = 以文本形式打开
+sheet-settings = 设置
+sheet-export-csv = 导出为 CSV…
+sheet-exporting = 正在导出 { $percent }%
+sheet-export-same-file = 请选择其他名称；工作表正从此文件中读取
+sheet-export-too-long = 某个单元格的文本过长，无法写入
+sheet-cell-empty = 此单元格为空
+sheet-cell-clipped = 仅显示前 { $count } 个字符。复制时会包含全部内容。
+sheet-cell-value = 存储的值
+sheet-cell-formula = 公式
+sheet-chart = 此工作表是图表
+sheet-chart-detail = Apochromatic 显示工作簿中的单元格，不显示图表。
+sheet-cut-off = 文件已损坏：无法读取后面的行
+sheet-missing = 未显示：{ $list }
+sheet-missing-charts = { $count } 个图表
+sheet-missing-pictures = { $count } 张图片
+sheet-missing-shapes = { $count } 个形状
+sheet-missing-comments = { $count } 条批注
+sheet-missing-conditional = 条件格式
+sheet-missing-sparklines = 迷你图
+sheet-missing-table-colors = 表格颜色
+sheet-missing-sheets = { $count } 个隐藏的工作表
 
 ## Text editor
 # Text files open in the editor, and Markdown's source can be edited.
