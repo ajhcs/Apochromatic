@@ -34,6 +34,7 @@ i18n-embed = { version = "0.16", features = ["desktop-requester", "fluent-system
 i18n-embed-fl = "0.10"
 rust-embed = { version = "8", features = ["debug-embed"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
+log = "0.4"
 raw-window-handle = "0.6"
 resvg = "0.46"
 serde = { version = "1", features = ["derive"] }

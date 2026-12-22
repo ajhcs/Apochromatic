@@ -40,6 +40,9 @@ smithay-clipboard = { path = "vendor/smithay-clipboard" }
 iced_widget = { git = "https://github.com/scrambletools/scramble-ui", rev = "aee5b74ac65bf184c61c0eaa8975b11df521d432" }
 # The same revision, with long texts shaped only near the view.
 iced_graphics = { path = "vendor/iced_graphics" }
+# The first frames are drawn on the CPU while the graphics driver loads.
+iced_renderer = { path = "vendor/iced_renderer" }
+iced_tiny_skia = { path = "vendor/iced_tiny_skia" }
 # The same revision, with surface copies enabled for live glass backdrops.
 iced_wgpu = { path = "vendor/iced_wgpu" }
 # The keyboard layout in use, for the side empty text fields start on; see

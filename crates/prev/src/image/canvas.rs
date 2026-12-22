@@ -342,6 +342,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for ImageCanvas<'_, Message
         } else {
             FilterMethod::Linear
         };
+        crate::startup::mark("picture drawn");
         renderer.draw_image(
             Image::new(handle.clone()).filter_method(filter),
             rect,

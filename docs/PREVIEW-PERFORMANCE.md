@@ -291,3 +291,47 @@ After that both versions rest at about 0 CPU.
 * **Mermaid** layout already ran off the window's thread, and the window shows its waiting state meanwhile. Moving on to another file no longer waits for a slow diagram to finish.
 
 Every other image in folders 03 to 07 decodes to the same bytes as before. The exception is the photo with the large ICC profile, which changes as intended.
+
+## Launch to first picture
+
+Measured on Windows 11 with an i9-14900HX, an NVIDIA RTX 4070 Laptop GPU and Intel graphics, with other builds running. Times are milliseconds since the process was asked for, best / median. Release builds with link-time optimization off, from before the spreadsheet and dataset formats were merged. The files were in the system's cache.
+
+| Step, start window, 4 alternating runs | Before | After |
+|---|---:|---:|
+| Window made | 72 / 84 | 73 / 76 |
+| Graphics instance made (all drivers) | 337 / 357 | on another thread |
+| Adapter found | 592 / 596 | on another thread |
+| Device, surface and pipelines made | 856 / 864 | on another thread |
+| Fonts listed | 891 / 902 | 81 / 84, on another thread |
+| **First picture** | **1009 / 1026** | **214 / 243** |
+| CPU time until then | 859 / 914 | 344 / 406 |
+
+| First picture of a file | Before | After |
+|---|---:|---:|
+| 45 MP JPEG (separate sessions, 3 and 4 runs) | 822 / 979 | 237 / 269 |
+| Architectural plans, PDF (2 alternating runs, busy computer) | 1598 / 2016 | 702 / 755 |
+
+Loading the graphics driver took about 700 ms, one step after the other, before anything was drawn. On Windows the first frames are now drawn on the CPU, and each window moves to the GPU once that holds its pictures. The CPU renderer had to become faster for it: the first frame of the start window took it about 140 ms and now takes about 60. In the PDF above the page itself takes most of the time.
+
+| Memory after 2 s, start window | Before | After |
+|---|---:|---:|
+| Own (unique) MB | 148 | 116 |
+| Working set MB | 217 | 183 |
+| Private MB | 358 | 341 |
+| Threads | 71 | 38 |
+
+What is left is the driver. In separate processes on the same computer:
+
+| | Own MB | Own + shared MB |
+|---|---:|---:|
+| A Vulkan device, no window, nothing drawn | 64 | 117 |
+| An iced window with the word "hi", on the GPU | 124 | 203 |
+| The same on the CPU | 15 | 32 |
+| Apochromatic's start window, on the GPU | 121 | 187 |
+| Apochromatic's start window, on the CPU | 34 | 57 |
+
+So a working set under 100 MB is out of reach while a device of this driver is open. Drawing the start window on the CPU for good would meet it, but its glass is only imitated there.
+
+A launch used to wait without limit for an answer from the running app. A killed app keeps its pipe until the driver lets go, for seconds, and never answers, so the next launch showed no window. It now waits one second. In six launches right after a kill the window came after 0.2 to 1.7 s.
+
+Not measured: a first launch after a restart, a second file in a running app, and before and after with the shipped profile and the merged formats. `scripts/startup-time.py` measures launches turn by turn. It opens windows, so run it when nobody is using the computer.

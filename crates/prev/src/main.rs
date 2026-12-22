@@ -25,6 +25,8 @@ pub(crate) enum External {
 static EXTERNAL_EVENTS: Mutex<Option<UnboundedReceiver<External>>> = Mutex::new(None);
 
 fn main() -> iced::Result {
+    prev::startup::listen();
+    prev::startup::mark("main started");
     #[cfg(windows)]
     attach_console();
     // The input language Windows keeps for this thread, where iced runs.
@@ -92,7 +94,7 @@ fn main() -> iced::Result {
         Ok(Role::Forwarded) => return Ok(()),
         Ok(Role::Primary(listener)) => {
             let files = sender.clone();
-            listener.spawn(move |paths| send(&files, External::OpenPaths(paths)));
+            listener.spawn(move |paths| files.unbounded_send(External::OpenPaths(paths)).is_ok());
         }
         Err(error) => eprintln!("Apochromatic: running without single instance: {error}"),
     }
@@ -109,6 +111,8 @@ fn main() -> iced::Result {
         prev::menu_macos::set_handler(move |action| send(&menu, External::Menu(action)));
     }
 
+    prev::startup::mark("instance claimed");
+    prev::startup::load_fonts();
     let omarchy_dir = omarchy::current_theme_dir();
     if let Some(dir) = omarchy_dir.clone() {
         let sender = sender.clone();
@@ -144,6 +148,7 @@ fn main() -> iced::Result {
     .title(app::Prev::title)
     .theme(app::Prev::theme)
     .subscription(app::Prev::subscription)
+    .executor::<prev::startup::Executor>()
     .run()
 }
 
