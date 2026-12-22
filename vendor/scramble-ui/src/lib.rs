@@ -15,6 +15,7 @@ pub mod glass;
 pub mod icon;
 pub mod input;
 pub mod labels;
+mod legible;
 pub mod motion;
 pub mod omarchy;
 pub mod popover;

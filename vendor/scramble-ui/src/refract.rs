@@ -2,6 +2,8 @@
 //! Stage one blurs only the pane. Stage two samples the completed controls
 //! to magnify active glyphs without redrawing text or changing hit targets.
 use super::component;
+use super::legible::{self, Limits};
+use crate::Scheme;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Operation, Tree, Widget};
@@ -11,7 +13,11 @@ use iced::widget::shader;
 use iced::{Element, Event, Length, Rectangle, Size, Theme, Vector, wgpu};
 use iced_wgpu::primitive::Renderer as _;
 use liquid_rust::{Frame, Glass, Material, Rect, Renderer, Scene, Shape};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
+
+/// Whether the GPU cannot give back what was drawn, so bars stay plain.
+static UNREADABLE: AtomicBool = AtomicBool::new(false);
 
 mod focus;
 pub(crate) use focus::{highlight, in_bar};
@@ -172,11 +178,12 @@ impl<'a, Message: 'a> Widget<Message, Theme, iced::Renderer> for Optic<'a, Messa
         }
         let sheet = matches!(self.effect, Effect::Pane(Surface::Sheet(_)));
         if let Effect::Pane(surface) = self.effect {
+            let limits = readable(renderer, theme, surface, rect);
             renderer.with_layer(*viewport, |renderer| {
                 if sheet {
-                    renderer.draw_primitive(rect, Pass::<true>(surface, OnceLock::new()));
+                    renderer.draw_primitive(rect, Pass::<true>(surface, limits, OnceLock::new()));
                 } else {
-                    renderer.draw_primitive(rect, Pass::<false>(surface, OnceLock::new()));
+                    renderer.draw_primitive(rect, Pass::<false>(surface, limits, OnceLock::new()));
                 }
             });
         }
@@ -267,12 +274,48 @@ impl<'a, Message: 'a> Widget<Message, Theme, iced::Renderer> for Optic<'a, Messa
 }
 
 #[derive(Debug)]
-struct Pass<const SHEET: bool>(Surface, OnceLock<usize>);
+struct Pass<const SHEET: bool>(Surface, Limits, OnceLock<usize>);
+
+/// Keeps a bar's icons readable over any document: as limits for the blurred
+/// backdrop, or, where there is none, with more of the bar's own color.
+fn readable(
+    renderer: &mut iced::Renderer,
+    theme: &Theme,
+    surface: Surface,
+    rect: Rectangle,
+) -> Limits {
+    let scheme = Scheme::of(theme);
+    let floating = match surface {
+        Surface::Dock => false,
+        Surface::Floating => true,
+        // Nearly opaque already.
+        Surface::Sheet(_) => {
+            return Limits {
+                floor: 0.,
+                ceiling: 1.,
+            };
+        }
+    };
+    let opacity = component::bar_opacity(floating, scheme.dark);
+    if matches!(renderer, iced::Renderer::Secondary(_)) || UNREADABLE.load(Ordering::Relaxed) {
+        let radius = if floating { rect.height / 2. } else { 0. };
+        renderer.fill_quad(
+            renderer::Quad {
+                bounds: rect,
+                border: iced::Border::default().rounded(radius),
+                ..Default::default()
+            },
+            legible::cover(&scheme, opacity),
+        );
+    }
+    Limits::new(&scheme, opacity)
+}
 
 #[derive(Clone, Copy)]
 struct Pane {
     rect: Rectangle,
     surface: Surface,
+    limits: Limits,
 }
 
 struct Pipeline {
@@ -324,10 +367,11 @@ impl<const SHEET: bool> shader::Primitive for Pass<SHEET> {
     ) {
         let layers = pipeline.frames.get_mut().unwrap();
         layers.scale = viewport.scale_factor();
-        let _ = self.1.set(layers.panes.len());
+        let _ = self.2.set(layers.panes.len());
         layers.panes.push(Pane {
             rect: *bounds,
             surface: self.0,
+            limits: self.1,
         });
     }
     fn render(
@@ -339,21 +383,22 @@ impl<const SHEET: bool> shader::Primitive for Pass<SHEET> {
     ) {
         let mut layers = pipeline.frames.lock().unwrap();
         let Layers { panes, scale, gpu } = &mut *layers;
-        let Some(gpu) = gpu else { return };
         let texture = target.texture();
-        if panes.is_empty()
-            || !texture
-                .usage()
-                .contains(wgpu::TextureUsages::COPY_SRC | wgpu::TextureUsages::COPY_DST)
-            || texture.format().add_srgb_suffix() != gpu.format
-            || texture.sample_count() != 1
-        {
+        let copies = wgpu::TextureUsages::COPY_SRC | wgpu::TextureUsages::COPY_DST;
+        let gpu = gpu.as_mut().filter(|gpu| {
+            texture.usage().contains(copies)
+                && texture.format().add_srgb_suffix() == gpu.format
+                && texture.sample_count() == 1
+        });
+        // From the next frame on, bars make up for the missing glass.
+        UNREADABLE.store(gpu.is_none(), Ordering::Relaxed);
+        let Some(gpu) = gpu.filter(|_| !panes.is_empty()) else {
             return;
-        }
+        };
         // A menu can be opened atop a sheet. Each surface must capture at
         // its own place in the draw order, after lower controls have painted.
         if SHEET {
-            if let Some(&i) = self.1.get()
+            if let Some(&i) = self.2.get()
                 && let Some(&pane) = panes.get(i)
             {
                 gpu.paint(i, pane, *scale, texture, encoder);
@@ -503,6 +548,8 @@ impl Band {
         let material = Material {
             frost,
             depth: 1.,
+            floor: pane.limits.floor,
+            ceiling: pane.limits.ceiling,
             ..Material::identity()
         };
         scene.add(Glass::new(rect).shape(shape).material(material));
@@ -532,6 +579,10 @@ mod tests {
                 height: 104.,
             },
             surface: Surface::Dock,
+            limits: Limits {
+                floor: 0.,
+                ceiling: 1.,
+            },
         };
         let crop = Region::new(pane, 1.75, 1750, 1024).unwrap();
         assert_eq!(
@@ -549,6 +600,10 @@ mod tests {
                 height: 64.,
             },
             surface: Surface::Floating,
+            limits: Limits {
+                floor: 0.,
+                ceiling: 1.,
+            },
         };
         let crop = Region::new(pane, 1.25, 720, 480).unwrap();
         assert_eq!(crop.origin.y, 0);

@@ -36,7 +36,7 @@ struct Material {
     edge: vec4f,        // inner hairline, outer edge burn, contrast border, dim
     shadow: vec4f,      // offset y (px), sigma (px), opacity, unused
     light_a: vec4f,     // light tone: lift, luminance, luminance mix, lighten
-    light_b: vec4f,     // light tone: darken to, darken, unused, unused
+    light_b: vec4f,     // light tone: darken to, darken; backdrop luminance: floor, ceiling
     dark_a: vec4f,      // dark tone
     dark_b: vec4f,
     tint: vec4f,        // OKLab L, a, b, strength
@@ -222,6 +222,28 @@ fn tone(c: vec3f, a: vec4f, b: vec4f) -> vec3f {
     return x;
 }
 
+// Keeps the luminance of the (linear) backdrop between a floor and a ceiling. Up to a knee
+// nothing changes at all; past it the curve leaves with the same slope and settles on the
+// limit, so detail stays visible and nothing jumps while content scrolls underneath.
+fn legible(c: vec3f, low: f32, high: f32) -> vec3f {
+    let y = clamp(luminance(c), 0.0, 1.0);
+    // The bar's color is blended over this in sRGB, where strong colors come out darker than
+    // their luminance says. The luma of the encoded color never flatters them.
+    let luma = clamp(decode(vec3f(luminance(encode(c)))).x, 0.0, y);
+    let low_knee = max(min(low * 1.8, 0.72), low * 1.2);
+    if luma < low_knee {
+        let lifted = low + (low_knee - low) * pow(luma / low_knee, low_knee / (low_knee - low));
+        return mix(c, vec3f(1.0), clamp((lifted - luma) / (1.0 - luma), 0.0, 1.0));
+    }
+    let high_knee = high * 0.5;
+    if high < 1.0 && y > high_knee {
+        let rest = (1.0 - y) / (1.0 - high_knee);
+        let lowered = high - (high - high_knee) * pow(rest, (1.0 - high_knee) / max(high - high_knee, 1e-4));
+        return c * (lowered / y);
+    }
+    return c;
+}
+
 fn oklab(c: vec3f) -> vec3f {
     let lms = pow(max(vec3f(
         dot(c, vec3f(0.4122214708, 0.5363325363, 0.0514459929)),
@@ -388,7 +410,7 @@ fn fs_glass(v: Varyings) -> @location(0) vec4f {
     } else {
         col = frost(p, sigma);
     }
-    col *= 1.0 - mat.edge.w;
+    col = legible(col * (1.0 - mat.edge.w), mat.light_b.z, mat.light_b.w);
 
     // Tone mapping: light and dark faces, chosen by scheme or by the backdrop.
     var g = encode(col);

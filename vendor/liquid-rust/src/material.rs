@@ -150,6 +150,11 @@ pub struct Material {
     pub tint: Option<Color>,
     /// Localised dimming of the backdrop, `0..=1` (Apple: 0.35 for Clear over bright media).
     pub dim: f32,
+    /// Lowest relative luminance the blurred backdrop keeps, `0..=1`; 0 leaves it alone.
+    /// Darker parts are lifted softly toward white, so that dark ink on the glass reads.
+    pub floor: f32,
+    /// Highest relative luminance the backdrop keeps; 1 leaves it alone. For light ink.
+    pub ceiling: f32,
 }
 
 impl Material {
@@ -190,6 +195,8 @@ impl Material {
             adaptive: true,
             tint: None,
             dim: 0.0,
+            floor: 0.0,
+            ceiling: 1.0,
         }
     }
 
@@ -225,6 +232,8 @@ impl Material {
             adaptive: false,
             tint: None,
             dim: 0.0,
+            floor: 0.0,
+            ceiling: 1.0,
         }
     }
 
@@ -281,6 +290,8 @@ impl Material {
             adaptive: false,
             tint: None,
             dim: 0.0,
+            floor: 0.0,
+            ceiling: 1.0,
         }
     }
 
@@ -343,6 +354,8 @@ impl Material {
             adaptive: if t < 0.5 { self.adaptive } else { to.adaptive },
             tint,
             dim: f(self.dim, to.dim),
+            floor: f(self.floor, to.floor),
+            ceiling: f(self.ceiling, to.ceiling),
         }
     }
 }
