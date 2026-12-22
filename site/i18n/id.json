@@ -243,7 +243,7 @@
  "9601a66820d2": "Tidak ada, sebagian, dan semua jenis berkas Apochromatic dibuka dengan Apochromatic.",
  "59aeec384449": "Pintasan keyboard dapat diubah di tabel <code>[keys]</code> pada berkas pengaturan, <code>Apochromatic.toml</code>; dialog Pengaturan tidak menyediakan tempat untuknya. <a1>README</a1> mencantumkan tindakan dan cara menulis pintasan. Menu di macOS dan petunjuk yang ditampilkan Apochromatic menyebutkan pintasan yang berlaku.",
  "cef4dfdd1a38": "Bilah alat melayang",
- "36e1c0ab3963": "Dengan “Sembunyikan bilah alat saat penunjuk keluar” aktif (atau tombol panel atas di ujung bilah alat), bilah alat melayang di atas dokumen sebagai bilah membulat, dan bilah markah melayang di sepanjang bagian bawah. Keduanya muncul bergeser saat penunjuk berada di atas jendela dan menghilang saat penunjuk keluar, sehingga seluruh jendela menampilkan halaman. Bilah samping dan panel tidak tertutup olehnya.",
+ "ea7a1380c6a2": "Dengan “Sembunyikan bilah alat saat penunjuk keluar” aktif (atau tombol panel atas di ujung bilah alat), bilah alat melayang di atas dokumen sebagai bilah membulat, dan bilah markah melayang di sepanjang bagian bawah. Keduanya muncul saat penunjuk berada di atas jendela dan menghilang saat penunjuk keluar, sehingga seluruh jendela menampilkan halaman. Bilah samping dan panel tidak tertutup olehnya.",
  "e33d87bb774b": "Tempat berkas disimpan",
  "a7aeae28731a": "Pengaturan disimpan di <code>Apochromatic.toml</code>, yang mencantumkan setiap pengaturan, termasuk tempat Apochromatic menyimpan berkas Anda:",
  "bc0792d8dc81": "Sistem",

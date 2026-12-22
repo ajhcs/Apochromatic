@@ -243,7 +243,7 @@
  "9601a66820d2": "Nessuno, alcuni e tutti i tipi di file di Apochromatic che si aprono con Apochromatic.",
  "59aeec384449": "Le scorciatoie da tastiera si cambiano nella tabella <code>[keys]</code> del file delle impostazioni, <code>Apochromatic.toml</code>; la finestra Impostazioni non le prevede. Il <a1>README</a1> elenca le azioni e come scrivere una scorciatoia. I menu su macOS e i suggerimenti che Apochromatic mostra indicano le scorciatoie in vigore.",
  "cef4dfdd1a38": "La barra degli strumenti mobile",
- "36e1c0ab3963": "Con «Nascondi la barra degli strumenti quando il puntatore esce» attivo (o con il pulsante del pannello superiore alla fine della barra degli strumenti), la barra degli strumenti fluttua sopra il documento come una barra arrotondata e la barra di markup fluttua lungo il bordo inferiore. Scorrono dentro quando il puntatore è sopra la finestra e spariscono quando esce, così l’intera finestra mostra la pagina. Barre laterali e pannelli non si sovrappongono a esse.",
+ "ea7a1380c6a2": "Con «Nascondi la barra degli strumenti quando il puntatore esce» attivo (o con il pulsante del pannello superiore alla fine della barra degli strumenti), la barra degli strumenti fluttua sopra il documento come una barra arrotondata e la barra di markup fluttua lungo il bordo inferiore. Compaiono quando il puntatore è sopra la finestra e spariscono quando esce, così l’intera finestra mostra la pagina. Barre laterali e pannelli non si sovrappongono a esse.",
  "e33d87bb774b": "Dove vanno i file",
  "a7aeae28731a": "Le impostazioni sono conservate in <code>Apochromatic.toml</code>, che elenca ogni impostazione, compresi i percorsi in cui Apochromatic conserva i tuoi file:",
  "bc0792d8dc81": "Sistema",

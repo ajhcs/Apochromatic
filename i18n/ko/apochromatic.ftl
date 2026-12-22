@@ -34,10 +34,8 @@ common-save = 저장
 
 settings-title = 설정
 settings-appearance = 화면 모드
-settings-colors = 색상
 settings-windows = 창
 settings-default-app = 기본 앱
-settings-default-app-label = Apochromatic로 파일 열기
 settings-default-app-note = PDF, 이미지, SVG 그림, Markdown 파일을 Apochromatic로 열도록 합니다.
 settings-default-app-note-windows = Windows에서는 기본 앱을 Windows 설정에서만 선택할 수 있습니다. 여기서 설정의 Apochromatic 페이지를 엽니다.
 settings-default-app-note-macos = macOS는 유형마다 확인을 요청합니다: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP, AVIF.
@@ -68,8 +66,6 @@ markup-notation-circle = 원
 markup-notation-box = 사각 테두리
 markup-tool-shapes = 모양
 markup-tool-text-box = 텍스트 상자
-# The button that opens the menu of highlight, underline and strikethrough.
-markup-tool-highlight = 하이라이트
 markup-tool-note = 메모
 # Opens the menu of saved signatures (a verb).
 markup-tool-sign = 서명
@@ -270,7 +266,6 @@ pdf-search-match-more = { $current }/{ $total }+
 # Inspector: section headings.
 pdf-inspector-file = 파일
 pdf-inspector-document = 문서
-pdf-inspector-pages = 페이지
 # Inspector: fact labels and values.
 pdf-inspector-title = 제목
 pdf-inspector-author = 작성자
@@ -389,7 +384,7 @@ pages-export-stopped = 내보내기가 중단됨
 ## Start window
 
 # Under the app name in a window with no file open.
-app-start-hint = PDF, 이미지, SVG 또는 Markdown 파일을 열거나 여기에 놓으세요.
+app-start-hint = 파일을 열거나 여기에 놓으세요.
 app-start-open = 파일 열기
 app-start-practice = 마크업 체험하기
 app-start-practice-tip = 샘플 PDF로 연습하기
@@ -423,9 +418,7 @@ app-toolbar-more = 더 보기
 ## File facts
 
 # Labels in a file's inspector.
-app-fact-name = 이름
 app-fact-folder = 폴더
-app-fact-size = 크기
 app-fact-modified = 수정일
 # File sizes; $size is a number such as 1.5 or 73.
 app-size-bytes = { $count }바이트
@@ -513,12 +506,10 @@ settings-editor-font-system = 시스템 고정폭 서체
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Vim 모션
 settings-vim-note = Vim의 모드와 명령으로 편집합니다. Esc는 NORMAL 모드로 전환하고, i는 입력을 시작하며, :w는 저장합니다.
-settings-update-held = 마크업을 내보내거나 해당 창을 닫을 때까지 업데이트가 대기합니다.
 
 settings-appearance-system = 시스템
 settings-appearance-light = 라이트
 settings-appearance-dark = 다크
-settings-fonts = 서체
 settings-document-font = Markdown
 settings-document-font-note = Markdown 문서의 본문입니다.
 settings-document-font-default = 기본값
@@ -716,8 +707,6 @@ image-close-anyway = 그래도 닫기
 
 ## Markdown
 
-# Shown if reading the file ends unexpectedly.
-markdown-reading-stopped = 읽기가 중단됨
 markdown-read-failed = Apochromatic에서 이 파일을 읽을 수 없습니다
 markdown-draw-failed = 문서를 그릴 수 없습니다
 # Under the export's size choices.

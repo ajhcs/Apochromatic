@@ -25,10 +25,8 @@ common-save = Gem
 
 settings-title = Indstillinger
 settings-appearance = Udseende
-settings-colors = Farver
 settings-windows = Vinduer
 settings-default-app = Standardapp
-settings-default-app-label = Åbn filer med Apochromatic
 settings-default-app-note = Gør Apochromatic til den app, der åbner PDF'er, billeder, SVG-tegninger og Markdown-filer.
 settings-default-app-note-windows = Windows lader dig kun vælge standardapps i sine egne Indstillinger. Dette åbner prevs side der.
 settings-default-app-note-macos = macOS beder dig bekræfte hver type: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP og AVIF.
@@ -59,8 +57,6 @@ markup-notation-circle = Cirkel
 markup-notation-box = Ramme
 markup-tool-shapes = Figurer
 markup-tool-text-box = Tekstfelt
-# The button that opens the menu of highlight, underline and strikethrough.
-markup-tool-highlight = Fremhæv
 markup-tool-note = Note
 # Opens the menu of saved signatures (a verb).
 markup-tool-sign = Underskriv
@@ -264,7 +260,6 @@ pdf-search-match-more = { $current } af { $total }+
 # Inspector: section headings.
 pdf-inspector-file = Fil
 pdf-inspector-document = Dokument
-pdf-inspector-pages = Sider
 # Inspector: fact labels and values.
 pdf-inspector-title = Titel
 pdf-inspector-author = Forfatter
@@ -397,7 +392,7 @@ pages-export-stopped = eksporten stoppede
 ## Start window
 
 # Under the app name in a window with no file open.
-app-start-hint = Åbn eller slip en PDF-, billed-, SVG- eller Markdown-fil.
+app-start-hint = Åbn en fil, eller slip den her.
 app-start-open = Åbn fil
 app-start-practice = Prøv markering
 app-start-practice-tip = Øv dig på en PDF-fil med eksempler
@@ -431,9 +426,7 @@ app-toolbar-more = Mere
 ## File facts
 
 # Labels in a file's inspector.
-app-fact-name = Navn
 app-fact-folder = Mappe
-app-fact-size = Størrelse
 app-fact-modified = Ændret
 # File sizes; $size is a number such as 1.5 or 73.
 app-size-bytes = { $count } byte
@@ -521,12 +514,10 @@ settings-editor-font-system = Systemets skrift med fast bredde
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Vim-bevægelser
 settings-vim-note = Rediger med Vims tilstande og kommandoer: Esc for normal tilstand, i for at skrive, :w for at gemme.
-settings-update-held = Opdateringen venter, til markeringerne er eksporteret, eller deres vindue er lukket.
 
 settings-appearance-system = System
 settings-appearance-light = Lys
 settings-appearance-dark = Mørk
-settings-fonts = Skrifter
 settings-document-font = Markdown
 settings-document-font-note = Teksten i Markdown-dokumenter.
 settings-document-font-default = Standard
@@ -725,8 +716,6 @@ image-close-anyway = Luk alligevel
 
 ## Markdown
 
-# Shown if reading the file ends unexpectedly.
-markdown-reading-stopped = læsningen stoppede
 markdown-read-failed = Apochromatic kan ikke læse denne fil
 markdown-draw-failed = Dokumentet kunne ikke tegnes
 # Under the export's size choices.

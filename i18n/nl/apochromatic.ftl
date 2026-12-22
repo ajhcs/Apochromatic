@@ -25,10 +25,8 @@ common-save = Opslaan
 
 settings-title = Instellingen
 settings-appearance = Weergave
-settings-colors = Kleuren
 settings-windows = Vensters
 settings-default-app = Standaardapp
-settings-default-app-label = Bestanden openen met Apochromatic
 settings-default-app-note = Maak Apochromatic de app die pdf’s, afbeeldingen, SVG-tekeningen en Markdown-bestanden opent.
 settings-default-app-note-windows = In Windows kun je standaardapps alleen in de eigen Instellingen kiezen. Dit opent daar de pagina van Apochromatic.
 settings-default-app-note-macos = macOS vraagt je elk type te bevestigen: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP en AVIF.
@@ -59,8 +57,6 @@ markup-notation-circle = Cirkel
 markup-notation-box = Kader
 markup-tool-shapes = Vormen
 markup-tool-text-box = Tekstvak
-# The button that opens the menu of highlight, underline and strikethrough.
-markup-tool-highlight = Markeren
 markup-tool-note = Notitie
 # Opens the menu of saved signatures (a verb).
 markup-tool-sign = Ondertekenen
@@ -264,7 +260,6 @@ pdf-search-match-more = { $current } van { $total }+
 # Inspector: section headings.
 pdf-inspector-file = Bestand
 pdf-inspector-document = Document
-pdf-inspector-pages = Pagina's
 # Inspector: fact labels and values.
 pdf-inspector-title = Titel
 pdf-inspector-author = Auteur
@@ -397,7 +392,7 @@ pages-export-stopped = exporteren is gestopt
 ## Start window
 
 # Under the app name in a window with no file open.
-app-start-hint = Open of sleep een PDF, afbeelding, SVG- of Markdown-bestand hierheen.
+app-start-hint = Open een bestand of sleep het hierheen.
 app-start-open = Bestand openen
 app-start-practice = Annoteren oefenen
 app-start-practice-tip = Oefen met een voorbeeld-pdf
@@ -431,9 +426,7 @@ app-toolbar-more = Meer
 ## File facts
 
 # Labels in a file's inspector.
-app-fact-name = Naam
 app-fact-folder = Map
-app-fact-size = Grootte
 app-fact-modified = Gewijzigd
 # File sizes; $size is a number such as 1.5 or 73.
 app-size-bytes = { $count ->
@@ -524,12 +517,10 @@ settings-editor-font-system = Systeemlettertype met vaste breedte
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Vim-bewegingen
 settings-vim-note = Bewerk met de modi en opdrachten van vim: Esc voor de normaalmodus, i om te typen, :w om op te slaan.
-settings-update-held = De update wacht tot de annotaties zijn geëxporteerd of hun venster is gesloten.
 
 settings-appearance-system = Systeem
 settings-appearance-light = Licht
 settings-appearance-dark = Donker
-settings-fonts = Lettertypen
 settings-document-font = Markdown
 settings-document-font-note = De tekst van Markdown-documenten.
 settings-document-font-default = Standaard
@@ -728,8 +719,6 @@ image-close-anyway = Toch sluiten
 
 ## Markdown
 
-# Shown if reading the file ends unexpectedly.
-markdown-reading-stopped = lezen is gestopt
 markdown-read-failed = Apochromatic kan dit bestand niet lezen
 markdown-draw-failed = Kan het document niet weergeven
 # Under the export's size choices.

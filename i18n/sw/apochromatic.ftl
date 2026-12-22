@@ -26,10 +26,8 @@ common-save = Hifadhi
 
 settings-title = Mipangilio
 settings-appearance = Mwonekano
-settings-colors = Rangi
 settings-windows = Madirisha
 settings-default-app = Programu chaguomsingi
-settings-default-app-label = Fungua faili kwa Apochromatic
 settings-default-app-note = Fanya Apochromatic iwe programu inayofungua PDF, picha, michoro ya SVG na faili za Markdown.
 settings-default-app-note-windows = Windows hukuruhusu kuchagua programu chaguomsingi katika Mipangilio yake tu. Kitufe hiki kinafungua ukurasa wa Apochromatic huko.
 settings-default-app-note-macos = macOS hukuomba uthibitishe kila aina: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP na AVIF.
@@ -60,7 +58,6 @@ markup-notation-circle = Duara
 markup-notation-box = Kisanduku
 markup-tool-shapes = Maumbo
 markup-tool-text-box = Kisanduku cha maandishi
-markup-tool-highlight = Angazia
 markup-tool-note = Dokezo
 markup-tool-sign = Weka sahihi
 markup-tool-redact = Ficha
@@ -218,7 +215,6 @@ pdf-search-match-more = { $current } kati ya { $total }+
 
 pdf-inspector-file = Faili
 pdf-inspector-document = Hati
-pdf-inspector-pages = Kurasa
 pdf-inspector-title = Kichwa
 pdf-inspector-author = Mwandishi
 pdf-inspector-subject = Mada
@@ -335,7 +331,7 @@ pages-export-stopped = kuhamisha kumesimama
 
 ## Start window
 
-app-start-hint = Fungua au dondosha faili ya PDF, picha, SVG au Markdown.
+app-start-hint = Fungua faili au uidondoshe hapa.
 app-start-open = Fungua faili
 app-start-practice = Jaribu alama
 app-start-practice-tip = Fanya mazoezi kwenye sampuli ya PDF
@@ -363,9 +359,7 @@ app-toolbar-more = Zaidi
 
 ## File facts
 
-app-fact-name = Jina
 app-fact-folder = Folda
-app-fact-size = Ukubwa
 app-fact-modified = Ilibadilishwa
 app-size-bytes = baiti { $count }
 app-size-kb = { $size } KB
@@ -438,12 +432,10 @@ settings-text-editor = Kihariri cha maandishi
 settings-editor-font-system = Fonti ya mfumo ya upana usiobadilika
 settings-vim = Miondoko ya Vim
 settings-vim-note = Hariri kwa hali na amri za vim: Esc kwa hali ya kawaida, i kuandika, :w kuhifadhi.
-settings-update-held = Usasishaji unasubiri hadi alama zihamishwe au dirisha lake lifungwe.
 
 settings-appearance-system = Mfumo
 settings-appearance-light = Angavu
 settings-appearance-dark = Giza
-settings-fonts = Fonti
 settings-document-font = Markdown
 settings-document-font-note = Maandishi ya hati za Markdown.
 settings-document-font-default = Chaguomsingi
@@ -607,7 +599,6 @@ image-close-anyway = Funga Hata Hivyo
 
 ## Markdown
 
-markdown-reading-stopped = kusoma kumesimama
 markdown-read-failed = Apochromatic haiwezi kusoma faili hii
 markdown-draw-failed = Imeshindwa kuchora hati
 markdown-export-size = Hati nzima, pikseli { $width } × { $height }

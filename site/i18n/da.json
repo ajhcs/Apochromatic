@@ -243,7 +243,7 @@
  "9601a66820d2": "Ingen, nogle og alle prevs filtyper åbnes med Apochromatic.",
  "59aeec384449": "Tastaturgenveje kan ændres i tabellen <code>[keys]</code> i indstillingsfilen, <code>Apochromatic.toml</code>; dialogen Indstillinger har ikke plads til dem. <a1>README</a1> viser handlingerne, og hvordan man skriver en genvej. Menuerne på macOS og de tips, Apochromatic viser, nævner de genveje, der gælder.",
  "cef4dfdd1a38": "Den svævende værktøjslinje",
- "36e1c0ab3963": "Med “Skjul værktøjslinjen, når markøren forlader vinduet” slået til (eller knappen med toppanelet for enden af værktøjslinjen) svæver værktøjslinjen over dokumentet som en afrundet linje, og markeringslinjen svæver langs bunden. De glider ind, mens markøren er over vinduet, og forsvinder, når den forlader det, så hele vinduet viser siden. Sidepaneler og paneler holder sig fri af dem.",
+ "ea7a1380c6a2": "Med “Skjul værktøjslinjen, når markøren forlader vinduet” slået til (eller knappen med toppanelet for enden af værktøjslinjen) svæver værktøjslinjen over dokumentet som en afrundet linje, og markeringslinjen svæver langs bunden. De vises, mens markøren er over vinduet, og forsvinder, når den forlader det, så hele vinduet viser siden. Sidepaneler og paneler holder sig fri af dem.",
  "e33d87bb774b": "Hvor filerne havner",
  "a7aeae28731a": "Indstillinger gemmes i <code>Apochromatic.toml</code>, som viser alle indstillinger, også hvor Apochromatic gemmer dine filer:",
  "bc0792d8dc81": "System",

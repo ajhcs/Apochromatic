@@ -243,7 +243,7 @@
  "9601a66820d2": "Aucun, certains, puis tous les types de fichiers de Apochromatic s’ouvrant avec Apochromatic.",
  "59aeec384449": "Les raccourcis clavier se modifient dans la table <code>[keys]</code> du fichier de réglages, <code>Apochromatic.toml</code> ; la fenêtre Réglages ne les propose pas. Le <a1>README</a1> liste les actions et la façon d’écrire un raccourci. Les menus sur macOS et les indications de Apochromatic nomment les raccourcis en vigueur.",
  "cef4dfdd1a38": "La barre d’outils flottante",
- "36e1c0ab3963": "Avec « Masquer la barre d’outils quand le pointeur quitte la fenêtre » activé (ou le bouton du panneau supérieur au bout de la barre d’outils), la barre d’outils flotte au-dessus du document sous forme de barre arrondie, et la barre d’annotation flotte en bas. Elles apparaissent en glissant quand le pointeur survole la fenêtre et disparaissent quand il la quitte, pour que toute la fenêtre montre la page. Les barres latérales et les panneaux ne les chevauchent pas.",
+ "ea7a1380c6a2": "Avec « Masquer la barre d’outils quand le pointeur quitte la fenêtre » activé (ou le bouton du panneau supérieur au bout de la barre d’outils), la barre d’outils flotte au-dessus du document sous forme de barre arrondie, et la barre d’annotation flotte en bas. Elles apparaissent quand le pointeur survole la fenêtre et disparaissent quand il la quitte, pour que toute la fenêtre montre la page. Les barres latérales et les panneaux ne les chevauchent pas.",
  "e33d87bb774b": "Où vont les fichiers",
  "a7aeae28731a": "Les réglages sont conservés dans <code>Apochromatic.toml</code>, qui liste chaque réglage, y compris l’endroit où Apochromatic garde vos fichiers :",
  "bc0792d8dc81": "Système",

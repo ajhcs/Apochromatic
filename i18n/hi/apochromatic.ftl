@@ -33,10 +33,8 @@ common-save = सहेजें
 
 settings-title = सेटिंग्स
 settings-appearance = दिखावट
-settings-colors = रंग
 settings-windows = विंडो
 settings-default-app = डिफ़ॉल्ट ऐप
-settings-default-app-label = फ़ाइलें Apochromatic से खोलें
 settings-default-app-note = Apochromatic को वह ऐप बनाएँ जो PDF, चित्र, SVG ड्रॉइंग और Markdown फ़ाइलें खोलता है।
 settings-default-app-note-windows = Windows डिफ़ॉल्ट ऐप केवल अपनी सेटिंग्स में चुनने देता है। यह वहाँ Apochromatic का पृष्ठ खोलता है।
 settings-default-app-note-macos = macOS हर प्रकार की पुष्टि माँगता है: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP और AVIF।
@@ -67,8 +65,6 @@ markup-notation-circle = वृत्त
 markup-notation-box = बॉक्स
 markup-tool-shapes = आकृतियाँ
 markup-tool-text-box = टेक्स्ट बॉक्स
-# The button that opens the menu of highlight, underline and strikethrough.
-markup-tool-highlight = हाइलाइट करें
 markup-tool-note = नोट
 # Opens the menu of saved signatures (a verb).
 markup-tool-sign = हस्ताक्षर करें
@@ -272,7 +268,6 @@ pdf-search-match-more = { $total }+ में से { $current }
 # Inspector: section headings.
 pdf-inspector-file = फ़ाइल
 pdf-inspector-document = दस्तावेज़
-pdf-inspector-pages = पृष्ठ
 # Inspector: fact labels and values.
 pdf-inspector-title = शीर्षक
 pdf-inspector-author = लेखक
@@ -405,7 +400,7 @@ pages-export-stopped = एक्सपोर्ट करना रुक गय
 ## Start window
 
 # Under the app name in a window with no file open.
-app-start-hint = कोई PDF, छवि, SVG या Markdown फ़ाइल खोलें या यहाँ छोड़ें।
+app-start-hint = कोई फ़ाइल खोलें या यहाँ छोड़ें।
 app-start-open = फ़ाइल खोलें
 app-start-practice = मार्कअप आज़माएँ
 app-start-practice-tip = नमूना PDF पर अभ्यास करें
@@ -439,9 +434,7 @@ app-toolbar-more = अधिक
 ## File facts
 
 # Labels in a file's inspector.
-app-fact-name = नाम
 app-fact-folder = फ़ोल्डर
-app-fact-size = आकार
 app-fact-modified = संशोधित
 # File sizes; $size is a number such as 1.5 or 73.
 app-size-bytes = { $count } बाइट
@@ -529,12 +522,10 @@ settings-editor-font-system = सिस्टम का निश्चित �
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Vim मोशन
 settings-vim-note = Vim के मोड और कमांड से संपादित करें: सामान्य मोड के लिए Esc, टाइप करने के लिए i, सहेजने के लिए :w।
-settings-update-held = मार्कअप एक्सपोर्ट होने या उसकी विंडो बंद होने तक अपडेट रुका रहेगा।
 
 settings-appearance-system = सिस्टम
 settings-appearance-light = लाइट
 settings-appearance-dark = डार्क
-settings-fonts = फ़ॉन्ट
 settings-document-font = Markdown
 settings-document-font-note = Markdown दस्तावेज़ों का टेक्स्ट।
 settings-document-font-default = डिफ़ॉल्ट
@@ -733,8 +724,6 @@ image-close-anyway = फिर भी बंद करें
 
 ## Markdown
 
-# Shown if reading the file ends unexpectedly.
-markdown-reading-stopped = पढ़ना रुक गया
 markdown-read-failed = Apochromatic यह फ़ाइल नहीं पढ़ सकता
 markdown-draw-failed = दस्तावेज़ रेंडर नहीं किया जा सका
 # Under the export's size choices.

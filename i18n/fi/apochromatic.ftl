@@ -22,10 +22,8 @@ common-save = Tallenna
 
 settings-title = Asetukset
 settings-appearance = Ulkoasu
-settings-colors = Värit
 settings-windows = Ikkunat
 settings-default-app = Oletussovellus
-settings-default-app-label = Avaa tiedostot previllä
 settings-default-app-note = Tee previstä sovellus, joka avaa PDF-tiedostot, kuvat, SVG-piirrokset ja Markdown-tiedostot.
 settings-default-app-note-windows = Windowsissa oletussovellukset voi valita vain sen omista asetuksista. Tämä avaa previn sivun siellä.
 settings-default-app-note-macos = macOS pyytää vahvistamaan jokaisen tyypin: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP ja AVIF.
@@ -56,7 +54,6 @@ markup-notation-circle = Ympyrä
 markup-notation-box = Kehys
 markup-tool-shapes = Muodot
 markup-tool-text-box = Tekstiruutu
-markup-tool-highlight = Korosta
 markup-tool-note = Muistiinpano
 markup-tool-sign = Allekirjoita
 markup-tool-redact = Mustaa
@@ -214,7 +211,6 @@ pdf-search-match-more = { $current }/{ $total }+
 
 pdf-inspector-file = Tiedosto
 pdf-inspector-document = Asiakirja
-pdf-inspector-pages = Sivut
 pdf-inspector-title = Otsikko
 pdf-inspector-author = Tekijä
 pdf-inspector-subject = Aihe
@@ -328,7 +324,7 @@ pages-export-stopped = vieminen keskeytyi
 
 ## Start window
 
-app-start-hint = Avaa tai pudota tähän PDF-, kuva-, SVG- tai Markdown-tiedosto.
+app-start-hint = Avaa tiedosto tai pudota se tähän.
 app-start-open = Avaa tiedosto
 app-start-practice = Kokeile merkintöjä
 app-start-practice-tip = Harjoittele PDF-esimerkillä
@@ -356,9 +352,7 @@ app-toolbar-more = Lisää
 
 ## File facts
 
-app-fact-name = Nimi
 app-fact-folder = Kansio
-app-fact-size = Koko
 app-fact-modified = Muokattu
 app-size-bytes = { $count } tavua
 app-size-kb = { $size } kt
@@ -431,12 +425,10 @@ settings-text-editor = Tekstieditori
 settings-editor-font-system = Järjestelmän tasalevyinen fontti
 settings-vim = Vim-liikkeet
 settings-vim-note = Muokkaa Vimin tiloilla ja komennoilla: Esc siirtää normaalitilaan, i aloittaa kirjoittamisen ja :w tallentaa.
-settings-update-held = Päivitys odottaa, kunnes merkinnät on viety tai niiden ikkuna suljettu.
 
 settings-appearance-system = Järjestelmä
 settings-appearance-light = Vaalea
 settings-appearance-dark = Tumma
-settings-fonts = Fontit
 settings-document-font = Markdown
 settings-document-font-note = Markdown-asiakirjojen teksti.
 settings-document-font-default = Oletus
@@ -600,7 +592,6 @@ image-close-anyway = Sulje silti
 
 ## Markdown
 
-markdown-reading-stopped = lukeminen keskeytyi
 markdown-read-failed = Apochromatic ei voi lukea tätä tiedostoa
 markdown-draw-failed = Asiakirjan piirtäminen epäonnistui
 markdown-export-size = Koko asiakirja, { $width } × { $height } pikseliä

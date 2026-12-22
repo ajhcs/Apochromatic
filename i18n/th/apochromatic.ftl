@@ -24,10 +24,8 @@ common-save = บันทึก
 
 settings-title = การตั้งค่า
 settings-appearance = ลักษณะที่ปรากฏ
-settings-colors = สี
 settings-windows = หน้าต่าง
 settings-default-app = แอปเริ่มต้น
-settings-default-app-label = เปิดไฟล์ด้วย Apochromatic
 settings-default-app-note = ให้ Apochromatic เป็นแอปที่เปิดไฟล์ PDF รูปภาพ ภาพวาด SVG และไฟล์ Markdown
 settings-default-app-note-windows = Windows ให้เลือกแอปเริ่มต้นได้เฉพาะในการตั้งค่าของ Windows เอง ปุ่มนี้จะเปิดหน้าของ Apochromatic ในนั้น
 settings-default-app-note-macos = macOS จะขอให้คุณยืนยันทีละประเภท: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP และ AVIF
@@ -58,7 +56,6 @@ markup-notation-circle = วงกลม
 markup-notation-box = กรอบ
 markup-tool-shapes = รูปทรง
 markup-tool-text-box = กล่องข้อความ
-markup-tool-highlight = ไฮไลท์
 markup-tool-note = โน้ต
 markup-tool-sign = ลงชื่อ
 markup-tool-redact = ปกปิดข้อมูล
@@ -213,7 +210,6 @@ pdf-search-match-more = { $current } จาก { $total }+
 
 pdf-inspector-file = ไฟล์
 pdf-inspector-document = เอกสาร
-pdf-inspector-pages = หน้า
 pdf-inspector-title = ชื่อเรื่อง
 pdf-inspector-author = ผู้เขียน
 pdf-inspector-subject = หัวเรื่อง
@@ -319,7 +315,7 @@ pages-export-stopped = การส่งออกหยุดลง
 
 ## Start window
 
-app-start-hint = เปิดหรือวางไฟล์ PDF รูปภาพ SVG หรือ Markdown
+app-start-hint = เปิดไฟล์หรือวางไฟล์ที่นี่
 app-start-open = เปิดไฟล์
 app-start-practice = ลองใช้มาร์กอัป
 app-start-practice-tip = ฝึกใช้มาร์กอัปกับไฟล์ PDF ตัวอย่าง
@@ -347,9 +343,7 @@ app-toolbar-more = เพิ่มเติม
 
 ## File facts
 
-app-fact-name = ชื่อ
 app-fact-folder = โฟลเดอร์
-app-fact-size = ขนาด
 app-fact-modified = แก้ไขเมื่อ
 app-size-bytes = { $count } ไบต์
 app-size-kb = { $size } KB
@@ -422,12 +416,10 @@ settings-text-editor = ตัวแก้ไขข้อความ
 settings-editor-font-system = แบบอักษรความกว้างคงที่ของระบบ
 settings-vim = Vim โมชัน
 settings-vim-note = แก้ไขด้วยโหมดและคำสั่งของ vim: Esc เพื่อเข้าโหมดปกติ, i เพื่อพิมพ์, :w เพื่อบันทึก
-settings-update-held = การอัปเดตจะรอจนกว่าจะส่งออกมาร์กอัปหรือปิดหน้าต่างของมาร์กอัป
 
 settings-appearance-system = ระบบ
 settings-appearance-light = สว่าง
 settings-appearance-dark = มืด
-settings-fonts = แบบอักษร
 settings-document-font = Markdown
 settings-document-font-note = ข้อความของเอกสาร Markdown
 settings-document-font-default = ค่าเริ่มต้น
@@ -590,7 +582,6 @@ image-close-anyway = ปิดเลย
 
 ## Markdown
 
-markdown-reading-stopped = การอ่านหยุดลง
 markdown-read-failed = Apochromatic อ่านไฟล์นี้ไม่ได้
 markdown-draw-failed = ไม่สามารถวาดเอกสารได้
 markdown-export-size = ทั้งเอกสาร { $width } × { $height } พิกเซล

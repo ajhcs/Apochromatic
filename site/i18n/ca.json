@@ -243,7 +243,7 @@
  "9601a66820d2": "Cap, alguns i tots els tipus de fitxer del Apochromatic que s’obren amb el Apochromatic.",
  "59aeec384449": "Les dreceres de teclat es poden canviar a la taula <code>[keys]</code> del fitxer de configuració, <code>Apochromatic.toml</code>; el diàleg Configuració no té lloc per a elles. El <a1>README</a1> llista les accions i com s’escriu una drecera. Els menús del macOS i les indicacions que mostra el Apochromatic anomenen les dreceres vigents.",
  "cef4dfdd1a38": "La barra d’eines flotant",
- "36e1c0ab3963": "Amb «Amaga la barra d’eines quan el punter surt» activat (o amb el botó del tauler superior al final de la barra d’eines), la barra d’eines sura sobre el document com una barra arrodonida, i la barra de marques sura a la part inferior. Entren lliscant mentre el punter és sobre la finestra i se’n van quan surt, de manera que tota la finestra mostra la pàgina. Les barres laterals i els taulers no les tapen.",
+ "ea7a1380c6a2": "Amb «Amaga la barra d’eines quan el punter surt» activat (o amb el botó del tauler superior al final de la barra d’eines), la barra d’eines sura sobre el document com una barra arrodonida, i la barra de marques sura a la part inferior. Es mostren mentre el punter és sobre la finestra i se’n van quan surt, de manera que tota la finestra mostra la pàgina. Les barres laterals i els taulers no les tapen.",
  "e33d87bb774b": "On van els fitxers",
  "a7aeae28731a": "La configuració es guarda a <code>Apochromatic.toml</code>, que llista tots els paràmetres, inclòs on guarda el Apochromatic els teus fitxers:",
  "bc0792d8dc81": "Sistema",

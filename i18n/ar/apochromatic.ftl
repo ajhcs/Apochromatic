@@ -25,10 +25,8 @@ common-save = حفظ
 
 settings-title = الإعدادات
 settings-appearance = المظهر
-settings-colors = الألوان
 settings-windows = النوافذ
 settings-default-app = التطبيق الافتراضي
-settings-default-app-label = فتح الملفات باستخدام Apochromatic
 settings-default-app-note = اجعل Apochromatic التطبيق الذي يفتح ملفات PDF والصور ورسومات SVG وملفات Markdown.
 settings-default-app-note-windows = يتيح Windows اختيار التطبيقات الافتراضية في إعداداته فقط. يفتح هذا صفحة Apochromatic هناك.
 settings-default-app-note-macos = يطلب macOS تأكيد كل نوع: PDF وPNG وJPEG وHEIC وGIF وTIFF وWebP وAVIF.
@@ -59,8 +57,6 @@ markup-notation-circle = دائرة
 markup-notation-box = إطار
 markup-tool-shapes = الأشكال
 markup-tool-text-box = مربع نص
-# The button that opens the menu of highlight, underline and strikethrough.
-markup-tool-highlight = تمييز
 markup-tool-note = ملاحظة
 # Opens the menu of saved signatures (a verb).
 markup-tool-sign = توقيع
@@ -268,7 +264,6 @@ pdf-search-match-more = { $current } من { $total }+
 # Inspector: section headings.
 pdf-inspector-file = الملف
 pdf-inspector-document = المستند
-pdf-inspector-pages = الصفحات
 # Inspector: fact labels and values.
 pdf-inspector-title = العنوان
 pdf-inspector-author = المؤلف
@@ -433,7 +428,7 @@ pages-export-stopped = توقف التصدير
 ## Start window
 
 # Under the app name in a window with no file open.
-app-start-hint = افتح ملف PDF أو صورة أو SVG أو Markdown، أو أفلته هنا.
+app-start-hint = افتح ملفًا أو أفلته هنا.
 app-start-open = فتح ملف
 app-start-practice = جرّب التوصيف
 app-start-practice-tip = تدرّب على ملف PDF نموذجي
@@ -467,9 +462,7 @@ app-toolbar-more = المزيد
 ## File facts
 
 # Labels in a file's inspector.
-app-fact-name = الاسم
 app-fact-folder = المجلد
-app-fact-size = الحجم
 app-fact-modified = تاريخ التعديل
 # File sizes; $size is a number such as 1.5 or 73.
 app-size-bytes = { $count } بايت
@@ -557,12 +550,10 @@ settings-editor-font-system = خط النظام ذو العرض الثابت
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = حركات Vim
 settings-vim-note = حرّر بأوضاع Vim وأوامره: Esc للوضع العادي، i للكتابة، ‎:w للحفظ.
-settings-update-held = ينتظر التحديث حتى يُصدَّر التوصيف أو تُغلق نافذته.
 
 settings-appearance-system = النظام
 settings-appearance-light = فاتح
 settings-appearance-dark = داكن
-settings-fonts = الخطوط
 settings-document-font = Markdown
 settings-document-font-note = نص مستندات Markdown.
 settings-document-font-default = الافتراضي
@@ -765,8 +756,6 @@ image-close-anyway = الإغلاق على أي حال
 
 ## Markdown
 
-# Shown if reading the file ends unexpectedly.
-markdown-reading-stopped = توقفت القراءة
 markdown-read-failed = لا يمكن لـ Apochromatic قراءة هذا الملف
 markdown-draw-failed = تعذّر رسم المستند
 # Under the export's size choices.

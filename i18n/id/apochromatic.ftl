@@ -25,10 +25,8 @@ common-save = Simpan
 
 settings-title = Pengaturan
 settings-appearance = Tampilan
-settings-colors = Warna
 settings-windows = Jendela
 settings-default-app = Aplikasi bawaan
-settings-default-app-label = Buka berkas dengan Apochromatic
 settings-default-app-note = Jadikan Apochromatic sebagai aplikasi yang membuka PDF, gambar, grafik SVG, dan berkas Markdown.
 settings-default-app-note-windows = Windows hanya mengizinkan pemilihan aplikasi bawaan di Pengaturannya sendiri. Tombol ini membuka halaman Apochromatic di sana.
 settings-default-app-note-macos = macOS meminta Anda mengonfirmasi setiap jenis: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP, dan AVIF.
@@ -59,7 +57,6 @@ markup-notation-circle = Lingkaran
 markup-notation-box = Kotak
 markup-tool-shapes = Bentuk
 markup-tool-text-box = Kotak teks
-markup-tool-highlight = Sorot
 markup-tool-note = Catatan
 markup-tool-sign = Tanda tangani
 markup-tool-redact = Sensor
@@ -214,7 +211,6 @@ pdf-search-match-more = { $current } dari { $total }+
 
 pdf-inspector-file = Berkas
 pdf-inspector-document = Dokumen
-pdf-inspector-pages = Halaman
 pdf-inspector-title = Judul
 pdf-inspector-author = Penulis
 pdf-inspector-subject = Subjek
@@ -320,7 +316,7 @@ pages-export-stopped = ekspor terhenti
 
 ## Start window
 
-app-start-hint = Buka atau letakkan berkas PDF, gambar, SVG, atau Markdown.
+app-start-hint = Buka berkas atau letakkan di sini.
 app-start-open = Buka berkas
 app-start-practice = Coba markah
 app-start-practice-tip = Berlatih dengan contoh PDF
@@ -348,9 +344,7 @@ app-toolbar-more = Lainnya
 
 ## File facts
 
-app-fact-name = Nama
 app-fact-folder = Folder
-app-fact-size = Ukuran
 app-fact-modified = Diubah
 app-size-bytes = { $count } byte
 app-size-kb = { $size } KB
@@ -423,12 +417,10 @@ settings-text-editor = Editor teks
 settings-editor-font-system = Fon lebar tetap sistem
 settings-vim = Gerakan Vim
 settings-vim-note = Edit dengan mode dan perintah Vim: Esc untuk mode normal, i untuk mengetik, :w untuk menyimpan.
-settings-update-held = Pembaruan menunggu sampai markah diekspor atau jendelanya ditutup.
 
 settings-appearance-system = Sistem
 settings-appearance-light = Terang
 settings-appearance-dark = Gelap
-settings-fonts = Fon
 settings-document-font = Markdown
 settings-document-font-note = Teks dokumen Markdown.
 settings-document-font-default = Bawaan
@@ -591,7 +583,6 @@ image-close-anyway = Tetap Tutup
 
 ## Markdown
 
-markdown-reading-stopped = pembacaan terhenti
 markdown-read-failed = Apochromatic tidak dapat membaca berkas ini
 markdown-draw-failed = Tidak dapat menggambar dokumen
 markdown-export-size = Seluruh dokumen, { $width } × { $height } piksel

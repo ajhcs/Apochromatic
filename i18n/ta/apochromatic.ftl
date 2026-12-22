@@ -26,10 +26,8 @@ common-save = சேமி
 
 settings-title = அமைப்புகள்
 settings-appearance = தோற்றம்
-settings-colors = வண்ணங்கள்
 settings-windows = சாளரங்கள்
 settings-default-app = இயல்புநிலைப் பயன்பாடு
-settings-default-app-label = கோப்புகளை Apochromatic மூலம் திற
 settings-default-app-note = PDFகள், படங்கள், SVG வரைபடங்கள், Markdown கோப்புகளைத் திறக்கும் பயன்பாடாக Apochromatic-ஐ அமைக்கவும்.
 settings-default-app-note-windows = Windows அதன் சொந்த அமைப்புகளில் மட்டுமே இயல்புநிலைப் பயன்பாடுகளைத் தேர்வுசெய்ய அனுமதிக்கிறது. இது அங்கே Apochromatic-இன் பக்கத்தைத் திறக்கும்.
 settings-default-app-note-macos = macOS ஒவ்வொரு வகையையும் உறுதிப்படுத்தக் கேட்கும்: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP, AVIF.
@@ -60,7 +58,6 @@ markup-notation-circle = வட்டம்
 markup-notation-box = பெட்டி
 markup-tool-shapes = வடிவங்கள்
 markup-tool-text-box = உரைப் பெட்டி
-markup-tool-highlight = தனிப்படுத்து
 markup-tool-note = குறிப்பு
 markup-tool-sign = கையொப்பமிடு
 markup-tool-redact = தகவலை மறை
@@ -218,7 +215,6 @@ pdf-search-match-more = { $total }+ இல் { $current }
 
 pdf-inspector-file = கோப்பு
 pdf-inspector-document = ஆவணம்
-pdf-inspector-pages = பக்கங்கள்
 pdf-inspector-title = தலைப்பு
 pdf-inspector-author = ஆசிரியர்
 pdf-inspector-subject = பொருள்
@@ -332,7 +328,7 @@ pages-export-stopped = ஏற்றுமதி நின்றுவிட்�
 
 ## Start window
 
-app-start-hint = PDF, படம், SVG அல்லது Markdown கோப்பைத் திறக்கவும் அல்லது இங்கே விடவும்.
+app-start-hint = ஒரு கோப்பைத் திறக்கவும் அல்லது இங்கே விடவும்.
 app-start-open = கோப்பைத் திற
 app-start-practice = மார்க்அப்பை முயல்க
 app-start-practice-tip = மாதிரி PDF கோப்பில் பயிற்சி செய்யவும்
@@ -360,9 +356,7 @@ app-toolbar-more = மேலும்
 
 ## File facts
 
-app-fact-name = பெயர்
 app-fact-folder = கோப்புறை
-app-fact-size = அளவு
 app-fact-modified = மாற்றப்பட்டது
 app-size-bytes = { $count } பைட்டுகள்
 app-size-kb = { $size } KB
@@ -435,12 +429,10 @@ settings-text-editor = உரைத் திருத்தி
 settings-editor-font-system = கணினியின் நிலையான அகல எழுத்துரு
 settings-vim = Vim மோஷன்கள்
 settings-vim-note = vim-இன் பயன்முறைகள், கட்டளைகளைக் கொண்டு திருத்தவும்: இயல்புப் பயன்முறைக்கு Esc, தட்டச்சிட i, சேமிக்க :w.
-settings-update-held = மார்க்அப் ஏற்றுமதி செய்யப்படும் வரை அல்லது அதன் சாளரம் மூடப்படும் வரை புதுப்பிப்பு காத்திருக்கும்.
 
 settings-appearance-system = கணினி
 settings-appearance-light = வெளிர்
 settings-appearance-dark = அடர்
-settings-fonts = எழுத்துருக்கள்
 settings-document-font = Markdown
 settings-document-font-note = Markdown ஆவணங்களின் உரை.
 settings-document-font-default = இயல்புநிலை
@@ -604,7 +596,6 @@ image-close-anyway = பரவாயில்லை, மூடு
 
 ## Markdown
 
-markdown-reading-stopped = படித்தல் நின்றுவிட்டது
 markdown-read-failed = Apochromatic-ஆல் இந்தக் கோப்பைப் படிக்க முடியாது
 markdown-draw-failed = ஆவணத்தை வரைய முடியவில்லை
 markdown-export-size = முழு ஆவணம், { $width } × { $height } பிக்சல்கள்

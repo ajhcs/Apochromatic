@@ -243,7 +243,7 @@
  "9601a66820d2": "Geen, sommige en alle bestandstypen van Apochromatic die met Apochromatic openen.",
  "59aeec384449": "Sneltoetsen kun je wijzigen in de tabel <code>[keys]</code> van het instellingenbestand, <code>Apochromatic.toml</code>; het venster Instellingen heeft er geen plek voor. De <a1>README</a1> toont de acties en hoe je een sneltoets schrijft. De menu's op macOS en de tips die Apochromatic toont, noemen de sneltoetsen die gelden.",
  "cef4dfdd1a38": "De zwevende knoppenbalk",
- "36e1c0ab3963": "Met ‘Knoppenbalk verbergen als de aanwijzer het venster verlaat’ aan (of de knop met het bovenpaneel aan het eind van de knoppenbalk) zweeft de knoppenbalk als afgeronde balk boven het document, en zweeft de annotatiebalk onderaan. Ze schuiven in beeld zolang de aanwijzer boven het venster is en verdwijnen als hij het verlaat, zodat het hele venster de pagina toont. Navigatiekolommen en panelen blijven er vrij van.",
+ "ea7a1380c6a2": "Met ‘Knoppenbalk verbergen als de aanwijzer het venster verlaat’ aan (of de knop met het bovenpaneel aan het eind van de knoppenbalk) zweeft de knoppenbalk als afgeronde balk boven het document, en zweeft de annotatiebalk onderaan. Ze zijn zichtbaar zolang de aanwijzer boven het venster is en verdwijnen als hij het verlaat, zodat het hele venster de pagina toont. Navigatiekolommen en panelen blijven er vrij van.",
  "e33d87bb774b": "Waar bestanden komen",
  "a7aeae28731a": "Instellingen worden bewaard in <code>Apochromatic.toml</code>, dat elke instelling bevat, ook waar Apochromatic je bestanden bewaart:",
  "bc0792d8dc81": "Systeem",

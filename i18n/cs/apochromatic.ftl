@@ -24,10 +24,8 @@ common-save = Uložit
 
 settings-title = Nastavení
 settings-appearance = Vzhled
-settings-colors = Barvy
 settings-windows = Okna
 settings-default-app = Výchozí aplikace
-settings-default-app-label = Otevírat soubory v Apochromatic
 settings-default-app-note = Nastavit Apochromatic jako aplikaci, která otevírá soubory PDF, obrázky, kresby SVG a soubory Markdown.
 settings-default-app-note-windows = Windows umožňují vybrat výchozí aplikace jen ve vlastním Nastavení. Tímto tam otevřete stránku aplikace Apochromatic.
 settings-default-app-note-macos = macOS vás požádá o potvrzení každého typu: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP a AVIF.
@@ -58,7 +56,6 @@ markup-notation-circle = Kruh
 markup-notation-box = Rámeček
 markup-tool-shapes = Tvary
 markup-tool-text-box = Textové pole
-markup-tool-highlight = Zvýraznit
 markup-tool-note = Poznámka
 markup-tool-sign = Podepsat
 markup-tool-redact = Začernit
@@ -218,7 +215,6 @@ pdf-search-match-more = { $current } z { $total }+
 
 pdf-inspector-file = Soubor
 pdf-inspector-document = Dokument
-pdf-inspector-pages = Stránky
 pdf-inspector-title = Název
 pdf-inspector-author = Autor
 pdf-inspector-subject = Předmět
@@ -348,7 +344,7 @@ pages-export-stopped = export byl přerušen
 
 ## Start window
 
-app-start-hint = Otevřete nebo sem přetáhněte soubor PDF, obrázek, SVG nebo Markdown.
+app-start-hint = Otevřete soubor nebo ho sem přetáhněte.
 app-start-open = Otevřít soubor
 app-start-practice = Zkusit anotace
 app-start-practice-tip = Vyzkoušejte si anotace na ukázkovém PDF
@@ -376,9 +372,7 @@ app-toolbar-more = Další
 
 ## File facts
 
-app-fact-name = Název
 app-fact-folder = Složka
-app-fact-size = Velikost
 app-fact-modified = Změněno
 app-size-bytes = { $count ->
     [one] { $count } bajt
@@ -456,12 +450,10 @@ settings-text-editor = Textový editor
 settings-editor-font-system = Systémové písmo s pevnou šířkou
 settings-vim = Pohyby Vim
 settings-vim-note = Upravovat pomocí režimů a příkazů editoru Vim: Esc pro normální režim, i pro psaní, :w pro uložení.
-settings-update-held = Aktualizace počká, dokud anotace nevyexportujete nebo nezavřete jejich okno.
 
 settings-appearance-system = Podle systému
 settings-appearance-light = Světlý
 settings-appearance-dark = Tmavý
-settings-fonts = Písma
 settings-document-font = Markdown
 settings-document-font-note = Text dokumentů Markdown.
 settings-document-font-default = Výchozí
@@ -627,7 +619,6 @@ image-close-anyway = Přesto zavřít
 
 ## Markdown
 
-markdown-reading-stopped = čtení bylo přerušeno
 markdown-read-failed = Apochromatic tento soubor neumí přečíst
 markdown-draw-failed = Dokument se nepodařilo vykreslit
 markdown-export-size = Celý dokument, { $width } × { $height } pixelů

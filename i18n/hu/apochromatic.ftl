@@ -24,10 +24,8 @@ common-save = Mentés
 
 settings-title = Beállítások
 settings-appearance = Megjelenés
-settings-colors = Színek
 settings-windows = Ablakok
 settings-default-app = Alapértelmezett alkalmazás
-settings-default-app-label = A fájlokat a Apochromatic nyissa meg
 settings-default-app-note = A Apochromatic legyen az az alkalmazás, amely a PDF-eket, képeket, SVG-rajzokat és Markdown-fájlokat megnyitja.
 settings-default-app-note-windows = A Windowsban az alapértelmezett alkalmazások csak a rendszer saját Beállítások alkalmazásában választhatók ki. Ez ott megnyitja a Apochromatic oldalát.
 settings-default-app-note-macos = A macOS minden típushoz megerősítést kér: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP és AVIF.
@@ -58,7 +56,6 @@ markup-notation-circle = Kör
 markup-notation-box = Keret
 markup-tool-shapes = Alakzatok
 markup-tool-text-box = Szövegdoboz
-markup-tool-highlight = Kiemelés
 markup-tool-note = Jegyzet
 markup-tool-sign = Aláírás
 markup-tool-redact = Kitakarás
@@ -216,7 +213,6 @@ pdf-search-match-more = { $current } / { $total }+
 
 pdf-inspector-file = Fájl
 pdf-inspector-document = Dokumentum
-pdf-inspector-pages = Oldalak
 pdf-inspector-title = Cím
 pdf-inspector-author = Szerző
 pdf-inspector-subject = Tárgy
@@ -330,7 +326,7 @@ pages-export-stopped = az exportálás leállt
 
 ## Start window
 
-app-start-hint = Nyisson meg vagy húzzon ide egy PDF-, kép-, SVG- vagy Markdown-fájlt.
+app-start-hint = Nyisson meg egy fájlt, vagy húzza ide.
 app-start-open = Fájl megnyitása
 app-start-practice = Jelölés kipróbálása
 app-start-practice-tip = Gyakoroljon egy minta PDF-fájlon
@@ -358,9 +354,7 @@ app-toolbar-more = Továbbiak
 
 ## File facts
 
-app-fact-name = Név
 app-fact-folder = Mappa
-app-fact-size = Méret
 app-fact-modified = Módosítva
 app-size-bytes = { $count } bájt
 app-size-kb = { $size } KB
@@ -433,12 +427,10 @@ settings-text-editor = Szövegszerkesztő
 settings-editor-font-system = Rendszer fix szélességű betűtípusa
 settings-vim = Vim-mozgások
 settings-vim-note = Szerkesztés a Vim módjaival és parancsaival: Esc a normál módhoz, i a gépeléshez, :w a mentéshez.
-settings-update-held = A frissítés megvárja, amíg a jelöléseket exportálja vagy bezárja az ablakukat.
 
 settings-appearance-system = Rendszer
 settings-appearance-light = Világos
 settings-appearance-dark = Sötét
-settings-fonts = Betűtípusok
 settings-document-font = Markdown
 settings-document-font-note = A Markdown-dokumentumok szövege.
 settings-document-font-default = Alapértelmezett
@@ -602,7 +594,6 @@ image-close-anyway = Bezárás mindenképp
 
 ## Markdown
 
-markdown-reading-stopped = az olvasás leállt
 markdown-read-failed = A Apochromatic nem tudja beolvasni ezt a fájlt
 markdown-draw-failed = Nem sikerült megjeleníteni a dokumentumot
 markdown-export-size = A teljes dokumentum, { $width } × { $height } képpont

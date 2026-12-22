@@ -243,7 +243,7 @@
  "9601a66820d2": "Tiada, sebahagian dan semua jenis fail Apochromatic dibuka dengan Apochromatic.",
  "59aeec384449": "Pintasan papan kekunci boleh diubah dalam jadual <code>[keys]</code> fail tetapan, <code>Apochromatic.toml</code>; dialog Tetapan tidak menyediakan tempat untuknya. <a1>README</a1> menyenaraikan tindakan dan cara menulis pintasan. Menu pada macOS dan petunjuk yang dipaparkan Apochromatic menamakan pintasan yang sedang berkuat kuasa.",
  "cef4dfdd1a38": "Bar alat terapung",
- "36e1c0ab3963": "Dengan “Sembunyikan bar alat apabila penuding beredar” dihidupkan (atau butang panel atas di hujung bar alat), bar alat terapung di atas dokumen sebagai bar bulat, dan bar penandaan terapung di sepanjang bahagian bawah. Kedua-duanya menggelongsor masuk semasa penuding berada di atas tetingkap dan hilang apabila penuding beredar, jadi seluruh tetingkap memaparkan halaman. Bar sisi dan panel tidak dilindungi olehnya.",
+ "ea7a1380c6a2": "Dengan “Sembunyikan bar alat apabila penuding beredar” dihidupkan (atau butang panel atas di hujung bar alat), bar alat terapung di atas dokumen sebagai bar bulat, dan bar penandaan terapung di sepanjang bahagian bawah. Kedua-duanya muncul semasa penuding berada di atas tetingkap dan hilang apabila penuding beredar, jadi seluruh tetingkap memaparkan halaman. Bar sisi dan panel tidak dilindungi olehnya.",
  "e33d87bb774b": "Tempat fail disimpan",
  "a7aeae28731a": "Tetapan disimpan dalam <code>Apochromatic.toml</code>, yang menyenaraikan setiap tetapan, termasuk tempat Apochromatic menyimpan fail anda:",
  "bc0792d8dc81": "Sistem",

@@ -24,10 +24,8 @@ common-save = Salvează
 
 settings-title = Configurări
 settings-appearance = Aspect
-settings-colors = Culori
 settings-windows = Ferestre
 settings-default-app = Aplicație implicită
-settings-default-app-label = Deschide fișierele cu Apochromatic
 settings-default-app-note = Fă din Apochromatic aplicația care deschide PDF-uri, imagini, desene SVG și fișiere Markdown.
 settings-default-app-note-windows = Windows îți permite să alegi aplicațiile implicite doar în propriile Setări. Butonul deschide acolo pagina Apochromatic.
 settings-default-app-note-macos = macOS îți cere să confirmi fiecare tip: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP și AVIF.
@@ -58,7 +56,6 @@ markup-notation-circle = Cerc
 markup-notation-box = Chenar
 markup-tool-shapes = Forme
 markup-tool-text-box = Casetă de text
-markup-tool-highlight = Evidențiază
 markup-tool-note = Notă
 markup-tool-sign = Semnează
 markup-tool-redact = Înnegrește
@@ -217,7 +214,6 @@ pdf-search-match-more = { $current } din { $total }+
 
 pdf-inspector-file = Fișier
 pdf-inspector-document = Document
-pdf-inspector-pages = Pagini
 pdf-inspector-title = Titlu
 pdf-inspector-author = Autor
 pdf-inspector-subject = Subiect
@@ -341,7 +337,7 @@ pages-export-stopped = exportul s-a oprit
 
 ## Start window
 
-app-start-hint = Deschide sau trage aici un fișier PDF, o imagine, un desen SVG sau un fișier Markdown.
+app-start-hint = Deschide un fișier sau trage-l aici.
 app-start-open = Deschide fișierul
 app-start-practice = Încearcă marcajele
 app-start-practice-tip = Exersează pe un PDF de exemplu
@@ -369,9 +365,7 @@ app-toolbar-more = Mai multe
 
 ## File facts
 
-app-fact-name = Nume
 app-fact-folder = Dosar
-app-fact-size = Dimensiune
 app-fact-modified = Modificat
 app-size-bytes = { $count ->
     [one] { $count } octet
@@ -448,12 +442,10 @@ settings-text-editor = Editor de text
 settings-editor-font-system = Fontul cu lățime fixă al sistemului
 settings-vim = Mișcări Vim
 settings-vim-note = Editează cu modurile și comenzile vim: Esc pentru modul normal, i pentru a scrie, :w pentru a salva.
-settings-update-held = Actualizarea așteaptă până când marcajele sunt exportate sau fereastra lor este închisă.
 
 settings-appearance-system = Sistem
 settings-appearance-light = Luminos
 settings-appearance-dark = Întunecat
-settings-fonts = Fonturi
 settings-document-font = Markdown
 settings-document-font-note = Textul documentelor Markdown.
 settings-document-font-default = Implicit
@@ -617,7 +609,6 @@ image-close-anyway = Închide oricum
 
 ## Markdown
 
-markdown-reading-stopped = citirea s-a oprit
 markdown-read-failed = Apochromatic nu poate citi acest fișier
 markdown-draw-failed = Documentul nu a putut fi desenat
 markdown-export-size = Întregul document, { $width } × { $height } pixeli

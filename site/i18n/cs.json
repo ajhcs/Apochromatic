@@ -243,7 +243,7 @@
  "9601a66820d2": "Žádný, některé a všechny typy souborů Apochromatic otevírané v Apochromatic.",
  "59aeec384449": "Klávesové zkratky lze změnit v tabulce <code>[keys]</code> souboru nastavení <code>Apochromatic.toml</code>; dialog Nastavení pro ně místo nemá. <a1>README</a1> uvádí akce a způsob zápisu zkratky. Nabídky v macOS a nápovědy, které Apochromatic zobrazuje, uvádějí platné zkratky.",
  "cef4dfdd1a38": "Plovoucí panel nástrojů",
- "36e1c0ab3963": "Když je zapnuté „Skrýt panel nástrojů, když ukazatel opustí okno“ (nebo tlačítko horního panelu na konci panelu nástrojů), panel nástrojů plave nad dokumentem jako zaoblená lišta a panel Anotace plave u dolního okraje. Vysunou se, když je ukazatel nad oknem, a zmizí, když okno opustí, takže celé okno ukazuje stránku. Postranní panely a panely se jim vyhýbají.",
+ "ea7a1380c6a2": "Když je zapnuté „Skrýt panel nástrojů, když ukazatel opustí okno“ (nebo tlačítko horního panelu na konci panelu nástrojů), panel nástrojů plave nad dokumentem jako zaoblená lišta a panel Anotace plave u dolního okraje. Zobrazí se, když je ukazatel nad oknem, a zmizí, když okno opustí, takže celé okno ukazuje stránku. Postranní panely a panely se jim vyhýbají.",
  "e33d87bb774b": "Kam se ukládají soubory",
  "a7aeae28731a": "Nastavení se uchovává v souboru <code>Apochromatic.toml</code>, který uvádí všechna nastavení, včetně toho, kde Apochromatic uchovává vaše soubory:",
  "bc0792d8dc81": "Systém",

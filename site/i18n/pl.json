@@ -243,7 +243,7 @@
  "9601a66820d2": "Żaden, część i wszystkie typy plików Apochromatic otwierane w Apochromatic.",
  "59aeec384449": "Skróty klawiszowe można zmienić w tabeli <code>[keys]</code> pliku ustawień <code>Apochromatic.toml</code>; okno Ustawień nie ma na nie miejsca. <a1>README</a1> wymienia działania i opisuje, jak zapisać skrót. Menu w macOS i podpowiedzi Apochromatic podają obowiązujące skróty.",
  "cef4dfdd1a38": "Pływający pasek narzędzi",
- "36e1c0ab3963": "Gdy opcja „Ukrywaj pasek narzędzi, gdy wskaźnik opuści okno” jest włączona (albo przycisk górnego panelu na końcu paska narzędzi), pasek narzędzi unosi się nad dokumentem jako zaokrąglony pasek, a pasek oznaczeń unosi się przy dolnej krawędzi. Wsuwają się, gdy wskaźnik jest nad oknem, i znikają, gdy je opuści, więc całe okno pokazuje stronę. Paski boczne i panele ich nie zasłaniają.",
+ "ea7a1380c6a2": "Gdy opcja „Ukrywaj pasek narzędzi, gdy wskaźnik opuści okno” jest włączona (albo przycisk górnego panelu na końcu paska narzędzi), pasek narzędzi unosi się nad dokumentem jako zaokrąglony pasek, a pasek oznaczeń unosi się przy dolnej krawędzi. Pojawiają się, gdy wskaźnik jest nad oknem, i znikają, gdy je opuści, więc całe okno pokazuje stronę. Paski boczne i panele ich nie zasłaniają.",
  "e33d87bb774b": "Gdzie trafiają pliki",
  "a7aeae28731a": "Ustawienia są przechowywane w <code>Apochromatic.toml</code>, który wymienia każde ustawienie, w tym miejsca, w których Apochromatic trzyma Twoje pliki:",
  "bc0792d8dc81": "System",

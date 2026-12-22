@@ -25,10 +25,8 @@ common-save = 保存
 
 settings-title = 設定
 settings-appearance = 外観
-settings-colors = カラー
 settings-windows = ウインドウ
 settings-default-app = デフォルトのアプリ
-settings-default-app-label = Apochromaticでファイルを開く
 settings-default-app-note = PDF、画像、SVG図形、MarkdownファイルをApochromaticで開くようにします。
 settings-default-app-note-windows = Windowsでは、デフォルトのアプリはWindowsの設定でのみ選べます。ここからその設定のApochromaticのページを開きます。
 settings-default-app-note-macos = macOSは種類ごとに確認を求めます: PDF、PNG、JPEG、HEIC、GIF、TIFF、WebP、AVIF。
@@ -59,8 +57,6 @@ markup-notation-circle = 円
 markup-notation-box = 枠
 markup-tool-shapes = 図形
 markup-tool-text-box = テキストボックス
-# The button that opens the menu of highlight, underline and strikethrough.
-markup-tool-highlight = ハイライト
 markup-tool-note = メモ
 # Opens the menu of saved signatures (a verb).
 markup-tool-sign = 署名
@@ -261,7 +257,6 @@ pdf-search-match-more = { $current }/{ $total }+
 # Inspector: section headings.
 pdf-inspector-file = ファイル
 pdf-inspector-document = 書類
-pdf-inspector-pages = ページ
 # Inspector: fact labels and values.
 pdf-inspector-title = タイトル
 pdf-inspector-author = 作成者
@@ -370,7 +365,7 @@ pages-export-stopped = 書き出しが中断されました
 ## Start window
 
 # Under the app name in a window with no file open.
-app-start-hint = PDF、画像、SVG、Markdownファイルを開くか、ドロップしてください。
+app-start-hint = ファイルを開くか、ここにドロップしてください。
 app-start-open = ファイルを開く
 app-start-practice = マークアップを試す
 app-start-practice-tip = サンプルPDFで練習する
@@ -404,9 +399,7 @@ app-toolbar-more = その他
 ## File facts
 
 # Labels in a file's inspector.
-app-fact-name = 名前
 app-fact-folder = フォルダ
-app-fact-size = サイズ
 app-fact-modified = 変更日
 # File sizes; $size is a number such as 1.5 or 73.
 app-size-bytes = { $count }バイト
@@ -494,12 +487,10 @@ settings-editor-font-system = システムの等幅フォント
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Vimモーション
 settings-vim-note = Vimのモードとコマンドで編集します：Escでノーマルモード、iで入力、:wで保存。
-settings-update-held = マークアップを書き出すか、そのウインドウを閉じるまで、アップデートは待機します。
 
 settings-appearance-system = システム
 settings-appearance-light = ライト
 settings-appearance-dark = ダーク
-settings-fonts = フォント
 settings-document-font = Markdown
 settings-document-font-note = Markdown文書の本文。
 settings-document-font-default = デフォルト
@@ -695,8 +686,6 @@ image-close-anyway = このまま閉じる
 
 ## Markdown
 
-# Shown if reading the file ends unexpectedly.
-markdown-reading-stopped = 読み込みが中断されました
 markdown-read-failed = Apochromaticではこのファイルを読み込めません
 markdown-draw-failed = 書類を描画できませんでした
 # Under the export's size choices.

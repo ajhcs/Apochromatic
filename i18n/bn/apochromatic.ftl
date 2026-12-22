@@ -25,10 +25,8 @@ common-save = সংরক্ষণ করুন
 
 settings-title = সেটিংস
 settings-appearance = চেহারা
-settings-colors = রং
 settings-windows = উইন্ডো
 settings-default-app = ডিফল্ট অ্যাপ
-settings-default-app-label = Apochromatic দিয়ে ফাইল খুলুন
 settings-default-app-note = PDF, ছবি, SVG অঙ্কন এবং Markdown ফাইল খোলার অ্যাপ হিসেবে Apochromatic-কে সেট করুন।
 settings-default-app-note-windows = Windows শুধু নিজের সেটিংসেই ডিফল্ট অ্যাপ বেছে নিতে দেয়। এটি সেখানে Apochromatic-এর পৃষ্ঠা খোলে।
 settings-default-app-note-macos = macOS প্রতিটি ধরনের জন্য আপনার নিশ্চিতকরণ চায়: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP এবং AVIF।
@@ -59,7 +57,6 @@ markup-notation-circle = বৃত্ত
 markup-notation-box = বাক্স
 markup-tool-shapes = আকৃতি
 markup-tool-text-box = টেক্সট বক্স
-markup-tool-highlight = হাইলাইট করুন
 markup-tool-note = নোট
 markup-tool-sign = স্বাক্ষর করুন
 markup-tool-redact = তথ্য গোপন করুন
@@ -217,7 +214,6 @@ pdf-search-match-more = { $total }+টির মধ্যে { $current }
 
 pdf-inspector-file = ফাইল
 pdf-inspector-document = নথি
-pdf-inspector-pages = পৃষ্ঠা
 pdf-inspector-title = শিরোনাম
 pdf-inspector-author = লেখক
 pdf-inspector-subject = বিষয়
@@ -331,7 +327,7 @@ pages-export-stopped = রপ্তানি থেমে গেছে
 
 ## Start window
 
-app-start-hint = একটি PDF, ছবি, SVG বা Markdown ফাইল খুলুন অথবা এখানে ছেড়ে দিন।
+app-start-hint = একটি ফাইল খুলুন অথবা এখানে ছেড়ে দিন।
 app-start-open = ফাইল খুলুন
 app-start-practice = মার্কআপ করে দেখুন
 app-start-practice-tip = নমুনা PDF-এ অনুশীলন করুন
@@ -359,9 +355,7 @@ app-toolbar-more = আরও
 
 ## File facts
 
-app-fact-name = নাম
 app-fact-folder = ফোল্ডার
-app-fact-size = আকার
 app-fact-modified = পরিবর্তিত
 app-size-bytes = { $count } বাইট
 app-size-kb = { $size } KB
@@ -434,12 +428,10 @@ settings-text-editor = টেক্সট এডিটর
 settings-editor-font-system = সিস্টেমের নির্দিষ্ট-প্রস্থের ফন্ট
 settings-vim = Vim মোশন
 settings-vim-note = Vim-এর মোড ও কমান্ড দিয়ে সম্পাদনা করুন: নরমাল মোডের জন্য Esc, টাইপ করতে i, সংরক্ষণ করতে :w।
-settings-update-held = মার্কআপ রপ্তানি করা বা তার উইন্ডো বন্ধ না হওয়া পর্যন্ত আপডেট অপেক্ষা করবে।
 
 settings-appearance-system = সিস্টেম
 settings-appearance-light = হালকা
 settings-appearance-dark = গাঢ়
-settings-fonts = ফন্ট
 settings-document-font = Markdown
 settings-document-font-note = Markdown নথির লেখা।
 settings-document-font-default = ডিফল্ট
@@ -603,7 +595,6 @@ image-close-anyway = তবুও বন্ধ করুন
 
 ## Markdown
 
-markdown-reading-stopped = পড়া থেমে গেছে
 markdown-read-failed = Apochromatic এই ফাইলটি পড়তে পারে না
 markdown-draw-failed = নথিটি আঁকা যায়নি
 markdown-export-size = পুরো নথি, { $width } × { $height } পিক্সেল

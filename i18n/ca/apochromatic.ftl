@@ -24,10 +24,8 @@ common-save = Desa
 
 settings-title = Configuració
 settings-appearance = Aparença
-settings-colors = Colors
 settings-windows = Finestres
 settings-default-app = Aplicació per defecte
-settings-default-app-label = Obre els fitxers amb el Apochromatic
 settings-default-app-note = Fes que el Apochromatic sigui l'aplicació que obre els PDF, les imatges, els dibuixos SVG i els fitxers Markdown.
 settings-default-app-note-windows = El Windows només et deixa triar les aplicacions per defecte a la seva pròpia Configuració. Això hi obre la pàgina del Apochromatic.
 settings-default-app-note-macos = El macOS et demana que confirmis cada tipus: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP i AVIF.
@@ -58,7 +56,6 @@ markup-notation-circle = Cercle
 markup-notation-box = Marc
 markup-tool-shapes = Formes
 markup-tool-text-box = Quadre de text
-markup-tool-highlight = Ressalta
 markup-tool-note = Nota
 markup-tool-sign = Signa
 markup-tool-redact = Censura
@@ -216,7 +213,6 @@ pdf-search-match-more = { $current } de { $total }+
 
 pdf-inspector-file = Fitxer
 pdf-inspector-document = Document
-pdf-inspector-pages = Pàgines
 pdf-inspector-title = Títol
 pdf-inspector-author = Autor
 pdf-inspector-subject = Assumpte
@@ -333,7 +329,7 @@ pages-export-stopped = l'exportació s'ha aturat
 
 ## Start window
 
-app-start-hint = Obre o deixa anar aquí un fitxer PDF, una imatge, un dibuix SVG o un fitxer Markdown.
+app-start-hint = Obre un fitxer o deixa'l anar aquí.
 app-start-open = Obre un fitxer
 app-start-practice = Prova les marques
 app-start-practice-tip = Practica amb un PDF de mostra
@@ -361,9 +357,7 @@ app-toolbar-more = Més
 
 ## File facts
 
-app-fact-name = Nom
 app-fact-folder = Carpeta
-app-fact-size = Mida
 app-fact-modified = Modificació
 app-size-bytes = { $count ->
     [one] { $count } byte
@@ -439,12 +433,10 @@ settings-text-editor = Editor de text
 settings-editor-font-system = Tipus de lletra d'amplada fixa del sistema
 settings-vim = Moviments del Vim
 settings-vim-note = Edita amb els modes i les ordres del Vim: Esc per al mode normal, i per escriure, :w per desar.
-settings-update-held = L'actualització espera que s'exportin les marques o que se'n tanqui la finestra.
 
 settings-appearance-system = Sistema
 settings-appearance-light = Clar
 settings-appearance-dark = Fosc
-settings-fonts = Tipus de lletra
 settings-document-font = Markdown
 settings-document-font-note = El text dels documents Markdown.
 settings-document-font-default = Per defecte
@@ -608,7 +600,6 @@ image-close-anyway = Tanca igualment
 
 ## Markdown
 
-markdown-reading-stopped = la lectura s'ha aturat
 markdown-read-failed = El Apochromatic no pot llegir aquest fitxer
 markdown-draw-failed = No s'ha pogut dibuixar el document
 markdown-export-size = Tot el document, { $width } × { $height } píxels

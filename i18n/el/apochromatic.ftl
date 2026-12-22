@@ -24,10 +24,8 @@ common-save = Αποθήκευση
 
 settings-title = Ρυθμίσεις
 settings-appearance = Εμφάνιση
-settings-colors = Χρώματα
 settings-windows = Παράθυρα
 settings-default-app = Προεπιλεγμένη εφαρμογή
-settings-default-app-label = Άνοιγμα αρχείων με το Apochromatic
 settings-default-app-note = Ορισμός του Apochromatic ως της εφαρμογής που ανοίγει αρχεία PDF, εικόνες, σχέδια SVG και αρχεία Markdown.
 settings-default-app-note-windows = Στα Windows οι προεπιλεγμένες εφαρμογές ορίζονται μόνο από τις Ρυθμίσεις του συστήματος. Με αυτό ανοίγει εκεί η σελίδα του Apochromatic.
 settings-default-app-note-macos = Το macOS ζητά επιβεβαίωση για κάθε τύπο: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP και AVIF.
@@ -58,7 +56,6 @@ markup-notation-circle = Κύκλος
 markup-notation-box = Πλαίσιο
 markup-tool-shapes = Σχήματα
 markup-tool-text-box = Πλαίσιο κειμένου
-markup-tool-highlight = Επισήμανση
 markup-tool-note = Σημείωση
 markup-tool-sign = Υπογραφή
 markup-tool-redact = Απόκρυψη
@@ -216,7 +213,6 @@ pdf-search-match-more = { $current } από { $total }+
 
 pdf-inspector-file = Αρχείο
 pdf-inspector-document = Έγγραφο
-pdf-inspector-pages = Σελίδες
 pdf-inspector-title = Τίτλος
 pdf-inspector-author = Συντάκτης
 pdf-inspector-subject = Θέμα
@@ -330,7 +326,7 @@ pages-export-stopped = η εξαγωγή διακόπηκε
 
 ## Start window
 
-app-start-hint = Ανοίξτε ή αφήστε εδώ ένα αρχείο PDF, εικόνας, SVG ή Markdown.
+app-start-hint = Ανοίξτε ένα αρχείο ή αφήστε το εδώ.
 app-start-open = Άνοιγμα αρχείου
 app-start-practice = Δοκιμή σήμανσης
 app-start-practice-tip = Εξασκηθείτε σε ένα δείγμα PDF
@@ -358,9 +354,7 @@ app-toolbar-more = Περισσότερα
 
 ## File facts
 
-app-fact-name = Όνομα
 app-fact-folder = Φάκελος
-app-fact-size = Μέγεθος
 app-fact-modified = Τροποποίηση
 app-size-bytes = { $count } byte
 app-size-kb = { $size } KB
@@ -433,12 +427,10 @@ settings-text-editor = Επεξεργαστής κειμένου
 settings-editor-font-system = Γραμματοσειρά σταθερού πλάτους του συστήματος
 settings-vim = Κινήσεις Vim
 settings-vim-note = Επεξεργασία με τις λειτουργίες και τις εντολές του Vim: Esc για την κανονική λειτουργία, i για πληκτρολόγηση, :w για αποθήκευση.
-settings-update-held = Η ενημέρωση περιμένει μέχρι να εξαχθεί η σήμανση ή να κλείσει το παράθυρό της.
 
 settings-appearance-system = Σύστημα
 settings-appearance-light = Φωτεινή
 settings-appearance-dark = Σκούρα
-settings-fonts = Γραμματοσειρές
 settings-document-font = Markdown
 settings-document-font-note = Το κείμενο των εγγράφων Markdown.
 settings-document-font-default = Προεπιλογή
@@ -602,7 +594,6 @@ image-close-anyway = Κλείσιμο παρ’ όλα αυτά
 
 ## Markdown
 
-markdown-reading-stopped = η ανάγνωση διακόπηκε
 markdown-read-failed = Το Apochromatic δεν μπορεί να διαβάσει αυτό το αρχείο
 markdown-draw-failed = Δεν ήταν δυνατή η σχεδίαση του εγγράφου
 markdown-export-size = Ολόκληρο το έγγραφο, { $width } × { $height } εικονοστοιχεία

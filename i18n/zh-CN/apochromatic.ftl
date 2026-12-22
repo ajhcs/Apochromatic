@@ -25,10 +25,8 @@ common-save = 保存
 
 settings-title = 设置
 settings-appearance = 外观
-settings-colors = 颜色
 settings-windows = 窗口
 settings-default-app = 默认应用
-settings-default-app-label = 用 Apochromatic 打开文件
 settings-default-app-note = 让 Apochromatic 成为打开 PDF、图像、SVG 图形和 Markdown 文件的应用。
 settings-default-app-note-windows = Windows 只允许在其自身的“设置”中选择默认应用。此按钮会在那里打开 Apochromatic 的页面。
 settings-default-app-note-macos = macOS 会要求逐一确认每种类型：PDF、PNG、JPEG、HEIC、GIF、TIFF、WebP 和 AVIF。
@@ -59,8 +57,6 @@ markup-notation-circle = 圆圈
 markup-notation-box = 方框
 markup-tool-shapes = 形状
 markup-tool-text-box = 文本框
-# The button that opens the menu of highlight, underline and strikethrough.
-markup-tool-highlight = 高亮
 markup-tool-note = 备注
 # Opens the menu of saved signatures (a verb).
 markup-tool-sign = 签名
@@ -261,7 +257,6 @@ pdf-search-match-more = { $current } / { $total }+
 # Inspector: section headings.
 pdf-inspector-file = 文件
 pdf-inspector-document = 文档
-pdf-inspector-pages = 页面
 # Inspector: fact labels and values.
 pdf-inspector-title = 标题
 pdf-inspector-author = 作者
@@ -370,7 +365,7 @@ pages-export-stopped = 导出已中断
 ## Start window
 
 # Under the app name in a window with no file open.
-app-start-hint = 打开或拖入 PDF、图像、SVG 或 Markdown 文件。
+app-start-hint = 打开文件，或将文件拖到此处。
 app-start-open = 打开文件
 app-start-practice = 试用标记
 app-start-practice-tip = 在示例 PDF 上练习
@@ -404,9 +399,7 @@ app-toolbar-more = 更多
 ## File facts
 
 # Labels in a file's inspector.
-app-fact-name = 名称
 app-fact-folder = 文件夹
-app-fact-size = 大小
 app-fact-modified = 修改时间
 # File sizes; $size is a number such as 1.5 or 73.
 app-size-bytes = { $count } 字节
@@ -494,12 +487,10 @@ settings-editor-font-system = 系统等宽字体
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Vim 操作
 settings-vim-note = 使用 vim 的模式和命令编辑：Esc 进入普通模式，i 输入文本，:w 保存。
-settings-update-held = 更新会等到标记导出或其窗口关闭后再进行。
 
 settings-appearance-system = 系统
 settings-appearance-light = 浅色
 settings-appearance-dark = 深色
-settings-fonts = 字体
 settings-document-font = Markdown
 settings-document-font-note = Markdown 文档的正文。
 settings-document-font-default = 默认
@@ -695,8 +686,6 @@ image-close-anyway = 仍然关闭
 
 ## Markdown
 
-# Shown if reading the file ends unexpectedly.
-markdown-reading-stopped = 读取已中断
 markdown-read-failed = Apochromatic 无法读取此文件
 markdown-draw-failed = 无法绘制文档
 # Under the export's size choices.

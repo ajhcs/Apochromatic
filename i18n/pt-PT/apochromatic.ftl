@@ -25,10 +25,8 @@ common-save = Guardar
 
 settings-title = Definições
 settings-appearance = Aspeto
-settings-colors = Cores
 settings-windows = Janelas
 settings-default-app = Aplicação predefinida
-settings-default-app-label = Abrir ficheiros com o Apochromatic
 settings-default-app-note = Torne o Apochromatic a aplicação que abre PDF, imagens, desenhos SVG e ficheiros Markdown.
 settings-default-app-note-windows = O Windows só permite escolher as aplicações predefinidas nas suas próprias Definições. Este botão abre lá a página do Apochromatic.
 settings-default-app-note-macos = O macOS pede que confirme cada tipo: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP e AVIF.
@@ -59,7 +57,6 @@ markup-notation-circle = Círculo
 markup-notation-box = Moldura
 markup-tool-shapes = Formas
 markup-tool-text-box = Caixa de texto
-markup-tool-highlight = Realçar
 markup-tool-note = Nota
 markup-tool-sign = Assinar
 markup-tool-redact = Rasurar
@@ -217,7 +214,6 @@ pdf-search-match-more = { $current } de { $total }+
 
 pdf-inspector-file = Ficheiro
 pdf-inspector-document = Documento
-pdf-inspector-pages = Páginas
 pdf-inspector-title = Título
 pdf-inspector-author = Autor
 pdf-inspector-subject = Assunto
@@ -334,7 +330,7 @@ pages-export-stopped = a exportação foi interrompida
 
 ## Start window
 
-app-start-hint = Abra ou largue aqui um ficheiro PDF, de imagem, SVG ou Markdown.
+app-start-hint = Abra um ficheiro ou largue-o aqui.
 app-start-open = Abrir ficheiro
 app-start-practice = Testar marcações
 app-start-practice-tip = Pratique num PDF de exemplo
@@ -362,9 +358,7 @@ app-toolbar-more = Mais
 
 ## File facts
 
-app-fact-name = Nome
 app-fact-folder = Pasta
-app-fact-size = Tamanho
 app-fact-modified = Modificação
 app-size-bytes = { $count ->
     [one] { $count } byte
@@ -440,12 +434,10 @@ settings-text-editor = Editor de texto
 settings-editor-font-system = Tipo de letra monoespaçado do sistema
 settings-vim = Movimentos do Vim
 settings-vim-note = Edite com os modos e comandos do vim: Esc para o modo normal, i para escrever, :w para guardar.
-settings-update-held = A atualização aguarda até as marcações serem exportadas ou a respetiva janela ser fechada.
 
 settings-appearance-system = Sistema
 settings-appearance-light = Claro
 settings-appearance-dark = Escuro
-settings-fonts = Tipos de letra
 settings-document-font = Markdown
 settings-document-font-note = O texto dos documentos Markdown.
 settings-document-font-default = Predefinido
@@ -609,7 +601,6 @@ image-close-anyway = Fechar mesmo assim
 
 ## Markdown
 
-markdown-reading-stopped = a leitura foi interrompida
 markdown-read-failed = O Apochromatic não consegue ler este ficheiro
 markdown-draw-failed = Não foi possível desenhar o documento
 markdown-export-size = O documento inteiro, { $width } × { $height } píxeis

@@ -243,7 +243,7 @@
  "9601a66820d2": "Apochromatic'in dosya türlerinden hiçbiri, bazıları ve tümü Apochromatic ile açılıyor.",
  "59aeec384449": "Klavye kısayolları, ayar dosyası <code>Apochromatic.toml</code> içindeki <code>[keys]</code> tablosunda değiştirilebilir; Ayarlar iletişim kutusunda bunlar için bir yer yoktur. <a1>README</a1>, eylemleri ve bir kısayolun nasıl yazılacağını listeler. macOS'taki menüler ve Apochromatic'in gösterdiği ipuçları geçerli kısayolları belirtir.",
  "cef4dfdd1a38": "Yüzen araç çubuğu",
- "36e1c0ab3963": "“İşaretçi ayrılınca araç çubuğunu gizle” açıkken (veya araç çubuğunun sonundaki üst panel düğmesiyle) araç çubuğu belgenin üzerinde yuvarlak bir çubuk olarak yüzer, işaretleme çubuğu da alt kenar boyunca yüzer. İşaretçi pencerenin üzerindeyken kayarak gelir, ayrılınca kaybolurlar; böylece pencerenin tamamı sayfayı gösterir. Kenar çubukları ve paneller onların altında kalmaz.",
+ "ea7a1380c6a2": "“İşaretçi ayrılınca araç çubuğunu gizle” açıkken (veya araç çubuğunun sonundaki üst panel düğmesiyle) araç çubuğu belgenin üzerinde yuvarlak bir çubuk olarak yüzer, işaretleme çubuğu da alt kenar boyunca yüzer. İşaretçi pencerenin üzerindeyken görünür, ayrılınca kaybolurlar; böylece pencerenin tamamı sayfayı gösterir. Kenar çubukları ve paneller onların altında kalmaz.",
  "e33d87bb774b": "Dosyaların yeri",
  "a7aeae28731a": "Ayarlar, Apochromatic'in dosyalarınızı nerede tuttuğu dahil her ayarı listeleyen <code>Apochromatic.toml</code> dosyasında saklanır:",
  "bc0792d8dc81": "Sistem",

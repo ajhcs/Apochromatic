@@ -243,7 +243,7 @@
  "9601a66820d2": "Keine, einige und alle Dateitypen von Apochromatic öffnen sich mit Apochromatic.",
  "59aeec384449": "Tastenkürzel lassen sich in der Tabelle <code>[keys]</code> der Einstellungsdatei <code>Apochromatic.toml</code> ändern; im Einstellungsdialog gibt es dafür keinen Platz. Die <a1>README</a1> listet die Aktionen und wie man ein Kürzel schreibt. Die Menüs unter macOS und die Hinweise von Apochromatic nennen die gültigen Kürzel.",
  "cef4dfdd1a38": "Die schwebende Symbolleiste",
- "36e1c0ab3963": "Mit „Symbolleiste ausblenden, wenn der Zeiger das Fenster verlässt“ (oder der Taste mit der oberen Leiste am Ende der Symbolleiste) schwebt die Symbolleiste als abgerundete Leiste über dem Dokument, und die Markierungssymbolleiste schwebt unten. Sie gleiten herein, solange der Zeiger über dem Fenster ist, und verschwinden, wenn er es verlässt, sodass das ganze Fenster die Seite zeigt. Seitenleisten und Bereiche halten sich von ihnen frei.",
+ "ea7a1380c6a2": "Mit „Symbolleiste ausblenden, wenn der Zeiger das Fenster verlässt“ (oder der Taste mit der oberen Leiste am Ende der Symbolleiste) schwebt die Symbolleiste als abgerundete Leiste über dem Dokument, und die Markierungssymbolleiste schwebt unten. Sie sind zu sehen, solange der Zeiger über dem Fenster ist, und verschwinden, wenn er es verlässt, sodass das ganze Fenster die Seite zeigt. Seitenleisten und Bereiche halten sich von ihnen frei.",
  "e33d87bb774b": "Wo Dateien landen",
  "a7aeae28731a": "Die Einstellungen liegen in <code>Apochromatic.toml</code>, die jede Einstellung enthält, auch, wo Apochromatic Ihre Dateien aufbewahrt:",
  "bc0792d8dc81": "System",

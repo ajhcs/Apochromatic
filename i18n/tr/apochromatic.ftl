@@ -25,10 +25,8 @@ common-save = Kaydet
 
 settings-title = Ayarlar
 settings-appearance = Görünüm
-settings-colors = Renkler
 settings-windows = Pencereler
 settings-default-app = Varsayılan uygulama
-settings-default-app-label = Dosyaları Apochromatic ile aç
 settings-default-app-note = PDF'leri, görüntüleri, SVG çizimlerini ve Markdown dosyalarını açan uygulama Apochromatic olsun.
 settings-default-app-note-windows = Windows varsayılan uygulamaları yalnızca kendi Ayarlar'ında seçmenize izin verir. Bu, orada Apochromatic'in sayfasını açar.
 settings-default-app-note-macos = macOS her tür için onay ister: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP ve AVIF.
@@ -59,8 +57,6 @@ markup-notation-circle = Daire
 markup-notation-box = Çerçeve
 markup-tool-shapes = Şekiller
 markup-tool-text-box = Metin kutusu
-# The button that opens the menu of highlight, underline and strikethrough.
-markup-tool-highlight = Vurgula
 markup-tool-note = Not
 # Opens the menu of saved signatures (a verb).
 markup-tool-sign = İmzala
@@ -264,7 +260,6 @@ pdf-search-match-more = { $current } / { $total }+
 # Inspector: section headings.
 pdf-inspector-file = Dosya
 pdf-inspector-document = Belge
-pdf-inspector-pages = Sayfalar
 # Inspector: fact labels and values.
 pdf-inspector-title = Başlık
 pdf-inspector-author = Yazar
@@ -397,7 +392,7 @@ pages-export-stopped = dışa aktarma durdu
 ## Start window
 
 # Under the app name in a window with no file open.
-app-start-hint = Bir PDF, resim, SVG veya Markdown dosyası açın ya da buraya bırakın.
+app-start-hint = Bir dosya açın ya da buraya bırakın.
 app-start-open = Dosya aç
 app-start-practice = İşaretlemeyi dene
 app-start-practice-tip = Örnek bir PDF üzerinde alıştırma yapın
@@ -431,9 +426,7 @@ app-toolbar-more = Diğer
 ## File facts
 
 # Labels in a file's inspector.
-app-fact-name = Ad
 app-fact-folder = Klasör
-app-fact-size = Boyut
 app-fact-modified = Değiştirilme
 # File sizes; $size is a number such as 1.5 or 73.
 app-size-bytes = { $count } bayt
@@ -521,12 +514,10 @@ settings-editor-font-system = Sistemin sabit genişlikli yazı tipi
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Vim hareketleri
 settings-vim-note = Vim'in kipleri ve komutlarıyla düzenleyin: normal kip için Esc, yazmak için i, kaydetmek için :w.
-settings-update-held = Güncelleme, işaretleme dışa aktarılana veya penceresi kapatılana kadar bekler.
 
 settings-appearance-system = Sistem
 settings-appearance-light = Açık
 settings-appearance-dark = Koyu
-settings-fonts = Yazı tipleri
 settings-document-font = Markdown
 settings-document-font-note = Markdown belgelerinin metni.
 settings-document-font-default = Varsayılan
@@ -725,8 +716,6 @@ image-close-anyway = Yine de Kapat
 
 ## Markdown
 
-# Shown if reading the file ends unexpectedly.
-markdown-reading-stopped = okuma durdu
 markdown-read-failed = Apochromatic bu dosyayı okuyamıyor
 markdown-draw-failed = Belge çizilemedi
 # Under the export's size choices.

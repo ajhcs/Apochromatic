@@ -25,12 +25,10 @@ common-save = Save
 
 settings-title = Settings
 settings-appearance = Appearance
-settings-colors = Colors
 settings-windows = Windows
 # The button that makes Apochromatic the system's default app. It changes the
 # system's setting, not Apochromatic's.
 settings-default-app = Default app
-settings-default-app-label = Open files with Apochromatic
 settings-default-app-note = Make Apochromatic the app that opens PDFs, images, SVG drawings and Markdown files.
 settings-default-app-note-windows = Windows lets you choose default apps only in its own Settings. This opens Apochromatic's page there.
 settings-default-app-note-macos = macOS asks you to confirm each type: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP and AVIF.
@@ -63,8 +61,6 @@ markup-notation-circle = Circle
 markup-notation-box = Box
 markup-tool-shapes = Shapes
 markup-tool-text-box = Text box
-# The button that opens the menu of highlight, underline and strikethrough.
-markup-tool-highlight = Highlight
 markup-tool-note = Note
 # Opens the menu of saved signatures (a verb).
 markup-tool-sign = Sign
@@ -266,7 +262,6 @@ pdf-search-match-more = { $current } of { $total }+
 # Inspector: section headings.
 pdf-inspector-file = File
 pdf-inspector-document = Document
-pdf-inspector-pages = Pages
 # Inspector: fact labels and values.
 pdf-inspector-title = Title
 pdf-inspector-author = Author
@@ -400,7 +395,7 @@ pages-export-stopped = exporting stopped
 ## Start window
 
 # Under the app name in a window with no file open.
-app-start-hint = Open or drop a PDF, image, SVG or Markdown file.
+app-start-hint = Open a file, or drop one here.
 app-start-open = Open file
 app-start-practice = Try markup
 app-start-practice-tip = Practice on a sample PDF
@@ -434,9 +429,7 @@ app-toolbar-more = More
 ## File facts
 
 # Labels in a file's inspector.
-app-fact-name = Name
 app-fact-folder = Folder
-app-fact-size = Size
 app-fact-modified = Modified
 # File sizes; $size is a number such as 1.5 or 73.
 app-size-bytes = { $count } bytes
@@ -531,12 +524,10 @@ settings-editor-font-system = System fixed width font
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Vim motions
 settings-vim-note = Edit with vim's modes and commands: Esc for normal mode, i to type, :w to save.
-settings-update-held = Updating waits until the markup is exported or its window is closed.
 
 settings-appearance-system = System
 settings-appearance-light = Light
 settings-appearance-dark = Dark
-settings-fonts = Fonts
 settings-document-font = Markdown
 settings-document-font-note = The text of Markdown documents.
 settings-document-font-default = Default
@@ -739,8 +730,6 @@ image-close-anyway = Close Anyway
 
 ## Markdown
 
-# Shown if reading the file ends unexpectedly.
-markdown-reading-stopped = reading stopped
 markdown-read-failed = Apochromatic can't read this file
 markdown-draw-failed = Could not draw the document
 # Under the export's size choices.

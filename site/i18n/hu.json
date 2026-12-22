@@ -243,7 +243,7 @@
  "9601a66820d2": "A Apochromatic fájltípusai közül egy sem, néhány, illetve mind a prevvel nyílik meg.",
  "59aeec384449": "A billentyűparancsok a beállításfájl, a <code>Apochromatic.toml</code> <code>[keys]</code> táblázatában módosíthatók; a Beállítások párbeszédpanelen nincs helyük. A <a1>README</a1> felsorolja a műveleteket, és leírja, hogyan kell megadni egy billentyűparancsot. A macOS menüi és a Apochromatic által mutatott tippek az érvényben lévő billentyűparancsokat tüntetik fel.",
  "cef4dfdd1a38": "A lebegő eszköztár",
- "36e1c0ab3963": "Ha „Az eszköztár elrejtése, amikor a mutató elhagyja az ablakot” be van kapcsolva (vagy az eszköztár végén lévő felső panel gomb), az eszköztár lekerekített sávként lebeg a dokumentum fölött, a jelölés eszközsor pedig alul lebeg. Becsúsznak, amíg a mutató az ablak fölött van, és eltűnnek, amikor elhagyja, így az egész ablak az oldalt mutatja. Az oldalsávok és a panelek nem kerülnek alájuk.",
+ "ea7a1380c6a2": "Ha „Az eszköztár elrejtése, amikor a mutató elhagyja az ablakot” be van kapcsolva (vagy az eszköztár végén lévő felső panel gomb), az eszköztár lekerekített sávként lebeg a dokumentum fölött, a jelölés eszközsor pedig alul lebeg. Megjelennek, amíg a mutató az ablak fölött van, és eltűnnek, amikor elhagyja, így az egész ablak az oldalt mutatja. Az oldalsávok és a panelek nem kerülnek alájuk.",
  "e33d87bb774b": "Hová kerülnek a fájlok",
  "a7aeae28731a": "A beállításokat a <code>Apochromatic.toml</code> tárolja, amely minden beállítást felsorol, köztük azt is, hogy a Apochromatic hol tárolja a fájljait:",
  "bc0792d8dc81": "Rendszer",

@@ -243,7 +243,7 @@
  "9601a66820d2": "Ingen, noen og alle filtypene til Apochromatic åpnes med Apochromatic.",
  "59aeec384449": "Hurtigtaster kan endres i tabellen <code>[keys]</code> i innstillingsfilen, <code>Apochromatic.toml</code>; Innstillinger-dialogen har ikke plass til dem. <a1>README</a1> viser handlingene og hvordan en hurtigtast skrives. Menyene i macOS og tipsene Apochromatic viser, nevner hurtigtastene som gjelder.",
  "cef4dfdd1a38": "Den svevende verktøylinjen",
- "36e1c0ab3963": "Med «Skjul verktøylinjen når pekeren forlater vinduet» på (eller toppanelknappen på slutten av verktøylinjen) svever verktøylinjen over dokumentet som en avrundet linje, og markeringslinjen svever langs bunnen. De glir inn mens pekeren er over vinduet, og forsvinner når den forlater det, så hele vinduet viser siden. Sidepaneler og paneler holder seg unna dem.",
+ "ea7a1380c6a2": "Med «Skjul verktøylinjen når pekeren forlater vinduet» på (eller toppanelknappen på slutten av verktøylinjen) svever verktøylinjen over dokumentet som en avrundet linje, og markeringslinjen svever langs bunnen. De vises mens pekeren er over vinduet, og forsvinner når den forlater det, så hele vinduet viser siden. Sidepaneler og paneler holder seg unna dem.",
  "e33d87bb774b": "Hvor filene havner",
  "a7aeae28731a": "Innstillingene lagres i <code>Apochromatic.toml</code>, som viser hver innstilling, også hvor Apochromatic oppbevarer filene dine:",
  "bc0792d8dc81": "System",

@@ -25,10 +25,8 @@ common-save = Lưu
 
 settings-title = Cài đặt
 settings-appearance = Giao diện
-settings-colors = Màu sắc
 settings-windows = Cửa sổ
 settings-default-app = Ứng dụng mặc định
-settings-default-app-label = Mở tệp bằng Apochromatic
 settings-default-app-note = Đặt Apochromatic làm ứng dụng mở tệp PDF, hình ảnh, bản vẽ SVG và tệp Markdown.
 settings-default-app-note-windows = Windows chỉ cho phép chọn ứng dụng mặc định trong phần Cài đặt của chính nó. Nút này sẽ mở trang của Apochromatic ở đó.
 settings-default-app-note-macos = macOS yêu cầu bạn xác nhận từng loại: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP và AVIF.
@@ -59,7 +57,6 @@ markup-notation-circle = Hình tròn
 markup-notation-box = Khung
 markup-tool-shapes = Hình dạng
 markup-tool-text-box = Hộp văn bản
-markup-tool-highlight = Tô sáng
 markup-tool-note = Ghi chú
 markup-tool-sign = Ký
 markup-tool-redact = Che thông tin
@@ -214,7 +211,6 @@ pdf-search-match-more = { $current } trên { $total }+
 
 pdf-inspector-file = Tệp
 pdf-inspector-document = Tài liệu
-pdf-inspector-pages = Trang
 pdf-inspector-title = Tiêu đề
 pdf-inspector-author = Tác giả
 pdf-inspector-subject = Chủ đề
@@ -320,7 +316,7 @@ pages-export-stopped = việc xuất đã dừng
 
 ## Start window
 
-app-start-hint = Mở hoặc thả tệp PDF, hình ảnh, SVG hoặc Markdown.
+app-start-hint = Mở tệp hoặc thả tệp vào đây.
 app-start-open = Mở tệp
 app-start-practice = Thử đánh dấu
 app-start-practice-tip = Thực hành trên tệp PDF mẫu
@@ -348,9 +344,7 @@ app-toolbar-more = Thêm
 
 ## File facts
 
-app-fact-name = Tên
 app-fact-folder = Thư mục
-app-fact-size = Kích thước
 app-fact-modified = Ngày sửa đổi
 app-size-bytes = { $count } byte
 app-size-kb = { $size } KB
@@ -423,12 +417,10 @@ settings-text-editor = Trình soạn thảo văn bản
 settings-editor-font-system = Phông chữ độ rộng cố định của hệ thống
 settings-vim = Chuyển động Vim
 settings-vim-note = Sửa bằng các chế độ và câu lệnh của vim: Esc để về chế độ Normal, i để gõ, :w để lưu.
-settings-update-held = Bản cập nhật sẽ chờ đến khi phần đánh dấu được xuất hoặc cửa sổ của nó được đóng.
 
 settings-appearance-system = Hệ thống
 settings-appearance-light = Sáng
 settings-appearance-dark = Tối
-settings-fonts = Phông chữ
 settings-document-font = Markdown
 settings-document-font-note = Văn bản của tài liệu Markdown.
 settings-document-font-default = Mặc định
@@ -591,7 +583,6 @@ image-close-anyway = Vẫn đóng
 
 ## Markdown
 
-markdown-reading-stopped = việc đọc đã dừng
 markdown-read-failed = Apochromatic không thể đọc tệp này
 markdown-draw-failed = Không thể vẽ tài liệu
 markdown-export-size = Toàn bộ tài liệu, { $width } × { $height } pixel

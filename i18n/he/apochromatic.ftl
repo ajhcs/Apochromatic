@@ -22,10 +22,8 @@ common-save = שמירה
 
 settings-title = הגדרות
 settings-appearance = מראה
-settings-colors = צבעים
 settings-windows = חלונות
 settings-default-app = אפליקציית ברירת מחדל
-settings-default-app-label = פתיחת קבצים ב-Apochromatic
 settings-default-app-note = להפוך את Apochromatic לאפליקציה שפותחת קובצי PDF, תמונות, ציורי SVG וקובצי Markdown.
 settings-default-app-note-windows = ב-Windows אפשר לבחור אפליקציות ברירת מחדל רק בהגדרות שלה. הכפתור פותח שם את הדף של Apochromatic.
 settings-default-app-note-macos = macOS מבקשת לאשר כל סוג: PDF,‏ PNG,‏ JPEG,‏ HEIC,‏ GIF,‏ TIFF,‏ WebP ו-AVIF.
@@ -56,7 +54,6 @@ markup-notation-circle = עיגול
 markup-notation-box = מסגרת
 markup-tool-shapes = צורות
 markup-tool-text-box = תיבת טקסט
-markup-tool-highlight = הדגשה
 markup-tool-note = פתק
 markup-tool-sign = חתימה
 markup-tool-redact = השחרה
@@ -215,7 +212,6 @@ pdf-search-match-more = { $current } מתוך { $total }+
 
 pdf-inspector-file = קובץ
 pdf-inspector-document = מסמך
-pdf-inspector-pages = עמודים
 pdf-inspector-title = כותרת
 pdf-inspector-author = מחבר
 pdf-inspector-subject = נושא
@@ -334,7 +330,7 @@ pages-export-stopped = הייצוא הופסק
 
 ## Start window
 
-app-start-hint = אפשר לפתוח או לשחרר כאן קובץ PDF, תמונה, SVG או Markdown.
+app-start-hint = אפשר לפתוח קובץ או לשחרר אותו כאן.
 app-start-open = פתיחת קובץ
 app-start-practice = התנסות בסימון
 app-start-practice-tip = תרגול על קובץ PDF לדוגמה
@@ -362,9 +358,7 @@ app-toolbar-more = עוד
 
 ## File facts
 
-app-fact-name = שם
 app-fact-folder = תיקייה
-app-fact-size = גודל
 app-fact-modified = שונה
 app-size-bytes = { $count } בתים
 app-size-kb = { $size } KB
@@ -437,12 +431,10 @@ settings-text-editor = עורך טקסט
 settings-editor-font-system = גופן ברוחב קבוע של המערכת
 settings-vim = תנועות Vim
 settings-vim-note = עריכה עם המצבים והפקודות של Vim: Esc למצב רגיל, i להקלדה, ‎:w לשמירה.
-settings-update-held = העדכון ימתין עד שהסימונים ייוצאו או שהחלון שלהם ייסגר.
 
 settings-appearance-system = מערכת
 settings-appearance-light = בהיר
 settings-appearance-dark = כהה
-settings-fonts = גופנים
 settings-document-font = Markdown
 settings-document-font-note = הטקסט של מסמכי Markdown.
 settings-document-font-default = ברירת מחדל
@@ -606,7 +598,6 @@ image-close-anyway = סגירה בכל זאת
 
 ## Markdown
 
-markdown-reading-stopped = הקריאה הופסקה
 markdown-read-failed = Apochromatic לא יכול לקרוא את הקובץ הזה
 markdown-draw-failed = לא ניתן לצייר את המסמך
 markdown-export-size = המסמך כולו, { $width } × { $height } פיקסלים

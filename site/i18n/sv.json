@@ -243,7 +243,7 @@
  "9601a66820d2": "Inga, några och alla av prevs filtyper öppnas med Apochromatic.",
  "59aeec384449": "Kortkommandon kan ändras i tabellen <code>[keys]</code> i inställningsfilen, <code>Apochromatic.toml</code>; dialogrutan Inställningar har ingen plats för dem. <a1>README</a1> listar åtgärderna och hur ett kortkommando skrivs. Menyerna i macOS och tipsen som Apochromatic visar anger de kortkommandon som gäller.",
  "cef4dfdd1a38": "Det svävande verktygsfältet",
- "36e1c0ab3963": "Med ”Göm verktygsfältet när pekaren lämnar fönstret” på (eller knappen för toppanelen i slutet av verktygsfältet) svävar verktygsfältet över dokumentet som ett rundat fält, och märkningsfältet svävar längs nederkanten. De glider in när pekaren är över fönstret och försvinner när den lämnar det, så att hela fönstret visar sidan. Sidofält och paneler håller sig undan från dem.",
+ "ea7a1380c6a2": "Med ”Göm verktygsfältet när pekaren lämnar fönstret” på (eller knappen för toppanelen i slutet av verktygsfältet) svävar verktygsfältet över dokumentet som ett rundat fält, och märkningsfältet svävar längs nederkanten. De visas när pekaren är över fönstret och försvinner när den lämnar det, så att hela fönstret visar sidan. Sidofält och paneler håller sig undan från dem.",
  "e33d87bb774b": "Var filerna hamnar",
  "a7aeae28731a": "Inställningarna sparas i <code>Apochromatic.toml</code>, som listar varje inställning, även var Apochromatic förvarar dina filer:",
  "bc0792d8dc81": "System",

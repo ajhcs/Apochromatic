@@ -25,10 +25,8 @@ common-save = ذخیره
 
 settings-title = تنظیمات
 settings-appearance = ظاهر
-settings-colors = رنگ‌ها
 settings-windows = پنجره‌ها
 settings-default-app = برنامهٔ پیش‌فرض
-settings-default-app-label = باز کردن فایل‌ها با Apochromatic
 settings-default-app-note = Apochromatic را برنامه‌ای کنید که PDFها، تصاویر، طرح‌های SVG و فایل‌های Markdown را باز می‌کند.
 settings-default-app-note-windows = Windows انتخاب برنامه‌های پیش‌فرض را فقط در تنظیمات خودش ممکن می‌کند. این کار صفحهٔ Apochromatic را آنجا باز می‌کند.
 settings-default-app-note-macos = macOS برای هر نوع تأیید می‌خواهد: PDF، PNG، JPEG، HEIC، GIF، TIFF، WebP و AVIF.
@@ -59,8 +57,6 @@ markup-notation-circle = دایره
 markup-notation-box = کادر
 markup-tool-shapes = شکل‌ها
 markup-tool-text-box = کادر متن
-# The button that opens the menu of highlight, underline and strikethrough.
-markup-tool-highlight = برجسته‌سازی
 markup-tool-note = یادداشت
 # Opens the menu of saved signatures (a verb).
 markup-tool-sign = امضا
@@ -264,7 +260,6 @@ pdf-search-match-more = { $current } از { $total }+
 # Inspector: section headings.
 pdf-inspector-file = پرونده
 pdf-inspector-document = سند
-pdf-inspector-pages = صفحه‌ها
 # Inspector: fact labels and values.
 pdf-inspector-title = عنوان
 pdf-inspector-author = نویسنده
@@ -397,7 +392,7 @@ pages-export-stopped = صادر کردن متوقف شد
 ## Start window
 
 # Under the app name in a window with no file open.
-app-start-hint = یک پروندهٔ PDF، تصویر، SVG یا Markdown را باز کنید یا اینجا رها کنید.
+app-start-hint = پرونده‌ای را باز کنید یا اینجا رها کنید.
 app-start-open = باز کردن پرونده
 app-start-practice = تمرین حاشیه‌نویسی
 app-start-practice-tip = روی یک PDF نمونه تمرین کنید
@@ -431,9 +426,7 @@ app-toolbar-more = بیشتر
 ## File facts
 
 # Labels in a file's inspector.
-app-fact-name = نام
 app-fact-folder = پوشه
-app-fact-size = اندازه
 app-fact-modified = تاریخ تغییر
 # File sizes; $size is a number such as 1.5 or 73.
 app-size-bytes = { $count } بایت
@@ -521,12 +514,10 @@ settings-editor-font-system = قلم هم‌عرض سیستم
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = حرکت‌های Vim
 settings-vim-note = با حالت‌ها و فرمان‌های Vim ویرایش کنید: Esc برای حالت عادی، i برای نوشتن، ‎:w برای ذخیره.
-settings-update-held = به‌روزرسانی تا صادر شدن حاشیه‌نویسی یا بسته شدن پنجره‌اش صبر می‌کند.
 
 settings-appearance-system = سیستم
 settings-appearance-light = روشن
 settings-appearance-dark = تیره
-settings-fonts = قلم‌ها
 settings-document-font = Markdown
 settings-document-font-note = متن سندهای Markdown.
 settings-document-font-default = پیش‌فرض
@@ -725,8 +716,6 @@ image-close-anyway = در هر حال بسته شود
 
 ## Markdown
 
-# Shown if reading the file ends unexpectedly.
-markdown-reading-stopped = خواندن متوقف شد
 markdown-read-failed = Apochromatic نمی‌تواند این پرونده را بخواند
 markdown-draw-failed = ترسیم سند ممکن نشد
 # Under the export's size choices.

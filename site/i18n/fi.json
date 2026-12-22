@@ -243,7 +243,7 @@
  "9601a66820d2": "Ei yksikään, osa ja kaikki previn tiedostotyypeistä avautuvat previllä.",
  "59aeec384449": "Pikanäppäimiä voi muuttaa asetustiedoston <code>Apochromatic.toml</code> taulukossa <code>[keys]</code>; Asetukset-ikkunassa niille ei ole paikkaa. <a1>README</a1> luettelee toiminnot ja kertoo, miten pikanäppäin kirjoitetaan. macOS:n valikot ja previn näyttämät vihjeet kertovat voimassa olevat pikanäppäimet.",
  "cef4dfdd1a38": "Kelluva työkalupalkki",
- "36e1c0ab3963": "Kun ”Piilota työkalupalkki, kun osoitin poistuu ikkunasta” on päällä (tai työkalupalkin lopussa oleva yläpaneelipainike), työkalupalkki kelluu asiakirjan päällä pyöristettynä palkkina ja merkintäpalkki kelluu alareunassa. Ne liukuvat esiin, kun osoitin on ikkunan päällä, ja katoavat, kun se poistuu, joten koko ikkuna näyttää sivua. Sivupalkit ja paneelit väistävät niitä.",
+ "ea7a1380c6a2": "Kun ”Piilota työkalupalkki, kun osoitin poistuu ikkunasta” on päällä (tai työkalupalkin lopussa oleva yläpaneelipainike), työkalupalkki kelluu asiakirjan päällä pyöristettynä palkkina ja merkintäpalkki kelluu alareunassa. Ne näkyvät, kun osoitin on ikkunan päällä, ja katoavat, kun se poistuu, joten koko ikkuna näyttää sivua. Sivupalkit ja paneelit väistävät niitä.",
  "e33d87bb774b": "Minne tiedostot menevät",
  "a7aeae28731a": "Asetukset tallennetaan tiedostoon <code>Apochromatic.toml</code>, joka luettelee jokaisen asetuksen, myös sen, minne Apochromatic tallentaa tiedostosi:",
  "bc0792d8dc81": "Järjestelmä",

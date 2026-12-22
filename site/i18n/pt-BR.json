@@ -243,7 +243,7 @@
  "9601a66820d2": "Nenhum, alguns e todos os tipos de arquivo do Apochromatic abrindo com o Apochromatic.",
  "59aeec384449": "Os atalhos de teclado podem ser alterados na tabela <code>[keys]</code> do arquivo de ajustes, o <code>Apochromatic.toml</code>; o diálogo Ajustes não tem lugar para eles. O <a1>README</a1> lista as ações e como escrever um atalho. Os menus no macOS e as dicas que o Apochromatic mostra indicam os atalhos em vigor.",
  "cef4dfdd1a38": "A barra de ferramentas flutuante",
- "36e1c0ab3963": "Com “Ocultar a barra de ferramentas quando o ponteiro sair” ativado (ou o botão do painel superior no fim da barra de ferramentas), a barra de ferramentas flutua sobre o documento como uma barra arredondada, e a barra de marcação flutua ao longo da parte de baixo. Elas deslizam para dentro enquanto o ponteiro está sobre a janela e somem quando ele sai, para a janela inteira mostrar a página. Barras laterais e painéis ficam livres delas.",
+ "ea7a1380c6a2": "Com “Ocultar a barra de ferramentas quando o ponteiro sair” ativado (ou o botão do painel superior no fim da barra de ferramentas), a barra de ferramentas flutua sobre o documento como uma barra arredondada, e a barra de marcação flutua ao longo da parte de baixo. Elas aparecem enquanto o ponteiro está sobre a janela e somem quando ele sai, para a janela inteira mostrar a página. Barras laterais e painéis ficam livres delas.",
  "e33d87bb774b": "Onde ficam os arquivos",
  "a7aeae28731a": "Os ajustes ficam no <code>Apochromatic.toml</code>, que lista todos os ajustes, inclusive onde o Apochromatic guarda seus arquivos:",
  "bc0792d8dc81": "Sistema",

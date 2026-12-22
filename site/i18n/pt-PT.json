@@ -243,7 +243,7 @@
  "9601a66820d2": "Nenhum, alguns e todos os tipos de ficheiro do Apochromatic a abrir com o Apochromatic.",
  "59aeec384449": "Os atalhos de teclado podem ser alterados na tabela <code>[keys]</code> do ficheiro de definições, <code>Apochromatic.toml</code>; a caixa de diálogo Definições não tem lugar para eles. O <a1>README</a1> lista as ações e como escrever um atalho. Os menus no macOS e as sugestões que o Apochromatic mostra indicam os atalhos em vigor.",
  "cef4dfdd1a38": "A barra de ferramentas flutuante",
- "36e1c0ab3963": "Com «Ocultar a barra de ferramentas quando o ponteiro sai» ativado (ou o botão do painel superior no fim da barra de ferramentas), a barra de ferramentas flutua sobre o documento como uma barra arredondada, e a barra de marcações flutua ao longo da parte inferior. Deslizam para dentro enquanto o ponteiro está sobre a janela e desaparecem quando sai, para que toda a janela mostre a página. As barras laterais e os painéis não ficam tapados por elas.",
+ "ea7a1380c6a2": "Com «Ocultar a barra de ferramentas quando o ponteiro sai» ativado (ou o botão do painel superior no fim da barra de ferramentas), a barra de ferramentas flutua sobre o documento como uma barra arredondada, e a barra de marcações flutua ao longo da parte inferior. Aparecem enquanto o ponteiro está sobre a janela e desaparecem quando sai, para que toda a janela mostre a página. As barras laterais e os painéis não ficam tapados por elas.",
  "e33d87bb774b": "Onde ficam os ficheiros",
  "a7aeae28731a": "As definições são guardadas em <code>Apochromatic.toml</code>, que lista todas as definições, incluindo o local onde o Apochromatic guarda os seus ficheiros:",
  "bc0792d8dc81": "Sistema",

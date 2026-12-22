@@ -25,10 +25,8 @@ common-save = Сохранить
 
 settings-title = Настройки
 settings-appearance = Оформление
-settings-colors = Цвета
 settings-windows = Окна
 settings-default-app = Приложение по умолчанию
-settings-default-app-label = Открывать файлы в Apochromatic
 settings-default-app-note = Сделать Apochromatic приложением, которое открывает PDF, изображения, рисунки SVG и файлы Markdown.
 settings-default-app-note-windows = В Windows приложения по умолчанию выбираются только в её собственных параметрах. Кнопка открывает там страницу Apochromatic.
 settings-default-app-note-macos = macOS просит подтвердить каждый тип: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP и AVIF.
@@ -59,8 +57,6 @@ markup-notation-circle = Круг
 markup-notation-box = Рамка
 markup-tool-shapes = Фигуры
 markup-tool-text-box = Текстовое поле
-# The button that opens the menu of highlight, underline and strikethrough.
-markup-tool-highlight = Маркер
 markup-tool-note = Заметка
 # Opens the menu of saved signatures (a verb).
 markup-tool-sign = Подписать
@@ -266,7 +262,6 @@ pdf-search-match-more = { $current } из { $total }+
 # Inspector: section headings.
 pdf-inspector-file = Файл
 pdf-inspector-document = Документ
-pdf-inspector-pages = Страницы
 # Inspector: fact labels and values.
 pdf-inspector-title = Название
 pdf-inspector-author = Автор
@@ -420,7 +415,7 @@ pages-export-stopped = экспорт прерван
 ## Start window
 
 # Under the app name in a window with no file open.
-app-start-hint = Откройте или перетащите сюда документ PDF, изображение, рисунок SVG или файл Markdown.
+app-start-hint = Откройте файл или перетащите его сюда.
 app-start-open = Открыть файл
 app-start-practice = Проба разметки
 app-start-practice-tip = Потренируйтесь на пробном PDF
@@ -454,9 +449,7 @@ app-toolbar-more = Ещё
 ## File facts
 
 # Labels in a file's inspector.
-app-fact-name = Имя
 app-fact-folder = Папка
-app-fact-size = Размер
 app-fact-modified = Изменён
 # File sizes; $size is a number such as 1.5 or 73.
 app-size-bytes = { $count ->
@@ -549,12 +542,10 @@ settings-editor-font-system = Системный моноширинный шри
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Движения Vim
 settings-vim-note = Редактирование с режимами и командами vim: Esc — обычный режим, i — ввод текста, :w — сохранение.
-settings-update-held = Обновление подождёт, пока разметка не будет экспортирована или её окно не будет закрыто.
 
 settings-appearance-system = Как в системе
 settings-appearance-light = Светлое
 settings-appearance-dark = Тёмное
-settings-fonts = Шрифты
 settings-document-font = Markdown
 settings-document-font-note = Текст документов Markdown.
 settings-document-font-default = По умолчанию
@@ -756,8 +747,6 @@ image-close-anyway = Всё равно закрыть
 
 ## Markdown
 
-# Shown if reading the file ends unexpectedly.
-markdown-reading-stopped = чтение прервано
 markdown-read-failed = Apochromatic не может прочитать этот файл
 markdown-draw-failed = Не удалось отрисовать документ
 # Under the export's size choices.

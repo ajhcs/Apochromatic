@@ -25,10 +25,8 @@ common-save = Зберегти
 
 settings-title = Параметри
 settings-appearance = Оформлення
-settings-colors = Кольори
 settings-windows = Вікна
 settings-default-app = Застосунок за замовчуванням
-settings-default-app-label = Відкривати файли в Apochromatic
 settings-default-app-note = Зробити Apochromatic застосунком, що відкриває PDF, зображення, рисунки SVG і файли Markdown.
 settings-default-app-note-windows = У Windows застосунки за замовчуванням вибирають лише в її власних параметрах. Кнопка відкриває там сторінку Apochromatic.
 settings-default-app-note-macos = macOS просить підтвердити кожен тип: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP і AVIF.
@@ -59,8 +57,6 @@ markup-notation-circle = Коло
 markup-notation-box = Рамка
 markup-tool-shapes = Фігури
 markup-tool-text-box = Текстове поле
-# The button that opens the menu of highlight, underline and strikethrough.
-markup-tool-highlight = Маркер
 markup-tool-note = Нотатка
 # Opens the menu of saved signatures (a verb).
 markup-tool-sign = Підписати
@@ -266,7 +262,6 @@ pdf-search-match-more = { $current } з { $total }+
 # Inspector: section headings.
 pdf-inspector-file = Файл
 pdf-inspector-document = Документ
-pdf-inspector-pages = Сторінки
 # Inspector: fact labels and values.
 pdf-inspector-title = Назва
 pdf-inspector-author = Автор
@@ -420,7 +415,7 @@ pages-export-stopped = експорт перервано
 ## Start window
 
 # Under the app name in a window with no file open.
-app-start-hint = Відкрийте або перетягніть сюди документ PDF, зображення, малюнок SVG чи файл Markdown.
+app-start-hint = Відкрийте файл або перетягніть його сюди.
 app-start-open = Відкрити файл
 app-start-practice = Спробувати розмітку
 app-start-practice-tip = Потренуйтеся на зразку PDF
@@ -454,9 +449,7 @@ app-toolbar-more = Ще
 ## File facts
 
 # Labels in a file's inspector.
-app-fact-name = Назва
 app-fact-folder = Папка
-app-fact-size = Розмір
 app-fact-modified = Змінено
 # File sizes; $size is a number such as 1.5 or 73.
 app-size-bytes = { $count ->
@@ -549,12 +542,10 @@ settings-editor-font-system = Системний моноширинний шри
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Рухи Vim
 settings-vim-note = Редагуйте за допомогою режимів і команд vim: Esc — нормальний режим, i — введення тексту, :w — збереження.
-settings-update-held = Оновлення зачекає, доки розмітку не буде експортовано або її вікно не буде закрито.
 
 settings-appearance-system = Як у системі
 settings-appearance-light = Світле
 settings-appearance-dark = Темне
-settings-fonts = Шрифти
 settings-document-font = Markdown
 settings-document-font-note = Текст документів Markdown.
 settings-document-font-default = Типовий
@@ -756,8 +747,6 @@ image-close-anyway = Усе одно закрити
 
 ## Markdown
 
-# Shown if reading the file ends unexpectedly.
-markdown-reading-stopped = читання перервано
 markdown-read-failed = Apochromatic не може прочитати цей файл
 markdown-draw-failed = Не вдалося відобразити документ
 # Under the export's size choices.

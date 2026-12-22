@@ -8,7 +8,6 @@ language-name = English (UK)
 
 ## Settings
 
-settings-colors = Colours
 
 ## Markup toolbar
 

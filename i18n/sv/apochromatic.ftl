@@ -21,10 +21,8 @@ common-save = Spara
 
 settings-title = Inställningar
 settings-appearance = Utseende
-settings-colors = Färger
 settings-windows = Fönster
 settings-default-app = Standardapp
-settings-default-app-label = Öppna filer med Apochromatic
 settings-default-app-note = Gör Apochromatic till appen som öppnar PDF-filer, bilder, SVG-teckningar och Markdown-filer.
 settings-default-app-note-windows = I Windows kan du bara välja standardappar i systemets egna Inställningar. Det här öppnar prevs sida där.
 settings-default-app-note-macos = macOS ber dig bekräfta varje typ: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP och AVIF.
@@ -55,7 +53,6 @@ markup-notation-circle = Cirkel
 markup-notation-box = Ram
 markup-tool-shapes = Former
 markup-tool-text-box = Textruta
-markup-tool-highlight = Överstrykning
 markup-tool-note = Anteckning
 markup-tool-sign = Signera
 markup-tool-redact = Svärta
@@ -213,7 +210,6 @@ pdf-search-match-more = { $current } av { $total }+
 
 pdf-inspector-file = Fil
 pdf-inspector-document = Dokument
-pdf-inspector-pages = Sidor
 pdf-inspector-title = Titel
 pdf-inspector-author = Författare
 pdf-inspector-subject = Ämne
@@ -327,7 +323,7 @@ pages-export-stopped = exporten avbröts
 
 ## Start window
 
-app-start-hint = Öppna eller släpp en PDF-, bild-, SVG- eller Markdown-fil.
+app-start-hint = Öppna en fil eller släpp den här.
 app-start-open = Öppna fil
 app-start-practice = Prova märkning
 app-start-practice-tip = Öva på ett PDF-exempel
@@ -355,9 +351,7 @@ app-toolbar-more = Mer
 
 ## File facts
 
-app-fact-name = Namn
 app-fact-folder = Mapp
-app-fact-size = Storlek
 app-fact-modified = Ändrad
 app-size-bytes = { $count } byte
 app-size-kb = { $size } kB
@@ -430,12 +424,10 @@ settings-text-editor = Textredigerare
 settings-editor-font-system = Systemets typsnitt med fast bredd
 settings-vim = Vim-rörelser
 settings-vim-note = Redigera med vims lägen och kommandon: Esc för normalläge, i för att skriva, :w för att spara.
-settings-update-held = Uppdateringen väntar tills märkningen har exporterats eller dess fönster har stängts.
 
 settings-appearance-system = Följ systemet
 settings-appearance-light = Ljust
 settings-appearance-dark = Mörkt
-settings-fonts = Typsnitt
 settings-document-font = Markdown
 settings-document-font-note = Texten i Markdown-dokument.
 settings-document-font-default = Standard
@@ -599,7 +591,6 @@ image-close-anyway = Stäng ändå
 
 ## Markdown
 
-markdown-reading-stopped = läsningen avbröts
 markdown-read-failed = Apochromatic kan inte läsa den här filen
 markdown-draw-failed = Det gick inte att rita dokumentet
 markdown-export-size = Hela dokumentet, { $width } × { $height } pixlar

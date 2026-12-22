@@ -965,6 +965,14 @@
   "page": "guide.html",
   "text": "<strong>Hide the toolbar when the pointer leaves</strong>: see below."
  },
+ "90fbd259d19d": {
+  "page": "guide.html",
+  "text": "<strong>Animations</strong>: off at first, so a document scrolls and zooms at once; on, it glides. Apochromatic also stops gliding when the system asks for reduced motion."
+ },
+ "4f1c27cc03a1": {
+  "page": "guide.html",
+  "text": "<strong>Corner radius</strong>: rounds dialogs, from square corners at 0 to 32; 20 at first."
+ },
  "f4a53a8c641a": {
   "page": "guide.html",
   "text": "On Linux it sets Apochromatic for all 41 types in <code>~/.config/mimeapps.list</code>. That needs Apochromatic's desktop entry, which the packages and <code>scripts/install.sh</code> install."
@@ -993,9 +1001,9 @@
   "page": "guide.html",
   "text": "The floating toolbar"
  },
- "36e1c0ab3963": {
+ "ea7a1380c6a2": {
   "page": "guide.html",
-  "text": "With \"Hide the toolbar when the pointer leaves\" on (or the top-panel button at the end of the toolbar), the toolbar floats over the document as a rounded bar, and the markup bar floats along the bottom. They slide in while the pointer is over the window and go away when it leaves, so the whole window shows the page. Sidebars and panels stay clear of them."
+  "text": "With \"Hide the toolbar when the pointer leaves\" on (or the top-panel button at the end of the toolbar), the toolbar floats over the document as a rounded bar, and the markup bar floats along the bottom. They show while the pointer is over the window and go away when it leaves, so the whole window shows the page. Sidebars and panels stay clear of them."
  },
  "e33d87bb774b": {
   "page": "guide.html",
@@ -1706,7 +1714,5 @@
   "page": "specs.html",
   "text": "Apochromatic's specifications: the systems and processors it runs on, the file formats it opens and exports, its languages and input, the software it is built on, and its performance.",
   "attribute": true
- },
- "90fbd259d19d": "<strong>Animations</strong>: Documents glide as you scroll and zoom. Off while the system asks for reduced motion.",
- "4f1c27cc03a1": "<strong>Corner radius</strong>: For dialogs. 0–32 (20)."
+ }
 }
