@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Makes Apochromatic-VERSION-ARCH.AppImage from a release build made with
-# PREV_PRODUCTION=1:
+# APOCHROMATIC_PRODUCTION=1:
 #
 #   packaging/appimage/build.sh target/release/Apochromatic VERSION [OUTPUT_DIR]
 #

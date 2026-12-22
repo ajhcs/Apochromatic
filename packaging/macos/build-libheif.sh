@@ -1,7 +1,7 @@
 #!/bin/bash
-# Builds the libheif that prev.app carries: decoding only, HEIC through
+# Builds the libheif that Apochromatic.app carries: decoding only, HEIC through
 # libde265 and AVIF through aom's decoder, both linked in statically so
-# the app has one library to bundle. Built for macOS 11, as prev is, and
+# the app has one library to bundle. Built for macOS 11, as Apochromatic is, and
 # without Homebrew's copies, so it runs on Macs that have neither.
 #
 #   packaging/macos/build-libheif.sh [--arch arm64|x86_64] [OUT]

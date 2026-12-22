@@ -1,11 +1,11 @@
-"""Builds the font prev bundles itself in crates/prev/assets/fonts.
+"""Builds the font Apochromatic bundles itself in crates/prev/assets/fonts.
 
 Run with: uv run --with fonttools scripts/build-fonts.py
 
 - Dancing Script: a static semibold instance, for typed signatures.
 
 The interface font, Roboto Flex, comes with scramble-ui, which builds it. Its
-license text stays here, as the packages install it with prev's.
+license text stays here, as the packages install it with Apochromatic's.
 """
 
 import tempfile

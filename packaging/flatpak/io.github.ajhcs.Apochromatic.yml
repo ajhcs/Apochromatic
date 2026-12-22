@@ -84,7 +84,7 @@ modules:
         CARGO_HOME: /run/build/Apochromatic/cargo
         CARGO_NET_OFFLINE: 'true'
         LIBCLANG_PATH: /usr/lib/sdk/llvm20/lib
-        PREV_PRODUCTION: '1'
+        APOCHROMATIC_PRODUCTION: '1'
     build-commands:
       - cargo --offline build --release --locked -p apochromatic
       # Exported under the Flatpak's id, which takes three parts.

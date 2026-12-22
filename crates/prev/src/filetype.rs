@@ -473,7 +473,7 @@ const WORD_EXTENSIONS: &[&str] = &["docx", "docm", "dotx", "dotm"];
 
 const PRESENTATION_EXTENSIONS: &[&str] = &["pptx", "pptm", "ppsx", "ppsm", "potx", "potm"];
 
-/// Every MIME type prev opens, in the order listed in the desktop file.
+/// Every MIME type Apochromatic opens, in the order listed in the desktop file.
 pub fn supported_mime_types() -> impl Iterator<Item = &'static str> {
     [
         PDF_MIME_TYPES,
@@ -525,7 +525,7 @@ pub const TEXT_EXTENSIONS: &[&str] = &[
     "zsh", "fish", "ps1", "bat", "sql", "lua", "org",
 ];
 
-/// Every file extension prev opens, as the Windows installer registers
+/// Every file extension Apochromatic opens, as the Windows installer registers
 /// them and macOS maps them to content types.
 pub const EXTENSIONS: &[&str] = &[
     "pdf", "png", "jpg", "jpeg", "jpe", "jfif", "gif", "webp", "avif", "heic", "heif", "bmp",
@@ -910,7 +910,7 @@ mod tests {
 
     #[test]
     fn windows_installer_lists_every_extension() {
-        let wxs = include_str!("../../../packaging/windows/prev.wxs");
+        let wxs = include_str!("../../../packaging/windows/apochromatic.wxs");
         let listed = wxs
             .lines()
             .find_map(|line| line.trim().strip_prefix("<?define Extensions = "))

@@ -150,7 +150,7 @@ jobs:
       - name: Install from the disk image and start
         env:
           # The disk image this run built, once releases are signed.
-          EXPECT_SIGNED: ${{ vars.MACOSprevIDENTITY != '' && !inputs.release }}
+          EXPECT_SIGNED: ${{ vars.MACOS_APP_IDENTITY != '' && !inputs.release }}
         run: |
           set -eu
           dmg=$(ls packages/*.dmg | head -1)

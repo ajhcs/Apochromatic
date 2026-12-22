@@ -32,8 +32,8 @@ jobs:
           scripts/fetch-render-corpus.sh "$RUNNER_TEMP/corpus"
           cargo test -p prev-pdf --test render_regression
         env:
-          PREV_CORPUS: ${{ runner.temp }}/corpus
-          PREV_CORPUS_REQUIRED: 1
+          APOCHROMATIC_CORPUS: ${{ runner.temp }}/corpus
+          APOCHROMATIC_CORPUS_REQUIRED: 1
       # The Flatpak builds offline from this list of crates.
       - run: scripts/check-cargo-sources.py
       - run: desktop-file-validate data/*.desktop
@@ -104,14 +104,14 @@ jobs:
           path: vcpkg_installed
           key: vcpkg-libheif-x64-${{ hashFiles('packaging/windows/vcpkg/**') }}
       - name: libheif
-        run: vcpkg install --x-manifest-root=packaging\windows\vcpkg --x-install-root=vcpkg_installed --triplet x64-windows-prev
+        run: vcpkg install --x-manifest-root=packaging\windows\vcpkg --x-install-root=vcpkg_installed --triplet x64-windows-apochromatic
       # With the Visual C++ runtime they load, as the release has them.
       - name: Collect Apochromatic.exe and its DLLs
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item target\release\Apochromatic.exe dist\
-          Copy-Item vcpkg_installed\x64-windows-prev\bin\heif.dll dist\
+          Copy-Item vcpkg_installed\x64-windows-apochromatic\bin\heif.dll dist\
           python -m pip install --quiet pefile
           python packaging\windows\check-dlls.py dist --bundle-crt x64
           if ($LASTEXITCODE -ne 0) { throw "check-dlls.py failed" }
