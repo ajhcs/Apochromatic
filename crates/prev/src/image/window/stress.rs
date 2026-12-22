@@ -61,7 +61,7 @@ fn open_once(path: &Path, kind: &FileKind) -> Result<Shown, String> {
         FileKind::Pdf => pdf(path),
         FileKind::Markdown => text(path, crate::markdown::Kind::Markdown),
         FileKind::Text => text(path, crate::markdown::Kind::Text),
-        FileKind::Presentation => Err("skipped".into()),
+        FileKind::Pages(_) => Err("skipped".into()),
     }
 }
 
