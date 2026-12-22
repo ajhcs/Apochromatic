@@ -9,10 +9,14 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use super::Shared;
+use super::binary::{self, Dialect};
 use super::cells::{Content, Ctx};
 use super::inflate::{Checkpoint, Progress, Pump, Stream};
+use super::read_at::ReadAt;
 use super::related::Related;
-use super::scan::{self, Cells, Flow, Head, MAX_ROWS, RowHead, Scanner, Sink};
+use super::scan::{self, AnyScanner, Flow, Head, MAX_ROWS, RowHead, Scanner, Sink};
+use super::xls;
+use super::xlsb::{self, Late};
 use super::xml::attr;
 use super::zip::PartSpan;
 use crate::{
@@ -26,6 +30,8 @@ const DIGIT_WIDTH: f32 = 7.0;
 /// Rows of 15 points are the grid's usual height.
 const DEFAULT_ROW_PIXELS: f32 = 20.0;
 const MAX_MERGES: usize = 1_000_000;
+/// A record before the rows is small.
+const MAX_HEAD: usize = 16 << 20;
 const PROGRESS_EVERY: Duration = Duration::from_millis(100);
 
 /// A state to start reading from: the decompressor as it was, and the first
@@ -75,7 +81,12 @@ struct Tail {
 
 pub(crate) struct ExcelSheet {
     shared: Arc<Shared>,
+    /// Where the sheet is read from: the workbook, or a copy of an `.xls`
+    /// sheet that had to be sorted.
+    source: Arc<dyn ReadAt>,
     span: PartSpan,
+    /// Where the rows begin in a binary sheet.
+    rows_at: u64,
     head: Head,
     prefix: Vec<u8>,
     /// The part's path in the archive, to find its relationships.
@@ -88,6 +99,8 @@ pub(crate) struct ExcelSheet {
     columns_seen: AtomicU32,
     progress: AtomicU32,
     complete: AtomicBool,
+    /// The file ends in the middle of the rows.
+    cut: AtomicBool,
     mapping: AtomicBool,
 }
 
@@ -110,11 +123,34 @@ fn spacing(size: u64) -> u64 {
 
 impl ExcelSheet {
     pub(crate) fn open(shared: Arc<Shared>, span: PartSpan, path: String) -> Result<Self> {
-        let (head, prefix) = read_head(&shared, &span)?;
-        let layout = build_layout(&head, Vec::new());
+        let mut source = Arc::clone(&shared.archive.source);
+        let mut span = span;
+        let (mut prefix, mut rows_at) = (Vec::new(), 0);
+        let head = match shared.dialect {
+            Dialect::Xml => {
+                let (head, found) = read_head(&shared, &span)?;
+                prefix = found;
+                head
+            }
+            Dialect::Xlsb => {
+                let (head, found) = read_binary_head(&shared, &span)?;
+                rows_at = found;
+                head
+            }
+            Dialect::Xls(_) => {
+                let (head, sorted) = xls::read_head(&source, &span, shared.dialect)?;
+                if let Some(sorted) = sorted {
+                    (source, span) = xls::in_memory(sorted, source);
+                }
+                head
+            }
+        };
+        let layout = build_layout(&head, head.merged.clone());
         Ok(Self {
             shared,
+            source,
             span,
+            rows_at,
             head,
             prefix,
             path,
@@ -126,6 +162,7 @@ impl ExcelSheet {
             columns_seen: AtomicU32::new(0),
             progress: AtomicU32::new(0),
             complete: AtomicBool::new(false),
+            cut: AtomicBool::new(false),
             mapping: AtomicBool::new(false),
         })
     }
@@ -142,7 +179,7 @@ impl ExcelSheet {
     }
 
     /// The stream, scanner and offset to read from for `row`.
-    fn start_at(&self, row: Row) -> (Pump, Scanner) {
+    fn start_at(&self, row: Row) -> (Pump, AnyScanner) {
         let mark = {
             let marks = lock(&self.marks);
             let at = marks.partition_point(|mark| mark.first_row <= row);
@@ -151,25 +188,31 @@ impl ExcelSheet {
         self.start_from(mark.as_deref())
     }
 
-    fn start_from(&self, mark: Option<&Mark>) -> (Pump, Scanner) {
-        let source = Arc::clone(&self.shared.archive.source);
-        match mark {
+    fn start_from(&self, mark: Option<&Mark>) -> (Pump, AnyScanner) {
+        let source = Arc::clone(&self.source);
+        let (stream, at) = match mark {
             Some(mark) => (
-                Pump::new(
-                    Stream::resume(source, self.span.clone(), &mark.checkpoint),
-                    mark.offset,
-                ),
-                Scanner::resume(&self.prefix, mark.first_row),
+                Stream::resume(source, self.span.clone(), &mark.checkpoint),
+                mark.offset,
             ),
-            None => (
-                Pump::new(Stream::start(source, self.span.clone()), 0),
-                Scanner::new(),
-            ),
-        }
+            None => (Stream::start(source, self.span.clone()), self.rows_at),
+        };
+        let first = mark.map(|mark| mark.first_row);
+        let scanner = match (self.shared.dialect, first) {
+            (Dialect::Xml, None) => AnyScanner::Xml(Scanner::new()),
+            (Dialect::Xml, Some(first)) => AnyScanner::Xml(Scanner::resume(&self.prefix, first)),
+            (dialect, first) => {
+                AnyScanner::Binary(binary::Scanner::new(dialect, first.unwrap_or(0)))
+            }
+        };
+        (Pump::new(stream, at), scanner)
     }
 
     /// What is in the file and not shown.
     pub(crate) fn unshown(&self) -> Unshown {
+        if let Dialect::Xls(_) = self.shared.dialect {
+            return self.head.unshown.clone();
+        }
         let related = {
             let mut guard = lock(&self.related);
             guard
@@ -217,7 +260,12 @@ pub(crate) fn tab_color(
     shared: &Arc<Shared>,
     span: &PartSpan,
 ) -> Result<Option<super::styles::Color>> {
-    Ok(read_head(shared, span)?.0.tab_color)
+    let head = match shared.dialect {
+        Dialect::Xml => read_head(shared, span)?.0,
+        Dialect::Xlsb => read_binary_head(shared, span)?.0,
+        Dialect::Xls(_) => return Ok(None),
+    };
+    Ok(head.tab_color)
 }
 
 fn read_head(shared: &Arc<Shared>, span: &PartSpan) -> Result<(Head, Vec<u8>)> {
@@ -240,6 +288,35 @@ fn read_head(shared: &Arc<Shared>, span: &PartSpan) -> Result<(Head, Vec<u8>)> {
     while pump.step(|buf, base, last| scanner.feed(buf, base, last, &mut sink))? == Progress::More {
     }
     Ok((sink.0.unwrap_or_default(), scanner.prefix().to_vec()))
+}
+
+/// What an `.xlsb` sheet says before its rows, and where those begin.
+fn read_binary_head(shared: &Arc<Shared>, span: &PartSpan) -> Result<(Head, u64)> {
+    let source = Arc::clone(&shared.archive.source);
+    let mut pump = Pump::new(Stream::start(source, span.clone()), 0);
+    let mut head = Head {
+        grid_lines: true,
+        ..Head::default()
+    };
+    let mut rows_at = span.size;
+    let mut read = |buf: &[u8], base: u64, _| {
+        let mut at = 0;
+        while let Some(record) = binary::record(buf, at, Dialect::Xlsb) {
+            at = record.end;
+            if xlsb::head_record(&record, &mut head) {
+                rows_at = base + at as u64;
+                return Ok((at, true));
+            }
+        }
+        if buf.len() - at > MAX_HEAD {
+            return Err(Error::Damaged(
+                "a sheet begins with a record too large".into(),
+            ));
+        }
+        Ok((at, false))
+    };
+    while pump.step(&mut read)? == Progress::More {}
+    Ok((head, rows_at))
 }
 
 fn default_row_pixels(head: &Head) -> f32 {
@@ -303,9 +380,9 @@ impl Sheet for ExcelSheet {
     }
 
     fn map(&self, cancel: &Cancel, progress: &mut dyn FnMut(&Shape)) -> Result<()> {
-        self.shared.archive.source.check()?;
+        self.source.check()?;
         if self.complete.load(Ordering::Acquire) {
-            return Ok(());
+            return self.whole();
         }
         if self.mapping.swap(true, Ordering::AcqRel) {
             return Err(Error::Unsupported(
@@ -324,7 +401,7 @@ impl Sheet for ExcelSheet {
         cancel: &Cancel,
         block: &mut Block,
     ) -> Result<()> {
-        self.shared.archive.source.check()?;
+        self.source.check()?;
         block.begin(rows.start);
         let rows = rows.start..rows.end.min(MAX_ROWS);
         if rows.is_empty() {
@@ -368,7 +445,7 @@ impl Sheet for ExcelSheet {
     }
 
     fn find(&self, query: &Query, cancel: &Cancel, found: &mut dyn FnMut(&[Hit])) -> Result<()> {
-        self.shared.archive.source.check()?;
+        self.source.check()?;
         if query.text.is_empty() {
             return Ok(());
         }
@@ -503,16 +580,14 @@ impl ExcelSheet {
 
     fn run_map(&self, cancel: &Cancel, progress: &mut dyn FnMut(&Shape)) -> Result<()> {
         lock(&self.marks).clear();
-        let source = Arc::clone(&self.shared.archive.source);
-        let mut pump = Pump::new(Stream::start(source, self.span.clone()), 0);
-        let mut scanner = Scanner::new();
+        let (mut pump, mut scanner) = self.start_from(None);
         let mut sink = MapSink {
             sheet: self,
             pending: None,
             last_mark_row: None,
             rows: 0,
             columns: 0,
-            merges: Vec::new(),
+            merges: self.head.merged.clone(),
             tail: Tail::default(),
         };
         let gap = spacing(self.span.size);
@@ -551,9 +626,21 @@ impl ExcelSheet {
         let layout = build_layout(&self.head, merges);
         *lock(&self.layout) = Arc::new(layout);
         *lock(&self.tail) = tail;
+        self.cut.store(scanner.is_cut(), Ordering::Relaxed);
         self.complete.store(true, Ordering::Release);
         progress(&self.shape());
-        Ok(())
+        self.whole()
+    }
+
+    /// Once mapped: whether the file has all of the sheet.
+    fn whole(&self) -> Result<()> {
+        if !self.cut.load(Ordering::Relaxed) {
+            return Ok(());
+        }
+        let rows = self.rows_seen.load(Ordering::Relaxed);
+        Err(Error::Damaged(format!(
+            "the file is damaged after its first {rows} rows"
+        )))
     }
 }
 
@@ -582,7 +669,7 @@ impl Sink for MapSink<'_> {
             }));
         }
         self.rows = row.row + 1;
-        if let Some(last) = scan::last_column(row.body, row.names) {
+        if let Some(last) = row.body.last_column() {
             self.columns = self.columns.max(last + 1);
         }
         Flow::Continue
@@ -607,6 +694,15 @@ impl Sink for MapSink<'_> {
             b"dataValidation" | b"dataValidations" => self.tail.data_validations = true,
             b"sparklineGroup" => self.tail.sparklines = true,
             b"tablePart" => self.tail.tables += 1,
+            _ => {}
+        }
+    }
+
+    fn record(&mut self, kind: u16, data: &[u8]) {
+        match xlsb::late(kind, data) {
+            Some(Late::Merged(area)) if self.merges.len() < MAX_MERGES => self.merges.push(area),
+            Some(Late::Conditional) => self.tail.conditional_formats = true,
+            Some(Late::Validations) => self.tail.data_validations = true,
             _ => {}
         }
     }
@@ -642,7 +738,7 @@ impl Sink for ReadSink<'_> {
             self.block.set_height(row.row, pixels);
         }
         let mut previous: Option<Column> = None;
-        for raw in Cells::new(row.body, row.names) {
+        for raw in row.body.cells() {
             if raw.column >= self.columns.end {
                 break;
             }
@@ -650,7 +746,7 @@ impl Sink for ReadSink<'_> {
                 continue;
             }
             previous = Some(raw.column);
-            let content = Content::of(&raw);
+            let content = raw.content;
             if content.is_empty() && raw.style == 0 {
                 continue;
             }
@@ -691,12 +787,12 @@ impl Sink for FindSink<'_> {
             return Flow::Stop;
         }
         let mut previous: Option<Column> = None;
-        for raw in Cells::new(row.body, row.names) {
+        for raw in row.body.cells() {
             if previous.is_some_and(|last| raw.column <= last) {
                 continue;
             }
             previous = Some(raw.column);
-            let content = Content::of(&raw);
+            let content = raw.content;
             let matched = match self.test(content, raw.style) {
                 Ok(matched) => matched,
                 Err(error) => {
@@ -734,6 +830,10 @@ impl FindSink<'_> {
             | Content::Text(_)
             | Content::Inline(_)
             | Content::Shared(_)
+            | Content::Wide(_)
+            | Content::Narrow(_)
+            | Content::Encoded(..)
+            | Content::Code(_)
             | Content::Iso(_) => {
                 self.scratch.clear();
                 self.ctx
