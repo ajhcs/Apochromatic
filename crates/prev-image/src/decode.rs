@@ -135,7 +135,16 @@ pub fn decode_file(path: &Path, format: ImageFormat) -> Result<Decoded> {
         return crate::dicom::decode(file);
     }
     let bytes = std::fs::read(path).map_err(|error| DecodeError::Io(error.to_string()))?;
-    decode(&bytes, format)
+    decode_with(bytes, format)
+}
+
+/// Like `decode`, for a file that is not needed afterwards.
+pub(crate) fn decode_with(bytes: Vec<u8>, format: ImageFormat) -> Result<Decoded> {
+    match format {
+        #[cfg(feature = "raw")]
+        ImageFormat::Raw => crate::raw::decode(bytes),
+        _ => decode(&bytes, format),
+    }
 }
 
 pub fn decode(bytes: &[u8], format: ImageFormat) -> Result<Decoded> {
@@ -157,7 +166,7 @@ pub fn decode(bytes: &[u8], format: ImageFormat) -> Result<Decoded> {
         Jpeg2000 => crate::mupdf_image::decode(bytes),
         Avif | Heif => crate::heif::decode(bytes),
         #[cfg(feature = "raw")]
-        Raw => crate::raw::decode(bytes),
+        Raw => crate::raw::decode(bytes.to_vec()),
         #[cfg(not(feature = "raw"))]
         Raw => Err(DecodeError::Unsupported(format)),
     }

@@ -10,10 +10,12 @@ pub mod exif_edit;
 pub mod format;
 pub mod heif;
 mod jpeg;
+mod jpeg_reduced;
 mod jxl;
 pub mod metadata;
 mod mupdf_image;
 mod png;
+pub mod preview;
 mod psd;
 #[cfg(feature = "raw")]
 mod raw;
