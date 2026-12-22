@@ -11,6 +11,7 @@ pub mod heif;
 mod jxl;
 pub mod metadata;
 mod mupdf_image;
+mod png;
 mod psd;
 #[cfg(feature = "raw")]
 mod raw;

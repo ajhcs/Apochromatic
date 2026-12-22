@@ -17,9 +17,12 @@ mermaid-rs-renderer = { version = "0.3.1", default-features = false }
 zip = { version = "9.10", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 image = { version = "0.25", default-features = false, features = ["bmp", "exr", "gif", "hdr", "ico", "jpeg", "png", "pnm", "qoi", "tga", "tiff", "webp"] }
 bytes = "1"
+crc32fast = "1"
+fdeflate = "0.3.7"
 img-parts = "0.4"
 libloading = "0.9"
 kamadak-exif = "0.6"
+rayon = "1"
 rawler = { version = "0.8", optional = true }
 resvg = "0.46"
 roxmltree = "0.20"

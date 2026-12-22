@@ -5,13 +5,14 @@ use std::io::Cursor;
 
 use bytes::Bytes;
 use image::codecs::jpeg::JpegEncoder;
-use image::codecs::png::{CompressionType, FilterType, PngEncoder};
+use image::codecs::png::PngEncoder;
 use image::codecs::webp::WebPEncoder;
 use image::{DynamicImage, ExtendedColorType, ImageBuffer, ImageEncoder, Rgba};
 use img_parts::{DynImage, ImageEXIF, ImageICC};
 
 use crate::ImageFormat;
 use crate::decode::Frame;
+use crate::png::{self, Channels};
 
 pub const DEFAULT_JPEG_QUALITY: u8 = 92;
 
@@ -136,17 +137,34 @@ fn srgb_to_linear(value: u8) -> f32 {
 pub fn display_png(width: u32, height: u32, rgba: &[u8]) -> Result<Vec<u8>, EncodeError> {
     validate_rgba(width, height, rgba)?;
     let pixels = rgba.as_chunks::<4>().0;
-    let mut out = Vec::new();
-    let encoder = PngEncoder::new_with_quality(&mut out, CompressionType::Fast, FilterType::Sub);
-    if pixels
+    let gray = pixels
         .iter()
-        .all(|&[r, g, b, a]| r == g && g == b && a == 255)
-    {
-        let gray: Vec<_> = pixels.iter().map(|p| p[0]).collect();
-        encoder.write_image(&gray, width, height, ExtendedColorType::L8)?;
-    } else {
-        encoder.write_image(rgba, width, height, ExtendedColorType::Rgba8)?;
+        .all(|&[r, g, b, a]| r == g && g == b && a == 255);
+    if !gray {
+        return color_png(width, height, rgba);
     }
+    if let Some(out) = png::encode(width, height, rgba, Channels::Gray) {
+        return Ok(out);
+    }
+    let gray: Vec<_> = pixels.iter().map(|p| p[0]).collect();
+    let mut out = Vec::new();
+    PngEncoder::new(&mut out).write_image(&gray, width, height, ExtendedColorType::L8)?;
+    Ok(out)
+}
+
+/// A PNG in color, without an alpha channel when every pixel is opaque.
+fn color_png(width: u32, height: u32, rgba: &[u8]) -> Result<Vec<u8>, EncodeError> {
+    let opaque = rgba.as_chunks::<4>().0.iter().all(|pixel| pixel[3] == 255);
+    let channels = if opaque {
+        Channels::Rgb
+    } else {
+        Channels::Rgba
+    };
+    if let Some(out) = png::encode(width, height, rgba, channels) {
+        return Ok(out);
+    }
+    let mut out = Vec::new();
+    PngEncoder::new(&mut out).write_image(rgba, width, height, ExtendedColorType::Rgba8)?;
     Ok(out)
 }
 
@@ -199,13 +217,9 @@ pub fn encode_rgba(
             DynamicImage::ImageRgba32F(linear)
                 .write_to(&mut Cursor::new(&mut out), image::ImageFormat::OpenExr)?;
         }
-        SaveFormat::Png
-        | SaveFormat::Tiff
-        | SaveFormat::Bmp
-        | SaveFormat::Tga
-        | SaveFormat::Qoi => {
+        SaveFormat::Png => out = color_png(width, height, pixels)?,
+        SaveFormat::Tiff | SaveFormat::Bmp | SaveFormat::Tga | SaveFormat::Qoi => {
             let target = match format {
-                SaveFormat::Png => image::ImageFormat::Png,
                 SaveFormat::Tiff => image::ImageFormat::Tiff,
                 SaveFormat::Bmp => image::ImageFormat::Bmp,
                 SaveFormat::Tga => image::ImageFormat::Tga,

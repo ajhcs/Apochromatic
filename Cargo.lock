@@ -3896,9 +3896,11 @@ name = "prev-image"
 version = "2.6.1"
 dependencies = [
  "bytes",
+ "crc32fast",
  "dicom-core",
  "dicom-object",
  "dicom-pixeldata",
+ "fdeflate",
  "flate2",
  "image",
  "img-parts",
@@ -3908,6 +3910,7 @@ dependencies = [
  "mermaid-rs-renderer",
  "mupdf",
  "rawler",
+ "rayon",
  "resvg",
  "roxmltree 0.20.0",
  "tempfile",
