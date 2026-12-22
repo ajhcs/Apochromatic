@@ -2,7 +2,18 @@ use crate::cache::{self, Cached};
 use crate::core::{Rectangle, Size};
 use crate::geometry::{self, Frame};
 
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 pub use cache::Group;
+
+/// prev: how often a window changed its renderer.
+static RENDERERS: AtomicUsize = AtomicUsize::new(0);
+
+/// prev: has every [`Cache`] drawn again. For a window whose renderer was
+/// replaced by one of another kind, which cannot draw what the old one made.
+pub fn forget_all() {
+    let _ = RENDERERS.fetch_add(1, Ordering::Relaxed);
+}
 
 /// A simple cache that stores generated geometry to avoid recomputation.
 ///
@@ -19,6 +30,8 @@ where
 struct Data<T> {
     bounds: Rectangle,
     geometry: T,
+    /// prev: `RENDERERS` when it was drawn.
+    renderer: usize,
 }
 
 impl<Renderer> Cache<Renderer>
@@ -82,11 +95,17 @@ where
         use std::ops::Deref;
 
         let state = self.raw.state();
+        let made_by = RENDERERS.load(Ordering::Relaxed);
+        let is_usable = |data: &Data<_>| data.renderer == made_by;
 
         let previous = match state.borrow().deref() {
             cache::State::Empty { previous } => {
-                previous.as_ref().map(|data| data.geometry.clone())
+                previous
+                    .as_ref()
+                    .filter(|data| is_usable(data))
+                    .map(|data| data.geometry.clone())
             }
+            cache::State::Filled { current } if !is_usable(current) => None,
             cache::State::Filled { current } => {
                 if current.bounds == bounds {
                     return Cached::load(&current.geometry);
@@ -103,7 +122,11 @@ where
         let result = Cached::load(&geometry);
 
         *state.borrow_mut() = cache::State::Filled {
-            current: Data { bounds, geometry },
+            current: Data {
+                bounds,
+                geometry,
+                renderer: made_by,
+            },
         };
 
         result

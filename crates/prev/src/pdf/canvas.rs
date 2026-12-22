@@ -466,6 +466,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
             }
             for (rect, handle) in tiles {
                 if let Some(handle) = handle {
+                    crate::startup::mark("picture drawn");
                     renderer.draw_image(
                         Image::new(handle.clone()).filter_method(FilterMethod::Linear),
                         rect,

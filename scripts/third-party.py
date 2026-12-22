@@ -34,6 +34,8 @@ BUNDLED = [
     ("scramble-ui", "MIT OR Apache-2.0", "the Material Design 3 interface shared by Scramble Tools apps", "https://github.com/scrambletools/scramble-ui"),
     ("iced_widget", "MIT", "with right to left text input patches, from scramble-ui's vendor/", "https://github.com/iced-rs/iced"),
     ("iced_graphics", "MIT", "local copy with Scramble UI changes, and long texts shaped only near the view", "https://github.com/iced-rs/iced"),
+    ("iced_renderer", "MIT", "local copy that draws on the CPU until the graphics driver has loaded", "https://github.com/iced-rs/iced"),
+    ("iced_tiny_skia", "MIT", "local copy with faster pictures and shadows kept to the part being drawn", "https://github.com/iced-rs/iced"),
     ("iced_wgpu", "MIT", "local copy with Scramble UI changes and optional GPU surface copies for the toolbar", "https://github.com/iced-rs/iced"),
     ("winit", "Apache-2.0", "vendored with patches for the keyboard layout in use, the files macOS opens, drag and drop, cursors, the standard arrow where a hand is asked for, and sizes a window takes at once on Wayland, see vendor/PATCHES.md", "https://github.com/rust-windowing/winit"),
 ]
@@ -49,6 +51,8 @@ NOTICES = [
     ("iced_wgpu", "vendor/iced_wgpu/LICENSE"),
     ("iced_wgpu modifications", "vendor/iced_wgpu/LICENSE-SCRAMBLE-MIT"),
     ("iced_graphics", "vendor/iced_graphics/LICENSE"),
+    ("iced_renderer", "vendor/iced_renderer/LICENSE"),
+    ("iced_tiny_skia", "vendor/iced_tiny_skia/LICENSE"),
     ("Patrick Hand", "crates/prev/assets/fonts/OFL-PatrickHand.txt"),
     ("DM Serif Display", "crates/prev/assets/OFL-DMSerifDisplay.txt"),
     ("Roboto Flex", "crates/prev/assets/fonts/OFL.txt"),

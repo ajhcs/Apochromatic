@@ -445,7 +445,7 @@ mod worker {
                 backend,
                 texture_layout,
                 shell: shell.clone(),
-                belt: wgpu::util::StagingBelt::new(4 * 1024 * 1024),
+                belt: wgpu::util::StagingBelt::new(BELT_SIZE),
                 jobs: jobs_receiver,
                 output: work_sender,
                 quit: quit_receiver,
@@ -488,6 +488,8 @@ mod worker {
             let _ = self.handle.take().map(thread::JoinHandle::join);
         }
     }
+
+    const BELT_SIZE: u64 = 4 * 1024 * 1024;
 
     pub struct Instance {
         device: wgpu::Device,
@@ -533,8 +535,19 @@ mod worker {
                     return;
                 }
 
-                let Ok(job) = self.jobs.recv() else {
-                    return;
+                let job = match self.jobs.try_recv() {
+                    Ok(job) => job,
+                    Err(mpsc::TryRecvError::Disconnected) => return,
+                    Err(mpsc::TryRecvError::Empty) => {
+                        // prev: a belt keeps buffers as large as the largest
+                        // picture. Nothing is left to upload, so let go.
+                        self.belt = wgpu::util::StagingBelt::new(BELT_SIZE);
+
+                        let Ok(job) = self.jobs.recv() else {
+                            return;
+                        };
+                        job
+                    }
                 };
 
                 match job {

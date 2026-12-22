@@ -127,6 +127,7 @@ pub fn font_system() -> &'static RwLock<FontSystem> {
             )),
         ]);
         note_upright(raw.db());
+        log::info!(target: "startup", "system fonts listed");
         RwLock::new(FontSystem {
             raw,
             loaded_fonts: HashSet::new(),
