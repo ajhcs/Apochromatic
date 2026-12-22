@@ -1716,6 +1716,7 @@ fn draw_diagram<'a>(
             let id = document.root_element().attribute("uniqueId")?;
             Some(format!("{made}<!--layout {}-->", id.rsplit('/').next()?))
         });
+        draw_diagram_background(scene, render, &inner, ids, xfrm);
         let labels = diagram_text_colors(render, ids);
         let before = std::mem::replace(&mut render.relations, render.package.relations(part));
         let outer = scene.labels.replace(Some(labels));
@@ -1740,6 +1741,32 @@ fn draw_diagram<'a>(
     let outer = scene.labels.replace(Some(HashMap::new()));
     draw_children(scene, render, &inner, tree);
     scene.labels.replace(outer);
+    render.relations = before;
+}
+
+/// The fill a diagram has as a whole, which its saved drawing leaves out.
+fn draw_diagram_background(
+    scene: &Scene<'_>,
+    render: &mut Render<'_>,
+    inner: &Context<'_>,
+    ids: Node<'_>,
+    xfrm: &Xfrm,
+) {
+    let part = attr_ns(ids, "dm").and_then(|id| render.relations.part(id));
+    let Some(part) = part.map(str::to_string) else {
+        return;
+    };
+    let data = render.package.text(&part);
+    let made = data.and_then(|data| crate::smartart::background(&data, xfrm.w, xfrm.h));
+    let Some(document) = made.as_deref().and_then(package::parse) else {
+        return;
+    };
+    let mut nodes = document.descendants();
+    let Some(tree) = nodes.find(|n| n.tag_name().name() == "spTree") else {
+        return;
+    };
+    let before = std::mem::replace(&mut render.relations, render.package.relations(&part));
+    draw_children(scene, render, inner, tree);
     render.relations = before;
 }
 

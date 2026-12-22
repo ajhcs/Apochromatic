@@ -40,7 +40,9 @@ pub fn absolute(s: &Solver<'_, '_>) -> Vec<[f32; 4]> {
         let own = [rect[2], rect[3]];
         let mut moved = node.tweak.moved(own);
         if let Some(next) = neighbor(s, out.len()) {
-            let size = [s.st[next].rect[2], s.st[next].rect[3]];
+            // As with its own size, what the author made of it is left out.
+            let (rect, scale) = (s.st[next].rect, s.node(next).tweak.scale);
+            let size = [rect[2] / scale[0], rect[3] / scale[1]];
             moved = [0, 1].map(|a| {
                 let tweak = &node.tweak;
                 tweak.shift[a] * own[a] / tweak.scale[a] + tweak.beside[a] * size[a]
@@ -275,9 +277,14 @@ pub fn document(
 
 /// The start of a drawing, with the diagram's own background behind all.
 pub fn head(root: Node<'_>, source: &str, namespaces: &str, size: [f32; 2]) -> String {
-    let mut xml = format!(
+    let start = format!(
         r#"<dsp:drawing xmlns:dsp="http://schemas.microsoft.com/office/drawing/2008/diagram" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" {namespaces}><dsp:spTree><dsp:nvGrpSpPr><dsp:cNvPr id="0" name=""/><dsp:cNvGrpSpPr/></dsp:nvGrpSpPr><dsp:grpSpPr/>"#
     );
+    start + &background(root, source, size).unwrap_or_default()
+}
+
+/// The fill and outline of the diagram as a whole, as a shape.
+fn background(root: Node<'_>, source: &str, size: [f32; 2]) -> Option<String> {
     let part = |name: &str, want: fn(&str) -> bool| {
         crate::package::child(root, name)?
             .children()
@@ -286,20 +293,31 @@ pub fn head(root: Node<'_>, source: &str, namespaces: &str, size: [f32; 2]) -> S
     let fill = part("bg", |n| n.ends_with("Fill") && n != "noFill");
     let line = part("whole", |n| n == "ln");
     if fill.is_none() && line.is_none() {
-        return xml;
+        return None;
     }
     let slice = |node: Option<Node<'_>>, none: &'static str| -> String {
         let text = node.and_then(|n| source.get(n.range()));
         text.unwrap_or(none).to_string()
     };
-    xml.push_str(&format!(
+    Some(format!(
         r#"<dsp:sp modelId="{{SA-BG}}"><dsp:nvSpPr><dsp:cNvPr id="0" name=""/><dsp:cNvSpPr/></dsp:nvSpPr><dsp:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="{}" cy="{}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>{}{}</dsp:spPr></dsp:sp>"#,
         emu(size[0]),
         emu(size[1]),
         slice(fill, "<a:noFill/>"),
         slice(line, "<a:ln><a:noFill/></a:ln>"),
-    ));
-    xml
+    ))
+}
+
+/// A drawing of the background alone, for a diagram with a saved drawing:
+/// PowerPoint saves the shapes there without it.
+pub fn background_only(
+    root: Node<'_>,
+    source: &str,
+    namespaces: &str,
+    size: [f32; 2],
+) -> Option<String> {
+    background(root, source, size)?;
+    Some(head(root, source, namespaces, size) + "</dsp:spTree></dsp:drawing>")
 }
 
 fn geometry_xml(out: &Out) -> String {
@@ -359,6 +377,11 @@ fn shape(xml: &mut String, s: &Solver<'_, '_>, out: &Out, styles: &Styles<'_>, s
     let tall = (base.rem_euclid(180.0) - 90.0).abs() < 1.0 && node.alg != AlgKind::Conn;
     let (ew, eh) = if tall { (h, w) } else { (w, h) };
     let (ox, oy) = (x + (w - ew) / 2.0, y + (h - eh) / 2.0);
+    let sides = ["flipH", "flipV"].into_iter().zip(node.tweak.flip);
+    let flips: String = sides
+        .filter(|(_, on)| *on && node.alg != AlgKind::Conn && !out.bare)
+        .map(|(name, _)| format!(r#" {name}="1""#))
+        .collect();
     // The author's own fill and outline win over the style's.
     let point = node.shows.first().and_then(|p| s.model.points[*p].format);
     let own = |want: fn(&str) -> bool| {
@@ -388,9 +411,10 @@ fn shape(xml: &mut String, s: &Solver<'_, '_>, out: &Out, styles: &Styles<'_>, s
     let none = r#"<a:scrgbClr r="0" g="0" b="0"/>"#;
     let color = |c: &Option<String>| c.clone().unwrap_or_else(|| none.to_string());
     xml.push_str(&format!(
-        r#"<dsp:sp modelId="{{SA-{id}}}"><dsp:nvSpPr><dsp:cNvPr id="0" name=""/><dsp:cNvSpPr/></dsp:nvSpPr><dsp:spPr><a:xfrm{rot}><a:off x="{ox}" y="{oy}"/><a:ext cx="{ew}" cy="{eh}"/></a:xfrm>{geometry}{fill}{line}</dsp:spPr><dsp:style><a:lnRef idx="{li}">{lc}</a:lnRef><a:fillRef idx="{fi}">{fc}</a:fillRef><a:effectRef idx="{ei}">{none}</a:effectRef><a:fontRef idx="minor">{tc}</a:fontRef></dsp:style>"#,
+        r#"<dsp:sp modelId="{{SA-{id}}}"><dsp:nvSpPr><dsp:cNvPr id="0" name=""/><dsp:cNvSpPr/></dsp:nvSpPr><dsp:spPr><a:xfrm{rot}{flips}><a:off x="{ox}" y="{oy}"/><a:ext cx="{ew}" cy="{eh}"/></a:xfrm>{geometry}{fill}{line}</dsp:spPr><dsp:style><a:lnRef idx="{li}">{lc}</a:lnRef><a:fillRef idx="{fi}">{fc}</a:fillRef><a:effectRef idx="{ei}">{none}</a:effectRef><a:fontRef idx="minor">{tc}</a:fontRef></dsp:style>"#,
         id = out.look_of,
         rot = degrees(out.rot),
+        flips = flips,
         ox = emu(ox),
         oy = emu(oy),
         ew = emu(ew),
