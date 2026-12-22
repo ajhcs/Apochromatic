@@ -4,124 +4,196 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Apochromatic: Universal File Viewer for Windows, Linux and macOS</title>
-<meta name="description" content="Universal File Viewer. Open PDFs, Office files, spreadsheets, books, photos, camera RAW and code in one fast, native app.">
+<meta name="description" content="Open PDFs, Office files, spreadsheets, books, photos, camera RAW and code in one fast, native app. Free and open source.">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
 <header class="top">
-  <a class="brand" href="#"><img src="icon.svg" alt="" width="32" height="32">Apochromatic</a>
+  <a class="brand" href="#"><img src="icon.svg" alt="" width="28" height="28">Apochromatic</a>
   <nav>
     <a href="#features">Features</a>
     <a href="https://github.com/ajhcs/Apochromatic/releases">Download</a>
     <a href="guide.html">Tour</a>
     <a href="specs.html">Specs</a>
+    <a href="credits.html">Credits</a>
     <a href="https://github.com/ajhcs/Apochromatic">Source on GitHub</a>
   </nav>
 </header>
 
-<main>
+<main class="home">
   <section class="hero">
-    <img class="hero-icon" src="icon.svg" alt="The Apochromatic icon: a signed document with a beach photo on it" width="128" height="128">
-    <h1>Apochromatic</h1>
-    <p class="lede"><span class="lede-first">Universal File Viewer.</span>
-      <span class="lede-rest">Documents, slides, spreadsheets, books, photos and code open instantly in one app, with the same tools in the same place.
-      Mark up, sign and redact PDFs, and edit photos, Markdown and text.</span></p>
+    <h1>Universal File Viewer</h1>
+    <p class="lede">Apochromatic opens documents, slides, spreadsheets, books, photos and code in one fast, native app, with the same tools in the same place.</p>
     <p class="actions">
-      <a class="button filled" href="https://github.com/ajhcs/Apochromatic/releases">GitHub releases</a>
-      <a class="button tonal" href="https://github.com/ajhcs/Apochromatic">Source on GitHub</a>
+      <a class="button filled" href="https://github.com/ajhcs/Apochromatic/releases">Download</a>
+      <a class="button" href="https://github.com/ajhcs/Apochromatic">Source on GitHub</a>
     </p>
-    <p class="small">Free and open source under AGPL 3 on Linux, Windows and macOS. In 38 languages, including right-to-left.</p>
-  </section>
-
-  <section id="features" class="features">
-    <h2>What Apochromatic does</h2>
-    <div class="grid">
-      <article>
-        <h3>Office and Apple files</h3>
-        <p>Word, PowerPoint, Excel, Pages, Keynote and Numbers files open without Office or any converter. Slides and documents come with their charts, tables and fonts. Page through, search, copy, print and export. The file is never written.</p>
-      </article>
-      <article>
-        <h3>Spreadsheets and data of any size</h3>
-        <p>Excel, CSV, Parquet, SPSS and Stata files open in a grid that reads only the part on screen, so a CSV with millions of rows shows at once.</p>
-      </article>
-      <article>
-        <h3>Books, web pages and print files</h3>
-        <p>EPUB, Kindle and FictionBook files, comics, saved web pages, PostScript, DjVu scans and TeX output, all read as pages with contents and search where the file has them.</p>
-      </article>
-      <article>
-        <h3>PDFs, fast</h3>
-        <p>Pages render in tiles as you scroll, with thumbnails, the table of contents, bookmarks, search that highlights every match, text selection, links, full screen, slideshow and printing.</p>
-      </article>
-      <article>
-        <h3>Markup and forms</h3>
-        <p>Highlight, underline, draw, add shapes, arrows, text boxes and notes, and fill in forms. Everything is saved as standard PDF annotations.</p>
-      </article>
-      <article>
-        <h3>Signing</h3>
-        <p>Draw your signature with a mouse, pen or touchpad, type it in a handwriting font, or bring in a scan with the paper made transparent. Keep as many as you like in the Sign menu, and place one on a PDF or a photo with a click.</p>
-      </article>
-      <article>
-        <h3>Page editing</h3>
-        <p>Reorder, rotate, delete, crop and insert pages, drag them between documents or out as a PDF, and export pages as images or a smaller, encrypted or flattened PDF.</p>
-      </article>
-      <article>
-        <h3>Redaction</h3>
-        <p>Mark text or areas and apply. What was underneath is deleted from the file, earlier revisions included, so nothing is left under the black box.</p>
-      </article>
-      <article>
-        <h3>Photos</h3>
-        <p>PNG, JPEG, WebP, AVIF, HEIC, TIFF, camera RAW and more. Crop, rotate, resize and adjust color with undo, mark up, print, and export to nine formats. Edits keep EXIF and color profiles.</p>
-      </article>
-      <article>
-        <h3>Text, code and drawings</h3>
-        <p>SVG drawings and Mermaid diagrams stay sharp at any zoom. Text and code open in an editor with optional Vim motions. Markdown, reStructuredText and AsciiDoc show with tables, task lists and highlighted code, reloads as you edit, prints on pages and exports as a picture.</p>
-      </article>
-    </div>
-    <div class="gallery">
-      <figure><img class="shot" src="screenshots/table-of-contents.png" alt="A PDF with its table of contents in the sidebar" width="1360" height="796" loading="lazy"><span class="shot-note" aria-hidden="true">This screenshot is in English. Apochromatic is also available in many other languages.</span><figcaption>Table of contents and bookmarks</figcaption></figure>
-      <figure><img class="shot" src="screenshots/image-markup.png" alt="A landscape photo marked up with an oval around the moon, an arrow and the word Moonrise" width="1360" height="796" loading="lazy"><span class="shot-note" aria-hidden="true">This screenshot is in English. Apochromatic is also available in many other languages.</span><figcaption>Markup on photos too</figcaption></figure>
-      <figure><img class="shot" src="screenshots/pages.gif" alt="Page 7 of an annual report being dragged above page 6 in the page thumbnails, with a line showing where it will go, then dropped so it becomes page 6" width="1360" height="796" loading="lazy"><span class="shot-note" aria-hidden="true">This screenshot is in English. Apochromatic is also available in many other languages.</span><figcaption>Drag pages to reorder</figcaption></figure>
-      <figure><img class="shot" src="screenshots/redaction-applied.png" alt="An annual report's contacts page after redaction, with black boxes where three phone numbers and email addresses were, and a notice that six redactions were applied" width="1360" height="796" loading="lazy"><span class="shot-note" aria-hidden="true">This screenshot is in English. Apochromatic is also available in many other languages.</span><figcaption>Redaction that removes the content</figcaption></figure>
-      <figure><img class="shot" src="screenshots/signatures.png" alt="The Sign menu open over a garden plot application, listing a drawn and a typed signature and Create Signature" width="1360" height="796" loading="lazy"><span class="shot-note" aria-hidden="true">This screenshot is in English. Apochromatic is also available in many other languages.</span><figcaption>Pick a saved signature to place it</figcaption></figure>
-      <figure><img class="shot" src="screenshots/signature-draw.gif" alt="Signing Jordan Example in blue ink in the Create Signature dialog, then typing the description" width="1360" height="796" loading="lazy"><span class="shot-note" aria-hidden="true">This screenshot is in English. Apochromatic is also available in many other languages.</span><figcaption>Draw, type or import a signature</figcaption></figure>
-    </div>
-    <figure class="wide">
-      <img class="shot" src="screenshots/drag-from-browser.gif" alt="Dragging a photo of Saturn from a Wikimedia Commons page in a browser into the empty photo space of a newsletter PDF open in Apochromatic, where it lands as a picture above its caption" width="1360" height="620" loading="lazy"><span class="shot-note" aria-hidden="true">This screenshot is in English. Apochromatic is also available in many other languages.</span>
-      <figcaption>Drag pictures, text and files in from other apps, such as a photo from a web page, and pages and pictures out</figcaption>
+    <p class="small">Free and open source, for Windows, Linux and macOS. If there is no package for your system yet, you can <a href="https://github.com/ajhcs/Apochromatic/blob/main/docs/BUILDING.md">build it from source</a>.</p>
+    <figure>
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="screenshots/formats-dark.png">
+        <img src="screenshots/formats-light.png" alt="A slide deck, a Word report, a spreadsheet and a photo, each in its own window with the same toolbar" width="2284" height="1534">
+      </picture>
     </figure>
   </section>
 
-  <section id="languages" class="features">
-    <h2>Apochromatic in your language</h2>
-    <p class="section-lede">The interface comes in 38 languages and follows your system, laid out right to left for Arabic, Hebrew, Persian and Urdu. Here is the same annual report in six of them.</p>
-    <div class="gallery three">
-      <figure><img class="shot" src="screenshots/languages/en.png" alt="Apochromatic in English, showing the annual report of a community garden with its table of contents" width="1360" height="796" loading="lazy"><figcaption>English</figcaption></figure>
-      <figure><img class="shot" src="screenshots/languages/zh-CN.png" alt="Apochromatic in Simplified Chinese, showing the annual report in Chinese" width="1360" height="796" loading="lazy"><figcaption>简体中文</figcaption></figure>
-      <figure><img class="shot" src="screenshots/languages/ja.png" alt="Apochromatic in Japanese, showing the annual report in Japanese" width="1360" height="796" loading="lazy"><figcaption>日本語</figcaption></figure>
-      <figure><img class="shot" src="screenshots/languages/ar.png" alt="Apochromatic in Arabic, laid out right to left, showing the annual report in Arabic" width="1360" height="796" loading="lazy"><figcaption>العربية</figcaption></figure>
-      <figure><img class="shot" src="screenshots/languages/he.png" alt="Apochromatic in Hebrew, laid out right to left, showing the annual report in Hebrew" width="1360" height="796" loading="lazy"><figcaption>עברית</figcaption></figure>
-      <figure><img class="shot" src="screenshots/languages/ru.png" alt="Apochromatic in Russian, showing the annual report in Russian" width="1360" height="796" loading="lazy"><figcaption>Русский</figcaption></figure>
+  <section id="why" class="beside why">
+    <h2>Why Apochromatic</h2>
+    <div>
+      <p><strong>Our goal is to open any file, instantly, in one app.</strong></p>
+      <p>Files come in hundreds of formats. Each one asks for a different app, with its own layout and its own tools. Most of the time, people only want to look.</p>
+      <p>More and more, software and AI agents do the editing. People read, check and approve. For that, a viewer should be the simplest thing on the computer.</p>
+      <p>So we are building one: fast, light, private, faithful to the original, and free for everyone.</p>
     </div>
   </section>
 
-  <section id="platforms" class="features">
-    <h2>At home on each system</h2>
-    <p class="section-lede">The same app on Linux, Windows and macOS, with each system's own window, shortcuts and, on the Mac, the menu bar.</p>
-    <div class="gallery">
-      <figure><img class="shot plain" src="screenshots/platforms/windows-markup.png" alt="Apochromatic on Windows 11 with a garden plot application filled in, highlighted, circled, noted and signed" width="1346" height="843" loading="lazy"><span class="shot-note" aria-hidden="true">This screenshot is in English. Apochromatic is also available in many other languages.</span><figcaption>Filling in and signing a form on Windows</figcaption></figure>
-      <figure><img class="shot plain" src="screenshots/platforms/windows-image-markup.png" alt="Apochromatic on Windows 11 with a landscape photo marked up with an oval, an arrow and the word Moonrise" width="1346" height="843" loading="lazy"><span class="shot-note" aria-hidden="true">This screenshot is in English. Apochromatic is also available in many other languages.</span><figcaption>Marking up a photo on Windows</figcaption></figure>
-      <figure><img class="shot plain" src="screenshots/platforms/macos-markup.png" alt="Apochromatic on macOS, below its menu bar, with the garden plot application filled in and signed" width="1210" height="995" loading="lazy"><span class="shot-note" aria-hidden="true">This screenshot is in English. Apochromatic is also available in many other languages.</span><figcaption>The same form on macOS</figcaption></figure>
-      <figure><img class="shot plain" src="screenshots/platforms/macos-image-markup.png" alt="Apochromatic on macOS, below its menu bar, with the landscape photo marked up" width="1212" height="921" loading="lazy"><span class="shot-note" aria-hidden="true">This screenshot is in English. Apochromatic is also available in many other languages.</span><figcaption>The same photo on macOS</figcaption></figure>
+  <section id="features">
+    <h2>Open almost anything</h2>
+    <p class="lede">Apochromatic reads more than 140 file extensions itself. It does not need Office, a browser engine or a converter.</p>
+    <table class="spec"><tbody>
+<tr><th>Documents</th><td>PDF, Word and Pages</td></tr>
+<tr><th>Presentations</th><td>PowerPoint and Keynote</td></tr>
+<tr><th>Spreadsheets and data</th><td>Excel, Numbers, CSV, TSV, Parquet, SPSS and Stata</td></tr>
+<tr><th>Books and web pages</th><td>EPUB, Kindle and MOBI, FictionBook, comics (CBZ) and HTML</td></tr>
+<tr><th>Print and scans</th><td>PostScript, EPS, DjVu and TeX output (DVI)</td></tr>
+<tr><th>Photos and images</th><td>PNG, JPEG, HEIC, AVIF, WebP, TIFF, GIF, JPEG XL, Photoshop, OpenEXR and camera RAW</td></tr>
+<tr><th>Drawings</th><td>SVG and Mermaid diagrams</td></tr>
+<tr><th>Text and code</th><td>Markdown, reStructuredText, AsciiDoc, TeX source, plain text and code</td></tr>
+<tr><th>Medical images</th><td>Single-frame DICOM. Not for diagnosis</td></tr>
+    </tbody></table>
+    <p class="after small"><strong>Not yet:</strong> older Word and PowerPoint files (.doc, .ppt), RTF, OpenDocument and password-protected Office files do not open. Charts in Excel and Numbers files are not drawn. The <a href="specs.html#formats">specifications</a> list every format.</p>
+  </section>
+
+  <section id="speed">
+    <div class="beside">
+      <div>
+        <h2>Fast because it does less</h2>
+        <p class="lede">Speed is worked out from the fundamentals: do only the work you can see, and do it first.</p>
+        <p><a href="https://github.com/ajhcs/Apochromatic#speed">See the measurements</a></p>
+      </div>
+      <div class="points two">
+        <div><h3>Only what is on screen</h3><p>A spreadsheet reads the rows you are looking at, so a CSV with millions of rows opens at once.</p></div>
+        <div><h3>The first page first</h3><p>A long document shows its first page while the rest is still being laid out.</p></div>
+        <div><h3>No waiting for graphics</h3><p>On Windows, the first frames are drawn without the graphics card, while its driver loads.</p></div>
+        <div><h3>Light when idle</h3><p>A window that is not changing draws nothing, so the app is easy on modest computers.</p></div>
+      </div>
     </div>
   </section>
 
+  <section id="tools">
+    <h2>Every tool in one place</h2>
+    <p class="lede">Learn the toolbar once. The main tools stay in the same place for a slide deck, a report, a novel or a photo.</p>
+    <figure class="full">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="screenshots/slides-dark.png">
+        <img class="shot" src="screenshots/slides-light.png" alt="A slide deck with thumbnails in the sidebar and one toolbar along the top" width="2240" height="1480" loading="lazy">
+      </picture>
+    </figure>
+    <div class="points pictured">
+      <div><h3>On the left</h3><p>Open a file, show the sidebar and see which page you are on.</p></div>
+      <div><h3>In the middle</h3><p>Zoom in and out, and fit the page or its width to the window.</p></div>
+      <div><h3>On the right</h3><p>Search, mark up, export, see the details of the file, and find the rest under More.</p></div>
+    </div>
+  </section>
+
+  <section id="do">
+    <h2>More than looking</h2>
+    <p class="lede">When a file needs a small change, you can make it here.</p>
+    <figure class="full"><img class="shot" src="screenshots/markup.png" alt="A form filled in, marked up with a highlight, shapes, a text box and a note, and signed" width="1360" height="796" loading="lazy"></figure>
+    <div class="points">
+      <div><h3>Mark up PDFs</h3><p>Highlight, underline, circle, draw, and add shapes, text and notes. Marks are saved as standard PDF annotations.</p></div>
+      <div><h3>Fill in and sign</h3><p>Fill in PDF forms. Draw your signature, type it, or use a photo of it on paper.</p></div>
+      <div><h3>Redact</h3><p>The text, pixels and drawings under a mark are removed from the file, not covered.</p></div>
+      <div><h3>Arrange pages</h3><p>Reorder, rotate, crop, insert and delete pages, or drag them into another PDF.</p></div>
+      <div><h3>Export</h3><p>Save a smaller, flattened or encrypted PDF, or save the pages as images.</p></div>
+      <div><h3>Print</h3><p>Print PDFs, documents, slides, images and Markdown from the print dialog of your system.</p></div>
+    </div>
+    <div class="pair">
+      <figure>
+        <img class="shot" src="screenshots/image-editing.png" alt="A photo open with the Adjust Color panel" width="1360" height="796" loading="lazy">
+        <figcaption class="feature"><h3>Photos</h3><p>Crop, rotate, resize, adjust color and mark up. Open camera RAW files and export to nine formats.</p></figcaption>
+      </figure>
+      <figure>
+        <img class="shot" src="screenshots/markdown-source.png" alt="A planting plan with its Markdown source on the left and the document on the right" width="1360" height="796" loading="lazy">
+        <figcaption class="feature"><h3>Text and Markdown</h3><p>Edit Markdown on the page or as source. Edit code and plain text, with Vim motions if you like them.</p></figcaption>
+      </figure>
+    </div>
+    <p class="after"><a href="guide.html">Take the tour</a></p>
+  </section>
+
+  <section id="private">
+    <h2>Private and safe</h2>
+    <div class="points">
+      <div><h3>Your files stay with you</h3><p>Files are read on your computer and are never uploaded. There is no account, no tracking and no check for updates.</p></div>
+      <div><h3>Online only when you ask</h3><p>A link you click opens in your browser. A picture or PDF you drag in from a web page is downloaded if the browser gives only its address.</p></div>
+      <div><h3>Your original is safe</h3><p>Office, Apple, book and data files are never written. Before the first change to a PDF, photo or text file, the original is kept.</p></div>
+    </div>
+  </section>
+
+  <section id="languages">
+    <h2>In your language</h2>
+    <p class="lede">Apochromatic speaks 38 languages and follows your system. In Arabic, Hebrew, Persian and Urdu, its panels, dialogs and menus read from right to left.</p>
+    <div class="three">
+      <figure><img class="shot" src="screenshots/languages/ja.png" alt="Apochromatic in Japanese" width="1360" height="796" loading="lazy"><figcaption lang="ja">日本語</figcaption></figure>
+      <figure><img class="shot" src="screenshots/languages/ar.png" alt="Apochromatic in Arabic" width="1360" height="796" loading="lazy"><figcaption lang="ar">العربية</figcaption></figure>
+      <figure><img class="shot" src="screenshots/languages/ru.png" alt="Apochromatic in Russian" width="1360" height="796" loading="lazy"><figcaption lang="ru">Русский</figcaption></figure>
+    </div>
+  </section>
+
+  <section id="platforms">
+    <h2>On every desktop</h2>
+    <p class="lede">One app and one design, with the window, shortcuts and print dialog of your system.</p>
+    <div class="points">
+      <div><h3>Windows</h3><p>Windows 10 and 11, on x64 and ARM64.</p></div>
+      <div><h3>macOS</h3><p>macOS 11 or later, on Apple Silicon and Intel.</p></div>
+      <div><h3>Linux</h3><p>Wayland and X11, on x86_64, ARM64 and RISC-V.</p></div>
+    </div>
+  </section>
+
+  <section id="open-source">
+    <h2>Built on open source</h2>
+    <p class="lede">Apochromatic stands on the work of many people who share theirs freely. These are the main projects and what each one does here. Thank you to all of them.</p>
+    <dl class="projects">
+<div><dt><a href="https://www.rust-lang.org">Rust</a></dt><dd>The language the app is written in</dd></div>
+<div><dt><a href="https://iced.rs">iced</a></dt><dd>The interface. We use changed copies of some of its parts</dd></div>
+<div><dt><a href="https://github.com/scrambletools/scramble-ui">scramble-ui</a></dt><dd>Buttons, menus and other controls, in a changed copy with our own look and icons</dd></div>
+<div><dt><a href="https://github.com/rust-windowing/winit">winit</a></dt><dd>Windows, keyboard and pointer, in a changed copy</dd></div>
+<div><dt><a href="https://wgpu.rs">wgpu</a>, <a href="https://github.com/linebender/tiny-skia">tiny-skia</a></dt><dd>Drawing on the graphics card, and without it</dd></div>
+<div><dt><a href="https://github.com/pop-os/cosmic-text">cosmic-text</a>, <a href="https://github.com/harfbuzz/rustybuzz">rustybuzz</a></dt><dd>Text in the interface, and text in Office files</dd></div>
+<div><dt><a href="https://mupdf.com">MuPDF</a></dt><dd>PDFs, books and web pages. It also draws the pages of the other documents</dd></div>
+<div><dt><a href="https://github.com/AndyCappDev/stet">stet</a>, <a href="https://github.com/matyushkin/djvu-rs">djvu-rs</a></dt><dd>PostScript files, and DjVu files</dd></div>
+<div><dt><a href="https://github.com/image-rs/image">image</a>, <a href="https://github.com/tirr-c/jxl-oxide">jxl-oxide</a></dt><dd>Most image formats, and JPEG XL</dd></div>
+<div><dt><a href="https://github.com/strukturag/libheif">libheif</a>, <a href="https://github.com/strukturag/libde265">libde265</a>, <a href="https://aomedia.googlesource.com/aom">aom</a></dt><dd>HEIC and AVIF photos, through separate libraries</dd></div>
+<div><dt><a href="https://github.com/dnglab/dnglab">rawler</a></dt><dd>Camera RAW photos</dd></div>
+<div><dt><a href="https://github.com/Enet4/dicom-rs">DICOM-rs</a></dt><dd>Medical images</dd></div>
+<div><dt><a href="https://github.com/linebender/resvg">resvg</a>, <a href="https://github.com/1jehuang/mermaid-rs-renderer">mermaid-rs-renderer</a></dt><dd>SVG drawings, and Mermaid diagrams</dd></div>
+<div><dt><a href="https://github.com/pulldown-cmark/pulldown-cmark">pulldown-cmark</a>, <a href="https://github.com/trishume/syntect">syntect</a></dt><dd>Markdown, and the colors of code</dd></div>
+<div><dt><a href="https://github.com/rough-stuff/rough-notation">Rough Notation</a></dt><dd>The hand-drawn marks, adapted to Rust</dd></div>
+<div><dt><a href="https://projectfluent.org">Fluent</a></dt><dd>Translations</dd></div>
+<div><dt><a href="https://github.com/googlefonts/roboto-flex">Roboto Flex</a></dt><dd>The typeface of the app and of this website</dd></div>
+    </dl>
+    <p class="after">The readers for Word, PowerPoint, Excel, Pages, Keynote, Numbers and data files are our own, written in Rust for this app.</p>
+    <p class="after">Apochromatic began as a fork of <a href="https://github.com/scrambletools/prev">prev</a> by Scramble Tools, and still builds on that work. We are grateful for it.</p>
+    <p class="after"><a href="credits.html">See everyone we thank</a></p>
+  </section>
+
+  <section id="contribute" class="beside">
+    <h2>Help us open one more file</h2>
+    <div>
+      <p class="lede">We are looking for contributors. Add a format, make a file open faster, improve a translation, or fix a file that looks wrong.</p>
+      <p class="actions">
+        <a class="button filled" href="https://github.com/ajhcs/Apochromatic#contribute">How to contribute</a>
+        <a class="button" href="https://github.com/ajhcs/Apochromatic">Source on GitHub</a>
+      </p>
+    </div>
+  </section>
 </main>
 
 <footer>
   <p>Apochromatic is free software under the <a href="https://github.com/ajhcs/Apochromatic/blob/main/LICENSE">GNU AGPL-3.0</a>.
-    Forked from <a href="https://github.com/scrambletools">Scramble Tools</a>.</p>
+    Forked from <a href="https://github.com/scrambletools/prev">prev by Scramble Tools</a>. <a href="credits.html">Credits</a></p>
 </footer>
 
 </body>
