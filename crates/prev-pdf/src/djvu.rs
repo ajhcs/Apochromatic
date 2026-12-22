@@ -191,6 +191,7 @@ impl PageSource for Scan {
         Ok(MadePage {
             pdf: pdf.finish(),
             links,
+            settled: true,
         })
     }
 

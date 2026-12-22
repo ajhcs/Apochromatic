@@ -175,6 +175,7 @@ impl PageSource for PostScript {
         Ok(MadePage {
             pdf: self.pages[page].pdf.clone(),
             links: self.notes.links(page, self.pages.len()),
+            settled: true,
         })
     }
 

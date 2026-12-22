@@ -189,20 +189,22 @@ impl Pen {
                 }
             }
             "l" => numbers
-                .chunks_exact(2)
+                .as_chunks::<2>()
+                .0
+                .iter()
                 .for_each(|p| self.line_to((p[0], p[1]))),
             "r" => {
-                for p in numbers.chunks_exact(2) {
+                for p in numbers.as_chunks::<2>().0 {
                     self.line_to((self.at.0 + p[0], self.at.1 + p[1]));
                 }
             }
             "c" => {
-                for p in numbers.chunks_exact(6) {
+                for p in numbers.as_chunks::<6>().0 {
                     self.curve_to((p[0], p[1]), (p[2], p[3]), (p[4], p[5]));
                 }
             }
             "v" => {
-                for p in numbers.chunks_exact(6) {
+                for p in numbers.as_chunks::<6>().0 {
                     let from = self.at;
                     let by = |n: usize| (from.0 + p[n], from.1 + p[n + 1]);
                     self.curve_to(by(0), by(2), by(4));
@@ -218,7 +220,7 @@ impl Pen {
             "nf" => self.unfilled = true,
             "ns" => self.unstroked = true,
             "at" | "ar" | "wa" | "wr" => {
-                for p in numbers.chunks_exact(8) {
+                for p in numbers.as_chunks::<8>().0 {
                     let center = ((p[0] + p[2]) / 2.0, (p[1] + p[3]) / 2.0);
                     let radius = ((p[2] - p[0]).abs() / 2.0, (p[3] - p[1]).abs() / 2.0);
                     if radius.0 <= 0.0 || radius.1 <= 0.0 {
@@ -237,7 +239,7 @@ impl Pen {
                 }
             }
             "ae" | "al" => {
-                for p in numbers.chunks_exact(6) {
+                for p in numbers.as_chunks::<6>().0 {
                     let angle = |v: f32| -(v / 65536.0).to_radians();
                     let swing = angle(p[5]).clamp(-std::f32::consts::TAU, std::f32::consts::TAU);
                     self.arc((p[0], p[1]), (p[2], p[3]), angle(p[4]), swing, name == "al");
@@ -247,7 +249,7 @@ impl Pen {
                 // A quarter of an ellipse; those that follow turn the other
                 // way each time.
                 let mut across = name == "qx";
-                for p in numbers.chunks_exact(2) {
+                for p in numbers.as_chunks::<2>().0 {
                     let (from, to) = (self.at, (p[0], p[1]));
                     let corner = if across {
                         (to.0, from.1)
