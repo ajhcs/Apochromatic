@@ -218,6 +218,63 @@ const MAX_BITMAPS: usize = 64;
 const MAX_TEXT_CHARS: usize = 4096;
 const MAX_TEXT_RUNS: usize = 20_000;
 const SRCCOPY: u32 = 0x00CC_0020;
+const SRCAND: u32 = 0x0088_00C6;
+const SRCINVERT: u32 = 0x0066_0046;
+const SRCPAINT: u32 = 0x00EE_0086;
+
+/// Left, top, width and height in the metafile's units.
+type Box4 = (f64, f64, f64, f64);
+
+/// The colors of a decoded bitmap, three bytes a pixel.
+fn colors(bitmap: &Embedded) -> Option<Vec<[u8; 3]>> {
+    let Data::Samples(samples) = &bitmap.data else {
+        return None;
+    };
+    match &bitmap.space {
+        Space::Rgb => Some(samples.as_chunks::<3>().0.to_vec()),
+        Space::Indexed(palette) => {
+            let palette = palette.as_chunks::<3>().0;
+            Some(
+                samples
+                    .iter()
+                    .map(|at| palette.get(usize::from(*at)).copied().unwrap_or_default())
+                    .collect(),
+            )
+        }
+        _ => None,
+    }
+}
+
+/// `bitmap` with an opacity for each pixel.
+fn with_alpha(size: (u32, u32), rgb: Vec<[u8; 3]>, alpha: Vec<u8>) -> Embedded {
+    Embedded {
+        width: size.0,
+        height: size.1,
+        space: Space::Rgb,
+        bits: 8,
+        data: Data::Samples(rgb.into_flattened()),
+        inverted: false,
+        alpha: Some(alpha),
+    }
+}
+
+/// The picture of an icon: `colors` where `mask` is black.
+fn masked(mask: &Embedded, icon: &Embedded) -> Option<Embedded> {
+    let size = (icon.width, icon.height);
+    if (mask.width, mask.height) != size {
+        return None;
+    }
+    let alpha = colors(mask)?.into_iter().map(|[_, g, _]| 255 - g).collect();
+    Some(with_alpha(size, colors(icon)?, alpha))
+}
+
+/// Black, as strong as `mask` is dark.
+fn shadowed(mask: &Embedded) -> Option<Embedded> {
+    let rgb = colors(mask)?;
+    let alpha: Vec<u8> = rgb.iter().map(|[_, g, _]| 255 - g).collect();
+    let black = vec![[0; 3]; rgb.len()];
+    Some(with_alpha((mask.width, mask.height), black, alpha))
+}
 const KAPPA: f64 = 0.552_284_749_8;
 
 /// A transform as `[a, b, c, d, e, f]`: `x' = a*x + c*y + e`.
@@ -343,6 +400,8 @@ struct Player<'a> {
     /// The clip the canvas has now, and whether it is inside a `q`.
     applied: Vec<Rc<ClipPart>>,
     clip_open: bool,
+    /// The mask of an icon whose colors have not come yet.
+    mask: Option<(Embedded, Box4)>,
 }
 
 /// Steps per point that give a picture 40000 across, which is more than a
@@ -472,8 +531,11 @@ pub(crate) fn draw(pdf: &mut Pdf, key: &str, bytes: &[u8], effects: &Effects) ->
         grid: grid_for(width.max(height)),
         applied: Vec::new(),
         clip_open: false,
+        mask: None,
     };
     player.play(bytes);
+    let mask = player.mask.take();
+    player.lone_mask(mask);
     player.flush();
     player.canvas.painted().then_some(player.canvas)
 }
@@ -1206,12 +1268,12 @@ impl Player<'_> {
 
     /// Record 81: a bitmap, drawn into the box it is stretched to.
     fn bitmap(&mut self, rec: &[u8]) -> Option<()> {
-        if le32(rec, 68)? != SRCCOPY {
-            return Some(());
-        }
-        let embedded = stretch_dibits(rec)?;
         let int = |at: usize| le32i(rec, at).map(f64::from);
-        self.place(embedded, (int(24)?, int(28)?, int(72)?, int(76)?));
+        let into = (int(24)?, int(28)?, int(72)?, int(76)?);
+        let operation = le32(rec, 68)?;
+        if matches!(operation, SRCCOPY | SRCAND | SRCINVERT | SRCPAINT) {
+            self.combine(operation, stretch_dibits(rec)?, into);
+        }
         Some(())
     }
 
@@ -1222,7 +1284,8 @@ impl Player<'_> {
         let rect = (int(24)?, int(28)?, int(32)?, int(36)?);
         let operation = le32(rec, 40)?;
         let info_size = le32(rec, 88)? as usize;
-        if info_size == 0 || operation != SRCCOPY {
+        let copies = matches!(operation, SRCCOPY | SRCAND | SRCINVERT | SRCPAINT);
+        if info_size == 0 || !copies {
             let color = match operation {
                 0x00F0_0021 => self.state.brush,
                 0x0000_0042 => Some(Color::BLACK),
@@ -1246,8 +1309,43 @@ impl Player<'_> {
             rect.2.abs() as u32,
             rect.3.abs() as u32,
         );
-        self.place(dib(header, pixels, crop)?, rect);
+        self.combine(operation, dib(header, pixels, crop)?, rect);
         Some(())
+    }
+
+    /// Puts a bitmap down as `operation` says. An icon comes as two: a mask
+    /// that blackens where it will be, and then its colors laid into the
+    /// black. The mask waits for the colors, to become their opacity.
+    fn combine(&mut self, operation: u32, bitmap: Embedded, into: Box4) {
+        let mask = self.mask.take();
+        match operation {
+            SRCAND => {
+                self.lone_mask(mask);
+                self.mask = Some((bitmap, into));
+            }
+            SRCCOPY => {
+                self.lone_mask(mask);
+                self.place(bitmap, into);
+            }
+            _ => match mask {
+                Some((mask, place)) if place == into => {
+                    if let Some(icon) = masked(&mask, &bitmap) {
+                        self.place(icon, into);
+                    }
+                }
+                // Laid over paper, these leave it as it is.
+                other => self.lone_mask(other),
+            },
+        }
+    }
+
+    /// A mask that no colors followed: a shadow over what is there.
+    fn lone_mask(&mut self, mask: Option<(Embedded, Box4)>) {
+        if let Some((mask, into)) = mask
+            && let Some(shadow) = shadowed(&mask)
+        {
+            self.place(shadow, into);
+        }
     }
 
     /// Fills a box of the picture with one color.
@@ -1666,6 +1764,17 @@ mod tests {
         }
         out.extend_from_slice(&record(EMR_EOF, &[0; 12]));
         out
+    }
+
+    #[test]
+    fn an_icon_takes_its_opacity_from_its_mask() {
+        let mask = with_alpha((2, 1), vec![[0; 3], [255; 3]], Vec::new());
+        let icon = with_alpha((2, 1), vec![[9, 8, 7], [0; 3]], Vec::new());
+        let whole = masked(&mask, &icon).unwrap();
+        assert_eq!(whole.alpha, Some(vec![255, 0]));
+        assert_eq!(colors(&whole).unwrap()[0], [9, 8, 7]);
+        let other = with_alpha((1, 1), vec![[0; 3]], Vec::new());
+        assert!(masked(&other, &icon).is_none());
     }
 
     #[test]

@@ -139,6 +139,60 @@ pub struct Glyph {
     pub y: f32,
 }
 
+/// One step of a glyph's outline.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Stroke {
+    Move([f32; 2]),
+    Line([f32; 2]),
+    /// Two control points, then the end.
+    Curve([f32; 2], [f32; 2], [f32; 2]),
+    Close,
+}
+
+struct Pen {
+    em: f32,
+    at: [f32; 2],
+    strokes: Vec<Stroke>,
+}
+
+impl Pen {
+    fn point(&self, x: f32, y: f32) -> [f32; 2] {
+        [x * self.em, y * self.em]
+    }
+}
+
+impl rustybuzz::ttf_parser::OutlineBuilder for Pen {
+    fn move_to(&mut self, x: f32, y: f32) {
+        self.at = self.point(x, y);
+        self.strokes.push(Stroke::Move(self.at));
+    }
+
+    fn line_to(&mut self, x: f32, y: f32) {
+        self.at = self.point(x, y);
+        self.strokes.push(Stroke::Line(self.at));
+    }
+
+    fn quad_to(&mut self, x1: f32, y1: f32, x: f32, y: f32) {
+        let (from, control, end) = (self.at, self.point(x1, y1), self.point(x, y));
+        let toward = |near: [f32; 2]| {
+            [0, 1].map(|axis| near[axis] + (control[axis] - near[axis]) * 2.0 / 3.0)
+        };
+        self.strokes
+            .push(Stroke::Curve(toward(from), toward(end), end));
+        self.at = end;
+    }
+
+    fn curve_to(&mut self, x1: f32, y1: f32, x2: f32, y2: f32, x: f32, y: f32) {
+        let (first, second) = (self.point(x1, y1), self.point(x2, y2));
+        self.at = self.point(x, y);
+        self.strokes.push(Stroke::Curve(first, second, self.at));
+    }
+
+    fn close(&mut self) {
+        self.strokes.push(Stroke::Close);
+    }
+}
+
 /// How a subset goes into a PDF.
 pub enum Subset {
     /// TrueType outlines, for /FontFile2.
@@ -554,6 +608,18 @@ impl Face {
     pub fn glyph(&self, character: char) -> Option<u16> {
         self.with_parsed(|face| glyph_for(face, character, self.symbol))
             .flatten()
+    }
+
+    /// The outline of a glyph, for letters drawn as shapes. Lengths are shares
+    /// of the font size and `y` is up. `None` for one that shows nothing.
+    pub fn outline(&self, glyph: u16) -> Option<Vec<Stroke>> {
+        let mut pen = Pen {
+            em: 1.0 / f32::from(self.units_per_em.max(1)),
+            at: [0.0; 2],
+            strokes: Vec::new(),
+        };
+        self.with_parsed(|face| face.outline_glyph(GlyphId(glyph), &mut pen))??;
+        Some(pen.strokes)
     }
 
     pub fn has(&self, character: char) -> bool {
