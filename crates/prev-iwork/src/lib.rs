@@ -12,6 +12,8 @@ mod objects;
 mod package;
 mod shapes;
 mod snappy;
+#[cfg(test)]
+mod tests;
 mod wire;
 mod xml;
 

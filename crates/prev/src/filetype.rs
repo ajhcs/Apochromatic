@@ -28,6 +28,8 @@ pub use prev_image::ImageFormat;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Pages {
     PowerPoint,
+    Keynote,
+    ApplePages,
 }
 
 /// How a kind of file is named and recognized.
@@ -46,16 +48,40 @@ pub struct Naming {
 
 const ZIP: &[&[u8]] = &[b"PK\x03\x04"];
 
-pub const PAGES: &[Naming] = &[Naming {
-    pages: Pages::PowerPoint,
-    name: "PowerPoint",
-    mime_types: PRESENTATION_MIME_TYPES,
-    // Presentations, slideshows and templates, with or without macros,
-    // which are never run.
-    extensions: PRESENTATION_EXTENSIONS,
-    magic: ZIP,
-    magic_is_proof: false,
-}];
+pub const PAGES: &[Naming] = &[
+    Naming {
+        pages: Pages::PowerPoint,
+        name: "PowerPoint",
+        mime_types: PRESENTATION_MIME_TYPES,
+        // Presentations, slideshows and templates, with or without macros,
+        // which are never run.
+        extensions: PRESENTATION_EXTENSIONS,
+        magic: ZIP,
+        magic_is_proof: false,
+    },
+    Naming {
+        pages: Pages::Keynote,
+        name: "Keynote",
+        mime_types: &[
+            "application/vnd.apple.keynote",
+            "application/x-iwork-keynote-sffkey",
+        ],
+        extensions: &["key"],
+        magic: ZIP,
+        magic_is_proof: false,
+    },
+    Naming {
+        pages: Pages::ApplePages,
+        name: "Pages",
+        mime_types: &[
+            "application/vnd.apple.pages",
+            "application/x-iwork-pages-sffpages",
+        ],
+        extensions: &["pages"],
+        magic: ZIP,
+        magic_is_proof: false,
+    },
+];
 
 impl Pages {
     pub fn naming(self) -> &'static Naming {
@@ -194,9 +220,9 @@ pub const EXTENSIONS: &[&str] = &[
     "pdf", "png", "jpg", "jpeg", "jpe", "jfif", "gif", "webp", "avif", "heic", "heif", "bmp",
     "ico", "tif", "tiff", "tga", "pnm", "pbm", "pgm", "ppm", "qoi", "hdr", "exr", "jp2", "dcm",
     "dicom", "jxl", "psd", "ff", "cbz", "mmd", "mermaid", "svg", "svgz", "md", "markdown", "pptx",
-    "pptm", "ppsx", "ppsm", "potx", "potm", "3fr", "arw", "cr2", "cr3", "crw", "dcr", "dng", "erf",
-    "iiq", "kdc", "mef", "mos", "mrw", "nef", "nrw", "orf", "pef", "raf", "rw2", "rwl", "sr2",
-    "srf", "srw", "x3f",
+    "pptm", "ppsx", "ppsm", "potx", "potm", "key", "pages", "3fr", "arw", "cr2", "cr3", "crw",
+    "dcr", "dng", "erf", "iiq", "kdc", "mef", "mos", "mrw", "nef", "nrw", "orf", "pef", "raf",
+    "rw2", "rwl", "sr2", "srf", "srw", "x3f",
 ];
 
 pub fn detect_path(path: &Path) -> io::Result<Option<FileKind>> {

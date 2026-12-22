@@ -264,10 +264,15 @@ impl Story {
             .iter()
             .flat_map(|p| p.text.split_whitespace())
         {
-            if !out.is_empty() {
+            let end = out.len();
+            if end > 0 {
                 out.push(' ');
             }
+            let start = out.len();
             out.extend(word.chars().filter(|c| *c != OBJECT));
+            if out.len() == start {
+                out.truncate(end);
+            }
         }
         out
     }

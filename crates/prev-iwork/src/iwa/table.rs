@@ -143,7 +143,9 @@ impl Stored {
 /// The places of a row's cells in its buffer.
 fn offsets(bytes: &[u8], wide: bool) -> impl Iterator<Item = (u32, usize)> {
     bytes
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
         .enumerate()
         .filter(|(_, at)| *at != u16::MAX)

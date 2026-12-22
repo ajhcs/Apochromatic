@@ -38,10 +38,13 @@ struct Caches {
     lists: HashMap<u64, Arc<text::ListStyle>>,
 }
 
+/// By the two halves of their UUID.
+type CustomFormats = HashMap<(Option<u64>, Option<u64>), Format>;
+
 pub struct Reader {
     objects: Objects,
     caches: Mutex<Caches>,
-    custom: OnceLock<HashMap<(Option<u64>, Option<u64>), Format>>,
+    custom: OnceLock<CustomFormats>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

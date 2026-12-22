@@ -123,10 +123,10 @@ impl Reader {
                         _ => one.fill,
                     };
                 }
-                if kind == ChartKind::Line {
-                    if let Some(stroke) = props.get(48).or_else(|| props.get(51)) {
-                        one.stroke = look::stroke(stroke);
-                    }
+                if kind == ChartKind::Line
+                    && let Some(stroke) = props.get(48).or_else(|| props.get(51))
+                {
+                    one.stroke = look::stroke(stroke);
                 }
             }
             if mixed && index % 2 == 1 {

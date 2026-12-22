@@ -39,7 +39,7 @@ pub struct AppleDocument {
 
 enum Content {
     Text(Box<pages::Flow>),
-    Deck(Deck),
+    Deck(Box<Deck>),
     /// The picture of the first page that is kept with every document, for
     /// one that cannot be read, and its size.
     Preview(&'static str, f32, f32),
@@ -71,7 +71,7 @@ impl AppleDocument {
         }
         let package = Arc::new(package);
         let content = match Document::open(&package) {
-            Ok(Document::Keynote(deck)) => Content::Deck(deck),
+            Ok(Document::Keynote(deck)) => Content::Deck(Box::new(deck)),
             Ok(Document::Pages(pages)) => Content::Text(Box::new(pages::Flow::new(*pages))),
             Err(prev_iwork::Error::Encrypted) => return Err(Error::Encrypted),
             other => {
@@ -143,7 +143,7 @@ impl AppleDocument {
         }
     }
 
-    /// Finds more pages of a text for about this long. Returns whether there
+    /// Finds more pages of a text for about this long, and at least one. Returns whether there
     /// may be more still.
     pub fn grow(&mut self, budget: Duration) -> bool {
         let start = Instant::now();
@@ -155,7 +155,7 @@ impl AppleDocument {
         let Content::Text(mut flow) = std::mem::replace(&mut self.content, aside) else {
             return false;
         };
-        while !flow.done && start.elapsed() < budget {
+        while !flow.done {
             // Nothing drawn here is kept.
             let mut pdf = self.sheet();
             let mut links = Vec::new();
@@ -164,6 +164,9 @@ impl AppleDocument {
             let none = HashMap::new();
             let mut painter = self.painter((&mut pdf, &mut canvas, &mut links), &none, 0);
             flow.grow(&mut painter);
+            if start.elapsed() >= budget {
+                break;
+            }
         }
         let more = !flow.done;
         self.content = Content::Text(flow);
@@ -291,4 +294,66 @@ fn preview(
     // About as large as a page, however few pixels it has.
     let scale = 612.0 / picture.width as f32;
     Some((name, 612.0, picture.height as f32 * scale))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+
+    /// A text of 60 lines with a footnote in the last, on small pages.
+    fn long_text(encrypted: bool) -> File {
+        let mut body = String::new();
+        for line in 1..60 {
+            body.push_str(&format!("<p>Line {line}<br/></p>"));
+        }
+        let xml = format!(
+            "<document><slprint-info page-width='300' page-height='300'/>\
+             <text-storage kind='body'><footnotes><text-storage><text-body>\
+             <p><footnote-mark mark='1'/> A note</p></text-body></text-storage></footnotes>\
+             <text-body><section><layout>{body}<p>Last<footnote autonumber='1'/></p>\
+             </layout></section></text-body></text-storage></document>"
+        );
+        let path = std::env::temp_dir().join(format!(
+            "prev-iwork-{}-{encrypted}.pages",
+            std::process::id()
+        ));
+        let mut zip = zip::ZipWriter::new(File::create(&path).unwrap());
+        let options = zip::write::SimpleFileOptions::default();
+        zip.start_file("index.xml", options).unwrap();
+        zip.write_all(xml.as_bytes()).unwrap();
+        if encrypted {
+            zip.start_file(".iwpv2", options).unwrap();
+        }
+        zip.finish().unwrap();
+        let file = File::open(&path).unwrap();
+        // It may still be read; where that keeps it, the system tidies up.
+        let _ = std::fs::remove_file(&path);
+        file
+    }
+
+    #[test]
+    fn a_long_text_grows_page_by_page() {
+        let fonts = FontBook::system(None);
+        let mut document = AppleDocument::open(long_text(false), fonts, None)
+            .unwrap()
+            .unwrap();
+        let mut steps = 0;
+        while document.grow(Duration::ZERO) {
+            steps += 1;
+            assert!(steps < 1000);
+        }
+        let pages = document.page_count();
+        assert!((3..20).contains(&pages), "{pages}");
+        for page in 0..pages {
+            document.page(page).unwrap();
+        }
+    }
+
+    #[test]
+    fn a_locked_text_says_so() {
+        let fonts = FontBook::system(None);
+        let opened = AppleDocument::open(long_text(true), fonts, None);
+        assert!(matches!(opened, Err(Error::Encrypted)));
+    }
 }

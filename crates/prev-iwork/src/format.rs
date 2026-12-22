@@ -621,11 +621,11 @@ pub fn date(seconds: f64, pattern: &str, out: &mut String) {
                         out.push_str(&text[..width.min(text.len())]);
                     }
                     'Q' | 'q' if count == 3 => {
-                        let _ = write!(out, "Q{}", (month + 2) / 3);
+                        let _ = write!(out, "Q{}", month.div_ceil(3));
                     }
                     'Q' | 'q' if count <= 2 => {
                         const QUARTERS: [&str; 4] = ["1st", "2nd", "3rd", "4th"];
-                        out.push_str(QUARTERS[(month as usize + 2) / 3 - 1]);
+                        out.push_str(QUARTERS[(month as usize).div_ceil(3) - 1]);
                         out.push_str(" quarter");
                     }
                     'G' => out.push_str(if year > 0 { "AD" } else { "BC" }),
