@@ -3958,6 +3958,7 @@ dependencies = [
  "prev-office",
  "roxmltree 0.20.0",
  "tempfile",
+ "zip",
 ]
 
 [[package]]

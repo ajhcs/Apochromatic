@@ -529,7 +529,10 @@ impl Prev {
         }
         let kind = filetype::detect_path(&path).map_err(|error| error.to_string());
         if matches!(kind, Ok(Some(FileKind::Pdf | FileKind::Pages(_)))) {
-            let (pdf, opening) = PdfWindow::open(path.clone());
+            let (mut pdf, opening) = PdfWindow::open(path.clone());
+            if matches!(kind, Ok(Some(FileKind::Pages(filetype::Pages::Html)))) {
+                pdf.offer_source();
+            }
             let (id, opened) = self.open_window_with_id(Content::Document(Document {
                 path,
                 kind,
@@ -573,6 +576,38 @@ impl Prev {
         }))
     }
 
+    /// Turns a window between the pages of a web page and their source.
+    /// `none_shown` says that the page has nothing to show.
+    fn show_source(&mut self, id: window::Id, source: bool, none_shown: bool) -> Task<Message> {
+        let editing = self.editing();
+        let Some(window) = self.windows.get_mut(&id) else {
+            return Task::none();
+        };
+        let Content::Document(document) = &mut window.content else {
+            return Task::none();
+        };
+        let path = document.path.clone();
+        let opening = if source {
+            let (mut text, loading) = MarkdownWindow::open(path, markdown::Kind::Text, editing);
+            text.offer_pages(none_shown);
+            document.pdf = None;
+            document.markdown = Some(Box::new(text));
+            loading.map(move |message| Message::Markdown(id, message))
+        } else {
+            let (mut pdf, opening) = PdfWindow::open(path);
+            pdf.offer_source();
+            document.markdown = None;
+            document.pdf = Some(Box::new(pdf));
+            opening.map(move |message| Message::Pdf(id, message))
+        };
+        let fullscreen = window.fullscreen;
+        window.show_fullscreen(fullscreen);
+        Task::batch([
+            opening,
+            window::scale_factor(id).map(move |scale| Message::ScaleFactor(id, scale)),
+        ])
+    }
+
     fn pdf_mut(&mut self, id: window::Id) -> Option<&mut PdfWindow> {
         match &mut self.windows.get_mut(&id)?.content {
             Content::Document(document) => document.pdf.as_deref_mut(),
@@ -603,6 +638,8 @@ impl Prev {
                 Effect::Quit => quit(),
                 Effect::Open(paths) => self.open_paths_if_any(paths),
                 Effect::ToSidebar(_) => Task::none(),
+                Effect::ShowSource => self.show_source(id, true, false),
+                Effect::NoPages => self.show_source(id, true, true),
             })
             .collect();
         Task::batch(std::iter::once(task).chain(effect_tasks))
@@ -871,17 +908,24 @@ impl Prev {
                     .map(move |message| Message::Markdown(id, message));
                 let mut paths = Vec::new();
                 let mut close = Task::none();
+                let mut show_pages = false;
                 for effect in document.take_effects() {
                     match effect {
                         markdown::Effect::OpenPath(path) => paths.push(path),
                         markdown::Effect::Close => close = window::close(id),
+                        markdown::Effect::ShowPages => show_pages = true,
                         markdown::Effect::SourceShare(share) => {
                             self.settings.source_share = (share * 1000.0).round() / 1000.0;
                             self.save_settings();
                         }
                     }
                 }
-                Task::batch([task, self.open_paths_if_any(paths), close])
+                let pages = if show_pages {
+                    self.show_source(id, false, false)
+                } else {
+                    Task::none()
+                };
+                Task::batch([task, self.open_paths_if_any(paths), close, pages])
             }
             Message::SystemTheme(mode) => {
                 // iced reports no preference when the portal is slow to

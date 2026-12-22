@@ -13,6 +13,10 @@ const READERS: &[Reader] = &[
     crate::apple_engine::open_apple,
     crate::office_engine::open_presentation,
     crate::word_engine::open_word,
+    crate::book::open_epub,
+    crate::book::open_mobi,
+    crate::book::open_fb2,
+    crate::book::open_html,
 ];
 
 /// As much as any reader needs to know its files by.

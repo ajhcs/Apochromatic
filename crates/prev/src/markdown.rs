@@ -204,6 +204,8 @@ pub enum Message {
     Source(source_editor::Message),
     /// Shows or hides the Markdown's source beside the document.
     ToggleSource,
+    /// Goes back from a web page's source to its pages.
+    ShowPages,
     /// A pause after a change has passed: time to save, or to draw the document again.
     Tick,
     /// A save of the editor's revision finished.
@@ -439,6 +441,8 @@ pub enum Effect {
     Close,
     /// The line between the source and the document was let go, leaving the source this share of the width.
     SourceShare(f32),
+    /// Show the web page this is the source of.
+    ShowPages,
 }
 
 pub struct MarkdownWindow {
@@ -452,6 +456,8 @@ pub struct MarkdownWindow {
     source: Option<source::Source>,
     /// The source shows; a text file's always does.
     source_shown: bool,
+    /// The text is a web page's, which has pages to go back to.
+    has_pages: bool,
     editing: Editing,
     editor_id: Id,
     /// A timer is running for the next save or redraw.
@@ -801,6 +807,7 @@ impl MarkdownWindow {
             loading: kind.laid_out(),
             source: None,
             source_shown: !kind.laid_out(),
+            has_pages: false,
             editing,
             editor_id: Id::unique(),
             ticking: false,
@@ -920,6 +927,15 @@ impl MarkdownWindow {
 
     pub fn take_effects(&mut self) -> Vec<Effect> {
         std::mem::take(&mut self.effects)
+    }
+
+    /// Offers the pages of the web page this is the source of, and says so
+    /// when it is shown because the page shows nothing.
+    pub fn offer_pages(&mut self, none_shown: bool) {
+        self.has_pages = true;
+        if none_shown {
+            self.notice = Some(crate::fl!("editor-page-shows-nothing"));
+        }
     }
 
     pub fn set_pointer_inside(&mut self, inside: bool) {
@@ -1048,6 +1064,18 @@ impl MarkdownWindow {
                 }
             }
             Message::ToggleSource => self.toggle_source(),
+            Message::ShowPages => {
+                // The pages are made of the file, so it is written first;
+                // the text stays when it cannot be.
+                self.flush_now();
+                match self.flush() {
+                    Some(save) => save,
+                    None => {
+                        self.effects.push(Effect::ShowPages);
+                        Task::none()
+                    }
+                }
+            }
             Message::Drawn(drawing, revision, document) => {
                 self.drawn(drawing, revision, document.take())
             }
@@ -3856,6 +3884,13 @@ impl MarkdownWindow {
                 Priority::Export,
             );
         }
+        if self.has_pages {
+            bar.edit(
+                crate::fl!("markdown-edit-source"),
+                true,
+                Some(Message::ShowPages),
+            );
+        }
         bar.tool(
             component::toggle_tool(
                 Icon::Info,
@@ -4499,6 +4534,23 @@ mod tests {
         let source = "![one](a.png)\n\n> ![two](b.png)\n\n- item\n\n  ![three](c.svg)\n";
         let page = Page::new(commonmark::parse(source), page::slug);
         assert_eq!(page.pictures, ["a.png", "b.png", "c.svg"]);
+    }
+
+    #[test]
+    fn a_web_pages_source_is_saved_before_its_pages_show() {
+        use iced::widget::text_editor::{Action, Edit};
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("page.html");
+        std::fs::write(&path, "old").unwrap();
+        let (mut window, _) = MarkdownWindow::open(path.clone(), Kind::Text, Editing::default());
+        window.offer_pages(false);
+        let _ = window.loaded(opened("old"));
+        let _ = window.update(Message::Source(source_editor::Message::Action(
+            Action::Edit(Edit::Insert('b')),
+        )));
+        let _ = window.update(Message::ShowPages);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "bold");
+        assert!(matches!(window.take_effects()[..], [Effect::ShowPages]));
     }
 
     #[test]
