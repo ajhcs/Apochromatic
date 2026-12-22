@@ -41,6 +41,8 @@ use crate::ui::{self, Icon, Type, icon, style};
 
 mod dnd;
 mod markup;
+#[cfg(test)]
+mod stress;
 
 const THUMBNAIL_SIZE: u32 = 480;
 const SIDEBAR_WIDTH: Width = Width::new(184.0, 140.0, 400.0);
