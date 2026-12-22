@@ -568,6 +568,11 @@ image-file = Fail
 image-format = Format fail
 image-dimensions-label = Dimensi
 image-pixels = { $width } × { $height } piksel
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Imej yang dipaparkan
+image-raw-camera = Pratonton kamera
+image-raw-developed = Diproses daripada RAW
 image-no-camera = Tiada maklumat kamera.
 image-location = Lokasi
 image-remove-location = Alih Keluar Maklumat Lokasi
@@ -644,6 +649,71 @@ markdown-document = Dokumen
 markdown-words = Perkataan
 markdown-lines = Baris
 markdown-pictures = Gambar
+
+## Spreadsheet window
+
+sheet-rows =
+    { $count ->
+       *[other] { $shown } baris
+    }
+sheet-rows-estimate = kira-kira { $shown } baris
+sheet-selection-size = { $rows_text } × { $columns_text } dipilih
+sheet-sum = Jumlah { $value }
+sheet-average = Purata { $value }
+sheet-row-bubble = Baris { $row }
+sheet-search = Cari
+sheet-searching = Mencari…
+sheet-not-found = Tidak ditemui
+sheet-match = { $current } daripada { $total }
+sheet-match-more = { $current } daripada { $total }+
+sheet-copy-too-much = Terlalu banyak untuk disalin sekali gus. Pilih sehingga { $limit } sel.
+sheet-copy-failed = Tidak dapat menyalin: { $error }
+sheet-read-failed = Apochromatic tidak dapat membaca hamparan ini
+sheet-changed = Fail telah berubah
+sheet-changed-detail = Program lain telah mengubahnya semasa fail ini dibuka. Muat semula untuk melihat kandungan baharu.
+sheet-reload = Muat semula
+sheet-go-to = Pergi ke sel atau baris
+sheet-smaller = Kecilkan
+sheet-larger = Besarkan
+sheet-zoom = { $percent }%
+sheet-actual-size = Saiz sebenar
+sheet-open-as-text = Buka sebagai teks
+sheet-settings = Tetapan
+sheet-export-csv = Eksport sebagai CSV…
+sheet-exporting = Mengeksport { $percent }%
+sheet-export-same-file = pilih nama lain; helaian ini dibaca daripada fail ini
+sheet-export-too-long = terdapat sel yang mengandungi lebih banyak teks daripada yang boleh ditulis
+sheet-cell-empty = Sel ini kosong
+sheet-cell-clipped = Hanya { $count } aksara pertama ditunjukkan. Penyalinan mengambil kesemuanya.
+sheet-cell-value = Nilai tersimpan
+sheet-cell-formula = Formula
+sheet-chart = Helaian ini ialah carta
+sheet-chart-detail = Apochromatic menunjukkan sel buku kerja, bukan cartanya.
+sheet-cut-off = Fail rosak: baris selepas ini tidak dapat dibaca
+sheet-missing = Tidak ditunjukkan: { $list }
+sheet-missing-charts =
+    { $count ->
+       *[other] { $count } carta
+    }
+sheet-missing-pictures =
+    { $count ->
+       *[other] { $count } gambar
+    }
+sheet-missing-shapes =
+    { $count ->
+       *[other] { $count } bentuk
+    }
+sheet-missing-comments =
+    { $count ->
+       *[other] { $count } komen
+    }
+sheet-missing-conditional = pemformatan bersyarat
+sheet-missing-sparklines = sparkline
+sheet-missing-table-colors = warna jadual
+sheet-missing-sheets =
+    { $count ->
+       *[other] { $count } helaian tersembunyi
+    }
 
 ## Text editor
 

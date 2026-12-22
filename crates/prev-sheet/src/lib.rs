@@ -5,15 +5,32 @@
 //! take milliseconds, so it belongs on a worker thread.
 
 mod block;
+mod delimited;
+mod encoding;
+mod excel;
+mod marks;
 mod numbers;
+mod parquet;
+mod records;
+mod source;
+mod spss;
+mod stata;
 mod style;
+#[cfg(test)]
+mod testing;
+mod values;
 
 use std::ops::Range;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 pub use block::{Block, Cell, Kind};
+pub use delimited::{DelimitedOptions, Encoding, open_delimited};
+pub use excel::{SheetInfo, SheetKind, Unshown, Visibility, Workbook, open_workbook};
 pub use numbers::{NumbersBook, open_numbers};
+pub use parquet::open_parquet;
+pub use spss::{open_por, open_sav};
+pub use stata::open_dta;
 pub use style::{Align, Borders, Edge, Rgb, Style, StyleId, VerticalAlign};
 
 /// Rows are counted from 0. Excel stops at 1,048,576; text files do not.
@@ -85,6 +102,10 @@ pub struct Layout {
     /// Widths the file states, as `(columns, width)` in order. Others are
     /// measured from what is on screen. A width of 0 hides the columns.
     pub widths: Vec<(Range<Column>, f32)>,
+    /// The width of the columns not in `widths`, and the height of rows that
+    /// state none, where the file says so.
+    pub column_width: Option<f32>,
+    pub row_height: Option<f32>,
     /// Rows and columns that stay in place while the rest scrolls.
     pub frozen: (Row, Column),
     /// The first row names the columns.
@@ -93,6 +114,26 @@ pub struct Layout {
     pub grid_lines: bool,
     /// Cells joined into one, by their first cell and their size.
     pub merged: Vec<Merged>,
+    /// What the file says of each column, for datasets, whose names are not a
+    /// row. Empty for text and Excel files. Shown in place of A, B, C.
+    pub fields: Arc<[Field]>,
+}
+
+/// A named column of a dataset.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Field {
+    pub name: String,
+    /// The longer description some files keep beside the name, or empty.
+    pub label: String,
+    /// What the column holds, in a few words, such as `timestamp, UTC`.
+    pub kind: String,
+}
+
+/// A sheet of a file and what the file calls it.
+#[derive(Clone)]
+pub struct NamedSheet {
+    pub name: String,
+    pub sheet: Arc<dyn Sheet>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -101,6 +142,21 @@ pub struct Merged {
     pub column: Column,
     pub rows: u32,
     pub columns: u32,
+}
+
+/// The longest text [`Sheet::read_whole`] gives for a cell, in characters.
+pub const WHOLE_CHARS: usize = 1 << 20;
+
+/// One cell in full, for reading it on its own.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Detail {
+    /// What the cell shows, past where [`Sheet::read`] cuts it.
+    pub text: String,
+    pub kind: Kind,
+    /// The value as the file stores it, where it shows as something else.
+    pub raw: Option<String>,
+    /// With its equals sign.
+    pub formula: Option<String>,
 }
 
 /// Stops work that is no longer wanted. Clones share one state.
@@ -165,6 +221,33 @@ pub trait Sheet: Send + Sync {
         cancel: &Cancel,
         block: &mut Block,
     ) -> Result<()>;
+
+    /// The same as [`Sheet::read`] for a sheet that cuts long cells there, but
+    /// with up to [`WHOLE_CHARS`] of each, for copying and exporting.
+    fn read_whole(
+        &self,
+        rows: Range<Row>,
+        columns: Range<Column>,
+        cancel: &Cancel,
+        block: &mut Block,
+    ) -> Result<()> {
+        self.read(rows, columns, cancel, block)
+    }
+
+    /// One cell in full. A place with nothing in it gives empty text.
+    fn detail(&self, row: Row, column: Column, cancel: &Cancel) -> Result<Detail> {
+        let mut block = Block::default();
+        let (next_row, next_column) = (row.saturating_add(1), column.saturating_add(1));
+        self.read_whole(row..next_row, column..next_column, cancel, &mut block)?;
+        Ok(block
+            .row(row)
+            .first()
+            .map_or_else(Detail::default, |cell| Detail {
+                text: block.text(cell).to_owned(),
+                kind: cell.kind,
+                ..Detail::default()
+            }))
+    }
 
     /// Calls `found` with every match, in order of rows and then columns.
     /// It searches what is shown, not what is stored.

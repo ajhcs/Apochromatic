@@ -581,6 +581,11 @@ image-file = فائل
 image-format = فارمیٹ
 image-dimensions-label = ابعاد
 image-pixels = { $width } × { $height } پکسلز
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = دکھائی گئی تصویر
+image-raw-camera = کیمرے کا پیش منظر
+image-raw-developed = RAW سے تیار کردہ
 image-no-camera = کیمرے کی کوئی معلومات نہیں۔
 image-location = مقام
 image-remove-location = مقام کی معلومات ہٹائیں
@@ -658,6 +663,71 @@ markdown-document = دستاویز
 markdown-words = الفاظ
 markdown-lines = سطریں
 markdown-pictures = تصاویر
+
+## Spreadsheet window
+
+sheet-rows = { $count ->
+    [one] { $shown } قطار
+   *[other] { $shown } قطاریں
+}
+sheet-rows-estimate = تقریباً { $shown } قطاریں
+sheet-selection-size = منتخب: { $rows_text } × { $columns_text }
+sheet-sum = مجموعہ { $value }
+sheet-average = اوسط { $value }
+sheet-row-bubble = قطار { $row }
+sheet-search = تلاش کریں
+sheet-searching = تلاش جاری ہے…
+sheet-not-found = نہیں ملا
+sheet-match = { $total } میں سے { $current }
+sheet-match-more = { $total }+ میں سے { $current }
+sheet-copy-too-much = اتنا مواد ایک ساتھ کاپی نہیں کیا جا سکتا۔ زیادہ سے زیادہ { $limit } سیل منتخب کریں۔
+sheet-copy-failed = کاپی نہیں کیا جا سکا: { $error }
+sheet-read-failed = Apochromatic یہ اسپریڈشیٹ نہیں پڑھ سکتا
+sheet-changed = فائل بدل گئی ہے
+sheet-changed-detail = فائل کھلی ہونے کے دوران کسی دوسرے پروگرام نے اسے بدل دیا۔ نیا مواد دیکھنے کے لیے اسے دوبارہ لوڈ کریں۔
+sheet-reload = دوبارہ لوڈ کریں
+sheet-go-to = سیل یا قطار پر جائیں
+sheet-smaller = چھوٹا کریں
+sheet-larger = بڑا کریں
+sheet-zoom = { $percent }%
+sheet-actual-size = اصل سائز
+sheet-open-as-text = متن کے طور پر کھولیں
+sheet-settings = ترتیبات
+sheet-export-csv = CSV کے طور پر برآمد کریں…
+sheet-exporting = برآمد کیا جا رہا ہے { $percent }%
+sheet-export-same-file = کوئی اور نام منتخب کریں؛ شیٹ اسی فائل سے پڑھی جا رہی ہے
+sheet-export-too-long = ایک سیل میں اتنا زیادہ متن ہے کہ لکھا نہیں جا سکتا
+sheet-cell-empty = یہ سیل خالی ہے
+sheet-cell-clipped = صرف پہلے { $count } حروف دکھائے گئے ہیں۔ کاپی کرنے پر تمام حروف شامل ہوتے ہیں۔
+sheet-cell-value = محفوظ شدہ قدر
+sheet-cell-formula = فارمولا
+sheet-chart = یہ شیٹ ایک چارٹ ہے
+sheet-chart-detail = Apochromatic ورک بک کے سیل دکھاتا ہے، اس کے چارٹ نہیں۔
+sheet-cut-off = فائل خراب ہے: اس کے بعد کی قطاریں پڑھی نہیں جا سکتیں
+sheet-missing = نہیں دکھایا گیا: { $list }
+sheet-missing-charts = { $count ->
+    [one] { $count } چارٹ
+   *[other] { $count } چارٹس
+}
+sheet-missing-pictures = { $count ->
+    [one] { $count } تصویر
+   *[other] { $count } تصاویر
+}
+sheet-missing-shapes = { $count ->
+    [one] { $count } شکل
+   *[other] { $count } اشکال
+}
+sheet-missing-comments = { $count ->
+    [one] { $count } تبصرہ
+   *[other] { $count } تبصرے
+}
+sheet-missing-conditional = مشروط فارمیٹنگ
+sheet-missing-sparklines = اسپارک لائنز
+sheet-missing-table-colors = ٹیبل کے رنگ
+sheet-missing-sheets = { $count ->
+    [one] { $count } پوشیدہ شیٹ
+   *[other] { $count } پوشیدہ شیٹس
+}
 
 ## Text editor
 

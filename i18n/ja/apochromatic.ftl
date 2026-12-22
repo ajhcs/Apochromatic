@@ -670,6 +670,11 @@ image-file = ファイル
 image-format = フォーマット
 image-dimensions-label = 寸法
 image-pixels = { $width } × { $height }ピクセル
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = 表示中の画像
+image-raw-camera = カメラのプレビュー
+image-raw-developed = RAWから現像
 image-no-camera = カメラ情報はありません。
 image-location = 位置情報
 image-remove-location = 位置情報を削除
@@ -756,6 +761,71 @@ markdown-document = 書類
 markdown-words = 単語数
 markdown-lines = 行数
 markdown-pictures = 画像
+
+## Spreadsheet window
+
+sheet-rows =
+    { $count ->
+       *[other] { $shown }行
+    }
+sheet-rows-estimate = 約{ $shown }行
+sheet-selection-size = { $rows_text } × { $columns_text }を選択中
+sheet-sum = 合計 { $value }
+sheet-average = 平均 { $value }
+sheet-row-bubble = { $row }行目
+sheet-search = 検索
+sheet-searching = 検索中…
+sheet-not-found = 見つかりません
+sheet-match = { $current }/{ $total }
+sheet-match-more = { $current }/{ $total }+
+sheet-copy-too-much = 一度にコピーできる量を超えています。{ $limit }セル以内で選択してください。
+sheet-copy-failed = コピーできませんでした：{ $error }
+sheet-read-failed = Apochromaticではこのスプレッドシートを読み込めません
+sheet-changed = ファイルが変更されました
+sheet-changed-detail = 開いている間に別のプログラムがこのファイルを変更しました。新しい内容を表示するには、再読み込みしてください。
+sheet-reload = 再読み込み
+sheet-go-to = セルまたは行へ移動
+sheet-smaller = 縮小
+sheet-larger = 拡大
+sheet-zoom = { $percent }%
+sheet-actual-size = 実際のサイズ
+sheet-open-as-text = テキストとして開く
+sheet-settings = 設定
+sheet-export-csv = CSVとして書き出す…
+sheet-exporting = 書き出し中 { $percent }%
+sheet-export-same-file = 別の名前を選んでください。シートはこのファイルから読み込まれています
+sheet-export-too-long = 書き込める量を超えるテキストを含むセルがあります
+sheet-cell-empty = このセルは空です
+sheet-cell-clipped = 最初の{ $count }文字だけを表示しています。コピーするとすべての文字が含まれます。
+sheet-cell-value = 格納されている値
+sheet-cell-formula = 数式
+sheet-chart = このシートはグラフです
+sheet-chart-detail = Apochromaticはブックのセルを表示しますが、グラフは表示しません。
+sheet-cut-off = ファイルが破損しています。以降の行は読み取れません
+sheet-missing = 表示されない項目：{ $list }
+sheet-missing-charts =
+    { $count ->
+       *[other] グラフ{ $count }個
+    }
+sheet-missing-pictures =
+    { $count ->
+       *[other] 画像{ $count }個
+    }
+sheet-missing-shapes =
+    { $count ->
+       *[other] 図形{ $count }個
+    }
+sheet-missing-comments =
+    { $count ->
+       *[other] コメント{ $count }件
+    }
+sheet-missing-conditional = 条件付き書式
+sheet-missing-sparklines = スパークライン
+sheet-missing-table-colors = テーブルの色
+sheet-missing-sheets =
+    { $count ->
+       *[other] 非表示のシート{ $count }枚
+    }
 
 ## Text editor
 # Text files open in the editor, and Markdown's source can be edited.

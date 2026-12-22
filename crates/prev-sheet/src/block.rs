@@ -14,6 +14,10 @@ pub enum Kind {
     Number,
     Truth,
     Error,
+    /// The file says there is no value. The text is empty, or the file's own
+    /// code for why, such as Stata's `.a` or a label SPSS marks as missing.
+    /// A cell that holds empty text is `Text`.
+    Missing,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -81,6 +85,18 @@ impl Block {
             start,
             end,
         });
+    }
+
+    /// Adds a cell without a style, whose kind is known once it is written.
+    pub fn push_with(&mut self, row: Row, column: Column, write: impl FnOnce(&mut String) -> Kind) {
+        let mut kind = Kind::Text;
+        let count = self.cells.len();
+        self.push(row, column, kind, StyleId::default(), |out| {
+            kind = write(out);
+        });
+        if let Some(cell) = self.cells.get_mut(count) {
+            cell.kind = kind;
+        }
     }
 
     /// `height` is in logical pixels at 100%; 0 hides the row.

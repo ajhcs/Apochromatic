@@ -26,6 +26,7 @@ BUNDLED = [
     ("libaom", "BSD-2-Clause", "AV1 decoder for libheif; bundled on Windows and macOS", "https://aomedia.googlesource.com/aom"),
     ("Microsoft Visual C++ runtime", "Microsoft Visual Studio license, distributable code", "MSVCP140.dll and VCRUNTIME140 DLLs that Apochromatic.exe and libheif load, bundled on Windows as Microsoft signs them", "https://learn.microsoft.com/cpp/windows/redistributing-visual-cpp-files"),
     ("wl-clipboard", "GPL-3.0-or-later", "clipboard images on Wayland, run as a separate program; bundled in the Flatpak", "https://github.com/bugaevc/wl-clipboard"),
+    ("stet start-up files", "MIT OR Apache-2.0", "the part of the PostScript interpreter written in PostScript, with changes marked in crates/prev-pdf/resources/postscript", "https://github.com/AndyCappDev/stet"),
     ("Roboto Flex", "OFL-1.1", "interface font", "https://github.com/googlefonts/roboto-flex"),
     ("Dancing Script", "OFL-1.1", "font for typed signatures", "https://github.com/googlefonts/DancingScript"),
     ("Material Symbols Rounded", "Apache-2.0", "icons", "https://github.com/google/material-design-icons"),

@@ -1,6 +1,6 @@
 [package]
 name = "prev-sheet"
-description = "Reads delimited text and Excel sheets of any size without loading them"
+description = "Reads tables and datasets of any size without loading them"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,3 +12,17 @@ workspace = true
 
 [dependencies]
 prev-iwork.workspace = true
+# Both are already in the lock file. `miniz_oxide`'s decompressor can be cloned
+# in the middle of a stream, which is what restarting inside a sheet needs; the
+# faster zlib-rs cannot.
+memchr = "2"
+miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
+
+# For Parquet pages and compressed SPSS files. The first two are used by other
+# crates already; ruzstd is in Rust, small, and only decodes.
+brotli-decompressor = { version = "5", default-features = false, features = ["std"] }
+flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
+# For the character sets of old datasets and Excel files. Medical images bring
+# it in already.
+encoding = "0.2"
+ruzstd = { version = "0.9", default-features = false, features = ["std"] }

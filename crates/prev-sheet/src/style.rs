@@ -1,6 +1,7 @@
 //! How a cell looks. Text files use the default for every cell.
 
-/// A style's place in the workbook's list.
+/// A style's place in the workbook's list. The first, 0, is that of a cell
+/// without a look of its own: the grid never asks for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct StyleId(pub u32);
 
@@ -50,7 +51,8 @@ pub struct Style {
     pub strike: bool,
     pub color: Option<Rgb>,
     pub fill: Option<Rgb>,
-    /// Size of the text relative to the workbook's usual one; 0 for the same.
+    /// Size of the text as a multiple of the workbook's usual one: 1.5 is half
+    /// as large again. 0 is the usual size too.
     pub scale: f32,
     pub align: Align,
     pub vertical: VerticalAlign,

@@ -39,7 +39,7 @@ use crate::ui::component::{self, Backdrop};
 use crate::ui::resize::{self, Drag, Width};
 use crate::ui::{self, Icon, Type, icon, style};
 
-use stages::{Refined, StandIn};
+use stages::{Awaited, Refined, StandIn, Waiting};
 
 mod dnd;
 mod markup;
@@ -135,7 +135,11 @@ struct Shown {
     /// The full picture is on its way to the GPU.
     full_uploading: bool,
     /// What to do once the full pixels are there.
-    when_full: Vec<Message>,
+    when_full: Vec<Waiting>,
+    /// Why the full pixels cannot be read, once that was tried.
+    full_failed: Option<String>,
+    /// Whether the user was told that a zoom lacks pixels.
+    failure_told: bool,
 }
 
 impl Shown {
@@ -160,6 +164,8 @@ impl Shown {
             refining: None,
             full_uploading: false,
             when_full: Vec::new(),
+            full_failed: None,
+            failure_told: false,
         }
     }
 
@@ -272,8 +278,8 @@ pub enum Message {
     Refined(usize, u64, u32, Result<Refined, String>),
     StandInReady(usize, u64, StandIn, Option<Allocation>),
     FullUploaded(usize, u64, Option<Allocation>),
-    LevelReady(usize, u32, Option<Handle>),
-    LevelAllocated(usize, u32, Option<Allocation>),
+    LevelReady(usize, u64, u32, Option<Handle>),
+    LevelAllocated(usize, u64, u32, Option<Allocation>),
     SvgRendered(usize, f32, Option<Handle>),
     SvgAllocated(usize, f32, Option<Allocation>),
     Canvas(CanvasEvent),
@@ -416,7 +422,10 @@ pub struct ImageWindow {
     /// moved on the markup can be let go to join the images.
     pointer_over_sidebar: bool,
     /// Full pictures being read after their stand-ins.
-    reading_full: usize,
+    reading: usize,
+    /// How many of them were ever asked for.
+    #[cfg(test)]
+    reads: usize,
 }
 
 /// Uploads `handle` to the GPU, then yields the allocation that keeps it
@@ -624,7 +633,9 @@ impl ImageWindow {
             sidebar_press: None,
             drag_started: false,
             pointer_over_sidebar: false,
-            reading_full: 0,
+            reading: 0,
+            #[cfg(test)]
+            reads: 0,
         };
         let task = if window.items[0].source == Source::Comic {
             let path = window.items[0].path.clone();
@@ -747,7 +758,8 @@ impl ImageWindow {
             if item.source == Source::Comic && index.abs_diff(current) > COMIC_THUMBNAILS_AROUND {
                 item.thumbnail = None;
             }
-            let editing = matches!(&item.state, ItemState::Loaded(shown) if shown.editor.is_some())
+            let editing = matches!(&item.state, ItemState::Loaded(shown)
+                if shown.editor.is_some() || !shown.when_full.is_empty())
                 || markup::keeps(item);
             if index.abs_diff(current) > KEEP_AROUND
                 && matches!(item.state, ItemState::Loaded(_))
@@ -842,14 +854,16 @@ impl ImageWindow {
             Message::FullUploaded(index, token, allocation) => {
                 self.full_uploaded(index, token, allocation)
             }
-            Message::LevelReady(index, level, handle) => match handle {
+            Message::LevelReady(index, token, level, handle) => match handle {
                 Some(handle) => allocate(handle, move |allocation| {
-                    Message::LevelAllocated(index, level, allocation)
+                    Message::LevelAllocated(index, token, level, allocation)
                 }),
-                None => self.update(Message::LevelAllocated(index, level, None)),
+                None => self.update(Message::LevelAllocated(index, token, level, None)),
             },
-            Message::LevelAllocated(index, level, allocation) => {
-                if let Some(shown) = self.shown_mut(index) {
+            Message::LevelAllocated(index, token, level, allocation) => {
+                // Copies of the camera's picture come too late once the RAW
+                // is developed.
+                if let Some(shown) = self.staged(index, token) {
                     shown.levels_pending.remove(&level);
                     if let Some(allocation) = allocation {
                         shown.levels.insert(level, allocation);
@@ -1481,9 +1495,10 @@ impl ImageWindow {
         if shown.image.frames.len() != 1 {
             return Task::none();
         }
-        let level = view::downscale_level(shown.image.width, placement.image.width * device_scale);
+        let displayed = placement.image.width * device_scale;
+        let level = view::downscale_level(shown.image.width, displayed);
         if shown.image.stand_in.is_some()
-            && let Some(task) = self.schedule_stages(index, level)
+            && let Some(task) = self.schedule_stages(index, level, displayed)
         {
             return task;
         }
@@ -1496,10 +1511,11 @@ impl ImageWindow {
         let Some(full) = shown.image.full.clone() else {
             return Task::none();
         };
+        let token = shown.token;
         let (width, height) = (shown.image.width, shown.image.height);
         Task::perform(
             spawn(move || downscale(&full, width, height, level)),
-            move |result| Message::LevelReady(index, level, result.ok().flatten()),
+            move |result| Message::LevelReady(index, token, level, result.ok().flatten()),
         )
     }
 
@@ -1546,7 +1562,7 @@ impl ImageWindow {
             self.notice = Some(crate::fl!("image-marked-no-edit"));
             return Task::none();
         }
-        if let Some(task) = self.wait_for_full(Message::Edit(edit)) {
+        if let Some(task) = self.wait_for_full(Awaited::Edit(edit)) {
             return task;
         }
         let index = self.current;
@@ -1918,9 +1934,8 @@ impl ImageWindow {
 
     fn run_export(&mut self, pending: PendingExport) -> Task<Message> {
         if self.shown().is_some_and(Shown::awaits_full) {
-            self.pending_export = Some(pending);
             return self
-                .wait_for_full(Message::ExportAsIs)
+                .wait_for_full(Awaited::Export(pending))
                 .unwrap_or_else(Task::none);
         }
         let source = self.items[self.current].source;
@@ -1993,7 +2008,7 @@ impl ImageWindow {
     /// Prints the image shown as export would write it, with its edits
     /// and any markup; an animation prints the frame shown.
     fn print(&mut self) -> Task<Message> {
-        if let Some(task) = self.wait_for_full(Message::Print) {
+        if let Some(task) = self.wait_for_full(Awaited::Print) {
             return task;
         }
         let Some(shown) = self.shown() else {
@@ -2816,6 +2831,9 @@ impl ImageWindow {
                 crate::fl!("image-dimensions-label"),
                 crate::fl!("image-pixels", width = width, height = height),
             ));
+        }
+        if let Some(origin) = self.raw_origin() {
+            file.push((crate::fl!("image-raw-shown"), origin));
         }
         let width = self.panel_width.value;
         let mut content = column![crate::info::file_view(

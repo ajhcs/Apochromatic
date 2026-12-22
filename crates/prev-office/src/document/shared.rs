@@ -16,7 +16,7 @@ use super::styles::Styles;
 use super::vml;
 use super::xml::{Event, Reader};
 use crate::color::{Palette, hex};
-use crate::package::{self, Package, Relations, attr_ns, children};
+use crate::package::{self, Node, Package, Relations, attr_ns, children};
 use crate::slide::{EmbeddedFont, EmbeddedFonts, Fonts};
 use crate::types::Color;
 use crate::{Error, Result};
@@ -169,20 +169,24 @@ fn stand_ins(package: &Package, part: &str) -> HashMap<String, Vec<String>> {
         return found;
     };
     for font in children(document.root_element(), "font").take(2_000) {
-        let value = |name: &str| attr_ns(package::child(font, name)?, "val");
-        let Some(name) = attr_ns(font, "name") else {
+        let named = |node: Node<'_>, key: &str| {
+            let found = node.attributes().find(|a| a.name() == key)?;
+            Some(found.value().to_string())
+        };
+        let value = |name: &str| named(package::child(font, name)?, "val");
+        let Some(name) = named(font, "name") else {
             continue;
         };
         let mut names: Vec<String> = value("altName")
-            .unwrap_or("")
+            .unwrap_or_default()
             .split([',', ';'])
             .map(|name| name.trim().to_string())
             .filter(|name| !name.is_empty())
             .collect();
         names.extend(common_font(
-            value("family"),
-            value("panose1"),
-            value("pitch"),
+            value("family").as_deref(),
+            value("panose1").as_deref(),
+            value("pitch").as_deref(),
         ));
         if !names.is_empty() {
             found.insert(name.to_lowercase(), names);

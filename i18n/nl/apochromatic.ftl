@@ -700,6 +700,11 @@ image-file = Bestand
 image-format = Indeling
 image-dimensions-label = Afmetingen
 image-pixels = { $width } × { $height } pixels
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Getoonde afbeelding
+image-raw-camera = Voorbeeld van de camera
+image-raw-developed = Ontwikkeld uit RAW
 image-no-camera = Geen cameragegevens.
 image-location = Locatie
 image-remove-location = Locatiegegevens verwijderen
@@ -789,6 +794,77 @@ markdown-document = Document
 markdown-words = Woorden
 markdown-lines = Regels
 markdown-pictures = Afbeeldingen
+
+## Spreadsheet window
+
+sheet-rows =
+    { $count ->
+        [one] { $shown } rij
+       *[other] { $shown } rijen
+    }
+sheet-rows-estimate = ongeveer { $shown } rijen
+sheet-selection-size = { $rows_text } × { $columns_text } geselecteerd
+sheet-sum = Som { $value }
+sheet-average = Gemiddelde { $value }
+sheet-row-bubble = Rij { $row }
+sheet-search = Zoeken
+sheet-searching = Zoeken…
+sheet-not-found = Niet gevonden
+sheet-match = { $current } van { $total }
+sheet-match-more = { $current } van { $total }+
+sheet-copy-too-much = Dit is meer dan in één keer kan worden gekopieerd. Selecteer maximaal { $limit } cellen.
+sheet-copy-failed = Kan niet kopiëren: { $error }
+sheet-read-failed = Apochromatic kan deze spreadsheet niet lezen
+sheet-changed = Het bestand is gewijzigd
+sheet-changed-detail = Een ander programma heeft het gewijzigd terwijl het geopend was. Laad het opnieuw om de nieuwe inhoud te zien.
+sheet-reload = Opnieuw laden
+sheet-go-to = Ga naar cel of rij
+sheet-smaller = Kleiner
+sheet-larger = Groter
+sheet-zoom = { $percent }%
+sheet-actual-size = Ware grootte
+sheet-open-as-text = Openen als tekst
+sheet-settings = Instellingen
+sheet-export-csv = Exporteren als CSV…
+sheet-exporting = Exporteren { $percent }%
+sheet-export-same-file = kies een andere naam; het werkblad wordt uit dit bestand gelezen
+sheet-export-too-long = een cel bevat meer tekst dan kan worden geschreven
+sheet-cell-empty = Deze cel is leeg
+sheet-cell-clipped = Alleen de eerste { $count } tekens worden getoond. Bij kopiëren worden ze allemaal meegenomen.
+sheet-cell-value = Opgeslagen waarde
+sheet-cell-formula = Formule
+sheet-chart = Dit blad is een grafiek
+sheet-chart-detail = Apochromatic toont de cellen van een werkmap, niet de grafieken.
+sheet-cut-off = Bestand beschadigd: de volgende rijen zijn niet leesbaar
+sheet-missing = Niet getoond: { $list }
+sheet-missing-charts =
+    { $count ->
+        [one] { $count } grafiek
+       *[other] { $count } grafieken
+    }
+sheet-missing-pictures =
+    { $count ->
+        [one] { $count } afbeelding
+       *[other] { $count } afbeeldingen
+    }
+sheet-missing-shapes =
+    { $count ->
+        [one] { $count } vorm
+       *[other] { $count } vormen
+    }
+sheet-missing-comments =
+    { $count ->
+        [one] { $count } opmerking
+       *[other] { $count } opmerkingen
+    }
+sheet-missing-conditional = voorwaardelijke opmaak
+sheet-missing-sparklines = sparklines
+sheet-missing-table-colors = tabelkleuren
+sheet-missing-sheets =
+    { $count ->
+        [one] { $count } verborgen werkblad
+       *[other] { $count } verborgen werkbladen
+    }
 
 ## Text editor
 # Text files open in the editor, and Markdown's source can be edited.

@@ -44,10 +44,17 @@ pub fn open_numbers(path: &Path) -> Result<Option<NumbersBook>> {
         }
         Err(error) => return Err(Error::Damaged(error.to_string())),
     };
-    let names: Vec<String> = book
-        .names()
-        .into_iter()
-        .map(|(sheet, table)| format!("{sheet} - {table}"))
+    let places = book.names();
+    let names: Vec<String> = places
+        .iter()
+        .map(|(sheet, table)| {
+            // A table alone on its sheet goes by the sheet's name.
+            if places.iter().filter(|(other, _)| other == sheet).count() == 1 {
+                sheet.to_string()
+            } else {
+                format!("{sheet} - {table}")
+            }
+        })
         .collect();
     Ok(Some(NumbersBook {
         tables: names.iter().map(|_| OnceLock::new()).collect(),
@@ -57,7 +64,8 @@ pub fn open_numbers(path: &Path) -> Result<Option<NumbersBook>> {
 }
 
 impl NumbersBook {
-    /// The name of each table, as "Sheet - Table", in order.
+    /// The name of each table, in order: "Sheet - Table", or that of the
+    /// sheet for a table alone on one.
     pub fn names(&self) -> &[String] {
         &self.names
     }
@@ -173,6 +181,10 @@ impl NumbersTable {
         let mut looks = self.looks.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(known) = looks.known.get(&key) {
             return *known;
+        }
+        if looks.list.is_empty() {
+            // The first place stands for no look at all.
+            looks.list.push(Style::default());
         }
         let id = StyleId(looks.list.len() as u32);
         looks.list.push(self.made(&key));
@@ -438,6 +450,8 @@ mod tests {
         let texts: Vec<&str> = block.cells().iter().map(|cell| block.text(cell)).collect();
         assert_eq!(texts, ["Name", "", "", "2.5", "TRUE", ""]);
         assert_eq!(block.cells()[3].kind, Kind::Number);
+        // The first place in the list is that of cells without a look.
+        assert!(block.cells().iter().all(|cell| cell.style != StyleId(0)));
         // An empty cell of the header has the header's looks.
         let grey = Some(Rgb(128, 128, 128));
         assert_eq!(sheet.style(block.cells()[1].style).fill, grey);

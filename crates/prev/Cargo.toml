@@ -48,6 +48,7 @@ usvg = "0.46"
 prev-fonts.workspace = true
 prev-image.workspace = true
 prev-pdf.workspace = true
+prev-sheet.workspace = true
 prev-store.workspace = true
 
 

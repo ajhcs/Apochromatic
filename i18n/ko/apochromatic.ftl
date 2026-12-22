@@ -689,6 +689,11 @@ image-file = 파일
 image-format = 포맷
 image-dimensions-label = 치수
 image-pixels = { $width } × { $height }픽셀
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = 표시된 이미지
+image-raw-camera = 카메라 미리보기
+image-raw-developed = RAW에서 현상됨
 image-no-camera = 카메라 정보가 없습니다.
 image-location = 위치
 image-remove-location = 위치 정보 제거
@@ -777,6 +782,71 @@ markdown-document = 문서
 markdown-words = 단어
 markdown-lines = 줄
 markdown-pictures = 이미지
+
+## Spreadsheet window
+
+sheet-rows =
+    { $count ->
+       *[other] { $shown }개 행
+    }
+sheet-rows-estimate = 약 { $shown }개 행
+sheet-selection-size = { $rows_text } × { $columns_text } 선택됨
+sheet-sum = 합계 { $value }
+sheet-average = 평균 { $value }
+sheet-row-bubble = { $row }행
+sheet-search = 검색
+sheet-searching = 검색 중…
+sheet-not-found = 찾을 수 없음
+sheet-match = { $current }/{ $total }
+sheet-match-more = { $current }/{ $total }+
+sheet-copy-too-much = 한 번에 복사할 수 있는 양을 초과했습니다. 셀을 { $limit }개까지 선택하세요.
+sheet-copy-failed = 복사할 수 없습니다: { $error }
+sheet-read-failed = Apochromatic에서 이 스프레드시트를 읽을 수 없습니다
+sheet-changed = 파일이 변경됨
+sheet-changed-detail = 파일이 열려 있는 동안 다른 프로그램이 파일을 변경했습니다. 새 내용을 보려면 다시 불러오세요.
+sheet-reload = 다시 불러오기
+sheet-go-to = 셀 또는 행으로 이동
+sheet-smaller = 축소
+sheet-larger = 확대
+sheet-zoom = { $percent }%
+sheet-actual-size = 실제 크기
+sheet-open-as-text = 텍스트로 열기
+sheet-settings = 설정
+sheet-export-csv = CSV로 내보내기…
+sheet-exporting = 내보내는 중 { $percent }%
+sheet-export-same-file = 다른 이름을 선택하세요. 시트를 이 파일에서 읽고 있습니다
+sheet-export-too-long = 셀에 쓸 수 있는 양보다 많은 텍스트가 있음
+sheet-cell-empty = 빈 셀입니다
+sheet-cell-clipped = 처음 { $count }자만 표시됩니다. 복사하면 전체가 복사됩니다.
+sheet-cell-value = 저장된 값
+sheet-cell-formula = 수식
+sheet-chart = 이 시트는 차트입니다
+sheet-chart-detail = Apochromatic은 통합 문서의 셀만 표시하고 차트는 표시하지 않습니다.
+sheet-cut-off = 파일이 손상됨: 이후 행을 읽을 수 없습니다
+sheet-missing = 표시되지 않음: { $list }
+sheet-missing-charts =
+    { $count ->
+       *[other] 차트 { $count }개
+    }
+sheet-missing-pictures =
+    { $count ->
+       *[other] 그림 { $count }개
+    }
+sheet-missing-shapes =
+    { $count ->
+       *[other] 도형 { $count }개
+    }
+sheet-missing-comments =
+    { $count ->
+       *[other] 메모 { $count }개
+    }
+sheet-missing-conditional = 조건부 서식
+sheet-missing-sparklines = 스파크라인
+sheet-missing-table-colors = 표 색상
+sheet-missing-sheets =
+    { $count ->
+       *[other] 숨겨진 시트 { $count }개
+    }
 
 ## Text editor
 # Text files open in the editor, and Markdown's source can be edited.

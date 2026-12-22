@@ -21,7 +21,8 @@ export from the window, and no controls of its own.
 | PostScript, EPS | `stet` (MIT or Apache-2.0) | Pages |
 | DjVu | `djvu-rs` (MIT) | Pages |
 | DVI | Ours | Pages |
-| Parquet | The `parquet` crate, by column chunk and page | Rows |
+| Parquet | Ours, by column chunk and page | Rows |
+| XLS, XLSB | Ours, through the reader of `.xlsx` | Rows |
 | SPSS, Stata | Ours | Rows |
 | reStructuredText, AsciiDoc | Parsers to the text window's own blocks | Text |
 | TeX | The source, with its headings as an outline | Text |
@@ -34,6 +35,7 @@ export from the window, and no controls of its own.
 | A web view (WebView2 through `wry`) for HTML, books and Apple files | Rejected: a browser process of 100 MB or more for each window, slow to start, runs the file's scripts, and has its own search, zoom and printing |
 | JavaScript viewers (`iwork-viewer`, `rtf.js`, `foliate-js`, `dvi2html`) | Not as code: each needs a browser. They are references for the formats |
 | A library for every format | Only where it does more than we could: a PostScript interpreter and the DjVu decoders |
+| The `parquet` crate | Rejected after a trial: it decodes a column chunk up to the row wanted, 36 to 67 ms for a jump where ours takes 9 to 23, and adds 3.4 MB and a C library |
 | Running TeX | Rejected: a document needs its packages and fonts, hundreds of megabytes, and a library that covers part of them shows most documents wrong |
 
 ## Targets

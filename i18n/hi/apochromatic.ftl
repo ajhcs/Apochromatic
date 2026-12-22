@@ -705,6 +705,11 @@ image-file = फ़ाइल
 image-format = फ़ॉर्मेट
 image-dimensions-label = आयाम
 image-pixels = { $width } × { $height } पिक्सेल
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = दिखाया गया चित्र
+image-raw-camera = कैमरे का पूर्वावलोकन
+image-raw-developed = RAW से डेवलप किया गया
 image-no-camera = कैमरे की कोई जानकारी नहीं।
 image-location = स्थान
 image-remove-location = स्थान की जानकारी हटाएँ
@@ -794,6 +799,77 @@ markdown-document = दस्तावेज़
 markdown-words = शब्द
 markdown-lines = पंक्तियाँ
 markdown-pictures = छवियाँ
+
+## Spreadsheet window
+
+sheet-rows =
+    { $count ->
+        [one] { $shown } पंक्ति
+       *[other] { $shown } पंक्तियाँ
+    }
+sheet-rows-estimate = लगभग { $shown } पंक्तियाँ
+sheet-selection-size = { $rows_text } × { $columns_text } चयनित
+sheet-sum = योग { $value }
+sheet-average = औसत { $value }
+sheet-row-bubble = पंक्ति { $row }
+sheet-search = खोजें
+sheet-searching = खोजा जा रहा है…
+sheet-not-found = नहीं मिला
+sheet-match = { $total } में से { $current }
+sheet-match-more = { $total }+ में से { $current }
+sheet-copy-too-much = एक बार में इतना कॉपी नहीं किया जा सकता। अधिकतम { $limit } सेल चुनें।
+sheet-copy-failed = कॉपी नहीं किया जा सका: { $error }
+sheet-read-failed = Apochromatic यह स्प्रेडशीट नहीं पढ़ सकता
+sheet-changed = फ़ाइल बदल गई है
+sheet-changed-detail = फ़ाइल खुली रहने के दौरान किसी दूसरे प्रोग्राम ने इसे बदल दिया। नई सामग्री देखने के लिए इसे फिर से लोड करें।
+sheet-reload = फिर से लोड करें
+sheet-go-to = सेल या पंक्ति पर जाएँ
+sheet-smaller = छोटा करें
+sheet-larger = बड़ा करें
+sheet-zoom = { $percent }%
+sheet-actual-size = वास्तविक आकार
+sheet-open-as-text = टेक्स्ट के रूप में खोलें
+sheet-settings = सेटिंग्स
+sheet-export-csv = CSV के रूप में एक्सपोर्ट करें…
+sheet-exporting = एक्सपोर्ट किया जा रहा है { $percent }%
+sheet-export-same-file = कोई दूसरा नाम चुनें; शीट इसी फ़ाइल से पढ़ी जा रही है
+sheet-export-too-long = किसी सेल में इतना टेक्स्ट है जितना लिखा नहीं जा सकता
+sheet-cell-empty = यह सेल खाली है
+sheet-cell-clipped = केवल पहले { $count } वर्ण दिखाए गए हैं। कॉपी करने पर सभी वर्ण कॉपी होते हैं।
+sheet-cell-value = संग्रहीत मान
+sheet-cell-formula = सूत्र
+sheet-chart = यह शीट एक चार्ट है
+sheet-chart-detail = Apochromatic वर्कबुक के सेल दिखाता है, उसके चार्ट नहीं।
+sheet-cut-off = फ़ाइल क्षतिग्रस्त है: इसके बाद की पंक्तियाँ पढ़ी नहीं जा सकतीं
+sheet-missing = नहीं दिखाए गए: { $list }
+sheet-missing-charts =
+    { $count ->
+        [one] { $count } चार्ट
+       *[other] { $count } चार्ट
+    }
+sheet-missing-pictures =
+    { $count ->
+        [one] { $count } चित्र
+       *[other] { $count } चित्र
+    }
+sheet-missing-shapes =
+    { $count ->
+        [one] { $count } आकृति
+       *[other] { $count } आकृतियाँ
+    }
+sheet-missing-comments =
+    { $count ->
+        [one] { $count } टिप्पणी
+       *[other] { $count } टिप्पणियाँ
+    }
+sheet-missing-conditional = सशर्त स्वरूपण
+sheet-missing-sparklines = स्पार्कलाइन
+sheet-missing-table-colors = तालिका के रंग
+sheet-missing-sheets =
+    { $count ->
+        [one] { $count } छिपी हुई शीट
+       *[other] { $count } छिपी हुई शीटें
+    }
 
 ## Text editor
 # Text files open in the editor, and Markdown's source can be edited.

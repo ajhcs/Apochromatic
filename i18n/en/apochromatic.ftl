@@ -489,6 +489,7 @@ dialog-filter-all = All supported files
 dialog-filter-pdf = PDF documents
 dialog-filter-images = Images
 dialog-filter-svg = SVG drawings
+dialog-filter-sheets = Spreadsheets
 dialog-filter-markdown = Markdown
 dialog-filter-text = Text files
 dialog-choose-signatures = Choose the signatures folder
@@ -710,6 +711,11 @@ image-file = File
 image-format = Format
 image-dimensions-label = Dimensions
 image-pixels = { $width } × { $height } pixels
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Picture shown
+image-raw-camera = Camera's preview
+image-raw-developed = Developed from RAW
 image-no-camera = No camera information.
 image-location = Location
 image-remove-location = Remove Location Info
@@ -800,6 +806,94 @@ markdown-document = Document
 markdown-words = Words
 markdown-lines = Lines
 markdown-pictures = Pictures
+
+## Spreadsheet window
+
+# The strip under the grid. $shown is the count with separators, $count the number itself.
+sheet-rows =
+    { $count ->
+        [one] { $shown } row
+       *[other] { $shown } rows
+    }
+# While the file is still being counted; the number is a guess.
+sheet-rows-estimate = about { $shown } rows
+sheet-selection-size = { $rows_text } × { $columns_text } selected
+sheet-sum = Sum { $value }
+sheet-average = Average { $value }
+# The words beside the scroll bar while it is dragged.
+sheet-row-bubble = Row { $row }
+# Search.
+sheet-search = Search
+sheet-searching = Searching…
+sheet-not-found = Not found
+sheet-match = { $current } of { $total }
+sheet-match-more = { $current } of { $total }+
+# Copying.
+sheet-copy-too-much = That is more than can be copied at once. Select up to { $limit } cells.
+sheet-copy-failed = Could not copy: { $error }
+# Errors.
+sheet-read-failed = Apochromatic can't read this spreadsheet
+sheet-changed = The file changed
+sheet-changed-detail = Another program changed it while it was open. Load it again to see the new contents.
+sheet-reload = Load again
+# Toolbar.
+sheet-go-to = Go to cell or row
+sheet-smaller = Smaller
+sheet-larger = Larger
+sheet-zoom = { $percent }%
+sheet-actual-size = Actual size
+sheet-open-as-text = Open as text
+sheet-settings = Settings
+# The menu of the export button.
+sheet-export-csv = Export as CSV…
+# Shown under the grid while a sheet is written to a file.
+sheet-exporting = Exporting { $percent }%
+# Shown after "Could not export:".
+sheet-export-same-file = choose another name; the sheet is read from this file
+sheet-export-too-long = a cell holds more text than can be written
+# The card that shows one cell in full.
+sheet-cell-empty = This cell is empty
+sheet-cell-clipped = Only the first { $count } characters are shown. Copying takes all of them.
+# The value as the file stores it, such as 45000.25 for a date.
+sheet-cell-value = Stored value
+sheet-cell-formula = Formula
+# In place of the grid, for a sheet of a workbook that is one large chart.
+sheet-chart = This sheet is a chart
+sheet-chart-detail = Apochromatic shows the cells of a workbook, not its charts.
+# Under the grid, for a file that breaks off.
+sheet-cut-off = File damaged: rows after these can't be read
+# Under the grid: what the file has that is not drawn. $list is made of the
+# phrases below, with commas between them.
+sheet-missing = Not shown: { $list }
+sheet-missing-charts =
+    { $count ->
+        [one] { $count } chart
+       *[other] { $count } charts
+    }
+sheet-missing-pictures =
+    { $count ->
+        [one] { $count } picture
+       *[other] { $count } pictures
+    }
+sheet-missing-shapes =
+    { $count ->
+        [one] { $count } shape
+       *[other] { $count } shapes
+    }
+sheet-missing-comments =
+    { $count ->
+        [one] { $count } comment
+       *[other] { $count } comments
+    }
+sheet-missing-conditional = conditional formatting
+sheet-missing-sparklines = sparklines
+# The colors Excel gives the header and the stripes of a table.
+sheet-missing-table-colors = table colors
+sheet-missing-sheets =
+    { $count ->
+        [one] { $count } hidden sheet
+       *[other] { $count } hidden sheets
+    }
 
 ## Text editor
 # Text files open in the editor, and Markdown's source can be edited.
