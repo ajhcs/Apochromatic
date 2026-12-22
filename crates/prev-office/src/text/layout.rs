@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 use std::ops::Range;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use prev_fonts::{Face, Glyph, Style};
@@ -56,6 +57,8 @@ pub enum Mark {
         glyphs: Vec<Glyph>,
         text: String,
         color: Color,
+        /// A gradient, pattern or picture in place of the color, as its XML.
+        fancy: Option<Rc<str>>,
         /// Color and width of an outline around the letters.
         outline: Option<(Color, f32)>,
     },
@@ -1233,6 +1236,7 @@ impl Layouter<'_, '_> {
                         ..style.color
                     }
                 },
+                fancy: style.fancy.clone(),
                 outline: style.outline,
             });
         }
@@ -1289,6 +1293,7 @@ fn emit_bullet(bullet: &Bullet, frame: &Frame, x: f32, marks: &mut Vec<Mark>) {
         glyphs: bullet.glyphs.clone(),
         text: bullet.text.clone(),
         color: bullet.color,
+        fancy: None,
         outline: None,
     });
 }
@@ -1463,6 +1468,7 @@ mod tests {
             visible: true,
             highlight: None,
             link: None,
+            fancy: None,
             outline: None,
         };
         assert!(kind_of('a', &style) == Kind::Latin);

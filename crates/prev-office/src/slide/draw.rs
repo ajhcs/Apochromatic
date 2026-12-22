@@ -689,6 +689,14 @@ fn draw_shape<'a>(
             scene.theme.effect(reference.index)
         });
     let shadow = effects.and_then(|effects| paint::shadow(&palette, effects, None));
+    let bevel = properties
+        .iter()
+        .find_map(|properties| child(*properties, "sp3d"))
+        .or_else(|| {
+            let reference = style.and_then(|style| child(style, "effectRef"))?;
+            scene.theme.solid(StyleRef::of(&palette, reference)?.index)
+        })
+        .and_then(bevel_width);
 
     render.canvas.save();
     render.canvas.transform(placed.transform());
@@ -779,6 +787,9 @@ fn draw_shape<'a>(
                 draw_blip(render, *blip, placed.local(), Some(&part.path), None);
             }
             _ => {}
+        }
+        if let (Some(width), Some(_), true, false) = (bevel, part.fill, painted, feathered) {
+            draw_bevel(render.canvas, &part.path, placed.local(), width);
         }
         if let (Some(line), true, false) = (&line, part.stroked, feathered) {
             let path = trimmed_if_open(&part.path, line);
@@ -1134,6 +1145,44 @@ fn soften(scene: &Scene<'_>, render: &mut Render<'_>, outline: &geometry::Outlin
     shadow::soften(render.canvas, render.pdf, &mut made, &parts, radius);
 }
 
+/// How far the rounded edge of a solid reaches into its front, in points.
+/// Six is what a bevel has that states no size.
+fn bevel_width(solid: Node<'_>) -> Option<f32> {
+    let bevel = child(solid, "bevelT")?;
+    let size = |name| number(bevel, name).map_or(6.0, |size| size / EMU);
+    let width = size("w").min(size("h") * 2.0);
+    (width.is_finite() && width > 0.1).then_some(width)
+}
+
+/// A rounded edge as it looks with light from the upper left: bright on that
+/// side, dark on the other, fading inwards.
+fn draw_bevel(canvas: &mut Canvas, path: &Path, area: Rect, width: f32) {
+    const STEPS: [f32; 3] = [1.0, 0.6, 0.25];
+    let width = width.min(area.width.min(area.height) / 4.0);
+    // Much more than the shape, to be all that is outside its moved copy.
+    let around = Path::rect(Rect {
+        x: area.x - area.width - 100.0,
+        y: area.y - area.height - 100.0,
+        width: area.width * 3.0 + 200.0,
+        height: area.height * 3.0 + 200.0,
+    });
+    canvas.save();
+    canvas.clip(path);
+    for (color, side) in [(Color::WHITE, 1.0), (Color::BLACK, -1.0)] {
+        let paint = Paint::Solid(Color {
+            alpha: if side > 0.0 { 0.16 } else { 0.11 },
+            ..color
+        });
+        for step in STEPS {
+            let by = width * step * side * std::f32::consts::FRAC_1_SQRT_2;
+            let mut rim = around.clone();
+            rim.0.extend(path.moved(by, by).0);
+            canvas.fill(&rim, &paint, true);
+        }
+    }
+    canvas.restore();
+}
+
 /// A camera that only spins the picture plane (`rev` with no latitude or
 /// longitude) turns the shape about its centre. Real 3-D views are not drawn.
 fn camera_turn(properties: &[Node<'_>]) -> f32 {
@@ -1244,6 +1293,30 @@ fn blip_parts(render: &Render<'_>, blip: Node<'_>) -> Vec<String> {
         .filter_map(|id| render.relations.part(id))
         .map(str::to_string)
         .collect()
+}
+
+/// Paints `area` with a fill given as its own XML document, for letters.
+pub fn paint_area(render: &mut Render<'_>, fill: &str, area: Rect) {
+    let Some(document) = package::parse(fill) else {
+        return;
+    };
+    let Some(element) = paint::fill_element(document.root_element()) else {
+        return;
+    };
+    let palette = Arc::clone(&render.palette);
+    let own = Rect {
+        x: 0.0,
+        y: 0.0,
+        ..area
+    };
+    render.canvas.save();
+    render.canvas.transform(Affine::translate(area.x, area.y));
+    match paint::resolve_fill(&palette, element, None, area.width, area.height) {
+        Fill::Paint(paint) => render.canvas.fill(&Path::rect(own), &paint, false),
+        Fill::Blip(blip) => draw_blip(render, blip, own, None, None),
+        _ => {}
+    }
+    render.canvas.restore();
 }
 
 fn draw_blip(
@@ -1479,6 +1552,10 @@ fn draw_frame<'a>(
         draw_diagram(scene, render, context, ids, &xfrm);
     } else if let Some(picture) = find("pic") {
         draw_picture(scene, render, context, picture);
+    } else if let Some(old) = find("legacyDrawing") {
+        if let Some(spid) = old.attribute("spid") {
+            super::legacy::draw(render, spid, placed.bounds());
+        }
     } else if let Some(object) = find("oleObj") {
         // An old-style object keeps its preview in the slide's VML.
         let Some((part, _)) = object

@@ -3,7 +3,7 @@
 
 use crate::chart::model::{Kind, LabelSide, Plot};
 use crate::chart::series::{label_font, label_for};
-use crate::chart::sheet::{Ctx, Sheet, contrast};
+use crate::chart::sheet::{Ctx, Look, Sheet, contrast, shaded};
 use crate::types::{Color, Path, Point, Rect, Segment};
 
 pub fn layout(ctx: &Ctx<'_>, area: Rect, sheet: &mut Sheet) {
@@ -41,7 +41,15 @@ pub fn layout(ctx: &Ctx<'_>, area: Rect, sheet: &mut Sheet) {
         })
     });
     let margin = if outside { 26.0 } else { 6.0 };
-    let radius = (space.width.min(space.height) / 2.0 - margin).max(10.0);
+    let tilt = plot.tilt.map(Tilt::new);
+    let radius = match &tilt {
+        Some(tilt) => {
+            let high = (space.height / 2.0 - margin) / (tilt.squash + tilt.wall / 2.0);
+            high.min(space.width / 2.0 - margin)
+        }
+        None => space.width.min(space.height) / 2.0 - margin,
+    }
+    .max(10.0);
     let (cx, cy) = (space.x + space.width / 2.0, space.y + space.height / 2.0);
     let explosion = plot
         .series
@@ -66,6 +74,7 @@ pub fn layout(ctx: &Ctx<'_>, area: Rect, sheet: &mut Sheet) {
             center: (cx, cy),
             inner,
             outer: inner + width,
+            tilt,
         };
         slices(ctx, sheet, plot, index, &geometry, &mut pending);
     }
@@ -78,6 +87,136 @@ struct Ring {
     center: (f32, f32),
     inner: f32,
     outer: f32,
+    tilt: Option<Tilt>,
+}
+
+/// A round slab leaning back: a circle seen as an ellipse, over a wall.
+#[derive(Clone, Copy)]
+struct Tilt {
+    /// The height of the ellipse, as a share of its width.
+    squash: f32,
+    /// The height of the wall, as a share of the radius.
+    wall: f32,
+}
+
+impl Tilt {
+    fn new(degrees: f32) -> Self {
+        // Flatter than this nothing of the top is left to read.
+        let (sin, cos) = degrees.clamp(10.0, 90.0).to_radians().sin_cos();
+        Self {
+            squash: sin,
+            wall: 0.22 * cos,
+        }
+    }
+}
+
+struct Slab {
+    origin: (f32, f32),
+    from: f32,
+    to: f32,
+    look: Look,
+}
+
+/// Draws the slices of a leaning pie, the ones at the back first: a slice
+/// pulled out shows its cut sides, and may hide what is behind it.
+fn slabs(sheet: &mut Sheet, ring: &Ring, tilt: Tilt, mut slabs: Vec<Slab>, exploded: bool) {
+    let drop = ring.outer * tilt.wall;
+    let lean = |path: Path, down: f32| {
+        let top = ring.center.1 - drop / 2.0;
+        let to_page = |p: Point| Point {
+            x: p.x,
+            y: top + (p.y - ring.center.1) * tilt.squash + down,
+        };
+        Path(
+            path.0
+                .into_iter()
+                .map(|step| match step {
+                    Segment::Move(p) => Segment::Move(to_page(p)),
+                    Segment::Line(p) => Segment::Line(to_page(p)),
+                    Segment::Curve(a, b, p) => Segment::Curve(to_page(a), to_page(b), to_page(p)),
+                    Segment::Close => Segment::Close,
+                })
+                .collect(),
+        )
+    };
+    if exploded {
+        let height = |slab: &Slab| ((slab.from + slab.to) / 2.0).to_radians().cos();
+        slabs.sort_by(|a, b| height(b).total_cmp(&height(a)));
+    }
+    let walls = |sheet: &mut Sheet, slab: &Slab| {
+        let Some(color) = slab.look.fill else {
+            return;
+        };
+        let mut faces = Vec::new();
+        if exploded {
+            for (angle, seen) in [
+                (slab.from, -slab.from.to_radians().sin()),
+                (slab.to, slab.to.to_radians().sin()),
+            ] {
+                if seen > 0.0 {
+                    let (cx, cy) = slab.origin;
+                    let edge = point(slab.origin, ring.outer, angle);
+                    faces.push(vec![
+                        Segment::Move(Point { x: cx, y: cy }),
+                        Segment::Line(edge),
+                    ]);
+                }
+            }
+        }
+        // The wall shows on the near half, which a slice may reach twice.
+        for near in [90.0, 450.0] {
+            let (from, to) = (slab.from.max(near), slab.to.min(near + 180.0));
+            if from < to {
+                let mut edge = vec![Segment::Move(point(slab.origin, ring.outer, from))];
+                arc(&mut edge, slab.origin, ring.outer, from, to);
+                faces.push(edge);
+            }
+        }
+        for face in faces {
+            let mut side = lean(Path(face.clone()), 0.0);
+            side.0.extend(backwards(&lean(Path(face), drop)));
+            side.0.push(Segment::Close);
+            sheet.fill(side, shaded(color, 0.65));
+        }
+    };
+    let top = |sheet: &mut Sheet, slab: &Slab| {
+        let path = slice_path(slab.origin, ring.inner, ring.outer, slab.from, slab.to);
+        let path = lean(path, 0.0);
+        if let Some(color) = slab.look.fill {
+            sheet.fill_look(path.clone(), &slab.look, color);
+        }
+        if let Some(line) = &slab.look.line {
+            sheet.stroke(path, line);
+        }
+    };
+    if exploded {
+        for slab in &slabs {
+            walls(sheet, slab);
+            top(sheet, slab);
+        }
+    } else {
+        slabs.iter().for_each(|slab| walls(sheet, slab));
+        slabs.iter().for_each(|slab| top(sheet, slab));
+    }
+}
+
+/// An open path from its end to its start, to go on from another one.
+fn backwards(path: &Path) -> Vec<Segment> {
+    let end = |step: &Segment| match step {
+        Segment::Move(p) | Segment::Line(p) | Segment::Curve(_, _, p) => Some(*p),
+        Segment::Close => None,
+    };
+    let mut out = Vec::with_capacity(path.0.len());
+    out.extend(path.0.last().and_then(end).map(Segment::Line));
+    for pair in path.0.windows(2).rev() {
+        let [before, step] = pair else { continue };
+        let Some(to) = end(before) else { continue };
+        out.push(match step {
+            Segment::Curve(a, b, _) => Segment::Curve(*b, *a, to),
+            _ => Segment::Line(to),
+        });
+    }
+    out
 }
 
 fn slices(
@@ -99,6 +238,8 @@ fn slices(
         return;
     }
     let (cx, cy) = ring.center;
+    let mut leaning = Vec::new();
+    let mut exploded = false;
     let mut start = plot.first_angle.rem_euclid(360.0);
     for (i, value) in values.iter().enumerate().take(2000) {
         let sweep = (360.0 * value / total) as f32;
@@ -120,12 +261,22 @@ fn slices(
         );
         let origin = (cx + dx, cy + dy);
         let look = ctx.look(plot, series, index, Some(i));
-        let path = slice_path(origin, ring.inner, ring.outer, start, end);
-        if let Some(color) = look.fill {
-            sheet.fill_look(path.clone(), &look, color);
-        }
-        if let Some(line) = &look.line {
-            sheet.stroke(path, line);
+        if ring.tilt.is_some() {
+            exploded |= explode > 0.0;
+            leaning.push(Slab {
+                origin,
+                from: start,
+                to: end,
+                look: look.clone(),
+            });
+        } else {
+            let path = slice_path(origin, ring.inner, ring.outer, start, end);
+            if let Some(color) = look.fill {
+                sheet.fill_look(path.clone(), &look, color);
+            }
+            if let Some(line) = &look.line {
+                sheet.stroke(path, line);
+            }
         }
         let share = value / total;
         if let Some((text, labels)) =
@@ -151,7 +302,13 @@ fn slices(
                 _ if ring.inner > 0.0 => (ring.inner + ring.outer) / 2.0,
                 _ => ring.outer * 0.62,
             };
-            let (x, y) = (origin.0 + sin * reach, origin.1 - cos * reach);
+            let (x, mut y) = (origin.0 + sin * reach, origin.1 - cos * reach);
+            if let Some(tilt) = ring.tilt {
+                let drop = ring.outer * tilt.wall;
+                // Below the pie a name also clears the wall.
+                let down = if inside || cos > 0.0 { -0.5 } else { 0.5 };
+                y = cy + (y - cy) * tilt.squash + drop * down;
+            }
             if inside && !own_color {
                 font.color = contrast(look.fill.unwrap_or(Color::WHITE));
             }
@@ -170,6 +327,9 @@ fn slices(
             pending.push((text, font, x, middle_y, anchor));
         }
         start = end;
+    }
+    if let Some(tilt) = ring.tilt {
+        slabs(sheet, ring, tilt, leaning, exploded);
     }
 }
 
@@ -287,6 +447,30 @@ mod tests {
             words.contains(&"50%".to_string()) && words.contains(&"25%".to_string()),
             "{words:?}"
         );
+    }
+
+    #[test]
+    fn a_leaning_pie_is_flatter_and_shows_its_wall_in_front() {
+        let plot = format!(
+            r#"<c:pie3DChart><c:varyColors val="1"/>{}</c:pie3DChart>"#,
+            series(0, "Share", &[1.0, 1.0, 2.0])
+        );
+        let prims = layout(&chart_of(&plot, ""), 300.0, 300.0, &Half);
+        let paths: Vec<Vec<Point>> = prims
+            .iter()
+            .filter_map(|p| match p {
+                Prim::Fill { path, .. } => Some(endpoints(path)),
+                _ => None,
+            })
+            .collect();
+        // The first quarter lies at the back, so two walls and three tops.
+        assert_eq!(paths.len(), 5);
+        let all = || paths.iter().flatten();
+        let span = |of: fn(&Point) -> f32| {
+            let most = all().map(of).fold(f32::NEG_INFINITY, f32::max);
+            most - all().map(of).fold(f32::INFINITY, f32::min)
+        };
+        assert!(span(|p| p.y) < span(|p| p.x) * 0.7);
     }
 
     #[test]
