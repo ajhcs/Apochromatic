@@ -590,7 +590,6 @@ impl Engine<'_> {
             }
             None => (0, 0, 0.0),
         };
-        let first_is_header = head.pr.look.unwrap_or(0x04A0) & 0x20 != 0;
         let mut any = false;
         let mut above = 0.0;
         let mut y = self.pg.y;
@@ -617,19 +616,29 @@ impl Engine<'_> {
             };
             row.last = !self.more_rows();
             let mut rows = vec![row];
-            self.merged_rows(&head, &mut rows, index, band);
-            let group = self.layout_group(&rows, &head, &widths, above, &mut ctx);
-            let count = group.len() as u32;
-            let height: f32 = group.iter().map(|r| r.height).sum();
+            let starts = self.merged_rows(&head, &mut rows, index, band);
+            let mut group = self.layout_group(&rows, &head, &widths, above, &mut ctx);
+            let mut height: f32 = group.iter().map(|r| r.height).sum();
             let limit = self.limit() - self.group_notes_height(&group);
             let avail = limit - y;
             // The header rows alone are no reason to leave a page.
             let begins = !any || index <= headers.len() as u32;
             let top_of_page = self.pg.at_top && begins;
+            if top_of_page && group.len() > 1 && height > avail + 0.01 {
+                // Rows that cells merged down join are parted if no page has
+                // room for them all.
+                let room = (above, avail);
+                if let Some(part) = self.part_of_group(&rows, &head, &widths, room, &mut ctx) {
+                    self.reader = Reader::from(self.text(), starts[part.len() - 1]);
+                    rows.truncate(part.len());
+                    height = part.iter().map(|r| r.height).sum();
+                    group = part;
+                }
+            }
             let fits = height - cut <= avail + 0.01;
             // A row whose text all fits is only too high: it is not split.
             let splittable = group.len() == 1
-                && !group[0].cant_split
+                && (!group[0].cant_split || top_of_page)
                 && !group[0].exact
                 && (cut > 0.0 || group[0].text_end() > avail);
             let cut_at = if fits || !splittable {
@@ -638,8 +647,13 @@ impl Engine<'_> {
                 row_cut(&group[0], cut, avail + cut).filter(|at| *at > cut + 1.0)
             };
             // At the top of a page nothing more can be done for rows that do
-            // not fit: they are shown as far as they go.
+            // not fit: they are shown as far as they go. One whose text fits
+            // ends with the page, as in Word.
             let goes_on = fits || (top_of_page && cut_at.is_none());
+            if goes_on && !fits && group.len() == 1 && cut == 0.0 && avail > 0.0 {
+                height = avail;
+                group[0].height = avail;
+            }
             if self.emit && (goes_on || cut_at.is_some()) {
                 let window = match cut_at {
                     Some(end) => Some((cut, end)),
@@ -681,8 +695,8 @@ impl Engine<'_> {
             }
             ctx.note_base = self.st.notes;
             above = group.last().map_or(0.0, |row| line_below(row, &head));
-            band += count - u32::from(first_is_header && index == 0);
-            index += count;
+            band += rows.iter().filter(|row| !row.heads).count() as u32;
+            index += rows.len() as u32;
         }
         self.pg.y = y;
         self.pg.low = self.pg.low.max(y);
@@ -700,7 +714,7 @@ impl Engine<'_> {
         let mut others = false;
         while rows.len() < MAX_HEADERS {
             let at = rows.len() as u32;
-            match parse_row(&mut reader, &self.env, head, at, at) {
+            match parse_row(&mut reader, &self.env, head, at, 0) {
                 Some(row) if row.pr.header => rows.push(row),
                 next => {
                     others = next.is_some();
@@ -724,8 +738,15 @@ impl Engine<'_> {
     }
 
     /// Reads on for as long as rows continue cells merged down, so that they
-    /// are laid out together.
-    fn merged_rows(&mut self, head: &TableHead, group: &mut Vec<Row>, index: u32, band: u32) {
+    /// are laid out together. Says where each of them starts in the text.
+    fn merged_rows(
+        &mut self,
+        head: &TableHead,
+        group: &mut Vec<Row>,
+        index: u32,
+        band: u32,
+    ) -> Vec<usize> {
+        let mut starts = Vec::new();
         while group.len() <= 48
             && group
                 .last()
@@ -733,19 +754,46 @@ impl Engine<'_> {
         {
             let probe_at = self.reader.position();
             let done = group.len() as u32;
-            let next = parse_row(&mut self.reader, &self.env, head, index + done, band + done);
-            let Some(mut next) = next else { return };
+            let banded = group.iter().filter(|row| !row.heads).count() as u32;
+            let next = parse_row(
+                &mut self.reader,
+                &self.env,
+                head,
+                index + done,
+                band + banded,
+            );
+            let Some(mut next) = next else { return starts };
             let continues = next
                 .cells
                 .iter()
                 .any(|c| c.pr.vmerge == Some(VMerge::Continue));
             if !continues {
                 self.reader = Reader::from(self.text(), probe_at);
-                return;
+                return starts;
             }
             next.last = !self.more_rows();
             group.push(next);
+            starts.push(probe_at);
         }
+        starts
+    }
+
+    /// The most of a group that is higher than a page that `room` holds: how
+    /// many of its rows, and those laid out by themselves.
+    fn part_of_group(
+        &self,
+        rows: &[Row],
+        head: &TableHead,
+        widths: &[f32],
+        (above, room): (f32, f32),
+        ctx: &mut Ctx<'_>,
+    ) -> Option<Vec<RowLay>> {
+        (1..rows.len()).rev().find_map(|count| {
+            ctx.counters = self.st.counters.clone();
+            let part = self.layout_group(&rows[..count], head, widths, above, ctx);
+            let height: f32 = part.iter().map(|row| row.height).sum();
+            (height <= room).then_some(part)
+        })
     }
 
     /// Whether another row follows in the table being read.

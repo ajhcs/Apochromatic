@@ -394,7 +394,16 @@ fn form_of(part: &PartText, node: Node<'_>) -> Option<Form> {
         return own(None);
     }
     let kind = node.attribute("type")?.trim_start_matches('#');
-    let preset = preset_of(kind);
+    // Files of other programs number their types as they like, and state
+    // which of Office's shapes they mean.
+    let stated = type_of(&part.text, kind).and_then(|(start, end)| {
+        let tag = part.text.get(start..end)?.split('>').next()?;
+        Some(tag.split_once("o:spt=\"")?.1.split('"').next()?)
+    });
+    let preset = match stated {
+        Some(number) => preset_of(number),
+        None => preset_of(kind.rsplit_once("_t").map_or("", |(_, number)| number)),
+    };
     if let Some(preset) = preset.filter(|_| node.attribute("adj").is_none()) {
         return Some(Form::Preset(preset));
     }
@@ -540,9 +549,8 @@ fn gradient(node: Node<'_>, from: Color) -> Option<Fill> {
     Some(Fill::Linear(stops, angle))
 }
 
-/// The shape Office's number for it (`#_x0000_t202`) means.
-fn preset_of(kind: &str) -> Option<&'static str> {
-    let number = kind.rsplit_once("_t")?.1;
+/// The shape Office's number for it, as in `o:spt="202"`, means.
+fn preset_of(number: &str) -> Option<&'static str> {
     Some(match number {
         "1" | "202" | "109" => "rect",
         "2" | "176" => "roundRect",
@@ -720,6 +728,19 @@ mod tests {
 
     #[test]
     fn a_shape_takes_its_outline_from_its_type_and_its_colours_from_its_fill() {
+        // The number in a type's name means nothing beside the one it states.
+        let named = r##"<w:pict><v:shapetype id="_x0000_t3" o:spt="202" path="m,l,1,1,1xe"></v:shapetype><v:shape type="#_x0000_t3" style="width:20pt;height:20pt"/></w:pict>"##;
+        let found = shapes(named);
+        let Content::Vml(made) = &found[0].content else {
+            panic!("not VML");
+        };
+        assert!(matches!(
+            made[0].kind,
+            Kind::Outline {
+                form: Form::Preset("rect"),
+                ..
+            }
+        ));
         let xml = r##"<w:pict><v:shapetype id="_x0000_t99" coordsize="10,10" path="m,l10,5,,10xe"></v:shapetype><v:shape type="#_x0000_t99" style="width:20pt;height:20pt" fillcolor="red"><v:fill color2="blue" angle="180" focus="100%" type="gradient"/></v:shape></w:pict>"##;
         let found = shapes(xml);
         let Content::Vml(made) = &found[0].content else {
