@@ -626,28 +626,31 @@ impl<Message> Grid<'_, Message> {
             }
         }
 
-        // The line under what is frozen.
-        if frame.frozen_rows > 0 {
-            painter.fill(
-                frame.left,
-                frame.scroll_top - 1.0,
-                size.width - frame.left,
-                1.0,
-                pal.line_strong,
-            );
-        }
-        if frame.frozen_columns > 0 {
-            painter.fill(
-                frame.scroll_left - 1.0,
-                frame.top,
-                1.0,
-                size.height - frame.top,
-                pal.line_strong,
-            );
-        }
-
         self.draw_headers(painter, pal, &frame, z, size);
-        self.draw_selection_ring(painter, pal, &frame, flash, size);
+        // In a layer of their own: outside one they lie under the cells,
+        // whose fills would cover them.
+        painter.layer(0.0, 0.0, size.width, size.height, |painter| {
+            // The line under what is frozen.
+            if frame.frozen_rows > 0 {
+                painter.fill(
+                    frame.left,
+                    frame.scroll_top - 1.0,
+                    size.width - frame.left,
+                    1.0,
+                    pal.line_strong,
+                );
+            }
+            if frame.frozen_columns > 0 {
+                painter.fill(
+                    frame.scroll_left - 1.0,
+                    frame.top,
+                    1.0,
+                    size.height - frame.top,
+                    pal.line_strong,
+                );
+            }
+            self.draw_selection_ring(painter, pal, &frame, flash, size);
+        });
         let bars = bars(viewer, &frame, size);
         painter.layer(0.0, 0.0, size.width, size.height, |painter| {
             self.draw_bars(painter, pal, &bars, &frame);

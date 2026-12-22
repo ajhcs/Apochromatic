@@ -30,6 +30,8 @@ use super::style::{field_border, state_fill};
 use super::{Scheme, component, dir, shape, symbol};
 
 const GAP: f32 = 4.0;
+/// Between a menu and the window's side.
+const EDGE: f32 = 8.0;
 const ARROW: f32 = 14.0;
 /// Between the label and the arrow.
 const ARROW_GAP: f32 = 4.0;
@@ -1080,7 +1082,9 @@ impl<Message: Clone> overlay::Overlay<Message, Theme, iced::Renderer> for Menu<'
         } else {
             self.anchor.x
         };
-        let x = x.min(bounds.width - size.width).max(0.0);
+        // Clear of the window's edge, unless the button itself is closer to it.
+        let end = (bounds.width - EDGE).max(self.anchor.x + self.anchor.width);
+        let x = x.min(end - size.width).max(0.0);
         let y = if size.height <= below || below >= above {
             self.anchor.y + self.anchor.height + GAP
         } else {
