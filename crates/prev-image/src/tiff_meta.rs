@@ -7,6 +7,8 @@ use exif::{Context, Field, In, Reader, Tag, Value};
 
 /// XMLPacket, where TIFF keeps XMP.
 const XMP: u16 = 700;
+/// The color profile.
+const PROFILE: u16 = 34675;
 
 pub fn is_tiff(file: &[u8]) -> bool {
     file.starts_with(b"II*\0") || file.starts_with(b"MM\0*")
@@ -87,8 +89,24 @@ pub fn carry(original: &[u8], encoded: &[u8]) -> Option<Vec<u8>> {
         value: Value::Short(vec![1]),
     };
     writer.push_field(&upright);
+    // The pixels are sRGB by now, so a profile of other colors stays behind.
+    let profile = Tag(Context::Tiff, PROFILE);
+    let spent = source
+        .get_field(profile, In::PRIMARY)
+        .and_then(|field| match &field.value {
+            Value::Byte(bytes) | Value::Undefined(bytes, _) => Some(crate::color::is_spent(bytes)),
+            _ => None,
+        })
+        .unwrap_or(false);
+    let srgb = Field {
+        tag: Tag::ColorSpace,
+        ifd_num: In::PRIMARY,
+        value: Value::Short(vec![1]),
+    };
     for field in source.fields().filter(|field| field.ifd_num == In::PRIMARY) {
-        if !is_layout(field.tag) {
+        if spent && field.tag == Tag::ColorSpace {
+            writer.push_field(&srgb);
+        } else if !(is_layout(field.tag) || spent && field.tag == profile) {
             writer.push_field(field);
         }
     }

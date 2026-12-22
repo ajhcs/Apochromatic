@@ -11,6 +11,7 @@ use image::{DynamicImage, ExtendedColorType, ImageBuffer, ImageEncoder, Rgba};
 use img_parts::{DynImage, ImageEXIF, ImageICC};
 
 use crate::ImageFormat;
+use crate::color;
 use crate::decode::Frame;
 use crate::png::{self, Channels};
 
@@ -231,7 +232,7 @@ pub fn encode_rgba(
     Ok(out)
 }
 
-/// Copies EXIF, the ICC color profile and XMP from `original` into
+/// Copies EXIF, an sRGB color profile and XMP from `original` into
 /// `encoded`, and resets the EXIF orientation because edits apply to the
 /// upright image. JPEG, PNG, WebP and TIFF; other formats keep none.
 pub fn carry_metadata(original: &[u8], encoded: Vec<u8>) -> Vec<u8> {
@@ -257,10 +258,16 @@ fn carry_metadata_bytes(original: Cow<'_, [u8]>, encoded: Vec<u8>) -> Vec<u8> {
     };
     drop(encoded);
     let jpeg = matches!(target, DynImage::Jpeg(_));
-    target.set_icc_profile(source.icc_profile());
+    // The pixels are sRGB by now, so a profile of other colors stays behind.
+    let profile = source.icc_profile();
+    let spent = profile.as_deref().is_some_and(color::is_spent);
+    target.set_icc_profile(profile.filter(|_| !spent));
     target.set_exif(source.exif().map(|exif| {
         let mut exif = exif.to_vec();
         crate::exif_edit::reset_orientation(&mut exif);
+        if spent {
+            crate::exif_edit::set_srgb(&mut exif);
+        }
         Bytes::from(exif)
     }));
     let packet = crate::xmp::extract_image(&source);
@@ -449,6 +456,34 @@ mod tests {
             Some(&b"<x:xmpmeta/>"[..])
         );
         assert!(decode(&saved, ImageFormat::Jpeg).is_ok());
+    }
+
+    #[test]
+    fn converted_pictures_leave_their_profile_behind() {
+        let shown = |bytes: &[u8]| decode(bytes, ImageFormat::Png).unwrap().frames[0].clone();
+        let tagged = |profile: Vec<u8>| {
+            let bytes = Bytes::from(encode(&frame(), SaveFormat::Png).unwrap());
+            let mut png = DynImage::from_bytes(bytes).unwrap().unwrap();
+            png.set_icc_profile(Some(profile.into()));
+            png.encoder().bytes().to_vec()
+        };
+        for (profile, kept) in [
+            (color::tests::display_p3(), false),
+            (color::tests::srgb(), true),
+        ] {
+            let original = tagged(profile);
+            let before = shown(&original);
+            assert_eq!(before.pixels == frame().pixels, kept);
+            // Saved twice, the picture still looks as it did when opened.
+            let mut saved = original;
+            for _ in 0..2 {
+                let edited = encode(&shown(&saved), SaveFormat::Png).unwrap();
+                saved = carry_metadata(&saved, edited);
+                assert!(shown(&saved) == before);
+            }
+            let png = DynImage::from_bytes(saved.into()).unwrap().unwrap();
+            assert_eq!(png.icc_profile().is_some(), kept);
+        }
     }
 
     #[test]

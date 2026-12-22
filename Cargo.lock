@@ -3908,6 +3908,7 @@ dependencies = [
  "kamadak-exif",
  "libloading 0.9.0",
  "mermaid-rs-renderer",
+ "moxcms",
  "mupdf",
  "rawler",
  "rayon",
@@ -3917,6 +3918,8 @@ dependencies = [
  "tiny-skia",
  "usvg",
  "zip",
+ "zune-core",
+ "zune-jpeg",
 ]
 
 [[package]]

@@ -150,9 +150,10 @@ pub fn decode(bytes: &[u8], format: ImageFormat) -> Result<Decoded> {
         WebP if WebPDecoder::new(Cursor::new(bytes))?.has_animation() => {
             animation(WebPDecoder::new(Cursor::new(bytes))?)
         }
-        Png | Jpeg | WebP | Bmp | Ico | Tiff | Tga | Pnm | Qoi | Hdr | OpenExr => {
-            still(bytes, format)
-        }
+        Jpeg => Ok(Decoded {
+            frames: vec![crate::jpeg::decode(bytes)?],
+        }),
+        Png | WebP | Bmp | Ico | Tiff | Tga | Pnm | Qoi | Hdr | OpenExr => still(bytes, format),
         Jpeg2000 => crate::mupdf_image::decode(bytes),
         Avif | Heif => crate::heif::decode(bytes),
         #[cfg(feature = "raw")]
@@ -225,13 +226,23 @@ fn farbfeld(mut input: impl std::io::Read) -> Result<Decoded> {
 fn still(bytes: &[u8], format: ImageFormat) -> Result<Decoded> {
     let mut reader = ImageReader::new(BufReader::new(Cursor::new(bytes)));
     reader.set_format(image_crate_format(format).ok_or(DecodeError::Unsupported(format))?);
-    let mut decoder = reader.into_decoder()?;
+    Ok(Decoded {
+        frames: vec![read_still(reader.into_decoder()?)?],
+    })
+}
+
+/// Reads a picture upright and in sRGB.
+pub(crate) fn read_still(mut decoder: impl ImageDecoder) -> Result<Frame> {
     let orientation = decoder.orientation()?;
+    let profile = decoder.icc_profile().ok().flatten();
+    let gray = !decoder.color_type().has_color();
     let mut image = DynamicImage::from_decoder(decoder)?;
     image.apply_orientation(orientation);
-    Ok(Decoded {
-        frames: vec![to_frame(image)],
-    })
+    let mut frame = to_frame(image);
+    if let Some(profile) = profile {
+        crate::color::to_srgb(&mut frame.pixels, &profile, gray);
+    }
+    Ok(frame)
 }
 
 pub(crate) fn to_frame(image: DynamicImage) -> Frame {
