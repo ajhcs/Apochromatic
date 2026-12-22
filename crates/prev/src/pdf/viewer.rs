@@ -481,6 +481,15 @@ impl PdfViewer {
             .unwrap_or_else(|| (page + 1).to_string())
     }
 
+    /// How many characters the longest page number or label has.
+    pub fn longest_label(&self) -> usize {
+        let labels = self.info.page_labels.iter().flatten();
+        let last = self.page_count().max(1).to_string().len();
+        labels
+            .map(|label| label.chars().count())
+            .fold(last, usize::max)
+    }
+
     fn relayout(&mut self) {
         let viewport = size_of(&self.view);
         let zoom = layout::resolve_zoom(

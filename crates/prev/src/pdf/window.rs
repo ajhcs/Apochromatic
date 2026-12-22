@@ -1695,6 +1695,10 @@ impl PdfWindow {
         )
         .selected(self.sidebar.is_some());
         let page_label = viewer.page_label(viewer.current);
+        // As wide as the longest page number, so that the bar stays still as
+        // pages change.
+        let digits = viewer.longest_label().min(PAGE_DIGITS);
+        let page_width = ui::font::measure(&"0".repeat(digits), Type::BodyMedium).ceil() + 10.0;
         let page_box = text_input("", self.page_input.as_deref().unwrap_or(&page_label))
             .id(self.page_input_id.clone())
             .on_input(Message::PageInputChanged)
@@ -1712,7 +1716,7 @@ impl PdfWindow {
             .align_x(iced::Right)
             .size(14)
             .padding([5, 4])
-            .width(PAGE_BOX);
+            .width(page_width);
         // A plus says that pages are still being laid out.
         let pages_label = if viewer.growing {
             crate::fl!("pdf-page-of", count = format!("{}+", viewer.page_count()))
@@ -1766,12 +1770,12 @@ impl PdfWindow {
             {
                 let _reading = ui::dir::reading();
                 container(row![page_box, pages].spacing(4).align_y(Center))
-                    .padding([0, 6])
+                    .padding(iced::Padding::ZERO.left(2).right(6))
                     .height(component::TOOL_WIDTH)
                     .align_y(Center)
                     .into()
             },
-            PAGE_BOX + pages_width + 4.0 + 12.0,
+            page_width + pages_width + 4.0 + 8.0,
             Priority::Page,
         );
         bar.view();
@@ -2191,8 +2195,8 @@ fn thumbnail<'a>(
     .into()
 }
 
-/// The width of the box the page number is typed in.
-const PAGE_BOX: f32 = 40.0;
+/// The most characters the page number has room for; longer labels scroll.
+const PAGE_DIGITS: usize = 8;
 
 fn outline_entries<'a>(
     items: &'a [OutlineItem],
