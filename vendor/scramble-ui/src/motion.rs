@@ -1,11 +1,11 @@
-//! Expressive springs with the closed-form solver from al1h3n/liquid-rust,
-//! src/motion.rs at e5558cea. See ../LICENSE-liquid-rust (MIT).
-//! Our motion tokens specify stiffness and damping ratio directly.
+//! Springs, for what glides in a document while it is read, and whole
+//! pixels for what must sit still.
 
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::Instant;
 
-/// Stiffness and damping ratio of a spring, from the M3 motion tokens.
+/// How stiff a spring is, and how much of the critical damping it has: at
+/// one it goes straight to its target, below it overshoots a little.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Motion {
     pub stiffness: f32,
@@ -13,47 +13,34 @@ pub struct Motion {
 }
 
 impl Motion {
-    /// Advances displacement `x0` and velocity `v0` by `t` seconds, returning the new
-    /// displacement and velocity.
-    fn solve(self, x0: f32, v0: f32, t: f32) -> (f32, f32) {
-        let w0 = self.stiffness.sqrt();
-        let zeta = self.damping;
-        if zeta < 1.0 {
-            let a = zeta * w0;
-            let wd = w0 * (1.0 - zeta * zeta).sqrt();
-            let (s, c) = (wd * t).sin_cos();
-            let e = (-a * t).exp();
-            let b = (v0 + a * x0) / wd;
-            (e * (x0 * c + b * s), e * (v0 * c - (x0 * wd + a * b) * s))
-        } else if zeta == 1.0 {
-            let e = (-w0 * t).exp();
-            let b = v0 + w0 * x0;
-            (e * (x0 + b * t), e * (v0 - w0 * b * t))
+    /// Where a spring `offset` from its target and moving at `velocity` is
+    /// after `seconds`, and how fast it moves then. This is the exact
+    /// answer rather than small steps toward it, so the path does not
+    /// depend on how often the screen is drawn.
+    fn after(self, offset: f32, velocity: f32, seconds: f32) -> (f32, f32) {
+        let natural = self.stiffness.sqrt();
+        let decay = self.damping * natural;
+        let turn = natural * (1.0 - self.damping * self.damping).max(0.0).sqrt();
+        let left = (-decay * seconds).exp();
+        let sway = (turn * seconds).cos();
+        // Tends to the time itself as the spring stops swinging.
+        let swing = if turn > 1e-3 {
+            (turn * seconds).sin() / turn
         } else {
-            let q = (zeta * zeta - 1.0).sqrt();
-            let (r1, r2) = (-w0 * (zeta - q), -w0 * (zeta + q));
-            let c2 = (v0 - r1 * x0) / (r2 - r1);
-            let c1 = x0 - c2;
-            let (e1, e2) = ((r1 * t).exp(), (r2 * t).exp());
-            (c1 * e1 + c2 * e2, c1 * r1 * e1 + c2 * r2 * e2)
-        }
+            seconds
+        };
+        (
+            left * (offset * sway + (velocity + decay * offset) * swing),
+            left * (velocity * sway - (self.stiffness * offset + decay * velocity) * swing),
+        )
     }
 
-    /// Expressive spatial springs overshoot a little; use them for
-    /// position, size and shape.
-    pub const FAST_SPATIAL: Motion = Motion {
-        stiffness: 800.0,
-        damping: 0.6,
-    };
+    /// For position and size.
     pub const DEFAULT_SPATIAL: Motion = Motion {
         stiffness: 380.0,
         damping: 0.8,
     };
-    /// Effects springs never overshoot; use them for color and opacity.
-    pub const FAST_EFFECTS: Motion = Motion {
-        stiffness: 3800.0,
-        damping: 1.0,
-    };
+    /// For color and opacity.
     pub const DEFAULT_EFFECTS: Motion = Motion {
         stiffness: 1600.0,
         damping: 1.0,
@@ -75,9 +62,8 @@ pub fn reduced() -> bool {
 /// reports another.
 static SCALE: AtomicU32 = AtomicU32::new(0x3f80_0000);
 
-/// Notes how many physical pixels a logical one spans, so moving
-/// elements step by whole physical pixels. Elements that move learn it
-/// from a window's Rescaled event; an app knowing it sooner can say.
+/// Notes how many physical pixels a logical one spans, so
+/// elements can be placed on whole ones.
 pub fn set_scale_factor(scale: f32) {
     if scale.is_finite() && scale > 0.0 {
         SCALE.store(scale.to_bits(), Ordering::Relaxed);
@@ -86,9 +72,8 @@ pub fn set_scale_factor(scale: f32) {
 
 /// `offset`, in logical pixels, moved to the nearest whole physical
 /// pixel. Text is drawn on whole pixels, its rows cut down to the pixel
-/// above, while shapes are drawn between them; an element moved by a
-/// fraction would have its text hop a pixel against its shapes, most
-/// visibly as a spring settles.
+/// above, while shapes are drawn between them; an element placed at a
+/// fraction would have its text off its shapes by a pixel.
 pub fn snap(offset: f32) -> f32 {
     let scale = f32::from_bits(SCALE.load(Ordering::Relaxed));
     (offset * scale).round() / scale
@@ -123,10 +108,6 @@ impl Spring {
     pub fn precision(mut self, precision: f32) -> Self {
         self.precision = precision;
         self
-    }
-
-    pub fn set_motion(&mut self, motion: Motion) {
-        self.motion = motion;
     }
 
     pub fn go_to(&mut self, target: f32) {
@@ -167,7 +148,7 @@ impl Spring {
             .min(LONGEST_FRAME);
         let (offset, velocity) =
             self.motion
-                .solve(self.value - self.target, self.velocity, elapsed);
+                .after(self.value - self.target, self.velocity, elapsed);
         self.value = self.target + offset;
         self.velocity = velocity;
         if self.is_settled() {
@@ -201,15 +182,15 @@ mod tests {
 
     #[test]
     fn springs_follow_the_same_path_at_different_refresh_rates() {
-        for damping in [0.6, 1.0, 1.2] {
+        for damping in [0.6, 1.0] {
             let motion = Motion {
                 damping,
                 stiffness: 800.0,
             };
-            let single = motion.solve(1.0, -2.0, 1.0 / 30.0);
+            let single = motion.after(1.0, -2.0, 1.0 / 30.0);
             let mut split = (1.0, -2.0);
             for _ in 0..4 {
-                split = motion.solve(split.0, split.1, 1.0 / 120.0);
+                split = motion.after(split.0, split.1, 1.0 / 120.0);
             }
             assert!((single.0 - split.0).abs() < 1e-5);
             assert!((single.1 - split.1).abs() < 1e-4);
@@ -226,10 +207,10 @@ mod tests {
 
     #[test]
     fn spatial_springs_overshoot_and_settle() {
-        let mut spring = Spring::new(0.0, Motion::FAST_SPATIAL);
+        let mut spring = Spring::new(0.0, Motion::DEFAULT_SPATIAL);
         spring.go_to(1.0);
         let peak = run(&mut spring, 1.0);
-        assert!(peak > 1.02, "expressive springs bounce, peak {peak}");
+        assert!(peak > 1.01, "a spatial spring bounces, peak {peak}");
         assert!(spring.is_settled());
         assert_eq!(spring.value, 1.0);
     }

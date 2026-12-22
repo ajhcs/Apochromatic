@@ -175,7 +175,7 @@ fn font_for(kind: Kind, font: Font) -> Font {
 pub fn format(highlight: &Highlight, theme: &Theme) -> Format<Font> {
     let scheme = Scheme::of(theme);
     let color = match highlight.kind {
-        Kind::Mark | Kind::Html => Some(scheme.outline),
+        Kind::Mark | Kind::Html => Some(scheme.on_surface_variant),
         Kind::Heading | Kind::Link => Some(scheme.primary),
         Kind::Code => Some(scheme.tertiary),
         Kind::Address => Some(scheme.secondary),

@@ -9,7 +9,7 @@ use iced::advanced::{Clipboard, Shell};
 use iced::mouse::{self, Cursor};
 use iced::{Element, Event, Length, Point, Rectangle, Size, Theme, Vector, keyboard};
 
-use super::{Scheme, glass, shape};
+use super::style;
 
 const GAP: f32 = 4.0;
 
@@ -49,16 +49,16 @@ impl<Message> Popover<'_, Message> {
     }
 }
 
-/// An M3 menu surface around `content`.
+/// A menu's surface around `content`.
 pub fn surface<'a, Message: 'a>(content: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
-    let panel = iced::widget::container(content)
-        .padding([8, 0])
-        .style(|theme: &Theme| {
-            let scheme = Scheme::of(theme);
-            glass::surface(&scheme, shape::LARGE, if scheme.dark { 0.94 } else { 0.83 })
-        });
-    glass::sheet(panel, shape::LARGE)
+    iced::widget::container(content)
+        .padding(MENU_PADDING)
+        .style(style::menu)
+        .into()
 }
+
+/// Around a menu's rows.
+pub(crate) const MENU_PADDING: f32 = 6.0;
 
 impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer> for Popover<'a, Message> {
     fn tag(&self) -> tree::Tag {

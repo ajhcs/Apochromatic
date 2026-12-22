@@ -1,24 +1,24 @@
-//! M3 components built from iced widgets and this crate's buttons.
+//! Bars, panels, dialogs and fields built from iced widgets and this crate's buttons.
 
 use std::time::Duration;
 
-use crate::dir::{column, row};
+use crate::dir::row;
 use crate::{column, row};
 use iced::widget::{Space, container, opaque, rule, space, stack, text, text_input, tooltip};
 use iced::{Center, Element, Fill, Length, Padding, Theme};
 
-use super::button::{self, Button, Kind, Position, Shape};
+use super::button::{self, Button, Kind};
 use super::font::{self, Type};
 use super::icon::{self, Icon};
-use super::{Scheme, enter, shape, style};
+use super::{Scheme, shape, style};
 
-/// Height of the docked toolbar at desktop density.
-pub const TOOLBAR_HEIGHT: f32 = 56.0;
-pub const SECONDARY_HEIGHT: f32 = 48.0;
+/// Height of the toolbar along the top of a window.
+pub const TOOLBAR_HEIGHT: f32 = 44.0;
+/// Height of a second toolbar, such as the markup bar.
+pub const SECONDARY_HEIGHT: f32 = 40.0;
 pub const BAR_PADDING: f32 = 8.0;
-pub const FLOATING_PADDING: f32 = 12.0;
-pub const GROUP_GAP: f32 = 4.0;
-pub const GROUP_RADIUS: f32 = TOOL_WIDTH / 2.0;
+/// Between buttons side by side.
+pub const GROUP_GAP: f32 = 2.0;
 pub const SIDE_SHEET_WIDTH: f32 = 320.0;
 /// A resizable side sheet's width: the default, and the narrowest and
 /// widest its edge can be dragged to.
@@ -40,8 +40,6 @@ pub fn secondary_toolbar<'a, Message: 'a>(
     bar(content, height)
 }
 
-/// Floating toolbar height, including the breathing room around lenses.
-pub const FLOATING_TOOLBAR_HEIGHT: f32 = 64.0;
 /// Floating bars' inset from the window edges, and the gap between them.
 pub const FLOATING_MARGIN: f32 = 16.0;
 pub const FLOATING_GAP: f32 = 8.0;
@@ -50,39 +48,19 @@ fn bar<'a, Message: 'a>(
     content: impl Into<Element<'a, Message>>,
     height: f32,
 ) -> Element<'a, Message> {
-    if !floating_bars_enabled() {
-        let controls = container(content)
-            .padding([0.0, BAR_PADDING])
-            .height(height)
-            .width(Fill)
-            .align_y(Center)
-            .style(|theme| {
-                super::glass::bar(theme, bar_opacity(false, Scheme::of(theme).dark), 0.0)
-            });
-        return super::refract::bar(controls.into());
-    }
     let controls = container(content)
-        .padding([0.0, FLOATING_PADDING])
-        .height(FLOATING_TOOLBAR_HEIGHT)
+        .padding([0.0, BAR_PADDING])
         .width(Fill)
-        .align_y(Center)
-        .style(|theme: &Theme| {
-            super::glass::bar(
-                theme,
-                bar_opacity(true, Scheme::of(theme).dark),
-                FLOATING_TOOLBAR_HEIGHT / 2.0,
-            )
-        });
-    super::refract::bar(controls.into())
-}
-
-/// How much of a bar's own color covers the glass behind it.
-pub(crate) fn bar_opacity(floating: bool, dark: bool) -> f32 {
-    if floating {
-        0.14 + 0.45 * (1.0 - floating_transparency())
+        .align_y(Center);
+    if floating_bars_enabled() {
+        controls.height(height).style(style::floating_bar).into()
     } else {
-        let opacity = if dark { 0.47 } else { 0.32 };
-        opacity + 0.34 * (0.25 - floating_transparency())
+        // The hairline is the bar's last row of pixels.
+        column![
+            controls.height(height - 1.0).style(style::surface),
+            rule::horizontal(1).style(style::divider)
+        ]
+        .into()
     }
 }
 
@@ -98,24 +76,10 @@ pub fn floating_bars_enabled() -> bool {
     FLOATING_BARS.load(std::sync::atomic::Ordering::Relaxed)
 }
 
-/// Toolbar transparency preference, 0 to 0.9, from the
-/// settings' percent.
-static FLOATING_TRANSPARENCY: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-
-pub fn set_floating_transparency(percent: f32) {
-    let fraction = (percent / 100.0).clamp(0.0, 0.9);
-    FLOATING_TRANSPARENCY.store(fraction.to_bits(), std::sync::atomic::Ordering::Relaxed);
-}
-
-fn floating_transparency() -> f32 {
-    f32::from_bits(FLOATING_TRANSPARENCY.load(std::sync::atomic::Ordering::Relaxed))
-}
-
 /// A window's bars around its content. Docked, the top bar and then the
-/// bottom one float over the start of the document. Floating, they are M3
-/// floating toolbars over the content, inset from the window edges: the
-/// top bar at the top and the bottom bar at the bottom, shown only while
-/// `shown` and sliding in from their edge as they appear.
+/// bottom one lie above the content. Floating, they lie over it, inset from
+/// the window edges: the top bar at the top and the bottom bar at the
+/// bottom, there only while `shown`.
 pub fn window_bars<'a, Message: 'a>(
     top: Element<'a, Message>,
     bottom: Option<Element<'a, Message>>,
@@ -128,30 +92,22 @@ pub fn window_bars<'a, Message: 'a>(
     let space = || -> Element<'a, Message> { iced::widget::space().into() };
     if !floating_bars_enabled() {
         return stack![
-            column![space(), space(), content].height(Fill).width(Fill),
-            column![
-                iced::widget::opaque(top),
-                iced::widget::opaque(bottom.unwrap_or_else(space))
-            ]
-            .width(Fill)
+            column![top, bottom.unwrap_or_else(space), content]
+                .height(Fill)
+                .width(Fill),
+            column![].width(Fill)
         ]
         .into();
     }
-    let slide = |bar: Element<'a, Message>, from: f32| -> Element<'a, Message> {
-        super::enter::enter(
-            // Presses on a bar never reach the content under it.
-            container(iced::widget::opaque(bar))
-                .padding(FLOATING_MARGIN)
-                .width(Fill),
-            super::enter::From::Offset(0.0, from),
-        )
-        .into()
+    // Presses on a bar never reach the content under it.
+    let place = |bar: Element<'a, Message>| -> Element<'a, Message> {
+        container(opaque(bar))
+            .padding(FLOATING_MARGIN)
+            .width(Fill)
+            .into()
     };
     let (top, bottom) = if shown {
-        (
-            slide(top, -1.0),
-            bottom.map_or_else(space, |bottom| slide(bottom, 1.0)),
-        )
+        (place(top), bottom.map_or_else(space, place))
     } else {
         (space(), space())
     };
@@ -164,45 +120,32 @@ pub fn window_bars<'a, Message: 'a>(
     .into()
 }
 
-/// Safe margins inside a scrollable document. Scrolling carries the page
-/// underneath the glass while the first and last lines remain reachable.
+/// The room to leave inside a scrollable document, above and below it, for
+/// bars that float over it: its first and last lines can be scrolled clear
+/// of them. Docked bars cover nothing.
 pub fn bar_insets(has_secondary: bool) -> (f32, f32) {
-    if floating_bars_enabled() {
-        (floating_room(true), floating_room(has_secondary))
-    } else {
-        (
-            TOOLBAR_HEIGHT + if has_secondary { SECONDARY_HEIGHT } else { 0.0 },
-            0.0,
-        )
+    if !floating_bars_enabled() {
+        return (0.0, 0.0);
     }
-}
-
-/// Room floating bars take at an edge: the bar and its margins.
-pub fn floating_room(bar: bool) -> f32 {
-    if bar && floating_bars_enabled() {
-        FLOATING_MARGIN + FLOATING_TOOLBAR_HEIGHT + FLOATING_GAP
-    } else {
-        0.0
-    }
-}
-
-/// The toolbar button that turns floating, auto-hiding bars on and off.
-pub fn floating_bars_toggle<'a, Message: Clone + 'a>(message: Message) -> Element<'a, Message> {
-    let floating = floating_bars_enabled();
-    toggle_tool(
-        if floating {
-            Icon::TopPanelOpen
+    let room = |height| FLOATING_MARGIN + height + FLOATING_GAP;
+    (
+        room(TOOLBAR_HEIGHT),
+        if has_secondary {
+            room(SECONDARY_HEIGHT)
         } else {
-            Icon::TopPanelClose
+            0.0
         },
-        if floating {
-            crate::labels::get().keep_toolbar_shown
-        } else {
-            crate::labels::get().auto_hide_toolbar
-        },
-        floating,
-        message,
     )
+}
+
+/// The icon and the name of the command that turns floating, auto-hiding
+/// bars on and off.
+pub fn floating_bars_command() -> (Icon, String) {
+    if floating_bars_enabled() {
+        (Icon::TopPanelOpen, crate::labels::get().keep_toolbar_shown)
+    } else {
+        (Icon::TopPanelClose, crate::labels::get().auto_hide_toolbar)
+    }
 }
 
 /// Leaves room above and below `element` for floating bars, for
@@ -218,14 +161,13 @@ pub fn between_bars<'a, Message: 'a>(
         element,
         iced::widget::space().height(bottom)
     ])
-    .style(style::chrome)
+    .style(style::side)
     .into()
 }
 
-/// Width of an icon button in a toolbar, the gap between items, and a
-/// divider with its padding.
-pub const TOOL_WIDTH: f32 = 40.0;
-pub const TOOLBAR_GAP: f32 = 8.0;
+/// Width of an icon button in a toolbar, and of a divider with the space
+/// around it.
+pub const TOOL_WIDTH: f32 = button::HEIGHT;
 pub const DIVIDER_WIDTH: f32 = 9.0;
 
 /// Which toolbar slots fit in `available` pixels. Each slot is its width
@@ -239,7 +181,7 @@ pub fn fitting_slots(available: f32, slots: &[(f32, Option<u8>)]) -> Vec<bool> {
             .iter()
             .zip(shown)
             .filter(|(_, shown)| **shown)
-            .map(|((width, _), _)| width + TOOLBAR_GAP)
+            .map(|((width, _), _)| width + GROUP_GAP)
             .sum()
     };
     let mut order: Vec<(u8, usize)> = slots
@@ -251,7 +193,7 @@ pub fn fitting_slots(available: f32, slots: &[(f32, Option<u8>)]) -> Vec<bool> {
     let mut dropped = false;
     for (_, index) in order {
         let more = if dropped {
-            TOOL_WIDTH + TOOLBAR_GAP
+            TOOL_WIDTH + GROUP_GAP
         } else {
             0.0
         };
@@ -264,90 +206,46 @@ pub fn fitting_slots(available: f32, slots: &[(f32, Option<u8>)]) -> Vec<bool> {
     shown
 }
 
-/// The "More" button at the end of a toolbar, with the groups that did not
-/// fit in a menu below it.
+/// The "More" button at the end of a toolbar, with a menu of the `groups`
+/// that are not on it, `width` wide.
 pub fn overflow<'a, Message: Clone + 'a>(
-    hidden: Vec<Element<'a, Message>>,
+    groups: Vec<Element<'a, Message>>,
+    width: f32,
     open: bool,
     on_toggle: Message,
     on_close: Message,
 ) -> Element<'a, Message> {
-    let anchor = glass_tool(tip(
+    let anchor = tip(
         button::icon_button(Icon::MoreVert)
             .selected(open)
             .on_press(on_toggle),
         crate::labels::get().more,
-    ));
+    );
     let content = open.then(|| {
-        super::popover::surface(
-            column(
-                hidden
-                    .into_iter()
-                    .map(|group| container(group).padding([4, 12]).into()),
-            )
-            .spacing(4),
-        )
+        let mut menu = column![].width(width);
+        for (index, group) in groups.into_iter().enumerate() {
+            if index > 0 {
+                menu = menu
+                    .push(container(rule::horizontal(1).style(style::divider)).padding([4, 0]));
+            }
+            menu = menu.push(group);
+        }
+        super::popover::surface(menu)
     });
     super::popover::popover(anchor, content, on_close)
         .close_on_choice()
         .into()
 }
 
-/// A standard button group: related buttons with a small gap.
-pub fn group<'a, Message: Clone + 'a>(
-    buttons: impl IntoIterator<Item = Element<'a, Message>>,
+/// Related buttons side by side, or a few choices with the one chosen
+/// selected.
+pub fn group<'a, Message: 'a, Item: Into<Element<'a, Message>>>(
+    buttons: impl IntoIterator<Item = Item>,
 ) -> Element<'a, Message> {
-    row(buttons).spacing(GROUP_GAP).align_y(Center).into()
-}
-
-/// A group on a shared pane, with the same sizing as [group].
-pub fn glass_group<'a, Message: Clone + 'a>(
-    buttons: impl IntoIterator<Item = Element<'a, Message>>,
-) -> Element<'a, Message> {
-    glass_tool(group(buttons))
-}
-
-/// One optical surface for an independent control or an entire group.
-/// Hit targets inside it retain their original layout and tab order.
-pub fn glass_tool<'a, Message: 'a>(
-    content: impl Into<Element<'a, Message>>,
-) -> Element<'a, Message> {
-    content.into()
-}
-
-/// A connected button group, where one choice is selected, as M3
-/// Expressive uses in place of segmented buttons.
-pub fn connected<'a, Message: Clone + 'a>(
-    buttons: Vec<Button<'a, Message>>,
-) -> Element<'a, Message> {
-    connected_with_tips(buttons.into_iter().map(|button| (button, None)).collect())
-}
-
-/// A connected button group where each button has its own tooltip.
-pub fn connected_with_tips<'a, Message: Clone + 'a>(
-    buttons: Vec<(Button<'a, Message>, Option<text::Fragment<'a>>)>,
-) -> Element<'a, Message> {
-    let count = buttons.len();
-    super::glass::controls(
-        row(buttons
-            .into_iter()
-            .enumerate()
-            .map(|(index, (button, label))| {
-                let position = match (index, count) {
-                    (_, 1) => Position::Alone,
-                    (0, _) => Position::First,
-                    (index, count) if index + 1 == count => Position::Last,
-                    _ => Position::Middle,
-                };
-                let button = button.position(position);
-                match label {
-                    Some(label) => tip(button, label),
-                    None => button.into(),
-                }
-            }))
-        .spacing(2)
-        .align_y(Center),
-    )
+    row(buttons.into_iter().map(Into::into))
+        .spacing(GROUP_GAP)
+        .align_y(Center)
+        .into()
 }
 
 thread_local! {
@@ -359,17 +257,12 @@ thread_local! {
 fn primary_tip_gap(floating: bool, has_secondary: bool) -> f32 {
     // Buttons are centred in the primary row. The floating markup row
     // lives at the bottom of the window and needs no extra clearance.
-    let height = if floating {
-        FLOATING_TOOLBAR_HEIGHT
-    } else {
-        TOOLBAR_HEIGHT
-    };
     let below = if has_secondary && !floating {
         SECONDARY_HEIGHT
     } else {
         0.0
     };
-    (height - TOOL_WIDTH) / 2.0 + below + 4.0
+    (TOOLBAR_HEIGHT - TOOL_WIDTH) / 2.0 + below + 4.0
 }
 
 /// Build one window's primary controls inside its responsive callback.
@@ -448,7 +341,7 @@ pub fn toggle_tool<'a, Message: Clone + 'a>(
 /// A vertical divider between toolbar groups.
 pub fn toolbar_divider<'a, Message: 'a>() -> Element<'a, Message> {
     container(rule::vertical(1).style(style::divider))
-        .height(24)
+        .height(18)
         .padding([0, 4])
         .into()
 }
@@ -461,43 +354,25 @@ pub struct Tab<'a, Message> {
     pub on_press: Message,
 }
 
-/// Primary tabs with an indicator under the selected one.
+/// Tabs side by side, the selected one on a fill.
 pub fn tabs<'a, Message: Clone + 'a>(tabs: Vec<Tab<'a, Message>>) -> Element<'a, Message> {
     let tabs = row(tabs.into_iter().map(|tab| {
-        let selected = tab.selected;
         let label: Element<'a, Message> = match tab.icon {
-            Some(glyph) if selected => icon::filled(glyph, 22).into(),
-            Some(glyph) => icon::icon(glyph, 22).into(),
-            None => font::styled(tab.label, Type::TitleSmall).into(),
+            Some(glyph) => super::symbol::tool(glyph, button::ICON),
+            None => font::styled(tab.label, Type::LabelLarge)
+                .wrapping(text::Wrapping::None)
+                .into(),
         };
-        let indicator = container(space().height(3))
-            .width(Fill)
-            .padding([0, 12])
-            .style(move |theme: &Theme| {
-                let scheme = Scheme::of(theme);
-                if selected {
-                    iced::widget::container::Style {
-                        background: Some(scheme.primary.into()),
-                        border: iced::border::rounded(iced::border::top(3)),
-                        ..Default::default()
-                    }
-                } else {
-                    Default::default()
-                }
-            });
         let body = button::custom(Kind::Tab, label)
-            .shape(Shape::Flat)
-            .selected(selected)
-            .height(45.0)
+            .selected(tab.selected)
             .width(Fill)
             .on_press(tab.on_press);
-        let body: Element<'a, Message> = match tab.icon {
+        match tab.icon {
             Some(_) => tip(body, tab.label),
             None => body.into(),
-        };
-        column![body, indicator].width(Fill).into()
+        }
     }));
-    column![tabs, rule::horizontal(1).style(style::divider)].into()
+    container(tabs.spacing(GROUP_GAP)).padding(BAR_PADDING).into()
 }
 
 /// A docked side sheet with a title, a close button and content.
@@ -566,7 +441,7 @@ fn sheet<'a, Message: Clone + 'a>(
     on_resize: Option<Box<dyn Fn(super::resize::Drag) -> Message + 'a>>,
 ) -> Element<'a, Message> {
     let header = row![
-        font::styled(title, Type::TitleLarge),
+        font::styled(title, Type::TitleMedium),
         space::horizontal(),
         tip(
             button::icon_button(Icon::Close).on_press(on_close),
@@ -574,32 +449,39 @@ fn sheet<'a, Message: Clone + 'a>(
         ),
     ]
     .align_y(Center)
-    .padding(super::dir::padding(12.0, 12.0, 8.0, 24.0));
+    .padding(super::dir::padding(8.0, 8.0, 4.0, 16.0));
     let sheet = container(
         column![header]
-            .push(tabs.map(|tabs| container(tabs).padding([0, 12])))
+            .push(tabs.map(|tabs| tabs))
             .push(
                 scroll(container(content).padding(Padding {
-                    top: 8.0,
-                    right: 24.0,
-                    bottom: 24.0,
-                    left: 24.0,
+                    top: 4.0,
+                    right: 16.0,
+                    bottom: 16.0,
+                    left: 16.0,
                 }))
                 .height(Fill),
             ),
     )
+    .width(Fill)
+    .height(Fill);
+    // Its place, and so its edge, is on the right in every language.
+    let sheet = container(iced::widget::row![
+        rule::vertical(1).style(style::divider),
+        sheet
+    ])
     .width(width)
     .height(Fill)
-    .style(style::chrome);
+    .style(style::surface);
     match on_resize {
-        Some(on_resize) => enter::from_right(super::resize::on_left_edge(sheet, on_resize)),
-        None => enter::from_right(sheet),
+        Some(on_resize) => super::resize::on_left_edge(sheet, on_resize),
+        None => sheet.into(),
     }
 }
 
 /// A heading for a group of controls in a sheet.
 pub fn section<'a, Message: 'a>(label: impl text::IntoFragment<'a>) -> Element<'a, Message> {
-    container(font::styled(label, Type::TitleSmall).style(style::primary_text))
+    container(font::styled(label, Type::TitleSmall))
         .padding(Padding {
             top: 12.0,
             bottom: 4.0,
@@ -619,13 +501,11 @@ pub fn dialog<'a, Message: Clone + 'a>(
     let mut body = column![].spacing(16).width(Fill);
     if let Some(glyph) = glyph {
         body = body.push(
-            container(icon::icon(glyph, 24).style(|theme: &Theme| text::Style {
-                color: Some(Scheme::of(theme).secondary),
-            }))
+            container(super::symbol::tool(glyph, 24.0))
             .center_x(Fill),
         );
     }
-    let headline = font::styled(headline, Type::HeadlineSmall);
+    let headline = font::styled(headline, Type::TitleLarge);
     body = body.push(if glyph.is_some() {
         Element::from(container(headline.center()).center_x(Fill))
     } else {
@@ -649,9 +529,7 @@ pub fn dialog<'a, Message: Clone + 'a>(
     stack![
         base.into(),
         opaque(
-            container(enter::grow(
-                container(card).width(Length::Fixed(DIALOG_WIDTH))
-            ))
+            container(container(card).width(Length::Fixed(DIALOG_WIDTH)))
             .center(Fill)
             .style(style::scrim)
         )
@@ -680,17 +558,11 @@ pub fn snackbar_above_bar<'a, Message: Clone + 'a>(
 ) -> Element<'a, Message> {
     // The bar's room ends a gap above it, the space floating bars keep
     // between them.
-    let bottom = match floating_room(bottom_bar) {
-        0.0 => 16.0,
-        room => room,
-    };
+    let bottom = bar_insets(bottom_bar).1.max(16.0);
     let bar = container(
         row![
             font::aligned(font::styled(message, Type::BodyMedium)),
-            button::icon_button(Icon::Close)
-                .size(button::Size::ExtraSmall)
-                .kind(Kind::Standard)
-                .on_press(on_dismiss),
+            button::icon_button(Icon::Close).on_press(on_dismiss),
         ]
         .spacing(8)
         .align_y(Center),
@@ -700,7 +572,7 @@ pub fn snackbar_above_bar<'a, Message: Clone + 'a>(
     .style(style::snackbar);
     stack![
         base.into(),
-        container(enter::from_below(bar))
+        container(bar)
             .align_bottom(Fill)
             .center_x(Fill)
             .padding(iced::Padding {
@@ -713,26 +585,8 @@ pub fn snackbar_above_bar<'a, Message: Clone + 'a>(
     .into()
 }
 
-/// Which surface a field sits on, for the notch behind its label.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Backdrop {
-    Surface,
-    ContainerLow,
-    ContainerHigh,
-}
-
-impl Backdrop {
-    pub fn color(self, scheme: &Scheme) -> iced::Color {
-        match self {
-            Backdrop::Surface => scheme.surface,
-            // Side panels and dialogs, which are in the chrome color.
-            Backdrop::ContainerLow | Backdrop::ContainerHigh => scheme.chrome,
-        }
-    }
-}
-
-/// The room a [`text_field`] keeps above its box for its raised label.
-pub const FIELD_LABEL_ROOM: f32 = 8.0;
+/// The room a [`text_field`] keeps above its box for its label.
+pub const FIELD_LABEL_ROOM: f32 = 20.0;
 
 /// `content` beside a [`text_field`] in a row centred across, such as the
 /// field's button: with the room above it the field keeps for its label,
@@ -748,132 +602,74 @@ pub fn beside_field<'a, Message: 'a>(
         .into()
 }
 
-/// An outlined text field whose label stands in for the placeholder, and
-/// moves into the outline once the field has the keyboard focus or text.
+/// A text field with its label above it.
 pub fn text_field<'a, Message: Clone + 'a>(
     label: impl text::IntoFragment<'a>,
     value: &'a str,
-    backdrop: Backdrop,
     configure: impl FnOnce(text_input::TextInput<'a, Message>) -> text_input::TextInput<'a, Message>,
 ) -> Element<'a, Message> {
-    let label = label.into_fragment();
     let input = configure(text_input("", value))
         .align_x(super::dir::input_align(value))
-        .padding([12, 16])
-        .size(Type::BodyLarge.size())
-        .font(Type::BodyLarge.font(false))
-        .style(style::outlined_field);
-    // Over the outline at the field's start, on a patch of the backdrop
-    // that cuts the outline.
-    let raised = |color: fn(&Theme) -> text::Style| {
-        container(
-            container(font::styled(label.clone(), Type::BodySmall).style(color))
-                .padding([0, 4])
-                .style(move |theme: &Theme| iced::widget::container::Style {
-                    background: Some(backdrop.color(&Scheme::of(theme)).into()),
-                    ..Default::default()
-                }),
-        )
-        .padding(super::dir::padding(0.0, 12.0, 0.0, 12.0))
-        .width(Fill)
-        .align_x(super::dir::horizontal_start())
-    };
-    // Where the placeholder would be: the field's padding, below the room
-    // left for the raised label.
-    let resting =
-        container(font::styled(label.clone(), Type::BodyLarge).style(style::on_surface_variant))
-            .padding(super::dir::padding(
-                FIELD_LABEL_ROOM + 12.0,
-                16.0,
-                0.0,
-                16.0,
-            ))
-            .width(Fill)
-            .align_x(super::dir::horizontal_start());
-    super::field::labelled(
-        container(input).padding(Padding {
-            top: FIELD_LABEL_ROOM,
-            ..Padding::ZERO
-        }),
-        raised(style::on_surface_variant),
-        raised(style::primary_text),
-        resting,
-        value.is_empty(),
-    )
+        .padding(FIELD_PADDING)
+        .size(Type::BodyMedium.size())
+        .line_height(text::LineHeight::Absolute(FIELD_LINE.into()))
+        .font(Type::BodyMedium.font(false))
+        .style(style::field);
+    column![
+        container(font::aligned(
+            font::styled(label, Type::BodySmall)
+                .style(style::on_surface_variant)
+                .wrapping(text::Wrapping::None)
+        ))
+        .height(FIELD_LABEL_ROOM)
+        .clip(true),
+        input
+    ]
     .into()
 }
 
-/// A compact search bar for toolbars: a pill with a search icon, the
-/// field, and trailing content such as a match count.
+/// A field's line and the space around it add up to a button's height.
+const FIELD_LINE: f32 = 20.0;
+pub const FIELD_PADDING: [f32; 2] = [(button::HEIGHT - FIELD_LINE) / 2.0, 9.0];
+
+/// A search field for toolbars, with an icon in front and, after the text,
+/// `trailing` content of a known width, such as a match count.
 pub fn search_bar<'a, Message: Clone + 'a>(
     input: text_input::TextInput<'a, Message>,
-    trailing: Vec<Element<'a, Message>>,
+    trailing: Option<(Element<'a, Message>, f32)>,
     width: impl Into<Length>,
 ) -> Element<'a, Message> {
-    pill_field(
-        super::symbol::tool(Icon::Search, 20.0),
-        12.0,
-        input,
-        trailing,
-        width,
-    )
-}
-
-/// A prompt in a search bar's pill, with `action`, an extra-small icon
-/// button such as Send, where the search icon is; its glyph lines up
-/// with that icon.
-pub fn prompt_bar<'a, Message: Clone + 'a>(
-    action: impl Into<Element<'a, Message>>,
-    input: text_input::TextInput<'a, Message>,
-    width: impl Into<Length>,
-) -> Element<'a, Message> {
-    pill_field(action.into(), 6.0, input, Vec::new(), width)
-}
-
-/// A field in a pill: `leading`, `start` from the pill's start, then
-/// the field and `trailing`.
-fn pill_field<'a, Message: Clone + 'a>(
-    leading: Element<'a, Message>,
-    start: f32,
-    input: text_input::TextInput<'a, Message>,
-    trailing: Vec<Element<'a, Message>>,
-    width: impl Into<Length>,
-) -> Element<'a, Message> {
+    const ICON: f32 = 18.0;
+    const SIDE: f32 = 9.0;
     // A text input reads in the interface's direction even inside a bar:
     // the icon at its start, the placeholder on the interface's side.
     let _reading = super::dir::reading();
+    let (trailing, room) = match trailing {
+        Some((content, width)) => (Some(content), width),
+        None => (None, SIDE),
+    };
+    let [above, _] = FIELD_PADDING;
+    // The input is the whole box, so its edge can show the focus; the rest
+    // lies over the room it leaves at either end.
     let input = input
-        .style(style::bare_field)
-        .padding([0, 4])
-        .size(Type::BodyLarge.size())
-        .font(Type::BodyLarge.font(false))
+        .style(style::field)
+        .padding(super::dir::padding(above, room, above, SIDE + ICON + 8.0))
+        .size(Type::BodyMedium.size())
+        .line_height(text::LineHeight::Absolute(FIELD_LINE.into()))
+        .font(Type::BodyMedium.font(false))
         .placeholder_align(super::dir::horizontal_start());
-    // With nothing after the field, its end has the room its start does,
-    // as text typed in the other direction starts at that end.
-    let end = if trailing.is_empty() { 12.0 } else { 4.0 };
-    let mut content = crate::line![leading, input]
-        .spacing(4)
+    let icon = container(super::symbol::tool(Icon::Search, ICON)).style(|theme: &Theme| {
+        iced::widget::container::Style {
+            text_color: Some(Scheme::of(theme).on_surface_variant),
+            ..Default::default()
+        }
+    });
+    let over = row![icon, space::horizontal()]
+        .push(trailing)
         .align_y(Center)
-        .padding(super::dir::padding(0.0, end, 0.0, start));
-    for element in trailing {
-        content = content.push(element);
-    }
-    let field = container(content)
-        .height(40)
-        .width(width)
-        .align_y(Center)
-        .style(|theme: &Theme| {
-            let scheme = Scheme::of(theme);
-            iced::widget::container::Style {
-                background: Some(super::faded(scheme.surface_container_lowest, 0.22).into()),
-                border: iced::border::rounded(shape::FULL)
-                    .width(1.0)
-                    .color(super::faded(scheme.outline, 0.13)),
-                text_color: Some(scheme.on_surface),
-                ..Default::default()
-            }
-        });
-    field.into()
+        .height(button::HEIGHT)
+        .padding(super::dir::padding(0.0, 0.0, 0.0, SIDE));
+    container(stack![input, over]).width(width).into()
 }
 
 /// The width of a [`swatch`].
@@ -911,17 +707,15 @@ pub fn swatch<'a, Message: Clone + 'a>(
         }
         rim
     });
-    super::glass::controls(
-        button::custom(Kind::Standard, ring)
-            .size(button::Size::ExtraSmall)
-            .unpadded()
-            .width(SWATCH_WIDTH)
-            .selected(selected)
-            .on_press(message),
-    )
+    button::custom(Kind::Plain, ring)
+        .unpadded()
+        .width(SWATCH_WIDTH)
+        .selected(selected)
+        .on_press(message)
+        .into()
 }
 
-/// A navigation style list row: a pill that fills when selected.
+/// A row of a list or a menu.
 pub fn list_row<'a, Message: Clone + 'a>(
     leading: Option<Icon>,
     label: impl text::IntoFragment<'a>,
@@ -932,7 +726,7 @@ pub fn list_row<'a, Message: Clone + 'a>(
     list_row_badged(leading, label, None, None, indent, selected, on_press)
 }
 
-/// A [`list_row`] with `badge`, a small icon in the accent color right
+/// A [`list_row`] with `badge`, a small quiet icon right
 /// after its label, marking what kind of item it is.
 pub(crate) fn list_row_badged<'a, Message: Clone + 'a>(
     leading: Option<Icon>,
@@ -985,7 +779,7 @@ fn list_row_children<'a, Message: 'a>(
         children.push(Space::new().width(indent).into());
     }
     if let Some(glyph) = leading {
-        children.push(super::symbol::tool(glyph, 20.0));
+        children.push(super::symbol::tool(glyph, button::ICON));
     }
     // The row's order places the label; iced's right alignment would move
     // it out of view.
@@ -997,13 +791,16 @@ fn list_row_children<'a, Message: 'a>(
     if let Some(glyph) = badge {
         children.push(
             icon::icon(glyph, BADGE_SIZE)
-                .style(super::style::primary_text)
+                .style(style::on_surface_variant)
                 .into(),
         );
     }
     children.push(Space::new().width(Fill).into());
     children
 }
+
+/// Between the parts of a list row.
+pub(crate) const ROW_GAP: f32 = 10.0;
 
 /// The size of a list row's badge.
 pub(crate) const BADGE_SIZE: u32 = 18;
@@ -1013,14 +810,13 @@ fn list_row_button<'a, Message: Clone + 'a>(
     selected: bool,
     on_press: Option<Message>,
 ) -> Button<'a, Message> {
-    button::custom(Kind::Row, row.spacing(12).align_y(Center).width(Fill))
+    button::custom(Kind::Row, row.spacing(ROW_GAP).align_y(Center).width(Fill))
         .selected(selected)
-        .height(40.0)
         .width(Fill)
         .on_press_maybe(on_press)
 }
 
-/// A vertical scrollable with a thin M3 style scrollbar.
+/// A vertical scrollable with a thin scrollbar.
 pub fn scroll<'a, Message: 'a>(
     content: impl Into<Element<'a, Message>>,
 ) -> iced::widget::Scrollable<'a, Message> {
@@ -1046,7 +842,7 @@ pub fn empty_state<'a, Message: 'a>(
 ) -> Element<'a, Message> {
     container(
         column![
-            icon::icon(glyph, 48).style(style::on_surface_variant),
+            super::symbol::tool(glyph, 40.0),
             font::styled(headline, Type::TitleLarge),
             font::styled(supporting, Type::BodyMedium)
                 .style(style::on_surface_variant)
@@ -1095,8 +891,8 @@ mod tests {
             (100.0, None),
         ];
         assert_eq!(fitting_slots(1000.0, &slots), [true, true, true, true]);
-        // 4 x 108 = 432 does not fit in 400; slot 2 goes, and the rest plus
-        // "More" (48) take 372.
+        // 4 x 102 = 408 does not fit in 400; slot 2 goes, and the rest plus
+        // "More" (34) take 340.
         assert_eq!(fitting_slots(400.0, &slots), [true, true, false, true]);
         assert_eq!(fitting_slots(300.0, &slots), [true, false, false, true]);
     }
