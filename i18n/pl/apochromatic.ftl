@@ -854,6 +854,7 @@ sheet-cell-value = Zapisana wartość
 sheet-cell-formula = Formuła
 sheet-chart = Ten arkusz jest wykresem
 sheet-chart-detail = Apochromatic pokazuje komórki skoroszytu, a nie jego wykresy.
+sheet-cut-off = Plik jest uszkodzony: dalszych wierszy nie można odczytać
 sheet-missing = Niepokazane: { $list }
 sheet-missing-charts =
     { $count ->

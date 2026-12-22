@@ -128,6 +128,8 @@ pub enum Event {
     Mapped {
         epoch: u64,
         unshown: Option<Unshown>,
+        /// The file breaks off: the rows counted are all that can be read.
+        cut: bool,
     },
     Detail {
         epoch: u64,
@@ -382,8 +384,12 @@ impl State {
                     cancel.cancel();
                 }
             });
+            // The rows before the damage are still worth reading.
+            let cut = matches!(result, Err(Error::Damaged(_))) && sheet.shape().rows.rows() > 0;
             match result {
-                Ok(()) => {
+                Err(Error::Cancelled) => {}
+                Err(error) if !cut => fail(&events, epoch, &error),
+                _ => {
                     let layout = sheet.layout();
                     let _ = events.unbounded_send(Event::Shape {
                         epoch,
@@ -393,10 +399,9 @@ impl State {
                     let _ = events.unbounded_send(Event::Mapped {
                         epoch,
                         unshown: workbook.unshown(index),
+                        cut,
                     });
                 }
-                Err(Error::Cancelled) => {}
-                Err(error) => fail(&events, epoch, &error),
             }
         });
     }

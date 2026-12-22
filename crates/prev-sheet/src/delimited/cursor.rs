@@ -173,6 +173,27 @@ impl<'a> Cursor<'a> {
         }
     }
 
+    /// The end of the window, or the start of its last character if the rest
+    /// of that is still to be read.
+    fn whole(&self) -> usize {
+        let units = self.units();
+        let held = match (self.f.encoding, self.raw.as_slice()) {
+            (Encoding::Utf8, raw) => (1..=raw.len().min(3))
+                .find(|&back| raw[raw.len() - back] & 0xC0 != 0x80)
+                .filter(|&back| match raw[raw.len() - back] {
+                    0xC2..=0xDF => back < 2,
+                    0xE0..=0xEF => back < 3,
+                    0xF0..=0xF4 => back < 4,
+                    _ => false,
+                }),
+            (Encoding::Utf16Le, [.., high]) | (Encoding::Utf16Be, [.., high, _]) => {
+                (high & 0xFC == 0xD8).then_some(1)
+            }
+            _ => None,
+        };
+        (units - held.unwrap_or(0)).max(self.p)
+    }
+
     /// Past an LF that follows a CR just read.
     fn after_cr(&mut self) -> Result<()> {
         if self.p >= self.units() && !self.fill(self.p)? {
@@ -202,10 +223,12 @@ impl<'a> Cursor<'a> {
             let from = self.p;
             let found = memchr3(self.f.separator, LF, CR, &self.scan()[from..]);
             let Some(at) = found else {
-                let end = self.units();
+                let end = self.whole();
                 self.emit(sink, from, end);
                 self.p = end;
                 if !self.fill(end)? {
+                    self.emit(sink, self.p, self.units());
+                    self.p = self.units();
                     return Ok(Term::End);
                 }
                 continue;
@@ -250,10 +273,13 @@ impl<'a> Cursor<'a> {
                 return self.text(sink);
             }
             let Some(at) = found else {
-                self.emit(sink, from, units);
-                self.p = units;
+                let end = self.whole();
+                self.emit(sink, from, end);
+                self.p = end;
                 let keep = (open - self.win) as usize;
                 if !self.fill(keep)? {
+                    self.emit(sink, self.p, self.units());
+                    self.p = self.units();
                     return Ok(Term::End);
                 }
                 continue;

@@ -722,6 +722,7 @@ sheet-cell-value = Uložená hodnota
 sheet-cell-formula = Vzorec
 sheet-chart = Tento list je graf
 sheet-chart-detail = Apochromatic zobrazuje buňky sešitu, ne jeho grafy.
+sheet-cut-off = Soubor je poškozený: další řádky nelze přečíst
 sheet-missing = Nezobrazeno: { $list }
 sheet-missing-charts = { $count ->
     [one] { $count } graf

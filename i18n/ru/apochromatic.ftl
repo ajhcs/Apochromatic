@@ -859,6 +859,7 @@ sheet-cell-value = Хранимое значение
 sheet-cell-formula = Формула
 sheet-chart = Этот лист — диаграмма
 sheet-chart-detail = Apochromatic показывает ячейки книги, но не её диаграммы.
+sheet-cut-off = Файл повреждён: следующие строки прочитать нельзя
 sheet-missing = Не показано: { $list }
 sheet-missing-charts = { $count ->
     [one] { $count } диаграмма

@@ -87,6 +87,9 @@ fn counted(sheet: &dyn Sheet, cancel: &Cancel) -> Result<(), Failure> {
             Ok(()) => break,
             // Another thread is at it.
             Err(Error::Unsupported(_)) => std::thread::sleep(Duration::from_millis(40)),
+            // The rows before the damage are written; the window says that the
+            // file breaks off.
+            Err(Error::Damaged(_)) if sheet.shape().rows.rows() > 0 => break,
             Err(error) => return Err(error.into()),
         }
     }

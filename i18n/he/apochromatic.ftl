@@ -701,6 +701,7 @@ sheet-cell-value = ערך מאוחסן
 sheet-cell-formula = נוסחה
 sheet-chart = הגיליון הזה הוא תרשים
 sheet-chart-detail = Apochromatic מציג את התאים של חוברת עבודה, לא את התרשימים שלה.
+sheet-cut-off = הקובץ פגום: אי אפשר לקרוא את השורות שאחרי אלה
 sheet-missing = לא מוצגים: { $list }
 sheet-missing-charts =
     { $count ->

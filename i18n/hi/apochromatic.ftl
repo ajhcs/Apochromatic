@@ -835,6 +835,7 @@ sheet-cell-value = संग्रहीत मान
 sheet-cell-formula = सूत्र
 sheet-chart = यह शीट एक चार्ट है
 sheet-chart-detail = Apochromatic वर्कबुक के सेल दिखाता है, उसके चार्ट नहीं।
+sheet-cut-off = फ़ाइल क्षतिग्रस्त है: इसके बाद की पंक्तियाँ पढ़ी नहीं जा सकतीं
 sheet-missing = नहीं दिखाए गए: { $list }
 sheet-missing-charts =
     { $count ->

@@ -697,6 +697,7 @@ sheet-cell-value = சேமிக்கப்பட்ட மதிப்பு
 sheet-cell-formula = சூத்திரம்
 sheet-chart = இந்தத் தாள் ஒரு விளக்கப்படம்
 sheet-chart-detail = Apochromatic பணிப்புத்தகத்தின் கலங்களைக் காட்டும், அதன் விளக்கப்படங்களை அல்ல.
+sheet-cut-off = கோப்பு சேதமடைந்துள்ளது: இதற்குப் பிந்தைய வரிசைகளைப் படிக்க முடியவில்லை
 sheet-missing = காட்டப்படாதவை: { $list }
 sheet-missing-charts = { $count ->
     [one] { $count } விளக்கப்படம்

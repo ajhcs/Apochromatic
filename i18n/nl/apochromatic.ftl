@@ -830,6 +830,7 @@ sheet-cell-value = Opgeslagen waarde
 sheet-cell-formula = Formule
 sheet-chart = Dit blad is een grafiek
 sheet-chart-detail = Apochromatic toont de cellen van een werkmap, niet de grafieken.
+sheet-cut-off = Bestand beschadigd: de volgende rijen zijn niet leesbaar
 sheet-missing = Niet getoond: { $list }
 sheet-missing-charts =
     { $count ->

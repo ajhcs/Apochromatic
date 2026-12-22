@@ -826,6 +826,7 @@ sheet-cell-value = مقدار ذخیره‌شده
 sheet-cell-formula = فرمول
 sheet-chart = این کاربرگ یک نمودار است
 sheet-chart-detail = Apochromatic سلول‌های کارپوشه را نشان می‌دهد، نه نمودارهایش را.
+sheet-cut-off = فایل آسیب دیده است: ردیف‌های بعدی خوانده نمی‌شوند
 sheet-missing = نشان داده نشده: { $list }
 sheet-missing-charts = { $count ->
     [one] { $count } نمودار

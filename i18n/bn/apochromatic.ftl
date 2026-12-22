@@ -696,6 +696,7 @@ sheet-cell-value = সংরক্ষিত মান
 sheet-cell-formula = সূত্র
 sheet-chart = এই শিটটি একটি চার্ট
 sheet-chart-detail = Apochromatic ওয়ার্কবুকের সেলগুলো দেখায়, চার্ট নয়।
+sheet-cut-off = ফাইলটি ক্ষতিগ্রস্ত: এর পরের সারিগুলি পড়া যাচ্ছে না
 sheet-missing = দেখানো হয়নি: { $list }
 sheet-missing-charts = { $count ->
     [one] { $count }টি চার্ট

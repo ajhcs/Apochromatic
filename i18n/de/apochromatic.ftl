@@ -826,6 +826,7 @@ sheet-cell-value = Gespeicherter Wert
 sheet-cell-formula = Formel
 sheet-chart = Dieses Blatt ist ein Diagramm
 sheet-chart-detail = Apochromatic zeigt die Zellen einer Arbeitsmappe, nicht ihre Diagramme.
+sheet-cut-off = Datei beschädigt: Die folgenden Zeilen sind nicht lesbar
 sheet-missing = Nicht angezeigt: { $list }
 sheet-missing-charts = { $count ->
     [one] { $count } Diagramm

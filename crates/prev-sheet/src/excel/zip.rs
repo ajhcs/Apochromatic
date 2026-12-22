@@ -101,6 +101,15 @@ impl Archive {
         })
     }
 
+    /// For a workbook that is no archive.
+    pub(crate) fn none(source: Arc<dyn ReadAt>) -> Self {
+        Self {
+            source,
+            entries: Vec::new(),
+            index: HashMap::new(),
+        }
+    }
+
     pub(crate) fn find(&self, name: &str) -> Option<usize> {
         self.index.get(&key(name)).copied()
     }

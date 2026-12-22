@@ -696,6 +696,7 @@ sheet-cell-value = Tárolt érték
 sheet-cell-formula = Képlet
 sheet-chart = Ez a lap egy diagram
 sheet-chart-detail = Az Apochromatic a munkafüzet celláit jeleníti meg, a diagramjait nem.
+sheet-cut-off = A fájl sérült: a további sorok nem olvashatók
 sheet-missing = Nem látható: { $list }
 sheet-missing-charts =
     { $count ->

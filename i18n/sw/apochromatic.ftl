@@ -700,6 +700,7 @@ sheet-cell-value = Thamani iliyohifadhiwa
 sheet-cell-formula = Fomula
 sheet-chart = Laha hii ni chati
 sheet-chart-detail = Apochromatic huonyesha seli za kitabu cha kazi, si chati zake.
+sheet-cut-off = Faili imeharibika: safu zinazofuata haziwezi kusomwa
 sheet-missing = Hazijaonyeshwa: { $list }
 sheet-missing-charts = { $count ->
     [one] chati { $count }

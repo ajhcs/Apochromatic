@@ -682,6 +682,7 @@ sheet-cell-value = ค่าที่จัดเก็บ
 sheet-cell-formula = สูตร
 sheet-chart = แผ่นงานนี้เป็นแผนภูมิ
 sheet-chart-detail = Apochromatic แสดงเซลล์ของเวิร์กบุ๊ก แต่ไม่แสดงแผนภูมิ
+sheet-cut-off = ไฟล์เสียหาย: อ่านแถวถัดจากนี้ไม่ได้
 sheet-missing = ไม่ได้แสดง: { $list }
 sheet-missing-charts = แผนภูมิ { $count } รายการ
 sheet-missing-pictures = รูปภาพ { $count } รูป

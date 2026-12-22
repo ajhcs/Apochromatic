@@ -138,6 +138,8 @@ pub struct SheetWindow {
     /// Sheets the file hides, which have no tab.
     hidden: usize,
     unshown: Option<Unshown>,
+    /// The file breaks off after the rows shown.
+    cut: bool,
     tabs_id: Id,
     /// Offset, width and full width of the strip of tabs.
     tabs_at: (f32, f32, f32),
@@ -213,6 +215,7 @@ impl SheetWindow {
             tabs: Vec::new(),
             hidden: 0,
             unshown: None,
+            cut: false,
             tabs_id: Id::unique(),
             tabs_at: (0.0, 0.0, 0.0),
             card: None,
@@ -383,6 +386,7 @@ impl SheetWindow {
         self.exporting = None;
         self.close_card();
         self.unshown = None;
+        self.cut = false;
         self.growth = None;
         self.scrolled_at = None;
         self.sums = None;
@@ -648,7 +652,14 @@ impl SheetWindow {
                 self.viewer.clamp();
                 self.request_blocks();
             }
-            Event::Mapped { epoch, unshown } if epoch == self.epoch => self.unshown = unshown,
+            Event::Mapped {
+                epoch,
+                unshown,
+                cut,
+            } if epoch == self.epoch => {
+                self.unshown = unshown;
+                self.cut = cut;
+            }
             Event::Detail {
                 epoch,
                 place,
@@ -1694,6 +1705,13 @@ impl SheetWindow {
         } else {
             space().width(Fill).into()
         });
+        if self.cut {
+            strip = strip.push(
+                ui::styled(crate::fl!("sheet-cut-off"), Type::LabelMedium)
+                    .style(style::error_text)
+                    .wrapping(iced::widget::text::Wrapping::None),
+            );
+        }
         if let Some(missing) = self.missing() {
             let mut note =
                 iced::widget::row![ui::icon(Icon::Info, 16).style(style::on_surface_variant)]

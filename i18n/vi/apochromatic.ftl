@@ -683,6 +683,7 @@ sheet-cell-value = Giá trị được lưu
 sheet-cell-formula = Công thức
 sheet-chart = Trang tính này là một biểu đồ
 sheet-chart-detail = Apochromatic hiển thị các ô của sổ làm việc, không hiển thị biểu đồ.
+sheet-cut-off = Tệp bị hỏng: không thể đọc các hàng tiếp theo
 sheet-missing = Không hiển thị: { $list }
 sheet-missing-charts = { $count } biểu đồ
 sheet-missing-pictures = { $count } hình ảnh

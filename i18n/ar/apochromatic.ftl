@@ -870,6 +870,7 @@ sheet-cell-value = القيمة المخزنة
 sheet-cell-formula = الصيغة
 sheet-chart = هذه الورقة مخطط
 sheet-chart-detail = يعرض Apochromatic خلايا المصنف، لا مخططاته.
+sheet-cut-off = الملف تالف: تتعذر قراءة الصفوف التالية
 sheet-missing = غير معروض: { $list }
 sheet-missing-charts = { $count ->
     [zero] { $count } مخطط

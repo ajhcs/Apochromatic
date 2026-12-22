@@ -615,3 +615,27 @@ fn a_long_cell_is_cut_in_the_grid_and_whole_on_its_own() {
         .unwrap();
     assert!(block.text(&block.row(1)[1]).ends_with(text::CUT));
 }
+
+/// Wherever the reads from the file meet, a letter they cut in two is whole.
+#[test]
+fn letters_between_two_reads_are_whole() {
+    for quote in ["", "\""] {
+        for shift in 0..5 {
+            let before = "x".repeat((128 << 10) - 20 + shift);
+            let text = format!("{before}\n{quote}{}{quote}\n", "é日😀".repeat(20));
+            let half = "x".repeat((64 << 10) - 20 + shift);
+            let wide = format!("\u{FEFF}{half}\n{quote}{}{quote}\n", "é日😀".repeat(20));
+            let wide: Vec<u8> = wide.encode_utf16().flat_map(u16::to_le_bytes).collect();
+            for bytes in [text.into_bytes(), wide] {
+                let is_wide = bytes[0] == 0xFF;
+                let mut options = comma();
+                if is_wide {
+                    options.encoding = Some(Encoding::Utf16Le);
+                }
+                let (sheet, _file) = open_with(&bytes, tuning(1, 1 << 20, 1 << 20, 8), &options);
+                let (_, got) = cells(&sheet, 0..2, 0..1);
+                assert_eq!(got[&(1, 0)], "é日😀".repeat(20), "{shift} {is_wide}");
+            }
+        }
+    }
+}

@@ -817,6 +817,7 @@ sheet-cell-value = 저장된 값
 sheet-cell-formula = 수식
 sheet-chart = 이 시트는 차트입니다
 sheet-chart-detail = Apochromatic은 통합 문서의 셀만 표시하고 차트는 표시하지 않습니다.
+sheet-cut-off = 파일이 손상됨: 이후 행을 읽을 수 없습니다
 sheet-missing = 표시되지 않음: { $list }
 sheet-missing-charts =
     { $count ->

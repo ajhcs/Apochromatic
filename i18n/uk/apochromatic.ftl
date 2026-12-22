@@ -859,6 +859,7 @@ sheet-cell-value = Збережене значення
 sheet-cell-formula = Формула
 sheet-chart = Цей аркуш — діаграма
 sheet-chart-detail = Apochromatic показує клітинки книги, але не її діаграми.
+sheet-cut-off = Файл пошкоджено: наступні рядки неможливо прочитати
 sheet-missing = Не показано: { $list }
 sheet-missing-charts = { $count ->
     [one] { $count } діаграма

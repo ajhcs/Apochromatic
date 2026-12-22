@@ -698,6 +698,7 @@ sheet-cell-value = محفوظ شدہ قدر
 sheet-cell-formula = فارمولا
 sheet-chart = یہ شیٹ ایک چارٹ ہے
 sheet-chart-detail = Apochromatic ورک بک کے سیل دکھاتا ہے، اس کے چارٹ نہیں۔
+sheet-cut-off = فائل خراب ہے: اس کے بعد کی قطاریں پڑھی نہیں جا سکتیں
 sheet-missing = نہیں دکھایا گیا: { $list }
 sheet-missing-charts = { $count ->
     [one] { $count } چارٹ

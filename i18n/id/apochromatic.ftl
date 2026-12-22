@@ -684,6 +684,7 @@ sheet-cell-value = Nilai tersimpan
 sheet-cell-formula = Rumus
 sheet-chart = Lembar ini berupa bagan
 sheet-chart-detail = Apochromatic menampilkan sel buku kerja, bukan bagannya.
+sheet-cut-off = Berkas rusak: baris setelah ini tidak dapat dibaca
 sheet-missing = Tidak ditampilkan: { $list }
 sheet-missing-charts =
     { $count ->

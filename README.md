@@ -21,7 +21,7 @@ That’s our vision for Apochromatic, a native Rust viewer for **Windows, Linux,
 | --- | --- |
 | Documents | PDF, Markdown, UTF-8 text |
 | Presentations | PowerPoint (`.pptx`, `.pptm`, `.ppsx`, `.ppsm`, `.potx`, `.potm`), view only |
-| Spreadsheets | Excel (`.xlsx`, `.xlsm`, `.xltx`, `.xltm`) and delimited text (`.csv`, `.tsv`), view only |
+| Spreadsheets | Excel (`.xlsx`, `.xlsm`, `.xltx`, `.xltm`, `.xlsb`, `.xls`), delimited text (`.csv`, `.tsv`), Parquet, SPSS (`.sav`, `.zsav`, `.por`) and Stata (`.dta`), view only |
 | Images | JPEG, PNG, GIF, WebP, HEIC, AVIF, TIFF, BMP, SVG, ICO, TGA, PNM, QOI, JPEG 2000, JPEG XL, Farbfeld |
 | Photography and design | Camera RAW, OpenEXR, Radiance HDR, Photoshop PSD |
 | Comics and diagrams | CBZ, Mermaid |

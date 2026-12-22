@@ -827,6 +827,7 @@ sheet-cell-value = Valore memorizzato
 sheet-cell-formula = Formula
 sheet-chart = Questo foglio è un grafico
 sheet-chart-detail = Apochromatic mostra le celle di una cartella di lavoro, non i grafici.
+sheet-cut-off = File danneggiato: le righe successive non sono leggibili
 sheet-missing = Non visualizzati: { $list }
 sheet-missing-charts =
     { $count ->

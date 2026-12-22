@@ -796,6 +796,7 @@ sheet-cell-value = 格納されている値
 sheet-cell-formula = 数式
 sheet-chart = このシートはグラフです
 sheet-chart-detail = Apochromaticはブックのセルを表示しますが、グラフは表示しません。
+sheet-cut-off = ファイルが破損しています。以降の行は読み取れません
 sheet-missing = 表示されない項目：{ $list }
 sheet-missing-charts =
     { $count ->

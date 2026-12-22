@@ -1,7 +1,9 @@
-//! Excel workbooks: `.xlsx`, `.xlsm` and `.xltx`. The file is read through its
-//! ZIP directory with positional reads; a sheet is never loaded whole.
+//! Excel workbooks: `.xlsx` and its kin, `.xlsb` and `.xls`. The file is read
+//! through its directory with positional reads; a sheet is never loaded whole.
 
+mod binary;
 mod cells;
+mod compound;
 mod format;
 mod formula;
 mod inflate;
@@ -11,6 +13,8 @@ mod scan;
 mod sheet;
 mod strings;
 mod styles;
+mod xls;
+mod xlsb;
 mod xml;
 mod zip;
 
@@ -20,13 +24,15 @@ use std::sync::{Arc, Mutex, OnceLock};
 pub use sheet::Unshown;
 
 use crate::source::Source;
+use binary::Dialect;
 use cells::Ctx;
+use compound::Compound;
 use read_at::{ReadAt, read_vec};
 use sheet::ExcelSheet;
 use strings::SharedStrings;
 use styles::{Color, Palette, Styles};
 use xml::{Next, attr, attr_local, parse_u32, unescape_into};
-use zip::Archive;
+use zip::{Archive, PartSpan};
 
 use crate::{Error, Result, Rgb, Sheet};
 
@@ -70,10 +76,13 @@ pub struct SheetInfo {
 /// What every sheet of a workbook shares.
 pub(crate) struct Shared {
     pub(crate) archive: Archive,
+    pub(crate) dialect: Dialect,
     date1904: bool,
     styles_part: Option<usize>,
     theme_part: Option<usize>,
     strings_part: Option<usize>,
+    /// Where they are in an `.xls` file, which has no parts.
+    strings_span: Option<PartSpan>,
     styles: OnceLock<Arc<Styles>>,
     strings: OnceLock<Arc<SharedStrings>>,
 }
@@ -92,6 +101,9 @@ impl Shared {
                 .styles_part
                 .map(|part| self.archive.read(part, MAX_SMALL_PART))
             {
+                Some(Ok(part)) if matches!(self.dialect, Dialect::Xlsb) => {
+                    xlsb::parse_styles(&part, palette)
+                }
                 Some(Ok(xml)) => Styles::parse(&xml, palette),
                 // A workbook with broken styles is still worth reading.
                 _ => Styles::empty(),
@@ -102,14 +114,19 @@ impl Shared {
 
     pub(crate) fn strings(&self) -> Arc<SharedStrings> {
         Arc::clone(self.strings.get_or_init(|| {
-            let Some(part) = self.strings_part else {
-                return Arc::new(SharedStrings::none());
+            let span = match (&self.strings_span, self.strings_part) {
+                (Some(span), _) => Ok(span.clone()),
+                (None, Some(part)) => self.archive.span(part),
+                (None, None) => return Arc::new(SharedStrings::none()),
             };
-            match self.archive.span(part) {
+            match span {
                 Ok(span) => {
                     let big = span.size > BACKGROUND_STRINGS;
-                    let strings =
-                        Arc::new(SharedStrings::new(Arc::clone(&self.archive.source), span));
+                    let strings = Arc::new(SharedStrings::new(
+                        Arc::clone(&self.archive.source),
+                        span,
+                        self.dialect,
+                    ));
                     if big {
                         SharedStrings::read_on(&strings);
                     }
@@ -128,6 +145,8 @@ impl Shared {
 pub struct Workbook {
     shared: Arc<Shared>,
     sheets: Vec<SheetInfo>,
+    /// Where the sheets of an `.xls` file are.
+    spans: Vec<Option<PartSpan>>,
     active: usize,
     cache: Mutex<Vec<Option<Arc<ExcelSheet>>>>,
 }
@@ -170,23 +189,25 @@ impl Workbook {
             .sheets
             .get(index)
             .ok_or_else(|| Error::Damaged("there is no such sheet".into()))?;
-        let part = match (info.kind, info.part) {
-            (SheetKind::Worksheet, Some(part)) => part,
-            (SheetKind::Worksheet, None) => {
+        let placed = self.spans.get(index).cloned().flatten();
+        let place = match (info.kind, info.part, placed) {
+            (SheetKind::Worksheet, _, Some(span)) => Place::Span(span),
+            (SheetKind::Worksheet, Some(part), None) => Place::Part(part),
+            (SheetKind::Worksheet, None, None) => {
                 return Err(Error::Damaged(format!(
                     "the sheet \"{}\" has no data",
                     info.name
                 )));
             }
-            (SheetKind::Chart, _) => {
+            (SheetKind::Chart, ..) => {
                 return Err(Error::Unsupported(
                     "a sheet that holds only a chart is not shown".into(),
                 ));
             }
-            (SheetKind::Dialog, _) => {
+            (SheetKind::Dialog, ..) => {
                 return Err(Error::Unsupported("a dialog sheet is not shown".into()));
             }
-            (SheetKind::Macro, _) => {
+            (SheetKind::Macro, ..) => {
                 return Err(Error::Unsupported(
                     "an Excel 4 macro sheet is not shown".into(),
                 ));
@@ -199,13 +220,14 @@ impl Workbook {
         if let Some(Some(sheet)) = cache.get(index) {
             return Ok(Arc::clone(sheet));
         }
-        let span = self.shared.archive.span(part)?;
-        let path = self
-            .shared
-            .archive
-            .entry(part)
-            .map(|entry| entry.name.clone())
-            .unwrap_or_default();
+        let (span, path) = match place {
+            Place::Span(span) => (span, String::new()),
+            Place::Part(part) => {
+                let entry = self.shared.archive.entry(part);
+                let path = entry.map(|entry| entry.name.clone());
+                (self.shared.archive.span(part)?, path.unwrap_or_default())
+            }
+        };
         let sheet = Arc::new(ExcelSheet::open(Arc::clone(&self.shared), span, path)?);
         if let Some(slot) = cache.get_mut(index) {
             *slot = Some(Arc::clone(&sheet));
@@ -227,6 +249,12 @@ impl Workbook {
     }
 }
 
+/// Where a sheet's data is.
+enum Place {
+    Part(usize),
+    Span(PartSpan),
+}
+
 /// Opens a workbook. Only the directory of the archive, the list of sheets
 /// and the first bytes of some sheets are read.
 pub fn open_workbook(path: &Path) -> Result<Workbook> {
@@ -235,7 +263,23 @@ pub fn open_workbook(path: &Path) -> Result<Workbook> {
 }
 
 fn open_source(source: Arc<dyn ReadAt>) -> Result<Workbook> {
-    refuse_by_content(source.as_ref())?;
+    let start = read_vec(source.as_ref(), 0, 8)?;
+    if start == compound::SIGNATURE {
+        let file = Compound::open(source)?;
+        // Of a file saved for both Excel 95 and 97, the newer half.
+        if let Some(book) = file.stream("Workbook").or_else(|| file.stream("Book")) {
+            return open_xls(Arc::new(book));
+        }
+        return Err(if file.has("EncryptedPackage") {
+            Error::Unsupported("the workbook is protected with a password".into())
+        } else {
+            Error::Damaged("the file holds no workbook".into())
+        });
+    }
+    // Excel 5 and those before it could write their records without a container.
+    if let &[0x09, 0 | 2 | 4 | 8, 4..=16, 0, ..] = start.as_slice() {
+        return open_xls(source);
+    }
     let archive = match Archive::open(Arc::clone(&source)) {
         Ok(archive) => archive,
         Err(Error::Damaged(message)) => {
@@ -252,11 +296,6 @@ fn open_source(source: Arc<dyn ReadAt>) -> Result<Workbook> {
         }
         Err(other) => return Err(other),
     };
-    if archive.find("xl/workbook.bin").is_some() {
-        return Err(Error::Unsupported(
-            "binary workbooks (.xlsb) are not read".into(),
-        ));
-    }
     if archive.find("content.xml").is_some() && archive.find("mimetype").is_some() {
         return Err(Error::Unsupported(
             "OpenDocument spreadsheets (.ods) are not read".into(),
@@ -270,7 +309,15 @@ fn open_source(source: Arc<dyn ReadAt>) -> Result<Workbook> {
         .read_named(&related::rels_path(&book_path), MAX_SMALL_PART)?
         .map(|bytes| related::parse_rels(&bytes))
         .unwrap_or_default();
-    let parsed = parse_workbook(&book);
+    let dialect = if book_path.to_ascii_lowercase().ends_with(".bin") {
+        Dialect::Xlsb
+    } else {
+        Dialect::Xml
+    };
+    let parsed = match dialect {
+        Dialect::Xlsb => xlsb::parse_workbook(&book),
+        _ => parse_workbook(&book),
+    };
     let part_of = |kind: &str| {
         rels.iter()
             .find(|rel| rel.kind == kind && !rel.external)
@@ -280,6 +327,8 @@ fn open_source(source: Arc<dyn ReadAt>) -> Result<Workbook> {
         styles_part: part_of("styles"),
         theme_part: part_of("theme"),
         strings_part: part_of("sharedStrings"),
+        strings_span: None,
+        dialect,
         date1904: parsed.date1904,
         archive,
         styles: OnceLock::new(),
@@ -324,8 +373,36 @@ fn open_source(source: Arc<dyn ReadAt>) -> Result<Workbook> {
     Ok(Workbook {
         shared,
         sheets,
+        spans: Vec::new(),
         active,
         cache,
+    })
+}
+
+/// Opens the stream of an `.xls` file that holds the workbook.
+fn open_xls(source: Arc<dyn ReadAt>) -> Result<Workbook> {
+    let found = xls::globals(source.as_ref())?;
+    if found.sheets.is_empty() {
+        return Err(Error::Damaged("the workbook has no sheets".into()));
+    }
+    let (sheets, spans): (Vec<_>, Vec<_>) = found.sheets.into_iter().unzip();
+    let shared = Arc::new(Shared {
+        archive: Archive::none(source),
+        dialect: found.dialect,
+        date1904: found.date1904,
+        styles_part: None,
+        theme_part: None,
+        strings_part: None,
+        strings_span: found.strings,
+        styles: OnceLock::from(Arc::new(found.styles)),
+        strings: OnceLock::new(),
+    });
+    Ok(Workbook {
+        shared,
+        active: found.active.min(sheets.len() - 1),
+        cache: Mutex::new(vec![None; sheets.len()]),
+        sheets,
+        spans,
     })
 }
 
@@ -366,30 +443,11 @@ fn refuse_by_name(path: &Path) -> Result<()> {
         .map(str::to_ascii_lowercase)
         .unwrap_or_default();
     match extension.as_str() {
-        "xls" | "xlt" | "xlm" | "xlw" => Err(Error::Unsupported(
-            "Excel 97 to 2003 files (.xls) are not read".into(),
-        )),
-        "xlsb" => Err(Error::Unsupported(
-            "binary workbooks (.xlsb) are not read".into(),
-        )),
         "ods" | "ots" | "fods" => Err(Error::Unsupported(
             "OpenDocument spreadsheets (.ods) are not read".into(),
         )),
         _ => Ok(()),
     }
-}
-
-/// A workbook with a password is an old-style compound file that holds the
-/// encrypted package; so is a `.xls`.
-fn refuse_by_content(source: &dyn ReadAt) -> Result<()> {
-    let start = read_vec(source, 0, 8)?;
-    if start == [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1] {
-        return Err(Error::Unsupported(
-            "the file is password protected, or an Excel 97 to 2003 file, which are not read"
-                .into(),
-        ));
-    }
-    Ok(())
 }
 
 fn workbook_path(archive: &Archive) -> Result<String> {
@@ -403,8 +461,10 @@ fn workbook_path(archive: &Archive) -> Result<String> {
             }
         }
     }
-    if archive.find("xl/workbook.xml").is_some() {
-        return Ok("xl/workbook.xml".into());
+    for path in ["xl/workbook.xml", "xl/workbook.bin"] {
+        if archive.find(path).is_some() {
+            return Ok(path.into());
+        }
     }
     Err(Error::Damaged("the archive holds no workbook".into()))
 }
@@ -467,6 +527,8 @@ fn parse_workbook(xml_bytes: &[u8]) -> Parsed {
 #[allow(dead_code)]
 fn _color_is_used(_: Color) {}
 
+#[cfg(test)]
+mod binary_tests;
 #[cfg(test)]
 mod testing;
 

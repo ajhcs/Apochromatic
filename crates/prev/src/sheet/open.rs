@@ -6,8 +6,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use prev_sheet::{
-    DelimitedOptions, Error, Result, Sheet, SheetKind, Unshown, Visibility, open_delimited,
-    open_workbook,
+    DelimitedOptions, Error, NamedSheet, Result, Sheet, SheetKind, Unshown, Visibility,
+    open_delimited, open_dta, open_parquet, open_por, open_sav, open_workbook,
 };
 
 use super::fake::{self, Fake};
@@ -104,6 +104,10 @@ pub fn open(path: &Path, kind: Sheets) -> Result<Workbook> {
                 opener: Box::new(move |_| Ok(Arc::clone(&sheet))),
             })
         }
+        Sheets::Parquet => Ok(datasets(open_parquet(path)?)),
+        Sheets::Spss => Ok(datasets(open_sav(path)?)),
+        Sheets::SpssPortable => Ok(datasets(open_por(path)?)),
+        Sheets::Stata => Ok(datasets(open_dta(path)?)),
         Sheets::Excel => {
             let workbook = Arc::new(open_workbook(path)?);
             // Tabs for the sheets that are not hidden.
@@ -156,5 +160,24 @@ pub fn open(path: &Path, kind: Sheets) -> Result<Workbook> {
                 }),
             })
         }
+    }
+}
+
+/// A file whose sheets are open already, each with names of its own.
+fn datasets(sheets: Vec<NamedSheet>) -> Workbook {
+    Workbook {
+        tabs: sheets
+            .iter()
+            .map(|sheet| Tab::cells(sheet.name.as_str()))
+            .collect(),
+        hidden: 0,
+        first: 0,
+        counter: Box::new(|_| None),
+        opener: Box::new(move |index| {
+            sheets
+                .get(index)
+                .map(|sheet| Arc::clone(&sheet.sheet))
+                .ok_or_else(|| Error::Damaged("there is no such sheet".to_owned()))
+        }),
     }
 }

@@ -826,6 +826,7 @@ sheet-cell-value = Gemt værdi
 sheet-cell-formula = Formel
 sheet-chart = Dette ark er et diagram
 sheet-chart-detail = Apochromatic viser cellerne i en projektmappe, ikke dens diagrammer.
+sheet-cut-off = Filen er beskadiget: rækkerne herefter kan ikke læses
 sheet-missing = Vises ikke: { $list }
 sheet-missing-charts = { $count ->
     [one] { $count } diagram

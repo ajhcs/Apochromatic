@@ -827,6 +827,7 @@ sheet-cell-value = Valor armazenado
 sheet-cell-formula = Fórmula
 sheet-chart = Esta planilha é um gráfico
 sheet-chart-detail = O Apochromatic mostra as células de uma pasta de trabalho, não os gráficos.
+sheet-cut-off = Arquivo danificado: não é possível ler as linhas seguintes
 sheet-missing = Não mostrado: { $list }
 sheet-missing-charts = { $count ->
     [one] { $count } gráfico

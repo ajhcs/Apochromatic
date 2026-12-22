@@ -702,6 +702,7 @@ sheet-cell-value = Valor desat
 sheet-cell-formula = Fórmula
 sheet-chart = Aquest full és un gràfic
 sheet-chart-detail = El Apochromatic mostra les cel·les d'un llibre, no els gràfics.
+sheet-cut-off = Fitxer malmès: no es poden llegir les files següents
 sheet-missing = No es mostra: { $list }
 sheet-missing-charts = { $count ->
     [one] { $count } gràfic

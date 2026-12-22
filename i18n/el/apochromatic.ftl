@@ -695,6 +695,7 @@ sheet-cell-value = Αποθηκευμένη τιμή
 sheet-cell-formula = Τύπος
 sheet-chart = Αυτό το φύλλο είναι γράφημα
 sheet-chart-detail = Το Apochromatic εμφανίζει τα κελιά ενός βιβλίου εργασίας, όχι τα γραφήματά του.
+sheet-cut-off = Κατεστραμμένο αρχείο: οι επόμενες γραμμές δεν διαβάζονται
 sheet-missing = Δεν εμφανίζονται: { $list }
 sheet-missing-charts = { $count ->
     [one] { $count } γράφημα

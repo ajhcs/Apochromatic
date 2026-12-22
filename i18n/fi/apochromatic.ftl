@@ -693,6 +693,7 @@ sheet-cell-value = Tallennettu arvo
 sheet-cell-formula = Kaava
 sheet-chart = Tämä taulukko on kaavio
 sheet-chart-detail = Apochromatic näyttää työkirjan solut, ei sen kaavioita.
+sheet-cut-off = Tiedosto on vioittunut: seuraavia rivejä ei voi lukea
 sheet-missing = Ei näytetä: { $list }
 sheet-missing-charts = { $count ->
     [one] { $count } kaavio

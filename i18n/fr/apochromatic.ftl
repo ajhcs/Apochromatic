@@ -830,6 +830,7 @@ sheet-cell-value = Valeur enregistrée
 sheet-cell-formula = Formule
 sheet-chart = Cette feuille est un graphique
 sheet-chart-detail = Apochromatic affiche les cellules d’un classeur, pas ses graphiques.
+sheet-cut-off = Fichier endommagé : les lignes suivantes sont illisibles
 sheet-missing = Non affiché : { $list }
 sheet-missing-charts = { $count ->
     [one] { $count } graphique

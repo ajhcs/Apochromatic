@@ -684,6 +684,7 @@ sheet-cell-value = Nilai tersimpan
 sheet-cell-formula = Formula
 sheet-chart = Helaian ini ialah carta
 sheet-chart-detail = Apochromatic menunjukkan sel buku kerja, bukan cartanya.
+sheet-cut-off = Fail rosak: baris selepas ini tidak dapat dibaca
 sheet-missing = Tidak ditunjukkan: { $list }
 sheet-missing-charts =
     { $count ->

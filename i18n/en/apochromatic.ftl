@@ -854,6 +854,8 @@ sheet-cell-formula = Formula
 # In place of the grid, for a sheet of a workbook that is one large chart.
 sheet-chart = This sheet is a chart
 sheet-chart-detail = Apochromatic shows the cells of a workbook, not its charts.
+# Under the grid, for a file that breaks off.
+sheet-cut-off = File damaged: rows after these can't be read
 # Under the grid: what the file has that is not drawn. $list is made of the
 # phrases below, with commas between them.
 sheet-missing = Not shown: { $list }

@@ -692,6 +692,7 @@ sheet-cell-value = Lagrat värde
 sheet-cell-formula = Formel
 sheet-chart = Det här bladet är ett diagram
 sheet-chart-detail = Apochromatic visar cellerna i en arbetsbok, inte dess diagram.
+sheet-cut-off = Filen är skadad: raderna efter dessa går inte att läsa
 sheet-missing = Visas inte: { $list }
 sheet-missing-charts = { $count ->
     [one] { $count } diagram

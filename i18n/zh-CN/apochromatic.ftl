@@ -795,6 +795,7 @@ sheet-cell-value = 存储的值
 sheet-cell-formula = 公式
 sheet-chart = 此工作表是图表
 sheet-chart-detail = Apochromatic 显示工作簿中的单元格，不显示图表。
+sheet-cut-off = 文件已损坏：无法读取后面的行
 sheet-missing = 未显示：{ $list }
 sheet-missing-charts = { $count } 个图表
 sheet-missing-pictures = { $count } 张图片

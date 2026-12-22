@@ -711,6 +711,7 @@ sheet-cell-value = Valoare stocată
 sheet-cell-formula = Formulă
 sheet-chart = Această foaie este o diagramă
 sheet-chart-detail = Apochromatic afișează celulele unui registru de lucru, nu și diagramele.
+sheet-cut-off = Fișier deteriorat: rândurile următoare nu pot fi citite
 sheet-missing = Neafișate: { $list }
 sheet-missing-charts = { $count ->
     [one] { $count } diagramă

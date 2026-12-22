@@ -826,6 +826,7 @@ sheet-cell-value = Saklanan değer
 sheet-cell-formula = Formül
 sheet-chart = Bu sayfa bir grafik
 sheet-chart-detail = Apochromatic bir çalışma kitabının hücrelerini gösterir, grafiklerini göstermez.
+sheet-cut-off = Dosya hasarlı: sonraki satırlar okunamıyor
 sheet-missing = Gösterilmeyenler: { $list }
 sheet-missing-charts = { $count ->
     [one] { $count } grafik
