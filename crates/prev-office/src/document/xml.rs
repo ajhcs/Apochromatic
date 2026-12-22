@@ -203,11 +203,29 @@ impl<'a> Reader<'a> {
             name: &inner[..split],
             attrs: &inner[split..],
         };
-        if empty {
+        if empty || self.closes(tag) {
             Event::Empty(tag)
         } else {
             Event::Start(tag)
         }
+    }
+
+    /// Whether the end tag of `tag` follows at once, and if so passes it:
+    /// some programs write every empty element so. Space between the two is
+    /// only text where it can be the text of a run.
+    fn closes(&mut self, tag: Tag<'_>) -> bool {
+        let mut rest = &self.text[self.at..];
+        if !matches!(tag.local(), "t" | "delText" | "instrText") {
+            rest = rest.trim_ascii_start();
+        }
+        let after = rest
+            .strip_prefix("</")
+            .and_then(|rest| rest.strip_prefix(tag.name))
+            .and_then(|rest| rest.trim_ascii_start().strip_prefix('>'));
+        if let Some(after) = after {
+            self.at = self.text.len() - after.len();
+        }
+        after.is_some()
     }
 
     /// Skips to just after the end of the element whose start tag was read.
@@ -322,6 +340,15 @@ mod tests {
         assert!(matches!(reader.next(), Event::Empty(_)));
         assert!(matches!(reader.next(), Event::End("w:p")));
         assert!(matches!(reader.next(), Event::Eof));
+    }
+
+    #[test]
+    fn an_element_closed_at_once_is_an_empty_one() {
+        let mut reader = Reader::new("<a x=\"1\"></a><b>\n </b><w:t> </w:t>");
+        assert!(matches!(reader.next(), Event::Empty(tag) if tag.int("x") == Some(1)));
+        assert!(matches!(reader.next(), Event::Empty(tag) if tag.name == "b"));
+        assert!(matches!(reader.next(), Event::Start(tag) if tag.name == "w:t"));
+        assert!(matches!(reader.next(), Event::Text(" ")));
     }
 
     #[test]

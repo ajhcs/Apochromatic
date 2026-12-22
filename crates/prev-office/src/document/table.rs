@@ -563,6 +563,7 @@ impl Engine<'_> {
         let mut any = false;
         let mut above = 0.0;
         let mut y = self.pg.y;
+        self.close_box();
         if row_at.is_none()
             && !self.pg.at_top
             && let Some(prev) = &self.pg.prev

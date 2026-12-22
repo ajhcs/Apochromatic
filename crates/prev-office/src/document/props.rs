@@ -1093,8 +1093,9 @@ pub fn parse_sectpr(reader: &mut Reader<'_>, theme: &Palette) -> SectPr {
         let (tag, start) = match reader.next() {
             Event::Empty(tag) => (tag, false),
             Event::Start(tag) => (tag, true),
-            Event::End(_) | Event::Eof => break,
-            Event::Text(_) => continue,
+            Event::End(name) if name.ends_with("sectPr") => break,
+            Event::Eof => break,
+            Event::End(_) | Event::Text(_) => continue,
         };
         match tag.local() {
             "pgSz" => {

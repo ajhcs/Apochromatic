@@ -139,6 +139,28 @@ pub struct Span {
 #[derive(Debug, Clone)]
 pub struct Float {
     pub drawing: Arc<Drawing>,
+    /// Where in the text its anchor is.
+    pub at: u32,
+}
+
+impl Para {
+    /// Whether the text that goes on at `from` does so where the paragraph
+    /// starts or where its author asked for a new page or column.
+    pub fn starts_at(&self, from: u32) -> bool {
+        let before = self.text.get(..from as usize).unwrap_or("");
+        before.is_empty() || before.ends_with([PAGE_BREAK, COLUMN_BREAK])
+    }
+
+    /// What is anchored between `from` and the next break its author made.
+    pub fn floats_from(&self, from: u32) -> impl Iterator<Item = &Float> {
+        let rest = self.text.get(from as usize..).unwrap_or("");
+        let end = rest
+            .find([PAGE_BREAK, COLUMN_BREAK])
+            .map_or(u32::MAX, |at| from.saturating_add(at as u32));
+        self.floats
+            .iter()
+            .filter(move |float| float.at >= from && float.at <= end)
+    }
 }
 
 #[derive(Debug, Clone)]

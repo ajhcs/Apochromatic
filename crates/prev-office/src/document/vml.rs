@@ -7,6 +7,7 @@ use super::drawing::{Content, Drawing};
 use super::model::{Anchor, Place, Relative, Wrap};
 use super::props::Name;
 use super::shared::PartText;
+use super::vml_path::{self, Piece};
 use crate::color::{hex, preset_color};
 use crate::package::{self, Node, attr_ns, child};
 use crate::types::{Color, Rect};
@@ -25,16 +26,32 @@ pub struct Shape {
     pub text: Option<Text>,
 }
 
+impl Shape {
+    /// Where it is when its drawing, `size` large as stated, fills `area`.
+    pub fn rect_in(&self, size: (f32, f32), area: Rect) -> Rect {
+        let scale = |to: f32, from: f32| if from > 0.0 { to / from } else { 1.0 };
+        let (sx, sy) = (scale(area.width, size.0), scale(area.height, size.1));
+        Rect {
+            x: area.x + self.rect.x * sx,
+            y: area.y + self.rect.y * sy,
+            width: self.rect.width * sx,
+            height: self.rect.height * sy,
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub enum Kind {
     Picture {
         part: Name,
         /// How much of each side is cut off: left, top, right, bottom.
         crop: [f32; 4],
+        /// Below 1 for a picture washed out to stand behind text.
+        alpha: f32,
     },
     Outline {
-        preset: &'static str,
-        fill: Option<Color>,
+        form: Form,
+        fill: Option<Fill>,
         line: Option<(f32, Color)>,
     },
     /// Text stretched to fill the shape, as in "CONFIDENTIAL" across a page.
@@ -48,10 +65,29 @@ pub enum Kind {
 }
 
 #[derive(Debug, Clone)]
+pub enum Form {
+    /// One of the shapes of DrawingML.
+    Preset(&'static str),
+    Own(Vec<Piece>),
+}
+
+#[derive(Debug, Clone)]
+pub enum Fill {
+    Plain(Color),
+    /// From one side to the other, in the direction given in degrees: 0 is
+    /// up and 90 to the right.
+    Linear(Vec<(f32, Color)>, f32),
+    /// From the middle outwards.
+    Radial(Vec<(f32, Color)>),
+}
+
+#[derive(Debug, Clone)]
 pub struct Text {
     /// Where its `w:txbxContent` is in the part.
     pub at: usize,
     pub insets: [f32; 4],
+    /// 0 for the top, 1 for the middle and 2 for the bottom.
+    pub anchor: u8,
     pub turns: i8,
 }
 
@@ -153,9 +189,23 @@ fn read_one(part: &Arc<PartText>, source: &Source, node: Node<'_>, end: usize) -
             style.length("mso-wrap-distance-right").unwrap_or(9.0),
         ],
     });
+    let share = |axis: &str| {
+        let percent = style.get(&format!("mso-{axis}-percent"))?;
+        let share = percent.parse::<f32>().ok()? / 1000.0;
+        let of = Relative::named(match style.get(&format!("mso-{axis}-relative")) {
+            Some("page") => "page",
+            Some("left-margin-area") => "leftMargin",
+            Some("right-margin-area") => "rightMargin",
+            Some("top-margin-area") => "topMargin",
+            Some("bottom-margin-area") => "bottomMargin",
+            _ => "margin",
+        });
+        (share > 0.0 && share <= 20.0).then_some((of, share))
+    };
     Some(Drawing {
         width,
         height,
+        share: [share("width"), share("height")],
         whole_line: whole_line && width <= 0.0,
         content: Content::Vml(shapes),
         anchor,
@@ -215,6 +265,11 @@ fn collect(
         Some(Text {
             at: content.range().start - source.offset + source.start,
             insets: insets(holder.attribute("inset")),
+            anchor: match style.get("v-text-anchor") {
+                Some("middle" | "middle-center") => 1,
+                Some("bottom" | "bottom-center") => 2,
+                _ => 0,
+            },
             turns: match (layout.get("layout-flow"), layout.get("mso-layout-flow-alt")) {
                 (Some("vertical"), Some("bottom-to-top")) => -1,
                 (Some("vertical"), _) => 1,
@@ -248,6 +303,10 @@ fn kind_of(part: &PartText, node: Node<'_>) -> Option<Kind> {
                 share("cropright"),
                 share("cropbottom"),
             ],
+            alpha: data
+                .attribute("blacklevel")
+                .and(data.attribute("gain"))
+                .map_or(1.0, |gain| fraction(gain).clamp(0.05, 1.0)),
         });
     }
     let fill_node = child(node, "fill");
@@ -275,12 +334,12 @@ fn kind_of(part: &PartText, node: Node<'_>) -> Option<Kind> {
             color: fill,
         });
     }
-    let preset = match node.tag_name().name() {
-        "rect" => "rect",
-        "roundrect" => "roundRect",
-        "oval" => "ellipse",
-        "line" => "line",
-        "shape" => preset_of(node.attribute("type")?)?,
+    let form = match node.tag_name().name() {
+        "rect" => Form::Preset("rect"),
+        "roundrect" => Form::Preset("roundRect"),
+        "oval" => Form::Preset("ellipse"),
+        "line" => Form::Preset("line"),
+        "shape" | "polyline" => form_of(part, node)?,
         _ => return None,
     };
     let stroke_node = child(node, "stroke");
@@ -293,11 +352,117 @@ fn kind_of(part: &PartText, node: Node<'_>) -> Option<Kind> {
         let color = color(node.attribute("strokecolor")).unwrap_or(Color::BLACK);
         (weight.unwrap_or(0.75).clamp(0.0, 200.0), color)
     });
+    let open = matches!(form, Form::Preset("line"));
+    let shaded = fill_node.and_then(|node| gradient(node, fill));
     Some(Kind::Outline {
-        preset,
-        fill: (filled && preset != "line").then_some(fill),
+        form,
+        fill: (filled && !open).then(|| shaded.unwrap_or(Fill::Plain(fill))),
         line,
     })
+}
+
+/// The outline of a `v:shape`: its own path, or that of its type, which
+/// stands once in the part. Types the author has not bent are drawn as the
+/// shapes of DrawingML they are.
+fn form_of(part: &PartText, node: Node<'_>) -> Option<Form> {
+    let own = |kind: Option<Node<'_>>| {
+        let pieces = vml_path::outline(node, kind);
+        (!pieces.is_empty()).then_some(Form::Own(pieces))
+    };
+    if node.attribute("path").is_some() {
+        return own(None);
+    }
+    let kind = node.attribute("type")?.trim_start_matches('#');
+    let preset = preset_of(kind);
+    if let Some(preset) = preset.filter(|_| node.attribute("adj").is_none()) {
+        return Some(Form::Preset(preset));
+    }
+    let bent = || {
+        let (start, end) = type_of(&part.text, kind)?;
+        let (xml, _) = part.element(start, end);
+        let document = package::parse(&xml)?;
+        own(document.root_element().first_element_child())
+    };
+    bent().or(preset.map(Form::Preset))
+}
+
+/// Where the `v:shapetype` named `id` stands in the text.
+fn type_of(text: &str, id: &str) -> Option<(usize, usize)> {
+    let named = format!("id=\"{id}\"");
+    let mut from = 0;
+    while let Some(at) = text.get(from..)?.find("<v:shapetype") {
+        let start = from + at;
+        let rest = &text[start..];
+        let end = rest.find("</v:shapetype>")? + "</v:shapetype>".len();
+        let tag = &rest[..rest.find('>')?];
+        if tag.contains(&named) {
+            return Some((start, start + end));
+        }
+        from = start + end;
+    }
+    None
+}
+
+/// The colours of a `v:fill` that runs from one to another.
+fn gradient(node: Node<'_>, from: Color) -> Option<Fill> {
+    let kind = node.attribute("type")?;
+    if !kind.starts_with("gradient") {
+        return None;
+    }
+    let listed = |list: &str| {
+        let stops = list.split(';').filter_map(|stop| {
+            let (at, name) = stop.trim().split_once(' ')?;
+            let at = fraction(at).clamp(0.0, 1.0);
+            Some((at, color(Some(name))?))
+        });
+        let mut stops: Vec<_> = stops.take(100).collect();
+        stops.sort_by(|a, b| a.0.total_cmp(&b.0));
+        (stops.len() > 1).then_some(stops)
+    };
+    let to = color(node.attribute("color2")).unwrap_or(Color::WHITE);
+    let to = Color {
+        alpha: node
+            .attribute(("urn:schemas-microsoft-com:office:office", "opacity2"))
+            .map_or(from.alpha, |v| fraction(v).clamp(0.0, 1.0)),
+        ..to
+    };
+    let mut stops = node
+        .attribute("colors")
+        .and_then(listed)
+        .unwrap_or_else(|| vec![(0.0, from), (1.0, to)]);
+    if kind == "gradientRadial" {
+        return Some(Fill::Radial(stops));
+    }
+    let turn = |stops: &mut Vec<(f32, Color)>| {
+        stops.reverse();
+        stops.iter_mut().for_each(|stop| stop.0 = 1.0 - stop.0);
+    };
+    // The first colour stands where the focus is: at 100% where the angle
+    // points from, at 0 where it points to.
+    let focus = node
+        .attribute("focus")
+        .map_or(0.0, fraction)
+        .clamp(-1.0, 1.0);
+    if focus < 0.0 {
+        turn(&mut stops);
+    }
+    let focus = 1.0 - focus.abs();
+    let stops = if focus > 0.99 {
+        turn(&mut stops);
+        stops
+    } else if focus < 0.01 {
+        stops
+    } else {
+        let mut before = stops.clone();
+        turn(&mut before);
+        let low = before.into_iter().map(|(at, c)| (at * focus, c));
+        let high = stops
+            .into_iter()
+            .map(|(at, c)| (focus + at * (1.0 - focus), c));
+        low.chain(high).collect()
+    };
+    let angle = node.attribute("angle").map_or(0.0, angle);
+    Some(Fill::Linear(stops, angle))
 }
 
 /// The shape Office's number for it (`#_x0000_t202`) means.
@@ -479,6 +644,25 @@ mod tests {
     }
 
     #[test]
+    fn a_shape_takes_its_outline_from_its_type_and_its_colours_from_its_fill() {
+        let xml = r##"<w:pict><v:shapetype id="_x0000_t99" coordsize="10,10" path="m,l10,5,,10xe"></v:shapetype><v:shape type="#_x0000_t99" style="width:20pt;height:20pt" fillcolor="red"><v:fill color2="blue" angle="180" focus="100%" type="gradient"/></v:shape></w:pict>"##;
+        let found = shapes(xml);
+        let Content::Vml(made) = &found[0].content else {
+            panic!("not VML");
+        };
+        let Kind::Outline {
+            form: Form::Own(pieces),
+            fill: Some(Fill::Linear(stops, angle)),
+            ..
+        } = &made[0].kind
+        else {
+            panic!("not an outline of its own");
+        };
+        assert_eq!((pieces.len(), stops.len(), *angle), (1, 2, 180.0));
+        assert_eq!(stops[0].1, Color::rgb(1.0, 0.0, 0.0));
+    }
+
+    #[test]
     fn a_group_places_its_shapes_in_its_own_units() {
         let found = shapes(
             r##"<w:pict><v:group style="width:100pt;height:50pt" coordorigin="1000,0" coordsize="2000,1000"><v:rect style="left:2000;top:500;width:1000;height:500" fillcolor="#f00"/></v:group></w:pict>"##,
@@ -493,7 +677,7 @@ mod tests {
         );
         assert!(matches!(
             shapes[0].kind,
-            Kind::Outline { fill: Some(color), .. } if color == Color::rgb(1.0, 0.0, 0.0)
+            Kind::Outline { fill: Some(ref color), .. } if matches!(*color, Fill::Plain(c) if c == Color::rgb(1.0, 0.0, 0.0))
         ));
     }
 }

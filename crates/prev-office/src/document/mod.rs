@@ -26,6 +26,7 @@ mod styles;
 mod table;
 mod text;
 mod vml;
+mod vml_path;
 pub(crate) mod word_art;
 pub(crate) mod xml;
 
@@ -465,6 +466,35 @@ mod tests {
         let follows = open(&format!("{shared}{after}")).layout_all().pages;
         let on_its_own = open(&format!("{shared}{last}")).layout_all().pages;
         assert_eq!((follows, on_its_own), (1, 2));
+    }
+
+    /// The items on a page, and how many of them are rules across it.
+    fn rules(document: &Document) -> usize {
+        let page = document.lay_out(0).unwrap().0;
+        let across = page.items.iter().filter(|item| match &item.mark {
+            marks::Mark::Rect { rect, .. } => rect.width > 100.0 && rect.height < 2.0,
+            marks::Mark::Line { from, to, .. } => to.0 - from.0 > 100.0,
+            _ => false,
+        });
+        across.count()
+    }
+
+    #[test]
+    fn paragraphs_with_the_same_borders_stand_in_one_box() {
+        let boxed = |ind: u32| {
+            format!(
+                r#"<w:p><w:pPr><w:pBdr><w:top w:val="single" w:sz="8" w:space="1"/><w:bottom w:val="single" w:sz="8" w:space="1"/></w:pBdr><w:ind w:left="{ind}"/></w:pPr><w:r><w:t>a</w:t></w:r></w:p>"#
+            )
+        };
+        assert_eq!(rules(&open(&boxed(0).repeat(3))), 2);
+        assert_eq!(rules(&open(&(boxed(0) + &boxed(100)))), 4);
+        let cell = format!(
+            "<w:tbl><w:tblPr><w:tblLayout w:type=\"fixed\"/></w:tblPr><w:tblGrid><w:gridCol w:w=\"3000\"/></w:tblGrid><w:tr><w:tc>{}</w:tc></w:tr></w:tbl><w:p/>",
+            boxed(0).repeat(3)
+        );
+        assert_eq!(rules(&open(&cell)), 2);
+        // The end of the page closes a box too.
+        assert_eq!(rules(&open(&boxed(0).repeat(40))), 2);
     }
 
     #[test]

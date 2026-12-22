@@ -11,7 +11,7 @@ use super::floats::{Excl, beside};
 use super::marks::{Item, Mark, shift_all};
 use super::model::*;
 use super::numbering::{Counters, Label};
-use super::props::{Border, Name};
+use super::props::{Border, Frame, Name};
 use super::shared::Shared;
 use super::text::{Dynamic, ParaGeom, Shaped};
 use crate::types::{Affine, Color, Rect};
@@ -86,37 +86,57 @@ impl Ctx<'_> {
     }
 }
 
-/// The paragraph before, for the space between.
+impl Frag {
+    /// Takes in something laid out on its own, at `rect`.
+    fn stand(&mut self, made: Frag, rect: Rect) {
+        self.notes.extend(made.notes);
+        let mut items = made.items;
+        shift_all(&mut items, rect.x, rect.y);
+        self.items.extend(items);
+    }
+}
+
+/// The paragraph before, for the space between and the box around both.
 #[derive(Clone)]
 pub struct Previous {
-    pub after: f32,
-    pub after_auto: bool,
-    pub contextual: bool,
-    pub style: Option<Name>,
+    pub props: Arc<ParaProps>,
+    /// Where its text ends, as long as its box may still go on.
+    pub open: Option<f32>,
+    /// The rule that ends its box, drawn once the box does not go on.
+    pub closing: Vec<Item>,
 }
 
 impl Previous {
-    pub fn of(props: &ParaProps) -> Self {
-        Self {
-            after: props.after,
-            after_auto: props.after_auto,
-            contextual: props.contextual,
-            style: props.style.clone(),
+    /// The space below it, before something that is not a paragraph.
+    pub fn space(&self) -> f32 {
+        if self.props.after_auto {
+            AUTO_SPACE
+        } else {
+            self.props.after
         }
     }
 
-    /// The space below it, before something that is not a paragraph.
-    pub fn space(&self) -> f32 {
-        if self.after_auto { 14.0 } else { self.after }
+    /// Where its text ends, when a paragraph like `props` stands in the same
+    /// box: Word draws one around neighbours with the same borders and
+    /// indents, and fills the space between shaded ones.
+    pub fn joins(&self, props: &ParaProps) -> Option<f32> {
+        let own = &*self.props;
+        let edges = |props: &ParaProps| (props.ind_start + props.first.min(0.0), props.ind_end);
+        let filled = own.shade.is_some() && props.shade.is_some();
+        let same = own.borders == props.borders && edges(own) == edges(props);
+        self.open.filter(|_| same && (filled || has_border(props)))
     }
 }
+
+/// The space Word leaves where a page of the web would, in points.
+const AUTO_SPACE: f32 = 14.0;
 
 /// Space before a paragraph, given the one above it. Word keeps the larger of
 /// the space after and the space before; contextual spacing drops the part
 /// between paragraphs of one style (f-office's quirks.rs: `gap_parts`).
 pub fn gap(previous: Option<&Previous>, props: &ParaProps) -> f32 {
     let before = if props.before_auto {
-        14.0
+        AUTO_SPACE
     } else {
         props.before
     };
@@ -124,9 +144,13 @@ pub fn gap(previous: Option<&Previous>, props: &ParaProps) -> f32 {
         return before;
     };
     let after = previous.space();
-    let same = previous.style == props.style;
-    let drop_after = previous.contextual && same;
-    let drop_before = props.contextual && same;
+    let own = &*previous.props;
+    // The items of one list stand together, as on a page of the web.
+    let list = |props: &ParaProps| props.num.map(|(id, _)| id);
+    let listed = list(props).is_some() && list(props) == list(own);
+    let same = own.style == props.style;
+    let drop_after = own.contextual && same || own.after_auto && listed;
+    let drop_before = props.contextual && same || props.before_auto && listed;
     match (drop_after, drop_before) {
         (true, true) => 0.0,
         (true, false) => (before - after).max(0.0),
@@ -210,20 +234,44 @@ impl super::flow::Engine<'_> {
         let mut out = Frag::default();
         let mut y = 0.0f32;
         let mut previous: Option<Previous> = None;
-        for block in blocks {
+        let mut framed: Vec<Para> = Vec::new();
+        for (n, block) in blocks.iter().enumerate() {
             match block {
                 Block::Para(para) if para.props.frame.is_some() => {
-                    self.frag_frame(para, width, y, ctx, &mut out);
+                    framed.push(para.clone());
+                    let goes_on = matches!(blocks.get(n + 1),
+                        Some(Block::Para(next)) if next.props.frame == para.props.frame);
+                    if !goes_on {
+                        self.frag_frame(&framed, width, y, ctx, &mut out);
+                        framed.clear();
+                    }
                 }
                 Block::Para(para) => {
-                    y += gap(previous.as_ref(), &para.props);
-                    self.frag_para(para, width, ctx, &mut out, &mut y);
-                    previous = Some(Previous::of(&para.props));
+                    // The space a page of the web has between is not left at
+                    // the edge of a box.
+                    if n > 0 || !para.props.before_auto {
+                        y += gap(previous.as_ref(), &para.props);
+                    }
+                    let joined = previous.as_ref().and_then(|p| p.joins(&para.props));
+                    if let (Some(before), None) = (&mut previous, joined) {
+                        out.items.append(&mut before.closing);
+                    }
+                    if joined.is_some() {
+                        y -= super::flow::border_pad(&para.props, 2);
+                    }
+                    previous = Some(self.frag_para(para, width, joined, ctx, &mut out, &mut y));
                 }
                 Block::Table(table) => {
-                    y += previous.as_ref().map_or(0.0, Previous::space);
-                    self.frag_table(table, width, ctx, &mut out, &mut y);
-                    previous = None;
+                    if let Some(mut before) = previous.take() {
+                        y += before.space();
+                        out.items.append(&mut before.closing);
+                    }
+                    match table.head.pr.floating {
+                        Some(frame) => self.float_table(table, &frame, width, y, ctx, &mut out),
+                        None => {
+                            self.frag_table(table, width, ctx, &mut out, &mut y);
+                        }
+                    }
                 }
             }
             if out.items.len() > 2_000_000 {
@@ -231,7 +279,12 @@ impl super::flow::Engine<'_> {
             }
         }
         // The last paragraph's space after counts in a box that grows.
-        out.tail = previous.as_ref().map_or(0.0, Previous::space);
+        if let Some(mut last) = previous {
+            out.items.append(&mut last.closing);
+            if !last.props.after_auto {
+                out.tail = last.space();
+            }
+        }
         // A box grows around what floats in it, but a header does not.
         if ctx.origin.is_none() {
             let low = |float: &Excl| float.rect.y + float.rect.height;
@@ -241,12 +294,20 @@ impl super::flow::Engine<'_> {
         out
     }
 
-    fn frag_para(&self, para: &Para, width: f32, ctx: &mut Ctx<'_>, out: &mut Frag, y: &mut f32) {
+    fn frag_para(
+        &self,
+        para: &Para,
+        width: f32,
+        joined: Option<f32>,
+        ctx: &mut Ctx<'_>,
+        out: &mut Frag,
+        y: &mut f32,
+    ) -> Previous {
         let label = self.label_for(para, &mut ctx.counters);
         let dynamic = ctx.dynamic(&out.notes);
         let geom = ctx.geom(width);
         let mut shaped = Shaped::new(ctx.shared, para, 0, label.as_ref(), &dynamic, &geom);
-        *y += super::flow::border_pad(&para.props, 0);
+        *y += super::flow::pad_above(&para.props, joined.is_some());
         let top = *y;
         for float in &para.floats {
             self.frag_float(&float.drawing, top, width, ctx, out);
@@ -272,12 +333,20 @@ impl super::flow::Engine<'_> {
                 break;
             }
         }
+        let open = Some(*y);
+        let mut closing = Vec::new();
         if ctx.emit {
             // Shading and rules go under the text of the paragraph.
-            let decor = decor(&para.props, 0.0, width, top, *y);
+            let (decor, last) = decor(&para.props, 0.0, width, (top, *y), joined);
             out.items.splice(first_item..first_item, decor);
+            closing = last;
         }
         *y += super::flow::border_pad(&para.props, 2);
+        Previous {
+            props: para.props.clone(),
+            open,
+            closing,
+        }
     }
 
     /// Puts an anchored drawing into a box, by the paragraph at `top` or, in
@@ -293,19 +362,8 @@ impl super::flow::Engine<'_> {
         let Some(anchor) = &drawing.anchor else {
             return;
         };
-        let size = (drawing.width, drawing.height);
-        let rect = match ctx.origin {
-            Some((x, y)) => {
-                let column = (x, x + width);
-                let on_page = self.anchored(anchor.h, anchor.v, size, column, y + top);
-                Rect {
-                    x: on_page.x - x,
-                    y: on_page.y - y,
-                    ..on_page
-                }
-            }
-            None => in_box(anchor.h.1, anchor.v.1, size, top, width),
-        };
+        let size = self.drawing_size(drawing);
+        let rect = self.place_in(ctx, (anchor.h, anchor.v), size, top, width);
         if let Some(excl) = Excl::around(rect, anchor.wrap, anchor.distance) {
             out.floats.push(excl);
         }
@@ -329,18 +387,60 @@ impl super::flow::Engine<'_> {
         }
     }
 
-    /// Puts a paragraph with a frame beside the others: page numbers in older
+    /// Puts paragraphs with one frame beside the others: page numbers in older
     /// headers stand in one.
-    fn frag_frame(&self, para: &Para, width: f32, y: f32, ctx: &mut Ctx<'_>, out: &mut Frag) {
-        let Some(frame) = para.props.frame else {
+    fn frag_frame(&self, paras: &[Para], width: f32, y: f32, ctx: &mut Ctx<'_>, out: &mut Frag) {
+        let Some(frame) = paras.first().and_then(|para| para.props.frame) else {
             return;
         };
-        let made = self.frame_box(std::slice::from_ref(para), &frame, width, ctx);
-        let rect = in_box(frame.h.1, frame.v.1, made.size, y, width);
-        out.notes.extend(made.frag.notes);
-        let mut items = made.frag.items;
-        shift_all(&mut items, rect.x, rect.y);
-        out.items.extend(items);
+        let made = self.frame_box(paras, &frame, width, ctx);
+        let rect = self.place_in(ctx, (frame.h, frame.v), made.size, y, width);
+        out.stand(made.frag, rect);
+    }
+
+    /// Puts a floating table beside the text.
+    fn float_table(
+        &self,
+        table: &Table,
+        frame: &Frame,
+        width: f32,
+        y: f32,
+        ctx: &mut Ctx<'_>,
+        out: &mut Frag,
+    ) {
+        let (mut made, mut height) = (Frag::default(), 0.0);
+        let (left, wide) = self.frag_table(table, width, ctx, &mut made, &mut height);
+        let rect = self.place_in(ctx, (frame.h, frame.v), (wide, height), y, width);
+        let within = Rect {
+            x: rect.x - left,
+            ..rect
+        };
+        out.stand(made, within);
+        out.floats
+            .extend(Excl::around(rect, Wrap::Square, frame.distance));
+    }
+
+    /// Where something goes that is `size` large: from the page for what is
+    /// in a header, and from the box for the rest.
+    fn place_in(
+        &self,
+        ctx: &Ctx<'_>,
+        (h, v): ((Relative, Place), (Relative, Place)),
+        size: (f32, f32),
+        top: f32,
+        width: f32,
+    ) -> Rect {
+        let Some((x, y)) = ctx.origin else {
+            // The edges of the page are those of the box.
+            let beside = matches!(v.0, Relative::Paragraph | Relative::Line);
+            return in_box(h.1, v.1, size, if beside { top } else { 0.0 }, width);
+        };
+        let on_page = self.anchored(h, v, size, (x, x + width), y + top);
+        Rect {
+            x: on_page.x - x,
+            y: on_page.y - y,
+            ..on_page
+        }
     }
 
     /// Lays out the text of the shapes among `items`.
@@ -424,19 +524,29 @@ fn in_box(h: Place, v: Place, (wide, tall): (f32, f32), top: f32, width: f32) ->
     }
 }
 
+fn has_border(props: &ParaProps) -> bool {
+    props.borders[..4].iter().flatten().any(Border::visible)
+}
+
 /// Shading and borders of a paragraph from `top` to `bottom`, in a column
-/// `width` wide at `x`.
-pub fn decor(props: &ParaProps, x: f32, width: f32, top: f32, bottom: f32) -> Vec<Item> {
-    let has_border = props.borders[..4].iter().flatten().any(Border::visible);
-    if props.shade.is_none() && !has_border {
-        return Vec::new();
+/// `width` wide at `x`, and the rule that closes its box. In the box of the
+/// paragraph above it goes on from where the text of that one ends.
+pub fn decor(
+    props: &ParaProps,
+    x: f32,
+    width: f32,
+    (top, bottom): (f32, f32),
+    joined: Option<f32>,
+) -> (Vec<Item>, Vec<Item>) {
+    let (mut decor, mut closing) = (Vec::new(), Vec::new());
+    if props.shade.is_none() && !has_border(props) {
+        return (decor, closing);
     }
     let left = x + props.ind_start.min(props.ind_start + props.first);
     let right = x + width - props.ind_end;
     let pad = |side: usize| props.borders[side].map_or(0.0, |b| b.space + b.width);
-    let (t, b) = (top - pad(0), bottom + pad(2));
+    let (t, b) = (joined.unwrap_or(top - pad(0)), bottom + pad(2));
     let (l, r) = (left - pad(1), right + pad(3));
-    let mut decor = Vec::new();
     if let Some(color) = props.shade {
         decor.push(Item {
             top: t,
@@ -452,9 +562,13 @@ pub fn decor(props: &ParaProps, x: f32, width: f32, top: f32, bottom: f32) -> Ve
             },
         });
     }
+    let above = if joined.is_some() {
+        (4, top - pad(4))
+    } else {
+        (0, t)
+    };
     let sides = [
-        (0, (l, t), (r, t)),
-        (2, (l, b), (r, b)),
+        (above.0, (l, above.1), (r, above.1)),
         (1, (l, t), (l, b)),
         (3, (r, t), (r, b)),
     ];
@@ -463,5 +577,8 @@ pub fn decor(props: &ParaProps, x: f32, width: f32, top: f32, bottom: f32) -> Ve
             border_marks(&border, from, to, t, b, &mut decor);
         }
     }
-    decor
+    if let Some(border) = props.borders[2] {
+        border_marks(&border, (l, b), (r, b), t, b, &mut closing);
+    }
+    (decor, closing)
 }

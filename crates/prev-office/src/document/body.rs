@@ -324,6 +324,8 @@ struct Field {
     link: Option<(u32, Link)>,
     /// For a check box in an old form.
     checked: bool,
+    /// The entry picked in a list of an old form.
+    choice: Option<String>,
 }
 
 struct Builder<'a, 'e> {
@@ -635,8 +637,9 @@ fn equation_style(b: &mut Builder<'_, '_>, xml: &str) -> u32 {
     let mut direct = RPr::default();
     if let Some(at) = xml.find("<w:rPr>") {
         let mut reader = Reader::from(xml, at);
-        reader.next();
-        direct = parse_rpr(&mut reader, b.env.theme);
+        if matches!(reader.next(), Event::Start(_)) {
+            direct = parse_rpr(&mut reader, b.env.theme);
+        }
     }
     b.style_for(&direct)
 }
@@ -718,9 +721,12 @@ fn run(reader: &mut Reader<'_>, b: &mut Builder<'_, '_>) {
                 "fldChar" => {
                     let at = run_style(b, &direct, &mut style);
                     field_char(b, &tag, at);
-                    let checked = form_check(reader);
+                    let mut form = form(reader);
                     if let Some(field) = b.fields.last_mut() {
-                        field.checked |= checked;
+                        field.checked |= form.checked;
+                        if form.picked < form.entries.len() {
+                            field.choice = Some(form.entries.swap_remove(form.picked));
+                        }
                     }
                 }
                 _ => {
@@ -825,6 +831,8 @@ fn field_char(b: &mut Builder<'_, '_>, tag: &Tag<'_>, style: u32) {
                     },
                     style,
                 );
+            } else if let (Some(choice), false) = (&field.choice, field.in_result) {
+                b.push(choice, style);
             } else if let (false, Some(kind)) = (field.in_result, field_kind(&field.instr)) {
                 b.object(Inline::Field(kind), style);
             }
@@ -836,31 +844,51 @@ fn field_char(b: &mut Builder<'_, '_>, tag: &Tag<'_>, style: u32) {
     }
 }
 
-/// Reads what a `w:fldChar` holds, and says whether it is a box with a check.
-fn form_check(reader: &mut Reader<'_>) -> bool {
-    let mut checked = false;
+/// What the field of an old form holds: whether its box is checked, and the
+/// entries of its list with the one that was picked.
+#[derive(Default)]
+struct Form {
+    checked: bool,
+    entries: Vec<String>,
+    picked: usize,
+}
+
+/// Reads the form in a `w:fldChar`, if there is one.
+fn form(reader: &mut Reader<'_>) -> Form {
+    let mut form = Form::default();
     let mut depth = 1;
     loop {
-        match reader.next() {
-            Event::Start(tag) => {
-                depth += 1;
-                if matches!(tag.local(), "default" | "checked") {
-                    checked = tag.on("val");
+        let event = reader.next();
+        if let Event::Start(tag) | Event::Empty(tag) = &event {
+            match tag.local() {
+                "default" | "checked" => {
+                    form.checked = tag.on("val");
+                    form.picked = picked(tag).unwrap_or(form.picked);
                 }
+                "result" => form.picked = picked(tag).unwrap_or(form.picked),
+                "listEntry" if form.entries.len() < 1_000 => {
+                    let entry = tag.attr("val").unwrap_or_default();
+                    form.entries.push(entry.into_owned());
+                }
+                _ => {}
             }
-            Event::Empty(tag) if matches!(tag.local(), "default" | "checked") => {
-                checked = tag.on("val");
-            }
+        }
+        match event {
+            Event::Start(_) => depth += 1,
             Event::End(_) => {
                 depth -= 1;
                 if depth == 0 {
-                    return checked;
+                    return form;
                 }
             }
-            Event::Eof => return checked,
+            Event::Eof => return form,
             _ => {}
         }
     }
+}
+
+fn picked(tag: &Tag<'_>) -> Option<usize> {
+    tag.int("val").and_then(|n| usize::try_from(n).ok())
 }
 
 fn place_drawing(b: &mut Builder<'_, '_>, drawing: Drawing, style: u32) {
@@ -869,7 +897,8 @@ fn place_drawing(b: &mut Builder<'_, '_>, drawing: Drawing, style: u32) {
     }
     let drawing = Arc::new(drawing);
     if drawing.anchor.is_some() {
-        b.floats.push(Float { drawing });
+        let at = b.text.len() as u32;
+        b.floats.push(Float { drawing, at });
     } else {
         b.object(Inline::Drawing(drawing), style);
     }
@@ -995,7 +1024,7 @@ pub fn parse_table_head(reader: &mut Reader<'_>, env: &Env<'_>) -> TableHead {
                         break;
                     }
                 },
-                "tr" => {
+                "tr" | "sdt" | "customXml" | "ins" | "moveTo" => {
                     *reader = Reader::from(reader.text(), before);
                     break;
                 }
@@ -1146,10 +1175,15 @@ fn parse_cell(
 ) -> Cell {
     let mut pr = TcPr::default();
     // The cell's properties come first; the style it takes needs them.
-    let before = reader.position();
-    match reader.next() {
-        Event::Start(tag) if tag.local() == "tcPr" => pr = parse_tcpr(reader, env.theme),
-        _ => *reader = Reader::from(reader.text(), before),
+    loop {
+        let before = reader.position();
+        match reader.next() {
+            // The space of a file that is written with indents.
+            Event::Text(_) => continue,
+            Event::Start(tag) if tag.local() == "tcPr" => pr = parse_tcpr(reader, env.theme),
+            _ => *reader = Reader::from(reader.text(), before),
+        }
+        break;
     }
     let left = MAX_COLUMNS.saturating_sub(column).max(1);
     let span = (pr.span.unwrap_or(1) as usize).clamp(1, left);
@@ -1268,6 +1302,55 @@ mod tests {
         assert_eq!(para.text, "onetwo");
         assert_eq!(para.props.align, Align::End);
         assert!(para.styles[para.spans[1].style as usize].bold);
+    }
+
+    #[test]
+    fn a_cell_keeps_its_look_when_the_file_is_written_with_indents() {
+        let blocks = parse(
+            r#"<w:body><w:tbl><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid><w:tr>
+              <w:tc>
+                <w:tcPr><w:tcW w:w="1000" w:type="dxa"/><w:shd w:val="clear" w:fill="FF0000"/></w:tcPr>
+                <w:p/></w:tc></w:tr></w:tbl></w:body>"#,
+        );
+        let Block::Table(table) = &blocks[0] else {
+            panic!("no table");
+        };
+        assert!(table.rows[0].cells[0].pr.shade.is_some());
+    }
+
+    #[test]
+    fn a_drawing_after_a_page_break_belongs_to_the_next_page() {
+        let mut para = Para {
+            text: "ab\u{000C}cd".into(),
+            ..only_para(&parse("<w:body><w:p/></w:body>")).clone()
+        };
+        let drawing = |at| Float {
+            drawing: Arc::new(Drawing {
+                width: 1.0,
+                height: 1.0,
+                share: [None; 2],
+                whole_line: false,
+                content: drawing::Content::Shapes,
+                anchor: None,
+                link: None,
+                part: Arc::new(PartText::new(Arc::from(""), Arc::default())),
+                start: 0,
+                end: 0,
+            }),
+            at,
+        };
+        para.floats = vec![drawing(1), drawing(3)];
+        assert!(para.starts_at(0) && para.starts_at(3) && !para.starts_at(1));
+        assert_eq!(para.floats_from(0).count(), 1);
+        assert_eq!(para.floats_from(3).count(), 1);
+    }
+
+    #[test]
+    fn old_forms_show_the_choice_in_a_list() {
+        let blocks = parse(
+            r#"<w:body><w:p><w:r><w:fldChar w:fldCharType="begin"><w:ffData><w:ddList><w:result w:val="1"/><w:listEntry w:val="No"/><w:listEntry w:val="Yes"/></w:ddList></w:ffData></w:fldChar></w:r><w:r><w:instrText> FORMDROPDOWN </w:instrText></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:body>"#,
+        );
+        assert_eq!(only_para(&blocks).text, "Yes");
     }
 
     #[test]

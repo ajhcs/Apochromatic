@@ -333,8 +333,10 @@ impl Shared {
                 Some(offset) => {
                     let at = from + offset;
                     let mut reader = Reader::from(&self.body.text, at);
-                    let _ = reader.next();
-                    let props = parse_sectpr(&mut reader, &self.theme);
+                    let props = match reader.next() {
+                        Event::Start(_) => parse_sectpr(&mut reader, &self.theme),
+                        _ => SectPr::default(),
+                    };
                     scan.at = reader.position();
                     scan.found.push(props);
                 }
@@ -426,8 +428,7 @@ impl Shared {
             .get_or_init(|| endnote_order(&self.body.text));
         let (id, number) = order.get(n)?;
         let mut reader = Reader::from(&part.text, index.get(id)?.start);
-        reader.next();
-        Some((part, reader.position(), *number))
+        matches!(reader.next(), Event::Start(_)).then(|| (part, reader.position(), *number))
     }
 
     /// The blocks of a header or footer part.
@@ -467,8 +468,10 @@ impl Shared {
         let part = part.as_ref()?;
         let at = index.get(&id)?;
         let mut reader = Reader::from(&part.text, at.start);
-        let _ = reader.next();
-        Some(blocks(&mut reader, &env.of_part(part)))
+        match reader.next() {
+            Event::Start(_) => Some(blocks(&mut reader, &env.of_part(part))),
+            _ => Some(Vec::new()),
+        }
     }
 }
 

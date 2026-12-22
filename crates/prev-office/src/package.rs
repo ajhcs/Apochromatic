@@ -86,7 +86,7 @@ impl Package {
             return Err(if has_encrypted_package(&bytes) {
                 Error::Encrypted
             } else {
-                Error::Invalid("an old binary Office file, not a presentation".into())
+                Error::Invalid("an old binary Office file, which is not read".into())
             });
         }
         let mut archive = ZipArchive::new(Cursor::new(bytes))

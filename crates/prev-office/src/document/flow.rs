@@ -573,6 +573,7 @@ impl<'a> Engine<'a> {
             self.balance = None;
             self.pg.cap = f32::INFINITY;
         }
+        self.close_box();
         self.pg.col += 1;
         self.pg.y = self.pg.col_top;
         self.pg.at_top = true;
@@ -664,6 +665,7 @@ impl<'a> Engine<'a> {
     /// on the next page.
     fn endnote_rule(&mut self, goes_on: bool) {
         let mut y = self.pg.y;
+        self.close_box();
         if let Some(prev) = self.pg.prev.take() {
             y += prev.space();
         }
@@ -711,17 +713,27 @@ impl<'a> Engine<'a> {
             0.0
         } else if self.pg.at_top {
             let left = |above: f32| (gap(None, props) - above).max(0.0);
-            self.st.above.map_or(0.0, left)
+            let above = self.st.above.filter(|_| !props.before_auto);
+            above.map_or(0.0, left)
         } else {
             gap(self.pg.prev.as_ref(), props)
         };
-        let mut y = self.pg.y + space;
+        let joined = self
+            .pg
+            .prev
+            .as_ref()
+            .filter(|_| resume == 0 && !self.pg.at_top)
+            .and_then(|prev| prev.joins(props));
+        // The foot of a box is left out where the box goes on.
+        let mut y = self.pg.y + space - joined.map_or(0.0, |_| border_pad(props, 2));
         let floats = self.pg.floats.len();
         let mut places = Vec::new();
         if resume == 0 {
-            y += border_pad(props, 0);
+            y += pad_above(props, joined.is_some());
+        }
+        if para.starts_at(resume) {
             // Floating objects take room before the lines are broken.
-            places = self.anchor_drawings(para, y);
+            places = self.anchor_drawings(para, resume, y);
         }
         let formats = self.note_formats();
         let dynamic = Dynamic {
@@ -746,6 +758,7 @@ impl<'a> Engine<'a> {
             lines: Vec::new(),
             places,
             counters,
+            joined,
         };
         loop {
             let lines = &flowing.lines;
@@ -832,21 +845,39 @@ impl<'a> Engine<'a> {
                 self.number_line(col, y, line.height);
             }
         }
+        let mut closing = Vec::new();
         if self.emit {
-            let decor = decor(&para.props, col.0, col.1 - col.0, top, bottom);
+            let ends = (top, bottom);
+            let (decor, last) = decor(&para.props, col.0, col.1 - col.0, ends, flowing.joined);
             self.pg.items.splice(first_item..first_item, decor);
+            closing = last;
+        }
+        if flowing.joined.is_none() {
+            self.close_box();
         }
         self.st.counters = flowing.counters;
         if flowing.resume == 0 {
             self.record_para(para, top);
-            if self.emit {
-                self.draw_anchored(para, &flowing.places);
-            }
+        }
+        if self.emit && para.starts_at(flowing.resume) {
+            self.draw_anchored(para, flowing.resume, &flowing.places);
         }
         self.pg.y = bottom;
         self.pg.low = self.pg.low.max(bottom);
         self.pg.at_top = false;
-        self.pg.prev = Some(Previous::of(&para.props));
+        self.pg.prev = Some(Previous {
+            props: para.props.clone(),
+            open: Some(bottom),
+            closing,
+        });
+    }
+
+    /// Ends the box around the last paragraph with its rule.
+    pub(super) fn close_box(&mut self) {
+        if let Some(prev) = &mut self.pg.prev {
+            prev.open = None;
+            self.pg.items.append(&mut prev.closing);
+        }
     }
 
     /// Notes the bookmarks and the heading of a paragraph.
@@ -879,6 +910,8 @@ struct Flowing<'p> {
     /// Where its anchored drawings go.
     places: Vec<Rect>,
     counters: Counters,
+    /// Where the text of the paragraph above ends, when both stand in one box.
+    joined: Option<f32>,
 }
 
 /// How many of `lines` stay on this page when the next one does not fit.
@@ -906,6 +939,12 @@ fn cut_after(
         }
     }
     n
+}
+
+/// The same above it: in the box of the paragraph above, for the line that
+/// stands between the two.
+pub(super) fn pad_above(props: &ParaProps, joined: bool) -> f32 {
+    border_pad(props, if joined { 4 } else { 0 })
 }
 
 /// Room a paragraph's border takes beside its text: the gap and the line.

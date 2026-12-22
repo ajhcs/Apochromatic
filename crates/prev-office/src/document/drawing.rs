@@ -10,7 +10,7 @@ use super::model::{Anchor, Block, Link, Place, Relative, Wrap};
 use super::shared::PartText;
 use super::vml;
 use super::word_art;
-use super::xml::Reader;
+use super::xml::{Event, Reader};
 use crate::package::{self, Node, Related, attr_ns, child, flag, number};
 use crate::slide::draw;
 use crate::types::{Affine, Color, EMU, Rect};
@@ -26,6 +26,9 @@ pub enum Content {
 pub struct Drawing {
     pub width: f32,
     pub height: f32,
+    /// The width and the height as a share of the page or a part of it, where
+    /// they are given so.
+    pub share: [Option<(Relative, f32)>; 2],
     /// As wide as the line it stands on, as a rule across the page is.
     pub whole_line: bool,
     pub content: Content,
@@ -73,9 +76,19 @@ pub fn read(part: &Arc<PartText>, start: usize, end: usize) -> Option<Drawing> {
             Related::External(address) => Some(Link::External(address.clone())),
             Related::Part(_) => None,
         });
+    let share = |axis: &str, percent: &str| {
+        let node = child(place, axis)?;
+        let share = child(node, percent)?.text()?.trim().parse::<f32>().ok()? / 100_000.0;
+        let of = Relative::named(node.attribute("relativeFrom")?);
+        (share > 0.0 && share <= 20.0).then_some((of, share))
+    };
     Some(Drawing {
         width,
         height,
+        share: [
+            share("sizeRelH", "pctWidth"),
+            share("sizeRelV", "pctHeight"),
+        ],
         whole_line: false,
         content: Content::Shapes,
         anchor: (place.tag_name().name() == "anchor").then(|| anchor(place)),
@@ -150,7 +163,7 @@ impl Drawing {
         if let Content::Vml(shapes) = &self.content {
             return shapes
                 .iter()
-                .filter_map(|shape| vml_box(shape, &env, area))
+                .filter_map(|shape| vml_box(shape, &env, area, (self.width, self.height)))
                 .collect();
         }
         let (xml, offset) = self.part.element(self.start, self.end);
@@ -205,13 +218,16 @@ impl Drawing {
 /// The blocks of the `w:txbxContent` at `at` in the part.
 fn text_at(env: &Env<'_>, at: usize) -> Vec<Block> {
     let mut reader = Reader::from(&env.part.text, at);
-    reader.next();
-    blocks(&mut reader, env)
+    match reader.next() {
+        Event::Start(_) => blocks(&mut reader, env),
+        _ => Vec::new(),
+    }
 }
 
-fn vml_box(shape: &vml::Shape, env: &Env<'_>, area: Rect) -> Option<TextBox> {
+/// The text of `shape` in a drawing that is `size` large, drawn in `area`.
+fn vml_box(shape: &vml::Shape, env: &Env<'_>, area: Rect, size: (f32, f32)) -> Option<TextBox> {
     let text = shape.text.as_ref()?;
-    let rect = shape.rect;
+    let rect = shape.rect_in(size, area);
     Some(TextBox {
         blocks: text_at(env, text.at),
         width: rect.width,
@@ -219,11 +235,11 @@ fn vml_box(shape: &vml::Shape, env: &Env<'_>, area: Rect) -> Option<TextBox> {
         to_page: Affine::translate(-rect.width / 2.0, -rect.height / 2.0)
             .then(Affine::rotate(shape.rotation))
             .then(Affine::translate(
-                area.x + rect.x + rect.width / 2.0,
-                area.y + rect.y + rect.height / 2.0,
+                rect.x + rect.width / 2.0,
+                rect.y + rect.height / 2.0,
             )),
         insets: text.insets,
-        anchor: 0,
+        anchor: text.anchor,
         turns: text.turns,
     })
 }

@@ -9,7 +9,9 @@ use crate::geometry::preset_outline;
 use crate::package;
 use crate::pdf::{Canvas, Pdf};
 use crate::slide::draw::{self, DrawingJob};
-use crate::types::{Affine, Cap, Color, Join, Paint, Path, Point, Rect, Segment, Stroke};
+use crate::types::{
+    Affine, Cap, Color, Gradient, GradientKind, Join, Paint, Path, Point, Rect, Segment, Stroke,
+};
 
 /// A link found on a page, to follow.
 #[derive(Debug, Clone)]
@@ -197,23 +199,11 @@ fn draw_drawing(
         }
         return;
     };
-    // The drawing may have been made smaller to fit its column.
-    let scale = |to: f32, from: f32| if from > 0.0 { to / from } else { 1.0 };
-    let (sx, sy) = (
-        scale(area.width, drawing.width),
-        scale(area.height, drawing.height),
-    );
     for shape in shapes {
-        let rect = Rect {
-            x: area.x + shape.rect.x * sx,
-            y: area.y + shape.rect.y * sy,
-            width: if drawing.whole_line {
-                area.width
-            } else {
-                shape.rect.width * sx
-            },
-            height: shape.rect.height * sy,
-        };
+        let mut rect = shape.rect_in((drawing.width, drawing.height), area);
+        if drawing.whole_line {
+            rect.width = area.width;
+        }
         if finite(&rect) && rect.width >= 0.0 && rect.height >= 0.0 {
             canvas.save();
             canvas.transform(about(rect, shape.rotation, shape.flip));
@@ -225,8 +215,13 @@ fn draw_drawing(
 
 fn draw_vml(shared: &Shared, pdf: &mut Pdf, canvas: &mut Canvas, kind: &vml::Kind, rect: Rect) {
     match kind {
-        vml::Kind::Picture { part, crop } => draw_image(shared, pdf, canvas, part, rect, *crop),
-        vml::Kind::Outline { preset, fill, line } => draw_shape(canvas, preset, rect, *fill, *line),
+        vml::Kind::Picture { part, crop, alpha } => {
+            draw_image(shared, pdf, canvas, part, (rect, *crop), *alpha);
+        }
+        vml::Kind::Outline { form, fill, line } => {
+            let fill = fill.as_ref().map(|fill| paint_of(fill, rect));
+            draw_shape(canvas, form, rect, fill.as_ref(), *line);
+        }
         vml::Kind::Words {
             text,
             family,
@@ -262,8 +257,8 @@ fn draw_image(
     pdf: &mut Pdf,
     canvas: &mut Canvas,
     part: &str,
-    rect: Rect,
-    crop: [f32; 4],
+    (rect, crop): (Rect, [f32; 4]),
+    alpha: f32,
 ) {
     let Some(bytes) = shared.package.bytes(part) else {
         return;
@@ -284,24 +279,82 @@ fn draw_image(
     if crop != [0.0; 4] {
         canvas.clip(&Path::rect(rect));
     }
-    canvas.picture(picture, whole, 1.0);
+    canvas.picture(picture, whole, alpha);
+}
+
+/// The paint for a shape that fills `rect`, from its own top left.
+fn paint_of(fill: &vml::Fill, rect: Rect) -> Paint {
+    let (stops, kind) = match fill {
+        vml::Fill::Plain(color) => return Paint::Solid(*color),
+        vml::Fill::Linear(stops, angle) => {
+            let (sin, cos) = angle.to_radians().sin_cos();
+            let reach = (rect.width * sin).abs() + (rect.height * cos).abs();
+            let (x, y) = (sin * reach / 2.0, -cos * reach / 2.0);
+            let middle = (rect.width / 2.0, rect.height / 2.0);
+            let at = |sign: f32| Point {
+                x: middle.0 + x * sign,
+                y: middle.1 + y * sign,
+            };
+            let (from, to) = (at(-1.0), at(1.0));
+            (stops, GradientKind::Linear { from, to })
+        }
+        vml::Fill::Radial(stops) => {
+            let center = Point {
+                x: rect.width / 2.0,
+                y: rect.height / 2.0,
+            };
+            let radius = center.x.hypot(center.y);
+            (stops, GradientKind::Radial { center, radius })
+        }
+    };
+    Paint::Gradient(Gradient {
+        stops: stops.clone(),
+        kind,
+    })
 }
 
 fn draw_shape(
     canvas: &mut Canvas,
-    preset: &str,
+    form: &vml::Form,
     rect: Rect,
-    fill: Option<Color>,
+    fill: Option<&Paint>,
     line: Option<(f32, Color)>,
 ) {
-    let outline = preset_outline(preset, &[], rect.width, rect.height);
     canvas.transform(Affine::translate(rect.x, rect.y));
-    for part in &outline.parts {
-        if let (Some(color), Some(_)) = (fill, part.fill) {
-            canvas.fill(&part.path, &Paint::Solid(color), false);
+    let mut draw = |path: &Path, filled: bool, ruled: bool| {
+        if let (Some(paint), true) = (fill, filled) {
+            canvas.fill(path, paint, false);
         }
-        if let (Some((width, color)), true) = (line, part.stroked) {
-            canvas.stroke(&part.path, &solid(color, width.clamp(0.1, 50.0), &[]));
+        if let (Some((width, color)), true) = (line, ruled) {
+            canvas.stroke(path, &solid(color, width.clamp(0.1, 50.0), &[]));
+        }
+    };
+    match form {
+        vml::Form::Preset(name) => {
+            for part in &preset_outline(name, &[], rect.width, rect.height).parts {
+                draw(&part.path, part.fill.is_some(), part.stroked);
+            }
+        }
+        vml::Form::Own(pieces) => {
+            for piece in pieces {
+                let path = stretched(&piece.path, rect.width, rect.height);
+                draw(&path, piece.filled, piece.stroked);
+            }
         }
     }
+}
+
+/// A path in shares of a shape, in points for a shape of this size.
+fn stretched(path: &Path, width: f32, height: f32) -> Path {
+    let at = |point: &Point| Point {
+        x: point.x * width,
+        y: point.y * height,
+    };
+    let segments = path.0.iter().map(|segment| match segment {
+        Segment::Move(to) => Segment::Move(at(to)),
+        Segment::Line(to) => Segment::Line(at(to)),
+        Segment::Curve(a, b, to) => Segment::Curve(at(a), at(b), at(to)),
+        Segment::Close => Segment::Close,
+    });
+    Path(segments.collect())
 }

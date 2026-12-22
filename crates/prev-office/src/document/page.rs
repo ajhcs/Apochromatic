@@ -229,6 +229,7 @@ impl Engine<'_> {
 
     /// Goes on with the next section on the same page.
     pub(super) fn begin_continuous(&mut self, next: SectPr) {
+        self.close_box();
         self.column_rules();
         self.begin_section(&next);
         let (left, width) = text_area(&next);
@@ -241,6 +242,7 @@ impl Engine<'_> {
     }
 
     pub(super) fn finish_page(&mut self) {
+        self.close_box();
         self.column_rules();
         self.align_down();
         if !self.pg.notes.is_empty() && self.emit {

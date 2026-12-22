@@ -2,6 +2,7 @@
 //! framed paragraphs, large first letters and floating tables.
 
 use super::body::{next_block, next_top};
+use super::drawing::Drawing;
 use super::flow::{Engine, Forced, Placed};
 use super::frag::{Ctx, Frag, gap};
 use super::marks::{Item, Mark, shift_all};
@@ -327,17 +328,44 @@ impl Engine<'_> {
         Some(Placed::Done)
     }
 
-    /// Takes room for the drawings anchored to a paragraph at `top`, and says
-    /// where they go.
-    pub(super) fn anchor_drawings(&mut self, para: &Para, top: f32) -> Vec<Rect> {
+    /// How large a drawing is here: some take a share of the page.
+    pub(super) fn drawing_size(&self, drawing: &Drawing) -> (f32, f32) {
+        let pg = &self.pg;
+        let (left, right) = (pg.sect.left + pg.sect.gutter, pg.sect.right);
+        let (top, bottom) = (pg.sect.top, pg.sect.bottom);
+        let odd = self.st.number % 2 != 0;
+        let across = |relative| match relative {
+            Relative::Page => pg.width,
+            Relative::LeftMargin => left,
+            Relative::RightMargin => right,
+            Relative::InsideMargin => [right, left][usize::from(odd)],
+            Relative::OutsideMargin => [left, right][usize::from(odd)],
+            _ => pg.width - left - right,
+        };
+        let down = |relative| match relative {
+            Relative::Page => pg.height,
+            Relative::TopMargin | Relative::InsideMargin => top,
+            Relative::BottomMargin | Relative::OutsideMargin => bottom,
+            _ => pg.height - top - bottom,
+        };
+        let [wide, tall] = drawing.share;
+        (
+            wide.map_or(drawing.width, |(of, share)| across(of) * share),
+            tall.map_or(drawing.height, |(of, share)| down(of) * share),
+        )
+    }
+
+    /// Takes room for the drawings of a paragraph whose anchors are on this
+    /// page when its text goes on at `from` and `top`, and says where they go.
+    pub(super) fn anchor_drawings(&mut self, para: &Para, from: u32, top: f32) -> Vec<Rect> {
         let column = self.pg.cols[self.pg.col];
-        let mut found = Vec::with_capacity(para.floats.len());
-        for float in &para.floats {
+        let mut found = Vec::new();
+        for float in para.floats_from(from) {
             let drawing = &float.drawing;
             let Some(anchor) = &drawing.anchor else {
                 continue;
             };
-            let size = (drawing.width, drawing.height);
+            let size = self.drawing_size(drawing);
             let rect = self.anchored(anchor.h, anchor.v, size, column, top);
             self.pg
                 .floats
@@ -347,9 +375,11 @@ impl Engine<'_> {
         found
     }
 
-    pub(super) fn draw_anchored(&mut self, para: &Para, places: &[Rect]) {
+    pub(super) fn draw_anchored(&mut self, para: &Para, from: u32, places: &[Rect]) {
         let ctx = self.ctx(true);
-        let anchored = para.floats.iter().filter(|f| f.drawing.anchor.is_some());
+        let anchored = para
+            .floats_from(from)
+            .filter(|f| f.drawing.anchor.is_some());
         for (float, rect) in anchored.zip(places) {
             let mut items = [Item {
                 top: rect.y,
