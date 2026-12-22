@@ -376,7 +376,10 @@ fn layout_categories(ctx: &Ctx<'_>, area: Rect, sheet: &mut Sheet) {
         .collect();
     let Some(first) = plots.first() else { return };
     let horizontal = plots.iter().any(|p| p.kind == Kind::Bar && p.horizontal);
-    let (_, cat_axis) = axes_of(chart, first);
+    // Plots on second axes often have a category axis that is hidden.
+    let shown = plots.iter().map(|plot| axes_of(chart, plot).1);
+    let shown = shown.flatten().find(|axis| visible(Some(axis)));
+    let cat_axis = shown.or(axes_of(chart, first).1);
     let count = category_count(chart, &plots);
     let slots = match cat_axis {
         Some(axis) if axis.kind == AxisKind::Date => date_slots(&chart.category_numbers),

@@ -59,6 +59,7 @@ pub struct RPr {
     pub scale: Option<f32>,
     pub rtl: Option<bool>,
     pub force_cs: Option<bool>,
+    pub emphasis: Option<Emphasis>,
     /// On a paragraph mark: a tracked change took it away, which joins the
     /// paragraph to the next.
     pub deleted: bool,
@@ -80,7 +81,7 @@ impl RPr {
         }
         over!(self, top: style, size, size_cs, bold, bold_cs, italic, italic_cs, caps,
             small_caps, strike, dstrike, vanish, underline, underline_color, color, highlight,
-            shade, vert, spacing, position, scale, rtl, force_cs);
+            shade, vert, spacing, position, scale, rtl, force_cs, emphasis);
     }
 
     /// Lays a style's properties over `self`, where bold, italic, caps and
@@ -116,6 +117,16 @@ impl RPr {
         }
         self.over(&rest);
     }
+}
+
+/// The mark at each character of stressed East Asian text (`w:em`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Emphasis {
+    None,
+    Dot,
+    Comma,
+    Circle,
+    UnderDot,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -821,6 +832,15 @@ pub fn apply_rpr(rpr: &mut RPr, tag: &Tag<'_>, theme: &Palette) {
         "smallCaps" => rpr.small_caps = Some(tag.on("val")),
         "strike" => rpr.strike = Some(tag.on("val")),
         "dstrike" => rpr.dstrike = Some(tag.on("val")),
+        "em" => {
+            rpr.emphasis = Some(match tag.attr("val").as_deref().unwrap_or("none") {
+                "dot" => Emphasis::Dot,
+                "comma" => Emphasis::Comma,
+                "circle" => Emphasis::Circle,
+                "underDot" => Emphasis::UnderDot,
+                _ => Emphasis::None,
+            });
+        }
         "vanish" => rpr.vanish = Some(tag.on("val")),
         "u" => {
             rpr.underline = Some(match tag.attr("val").as_deref().unwrap_or("single") {
