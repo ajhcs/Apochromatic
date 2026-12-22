@@ -303,6 +303,11 @@ impl<S: PageSource> Document for MadeDocument<S> {
         Ok(guard(|| self.source.outline()).unwrap_or_default())
     }
 
+    // Read already, with the rest of the document.
+    fn has_outline(&self) -> bool {
+        guard(|| !self.source.outline().is_empty()).unwrap_or(false)
+    }
+
     fn links(&self, index: usize) -> Result<Vec<Link>> {
         self.check(index)?;
         if let Some(links) = self.links.borrow().get(&index) {

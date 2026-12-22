@@ -191,6 +191,19 @@ impl Document for MupdfDocument {
         Ok(self.outline_items(outlines))
     }
 
+    fn has_outline(&self) -> bool {
+        let first = || {
+            self.document
+                .catalog()
+                .ok()?
+                .get_dict("Outlines")
+                .ok()??
+                .get_dict("First")
+                .ok()?
+        };
+        first().is_some_and(|item| item.is_dict().unwrap_or(false))
+    }
+
     fn links(&self, index: usize) -> Result<Vec<Link>> {
         let page = self.load_page(index)?;
         let origin = page.bounds().map_err(engine_error)?;

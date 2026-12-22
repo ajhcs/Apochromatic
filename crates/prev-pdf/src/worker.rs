@@ -187,6 +187,8 @@ pub struct DocumentInfo {
     /// Empty until loaded with `DocumentHandle::outline`, which can be slow
     /// for large documents.
     pub outline: Vec<OutlineItem>,
+    /// Whether that seems worth waiting for.
+    pub has_outline: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -578,6 +580,7 @@ impl DocumentThread {
             read_only: self.document.read_only(),
             form: self.document.form(),
             outline: Vec::new(),
+            has_outline: self.document.has_outline(),
         })
     }
 
