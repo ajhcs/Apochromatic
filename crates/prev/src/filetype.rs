@@ -29,6 +29,7 @@ pub use prev_image::ImageFormat;
 pub enum Pages {
     PowerPoint,
     DjVu,
+    PostScript,
 }
 
 /// How a kind of file is named and recognized.
@@ -65,6 +66,14 @@ pub const PAGES: &[Naming] = &[
         extensions: &["djvu", "djv"],
         magic: &[b"AT&TFORM"],
         magic_is_proof: true,
+    },
+    Naming {
+        pages: Pages::PostScript,
+        name: "PostScript",
+        mime_types: &["application/postscript", "image/x-eps"],
+        extensions: &["ps", "eps", "epsf"],
+        magic: &[b"%!", b"\x04%!", b"\x1B%-12345X", b"\xC5\xD0\xD3\xC6"],
+        magic_is_proof: false,
     },
 ];
 
@@ -207,7 +216,7 @@ pub const EXTENSIONS: &[&str] = &[
     "dicom", "jxl", "psd", "ff", "cbz", "mmd", "mermaid", "svg", "svgz", "md", "markdown", "pptx",
     "pptm", "ppsx", "ppsm", "potx", "potm", "3fr", "arw", "cr2", "cr3", "crw", "dcr", "dng", "erf",
     "iiq", "kdc", "mef", "mos", "mrw", "nef", "nrw", "orf", "pef", "raf", "rw2", "rwl", "sr2",
-    "srf", "srw", "x3f", "djvu", "djv",
+    "srf", "srw", "x3f", "djvu", "djv", "ps", "eps", "epsf",
 ];
 
 pub fn detect_path(path: &Path) -> io::Result<Option<FileKind>> {

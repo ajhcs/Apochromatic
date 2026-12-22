@@ -3,7 +3,7 @@
 //!
 //! `page_check draw OUT PAGES FILE...` writes PNGs, `PAGES` as `1,3-5`,
 //! `page_check time FILE...`, `page_check text PAGES FILE...`,
-//! `page_check pdf OUT.pdf FILE` exports.
+//! `page_check about FILE...`, `page_check pdf OUT.pdf FILE` exports.
 
 use std::path::Path;
 use std::time::Instant;
@@ -153,6 +153,22 @@ fn main() {
                 }
             }
         }
+        ["about", files @ ..] => {
+            for file in files {
+                let Some(document) = open(file, usize::MAX) else {
+                    continue;
+                };
+                let count = document.page_count().unwrap_or(0);
+                let links = |page| document.links(page).map_or(0, |links| links.len());
+                let links: usize = (0..count).map(links).sum();
+                println!(
+                    "{file}\n  {count} pages, {links} links, {} outline items, {:?}, {:?}",
+                    document.outline().map_or(0, |items| items.len()),
+                    document.page_size(0),
+                    document.metadata()
+                );
+            }
+        }
         ["pdf", out, file] => {
             let mut document = open(file, usize::MAX).expect("opens");
             let bytes = document.export(&ExportOptions::default()).expect("exports");
@@ -160,6 +176,6 @@ fn main() {
             std::fs::write(out, bytes).expect("the output");
         }
         ["time", files @ ..] => files.iter().for_each(|file| time(file)),
-        _ => eprintln!("modes: draw, time, text, pdf"),
+        _ => eprintln!("modes: draw, time, text, about, pdf"),
     }
 }

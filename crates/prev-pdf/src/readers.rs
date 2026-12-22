@@ -9,7 +9,11 @@ use crate::engine::{Document, Error, Result};
 /// Returns `None`, without reading further, when the file is not its own.
 type Reader = fn(path: &Path, head: &[u8]) -> Result<Option<Box<dyn Document>>>;
 
-const READERS: &[Reader] = &[crate::office_engine::open_presentation, crate::djvu::open];
+const READERS: &[Reader] = &[
+    crate::office_engine::open_presentation,
+    crate::djvu::open,
+    crate::postscript::open,
+];
 
 /// As much as any reader needs to know its files by.
 const HEAD: u64 = 4096;

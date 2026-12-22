@@ -500,7 +500,7 @@ impl Drawing<'_> {
     }
 
     fn picture(&mut self, picture: &Pixmap, mask: Option<usize>) -> usize {
-        let pixels = || picture.data.chunks_exact(4);
+        let pixels = || picture.data.as_chunks::<4>().0.iter();
         let gray = pixels().all(|pixel| pixel[0] == pixel[1] && pixel[1] == pixel[2]);
         let samples: Vec<u8> = if gray {
             pixels().map(|pixel| pixel[0]).collect()
@@ -785,7 +785,9 @@ impl Palette {
         let count = usize::from(u16::from_be_bytes([*data.get(1)?, *data.get(2)?]));
         let colors: Vec<[u8; 3]> = data
             .get(3..3 + count * 3)?
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .map(|color| [color[2], color[1], color[0]])
             .collect();
         let mut marks = Vec::new();
@@ -795,7 +797,9 @@ impl Palette {
             && let Ok(table) = djvu_rs::bzz::bzz_decode(packed)
         {
             marks = table
-                .chunks_exact(2)
+                .as_chunks::<2>()
+                .0
+                .iter()
                 .map(|mark| u16::from_be_bytes([mark[0], mark[1]]))
                 .collect();
         }
