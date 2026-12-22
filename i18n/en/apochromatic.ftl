@@ -488,6 +488,7 @@ dialog-filter-all = All supported files
 dialog-filter-pdf = PDF documents
 dialog-filter-images = Images
 dialog-filter-svg = SVG drawings
+dialog-filter-sheets = Spreadsheets
 dialog-filter-markdown = Markdown
 dialog-filter-text = Text files
 dialog-choose-signatures = Choose the signatures folder
@@ -799,6 +800,44 @@ markdown-document = Document
 markdown-words = Words
 markdown-lines = Lines
 markdown-pictures = Pictures
+
+## Spreadsheet window
+
+# The strip under the grid. $shown is the count with separators, $count the number itself.
+sheet-rows =
+    { $count ->
+        [one] { $shown } row
+       *[other] { $shown } rows
+    }
+# While the file is still being counted; the number is a guess.
+sheet-rows-estimate = about { $shown } rows
+sheet-selection-size = { $rows_text } × { $columns_text } selected
+sheet-sum = Sum { $value }
+sheet-average = Average { $value }
+# The words beside the scroll bar while it is dragged.
+sheet-row-bubble = Row { $row }
+# Search.
+sheet-search = Search
+sheet-searching = Searching…
+sheet-not-found = Not found
+sheet-match = { $current } of { $total }
+sheet-match-more = { $current } of { $total }+
+# Copying.
+sheet-copy-too-much = That is more than can be copied at once. Select up to { $limit } cells.
+sheet-copy-failed = Could not copy: { $error }
+# Errors.
+sheet-read-failed = Apochromatic can't read this spreadsheet
+sheet-changed = The file changed
+sheet-changed-detail = Another program changed it while it was open. Load it again to see the new contents.
+sheet-reload = Load again
+# Toolbar.
+sheet-go-to = Go to cell or row
+sheet-smaller = Smaller
+sheet-larger = Larger
+sheet-zoom = { $percent }%
+sheet-actual-size = Actual size
+sheet-open-as-text = Open as text
+sheet-settings = Settings
 
 ## Text editor
 # Text files open in the editor, and Markdown's source can be edited.

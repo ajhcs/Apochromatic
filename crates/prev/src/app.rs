@@ -14,6 +14,7 @@ use prev::filetype::{self, FileKind};
 use prev::image::window::{self as image_window, ImageWindow, Source};
 use prev::markdown::{self, MarkdownWindow};
 use prev::pdf::window::{self as pdf_window, Effect, PdfWindow};
+use prev::sheet::{self, SheetWindow};
 use prev::shortcuts::{self, Action};
 use prev::ui::{Icon, component, style};
 use prev::{dialog, omarchy, portal, ui};
@@ -222,6 +223,9 @@ impl Window {
             if let Some(markdown) = document.markdown.as_mut() {
                 markdown.set_fullscreen(fullscreen);
             }
+            if let Some(sheet) = document.sheet.as_mut() {
+                sheet.set_fullscreen(fullscreen);
+            }
         }
     }
 }
@@ -237,6 +241,7 @@ struct Document {
     pdf: Option<Box<PdfWindow>>,
     images: Option<Box<ImageWindow>>,
     markdown: Option<Box<MarkdownWindow>>,
+    sheet: Option<Box<SheetWindow>>,
 }
 
 #[derive(Debug, Clone)]
@@ -280,6 +285,7 @@ pub enum Message {
     Pdf(window::Id, pdf_window::Message),
     Image(window::Id, image_window::Message),
     Markdown(window::Id, markdown::Message),
+    Sheet(window::Id, sheet::Message),
     SystemTheme(iced::theme::Mode),
     Key(window::Id, Key, Modifiers),
     /// Escape was taken by a widget, such as a search field letting go.
@@ -478,11 +484,19 @@ impl Prev {
             pdf: None,
             images: Some(Box::new(images)),
             markdown: None,
+            sheet: None,
         }));
         Task::batch([
             opened,
             loading.map(move |message| Message::Image(id, message)),
         ])
+    }
+
+    fn sheet_mut(&mut self, id: window::Id) -> Option<&mut SheetWindow> {
+        match &mut self.windows.get_mut(&id)?.content {
+            Content::Document(document) => document.sheet.as_deref_mut(),
+            _ => None,
+        }
     }
 
     fn markdown_mut(&mut self, id: window::Id) -> Option<&mut MarkdownWindow> {
@@ -536,10 +550,26 @@ impl Prev {
                 pdf: Some(Box::new(pdf)),
                 images: None,
                 markdown: None,
+                sheet: None,
             }));
             return Task::batch([
                 opened,
                 opening.map(move |message| Message::Pdf(id, message)),
+            ]);
+        }
+        if let Ok(Some(FileKind::Sheet(sheets))) = kind {
+            let (sheet, opening) = SheetWindow::open(path.clone(), sheets);
+            let (id, opened) = self.open_window_with_id(Content::Document(Document {
+                path,
+                kind,
+                pdf: None,
+                images: None,
+                markdown: None,
+                sheet: Some(Box::new(sheet)),
+            }));
+            return Task::batch([
+                opened,
+                opening.map(move |message| Message::Sheet(id, message)),
             ]);
         }
         let text = match kind {
@@ -555,6 +585,7 @@ impl Prev {
                 pdf: None,
                 images: None,
                 markdown: Some(Box::new(document)),
+                sheet: None,
             }));
             return Task::batch([
                 opened,
@@ -567,7 +598,28 @@ impl Prev {
             pdf: None,
             images: None,
             markdown: None,
+            sheet: None,
         }))
+    }
+
+    /// Replaces a grid with the text editor on the same file, in its window.
+    fn show_as_text(&mut self, id: window::Id, path: PathBuf) -> Task<Message> {
+        let editing = self.editing();
+        let (document, loading) = MarkdownWindow::open(path.clone(), markdown::Kind::Text, editing);
+        let Some(window) = self.windows.get_mut(&id) else {
+            return Task::none();
+        };
+        window.content = Content::Document(Document {
+            path,
+            kind: Ok(Some(FileKind::Text)),
+            pdf: None,
+            images: None,
+            markdown: Some(Box::new(document)),
+            sheet: None,
+        });
+        let fullscreen = window.fullscreen;
+        window.show_fullscreen(fullscreen);
+        loading.map(move |message| Message::Markdown(id, message))
     }
 
     fn pdf_mut(&mut self, id: window::Id) -> Option<&mut PdfWindow> {
@@ -692,6 +744,13 @@ impl Prev {
                     );
                     notices.extend(
                         document
+                            .sheet
+                            .as_ref()
+                            .and_then(|sheet| sheet.notice())
+                            .map(str::to_owned),
+                    );
+                    notices.extend(
+                        document
                             .markdown
                             .as_ref()
                             .and_then(|markdown| markdown.notice())
@@ -742,6 +801,9 @@ impl Prev {
             }
             if let Some(markdown) = document.markdown.as_mut() {
                 markdown.dismiss_notice(notice);
+            }
+            if let Some(sheet) = document.sheet.as_mut() {
+                sheet.dismiss_notice(notice);
             }
             if let Some(images) = document.images.as_mut() {
                 images.dismiss_notice(notice);
@@ -834,26 +896,29 @@ impl Prev {
             }
             Message::Pdf(_, pdf_window::Message::ToggleFloatingBars)
             | Message::Image(_, image_window::Message::ToggleFloatingBars)
-            | Message::Markdown(_, markdown::Message::ToggleFloatingBars) => {
+            | Message::Markdown(_, markdown::Message::ToggleFloatingBars)
+            | Message::Sheet(_, sheet::Message::ToggleFloatingBars) => {
                 let enabled = !self.settings.auto_hide_toolbar;
                 self.update(Message::AutoHideToolbarToggled(enabled))
             }
             Message::Pdf(id, pdf_window::Message::OpenSettings)
             | Message::Image(id, image_window::Message::OpenSettings)
-            | Message::Markdown(id, markdown::Message::OpenSettings) => {
+            | Message::Markdown(id, markdown::Message::OpenSettings)
+            | Message::Sheet(id, sheet::Message::OpenSettings) => {
                 self.perform(id, Action::Settings)
             }
             Message::Pdf(id, pdf_window::Message::Open)
             | Message::Image(id, image_window::Message::Open)
+            | Message::Sheet(id, sheet::Message::Open)
             | Message::Markdown(id, markdown::Message::Open) => self.perform(id, Action::Open),
             Message::Pdf(id, pdf_window::Message::ToggleFullscreen)
             | Message::Image(id, image_window::Message::ToggleFullscreen)
-            | Message::Markdown(id, markdown::Message::ToggleFullscreen) => {
-                self.set_fullscreen(id, None)
-            }
+            | Message::Markdown(id, markdown::Message::ToggleFullscreen)
+            | Message::Sheet(id, sheet::Message::ToggleFullscreen) => self.set_fullscreen(id, None),
             Message::Pdf(id, pdf_window::Message::CloseWindow)
             | Message::Image(id, image_window::Message::CloseWindow)
-            | Message::Markdown(id, markdown::Message::CloseWindow) => {
+            | Message::Markdown(id, markdown::Message::CloseWindow)
+            | Message::Sheet(id, sheet::Message::CloseWindow) => {
                 self.update(Message::CloseRequested(id))
             }
             Message::Nothing => Task::none(),
@@ -879,6 +944,22 @@ impl Prev {
                     }
                 }
                 Task::batch([task, self.open_paths_if_any(paths), close])
+            }
+            Message::Sheet(id, message) => {
+                let Some(document) = self.sheet_mut(id) else {
+                    return Task::none();
+                };
+                let task = document
+                    .update(message)
+                    .map(move |message| Message::Sheet(id, message));
+                let effects = document.take_effects();
+                let mut follow = Vec::new();
+                for effect in effects {
+                    match effect {
+                        sheet::Effect::OpenAsText(path) => follow.push(self.show_as_text(id, path)),
+                    }
+                }
+                Task::batch([task, Task::batch(follow)])
             }
             Message::SystemTheme(mode) => {
                 // iced reports no preference when the portal is slow to
@@ -1035,6 +1116,12 @@ impl Prev {
                         let task = task.map(move |message| Message::Pdf(id, message));
                         return Task::batch([task, self.with_pdf(id, |_| Task::none())]);
                     }
+                    let handled = self
+                        .sheet_mut(id)
+                        .and_then(|sheet| sheet.key(&key, modifiers));
+                    if let Some(task) = handled {
+                        return task.map(move |message| Message::Sheet(id, message));
+                    }
                     self.images_mut(id)
                         .and_then(|images| images.key(&key, modifiers))
                         .map(|task| task.map(move |message| Message::Image(id, message)))
@@ -1144,6 +1231,9 @@ impl Prev {
                     images.set_pointer_inside(inside);
                 }
                 if let Some(document) = self.markdown_mut(id) {
+                    document.set_pointer_inside(inside);
+                }
+                if let Some(document) = self.sheet_mut(id) {
                     document.set_pointer_inside(inside);
                 }
                 Task::none()
@@ -1452,6 +1542,12 @@ impl Prev {
         {
             return task.map(move |message| Message::Markdown(id, message));
         }
+        if let Some(task) = self
+            .sheet_mut(id)
+            .and_then(|document| document.shortcut(action))
+        {
+            return task.map(move |message| Message::Sheet(id, message));
+        }
         match self
             .images_mut(id)
             .and_then(|images| images.shortcut(action))
@@ -1639,6 +1735,12 @@ impl Prev {
             }) => document
                 .view(&self.theme)
                 .map(move |message| Message::Markdown(id, message)),
+            Content::Document(Document {
+                sheet: Some(document),
+                ..
+            }) => document
+                .view(&self.theme)
+                .map(move |message| Message::Sheet(id, message)),
             Content::Document(document) => with_close(id, document_view(document)),
         };
         // Layers over the window are always in the tree, empty when not
@@ -2075,6 +2177,7 @@ fn kind_name(kind: FileKind) -> String {
         FileKind::Mermaid => "Mermaid".into(),
         FileKind::Comic => "CBZ".into(),
         FileKind::Pages(pages) => pages.naming().name.into(),
+        FileKind::Sheet(sheets) => sheets.naming().name.into(),
         FileKind::Markdown => prev::fl!("app-kind-markdown"),
         FileKind::Text => prev::fl!("app-kind-text"),
     }
