@@ -538,3 +538,30 @@ fn a_cell_tells_its_stored_value_and_its_formula() {
     // Hidden, though the file gives it no width.
     assert_eq!(sheet.layout().widths, [(2..3, 0.0)]);
 }
+
+#[test]
+fn a_sheet_that_breaks_off_keeps_its_rows() {
+    let rows = r#"<row r="1"><c r="A1"><v>1</v></c></row><row r="2"><c r="A2"><v>2</v></c></row>"#;
+    for rest in ["", "<row r=\"3\"><c r=\"A3\"><v>3", "<row r=\"3"] {
+        let mut parts = sample_parts();
+        let sheet = parts
+            .iter_mut()
+            .find(|(name, _)| name.ends_with("sheet1.xml"))
+            .unwrap();
+        sheet.1 = format!("<worksheet><sheetData>{rows}{rest}").into_bytes();
+        let list: Vec<Part<'_>> = parts
+            .iter()
+            .map(|(name, data)| Part {
+                name,
+                data,
+                deflate: true,
+            })
+            .collect();
+        let file = Temp::new("cut.xlsx", &zip(&list, false));
+        let sheet = open_workbook(&file.0).unwrap().sheet(0).unwrap();
+        let mapped = sheet.map(&Cancel::default(), &mut |_| {});
+        assert!(matches!(mapped, Err(Error::Damaged(_))), "{rest}");
+        assert_eq!(sheet.shape().rows, Count::Exact(2), "{rest}");
+        assert_eq!(read_all(&*sheet, 9).len(), 2, "{rest}");
+    }
+}

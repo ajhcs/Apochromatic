@@ -210,10 +210,13 @@ impl Widths {
 
     /// The width before any number asks for more.
     fn asked(&self, column: Column) -> f32 {
-        self.stated(column)
-            .or(self.usual)
-            .or_else(|| self.auto.get(&column).copied())
-            .unwrap_or(DEFAULT_WIDTH)
+        if let Some(stated) = self.stated(column) {
+            return stated;
+        }
+        match (self.auto.get(&column), self.usual) {
+            (Some(auto), Some(usual)) => auto.max(usual),
+            (auto, usual) => auto.copied().or(usual).unwrap_or(DEFAULT_WIDTH),
+        }
     }
 
     /// Notes how much room a number or date in `column` takes. The column
@@ -270,15 +273,21 @@ impl Widths {
         }
     }
 
+    /// Whether the file has one width for every column it says nothing of.
+    /// Those are widened only for text its neighbour would cut, since text
+    /// before an empty cell runs on into it.
+    pub fn has_usual(&self) -> bool {
+        self.usual.is_some()
+    }
+
     pub fn is_measured(&self, column: Column) -> bool {
-        self.measured.contains(&column) || self.stated(column).is_some() || self.usual.is_some()
+        self.measured.contains(&column) || self.stated(column).is_some()
     }
 
     /// Takes the width of text found in `column`, once.
     pub fn measure(&mut self, column: Column, content_width: f32) {
         self.measured.insert(column);
-        if self.stated(column).is_none() && self.usual.is_none() && !self.user.contains_key(&column)
-        {
+        if self.stated(column).is_none() && !self.user.contains_key(&column) {
             let width = (content_width + PAD * 2.0 + 2.0).clamp(MIN_AUTO, MAX_AUTO);
             self.auto.insert(column, width);
         }

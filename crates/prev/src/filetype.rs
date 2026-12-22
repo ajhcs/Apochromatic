@@ -189,7 +189,11 @@ fn sheets(header: &[u8], extension: Option<&str>) -> Option<Sheets> {
         .iter()
         .find(|naming| {
             naming.extensions.contains(&extension)
-                && if naming.magic.is_empty() {
+                && if naming.sheets == Sheets::SpssPortable {
+                    // It names itself in the letters of the computer that
+                    // wrote it, which its reader makes out.
+                    true
+                } else if naming.magic.is_empty() {
                     header.is_empty() || is_text(header)
                 } else {
                     naming.magic.iter().any(|magic| header.starts_with(magic))

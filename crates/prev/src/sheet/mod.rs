@@ -762,8 +762,20 @@ impl SheetWindow {
         }
         let columns = key.columns(self.viewer.columns());
         let mut widest: std::collections::HashMap<Column, f32> = std::collections::HashMap::new();
-        for cell in block.cells() {
+        let runs_on = self.viewer.widths.has_usual();
+        for (at, cell) in block.cells().iter().enumerate() {
             if self.viewer.widths.is_measured(cell.column) {
+                continue;
+            }
+            let beside =
+                |next: &&prev_sheet::Cell| next.row == cell.row && next.column == cell.column + 1;
+            if runs_on
+                && !block
+                    .cells()
+                    .get(at + 1)
+                    .filter(beside)
+                    .is_some_and(|next| !block.text(next).is_empty())
+            {
                 continue;
             }
             let style = self.viewer.style(cell.style);
@@ -771,6 +783,17 @@ impl SheetWindow {
             let width = text::width(block.text(cell), size, style.style.bold);
             let slot = widest.entry(cell.column).or_insert(0.0);
             *slot = slot.max(width);
+        }
+        // A dataset's names are not in a row, and need their room too.
+        for column in columns.clone() {
+            if let Some(field) = self.viewer.layout.fields.get(column as usize)
+                && !self.viewer.widths.is_measured(column)
+            {
+                let name = text::one_line(&field.name);
+                let width = text::width(&name, model::TEXT_SIZE, true);
+                let slot = widest.entry(column).or_insert(0.0);
+                *slot = slot.max(width);
+            }
         }
         for column in columns {
             match widest.get(&column) {

@@ -174,7 +174,10 @@ impl AnyScanner {
     }
 
     pub(crate) fn is_cut(&self) -> bool {
-        matches!(self, Self::Binary(scanner) if scanner.is_cut())
+        match self {
+            Self::Xml(scanner) => scanner.cut,
+            Self::Binary(scanner) => scanner.is_cut(),
+        }
     }
 
     pub(crate) fn feed<S: Sink>(
@@ -201,6 +204,8 @@ pub(crate) struct Scanner {
     /// How far into a row that did not end in the last chunk is known to hold
     /// no end, so a long row is not searched again from its start.
     searched: usize,
+    /// The part ended before its rows did.
+    cut: bool,
 }
 
 impl Scanner {
@@ -212,6 +217,7 @@ impl Scanner {
             next_row: 0,
             last_row: None,
             searched: 0,
+            cut: false,
         }
     }
 
@@ -224,6 +230,7 @@ impl Scanner {
             next_row: first,
             last_row: first.checked_sub(1),
             searched: 0,
+            cut: false,
         }
     }
 
@@ -318,10 +325,11 @@ impl Scanner {
                 Next::Tag(tag) => tag,
                 Next::Incomplete(start) => {
                     if last {
-                        return Err(Error::Damaged("a sheet ends inside a tag".into()));
+                        return Ok(self.break_off(buf));
                     }
                     return Ok(Step::Wait(start));
                 }
+                Next::End if last => return Ok(self.break_off(buf)),
                 Next::End => return Ok(Step::Used(buf.len())),
             };
             if tag.name == b"sheetData" {
@@ -345,7 +353,7 @@ impl Scanner {
                     Some(hit) => Some(tag.end + skip + hit),
                     None => {
                         if last {
-                            return Err(Error::Damaged("a sheet ends inside a row".into()));
+                            return Ok(self.break_off(buf));
                         }
                         self.searched =
                             (buf.len() - tag.end).saturating_sub(self.names.close_row.len());
@@ -369,6 +377,13 @@ impl Scanner {
                 return Ok(Step::Stop);
             }
         }
+    }
+
+    /// The part ends among the rows. Those before stay readable.
+    fn break_off(&mut self, buf: &[u8]) -> Step {
+        self.cut = true;
+        self.phase = Phase::Done;
+        Step::Used(buf.len())
     }
 
     fn row_head<'a>(
