@@ -329,6 +329,9 @@ pub struct Fonts {
     book: Arc<FontBook>,
     package: Arc<Package>,
     embedded: EmbeddedFonts,
+    /// By family in lower case: what a file says to use, in this order,
+    /// where a font is not installed.
+    stand_ins: HashMap<String, Vec<String>>,
     /// By family as it was asked for, then by style as [`slot_of`] says.
     cache: Mutex<HashMap<String, [Option<Arc<Face>>; 4]>>,
 }
@@ -343,8 +346,22 @@ impl Fonts {
             book,
             package,
             embedded,
+            stand_ins: HashMap::new(),
             cache: Mutex::default(),
         }
+    }
+
+    pub(crate) fn with_stand_ins(mut self, stand_ins: HashMap<String, Vec<String>>) -> Self {
+        self.stand_ins = stand_ins;
+        self
+    }
+
+    /// The font the file names in place of one that is not installed.
+    fn stand_in(&self, family: &str, style: Style) -> Option<Arc<Face>> {
+        let names = self.stand_ins.get(&family.to_lowercase())?;
+        self.book
+            .find(family, style)
+            .or_else(|| names.iter().find_map(|name| self.book.find(name, style)))
     }
 
     pub fn book(&self) -> Arc<FontBook> {
@@ -359,6 +376,7 @@ impl Fonts {
         }
         let face = self
             .embedded_face(family, style)
+            .or_else(|| self.stand_in(family, style))
             .unwrap_or_else(|| self.book.closest(family, style));
         cache().entry(family.to_string()).or_default()[slot] = Some(face.clone());
         face

@@ -160,6 +160,49 @@ fn prefixes(text: &str) -> Vec<&str> {
     found
 }
 
+/// What stands in for each font of the table when it is not installed: the
+/// other name it gives, then the common font of its kind, as Word has it.
+fn stand_ins(package: &Package, part: &str) -> HashMap<String, Vec<String>> {
+    let mut found = HashMap::new();
+    let text = package.text(part);
+    let Some(document) = text.as_deref().and_then(package::parse) else {
+        return found;
+    };
+    for font in children(document.root_element(), "font").take(2_000) {
+        let value = |name: &str| attr_ns(package::child(font, name)?, "val");
+        let Some(name) = attr_ns(font, "name") else {
+            continue;
+        };
+        let mut names: Vec<String> = value("altName")
+            .unwrap_or("")
+            .split([',', ';'])
+            .map(|name| name.trim().to_string())
+            .filter(|name| !name.is_empty())
+            .collect();
+        names.extend(common_font(
+            value("family"),
+            value("panose1"),
+            value("pitch"),
+        ));
+        if !names.is_empty() {
+            found.insert(name.to_lowercase(), names);
+        }
+    }
+    found
+}
+
+/// The font everyone has of the kind a font table states.
+fn common_font(family: Option<&str>, panose: Option<&str>, pitch: Option<&str>) -> Option<String> {
+    let digit = |at: usize| u8::from_str_radix(panose?.get(at..at + 2)?, 16).ok();
+    let name = match (family, digit(0), digit(2)) {
+        (Some("modern"), ..) if pitch == Some("fixed") => "Courier New",
+        (Some("roman"), ..) | (Some("auto") | None, Some(2), Some(2..=10)) => "Times New Roman",
+        (Some("swiss"), ..) | (Some("auto") | None, Some(2), Some(11..=15)) => "Arial",
+        _ => return None,
+    };
+    Some(name.to_string())
+}
+
 /// The fonts saved in the document, from its font table.
 fn embedded_fonts(package: &Package, part: &str) -> EmbeddedFonts {
     let mut found = EmbeddedFonts::new();
@@ -293,8 +336,14 @@ impl Shared {
             .and_then(|part| package.text(&part))
             .map(|text| Settings::parse(&text))
             .unwrap_or_default();
-        let embedded = kind("fontTable")
-            .map(|part| embedded_fonts(&package, &part))
+        let font_table = kind("fontTable");
+        let embedded = font_table
+            .as_deref()
+            .map(|part| embedded_fonts(&package, part))
+            .unwrap_or_default();
+        let stand_ins = font_table
+            .as_deref()
+            .map(|part| stand_ins(&package, part))
             .unwrap_or_default();
         let background = settings.background.then(|| background_of(&text)).flatten();
         let stated_pages = package.text("docProps/app.xml").and_then(|text| {
@@ -313,7 +362,7 @@ impl Shared {
             })
             .flatten();
         Ok(Self {
-            fonts: Fonts::new(book, package.clone(), embedded),
+            fonts: Fonts::new(book, package.clone(), embedded).with_stand_ins(stand_ins),
             package,
             body,
             styles,
@@ -527,6 +576,16 @@ fn endnote_order(text: &str) -> Vec<(i64, u32)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_missing_font_gives_way_to_the_common_one_of_its_kind() {
+        let font = |family, panose| common_font(Some(family), Some(panose), Some("variable"));
+        assert_eq!(font("swiss", "").as_deref(), Some("Arial"));
+        let serif = font("auto", "02020603050405020304");
+        assert_eq!(serif.as_deref(), Some("Times New Roman"));
+        assert_eq!(font("auto", "00000000000000000000"), None);
+        assert_eq!(font("script", "0é"), None);
+    }
 
     #[test]
     fn a_font_key_is_its_guid_from_the_end() {

@@ -413,9 +413,14 @@ pub fn children<'a>(node: Node<'a>, name: &'static str) -> impl Iterator<Item = 
         .filter(move |child| child.is_element() && child.tag_name().name() == name)
 }
 
-/// An attribute by local name, read as a number.
+/// An attribute by local name, read as a number. Files of the strict kind
+/// write shares as `15%`, which others count in thousandths of a percent.
 pub fn number(node: Node<'_>, name: &str) -> Option<f32> {
-    node.attribute(name)?.trim().parse().ok()
+    let value = node.attribute(name)?.trim();
+    match value.strip_suffix('%') {
+        Some(share) => share.parse::<f32>().ok().map(|share| share * 1000.0),
+        None => value.parse().ok(),
+    }
 }
 
 /// An on or off attribute.

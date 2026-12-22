@@ -869,7 +869,13 @@ pub fn apply_rpr(rpr: &mut RPr, tag: &Tag<'_>, theme: &Palette) {
         }
         "spacing" => rpr.spacing = twips(tag, "val"),
         "position" => rpr.position = tag.num("val").map(|v| v / 2.0),
-        "w" => rpr.scale = tag.num("val").map(|v| (v / 100.0).clamp(0.2, 6.0)),
+        "w" => {
+            let share = tag.attr("val").and_then(|v| {
+                let share = v.trim().trim_end_matches('%').parse::<f32>().ok()?;
+                share.is_finite().then_some(share)
+            });
+            rpr.scale = share.map(|v| (v / 100.0).clamp(0.2, 6.0));
+        }
         "rtl" => rpr.rtl = Some(tag.on("val")),
         "cs" => rpr.force_cs = Some(tag.on("val")),
         "del" | "moveFrom" => rpr.deleted = true,
@@ -1388,8 +1394,8 @@ pub fn parse_tcpr(reader: &mut Reader<'_>, theme: &Palette) -> TcPr {
             "noWrap" => pr.no_wrap = tag.on("val"),
             "textDirection" => {
                 pr.turn = match tag.attr("val").as_deref() {
-                    Some("btLr") => Turn::Left,
-                    Some("tbRl" | "tbRlV" | "tbLrV") => Turn::Right,
+                    Some("btLr" | "lr") => Turn::Left,
+                    Some("tbRl" | "tbRlV" | "tbLrV" | "rl" | "rlV" | "lrV") => Turn::Right,
                     _ => Turn::None,
                 }
             }

@@ -70,7 +70,7 @@ impl<'a> Tag<'a> {
     /// An attribute as a number; hexadecimal colour values do not parse.
     pub fn num(&self, key: &str) -> Option<f32> {
         let value = self.attr(key)?;
-        let number: f32 = value.trim().parse().ok()?;
+        let number = value.trim().parse().ok().or_else(|| measured(&value))?;
         number.is_finite().then_some(number)
     }
 
@@ -81,6 +81,7 @@ impl<'a> Tag<'a> {
             .parse::<i64>()
             .ok()
             .or_else(|| value.parse::<f64>().ok().map(|v| v as i64))
+            .or_else(|| measured(value).map(|v| v.round() as i64))
     }
 
     /// An on/off attribute (`w:val`), true when absent or not false.
@@ -315,8 +316,34 @@ pub fn unescape(raw: &str) -> Cow<'_, str> {
     Cow::Owned(out)
 }
 
+/// A length with its unit in twips, and a share in fiftieths of a percent:
+/// files of the strict kind write `72pt` and `50%` for 1440 and 2500.
+fn measured(value: &str) -> Option<f32> {
+    let value = value.trim();
+    let units = [
+        ("pt", 20.0),
+        ("in", 1440.0),
+        ("cm", 1440.0 / 2.54),
+        ("mm", 144.0 / 2.54),
+        ("pc", 240.0),
+        ("pi", 240.0),
+        ("%", 50.0),
+    ];
+    let (number, twips) = units
+        .iter()
+        .find_map(|(unit, twips)| Some((value.strip_suffix(unit)?, twips)))?;
+    Some(number.trim().parse::<f32>().ok()? * twips)
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn lengths_may_have_units() {
+        assert_eq!(super::measured("72pt"), Some(1440.0));
+        assert_eq!(super::measured("50%"), Some(2500.0));
+        assert_eq!(super::measured("a5"), None);
+    }
+
     use super::*;
 
     #[test]
