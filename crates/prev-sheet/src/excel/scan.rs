@@ -430,15 +430,17 @@ pub(crate) fn parse_head(buf: &[u8]) -> Head {
                 let width = attr(tag.attrs, b"width")
                     .and_then(parse_f64)
                     .or(hidden.then_some(0.0));
-                if let (Some(first), Some(last), Some(width)) = (first, last, width) {
-                    if first >= 1 && last >= first && first <= MAX_COLUMNS {
-                        head.columns.push(ColumnSpec {
-                            first: first - 1,
-                            last: last.min(MAX_COLUMNS) - 1,
-                            width: width as f32,
-                            hidden,
-                        });
-                    }
+                if let (Some(first), Some(last), Some(width)) = (first, last, width)
+                    && first >= 1
+                    && last >= first
+                    && first <= MAX_COLUMNS
+                {
+                    head.columns.push(ColumnSpec {
+                        first: first - 1,
+                        last: last.min(MAX_COLUMNS) - 1,
+                        width: width as f32,
+                        hidden,
+                    });
                 }
             }
             _ => {}

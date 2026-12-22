@@ -1861,7 +1861,9 @@ impl SheetWindow {
         }
         let area = viewer.area();
         if area.cells() > 1 {
-            let tall = area.bottom - area.top + 1;
+            // The names that go with whole columns are not a row of them.
+            let names = Row::from(viewer.named() && area.top == 0 && area.bottom > 0);
+            let tall = area.bottom - area.top + 1 - names;
             let wide = u64::from(area.right - area.left) + 1;
             parts.push(crate::fl!(
                 "sheet-selection-size",

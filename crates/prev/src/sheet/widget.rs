@@ -1135,6 +1135,8 @@ impl<Message> Grid<'_, Message> {
             .enumerate()
             .map(|(at, line)| measure::width(line, SIZE, at == 0))
             .fold(0.0, f32::max)
+            // The widths are of the cells' font, and labels are set wider.
+            .mul_add(1.06, 0.0)
             .min(most);
         let (width, height) = (widest.ceil() + 24.0, lines.len() as f32 * LINE + 10.0);
         let x = slot
