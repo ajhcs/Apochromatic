@@ -221,6 +221,15 @@ impl ParquetSheet {
         Ok(())
     }
 
+    /// A small file is read sooner than threads are started.
+    fn threads(&self) -> usize {
+        if self.store.source.len() < 1 << 20 {
+            1
+        } else {
+            workers()
+        }
+    }
+
     /// Whether reading this column takes more than looking into memory.
     fn cold(&self, node: &Node, rows: &Range<Row>) -> bool {
         let (from, to) = node.leaves();
@@ -401,7 +410,7 @@ impl Sheet for ParquetSheet {
         }
         let nodes = &nodes[columns.clone()];
         let cold = nodes.iter().filter(|node| self.cold(node, &rows)).count();
-        let strips = in_parallel(nodes.len(), workers().min(cold), cancel, |at| {
+        let strips = in_parallel(nodes.len(), self.threads().min(cold), cancel, |at| {
             self.column(&nodes[at], &rows, cancel)
         })?;
         for (at, row) in rows.clone().enumerate() {
@@ -433,7 +442,7 @@ impl Sheet for ParquetSheet {
         let mut start = 0;
         while start < footer.rows && !nodes.is_empty() {
             let rows = start..footer.rows.min(start + STRIPE);
-            let hits = in_parallel(nodes.len(), workers(), cancel, |at| {
+            let hits = in_parallel(nodes.len(), self.threads(), cancel, |at| {
                 let (column, node) = nodes[at];
                 self.search(node, column, &rows, &matcher, cancel)
             })?;
