@@ -12,6 +12,10 @@ use crate::{Cancel, Error, Kind, Result};
 /// Seconds in a day.
 pub(crate) const DAY: i64 = 86_400;
 
+pub(crate) const MONTHS: [&str; 12] = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+
 /// Year, month and day of a day counted from 1970-01-01, by the calendar of
 /// today carried back without limit.
 pub(crate) fn civil(days: i64) -> (i64, u32, u32) {
@@ -42,6 +46,11 @@ pub(crate) fn days_of(year: i64, month: u32, day: u32) -> i64 {
 pub(crate) fn write_date(days: i64, out: &mut String) {
     let (year, month, day) = civil(days);
     let _ = write!(out, "{year:04}-{month:02}-{day:02}");
+}
+
+/// `Mar 2024`
+pub(crate) fn write_month(year: i64, month: u32, out: &mut String) {
+    let _ = write!(out, "{} {year}", MONTHS[month.clamp(1, 12) as usize - 1]);
 }
 
 /// `13:45:10`, and the fraction with as many digits as it needs of 3, 6, 9.

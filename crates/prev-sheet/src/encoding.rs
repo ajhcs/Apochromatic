@@ -11,7 +11,6 @@ pub(crate) struct Text(Option<EncodingRef>);
 
 impl Text {
     pub const UNKNOWN: Self = Self(None);
-    #[cfg(test)]
     pub const UTF_8: Self = Self(Some(encoding::all::UTF_8));
 
     /// By the names programs use. `None` for one that is not known.

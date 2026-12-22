@@ -54,6 +54,34 @@ pub(crate) trait Records: Send + Sync {
     }
 }
 
+/// The rows of a file where each has `width` bytes and the first is at
+/// `start`. All of `rows` are known to be there.
+pub(crate) fn fixed_rows(
+    source: &Source,
+    start: u64,
+    width: usize,
+    rows: Range<Row>,
+    cancel: &Cancel,
+    each: &mut dyn FnMut(Row, &[u8]) -> Result<()>,
+) -> Result<Row> {
+    let mut bytes = Vec::new();
+    let mut row = rows.start;
+    while row < rows.end {
+        cancel.check()?;
+        let count = (rows.end - row).min((CHUNK / width.max(1)).max(1) as u64);
+        bytes.resize(count as usize * width, 0);
+        let at = start + row * width as u64;
+        if source.read_at(at, &mut bytes)? != bytes.len() {
+            return Err(Error::Changed);
+        }
+        for bytes in bytes.chunks_exact(width.max(1)) {
+            each(row, bytes)?;
+            row += 1;
+        }
+    }
+    Ok(rows.end)
+}
+
 pub(crate) struct RecordSheet<R> {
     records: R,
     layout: Arc<Layout>,

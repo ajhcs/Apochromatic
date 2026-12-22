@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
 
 use dictionary::{Dictionary, Packing, double};
 
-use crate::records::{CHUNK, RecordSheet, Records};
+use crate::records::{CHUNK, RecordSheet, Records, fixed_rows};
 use crate::source::Source;
 use crate::values::name_of;
 use crate::{Cancel, Count, Error, Field, Kind, NamedSheet, Result, Row};
@@ -368,32 +368,6 @@ impl Sav {
     fn gap(&self) -> u64 {
         EVERY / self.about.elements as u64 + 1
     }
-
-    fn plain_rows(
-        &self,
-        rows: Range<Row>,
-        cancel: &Cancel,
-        each: &mut dyn FnMut(Row, &[u8]) -> Result<()>,
-    ) -> Result<Row> {
-        let width = self.width();
-        let end = rows.end.min(self.counted().unwrap_or(0));
-        let mut bytes = Vec::new();
-        let mut row = rows.start;
-        while row < end {
-            cancel.check()?;
-            let count = (end - row).min((CHUNK / width).max(1) as u64);
-            bytes.resize(count as usize * width, 0);
-            let at = self.data.start + row * width as u64;
-            if self.source.read_at(at, &mut bytes)? != bytes.len() {
-                return Err(Error::Changed);
-            }
-            for bytes in bytes.chunks_exact(width) {
-                each(row, bytes)?;
-                row += 1;
-            }
-        }
-        Ok(end)
-    }
 }
 
 impl Records for Sav {
@@ -469,7 +443,9 @@ impl Records for Sav {
         each: &mut dyn FnMut(Row, &[u8]) -> Result<()>,
     ) -> Result<Row> {
         if self.about.packing == Packing::None {
-            return self.plain_rows(rows, cancel, each);
+            let rows = rows.start..rows.end.min(self.counted().unwrap_or(0));
+            let (start, width) = (self.data.start, self.width());
+            return fixed_rows(&self.source, start, width, rows, cancel, each);
         }
         let known = self.counted().or(self.about.rows).unwrap_or(u64::MAX);
         let end = rows.end.min(known);

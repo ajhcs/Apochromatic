@@ -7,15 +7,12 @@ use std::fmt::Write;
 use std::sync::Arc;
 
 use crate::encoding::Text;
-use crate::values::{DAY, write_date, write_f64, write_padded, write_time};
+use crate::values::{DAY, MONTHS, write_date, write_f64, write_month, write_padded, write_time};
 use crate::{Field, Kind};
 
 /// Days from 1970-01-01 back to 1582-10-14, where SPSS counts seconds from.
 const FIRST_DAY: i64 = -141_428;
 
-const MONTHS: [&str; 12] = [
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-];
 const WEEKDAYS: [&str; 7] = [
     "Sunday",
     "Monday",
@@ -120,7 +117,6 @@ impl Format {
         let days = seconds.div_euclid(DAY) + FIRST_DAY;
         let of_day = seconds.rem_euclid(DAY);
         let (year, month, _) = crate::values::civil(days);
-        let month_name = MONTHS[(month as usize).clamp(1, 12) - 1];
         match self.kind {
             21 | 25 | 40 => {
                 // A stretch of time, which may be below nothing or over a day.
@@ -144,9 +140,7 @@ impl Format {
             26 if (1.0..8.0).contains(&value) => out.push_str(WEEKDAYS[value as usize - 1]),
             27 if (1.0..13.0).contains(&value) => out.push_str(MONTHS[value as usize - 1]),
             26 | 27 => write_f64(value, out),
-            28 => {
-                let _ = write!(out, "{month_name} {year}");
-            }
+            28 => write_month(year, month, out),
             29 => {
                 let _ = write!(out, "{year} Q{}", month.div_ceil(3));
             }
