@@ -487,7 +487,7 @@ dialog-choose-picture = Bir görüntü seçin
 usage-help =
     Kullanım: Apochromatic [FILE]...
 
-    PDF'leri ve resimleri görüntüleyin ve düzenleyin. Dosyalar, çalışan Apochromatic'in
+    Her tür dosyayı açan görüntüleyici. Dosyalar, çalışan Apochromatic'in
     pencerelerinde açılır; Apochromatic gerekirse başlatılır.
 
     Seçenekler:
