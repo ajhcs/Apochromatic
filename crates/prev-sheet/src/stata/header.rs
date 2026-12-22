@@ -126,6 +126,8 @@ pub(super) struct Header {
     /// Bytes of a row.
     pub width: usize,
     pub rows: u64,
+    /// As many as the file says, which may be more than it has.
+    pub said: u64,
     pub data: u64,
     /// Where the first long text may be.
     pub long: Option<u64>,
@@ -299,6 +301,7 @@ fn older(r: &mut Reader<'_>) -> Result<Header> {
         labels,
     };
     let (data, width) = (r.at, lists.width());
+    let said = rows;
     let rows = rows_that_fit(rows, width, r.source.len().saturating_sub(data));
     r.at = data + rows * width;
     let mut tables = HashMap::new();
@@ -320,6 +323,7 @@ fn older(r: &mut Reader<'_>) -> Result<Header> {
         variables,
         width,
         rows,
+        said,
         data,
         long: None,
     })
@@ -486,6 +490,7 @@ fn newer(r: &mut Reader<'_>) -> Result<Header> {
         variables,
         width,
         rows: fit,
+        said: rows,
         data,
         long,
     })

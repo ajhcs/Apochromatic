@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 
 use prev_sheet::{
     Block, Cancel, Column, Count, DelimitedOptions, Hit, NamedSheet, Query, Sheet, open_delimited,
-    open_dta, open_parquet, open_sav,
+    open_dta, open_parquet, open_por, open_sav,
 };
 
 fn main() {
@@ -139,6 +139,7 @@ fn sheets(path: &Path) -> prev_sheet::Result<Vec<NamedSheet>> {
     match ending.as_ref().and_then(|ending| ending.to_str()) {
         Some("parquet") => open_parquet(path),
         Some("sav" | "zsav") => open_sav(path),
+        Some("por") => open_por(path),
         Some("dta") => open_dta(path),
         _ => Ok(vec![NamedSheet {
             name: String::new(),

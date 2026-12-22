@@ -36,6 +36,12 @@ pub(crate) trait Records: Send + Sync {
         Ok(())
     }
 
+    /// What to say if there are fewer rows than there should be, once they are
+    /// counted.
+    fn shortfall(&self) -> Option<String> {
+        None
+    }
+
     /// Calls `each` with the rows of `rows` in order and returns the row after
     /// the last there is.
     fn rows(
@@ -52,6 +58,10 @@ pub(crate) trait Records: Send + Sync {
     fn piece(&self) -> u64 {
         (4 << 20) / self.width().max(1) as u64 + 1
     }
+}
+
+pub(crate) fn too_few(rows: u64, said: u64) -> String {
+    format!("the file is damaged: it should have {said} rows and has {rows}")
 }
 
 /// The rows of a file where each has `width` bytes and the first is at
@@ -147,7 +157,10 @@ impl<R: Records> Sheet for RecordSheet<R> {
         self.records.source().check()?;
         self.records.map(cancel, &mut || progress(&self.shape()))?;
         progress(&self.shape());
-        Ok(())
+        // The rows there are can still be read.
+        self.records
+            .shortfall()
+            .map_or(Ok(()), |what| Err(Error::Damaged(what)))
     }
 
     fn read(

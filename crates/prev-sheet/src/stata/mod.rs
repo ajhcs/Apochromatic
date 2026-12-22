@@ -18,7 +18,7 @@ use std::sync::Arc;
 use header::{Header, Holds, Shown};
 use long::LongTexts;
 
-use crate::records::{RecordSheet, Records, fixed_rows};
+use crate::records::{RecordSheet, Records, fixed_rows, too_few};
 use crate::source::Source;
 use crate::values::{
     DAY, days_of, name_of, write_date, write_f32, write_f64, write_month, write_padded, write_time,
@@ -135,6 +135,11 @@ impl Records for Dta {
 
     fn count(&self) -> Count {
         Count::Exact(self.about.rows)
+    }
+
+    fn shortfall(&self) -> Option<String> {
+        let (rows, said) = (self.about.rows, self.about.said);
+        (rows < said && self.about.width > 0).then(|| too_few(rows, said))
     }
 
     fn rows(

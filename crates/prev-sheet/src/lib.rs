@@ -8,6 +8,7 @@ mod block;
 mod delimited;
 mod encoding;
 mod excel;
+mod marks;
 mod parquet;
 mod records;
 mod source;
@@ -26,7 +27,7 @@ pub use block::{Block, Cell, Kind};
 pub use delimited::{DelimitedOptions, Encoding, open_delimited};
 pub use excel::{SheetInfo, SheetKind, Unshown, Visibility, Workbook, open_workbook};
 pub use parquet::open_parquet;
-pub use spss::open_sav;
+pub use spss::{open_por, open_sav};
 pub use stata::open_dta;
 pub use style::{Align, Borders, Edge, Rgb, Style, StyleId, VerticalAlign};
 

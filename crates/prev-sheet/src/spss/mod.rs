@@ -8,16 +8,19 @@
 //! are kept every so many values, as for text files.
 
 mod dictionary;
+mod portable;
 mod variable;
 
 use std::ops::Range;
 use std::path::Path;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+pub use portable::open_por;
 
 use dictionary::{Dictionary, Packing, double};
 
-use crate::records::{CHUNK, RecordSheet, Records, fixed_rows};
+use crate::marks::{Marks, Walk};
+use crate::records::{CHUNK, RecordSheet, Records, fixed_rows, too_few};
 use crate::source::Source;
 use crate::values::name_of;
 use crate::{Cancel, Count, Error, Field, Kind, NamedSheet, Result, Row};
@@ -42,7 +45,6 @@ pub fn open_sav(path: &Path) -> Result<Vec<NamedSheet>> {
 /// next, and where the next value that is not in a code lies.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Place {
-    row: Row,
     codes: u64,
     next: u8,
     value: u64,
@@ -52,12 +54,10 @@ struct Sav {
     source: Source,
     about: Dictionary,
     data: Data,
-    marks: RwLock<Vec<Place>>,
-    /// Rows once they are counted, else `u64::MAX`.
-    total: AtomicU64,
-    /// How far into the data the map reaches.
-    reached: AtomicU64,
-    building: Mutex<()>,
+    /// Not used by a file that is not packed, whose rows are of one size.
+    marks: Marks<Place>,
+    /// Rows of such a file.
+    plain: Option<u64>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -265,7 +265,6 @@ impl<'a> Unpacker<'a> {
         }
     }
 
-    /// Reads a row into `row`. False if there is no whole one.
     fn row(&mut self, row: &mut [u8]) -> Result<bool> {
         let about = &self.sav.about;
         for element in row.as_chunks_mut::<8>().0 {
@@ -292,12 +291,10 @@ impl<'a> Unpacker<'a> {
                 code => number(f64::from(code) - about.bias),
             };
         }
-        self.place.row += 1;
         Ok(true)
     }
 
-    /// Passes over a row.
-    fn skip(&mut self) -> Result<bool> {
+    fn pass(&mut self) -> Result<bool> {
         let mut left = self.sav.about.elements;
         while left > 0 {
             // Eight codes at once where that fits.
@@ -322,7 +319,6 @@ impl<'a> Unpacker<'a> {
         if self.place.value > self.sav.data.len {
             return Ok(false);
         }
-        self.place.row += 1;
         Ok(true)
     }
 }
@@ -332,41 +328,43 @@ impl Sav {
         let about = dictionary::read(&source)?;
         let data = Data::open(&source, &about)?;
         let width = about.elements as u64 * 8;
-        let total = if about.packing == Packing::None {
+        let plain = (about.packing == Packing::None).then(|| {
             // The file cannot hold more than its size allows.
             let fit = data.len / width;
             about.rows.map_or(fit, |rows| rows.min(fit))
-        } else {
-            u64::MAX
+        });
+        let first = Place {
+            codes: 0,
+            next: 8,
+            value: 0,
         };
         Ok(Self {
+            marks: Marks::new(first, EVERY / about.elements as u64 + 1, data.len),
             source,
             about,
             data,
-            marks: RwLock::new(vec![Place {
-                row: 0,
-                codes: 0,
-                next: 8,
-                value: 0,
-            }]),
-            total: AtomicU64::new(total),
-            reached: AtomicU64::new(0),
-            building: Mutex::new(()),
+            plain,
         })
     }
+}
 
-    fn counted(&self) -> Option<u64> {
-        Some(self.total.load(Ordering::Acquire)).filter(|&total| total != u64::MAX)
+impl Walk for Unpacker<'_> {
+    type Place = Place;
+
+    fn place(&self) -> Place {
+        self.place
     }
 
-    fn nearest(&self, row: Row) -> Place {
-        let marks = self.marks.read().unwrap_or_else(PoisonError::into_inner);
-        marks[marks.partition_point(|mark| mark.row <= row).max(1) - 1]
+    fn reached(&self) -> u64 {
+        self.place.value
     }
 
-    /// Rows between marks, one at least.
-    fn gap(&self) -> u64 {
-        EVERY / self.about.elements as u64 + 1
+    fn skip(&mut self) -> Result<bool> {
+        self.pass()
+    }
+
+    fn read(&mut self, row: &mut [u8]) -> Result<bool> {
+        self.row(row)
     }
 }
 
@@ -384,56 +382,34 @@ impl Records for Sav {
     }
 
     fn count(&self) -> Count {
-        if let Some(total) = self.counted() {
-            return Count::Exact(total);
-        }
-        let last = self.nearest(Row::MAX);
-        let guess = self.about.rows.unwrap_or_else(|| {
+        match self.plain {
+            Some(rows) => Count::Exact(rows),
             // Two bytes for each value until some rows have been seen.
-            let reached = self.reached.load(Ordering::Relaxed);
-            if last.row > 0 && reached > 0 {
-                let rows = u128::from(last.row) * u128::from(self.data.len);
-                (rows / u128::from(reached)) as u64
-            } else {
-                self.data.len / (self.about.elements as u64 * 2)
+            None => {
+                let usual = self.about.elements as u64 * 2;
+                self.marks.count(self.about.rows, usual)
             }
-        });
-        Count::Estimate(guess.max(last.row))
+        }
     }
 
     fn progress(&self) -> f32 {
-        if self.counted().is_some() {
-            return 1.0;
-        }
-        self.reached.load(Ordering::Relaxed) as f32 / self.data.len.max(1) as f32
+        self.plain.map_or_else(|| self.marks.progress(), |_| 1.0)
     }
 
     fn map(&self, cancel: &Cancel, tick: &mut dyn FnMut()) -> Result<()> {
-        let _building = lock(&self.building);
-        if self.counted().is_some() {
+        if self.plain.is_some() {
             return Ok(());
         }
-        let gap = self.gap();
-        let limit = self.about.rows.unwrap_or(u64::MAX);
-        let mut unpacker = Unpacker::new(self, self.nearest(Row::MAX))?;
-        let mut last = std::time::Instant::now();
-        while unpacker.place.row < limit && unpacker.skip()? {
-            let place = unpacker.place;
-            if place.row.is_multiple_of(gap) {
-                cancel.check()?;
-                self.marks
-                    .write()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .push(place);
-                self.reached.store(place.value, Ordering::Relaxed);
-                if last.elapsed().as_millis() >= 100 {
-                    last = std::time::Instant::now();
-                    tick();
-                }
-            }
-        }
-        self.total.store(unpacker.place.row, Ordering::Release);
-        Ok(())
+        let walk = |place| Unpacker::new(self, place);
+        self.marks.map(self.about.rows, cancel, tick, walk)
+    }
+
+    fn shortfall(&self) -> Option<String> {
+        let Count::Exact(rows) = self.count() else {
+            return None;
+        };
+        let said = self.about.rows.filter(|&said| said > rows)?;
+        Some(too_few(rows, said))
     }
 
     fn rows(
@@ -442,34 +418,14 @@ impl Records for Sav {
         cancel: &Cancel,
         each: &mut dyn FnMut(Row, &[u8]) -> Result<()>,
     ) -> Result<Row> {
-        if self.about.packing == Packing::None {
-            let rows = rows.start..rows.end.min(self.counted().unwrap_or(0));
-            let (start, width) = (self.data.start, self.width());
-            return fixed_rows(&self.source, start, width, rows, cancel, each);
+        let width = self.width();
+        if let Some(plain) = self.plain {
+            let rows = rows.start..rows.end.min(plain);
+            return fixed_rows(&self.source, self.data.start, width, rows, cancel, each);
         }
-        let known = self.counted().or(self.about.rows).unwrap_or(u64::MAX);
-        let end = rows.end.min(known);
-        if rows.start >= end {
-            return Ok(end);
-        }
-        let mut unpacker = Unpacker::new(self, self.nearest(rows.start))?;
-        let mut row = vec![0; self.width()];
-        while unpacker.place.row < end {
-            let at = unpacker.place.row;
-            if at.is_multiple_of(64) {
-                cancel.check()?;
-            }
-            if at < rows.start {
-                if !unpacker.skip()? {
-                    return Ok(at);
-                }
-            } else if unpacker.row(&mut row)? {
-                each(at, &row)?;
-            } else {
-                return Ok(at);
-            }
-        }
-        Ok(end)
+        let rows = rows.start..rows.end.min(self.about.rows.unwrap_or(u64::MAX));
+        let walk = |place| Unpacker::new(self, place);
+        self.marks.rows(rows, width, cancel, each, walk)
     }
 
     fn write(&self, column: usize, row: &[u8], out: &mut String) -> Result<Kind> {
@@ -485,7 +441,7 @@ impl Records for Sav {
 
     fn piece(&self) -> u64 {
         // Marks lie at multiples of the gap.
-        self.gap() * 4
+        self.marks.gap() * 4
     }
 }
 
