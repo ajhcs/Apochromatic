@@ -105,8 +105,10 @@ Also for starting quickly, see docs/PREVIEW-PERFORMANCE.md:
   where it is, not from a copy in memory.
 - `iced_graphics/src/viewport.rs`: `latest_scale` tells the scale of a window
   that has just opened without a round through the event loop.
-- `iced_wgpu/src/window/compositor.rs`: Windows tries Vulkan alone before
-  all backends, and lists adapters only for a logger that wants them.
+- `iced_wgpu/src/window/compositor.rs`: Windows tries Direct3D 12 alone, then
+  Vulkan alone, before all backends, and lists adapters only for a logger that
+  wants them. Direct3D gives its memory back when the last document closes;
+  NVIDIA's Vulkan driver stays in the process with 20 MB and more.
 - `iced_wgpu/src/image/cache.rs`: the upload thread frees its buffers when
   it has nothing left to upload.
 
