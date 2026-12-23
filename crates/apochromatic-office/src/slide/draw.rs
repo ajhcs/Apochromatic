@@ -10,10 +10,10 @@ use super::shadow;
 use super::tile::{self, Tiling};
 use super::{Fonts, Link, Render, Target};
 use crate::color::{Palette, Theme};
-use crate::document::word_art;
+use crate::document::{math, word_art};
 use crate::effects::Effects;
 use crate::geometry;
-use crate::package::{self, Node, Package, Relations, attr_ns, child, number};
+use crate::package::{self, Node, Package, Relations, attr_ns, child, children, number};
 use crate::pdf::{Canvas, Pdf};
 use crate::types::{Affine, Color, EMU, GradientKind, Paint, Path, Point, Rect};
 use crate::{chart, table, text};
@@ -469,7 +469,8 @@ fn placeholders<'a>(tree: Node<'a>) -> Vec<Placeholder<'a>> {
 }
 
 /// The shapes in a tree, with alternative content settled: the fallback is
-/// preferred, since it uses only what every reader knows.
+/// preferred, since it uses only what every reader knows. For equations it
+/// is a picture of them, so those are taken as written.
 fn shapes<'a>(tree: Node<'a>) -> Vec<Node<'a>> {
     let mut found = Vec::new();
     collect_shapes(tree, &mut found, 0);
@@ -480,7 +481,10 @@ fn collect_shapes<'a>(tree: Node<'a>, found: &mut Vec<Node<'a>>, depth: u32) {
     for node in tree.children().filter(|node| node.is_element()) {
         if node.tag_name().name() == "AlternateContent" {
             if depth < 4 {
-                let branch = child(node, "Fallback").or_else(|| child(node, "Choice"));
+                let branch = children(node, "Choice")
+                    .find(|choice| math::is_in(*choice))
+                    .or_else(|| child(node, "Fallback"))
+                    .or_else(|| child(node, "Choice"));
                 if let Some(branch) = branch {
                     collect_shapes(branch, found, depth + 1);
                 }

@@ -88,13 +88,23 @@ fn draw_marks(
     }
 }
 
-fn draw_mark(
-    shared: &Shared,
-    pdf: &mut Pdf,
-    canvas: &mut Canvas,
-    mark: &Mark,
-    links: &mut Vec<Found>,
-) {
+/// Draws an equation set by [`super::math`].
+pub fn equation(canvas: &mut Canvas, items: &[Item]) {
+    for item in items {
+        match &item.mark {
+            Mark::Placed { items, to, .. } if to.0.iter().all(|v| v.is_finite()) => {
+                canvas.save();
+                canvas.transform(*to);
+                equation(canvas, items);
+                canvas.restore();
+            }
+            mark => draw_plain(canvas, mark),
+        }
+    }
+}
+
+/// Draws letters or a line.
+fn draw_plain(canvas: &mut Canvas, mark: &Mark) {
     match mark {
         Mark::Glyphs {
             face,
@@ -113,8 +123,6 @@ fn draw_mark(
                 }
             }
         }
-        // Drawn with those around it.
-        Mark::Rect { .. } => {}
         Mark::Line {
             from,
             to,
@@ -138,6 +146,21 @@ fn draw_mark(
                 canvas.stroke(&path, &solid(*color, width, &pattern));
             }
         }
+        _ => {}
+    }
+}
+
+fn draw_mark(
+    shared: &Shared,
+    pdf: &mut Pdf,
+    canvas: &mut Canvas,
+    mark: &Mark,
+    links: &mut Vec<Found>,
+) {
+    match mark {
+        Mark::Glyphs { .. } | Mark::Line { .. } => draw_plain(canvas, mark),
+        // Drawn with those around it.
+        Mark::Rect { .. } => {}
         Mark::Drawing {
             drawing,
             rect,

@@ -11,8 +11,8 @@ The first version of Apochromatic that sets out to open everything.
 ### Added
 
 - **PowerPoint** (`.pptx`, `.pptm`, `.ppsx`, `.ppsm`, `.potx`, `.potm`)
-  with charts, SmartArt, tables, patterns, 3-D bevels, pictures in old
-  Windows formats, and the fonts a deck carries. Each slide is drawn when
+  with charts, SmartArt, tables, equations, patterns, 3-D bevels, pictures
+  in old Windows formats, and the fonts a deck carries. Each slide is drawn when
   it is first shown, so a large deck opens as fast as a small one.
 - **Word** (`.docx`, `.docm`, `.dotx`, `.dotm`), laid out into pages with
   styles, numbering, sections, columns, notes, equations, floating tables

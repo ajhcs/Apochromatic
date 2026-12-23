@@ -905,6 +905,37 @@ mod tests {
     }
 
     #[test]
+    fn equations_are_drawn_as_written_and_not_as_their_picture() {
+        let math = r#"xmlns:a14="http://schemas.microsoft.com/office/drawing/2010/main" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math""#;
+        let shape = |fill: &str, text: &str| {
+            format!(
+                r#"<p:sp><p:nvSpPr><p:cNvPr id="2" name="s"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="2540000" cy="1270000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>{fill}</p:spPr><p:txBody><a:bodyPr/><a:p>{text}</a:p></p:txBody></p:sp>"#
+            )
+        };
+        let half = r#"<m:oMath><m:f><m:num><m:r><a:rPr sz="2000"><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill></a:rPr><m:t>1</m:t></m:r></m:num><m:den><m:r><m:t>4</m:t></m:r></m:den></m:f></m:oMath>"#;
+        let slide = |inner: &str| {
+            let written = shape("", &format!("<a14:m {math}>{inner}</a14:m>"));
+            let picture = shape(
+                r#"<a:solidFill><a:srgbClr val="00FF00"/></a:solidFill>"#,
+                "<a:r><a:t> </a:t></a:r>",
+            );
+            format!(
+                r#"<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice Requires="a14">{written}</mc:Choice><mc:Fallback>{picture}</mc:Fallback></mc:AlternateContent></p:spTree></p:cSld>"#
+            )
+        };
+        let drawn_at = |inner: &str| {
+            let text = drawn(&slide(inner), &[]);
+            assert!(!text.contains("0 1 0 rg"), "the picture is not drawn");
+            // The line of the fraction, in the color of its letters.
+            assert!(text.contains("1 0 0 RG"));
+            text
+        };
+        let inline = drawn_at(half);
+        let alone = drawn_at(&format!("<m:oMathPara>{half}</m:oMathPara>"));
+        assert_ne!(inline, alone, "one alone is larger and in the middle");
+    }
+
+    #[test]
     fn a_control_shows_its_saved_picture() {
         let slide = r#"<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree><p:controls><mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice Requires="v"><p:control spid="1" r:id="rId9"/></mc:Choice><mc:Fallback><p:control r:id="rId9"><p:pic><p:nvPicPr><p:cNvPr id="5" name="c"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="635000" cy="635000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic></p:control></mc:Fallback></mc:AlternateContent></p:controls></p:cSld>"#;
         let rels = format!(
