@@ -2,6 +2,7 @@
 """Measures what the app holds while it does nothing (Windows 11).
 
     python scripts/idle-memory.py [--runs N] [--idle S] [--file F] [--map] EXE...
+    python scripts/idle-memory.py --steps FILE... -- EXE...
 
 Every run is hidden: no window shows, and settings, caches and the instance
 pipe are the run's own (see `hidden_run` in apochromatic-store). The number
@@ -9,6 +10,10 @@ that counts is the private working set, which Task Manager lists as Memory.
 
 The builds take turns. The first round fills the caches and is not counted.
 With --map the largest pieces of the last run are listed too.
+
+With --steps one run opens the files one after another, each followed by a
+start window and the end of the document's window, and lists what is held at
+every step: what a closed document leaves behind.
 """
 import argparse
 import collections
@@ -86,6 +91,44 @@ def windows(pid):
     return sizes
 
 
+def app_windows(pid):
+    """The handles of the process's own windows, not of Windows' helpers."""
+    found = set()
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def each(window, _):
+        owner, area = wintypes.DWORD(), wintypes.RECT()
+        user32.GetWindowThreadProcessId(window, ctypes.byref(owner))
+        if owner.value == pid:
+            user32.GetClientRect(window, ctypes.byref(area))
+            if area.right > 200:
+                found.add(window)
+        return True
+
+    user32.EnumWindows(each, 0)
+    return found
+
+
+def threads(pid):
+    """How many threads the process has."""
+
+    class Entry(ctypes.Structure):
+        _fields_ = [
+            (name, wintypes.DWORD)
+            for name in ("size", "usage", "thread", "owner", "base", "delta", "flags")
+        ]
+
+    kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    snapshot = wintypes.HANDLE(kernel32.CreateToolhelp32Snapshot(4, 0))
+    entry, count = Entry(size=ctypes.sizeof(Entry)), 0
+    more = kernel32.Thread32First(snapshot, ctypes.byref(entry))
+    while more:
+        count += entry.owner == pid
+        more = kernel32.Thread32Next(snapshot, ctypes.byref(entry))
+    kernel32.CloseHandle(snapshot)
+    return count
+
+
 def pieces(handle):
     """Private bytes in memory, by allocation."""
     found, names, address = collections.Counter(), {}, 0
@@ -137,6 +180,58 @@ def measure(exe, home, file, idle, want_map):
         app.wait()
 
 
+def until(done, what, seconds=20):
+    end = time.monotonic() + seconds
+    while not done():
+        if time.monotonic() > end:
+            raise SystemExit(f"no {what} after {seconds} s")
+        time.sleep(0.05)
+
+
+def steps(exe, home, files, idle, want_map):
+    """Opens and closes the files in one process, measuring in between."""
+    env = dict(os.environ, APOCHROMATIC_HIDDEN=home)
+    quiet = dict(env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def report(what):
+        time.sleep(idle)
+        if app.poll() is not None:
+            raise SystemExit(f"{exe} ended with {app.returncode}")
+        found = counters(int(app._handle))
+        print(
+            f"  {found.private_working / MB:8.1f} {found.commit / MB:8.1f}"
+            f" {found.peak / MB:8.1f} {threads(app.pid):8}  {what}",
+            flush=True,
+        )
+
+    def hand_over(*paths):
+        """Opens the files, or a start window, and gives the new window."""
+        before = app_windows(app.pid)
+        subprocess.run([exe, *paths], timeout=20, check=True, **quiet)
+        until(lambda: app_windows(app.pid) - before, "window")
+        return (app_windows(app.pid) - before).pop()
+
+    app = subprocess.Popen([exe], **quiet)
+    try:
+        print(f"{exe}\n  {'memory':>8} {'commit':>8} {'peak':>8} {'threads':>8}  MB")
+        until(lambda: app_windows(app.pid), "window")
+        report("start window")
+        for file in files:
+            document = hand_over(file)
+            report(f"open: {os.path.basename(file)}")
+            hand_over()
+            user32.PostMessageW(wintypes.HWND(document), 0x10, 0, 0)  # WM_CLOSE
+            until(lambda: document not in app_windows(app.pid), "end of the window")
+            report("closed, start window")
+        if want_map:
+            for size, name in pieces(int(app._handle))[:24]:
+                print(f"    {size / MB:7.2f} MB  {name or 'heap, stacks, bitmaps'}")
+    finally:
+        # Only the process started here.
+        app.kill()
+        app.wait()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("builds", nargs="+")
@@ -144,6 +239,7 @@ def main():
     parser.add_argument("--idle", type=float, default=8)
     parser.add_argument("--file")
     parser.add_argument("--map", action="store_true")
+    parser.add_argument("--steps", nargs="+", metavar="FILE")
     options = parser.parse_args()
     options.builds = [os.path.abspath(build) for build in options.builds]
     for build in options.builds:
@@ -151,6 +247,12 @@ def main():
         with open(build, "rb") as program:
             if b"APOCHROMATIC_HIDDEN" not in program.read():
                 raise SystemExit(f"{build} cannot run hidden")
+    if options.steps:
+        for build in options.builds:
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+                files = [os.path.abspath(file) for file in options.steps]
+                steps(build, folder, files, options.idle, options.map)
+        return
     results = {build: collections.defaultdict(list) for build in options.builds}
     last = {}
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
