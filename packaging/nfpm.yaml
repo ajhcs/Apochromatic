@@ -16,11 +16,11 @@ vendor: ajhcs
 homepage: https://github.com/ajhcs/Apochromatic
 license: AGPL-3.0-or-later
 description: |-
-  View, mark up and sign PDFs and images
-  Apochromatic is a document and image viewer and editor similar to macOS
-  Preview: PDF reading, markup, forms, signatures, redaction and page
-  editing, photo editing with metadata kept, and drag and drop with other
-  apps.
+  Universal File Viewer
+  Apochromatic opens documents, slides, spreadsheets, books, photos and
+  code in one app: PDF reading, markup, forms, signatures, redaction and
+  page editing, photo editing with metadata kept, and drag and drop with
+  other apps.
 
 contents:
   - src: ./stage/usr/

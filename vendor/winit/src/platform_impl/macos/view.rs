@@ -524,7 +524,7 @@ declare_class!(
             self.update_modifiers(event, true);
         }
 
-        // prev: the menu bar's Cut, Copy, Paste and Select All take their
+        // Apochromatic: the menu bar's Cut, Copy, Paste and Select All take their
         // keys before the view sees them; these hand the keys on, so the
         // application handles them as it does without a menu.
         #[method(cut:)]
@@ -807,7 +807,7 @@ declare_class!(
 );
 
 impl WinitView {
-    /// prev: sends the application Command and `character` (virtual key
+    /// Apochromatic: sends the application Command and `character` (virtual key
     /// `key_code`), for an edit command from the menu bar. When the menu
     /// item's key equivalent chose it, that key press is the current
     /// event and goes on as it is; chosen with the mouse, a press and

@@ -1,5 +1,4 @@
-//! Material Design 3 Expressive for iced: color scheme, type, icons,
-//! shapes, motion and components, with the desktop's accent and light or
+//! Flat controls for iced: color scheme, type, icons and components, with the desktop's accent and light or
 //! dark preference. Shared by Scramble Tools apps.
 
 pub mod appearance;
@@ -8,10 +7,7 @@ pub mod component;
 pub mod desktop;
 pub mod dir;
 pub mod dropdown;
-pub mod enter;
-pub mod field;
 pub mod font;
-pub mod glass;
 pub mod icon;
 pub mod input;
 pub mod labels;
@@ -19,7 +15,6 @@ pub mod motion;
 pub mod omarchy;
 pub mod popover;
 pub mod probe;
-mod refract;
 pub mod resize;
 pub mod scheme;
 pub mod smooth;
@@ -32,19 +27,11 @@ pub use font::{Type, aligned, aligned_to, styled};
 pub use icon::{Icon, icon};
 pub use scheme::Scheme;
 
-/// Opacity of the state layer drawn over an element in each state.
-pub mod state_layer {
-    pub const HOVERED: f32 = 0.08;
-    pub const FOCUSED: f32 = 0.10;
-    pub const PRESSED: f32 = 0.10;
-    pub const DRAGGED: f32 = 0.16;
-}
-
 /// The M3 corner radius scale.
 pub mod shape {
     use std::sync::atomic::{AtomicU32, Ordering};
 
-    /// Corner radius of dialogs and floating toolbars, from the settings;
+    /// Corner radius of dialogs, from the settings;
     /// M3's extra large by default.
     static SURFACE: AtomicU32 = AtomicU32::new(EXTRA_LARGE.to_bits());
 
@@ -57,41 +44,39 @@ pub mod shape {
     }
 
     pub const EXTRA_SMALL: f32 = 4.0;
+    /// Buttons, fields and rows.
     pub const SMALL: f32 = 8.0;
+    /// Menus and floating bars.
     pub const MEDIUM: f32 = 12.0;
-    pub const LARGE: f32 = 16.0;
     pub const EXTRA_LARGE: f32 = 28.0;
     pub const FULL: f32 = 1000.0;
 }
 
 pub mod elevation {
-    use iced::{Shadow, Vector};
+    use iced::{Color, Shadow, Vector};
 
-    use super::Scheme;
+    use super::{Scheme, faded};
 
-    /// The shadow for an M3 elevation level, 0 to 5.
-    pub fn shadow(scheme: &Scheme, level: u8) -> Shadow {
-        let (offset, blur, alpha) = match level {
-            0 => return Shadow::default(),
-            1 => (1.0, 3.0, 0.15),
-            2 => (2.0, 6.0, 0.15),
-            3 => (4.0, 8.0, 0.15),
-            4 => (6.0, 10.0, 0.15),
-            _ => (8.0, 12.0, 0.15),
-        };
-        let alpha = if scheme.dark { alpha * 2.0 } else { alpha };
+    /// Under menus, dialogs and bars that lie over the document.
+    pub fn floating(scheme: &Scheme) -> Shadow {
         Shadow {
-            color: iced::Color {
-                a: alpha,
-                ..scheme.shadow
-            },
-            offset: Vector::new(0.0, offset),
-            blur_radius: blur,
+            color: faded(Color::BLACK, if scheme.dark { 0.4 } else { 0.12 }),
+            offset: Vector::new(0.0, 4.0),
+            blur_radius: 16.0,
+        }
+    }
+
+    /// Under a document's page.
+    pub fn page(scheme: &Scheme) -> Shadow {
+        Shadow {
+            color: faded(Color::BLACK, if scheme.dark { 0.3 } else { 0.15 }),
+            offset: Vector::new(0.0, 2.0),
+            blur_radius: 6.0,
         }
     }
 }
 
-/// `color` with the state layer for `opacity` of `layer` drawn over it.
+/// `color` with `layer` drawn over it at `opacity`.
 pub fn blend(color: iced::Color, layer: iced::Color, opacity: f32) -> iced::Color {
     let mix = |base: f32, over: f32| base + (over - base) * opacity;
     iced::Color {

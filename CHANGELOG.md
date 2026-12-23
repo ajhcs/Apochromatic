@@ -1,7 +1,68 @@
 # Changelog
 
-All notable changes to prev. Versions follow
+All notable changes to Apochromatic, and to prev, which it is a fork of,
+up to 2.5.0. Versions follow
 [Semantic Versioning](https://semver.org).
+
+## [Unreleased]
+
+The first version of Apochromatic that sets out to open everything.
+
+### Added
+
+- **PowerPoint** (`.pptx`, `.pptm`, `.ppsx`, `.ppsm`, `.potx`, `.potm`)
+  with charts, SmartArt, tables, patterns, 3-D bevels, pictures in old
+  Windows formats, and the fonts a deck carries. Each slide is drawn when
+  it is first shown, so a large deck opens as fast as a small one.
+- **Word** (`.docx`, `.docm`, `.dotx`, `.dotm`), laid out into pages with
+  styles, numbering, sections, columns, notes, equations, floating tables
+  and pictures, charts, and right-to-left and East Asian text.
+- **Spreadsheets and datasets**: Excel including `.xls` and `.xlsb`, CSV
+  and TSV of any size, Numbers, Parquet, SPSS and Stata, in a grid that
+  reads only the rows on screen.
+- **Keynote and Pages**, from iWork '08 to today's files.
+- **Books and web pages**: EPUB, MOBI, AZW, FictionBook and HTML, with
+  the cover as large as the page.
+- **PostScript, EPS, DjVu and TeX output** (`.dvi`).
+- **reStructuredText and AsciiDoc**, formatted and with their source, and
+  TeX source with its headings as contents.
+- Photoshop, JPEG XL, Farbfeld, comics, Mermaid and DICOM previews.
+- Fonts a file asks for but does not carry are matched from the installed
+  ones through an index kept between runs.
+
+### Changed
+
+- **A flat interface.** Solid bars, neutral greys and plain buttons take
+  the place of the glass look. Controls change in a single frame. The
+  Animations setting now covers only gliding while a document scrolls and
+  zooms, and the transparency setting is gone.
+- **Our own icons**, about 100 of them, take the place of Material Symbols.
+- Zoom and page fit are in the middle of the bar. Page layout, rotation,
+  hiding the toolbar and Settings are in the More menu, with their names.
+- The start window is plain, shows sooner and, on Windows, does not use
+  the graphics card. The card is let go when the last document closes.
+- On Windows a window draws its first frames on the CPU while the graphics
+  driver loads, so it shows without waiting for it.
+- Large photos show a first picture at once and sharpen when they are
+  zoomed. A camera RAW file shows the camera's own picture until it is
+  edited or exported.
+- PDFs, Office files, books and photos are sharp on screen two to ten times
+  sooner after a launch.
+- PNG export uses all processor cores.
+- The folders and packages of the source code are named after the app.
+- Text files open in the time it takes to show the first screen.
+
+### Fixed
+
+- Spreadsheet cells show in the fonts their file names, columns are sized to
+  those fonts, and pale borders stay quiet in the dark theme.
+- No light lines between the filled cells of tables in Word, PowerPoint,
+  Pages, Keynote and Numbers files.
+- Color profiles of JPEG, PNG, WebP, TIFF and HEIC files are applied.
+- A launch no longer waits without end for a copy of the app that was
+  stopped a moment ago.
+- Vim's visual line mode highlights the last line of the selection, and
+  empty ones, as wide as the others.
 
 ## [2.5.0] - 2026-12-14
 

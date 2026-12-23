@@ -34,19 +34,17 @@ common-save = 저장
 
 settings-title = 설정
 settings-appearance = 화면 모드
-settings-colors = 색상
 settings-windows = 창
 settings-default-app = 기본 앱
-settings-default-app-label = Apochromatic로 파일 열기
-settings-default-app-note = PDF, 이미지, SVG 그림, Markdown 파일을 Apochromatic로 열도록 합니다.
+settings-default-app-note = PDF, 이미지, SVG 그림, Markdown 파일을 Apochromatic으로 열도록 합니다.
 settings-default-app-note-windows = Windows에서는 기본 앱을 Windows 설정에서만 선택할 수 있습니다. 여기서 설정의 Apochromatic 페이지를 엽니다.
 settings-default-app-note-macos = macOS는 유형마다 확인을 요청합니다: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP, AVIF.
-settings-default-app-status = 파일 유형 { $total }개 중 { $set }개가 Apochromatic로 열립니다.
+settings-default-app-status = 파일 유형 { $total }개 중 { $set }개가 Apochromatic으로 열립니다.
 settings-default-app-button = 기본으로 설정
 settings-default-app-button-windows = 설정 열기
-settings-default-app-no-entry = Apochromatic의 데스크톱 항목이 설치되어 있지 않아 시스템이 Apochromatic로 파일을 열 수 없습니다. 패키지나 scripts/install.sh로 Apochromatic를 설치하세요.
-settings-default-app-no-bundle = Apochromatic를 기본으로 설정하려면 Apochromatic.app에서 여세요.
-settings-default-app-failed = Apochromatic를 기본으로 설정할 수 없습니다: { $error }
+settings-default-app-no-entry = Apochromatic의 데스크톱 항목이 설치되어 있지 않아 시스템이 Apochromatic으로 파일을 열 수 없습니다. 패키지나 scripts/install.sh로 Apochromatic을 설치하세요.
+settings-default-app-no-bundle = Apochromatic을 기본으로 설정하려면 Apochromatic.app에서 여세요.
+settings-default-app-failed = Apochromatic을 기본으로 설정할 수 없습니다: { $error }
 settings-storage = 저장 위치
 settings-version = Apochromatic { $version } ({ $build })
 settings-version-development = Apochromatic { $version } (개발 빌드, { $build })
@@ -68,8 +66,6 @@ markup-notation-circle = 원
 markup-notation-box = 사각 테두리
 markup-tool-shapes = 모양
 markup-tool-text-box = 텍스트 상자
-# The button that opens the menu of highlight, underline and strikethrough.
-markup-tool-highlight = 하이라이트
 markup-tool-note = 메모
 # Opens the menu of saved signatures (a verb).
 markup-tool-sign = 서명
@@ -270,7 +266,6 @@ pdf-search-match-more = { $current }/{ $total }+
 # Inspector: section headings.
 pdf-inspector-file = 파일
 pdf-inspector-document = 문서
-pdf-inspector-pages = 페이지
 # Inspector: fact labels and values.
 pdf-inspector-title = 제목
 pdf-inspector-author = 작성자
@@ -340,7 +335,7 @@ pages-redactions-applied = { $count ->
 pages-forget-versions-failed = 이전 버전을 삭제할 수 없습니다: { $error }
 pages-redact-title = 가림 표시를 적용하겠습니까?
 pages-redact-body = { $count ->
-   *[other] 표시 아래의 텍스트, 이미지 및 그림이 문서에서 영구적으로 제거되고, 표시는 검은색 상자로 바뀝니다. 이 작업은 실행 취소할 수 없으며, Apochromatic가 보관하는 이 파일의 이전 버전도 삭제됩니다.
+   *[other] 표시 아래의 텍스트, 이미지 및 그림이 문서에서 영구적으로 제거되고, 표시는 검은색 상자로 바뀝니다. 이 작업은 실행 취소할 수 없으며, Apochromatic이 보관하는 이 파일의 이전 버전도 삭제됩니다.
 }
 # Button that applies redactions.
 pages-redact-apply = 적용
@@ -389,7 +384,7 @@ pages-export-stopped = 내보내기가 중단됨
 ## Start window
 
 # Under the app name in a window with no file open.
-app-start-hint = PDF, 이미지, SVG 또는 Markdown 파일을 열거나 여기에 놓으세요.
+app-start-hint = 파일을 열거나 여기에 놓으세요.
 app-start-open = 파일 열기
 app-start-practice = 마크업 체험하기
 app-start-practice-tip = 샘플 PDF로 연습하기
@@ -423,9 +418,7 @@ app-toolbar-more = 더 보기
 ## File facts
 
 # Labels in a file's inspector.
-app-fact-name = 이름
 app-fact-folder = 폴더
-app-fact-size = 크기
 app-fact-modified = 수정일
 # File sizes; $size is a number such as 1.5 or 73.
 app-size-bytes = { $count }바이트
@@ -486,8 +479,8 @@ dialog-choose-picture = 이미지 선택
 usage-help =
     사용법: Apochromatic [FILE]...
 
-    PDF와 이미지를 보고 편집합니다. 파일은 실행 중인 Apochromatic의 창에서 열리며,
-    필요하면 Apochromatic가 시작됩니다.
+    만능 파일 뷰어. 파일은 실행 중인 Apochromatic의 창에서 열리며, 필요하면
+    Apochromatic이 시작됩니다.
 
     옵션:
       -h, --help     이 도움말 보기
@@ -513,12 +506,10 @@ settings-editor-font-system = 시스템 고정폭 서체
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Vim 모션
 settings-vim-note = Vim의 모드와 명령으로 편집합니다. Esc는 NORMAL 모드로 전환하고, i는 입력을 시작하며, :w는 저장합니다.
-settings-update-held = 마크업을 내보내거나 해당 창을 닫을 때까지 업데이트가 대기합니다.
 
 settings-appearance-system = 시스템
 settings-appearance-light = 라이트
 settings-appearance-dark = 다크
-settings-fonts = 서체
 settings-document-font = Markdown
 settings-document-font-note = Markdown 문서의 본문입니다.
 settings-document-font-default = 기본값
@@ -528,20 +519,17 @@ settings-system-accent = 시스템 강조 색상 사용
 # $theme is the Omarchy theme's name.
 settings-omarchy-note = “{ $theme }”의 강조 색상으로 색상을 만듭니다.
 settings-system-accent-note = 시스템 강조 색상으로 색상을 만듭니다.
-settings-system-accent-none = 시스템에 강조 색상이 없어 Apochromatic는 아래에서 선택한 색상을 사용합니다.
+settings-system-accent-none = 시스템에 강조 색상이 없어 Apochromatic은 아래에서 선택한 색상을 사용합니다.
 settings-accent-chosen-note = 아래에서 선택한 색상으로 색상을 만듭니다.
 settings-auto-hide = 포인터가 벗어나면 도구 막대 숨기기
-settings-auto-hide-note = 도구 막대가 문서 위에 떠 있으며, 포인터가 창 밖에 있는 동안에는 밀려나듯 사라집니다.
+settings-auto-hide-note = 도구 막대가 문서 위에 떠 있으며, 포인터가 창 밖에 있는 동안에는 숨겨집니다.
 settings-animations = 애니메이션
-settings-animations-note = 미끄러지는 막대와 패널, 커지는 대화상자, 튕기는 버튼.
+settings-animations-note = 스크롤하거나 확대/축소할 때 문서가 부드럽게 움직입니다.
 settings-animations-reduced = 시스템에서 동작 줄이기를 요청하는 동안에는 꺼집니다.
 settings-corner-radius = 모서리 반경
-settings-corner-radius-note = 대화상자와 떠 있는 도구 막대에 적용됩니다.
+settings-corner-radius-note = 대화상자에 적용됩니다.
 # $radius is a whole number of pixels.
 settings-corner-radius-value = { $radius }px
-settings-overlay = 오버레이 투명도
-settings-overlay-note = 떠 있는 도구 막대를 통해 페이지가 비치는 정도입니다.
-settings-overlay-value = { $percent }%
 settings-storage-signatures = 서명 폴더
 settings-storage-versions = 버전 기록 폴더
 settings-storage-bookmarks = 책갈피 파일
@@ -551,7 +539,7 @@ settings-storage-choose = 선택…
 settings-storage-note = 이전 위치에 이미 보관된 파일은 그대로 남습니다. 계속 사용하려면 새 위치로 옮기세요. Apochromatic 앱 설정은 { $file }에 저장됩니다.
 settings-save-failed = 설정을 저장할 수 없습니다: { $error }
 settings-no-location = 설정 위치 없음: HOME이 설정되지 않음
-settings-full-path = ~/Documents/Apochromatic와 같은 전체 경로를 사용하세요.
+settings-full-path = ~/Documents/Apochromatic과 같은 전체 경로를 사용하세요.
 settings-path-is-folder = { $path }은(는) 파일이 아니라 폴더입니다.
 settings-folder-missing = { $path } 폴더가 없습니다. 먼저 폴더를 생성하거나 다른 폴더를 선택하세요.
 settings-path-is-file = { $path }은(는) 폴더가 아니라 파일입니다.
@@ -689,6 +677,11 @@ image-file = 파일
 image-format = 포맷
 image-dimensions-label = 치수
 image-pixels = { $width } × { $height }픽셀
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = 표시된 이미지
+image-raw-camera = 카메라 미리보기
+image-raw-developed = RAW에서 현상됨
 image-no-camera = 카메라 정보가 없습니다.
 image-location = 위치
 image-remove-location = 위치 정보 제거
@@ -714,8 +707,6 @@ image-close-anyway = 그래도 닫기
 
 ## Markdown
 
-# Shown if reading the file ends unexpectedly.
-markdown-reading-stopped = 읽기가 중단됨
 markdown-read-failed = Apochromatic에서 이 파일을 읽을 수 없습니다
 markdown-draw-failed = 문서를 그릴 수 없습니다
 # Under the export's size choices.
@@ -778,6 +769,71 @@ markdown-words = 단어
 markdown-lines = 줄
 markdown-pictures = 이미지
 
+## Spreadsheet window
+
+sheet-rows =
+    { $count ->
+       *[other] { $shown }개 행
+    }
+sheet-rows-estimate = 약 { $shown }개 행
+sheet-selection-size = { $rows_text } × { $columns_text } 선택됨
+sheet-sum = 합계 { $value }
+sheet-average = 평균 { $value }
+sheet-row-bubble = { $row }행
+sheet-search = 검색
+sheet-searching = 검색 중…
+sheet-not-found = 찾을 수 없음
+sheet-match = { $current }/{ $total }
+sheet-match-more = { $current }/{ $total }+
+sheet-copy-too-much = 한 번에 복사할 수 있는 양을 초과했습니다. 셀을 { $limit }개까지 선택하세요.
+sheet-copy-failed = 복사할 수 없습니다: { $error }
+sheet-read-failed = Apochromatic에서 이 스프레드시트를 읽을 수 없습니다
+sheet-changed = 파일이 변경됨
+sheet-changed-detail = 파일이 열려 있는 동안 다른 프로그램이 파일을 변경했습니다. 새 내용을 보려면 다시 불러오세요.
+sheet-reload = 다시 불러오기
+sheet-go-to = 셀 또는 행으로 이동
+sheet-smaller = 축소
+sheet-larger = 확대
+sheet-zoom = { $percent }%
+sheet-actual-size = 실제 크기
+sheet-open-as-text = 텍스트로 열기
+sheet-settings = 설정
+sheet-export-csv = CSV로 내보내기…
+sheet-exporting = 내보내는 중 { $percent }%
+sheet-export-same-file = 다른 이름을 선택하세요. 시트를 이 파일에서 읽고 있습니다
+sheet-export-too-long = 셀에 쓸 수 있는 양보다 많은 텍스트가 있음
+sheet-cell-empty = 빈 셀입니다
+sheet-cell-clipped = 처음 { $count }자만 표시됩니다. 복사하면 전체가 복사됩니다.
+sheet-cell-value = 저장된 값
+sheet-cell-formula = 수식
+sheet-chart = 이 시트는 차트입니다
+sheet-chart-detail = Apochromatic은 통합 문서의 셀만 표시하고 차트는 표시하지 않습니다.
+sheet-cut-off = 파일이 손상됨: 이후 행을 읽을 수 없습니다
+sheet-missing = 표시되지 않음: { $list }
+sheet-missing-charts =
+    { $count ->
+       *[other] 차트 { $count }개
+    }
+sheet-missing-pictures =
+    { $count ->
+       *[other] 그림 { $count }개
+    }
+sheet-missing-shapes =
+    { $count ->
+       *[other] 도형 { $count }개
+    }
+sheet-missing-comments =
+    { $count ->
+       *[other] 메모 { $count }개
+    }
+sheet-missing-conditional = 조건부 서식
+sheet-missing-sparklines = 스파크라인
+sheet-missing-table-colors = 표 색상
+sheet-missing-sheets =
+    { $count ->
+       *[other] 숨겨진 시트 { $count }개
+    }
+
 ## Text editor
 # Text files open in the editor, and Markdown's source can be edited.
 # Edits are saved a moment after the typing stops.
@@ -795,6 +851,7 @@ editor-vim-visual-line = 비주얼 라인
 editor-vim-unknown = 편집기 명령이 아닙니다: { $command }
 editor-vim-not-found = 찾을 수 없음: { $text }
 editor-too-large = 이 파일은 너무 커서 텍스트로 열 수 없습니다.
+editor-read-only = 읽기 전용: 편집하기에 너무 긴 줄이 있습니다
 editor-changed-elsewhere = 다른 앱이 이 파일을 변경했습니다. 저장하면 편집한 내용이 파일의 텍스트를 대체하며, 이전 텍스트는 “되돌릴 버전”에 보관됩니다.
 editor-save-failed = 파일을 저장할 수 없습니다: { $error }
 editor-keep-failed = 파일의 이전 버전을 보관할 수 없습니다: { $error }

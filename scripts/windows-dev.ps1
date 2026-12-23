@@ -7,14 +7,14 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $previous = @{}
-foreach ($key in 'LIBCLANG_PATH', 'BINDGEN_EXTRA_CLANG_ARGS', 'PREV_PRODUCTION',
+foreach ($key in 'LIBCLANG_PATH', 'BINDGEN_EXTRA_CLANG_ARGS', 'APOCHROMATIC_PRODUCTION',
                  'CARGO_PROFILE_DEV_DEBUG', 'CARGO_BUILD_JOBS') {
     $previous[$key] = [Environment]::GetEnvironmentVariable($key)
 }
 
 Push-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
 try {
-    $env:PREV_PRODUCTION = $null
+    $env:APOCHROMATIC_PRODUCTION = $null
     if (!$env:CARGO_PROFILE_DEV_DEBUG) { $env:CARGO_PROFILE_DEV_DEBUG = '0' }
     if (!$env:CARGO_BUILD_JOBS) { $env:CARGO_BUILD_JOBS = [Math]::Min(10, [Environment]::ProcessorCount) }
 

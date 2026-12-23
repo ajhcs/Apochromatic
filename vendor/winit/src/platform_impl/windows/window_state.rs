@@ -1,7 +1,7 @@
 use crate::dpi::{PhysicalPosition, PhysicalSize, Size};
 use crate::icon::Icon;
 use crate::keyboard::ModifiersState;
-use crate::platform_impl::platform::{event_loop, util, Fullscreen, SelectedCursor};
+use crate::platform_impl::platform::{event_loop, hidden, util, Fullscreen, SelectedCursor};
 use crate::window::{Theme, WindowAttributes};
 use bitflags::bitflags;
 use std::io;
@@ -190,6 +190,8 @@ impl WindowState {
     {
         let old_flags = this.window_flags;
         f(&mut this.window_flags);
+        // Apochromatic: see `hidden`.
+        hidden::limit(&mut this.window_flags);
         let new_flags = this.window_flags;
 
         drop(this);
@@ -201,6 +203,7 @@ impl WindowState {
         F: FnOnce(&mut WindowFlags),
     {
         f(&mut self.window_flags);
+        hidden::limit(&mut self.window_flags);
     }
 
     pub fn has_active_focus(&self) -> bool {

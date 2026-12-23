@@ -25,10 +25,8 @@ common-save = Salva
 
 settings-title = Impostazioni
 settings-appearance = Aspetto
-settings-colors = Colori
 settings-windows = Finestre
 settings-default-app = App predefinita
-settings-default-app-label = Apri i file con Apochromatic
 settings-default-app-note = Rendi Apochromatic l’app che apre PDF, immagini, disegni SVG e file Markdown.
 settings-default-app-note-windows = Windows permette di scegliere le app predefinite solo nelle sue Impostazioni. Questo apre lì la pagina di Apochromatic.
 settings-default-app-note-macos = macOS chiede di confermare ogni tipo: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP e AVIF.
@@ -59,8 +57,6 @@ markup-notation-circle = Cerchio
 markup-notation-box = Riquadro
 markup-tool-shapes = Forme
 markup-tool-text-box = Casella di testo
-# The button that opens the menu of highlight, underline and strikethrough.
-markup-tool-highlight = Evidenzia
 markup-tool-note = Nota
 # Opens the menu of saved signatures (a verb).
 markup-tool-sign = Firma
@@ -264,7 +260,6 @@ pdf-search-match-more = { $current } di { $total }+
 # Inspector: section headings.
 pdf-inspector-file = File
 pdf-inspector-document = Documento
-pdf-inspector-pages = Pagine
 # Inspector: fact labels and values.
 pdf-inspector-title = Titolo
 pdf-inspector-author = Autore
@@ -397,7 +392,7 @@ pages-export-stopped = l'esportazione si è interrotta
 ## Start window
 
 # Under the app name in a window with no file open.
-app-start-hint = Apri o trascina qui un file PDF, un'immagine, un file SVG o Markdown.
+app-start-hint = Apri un file o trascinalo qui.
 app-start-open = Apri file
 app-start-practice = Prova Markup
 app-start-practice-tip = Esercitati con un PDF di esempio
@@ -431,9 +426,7 @@ app-toolbar-more = Altro
 ## File facts
 
 # Labels in a file's inspector.
-app-fact-name = Nome
 app-fact-folder = Cartella
-app-fact-size = Dimensioni
 app-fact-modified = Modifica
 # File sizes; $size is a number such as 1.5 or 73.
 app-size-bytes = { $count } byte
@@ -494,8 +487,8 @@ dialog-choose-picture = Scegli un’immagine
 usage-help =
     Uso: Apochromatic [FILE]...
 
-    Visualizza e modifica PDF e immagini. I file si aprono in finestre di Apochromatic
-    in esecuzione, che si avvia se necessario.
+    Visualizzatore universale di file. I file si aprono in finestre di
+    Apochromatic in esecuzione, che si avvia se necessario.
 
     Opzioni:
       -h, --help     Mostra questo aiuto
@@ -521,12 +514,10 @@ settings-editor-font-system = Font a spaziatura fissa di sistema
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Movimenti Vim
 settings-vim-note = Modifica con le modalità e i comandi di Vim: Esc per la modalità normale, i per scrivere, :w per salvare.
-settings-update-held = L'aggiornamento attende che il markup venga esportato o che la sua finestra venga chiusa.
 
 settings-appearance-system = Sistema
 settings-appearance-light = Chiaro
 settings-appearance-dark = Scuro
-settings-fonts = Font
 settings-document-font = Markdown
 settings-document-font-note = Il testo dei documenti Markdown.
 settings-document-font-default = Predefinito
@@ -539,17 +530,14 @@ settings-system-accent-note = I colori derivano dal colore principale del sistem
 settings-system-accent-none = Il sistema non ha un colore principale, quindi Apochromatic usa quello scelto qui sotto.
 settings-accent-chosen-note = I colori derivano dal colore scelto qui sotto.
 settings-auto-hide = Nascondi la barra degli strumenti quando il puntatore esce
-settings-auto-hide-note = La barra degli strumenti fluttua sopra il documento e scivola via mentre il puntatore è fuori dalla finestra.
+settings-auto-hide-note = La barra degli strumenti fluttua sopra il documento e scompare mentre il puntatore è fuori dalla finestra.
 settings-animations = Animazioni
-settings-animations-note = Barre e pannelli che scorrono, finestre che si espandono e pulsanti elastici.
+settings-animations-note = I documenti scivolano durante lo scorrimento e lo zoom.
 settings-animations-reduced = Disattivate finché il sistema richiede di ridurre il movimento.
 settings-corner-radius = Raggio degli angoli
-settings-corner-radius-note = Per le finestre di dialogo e la barra degli strumenti fluttuante.
+settings-corner-radius-note = Per le finestre di dialogo.
 # $radius is a whole number of pixels.
 settings-corner-radius-value = { $radius } px
-settings-overlay = Trasparenza della sovrapposizione
-settings-overlay-note = Quanto della pagina si vede attraverso la barra degli strumenti fluttuante.
-settings-overlay-value = { $percent }%
 settings-storage-signatures = Cartella delle firme
 settings-storage-versions = Cartella della cronologia versioni
 settings-storage-bookmarks = File dei segnalibri
@@ -697,6 +685,11 @@ image-file = File
 image-format = Formato
 image-dimensions-label = Dimensioni
 image-pixels = { $width } × { $height } pixel
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Immagine mostrata
+image-raw-camera = Anteprima della fotocamera
+image-raw-developed = Sviluppata dal RAW
 image-no-camera = Nessuna informazione sulla fotocamera.
 image-location = Posizione
 image-remove-location = Rimuovi informazioni sulla posizione
@@ -723,8 +716,6 @@ image-close-anyway = Chiudi comunque
 
 ## Markdown
 
-# Shown if reading the file ends unexpectedly.
-markdown-reading-stopped = la lettura si è interrotta
 markdown-read-failed = Apochromatic non può leggere questo file
 markdown-draw-failed = Impossibile disegnare il documento
 # Under the export's size choices.
@@ -787,6 +778,77 @@ markdown-words = Parole
 markdown-lines = Righe
 markdown-pictures = Immagini
 
+## Spreadsheet window
+
+sheet-rows =
+    { $count ->
+        [one] { $shown } riga
+       *[other] { $shown } righe
+    }
+sheet-rows-estimate = circa { $shown } righe
+sheet-selection-size = { $rows_text } × { $columns_text } selezionate
+sheet-sum = Somma { $value }
+sheet-average = Media { $value }
+sheet-row-bubble = Riga { $row }
+sheet-search = Cerca
+sheet-searching = Ricerca…
+sheet-not-found = Nessun risultato
+sheet-match = { $current } di { $total }
+sheet-match-more = { $current } di { $total }+
+sheet-copy-too-much = Troppe celle da copiare in una volta. Selezionane al massimo { $limit }.
+sheet-copy-failed = Impossibile copiare: { $error }
+sheet-read-failed = Apochromatic non può leggere questo foglio di calcolo
+sheet-changed = Il file è cambiato
+sheet-changed-detail = Un altro programma lo ha modificato mentre era aperto. Ricaricalo per vedere il nuovo contenuto.
+sheet-reload = Ricarica
+sheet-go-to = Vai a cella o riga
+sheet-smaller = Riduci
+sheet-larger = Ingrandisci
+sheet-zoom = { $percent }%
+sheet-actual-size = Dimensioni reali
+sheet-open-as-text = Apri come testo
+sheet-settings = Impostazioni
+sheet-export-csv = Esporta come CSV…
+sheet-exporting = Esportazione { $percent }%
+sheet-export-same-file = scegli un altro nome; il foglio viene letto da questo file
+sheet-export-too-long = una cella contiene più testo di quanto se ne possa scrivere
+sheet-cell-empty = Questa cella è vuota
+sheet-cell-clipped = Sono mostrati solo i primi { $count } caratteri. La copia li include tutti.
+sheet-cell-value = Valore memorizzato
+sheet-cell-formula = Formula
+sheet-chart = Questo foglio è un grafico
+sheet-chart-detail = Apochromatic mostra le celle di una cartella di lavoro, non i grafici.
+sheet-cut-off = File danneggiato: le righe successive non sono leggibili
+sheet-missing = Non visualizzati: { $list }
+sheet-missing-charts =
+    { $count ->
+        [one] { $count } grafico
+       *[other] { $count } grafici
+    }
+sheet-missing-pictures =
+    { $count ->
+        [one] { $count } immagine
+       *[other] { $count } immagini
+    }
+sheet-missing-shapes =
+    { $count ->
+        [one] { $count } forma
+       *[other] { $count } forme
+    }
+sheet-missing-comments =
+    { $count ->
+        [one] { $count } commento
+       *[other] { $count } commenti
+    }
+sheet-missing-conditional = formattazione condizionale
+sheet-missing-sparklines = grafici sparkline
+sheet-missing-table-colors = colori delle tabelle
+sheet-missing-sheets =
+    { $count ->
+        [one] { $count } foglio nascosto
+       *[other] { $count } fogli nascosti
+    }
+
 ## Text editor
 # Text files open in the editor, and Markdown's source can be edited.
 # Edits are saved a moment after the typing stops.
@@ -804,6 +866,7 @@ editor-vim-visual-line = VISUALE RIGA
 editor-vim-unknown = Non è un comando dell'editor: { $command }
 editor-vim-not-found = Non trovato: { $text }
 editor-too-large = Questo file è troppo grande per essere aperto come testo.
+editor-read-only = Sola lettura: una riga è troppo lunga per essere modificata
 editor-changed-elsewhere = Un'altra app ha modificato questo file. Al salvataggio le tue modifiche ne sostituiscono il testo; il testo precedente resta in “Ripristina a”.
 editor-save-failed = Impossibile salvare il file: { $error }
 editor-keep-failed = Impossibile conservare la versione precedente del file: { $error }

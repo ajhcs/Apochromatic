@@ -24,10 +24,8 @@ common-save = Uložit
 
 settings-title = Nastavení
 settings-appearance = Vzhled
-settings-colors = Barvy
 settings-windows = Okna
 settings-default-app = Výchozí aplikace
-settings-default-app-label = Otevírat soubory v Apochromatic
 settings-default-app-note = Nastavit Apochromatic jako aplikaci, která otevírá soubory PDF, obrázky, kresby SVG a soubory Markdown.
 settings-default-app-note-windows = Windows umožňují vybrat výchozí aplikace jen ve vlastním Nastavení. Tímto tam otevřete stránku aplikace Apochromatic.
 settings-default-app-note-macos = macOS vás požádá o potvrzení každého typu: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP a AVIF.
@@ -58,7 +56,6 @@ markup-notation-circle = Kruh
 markup-notation-box = Rámeček
 markup-tool-shapes = Tvary
 markup-tool-text-box = Textové pole
-markup-tool-highlight = Zvýraznit
 markup-tool-note = Poznámka
 markup-tool-sign = Podepsat
 markup-tool-redact = Začernit
@@ -218,7 +215,6 @@ pdf-search-match-more = { $current } z { $total }+
 
 pdf-inspector-file = Soubor
 pdf-inspector-document = Dokument
-pdf-inspector-pages = Stránky
 pdf-inspector-title = Název
 pdf-inspector-author = Autor
 pdf-inspector-subject = Předmět
@@ -348,7 +344,7 @@ pages-export-stopped = export byl přerušen
 
 ## Start window
 
-app-start-hint = Otevřete nebo sem přetáhněte soubor PDF, obrázek, SVG nebo Markdown.
+app-start-hint = Otevřete soubor nebo ho sem přetáhněte.
 app-start-open = Otevřít soubor
 app-start-practice = Zkusit anotace
 app-start-practice-tip = Vyzkoušejte si anotace na ukázkovém PDF
@@ -376,9 +372,7 @@ app-toolbar-more = Další
 
 ## File facts
 
-app-fact-name = Název
 app-fact-folder = Složka
-app-fact-size = Velikost
 app-fact-modified = Změněno
 app-size-bytes = { $count ->
     [one] { $count } bajt
@@ -437,8 +431,8 @@ dialog-choose-picture = Vyberte obrázek
 usage-help =
     Použití: Apochromatic [FILE]...
 
-    Zobrazení a úpravy souborů PDF a obrázků. Soubory se otevírají v oknech
-    spuštěné aplikace Apochromatic, která se v případě potřeby spustí.
+    Prohlížeč všech druhů souborů. Soubory se otevírají v oknech spuštěné
+    aplikace Apochromatic, která se v případě potřeby spustí.
 
     Možnosti:
       -h, --help     Zobrazí tuto nápovědu
@@ -456,12 +450,10 @@ settings-text-editor = Textový editor
 settings-editor-font-system = Systémové písmo s pevnou šířkou
 settings-vim = Pohyby Vim
 settings-vim-note = Upravovat pomocí režimů a příkazů editoru Vim: Esc pro normální režim, i pro psaní, :w pro uložení.
-settings-update-held = Aktualizace počká, dokud anotace nevyexportujete nebo nezavřete jejich okno.
 
 settings-appearance-system = Podle systému
 settings-appearance-light = Světlý
 settings-appearance-dark = Tmavý
-settings-fonts = Písma
 settings-document-font = Markdown
 settings-document-font-note = Text dokumentů Markdown.
 settings-document-font-default = Výchozí
@@ -473,16 +465,13 @@ settings-system-accent-note = Barvy vycházejí ze zvýrazňující barvy systé
 settings-system-accent-none = Systém nemá žádnou zvýrazňující barvu, proto Apochromatic používá barvu vybranou níže.
 settings-accent-chosen-note = Barvy vycházejí z barvy vybrané níže.
 settings-auto-hide = Skrýt panel nástrojů, když ukazatel opustí okno
-settings-auto-hide-note = Panel nástrojů se vznáší nad dokumentem a zasune se, když je ukazatel mimo okno.
+settings-auto-hide-note = Panel nástrojů se vznáší nad dokumentem a skryje se, když je ukazatel mimo okno.
 settings-animations = Animace
-settings-animations-note = Vysouvací lišty a panely, zvětšující se dialogy a pružná tlačítka.
+settings-animations-note = Dokumenty se při posouvání a změně velikosti plynule pohybují.
 settings-animations-reduced = Vypnuto, dokud systém požaduje omezení pohybu.
 settings-corner-radius = Zaoblení rohů
-settings-corner-radius-note = Pro dialogy a plovoucí panel nástrojů.
+settings-corner-radius-note = Pro dialogy.
 settings-corner-radius-value = { $radius } px
-settings-overlay = Průhlednost překryvu
-settings-overlay-note = Nakolik stránka prosvítá plovoucím panelem nástrojů.
-settings-overlay-value = { $percent } %
 settings-storage-signatures = Složka podpisů
 settings-storage-versions = Složka historie verzí
 settings-storage-bookmarks = Soubor záložek
@@ -601,6 +590,11 @@ image-file = Soubor
 image-format = Formát
 image-dimensions-label = Rozměry
 image-pixels = { $width } × { $height } pixelů
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Zobrazený obrázek
+image-raw-camera = Náhled z fotoaparátu
+image-raw-developed = Vyvoláno z RAW
 image-no-camera = Žádné informace o fotoaparátu.
 image-location = Poloha
 image-remove-location = Odstranit informace o poloze
@@ -625,7 +619,6 @@ image-close-anyway = Přesto zavřít
 
 ## Markdown
 
-markdown-reading-stopped = čtení bylo přerušeno
 markdown-read-failed = Apochromatic tento soubor neumí přečíst
 markdown-draw-failed = Dokument se nepodařilo vykreslit
 markdown-export-size = Celý dokument, { $width } × { $height } pixelů
@@ -681,6 +674,83 @@ markdown-words = Slova
 markdown-lines = Řádky
 markdown-pictures = Obrázky
 
+## Spreadsheet window
+
+sheet-rows = { $count ->
+    [one] { $shown } řádek
+    [few] { $shown } řádky
+    [many] { $shown } řádku
+   *[other] { $shown } řádků
+}
+sheet-rows-estimate = asi { $shown } řádků
+sheet-selection-size = Vybráno { $rows_text } × { $columns_text }
+sheet-sum = Součet { $value }
+sheet-average = Průměr { $value }
+sheet-row-bubble = Řádek { $row }
+sheet-search = Hledat
+sheet-searching = Hledání…
+sheet-not-found = Nenalezeno
+sheet-match = { $current } z { $total }
+sheet-match-more = { $current } z { $total }+
+sheet-copy-too-much = Tolik buněk nelze zkopírovat najednou. Vyberte nejvýše { $limit } buněk.
+sheet-copy-failed = Nepodařilo se zkopírovat: { $error }
+sheet-read-failed = Apochromatic tuto tabulku neumí přečíst
+sheet-changed = Soubor se změnil
+sheet-changed-detail = Změnil ho jiný program, zatímco byl otevřený. Chcete-li vidět nový obsah, načtěte ho znovu.
+sheet-reload = Načíst znovu
+sheet-go-to = Přejít na buňku nebo řádek
+sheet-smaller = Menší
+sheet-larger = Větší
+sheet-zoom = { $percent } %
+sheet-actual-size = Skutečná velikost
+sheet-open-as-text = Otevřít jako text
+sheet-settings = Nastavení
+sheet-export-csv = Exportovat jako CSV…
+sheet-exporting = Exportování { $percent } %
+sheet-export-same-file = zvolte jiný název; list se čte z tohoto souboru
+sheet-export-too-long = buňka obsahuje více textu, než lze zapsat
+sheet-cell-empty = Tato buňka je prázdná
+sheet-cell-clipped = Počet zobrazených znaků od začátku: { $count }. Zkopíruje se celý obsah.
+sheet-cell-value = Uložená hodnota
+sheet-cell-formula = Vzorec
+sheet-chart = Tento list je graf
+sheet-chart-detail = Apochromatic zobrazuje buňky sešitu, ne jeho grafy.
+sheet-cut-off = Soubor je poškozený: další řádky nelze přečíst
+sheet-missing = Nezobrazeno: { $list }
+sheet-missing-charts = { $count ->
+    [one] { $count } graf
+    [few] { $count } grafy
+    [many] { $count } grafu
+   *[other] { $count } grafů
+}
+sheet-missing-pictures = { $count ->
+    [one] { $count } obrázek
+    [few] { $count } obrázky
+    [many] { $count } obrázku
+   *[other] { $count } obrázků
+}
+sheet-missing-shapes = { $count ->
+    [one] { $count } tvar
+    [few] { $count } tvary
+    [many] { $count } tvaru
+   *[other] { $count } tvarů
+}
+sheet-missing-comments = { $count ->
+    [one] { $count } komentář
+    [few] { $count } komentáře
+    [many] { $count } komentáře
+   *[other] { $count } komentářů
+}
+sheet-missing-conditional = podmíněné formátování
+sheet-missing-sparklines = minigrafy
+sheet-missing-table-colors = barvy tabulek
+sheet-missing-sheets = { $count ->
+    [one] { $count } skrytý list
+    [few] { $count } skryté listy
+    [many] { $count } skrytého listu
+   *[other] { $count } skrytých listů
+}
+
 ## Text editor
 
 editor-text = Text
@@ -692,6 +762,7 @@ editor-vim-visual-line = VISUAL LINE
 editor-vim-unknown = Není příkazem editoru: { $command }
 editor-vim-not-found = Nenalezeno: { $text }
 editor-too-large = Tento soubor je příliš velký na to, aby se dal otevřít jako text.
+editor-read-only = Jen pro čtení: některý řádek je na úpravy příliš dlouhý
 editor-changed-elsewhere = Tento soubor změnila jiná aplikace. Při uložení vaše úpravy nahradí jeho text; dosavadní text zůstane zachován v části Vrátit k verzi.
 editor-save-failed = Soubor se nepodařilo uložit: { $error }
 editor-keep-failed = Starší verzi souboru se nepodařilo zachovat: { $error }

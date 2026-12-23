@@ -25,10 +25,8 @@ common-save = Simpan
 
 settings-title = Tetapan
 settings-appearance = Penampilan
-settings-colors = Warna
 settings-windows = Tetingkap
 settings-default-app = Apl lalai
-settings-default-app-label = Buka fail dengan Apochromatic
 settings-default-app-note = Jadikan Apochromatic apl yang membuka PDF, imej, lukisan SVG dan fail Markdown.
 settings-default-app-note-windows = Windows hanya membenarkan anda memilih apl lalai dalam Tetapannya sendiri. Butang ini membuka halaman Apochromatic di sana.
 settings-default-app-note-macos = macOS meminta anda mengesahkan setiap jenis: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP dan AVIF.
@@ -59,7 +57,6 @@ markup-notation-circle = Bulatan
 markup-notation-box = Kotak
 markup-tool-shapes = Bentuk
 markup-tool-text-box = Kotak teks
-markup-tool-highlight = Serlah
 markup-tool-note = Nota
 markup-tool-sign = Tandatangani
 markup-tool-redact = Hitamkan
@@ -214,7 +211,6 @@ pdf-search-match-more = { $current } daripada { $total }+
 
 pdf-inspector-file = Fail
 pdf-inspector-document = Dokumen
-pdf-inspector-pages = Halaman
 pdf-inspector-title = Tajuk
 pdf-inspector-author = Pengarang
 pdf-inspector-subject = Subjek
@@ -320,7 +316,7 @@ pages-export-stopped = pengeksportan terhenti
 
 ## Start window
 
-app-start-hint = Buka atau lepaskan fail PDF, imej, SVG atau Markdown.
+app-start-hint = Buka fail atau lepaskannya di sini.
 app-start-open = Buka fail
 app-start-practice = Cuba penandaan
 app-start-practice-tip = Berlatih dengan PDF contoh
@@ -348,9 +344,7 @@ app-toolbar-more = Lagi
 
 ## File facts
 
-app-fact-name = Nama
 app-fact-folder = Folder
-app-fact-size = Saiz
 app-fact-modified = Diubah suai
 app-size-bytes = { $count } bait
 app-size-kb = { $size } KB
@@ -404,8 +398,8 @@ dialog-choose-picture = Pilih imej
 usage-help =
     Penggunaan: Apochromatic [FILE]...
 
-    Lihat dan edit PDF dan imej. Fail dibuka dalam tetingkap Apochromatic yang sedang
-    berjalan, yang akan dimulakan jika perlu.
+    Pemapar semua jenis fail. Fail dibuka dalam tetingkap Apochromatic yang
+    sedang berjalan, yang akan dimulakan jika perlu.
 
     Pilihan:
       -h, --help     Tunjukkan bantuan ini
@@ -423,12 +417,10 @@ settings-text-editor = Penyunting teks
 settings-editor-font-system = Fon lebar tetap sistem
 settings-vim = Gerakan Vim
 settings-vim-note = Edit dengan mod dan arahan vim: Esc untuk mod normal, i untuk menaip, :w untuk menyimpan.
-settings-update-held = Kemas kini menunggu sehingga penandaan dieksport atau tetingkapnya ditutup.
 
 settings-appearance-system = Sistem
 settings-appearance-light = Cerah
 settings-appearance-dark = Gelap
-settings-fonts = Fon
 settings-document-font = Markdown
 settings-document-font-note = Teks dokumen Markdown.
 settings-document-font-default = Lalai
@@ -440,16 +432,13 @@ settings-system-accent-note = Warna dibina daripada warna aksen sistem.
 settings-system-accent-none = Sistem tiada warna aksen, jadi Apochromatic menggunakan warna yang dipilih di bawah.
 settings-accent-chosen-note = Warna dibina daripada warna yang dipilih di bawah.
 settings-auto-hide = Sembunyikan bar alat apabila penuding beredar
-settings-auto-hide-note = Bar alat terapung di atas dokumen dan menggelongsor pergi semasa penuding berada di luar tetingkap.
+settings-auto-hide-note = Bar alat terapung di atas dokumen dan tersembunyi semasa penuding berada di luar tetingkap.
 settings-animations = Animasi
-settings-animations-note = Bar dan panel yang menggelongsor, dialog yang membesar dan butang yang melantun.
+settings-animations-note = Dokumen meluncur semasa anda menatal dan mengezum.
 settings-animations-reduced = Dimatikan selagi sistem meminta pergerakan dikurangkan.
 settings-corner-radius = Jejari bucu
-settings-corner-radius-note = Untuk dialog dan bar alat terapung.
+settings-corner-radius-note = Untuk dialog.
 settings-corner-radius-value = { $radius } px
-settings-overlay = Kelutsinaran tindanan
-settings-overlay-note = Sejauh mana halaman kelihatan menembusi bar alat terapung.
-settings-overlay-value = { $percent }%
 settings-storage-signatures = Folder tandatangan
 settings-storage-versions = Folder sejarah versi
 settings-storage-bookmarks = Fail penanda buku
@@ -568,6 +557,11 @@ image-file = Fail
 image-format = Format fail
 image-dimensions-label = Dimensi
 image-pixels = { $width } × { $height } piksel
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Imej yang dipaparkan
+image-raw-camera = Pratonton kamera
+image-raw-developed = Diproses daripada RAW
 image-no-camera = Tiada maklumat kamera.
 image-location = Lokasi
 image-remove-location = Alih Keluar Maklumat Lokasi
@@ -589,7 +583,6 @@ image-close-anyway = Tutup Juga
 
 ## Markdown
 
-markdown-reading-stopped = pembacaan terhenti
 markdown-read-failed = Apochromatic tidak dapat membaca fail ini
 markdown-draw-failed = Tidak dapat melukis dokumen
 markdown-export-size = Keseluruhan dokumen, { $width } × { $height } piksel
@@ -645,6 +638,71 @@ markdown-words = Perkataan
 markdown-lines = Baris
 markdown-pictures = Gambar
 
+## Spreadsheet window
+
+sheet-rows =
+    { $count ->
+       *[other] { $shown } baris
+    }
+sheet-rows-estimate = kira-kira { $shown } baris
+sheet-selection-size = { $rows_text } × { $columns_text } dipilih
+sheet-sum = Jumlah { $value }
+sheet-average = Purata { $value }
+sheet-row-bubble = Baris { $row }
+sheet-search = Cari
+sheet-searching = Mencari…
+sheet-not-found = Tidak ditemui
+sheet-match = { $current } daripada { $total }
+sheet-match-more = { $current } daripada { $total }+
+sheet-copy-too-much = Terlalu banyak untuk disalin sekali gus. Pilih sehingga { $limit } sel.
+sheet-copy-failed = Tidak dapat menyalin: { $error }
+sheet-read-failed = Apochromatic tidak dapat membaca hamparan ini
+sheet-changed = Fail telah berubah
+sheet-changed-detail = Program lain telah mengubahnya semasa fail ini dibuka. Muat semula untuk melihat kandungan baharu.
+sheet-reload = Muat semula
+sheet-go-to = Pergi ke sel atau baris
+sheet-smaller = Kecilkan
+sheet-larger = Besarkan
+sheet-zoom = { $percent }%
+sheet-actual-size = Saiz sebenar
+sheet-open-as-text = Buka sebagai teks
+sheet-settings = Tetapan
+sheet-export-csv = Eksport sebagai CSV…
+sheet-exporting = Mengeksport { $percent }%
+sheet-export-same-file = pilih nama lain; helaian ini dibaca daripada fail ini
+sheet-export-too-long = terdapat sel yang mengandungi lebih banyak teks daripada yang boleh ditulis
+sheet-cell-empty = Sel ini kosong
+sheet-cell-clipped = Hanya { $count } aksara pertama ditunjukkan. Penyalinan mengambil kesemuanya.
+sheet-cell-value = Nilai tersimpan
+sheet-cell-formula = Formula
+sheet-chart = Helaian ini ialah carta
+sheet-chart-detail = Apochromatic menunjukkan sel buku kerja, bukan cartanya.
+sheet-cut-off = Fail rosak: baris selepas ini tidak dapat dibaca
+sheet-missing = Tidak ditunjukkan: { $list }
+sheet-missing-charts =
+    { $count ->
+       *[other] { $count } carta
+    }
+sheet-missing-pictures =
+    { $count ->
+       *[other] { $count } gambar
+    }
+sheet-missing-shapes =
+    { $count ->
+       *[other] { $count } bentuk
+    }
+sheet-missing-comments =
+    { $count ->
+       *[other] { $count } komen
+    }
+sheet-missing-conditional = pemformatan bersyarat
+sheet-missing-sparklines = sparkline
+sheet-missing-table-colors = warna jadual
+sheet-missing-sheets =
+    { $count ->
+       *[other] { $count } helaian tersembunyi
+    }
+
 ## Text editor
 
 editor-text = Teks
@@ -656,6 +714,7 @@ editor-vim-visual-line = VISUAL LINE
 editor-vim-unknown = Bukan arahan penyunting: { $command }
 editor-vim-not-found = Tidak ditemui: { $text }
 editor-too-large = Fail ini terlalu besar untuk dibuka sebagai teks.
+editor-read-only = Baca sahaja: ada baris yang terlalu panjang untuk diedit
 editor-changed-elsewhere = Apl lain telah mengubah fail ini. Perubahan anda menggantikan teksnya apabila disimpan; teks sebelumnya dikekalkan dalam Kembali kepada.
 editor-save-failed = Tidak dapat menyimpan fail: { $error }
 editor-keep-failed = Tidak dapat mengekalkan versi terdahulu fail: { $error }

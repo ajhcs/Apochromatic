@@ -30,7 +30,7 @@ cargo run --locked --release -p apochromatic --bin Apochromatic
 
 Optional packages include `libheif` for HEIC and AVIF, `wl-clipboard` for copying and pasting images on Wayland, and `curl` for browser drops that supply only an image URL.
 
-To add the app to your launcher and Open With menu, run [scripts/install.sh](../scripts/install.sh). It installs under `~/.local`. Set `PREV_NO_HYPRLAND=1` to skip the Hyprland opacity rule.
+To add the app to your launcher and Open With menu, run [scripts/install.sh](../scripts/install.sh). It installs under `~/.local`. Set `APOCHROMATIC_NO_HYPRLAND=1` to skip the Hyprland opacity rule.
 
 ## macOS
 
@@ -53,4 +53,4 @@ cargo test --locked --workspace
 
 See [GPU previews](WINDOWS-DEV.md#gpu-previews) for rendering checks and [preview benchmarks](PREVIEW-PERFORMANCE.md#repeat-the-check) for file performance.
 
-Plain Cargo builds use separate development settings and data, even with `--release`. They can run alongside an installed copy. Both builds can write to files you edit. Test on copies. For production packaging with `PREV_PRODUCTION=1`, see [release instructions](RELEASING.md).
+Plain Cargo builds use separate development settings and data, even with `--release`. They can run alongside an installed copy. Both builds can write to files you edit. Test on copies. For production packaging with `APOCHROMATIC_PRODUCTION=1`, see [release instructions](RELEASING.md).

@@ -24,19 +24,17 @@ common-save = Desa
 
 settings-title = Configuració
 settings-appearance = Aparença
-settings-colors = Colors
 settings-windows = Finestres
 settings-default-app = Aplicació per defecte
-settings-default-app-label = Obre els fitxers amb el Apochromatic
-settings-default-app-note = Fes que el Apochromatic sigui l'aplicació que obre els PDF, les imatges, els dibuixos SVG i els fitxers Markdown.
-settings-default-app-note-windows = El Windows només et deixa triar les aplicacions per defecte a la seva pròpia Configuració. Això hi obre la pàgina del Apochromatic.
+settings-default-app-note = Fes que l'Apochromatic sigui l'aplicació que obre els PDF, les imatges, els dibuixos SVG i els fitxers Markdown.
+settings-default-app-note-windows = El Windows només et deixa triar les aplicacions per defecte a la seva pròpia Configuració. Això hi obre la pàgina de l'Apochromatic.
 settings-default-app-note-macos = El macOS et demana que confirmis cada tipus: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP i AVIF.
-settings-default-app-status = { $set } de { $total } tipus de fitxer s'obren amb el Apochromatic.
+settings-default-app-status = { $set } de { $total } tipus de fitxer s'obren amb l'Apochromatic.
 settings-default-app-button = Estableix per defecte
 settings-default-app-button-windows = Obre la Configuració
-settings-default-app-no-entry = L'entrada d'escriptori del Apochromatic no està instal·lada, de manera que el sistema no hi pot obrir fitxers. Instal·la el Apochromatic des d'un paquet o amb scripts/install.sh.
-settings-default-app-no-bundle = Obre el Apochromatic des de Apochromatic.app per establir-lo per defecte.
-settings-default-app-failed = No s'ha pogut establir el Apochromatic per defecte: { $error }
+settings-default-app-no-entry = L'entrada d'escriptori de l'Apochromatic no està instal·lada, de manera que el sistema no hi pot obrir fitxers. Instal·la l'Apochromatic des d'un paquet o amb scripts/install.sh.
+settings-default-app-no-bundle = Obre l'Apochromatic des d'Apochromatic.app per establir-lo per defecte.
+settings-default-app-failed = No s'ha pogut establir l'Apochromatic per defecte: { $error }
 settings-storage = Emmagatzematge
 settings-version = Apochromatic { $version } ({ $build })
 settings-version-development = Apochromatic { $version } (versió de desenvolupament, { $build })
@@ -58,7 +56,6 @@ markup-notation-circle = Cercle
 markup-notation-box = Marc
 markup-tool-shapes = Formes
 markup-tool-text-box = Quadre de text
-markup-tool-highlight = Ressalta
 markup-tool-note = Nota
 markup-tool-sign = Signa
 markup-tool-redact = Censura
@@ -144,14 +141,14 @@ signature-no-data-folder = no hi ha carpeta de dades: HOME no està definit
 signature-removing-stopped = la supressió s'ha aturat
 signature-saving-stopped = el desament s'ha aturat
 signature-reading-stopped = la lectura s'ha aturat
-signature-not-an-image = aquest fitxer no és una imatge que el Apochromatic pugui llegir
+signature-not-an-image = aquest fitxer no és una imatge que l'Apochromatic pugui llegir
 signature-no-frames = la imatge no té fotogrames
 signature-not-found = no s'ha trobat cap signatura a la imatge
 
 ## Dragging
 
 drag-pages-need-document = Les pàgines es poden deixar anar sobre un document.
-drag-image-unsupported = El Apochromatic no pot obrir aquesta imatge.
+drag-image-unsupported = L'Apochromatic no pot obrir aquesta imatge.
 drag-area-failed = No s'ha pogut arrossegar l'àrea: { $error }
 drag-pages-failed = No s'han pogut arrossegar les pàgines: { $error }
 drag-start-failed = No s'ha pogut començar a arrossegar.
@@ -171,7 +168,7 @@ drop-pdf-open = Obre a part
 ## PDF window
 
 pdf-opening = S'està obrint…
-pdf-open-failed = El Apochromatic no pot obrir aquest document
+pdf-open-failed = L'Apochromatic no pot obrir aquest document
 pdf-no-pages = El document no té pàgines.
 pdf-document-closed = el document s'ha tancat
 pdf-keep-original-failed = no s'ha pogut conservar la versió original: { $error }
@@ -216,7 +213,6 @@ pdf-search-match-more = { $current } de { $total }+
 
 pdf-inspector-file = Fitxer
 pdf-inspector-document = Document
-pdf-inspector-pages = Pàgines
 pdf-inspector-title = Títol
 pdf-inspector-author = Autor
 pdf-inspector-subject = Assumpte
@@ -275,7 +271,7 @@ pages-copied = { $count ->
 }
 pages-copy-failed = No s'han pogut copiar les pàgines: { $error }
 pages-reading-stopped = la lectura s'ha aturat
-pages-image-unreadable = no és una imatge que el Apochromatic pugui llegir
+pages-image-unreadable = no és una imatge que l'Apochromatic pugui llegir
 pages-read-failed = No s'ha pogut llegir el fitxer: { $error }
 pages-at-least-one = Un document ha de tenir com a mínim una pàgina.
 pages-crop-needs-area = Primer tria una àrea amb l'eina de selecció rectangular.
@@ -288,8 +284,8 @@ pages-redactions-applied = { $count ->
 pages-forget-versions-failed = No s'han pogut suprimir les versions anteriors: { $error }
 pages-redact-title = Vols aplicar les censures?
 pages-redact-body = { $count ->
-    [one] El text, les imatges i els dibuixos de sota la marca s'eliminen del document per sempre, i la marca es converteix en un quadre negre. No es pot desfer, i se suprimeixen les versions anteriors d'aquest fitxer que conserva el Apochromatic.
-   *[other] El text, les imatges i els dibuixos de sota les { $count } marques s'eliminen del document per sempre, i les marques es converteixen en quadres negres. No es pot desfer, i se suprimeixen les versions anteriors d'aquest fitxer que conserva el Apochromatic.
+    [one] El text, les imatges i els dibuixos de sota la marca s'eliminen del document per sempre, i la marca es converteix en un quadre negre. No es pot desfer, i se suprimeixen les versions anteriors d'aquest fitxer que conserva l'Apochromatic.
+   *[other] El text, les imatges i els dibuixos de sota les { $count } marques s'eliminen del document per sempre, i les marques es converteixen en quadres negres. No es pot desfer, i se suprimeixen les versions anteriors d'aquest fitxer que conserva l'Apochromatic.
 }
 pages-redact-apply = Aplica
 
@@ -333,14 +329,14 @@ pages-export-stopped = l'exportació s'ha aturat
 
 ## Start window
 
-app-start-hint = Obre o deixa anar aquí un fitxer PDF, una imatge, un dibuix SVG o un fitxer Markdown.
+app-start-hint = Obre un fitxer o deixa'l anar aquí.
 app-start-open = Obre un fitxer
 app-start-practice = Prova les marques
 app-start-practice-tip = Practica amb un PDF de mostra
 app-title-dev = { $title } (desenvolupament)
 app-viewer-missing = { $kind }: aquest visualitzador encara no està fet.
-app-cannot-open = El Apochromatic no pot obrir aquest tipus de fitxer.
-app-cannot-read = El Apochromatic no pot llegir aquest fitxer: { $error }
+app-cannot-open = L'Apochromatic no pot obrir aquest tipus de fitxer.
+app-cannot-read = L'Apochromatic no pot llegir aquest fitxer: { $error }
 app-kind-pdf = Document PDF
 app-kind-image = Imatge { $format }
 app-kind-svg = Dibuix SVG
@@ -361,9 +357,7 @@ app-toolbar-more = Més
 
 ## File facts
 
-app-fact-name = Nom
 app-fact-folder = Carpeta
-app-fact-size = Mida
 app-fact-modified = Modificació
 app-size-bytes = { $count ->
     [one] { $count } byte
@@ -420,8 +414,8 @@ dialog-choose-picture = Trieu una imatge
 usage-help =
     Ús: Apochromatic [FILE]...
 
-    Mostra i edita PDF i imatges. Els fitxers s'obren en finestres del Apochromatic
-    en execució, que s'inicia si cal.
+    Visualitzador universal de fitxers. Els fitxers s'obren en finestres del
+    Apochromatic en execució, que s'inicia si cal.
 
     Opcions:
       -h, --help     Mostra aquesta ajuda
@@ -439,12 +433,10 @@ settings-text-editor = Editor de text
 settings-editor-font-system = Tipus de lletra d'amplada fixa del sistema
 settings-vim = Moviments del Vim
 settings-vim-note = Edita amb els modes i les ordres del Vim: Esc per al mode normal, i per escriure, :w per desar.
-settings-update-held = L'actualització espera que s'exportin les marques o que se'n tanqui la finestra.
 
 settings-appearance-system = Sistema
 settings-appearance-light = Clar
 settings-appearance-dark = Fosc
-settings-fonts = Tipus de lletra
 settings-document-font = Markdown
 settings-document-font-note = El text dels documents Markdown.
 settings-document-font-default = Per defecte
@@ -453,32 +445,29 @@ settings-raw-font-note = Blocs de codi, codi en línia, fitxers de text i el cod
 settings-system-accent = Utilitza el color d'accent del sistema
 settings-omarchy-note = Els colors es creen a partir de l'accent de «{ $theme }».
 settings-system-accent-note = Els colors es creen a partir del color d'accent del sistema.
-settings-system-accent-none = El sistema no té cap color d'accent, de manera que el Apochromatic utilitza el que s'ha triat a continuació.
+settings-system-accent-none = El sistema no té cap color d'accent, de manera que l'Apochromatic utilitza el que s'ha triat a continuació.
 settings-accent-chosen-note = Els colors es creen a partir del color triat a continuació.
 settings-auto-hide = Amaga la barra d'eines quan el punter surt
 settings-auto-hide-note = La barra d'eines sura sobre el document i s'amaga mentre el punter és fora de la finestra.
 settings-animations = Animacions
-settings-animations-note = Barres i panells que llisquen, diàlegs que creixen i botons elàstics.
+settings-animations-note = Els documents llisquen en desplaçar-los i fer zoom.
 settings-animations-reduced = Desactivades mentre el sistema demani moviment reduït.
 settings-corner-radius = Radi de les cantonades
-settings-corner-radius-note = Per als diàlegs i la barra d'eines flotant.
+settings-corner-radius-note = Per als diàlegs.
 settings-corner-radius-value = { $radius } px
-settings-overlay = Transparència de la superposició
-settings-overlay-note = Quanta part de la pàgina es veu a través de la barra d'eines flotant.
-settings-overlay-value = { $percent } %
 settings-storage-signatures = Carpeta de signatures
 settings-storage-versions = Carpeta de l'historial de versions
 settings-storage-bookmarks = Fitxer de marcadors
 settings-storage-apply = Aplica
 settings-storage-choose = Tria…
-settings-storage-note = Els fitxers que ja es guarden en una ubicació antiga s'hi queden; mou-los si els vols continuar utilitzant. La configuració del Apochromatic es desa a { $file }.
+settings-storage-note = Els fitxers que ja es guarden en una ubicació antiga s'hi queden; mou-los si els vols continuar utilitzant. La configuració de l'Apochromatic es desa a { $file }.
 settings-save-failed = No s'ha pogut desar la configuració: { $error }
 settings-no-location = No hi ha ubicació per a la configuració: HOME no està definit
 settings-full-path = Utilitza un camí complet, com ara ~/Documents/Apochromatic.
 settings-path-is-folder = { $path } és una carpeta, no un fitxer.
 settings-folder-missing = La carpeta { $path } no existeix. Crea-la primer o tria'n una altra.
 settings-path-is-file = { $path } és un fitxer, no una carpeta.
-settings-cannot-write = El Apochromatic no pot escriure a { $path }: { $error }.
+settings-cannot-write = L'Apochromatic no pot escriure a { $path }: { $error }.
 
 ## Export dialog
 
@@ -529,7 +518,7 @@ image-cannot-export-animation = Encara no es poden exportar animacions.
 image-drop-pages = Les pàgines es poden deixar anar sobre un document.
 image-drag-failed = No s'ha pogut començar a arrossegar.
 image-picture-save-failed = No s'ha pogut desar la imatge a la carpeta Baixades.
-image-open-failed = El Apochromatic no pot obrir aquesta imatge
+image-open-failed = L'Apochromatic no pot obrir aquesta imatge
 image-opening = S'està obrint…
 image-name-mismatch-title = El nom no coincideix amb el format
 image-name-mismatch = «{ $name }» es desarà com a fitxer { $format }, però el nom acaba en .{ $extension }. És possible que altres aplicacions no l'obrin.
@@ -584,6 +573,11 @@ image-file = Fitxer
 image-format = Format
 image-dimensions-label = Dimensions
 image-pixels = { $width } × { $height } píxels
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Imatge mostrada
+image-raw-camera = Previsualització de la càmera
+image-raw-developed = Revelada a partir del RAW
 image-no-camera = No hi ha informació de la càmera.
 image-location = Ubicació
 image-remove-location = Elimina la informació d'ubicació
@@ -606,8 +600,7 @@ image-close-anyway = Tanca igualment
 
 ## Markdown
 
-markdown-reading-stopped = la lectura s'ha aturat
-markdown-read-failed = El Apochromatic no pot llegir aquest fitxer
+markdown-read-failed = L'Apochromatic no pot llegir aquest fitxer
 markdown-draw-failed = No s'ha pogut dibuixar el document
 markdown-export-size = Tot el document, { $width } × { $height } píxels
 markdown-not-found = No s'ha trobat
@@ -662,6 +655,72 @@ markdown-words = Paraules
 markdown-lines = Línies
 markdown-pictures = Imatges
 
+## Spreadsheet window
+
+sheet-rows = { $count ->
+    [one] { $shown } fila
+    [many] { $shown } de files
+   *[other] { $shown } files
+}
+sheet-rows-estimate = unes { $shown } files
+sheet-selection-size = { $rows_text } × { $columns_text } seleccionades
+sheet-sum = Suma { $value }
+sheet-average = Mitjana { $value }
+sheet-row-bubble = Fila { $row }
+sheet-search = Cerca
+sheet-searching = S'està cercant…
+sheet-not-found = No s'ha trobat
+sheet-match = { $current } de { $total }
+sheet-match-more = { $current } de { $total }+
+sheet-copy-too-much = És més del que es pot copiar d'un sol cop. Selecciona fins a { $limit } cel·les.
+sheet-copy-failed = No s'ha pogut copiar: { $error }
+sheet-read-failed = L'Apochromatic no pot llegir aquest full de càlcul
+sheet-changed = El fitxer ha canviat
+sheet-changed-detail = Un altre programa l'ha canviat mentre era obert. Torna'l a carregar per veure'n el contingut nou.
+sheet-reload = Torna a carregar
+sheet-go-to = Vés a la cel·la o fila
+sheet-smaller = Més petit
+sheet-larger = Més gran
+sheet-zoom = { $percent } %
+sheet-actual-size = Mida real
+sheet-open-as-text = Obre com a text
+sheet-settings = Configuració
+sheet-export-csv = Exporta com a CSV…
+sheet-exporting = S'està exportant: { $percent } %
+sheet-export-same-file = tria un altre nom; el full es llegeix d'aquest fitxer
+sheet-export-too-long = una cel·la conté més text del que es pot escriure
+sheet-cell-empty = Aquesta cel·la és buida
+sheet-cell-clipped = Només es mostren els primers { $count } caràcters. En copiar, es copien tots.
+sheet-cell-value = Valor desat
+sheet-cell-formula = Fórmula
+sheet-chart = Aquest full és un gràfic
+sheet-chart-detail = L'Apochromatic mostra les cel·les d'un llibre, no els gràfics.
+sheet-cut-off = Fitxer malmès: no es poden llegir les files següents
+sheet-missing = No es mostra: { $list }
+sheet-missing-charts = { $count ->
+    [one] { $count } gràfic
+   *[other] { $count } gràfics
+}
+sheet-missing-pictures = { $count ->
+    [one] { $count } imatge
+   *[other] { $count } imatges
+}
+sheet-missing-shapes = { $count ->
+    [one] { $count } forma
+   *[other] { $count } formes
+}
+sheet-missing-comments = { $count ->
+    [one] { $count } comentari
+   *[other] { $count } comentaris
+}
+sheet-missing-conditional = format condicional
+sheet-missing-sparklines = minigràfics
+sheet-missing-table-colors = colors de taula
+sheet-missing-sheets = { $count ->
+    [one] { $count } full amagat
+   *[other] { $count } fulls amagats
+}
+
 ## Text editor
 
 editor-text = Text
@@ -673,6 +732,7 @@ editor-vim-visual-line = VISUAL LÍNIA
 editor-vim-unknown = No és una ordre d'edició: { $command }
 editor-vim-not-found = No s'ha trobat: { $text }
 editor-too-large = Aquest fitxer és massa gran per obrir-lo com a text.
+editor-read-only = Només lectura: una línia és massa llarga per editar-la
 editor-changed-elsewhere = Una altra aplicació ha canviat aquest fitxer. En desar, els teus canvis substitueixen el text del fitxer; el text anterior es conserva a «Reverteix a».
 editor-save-failed = No s'ha pogut desar el fitxer: { $error }
 editor-keep-failed = No s'ha pogut conservar la versió anterior del fitxer: { $error }
@@ -763,13 +823,13 @@ error-xmp-unsupported = les paraules clau i les descripcions només es poden des
 format-camera-raw = RAW de càmera
 
 ## The macOS menu bar, named as in macOS's own apps.
-menu-about = Quant al Apochromatic
+menu-about = Quant a l'Apochromatic
 menu-settings = Configuració…
 menu-services = Serveis
-menu-hide = Amaga el Apochromatic
+menu-hide = Amaga l'Apochromatic
 menu-hide-others = Amaga els altres
 menu-show-all = Mostra-ho tot
-menu-quit = Surt del Apochromatic
+menu-quit = Surt de l'Apochromatic
 menu-file = Fitxer
 menu-open = Obre…
 menu-close = Tanca la finestra

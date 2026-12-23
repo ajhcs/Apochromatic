@@ -4,7 +4,7 @@ GitHub research for Apochromatic 2.5.1 at `25ea49b`. The rankings estimate integ
 
 ## DICOM implementation and Windows measurements
 
-The first implementation covers single-frame Part 10 images. The [decoder](../crates/prev-image/src/dicom.rs) uses DICOM-rs 0.10.1. For windowed 16-bit grayscale scans it builds a lookup table and writes RGBA directly from the samples. Without a window, it measures the stored range first. The sidebar samples a small thumbnail. [PNG export](../crates/prev-image/src/encode.rs) takes the displayed pixels and stores one channel when they are opaque grayscale. The original and its metadata are left alone.
+The first implementation covers single-frame Part 10 images. The [decoder](../crates/apochromatic-image/src/dicom.rs) uses DICOM-rs 0.10.1. For windowed 16-bit grayscale scans it builds a lookup table and writes RGBA directly from the samples. Without a window, it measures the stored range first. The sidebar samples a small thumbnail. [PNG export](../crates/apochromatic-image/src/encode.rs) takes the displayed pixels and stores one channel when they are opaque grayscale. The original and its metadata are left alone.
 
 The optimized Windows development build (Rust 1.99.1, opt-level 2, debug info disabled) produced these timings in milliseconds. The first run was followed by 20 warm trials per file. Open includes file I/O, decoding, thumbnail creation and preparing the iced image handle. It excludes app startup, window creation, GPU upload and presentation. Export includes PNG encoding and the atomic file write, excluding dialogs.
 
@@ -34,7 +34,7 @@ cargo test --locked -p apochromatic --lib preview_and_export -- --ignored --noca
 
 Start with **JPEG XL, Mermaid and single-frame DICOM**. These exercise the existing image and SVG viewers, cover three different user needs and require no new native viewer. In parallel with that product decision, the most useful technical experiment is **H.264/AAC playback in Rust**. A successful first-frame decode alone says little about sustained playback or seeking.
 
-The [workspace](../Cargo.toml) targets Rust 1.95. The [desktop app](../crates/prev/Cargo.toml) uses iced 0.14 with patched widgets and rendering. The [lockfile](../Cargo.lock) contains wgpu 27, image 0.25.10 and resvg 0.46. A library that returns pixels, SVG or structured content can work with the current UI and software fallback. Adding a second GPU stack or another UI toolkit raises build and packaging costs.
+The [workspace](../Cargo.toml) targets Rust 1.95. The [desktop app](../crates/apochromatic/Cargo.toml) uses iced 0.14 with patched widgets and rendering. The [lockfile](../Cargo.lock) contains wgpu 27, image 0.25.10 and resvg 0.46. A library that returns pixels, SVG or structured content can work with the current UI and software fallback. Adding a second GPU stack or another UI toolkit raises build and packaging costs.
 
 ## First previews
 
@@ -76,7 +76,7 @@ The [codec features](https://github.com/Enet4/dicom-rs/blob/master/pixeldata/Car
 | [ebook-rs](https://github.com/SV-stark/ebook-rs) | Additional ebook and document importers, including FB2, LIT, RTF, DOCX and ODT | Evaluate as a fallback with [default features disabled](https://github.com/SV-stark/ebook-rs/blob/main/Cargo.toml). Verify chapter content, images and formatting against samples before advertising support. |
 | [calamine](https://github.com/tafia/calamine) | Excel XLS, XLSX, XLSB, XLSM and OpenDocument ODS | Render a virtualized cell grid with sheet tabs. Start with values. Charts, spreadsheet layout and formula recalculation require separate work. |
 
-For strict Rust coverage, keep the ebook path above. If reusing an existing native dependency is acceptable, [mupdf-rs](https://github.com/messense/mupdf-rs) also has EPUB, CBZ and XPS features. The [current build](../crates/prev-pdf/Cargo.toml) disables those defaults. The [PDF engine](../crates/prev-pdf/src/mupdf_engine.rs) opens PdfDocument, so enabling features alone would still require a generic read-only Document adapter with layout support.
+For strict Rust coverage, keep the ebook path above. If reusing an existing native dependency is acceptable, [mupdf-rs](https://github.com/messense/mupdf-rs) also has EPUB, CBZ and XPS features. The [current build](../crates/apochromatic-pdf/Cargo.toml) disables those defaults. The [PDF engine](../crates/apochromatic-pdf/src/mupdf_engine.rs) opens PdfDocument, so enabling features alone would still require a generic read-only Document adapter with layout support.
 
 ## Video playback
 
@@ -97,8 +97,8 @@ Never collect a movie into the animated-image frame vector. Decode on a worker, 
 
 ## How to compare the candidates
 
-1. **Route by content.** Extend [filetype.rs](../crates/prev/src/filetype.rs) before its generic text fallback and [app.rs](../crates/prev/src/app.rs) for dispatch. Check ZIP contents for EPUB, CBZ, ReqIFZ and 3MF. Avoid claiming every .ts file as video or every .obj file as a mesh.
-2. **Keep previews read-only.** Reuse the [image display](../crates/prev/src/image/window.rs) or [Markdown view](../crates/prev/src/markdown.rs) without inheriting autosave. Bound expanded archive bytes, image dimensions and triangle counts. Keep embedded resources local and cancel stale work when users switch files.
+1. **Route by content.** Extend [filetype.rs](../crates/apochromatic/src/filetype.rs) before its generic text fallback and [app.rs](../crates/apochromatic/src/app.rs) for dispatch. Check ZIP contents for EPUB, CBZ, ReqIFZ and 3MF. Avoid claiming every .ts file as video or every .obj file as a mesh.
+2. **Keep previews read-only.** Reuse the [image display](../crates/apochromatic/src/image/window.rs) or [Markdown view](../crates/apochromatic/src/markdown.rs) without inheriting autosave. Bound expanded archive bytes, image dimensions and triangle counts. Keep embedded resources local and cancel stale work when users switch files.
 3. **Measure the same release build on the same machine.** Compare against the unchanged app. Record clean build time, packaged size, new native prerequisites, peak memory and milliseconds from Open to first usable content. Separate cold launches from 20 warm opens and report median and p95. Check the output against a reference before ranking speed.
 4. **Test real interaction.** Use de-identified grayscale DICOM, a large illustrated EPUB, a DRM-free Kindle book, a nested ReqIFZ, a multi-part STEP and a textured GLB. Measure window adjustments, chapter jumps and orbit responsiveness. For 1080p30 MP4 H.264/AAC and WebM VP9/Opus, record first frame, seek delay, dropped frames, CPU use and audio drift over five minutes. Include malformed inputs and unsupported codecs.
 

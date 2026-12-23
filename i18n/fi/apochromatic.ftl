@@ -22,19 +22,17 @@ common-save = Tallenna
 
 settings-title = Asetukset
 settings-appearance = Ulkoasu
-settings-colors = Värit
 settings-windows = Ikkunat
 settings-default-app = Oletussovellus
-settings-default-app-label = Avaa tiedostot previllä
-settings-default-app-note = Tee previstä sovellus, joka avaa PDF-tiedostot, kuvat, SVG-piirrokset ja Markdown-tiedostot.
-settings-default-app-note-windows = Windowsissa oletussovellukset voi valita vain sen omista asetuksista. Tämä avaa previn sivun siellä.
+settings-default-app-note = Tee Apochromaticista sovellus, joka avaa PDF-tiedostot, kuvat, SVG-piirrokset ja Markdown-tiedostot.
+settings-default-app-note-windows = Windowsissa oletussovellukset voi valita vain sen omista asetuksista. Tämä avaa Apochromaticin sivun siellä.
 settings-default-app-note-macos = macOS pyytää vahvistamaan jokaisen tyypin: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP ja AVIF.
-settings-default-app-status = { $set }/{ $total } tiedostotyyppiä avautuu previllä.
+settings-default-app-status = { $set }/{ $total } tiedostotyyppiä avautuu Apochromaticilla.
 settings-default-app-button = Aseta oletukseksi
 settings-default-app-button-windows = Avaa asetukset
-settings-default-app-no-entry = Järjestelmä ei voi avata tiedostoja previllä, koska sen työpöytätiedostoa ei ole asennettu. Asenna Apochromatic paketista tai komennolla scripts/install.sh.
+settings-default-app-no-entry = Järjestelmä ei voi avata tiedostoja Apochromaticilla, koska sen työpöytätiedostoa ei ole asennettu. Asenna Apochromatic paketista tai komennolla scripts/install.sh.
 settings-default-app-no-bundle = Avaa Apochromatic kohteesta Apochromatic.app, jotta voit asettaa sen oletukseksi.
-settings-default-app-failed = previn asettaminen oletukseksi epäonnistui: { $error }
+settings-default-app-failed = Apochromaticin asettaminen oletukseksi epäonnistui: { $error }
 settings-storage = Tallennus
 settings-version = Apochromatic { $version } ({ $build })
 settings-version-development = Apochromatic { $version } (kehitysversio, { $build })
@@ -56,7 +54,6 @@ markup-notation-circle = Ympyrä
 markup-notation-box = Kehys
 markup-tool-shapes = Muodot
 markup-tool-text-box = Tekstiruutu
-markup-tool-highlight = Korosta
 markup-tool-note = Muistiinpano
 markup-tool-sign = Allekirjoita
 markup-tool-redact = Mustaa
@@ -214,7 +211,6 @@ pdf-search-match-more = { $current }/{ $total }+
 
 pdf-inspector-file = Tiedosto
 pdf-inspector-document = Asiakirja
-pdf-inspector-pages = Sivut
 pdf-inspector-title = Otsikko
 pdf-inspector-author = Tekijä
 pdf-inspector-subject = Aihe
@@ -286,8 +282,8 @@ pages-redactions-applied = { $count ->
 pages-forget-versions-failed = Aiempien versioiden poistaminen epäonnistui: { $error }
 pages-redact-title = Toteutetaanko mustaukset?
 pages-redact-body = { $count ->
-    [one] Mustausmerkinnän alla olevat tekstit, kuvat ja piirrokset poistetaan asiakirjasta pysyvästi, ja merkinnästä tulee musta laatikko. Tätä ei voi kumota, ja previn säilyttämät tämän tiedoston aiemmat versiot poistetaan.
-   *[other] { $count } mustausmerkinnän alla olevat tekstit, kuvat ja piirrokset poistetaan asiakirjasta pysyvästi, ja merkinnöistä tulee mustia laatikoita. Tätä ei voi kumota, ja previn säilyttämät tämän tiedoston aiemmat versiot poistetaan.
+    [one] Mustausmerkinnän alla olevat tekstit, kuvat ja piirrokset poistetaan asiakirjasta pysyvästi, ja merkinnästä tulee musta laatikko. Tätä ei voi kumota, ja Apochromaticin säilyttämät tämän tiedoston aiemmat versiot poistetaan.
+   *[other] { $count } mustausmerkinnän alla olevat tekstit, kuvat ja piirrokset poistetaan asiakirjasta pysyvästi, ja merkinnöistä tulee mustia laatikoita. Tätä ei voi kumota, ja Apochromaticin säilyttämät tämän tiedoston aiemmat versiot poistetaan.
 }
 pages-redact-apply = Toteuta
 
@@ -328,7 +324,7 @@ pages-export-stopped = vieminen keskeytyi
 
 ## Start window
 
-app-start-hint = Avaa tai pudota tähän PDF-, kuva-, SVG- tai Markdown-tiedosto.
+app-start-hint = Avaa tiedosto tai pudota se tähän.
 app-start-open = Avaa tiedosto
 app-start-practice = Kokeile merkintöjä
 app-start-practice-tip = Harjoittele PDF-esimerkillä
@@ -356,9 +352,7 @@ app-toolbar-more = Lisää
 
 ## File facts
 
-app-fact-name = Nimi
 app-fact-folder = Kansio
-app-fact-size = Koko
 app-fact-modified = Muokattu
 app-size-bytes = { $count } tavua
 app-size-kb = { $size } kt
@@ -412,8 +406,8 @@ dialog-choose-picture = Valitse kuva
 usage-help =
     Käyttö: Apochromatic [FILE]...
 
-    Katsele ja muokkaa PDF-tiedostoja ja kuvia. Tiedostot avautuvat käynnissä
-    olevan previn ikkunoihin, ja Apochromatic käynnistyy tarvittaessa.
+    Katseluohjelma kaikenlaisille tiedostoille. Tiedostot avautuvat käynnissä
+    olevan Apochromaticin ikkunoihin, ja Apochromatic käynnistyy tarvittaessa.
 
     Valitsimet:
       -h, --help     Näytä tämä ohje
@@ -431,12 +425,10 @@ settings-text-editor = Tekstieditori
 settings-editor-font-system = Järjestelmän tasalevyinen fontti
 settings-vim = Vim-liikkeet
 settings-vim-note = Muokkaa Vimin tiloilla ja komennoilla: Esc siirtää normaalitilaan, i aloittaa kirjoittamisen ja :w tallentaa.
-settings-update-held = Päivitys odottaa, kunnes merkinnät on viety tai niiden ikkuna suljettu.
 
 settings-appearance-system = Järjestelmä
 settings-appearance-light = Vaalea
 settings-appearance-dark = Tumma
-settings-fonts = Fontit
 settings-document-font = Markdown
 settings-document-font-note = Markdown-asiakirjojen teksti.
 settings-document-font-default = Oletus
@@ -448,22 +440,19 @@ settings-system-accent-note = Värit muodostetaan järjestelmän korostusvärist
 settings-system-accent-none = Järjestelmässä ei ole korostusväriä, joten Apochromatic käyttää alla valittua.
 settings-accent-chosen-note = Värit muodostetaan alla valitusta väristä.
 settings-auto-hide = Piilota työkalupalkki, kun osoitin poistuu ikkunasta
-settings-auto-hide-note = Työkalupalkki kelluu asiakirjan päällä ja liukuu pois, kun osoitin on ikkunan ulkopuolella.
+settings-auto-hide-note = Työkalupalkki kelluu asiakirjan päällä ja piiloutuu, kun osoitin on ikkunan ulkopuolella.
 settings-animations = Animaatiot
-settings-animations-note = Liukuvat palkit ja paneelit, kasvavat valintaikkunat ja joustavat painikkeet.
+settings-animations-note = Asiakirjat liukuvat vieritettäessä ja zoomattaessa.
 settings-animations-reduced = Pois käytöstä, kun järjestelmä pyytää vähentämään liikettä.
 settings-corner-radius = Kulmien pyöristys
-settings-corner-radius-note = Valintaikkunoille ja kelluvalle työkalupalkille.
+settings-corner-radius-note = Valintaikkunoille.
 settings-corner-radius-value = { $radius } px
-settings-overlay = Peittokuvan läpinäkyvyys
-settings-overlay-note = Kuinka paljon sivusta näkyy kelluvan työkalupalkin läpi.
-settings-overlay-value = { $percent } %
 settings-storage-signatures = Allekirjoitusten kansio
 settings-storage-versions = Versiohistorian kansio
 settings-storage-bookmarks = Kirjanmerkkitiedosto
 settings-storage-apply = Käytä
 settings-storage-choose = Valitse…
-settings-storage-note = Vanhaan paikkaan jo tallennetut tiedostot jäävät sinne; siirrä ne uuteen paikkaan, jos haluat käyttää niitä edelleen. previn asetukset tallennetaan tiedostoon { $file }.
+settings-storage-note = Vanhaan paikkaan jo tallennetut tiedostot jäävät sinne; siirrä ne uuteen paikkaan, jos haluat käyttää niitä edelleen. Apochromaticin asetukset tallennetaan tiedostoon { $file }.
 settings-save-failed = Asetusten tallentaminen epäonnistui: { $error }
 settings-no-location = Asetuksille ei ole sijaintia: HOME-arvoa ei ole asetettu
 settings-full-path = Käytä koko polkua, esimerkiksi ~/Documents/Apochromatic.
@@ -576,6 +565,11 @@ image-file = Tiedosto
 image-format = Tiedostomuoto
 image-dimensions-label = Mitat
 image-pixels = { $width } × { $height } pikseliä
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Näytettävä kuva
+image-raw-camera = Kameran esikatselukuva
+image-raw-developed = Kehitetty RAW-tiedostosta
 image-no-camera = Ei kameratietoja.
 image-location = Sijainti
 image-remove-location = Poista sijaintitiedot
@@ -598,7 +592,6 @@ image-close-anyway = Sulje silti
 
 ## Markdown
 
-markdown-reading-stopped = lukeminen keskeytyi
 markdown-read-failed = Apochromatic ei voi lukea tätä tiedostoa
 markdown-draw-failed = Asiakirjan piirtäminen epäonnistui
 markdown-export-size = Koko asiakirja, { $width } × { $height } pikseliä
@@ -654,6 +647,71 @@ markdown-words = Sanat
 markdown-lines = Rivit
 markdown-pictures = Kuvat
 
+## Spreadsheet window
+
+sheet-rows = { $count ->
+    [one] { $shown } rivi
+   *[other] { $shown } riviä
+}
+sheet-rows-estimate = noin { $shown } riviä
+sheet-selection-size = { $rows_text } × { $columns_text } valittu
+sheet-sum = Summa { $value }
+sheet-average = Keskiarvo { $value }
+sheet-row-bubble = Rivi { $row }
+sheet-search = Etsi
+sheet-searching = Etsitään…
+sheet-not-found = Ei löytynyt
+sheet-match = { $current }/{ $total }
+sheet-match-more = { $current }/{ $total }+
+sheet-copy-too-much = Näin paljon ei voi kopioida kerralla. Valitse enintään { $limit } solua.
+sheet-copy-failed = Kopioiminen epäonnistui: { $error }
+sheet-read-failed = Apochromatic ei voi lukea tätä laskentataulukkoa
+sheet-changed = Tiedosto muuttui
+sheet-changed-detail = Toinen ohjelma muutti sitä, kun se oli auki. Lataa se uudelleen, niin näet uuden sisällön.
+sheet-reload = Lataa uudelleen
+sheet-go-to = Siirry soluun tai riville
+sheet-smaller = Pienempi
+sheet-larger = Suurempi
+sheet-zoom = { $percent } %
+sheet-actual-size = Todellinen koko
+sheet-open-as-text = Avaa tekstinä
+sheet-settings = Asetukset
+sheet-export-csv = Vie CSV-tiedostona…
+sheet-exporting = Viedään { $percent } %
+sheet-export-same-file = valitse toinen nimi; taulukko luetaan tästä tiedostosta
+sheet-export-too-long = solussa on enemmän tekstiä kuin voidaan kirjoittaa
+sheet-cell-empty = Tämä solu on tyhjä
+sheet-cell-clipped = Vain ensimmäiset { $count } merkkiä näytetään. Kopioitaessa mukaan tulevat kaikki.
+sheet-cell-value = Tallennettu arvo
+sheet-cell-formula = Kaava
+sheet-chart = Tämä taulukko on kaavio
+sheet-chart-detail = Apochromatic näyttää työkirjan solut, ei sen kaavioita.
+sheet-cut-off = Tiedosto on vioittunut: seuraavia rivejä ei voi lukea
+sheet-missing = Ei näytetä: { $list }
+sheet-missing-charts = { $count ->
+    [one] { $count } kaavio
+   *[other] { $count } kaaviota
+}
+sheet-missing-pictures = { $count ->
+    [one] { $count } kuva
+   *[other] { $count } kuvaa
+}
+sheet-missing-shapes = { $count ->
+    [one] { $count } muoto
+   *[other] { $count } muotoa
+}
+sheet-missing-comments = { $count ->
+    [one] { $count } kommentti
+   *[other] { $count } kommenttia
+}
+sheet-missing-conditional = ehdollinen muotoilu
+sheet-missing-sparklines = sparkline-kaaviot
+sheet-missing-table-colors = taulukon värit
+sheet-missing-sheets = { $count ->
+    [one] { $count } piilotettu taulukko
+   *[other] { $count } piilotettua taulukkoa
+}
+
 ## Text editor
 
 editor-text = Teksti
@@ -665,6 +723,7 @@ editor-vim-visual-line = VALINTARIVI
 editor-vim-unknown = Ei ole editorikomento: { $command }
 editor-vim-not-found = Ei löytynyt: { $text }
 editor-too-large = Tämä tiedosto on liian suuri avattavaksi tekstinä.
+editor-read-only = Vain luku: rivi on liian pitkä muokattavaksi
 editor-changed-elsewhere = Toinen sovellus muutti tätä tiedostoa. Muokkauksesi korvaavat sen tekstin tallennettaessa; aiempi teksti säilyy kohdassa ”Palauta versioon”.
 editor-save-failed = Tiedoston tallentaminen epäonnistui: { $error }
 editor-keep-failed = Tiedoston aiemman version säilyttäminen epäonnistui: { $error }

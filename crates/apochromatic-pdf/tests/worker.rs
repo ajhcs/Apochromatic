@@ -1,0 +1,763 @@
+//! The document thread and render pool.
+
+mod common;
+
+use std::sync::Arc;
+
+use apochromatic_pdf::engine::{Bitmap, Engine, LinkTarget, PageDisplay};
+use apochromatic_pdf::geometry::{PixelRect, Quad, Size};
+use apochromatic_pdf::mupdf_engine::MupdfEngine;
+use apochromatic_pdf::text::TextLayout;
+use apochromatic_pdf::worker::{DocumentHandle, Opened, RenderPool, SearchEvent, Ticket, flatten};
+use futures::StreamExt;
+use futures::executor::block_on;
+
+fn engine() -> Arc<dyn Engine> {
+    Arc::new(MupdfEngine)
+}
+
+fn fixture(dir: &tempfile::TempDir, bytes: &[u8]) -> std::path::PathBuf {
+    let path = dir.path().join("fixture.pdf");
+    std::fs::write(&path, bytes).unwrap();
+    path
+}
+
+fn open_ready(dir: &tempfile::TempDir) -> (DocumentHandle, apochromatic_pdf::worker::DocumentInfo) {
+    let (handle, opened) =
+        DocumentHandle::open(engine(), fixture(dir, &common::navigation_fixture()));
+    match flatten(block_on(opened)).unwrap() {
+        Opened::Ready(info) => (handle, info),
+        Opened::NeedsPassword => panic!("fixture is not encrypted"),
+    }
+}
+
+#[test]
+fn opens_with_layout_info() {
+    let dir = tempfile::tempdir().unwrap();
+    let (handle, info) = open_ready(&dir);
+    assert_eq!(
+        info.page_sizes,
+        vec![
+            Size::new(612.0, 792.0),
+            Size::new(842.0, 595.0),
+            Size::new(792.0, 612.0)
+        ]
+    );
+    assert_eq!(info.page_labels[1].as_deref(), Some("ii"));
+    assert!(info.outline.is_empty(), "loaded separately");
+    assert!(info.has_outline);
+    assert_eq!(flatten(block_on(handle.outline())).unwrap().len(), 2);
+    let links = flatten(block_on(handle.links(0))).unwrap();
+    assert!(
+        links
+            .iter()
+            .any(|link| matches!(link.target, LinkTarget::Page { index: 1, .. }))
+    );
+}
+
+#[test]
+fn renders_on_the_pool() {
+    let dir = tempfile::tempdir().unwrap();
+    let (handle, _) = open_ready(&dir);
+    let pool = RenderPool::new(2);
+    let display = flatten(block_on(handle.display(0))).unwrap();
+    let area = PixelRect {
+        x: 0,
+        y: 0,
+        width: 306,
+        height: 396,
+    };
+    let bitmap = flatten(block_on(pool.render(
+        Arc::clone(&display),
+        0.5,
+        area,
+        0,
+        Ticket::new(),
+    )))
+    .unwrap();
+    assert_eq!((bitmap.width, bitmap.height), (306, 396));
+    let text = flatten(block_on(pool.text(display, 0, Ticket::new()))).unwrap();
+    assert_eq!(text.lines.len(), 2);
+}
+
+#[test]
+fn cancelled_jobs_resolve_as_cancelled() {
+    let dir = tempfile::tempdir().unwrap();
+    let (handle, _) = open_ready(&dir);
+    let pool = RenderPool::new(1);
+    let display = flatten(block_on(handle.display(0))).unwrap();
+    let ticket = Ticket::new();
+    ticket.cancel();
+    let area = PixelRect {
+        x: 0,
+        y: 0,
+        width: 10,
+        height: 10,
+    };
+    assert!(block_on(pool.render(display, 1.0, area, 0, ticket)).is_err());
+}
+
+type Gate = Arc<(std::sync::Mutex<bool>, std::sync::Condvar)>;
+
+/// A page whose render waits until the gate opens, then records its name.
+struct GatedPage {
+    name: &'static str,
+    gate: Gate,
+    rendered: Arc<std::sync::Mutex<Vec<&'static str>>>,
+}
+
+impl PageDisplay for GatedPage {
+    fn size(&self) -> Size {
+        Size::new(1.0, 1.0)
+    }
+
+    fn render(&self, _: f32, _: PixelRect) -> apochromatic_pdf::engine::Result<Bitmap> {
+        let (open, changed) = &*self.gate;
+        let mut open = open.lock().unwrap();
+        while !*open {
+            open = changed.wait(open).unwrap();
+        }
+        drop(open);
+        self.rendered.lock().unwrap().push(self.name);
+        Ok(Bitmap {
+            width: 1,
+            height: 1,
+            pixels: vec![255; 4],
+        })
+    }
+
+    fn text(&self) -> apochromatic_pdf::engine::Result<TextLayout> {
+        Ok(TextLayout::default())
+    }
+
+    fn search(&self, _: &str) -> apochromatic_pdf::engine::Result<Vec<Quad>> {
+        Ok(Vec::new())
+    }
+}
+
+#[test]
+fn higher_priority_jobs_run_first() {
+    let pool = RenderPool::new(1);
+    let gate: Gate = Arc::new((std::sync::Mutex::new(false), std::sync::Condvar::new()));
+    let rendered = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let page = |name| {
+        Arc::new(GatedPage {
+            name,
+            gate: Arc::clone(&gate),
+            rendered: Arc::clone(&rendered),
+        })
+    };
+    let area = PixelRect {
+        x: 0,
+        y: 0,
+        width: 1,
+        height: 1,
+    };
+
+    let blocker = pool.render(page("blocker"), 1.0, area, 0, Ticket::new());
+    // Wait until the only worker is inside the blocker, so the next two queue.
+    while !pool.is_idle_queue() {
+        std::thread::yield_now();
+    }
+    let low = pool.render(page("low"), 1.0, area, 9, Ticket::new());
+    let high = pool.render(page("high"), 1.0, area, 1, Ticket::new());
+    *gate.0.lock().unwrap() = true;
+    gate.1.notify_all();
+    for receiver in [blocker, low, high] {
+        block_on(receiver).unwrap().unwrap();
+    }
+    assert_eq!(*rendered.lock().unwrap(), vec!["blocker", "high", "low"]);
+}
+
+#[test]
+fn search_streams_matches_per_page() {
+    let dir = tempfile::tempdir().unwrap();
+    let (handle, _) = open_ready(&dir);
+    let events: Vec<SearchEvent> = block_on(handle.search("page".into(), Ticket::new()).collect());
+    let pages: Vec<usize> = events
+        .iter()
+        .filter_map(|event| match event {
+            SearchEvent::Matches { page, .. } => Some(*page),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(pages, vec![1, 2]);
+    assert_eq!(events.last(), Some(&SearchEvent::Finished));
+    assert!(events.contains(&SearchEvent::Progress {
+        searched: 3,
+        total: 3
+    }));
+}
+
+#[test]
+fn a_new_search_replaces_the_old_one() {
+    let dir = tempfile::tempdir().unwrap();
+    let (handle, _) = open_ready(&dir);
+    let first = handle.search("page".into(), Ticket::new());
+    let second = handle.search("hello".into(), Ticket::new());
+    let second_events: Vec<SearchEvent> = block_on(second.collect());
+    assert!(matches!(
+        second_events.first(),
+        Some(SearchEvent::Matches { page: 0, .. })
+    ));
+    let first_events: Vec<SearchEvent> = block_on(first.collect());
+    assert!(
+        !first_events.contains(&SearchEvent::Finished),
+        "replaced search never finishes"
+    );
+}
+
+#[test]
+fn password_flow() {
+    use mupdf::pdf::{PdfDocument, PdfWriteOptions, document::Encryption};
+    let source = PdfDocument::from_bytes(&common::navigation_fixture()).unwrap();
+    let mut options = PdfWriteOptions::default();
+    options
+        .set_encryption(Encryption::Aes256)
+        .set_user_password("secret")
+        .set_owner_password("owner");
+    let mut bytes = Vec::new();
+    source.write_to_with_options(&mut bytes, options).unwrap();
+
+    let dir = tempfile::tempdir().unwrap();
+    let (handle, opened) = DocumentHandle::open(engine(), fixture(&dir, &bytes));
+    assert_eq!(flatten(block_on(opened)).unwrap(), Opened::NeedsPassword);
+    assert_eq!(
+        flatten(block_on(handle.authenticate("nope".into()))).unwrap(),
+        None
+    );
+    let info = flatten(block_on(handle.authenticate("secret".into())))
+        .unwrap()
+        .unwrap();
+    assert_eq!(info.page_sizes.len(), 3);
+}
+
+#[test]
+fn open_errors_are_reported() {
+    let dir = tempfile::tempdir().unwrap();
+    let (_handle, opened) = DocumentHandle::open(engine(), dir.path().join("missing.pdf"));
+    assert!(flatten(block_on(opened)).is_err());
+}
+
+/// Every `startxref` and `/Prev` offset points at a cross-reference table
+/// or stream, so readers need no repair.
+fn assert_xref_chain_intact(bytes: &[u8]) {
+    let text = String::from_utf8_lossy(bytes);
+    let mut offsets: Vec<usize> = Vec::new();
+    for (index, _) in text.match_indices("startxref") {
+        let rest = text[index + "startxref".len()..].trim_start();
+        let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+        offsets.push(digits.parse().unwrap());
+    }
+    // Only trailers: outline items have /Prev entries too.
+    for (index, _) in text.match_indices("trailer") {
+        let trailer = &text[index..];
+        let trailer = &trailer[..trailer.find("startxref").unwrap_or(trailer.len())];
+        if let Some(position) = trailer.find("/Prev") {
+            let rest = trailer[position + "/Prev".len()..].trim_start();
+            let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+            offsets.push(digits.parse().unwrap());
+        }
+    }
+    assert!(!offsets.is_empty());
+    for offset in offsets {
+        let at = &bytes[offset..(offset + 20).min(bytes.len())];
+        let at = String::from_utf8_lossy(at);
+        assert!(
+            at.starts_with("xref") || at.split_whitespace().nth(2) == Some("obj"),
+            "offset {offset} points at {at:?}"
+        );
+    }
+}
+
+#[test]
+fn repeated_saves_stay_valid_and_keep_every_edit() {
+    use apochromatic_pdf::annotation::{Annotation, Kind, new_id};
+    use apochromatic_pdf::geometry::Rect;
+    use apochromatic_pdf::worker::Edit;
+    let dir = tempfile::tempdir().unwrap();
+    let (handle, _) = open_ready(&dir);
+    let path = dir.path().join("fixture.pdf");
+    let mut ids = Vec::new();
+    for round in 0..3 {
+        let annotation = Annotation::new(
+            new_id(),
+            Kind::Square,
+            Rect::new(
+                10.0 + round as f32 * 60.0,
+                10.0,
+                50.0 + round as f32 * 60.0,
+                50.0,
+            ),
+        );
+        ids.push(annotation.id.clone());
+        flatten(block_on(handle.edit(0, Edit::Add(annotation, None)))).unwrap();
+        let target = path.clone();
+        flatten(block_on(handle.save(Box::new(move |bytes| {
+            std::fs::write(&target, bytes).map_err(|error| error.to_string())
+        }))))
+        .unwrap();
+        assert_xref_chain_intact(&std::fs::read(&path).unwrap());
+    }
+    let reopened = MupdfEngine.open(&path).unwrap();
+    let found: Vec<String> = reopened
+        .annotations(0)
+        .unwrap()
+        .into_iter()
+        .map(|annotation| annotation.id)
+        .collect();
+    for id in &ids {
+        assert!(found.contains(id), "{id} lost, found {found:?}");
+    }
+    // Edits after a save still land in the document.
+    let markup = flatten(block_on(handle.markup(0))).unwrap();
+    assert_eq!(
+        markup
+            .annotations
+            .iter()
+            .filter(|annotation| annotation.kind == Kind::Square)
+            .count(),
+        3
+    );
+}
+
+#[test]
+fn removals_undo_after_a_save() {
+    use apochromatic_pdf::annotation::{Annotation, Kind, new_id};
+    use apochromatic_pdf::geometry::Rect;
+    use apochromatic_pdf::worker::Edit;
+    let dir = tempfile::tempdir().unwrap();
+    let (handle, _) = open_ready(&dir);
+    let path = dir.path().join("fixture.pdf");
+    let save = |handle: &DocumentHandle| {
+        let target = path.clone();
+        flatten(block_on(handle.save(Box::new(move |bytes| {
+            std::fs::write(&target, bytes).map_err(|error| error.to_string())
+        }))))
+        .unwrap();
+    };
+    let mut note = Annotation::new(new_id(), Kind::Note, Rect::new(20.0, 20.0, 40.0, 40.0));
+    note.contents = "keep".into();
+    flatten(block_on(handle.edit(0, Edit::Add(note.clone(), None)))).unwrap();
+    save(&handle);
+    let removed = flatten(block_on(handle.edit(0, Edit::Remove(note.id.clone()))))
+        .unwrap()
+        .removed
+        .unwrap();
+    save(&handle);
+    let restored = flatten(block_on(handle.edit(0, Edit::Restore(removed)))).unwrap();
+    assert!(
+        restored
+            .annotations
+            .iter()
+            .any(|annotation| annotation.id == note.id && annotation.contents == "keep")
+    );
+    save(&handle);
+    assert_xref_chain_intact(&std::fs::read(&path).unwrap());
+}
+
+mod scheduling {
+    //! The order the document thread serves requests in, with a document
+    //! that only keeps a log.
+
+    use std::sync::{Arc, Condvar, Mutex};
+    use std::time::{Duration, Instant};
+
+    use apochromatic_pdf::annotation::{Annotation, Field, Removed, StampContent};
+    use apochromatic_pdf::engine::{
+        CropBox, Document, Engine, Error, ExportOptions, Growth, Lifted, Link, Metadata,
+        OutlineItem, PageDisplay, RemovedPage, Result,
+    };
+    use apochromatic_pdf::geometry::{PixelRect, Quad, Rect, Size};
+    use apochromatic_pdf::text::TextLayout;
+    use apochromatic_pdf::worker::{DocumentHandle, Edit, Opened, SearchEvent, Ticket, flatten};
+    use futures::StreamExt;
+    use futures::executor::block_on;
+
+    type Log = Arc<Mutex<Vec<String>>>;
+
+    /// Blocks `display(0)` and the first `prepare` until opened.
+    #[derive(Clone, Default)]
+    struct Gate(Arc<(Mutex<bool>, Condvar)>);
+
+    impl Gate {
+        fn wait(&self) {
+            let (open, changed) = &*self.0;
+            let mut open = open.lock().unwrap();
+            while !*open {
+                open = changed.wait(open).unwrap();
+            }
+        }
+
+        fn open(&self) {
+            *self.0.0.lock().unwrap() = true;
+            self.0.1.notify_all();
+        }
+    }
+
+    struct Page;
+
+    impl PageDisplay for Page {
+        fn size(&self) -> Size {
+            Size::new(1.0, 1.0)
+        }
+
+        fn render(&self, _: f32, _: PixelRect) -> Result<apochromatic_pdf::engine::Bitmap> {
+            Err(Error::Engine("not drawn".into()))
+        }
+
+        fn text(&self) -> Result<TextLayout> {
+            Ok(TextLayout::default())
+        }
+
+        fn search(&self, _: &str) -> Result<Vec<Quad>> {
+            Ok(Vec::new())
+        }
+    }
+
+    struct Scripted {
+        log: Log,
+        gate: Gate,
+        prefetches: bool,
+        /// Pages laid out so far, and in the end.
+        pages: (usize, usize),
+    }
+
+    impl Engine for Scripted {
+        fn open(&self, _: &std::path::Path) -> Result<Box<dyn Document>> {
+            Ok(Box::new(Scripted {
+                log: Arc::clone(&self.log),
+                gate: self.gate.clone(),
+                prefetches: self.prefetches,
+                pages: self.pages,
+            }))
+        }
+    }
+
+    fn refused<T>() -> Result<T> {
+        Err(Error::Engine("not scripted".into()))
+    }
+
+    impl Scripted {
+        fn note(&self, entry: impl Into<String>) {
+            self.log.lock().unwrap().push(entry.into());
+        }
+    }
+
+    impl Document for Scripted {
+        fn needs_password(&self) -> bool {
+            false
+        }
+        fn authenticate(&mut self, _: &str) -> bool {
+            false
+        }
+        fn prefetches(&self) -> bool {
+            self.prefetches
+        }
+        fn prepare(&mut self, page: usize) {
+            self.note(format!("prepare {page}"));
+        }
+        fn page_count(&self) -> Result<usize> {
+            Ok(self.pages.0)
+        }
+        fn read_only(&self) -> bool {
+            self.pages.0 < self.pages.1
+        }
+        fn grow(&mut self) -> Growth {
+            self.gate.wait();
+            self.note("grow");
+            self.pages.0 += 1;
+            if self.pages.0 < self.pages.1 {
+                Growth::More
+            } else {
+                Growth::Finished
+            }
+        }
+        fn page_size(&self, _: usize) -> Result<Size> {
+            Ok(Size::new(1.0, 1.0))
+        }
+        fn page_label(&self, _: usize) -> Option<String> {
+            None
+        }
+        fn title(&self) -> Option<String> {
+            None
+        }
+        fn metadata(&self) -> Metadata {
+            self.note("metadata");
+            Metadata::default()
+        }
+        fn outline(&self) -> Result<Vec<OutlineItem>> {
+            self.note("outline");
+            Ok(Vec::new())
+        }
+        fn links(&self, _: usize) -> Result<Vec<Link>> {
+            Ok(Vec::new())
+        }
+        fn display(&self, index: usize) -> Result<Arc<dyn PageDisplay>> {
+            self.note(format!("display {index}"));
+            if index == 0 {
+                self.gate.wait();
+            }
+            Ok(Arc::new(Page))
+        }
+        fn annotations(&self, _: usize) -> Result<Vec<Annotation>> {
+            Ok(Vec::new())
+        }
+        fn add_annotation(
+            &mut self,
+            _: usize,
+            _: &Annotation,
+            _: Option<&StampContent>,
+        ) -> Result<()> {
+            refused()
+        }
+        fn update_annotation(
+            &mut self,
+            _: usize,
+            _: &Annotation,
+            _: Option<&StampContent>,
+        ) -> Result<()> {
+            refused()
+        }
+        fn remove_annotation(&mut self, _: usize, _: &str) -> Result<Removed> {
+            refused()
+        }
+        fn restore_annotation(&mut self, _: usize, _: &Removed) -> Result<()> {
+            refused()
+        }
+        fn fields(&self, _: usize) -> Result<Vec<Field>> {
+            Ok(Vec::new())
+        }
+        fn set_field(&mut self, page: usize, _: i32, _: &str) -> Result<()> {
+            self.note(format!("edit {page}"));
+            Ok(())
+        }
+        fn has_changes(&self) -> bool {
+            false
+        }
+        fn save(&mut self) -> Result<Vec<u8>> {
+            refused()
+        }
+        fn rotate_page(&mut self, _: usize, _: i32) -> Result<()> {
+            refused()
+        }
+        fn remove_page(&mut self, _: usize) -> Result<RemovedPage> {
+            refused()
+        }
+        fn restore_page(&mut self, _: usize, _: &RemovedPage) -> Result<()> {
+            refused()
+        }
+        fn move_page(&mut self, _: usize, _: usize) -> Result<()> {
+            refused()
+        }
+        fn insert_blank_page(&mut self, _: usize, _: Size) -> Result<()> {
+            refused()
+        }
+        fn insert_document(&mut self, _: usize, _: &[u8]) -> Result<usize> {
+            refused()
+        }
+        fn extract_pages(&self, _: &[usize]) -> Result<Vec<u8>> {
+            refused()
+        }
+        fn crop_page(&mut self, _: usize, _: Rect) -> Result<CropBox> {
+            refused()
+        }
+        fn set_crop_box(&mut self, _: usize, _: &CropBox) -> Result<CropBox> {
+            refused()
+        }
+        fn apply_redactions(&mut self) -> Result<usize> {
+            refused()
+        }
+        fn lift_annotation(&self, _: usize, _: &str) -> Result<Lifted> {
+            refused()
+        }
+        fn draft_annotation(
+            &mut self,
+            _: usize,
+            _: &Annotation,
+            _: bool,
+        ) -> Result<Arc<dyn PageDisplay>> {
+            refused()
+        }
+        fn annotation_layer(&self, _: usize) -> Result<Arc<dyn PageDisplay>> {
+            refused()
+        }
+        fn export(&mut self, _: &ExportOptions) -> Result<Vec<u8>> {
+            Ok(vec![self.pages.0 as u8])
+        }
+    }
+
+    fn open(prefetches: bool) -> (DocumentHandle, Log, Gate) {
+        open_growing(prefetches, (8, 8))
+    }
+
+    fn open_growing(prefetches: bool, pages: (usize, usize)) -> (DocumentHandle, Log, Gate) {
+        let log = Log::default();
+        let gate = Gate::default();
+        let engine = Arc::new(Scripted {
+            log: Arc::clone(&log),
+            gate: gate.clone(),
+            prefetches,
+            pages,
+        });
+        let (handle, opened) = DocumentHandle::open(engine, "deck".into());
+        assert!(matches!(flatten(block_on(opened)), Ok(Opened::Ready(_))));
+        (handle, log, gate)
+    }
+
+    fn wait_for(log: &Log, entry: &str) {
+        let start = Instant::now();
+        while !log.lock().unwrap().iter().any(|logged| logged == entry) {
+            assert!(start.elapsed() < Duration::from_secs(10), "no {entry:?}");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+
+    fn entries(log: &Log) -> Vec<String> {
+        log.lock().unwrap().clone()
+    }
+
+    #[test]
+    fn a_page_goes_ahead_of_the_outline() {
+        let (handle, log, gate) = open(false);
+        let first = handle.display(0);
+        wait_for(&log, "display 0");
+        // Both wait behind the first, outline asked for first.
+        let outline = handle.outline();
+        let metadata = handle.metadata();
+        let page = handle.display(1);
+        std::thread::sleep(Duration::from_millis(20));
+        gate.open();
+        flatten(block_on(first)).unwrap();
+        flatten(block_on(page)).unwrap();
+        flatten(block_on(outline)).unwrap();
+        block_on(metadata).unwrap();
+        assert_eq!(
+            entries(&log),
+            ["display 0", "display 1", "outline", "metadata"]
+        );
+    }
+
+    #[test]
+    fn a_slow_request_does_not_let_pages_pass_an_edit() {
+        let (handle, log, gate) = open(false);
+        let first = handle.display(0);
+        wait_for(&log, "display 0");
+        let outline = handle.outline();
+        let edit = handle.edit(
+            3,
+            Edit::SetField {
+                id: 1,
+                value: "x".into(),
+            },
+        );
+        let page = handle.display(1);
+        std::thread::sleep(Duration::from_millis(20));
+        gate.open();
+        flatten(block_on(first)).unwrap();
+        flatten(block_on(outline)).unwrap();
+        flatten(block_on(edit)).unwrap();
+        flatten(block_on(page)).unwrap();
+        assert_eq!(
+            entries(&log),
+            ["display 0", "outline", "edit 3", "display 3", "display 1"]
+        );
+    }
+
+    #[test]
+    fn the_next_slide_is_prepared_only_when_nothing_waits() {
+        let (handle, log, gate) = open(true);
+        let first = handle.display(0);
+        wait_for(&log, "display 0");
+        let second = handle.display(1);
+        std::thread::sleep(Duration::from_millis(20));
+        gate.open();
+        flatten(block_on(first)).unwrap();
+        flatten(block_on(second)).unwrap();
+        // Page 1 was asked for, so it is not made ahead; 2 is.
+        wait_for(&log, "prepare 2");
+        assert_eq!(entries(&log), ["display 0", "display 1", "prepare 2"]);
+    }
+
+    #[test]
+    fn documents_that_do_not_prefetch_are_left_alone() {
+        let (handle, log, gate) = open(false);
+        gate.open();
+        flatten(block_on(handle.display(0))).unwrap();
+        flatten(block_on(handle.display(1))).unwrap();
+        std::thread::sleep(Duration::from_millis(30));
+        assert_eq!(entries(&log), ["display 0", "display 1"]);
+    }
+
+    #[test]
+    fn new_pages_are_told_in_order_and_an_ordinary_document_says_nothing() {
+        let (handle, _, gate) = open_growing(false, (2, 9));
+        let growth = handle.growth(2);
+        gate.open();
+        let grown: Vec<_> = block_on(growth.collect());
+        assert!(!grown[0].finished, "the first says there is more to come");
+        let mut count = 2;
+        for (index, step) in grown.iter().enumerate() {
+            assert_eq!(step.first, count);
+            count += step.page_sizes.len();
+            assert_eq!(step.finished, index + 1 == grown.len());
+        }
+        assert_eq!(count, 9);
+        // Asked for late, all of them come at once.
+        let late: Vec<_> = block_on(handle.growth(2).collect());
+        assert_eq!((late.len(), late[0].page_sizes.len()), (1, 7));
+
+        let (handle, log, _gate) = open(false);
+        assert!(block_on(handle.growth(8).collect::<Vec<_>>()).is_empty());
+        assert!(entries(&log).is_empty());
+    }
+
+    #[test]
+    fn a_page_waits_for_one_step_of_layout_at_most() {
+        let (handle, log, gate) = open_growing(false, (2, 300));
+        // The thread is inside its first step while these arrive.
+        std::thread::sleep(Duration::from_millis(20));
+        let export = handle.export(ExportOptions::default(), Box::new(|_| Ok(())));
+        let page = handle.display(1);
+        std::thread::sleep(Duration::from_millis(20));
+        gate.open();
+        flatten(block_on(page)).unwrap();
+        assert_eq!(entries(&log)[..2], ["grow", "display 1"]);
+        flatten(block_on(export)).unwrap();
+    }
+
+    #[test]
+    fn search_and_export_cover_pages_laid_out_later() {
+        let (handle, _, gate) = open_growing(false, (2, 40));
+        let written = Arc::new(Mutex::new(Vec::new()));
+        let target = Arc::clone(&written);
+        let export = handle.export(
+            ExportOptions::default(),
+            Box::new(move |bytes| {
+                target.lock().unwrap().extend_from_slice(bytes);
+                Ok(())
+            }),
+        );
+        let settled = handle.settled();
+        let search = handle.search("word".into(), Ticket::new());
+        gate.open();
+        flatten(block_on(export)).unwrap();
+        assert_eq!(*written.lock().unwrap(), [40]);
+        assert_eq!(flatten(block_on(settled)), Ok(40));
+        let events: Vec<_> = block_on(
+            search
+                .take_while(|event| std::future::ready(*event != SearchEvent::Finished))
+                .collect(),
+        );
+        assert_eq!(events.len(), 40, "one step of progress for each page");
+    }
+
+    #[test]
+    fn an_export_is_finished_after_the_window_closes() {
+        let (handle, _, gate) = open_growing(false, (2, 40));
+        let export = handle.export(ExportOptions::default(), Box::new(|_| Ok(())));
+        drop(handle);
+        gate.open();
+        flatten(block_on(export)).unwrap();
+    }
+}

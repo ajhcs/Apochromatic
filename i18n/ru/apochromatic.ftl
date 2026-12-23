@@ -25,10 +25,8 @@ common-save = Сохранить
 
 settings-title = Настройки
 settings-appearance = Оформление
-settings-colors = Цвета
 settings-windows = Окна
 settings-default-app = Приложение по умолчанию
-settings-default-app-label = Открывать файлы в Apochromatic
 settings-default-app-note = Сделать Apochromatic приложением, которое открывает PDF, изображения, рисунки SVG и файлы Markdown.
 settings-default-app-note-windows = В Windows приложения по умолчанию выбираются только в её собственных параметрах. Кнопка открывает там страницу Apochromatic.
 settings-default-app-note-macos = macOS просит подтвердить каждый тип: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP и AVIF.
@@ -59,8 +57,6 @@ markup-notation-circle = Круг
 markup-notation-box = Рамка
 markup-tool-shapes = Фигуры
 markup-tool-text-box = Текстовое поле
-# The button that opens the menu of highlight, underline and strikethrough.
-markup-tool-highlight = Маркер
 markup-tool-note = Заметка
 # Opens the menu of saved signatures (a verb).
 markup-tool-sign = Подписать
@@ -266,7 +262,6 @@ pdf-search-match-more = { $current } из { $total }+
 # Inspector: section headings.
 pdf-inspector-file = Файл
 pdf-inspector-document = Документ
-pdf-inspector-pages = Страницы
 # Inspector: fact labels and values.
 pdf-inspector-title = Название
 pdf-inspector-author = Автор
@@ -420,7 +415,7 @@ pages-export-stopped = экспорт прерван
 ## Start window
 
 # Under the app name in a window with no file open.
-app-start-hint = Откройте или перетащите сюда документ PDF, изображение, рисунок SVG или файл Markdown.
+app-start-hint = Откройте файл или перетащите его сюда.
 app-start-open = Открыть файл
 app-start-practice = Проба разметки
 app-start-practice-tip = Потренируйтесь на пробном PDF
@@ -454,9 +449,7 @@ app-toolbar-more = Ещё
 ## File facts
 
 # Labels in a file's inspector.
-app-fact-name = Имя
 app-fact-folder = Папка
-app-fact-size = Размер
 app-fact-modified = Изменён
 # File sizes; $size is a number such as 1.5 or 73.
 app-size-bytes = { $count ->
@@ -522,8 +515,8 @@ dialog-choose-picture = Выберите изображение
 usage-help =
     Использование: Apochromatic [FILE]...
 
-    Просмотр и редактирование PDF и изображений. Файлы открываются в окнах
-    запущенного Apochromatic; если он не запущен, он запустится.
+    Просмотрщик любых файлов. Файлы открываются в окнах запущенного
+    Apochromatic; если он не запущен, он запустится.
 
     Параметры:
       -h, --help     Показать эту справку
@@ -549,12 +542,10 @@ settings-editor-font-system = Системный моноширинный шри
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Движения Vim
 settings-vim-note = Редактирование с режимами и командами vim: Esc — обычный режим, i — ввод текста, :w — сохранение.
-settings-update-held = Обновление подождёт, пока разметка не будет экспортирована или её окно не будет закрыто.
 
 settings-appearance-system = Как в системе
 settings-appearance-light = Светлое
 settings-appearance-dark = Тёмное
-settings-fonts = Шрифты
 settings-document-font = Markdown
 settings-document-font-note = Текст документов Markdown.
 settings-document-font-default = По умолчанию
@@ -569,15 +560,12 @@ settings-accent-chosen-note = Цвета строятся на основе цв
 settings-auto-hide = Скрывать панель инструментов, когда указатель вне окна
 settings-auto-hide-note = Панель инструментов располагается поверх документа и скрывается, пока указатель находится вне окна.
 settings-animations = Анимация
-settings-animations-note = Выдвижные панели, раскрывающиеся окна и пружинящие кнопки.
+settings-animations-note = Документы плавно движутся при прокрутке и масштабировании.
 settings-animations-reduced = Отключена, пока в системе включено уменьшение движения.
 settings-corner-radius = Радиус скругления
-settings-corner-radius-note = Для диалогов и плавающей панели инструментов.
+settings-corner-radius-note = Для диалоговых окон.
 # $radius is a whole number of pixels.
 settings-corner-radius-value = { $radius } px
-settings-overlay = Прозрачность панели
-settings-overlay-note = Насколько страница просвечивает сквозь плавающую панель инструментов.
-settings-overlay-value = { $percent }%
 settings-storage-signatures = Папка подписей
 settings-storage-versions = Папка истории версий
 settings-storage-bookmarks = Файл закладок
@@ -725,6 +713,11 @@ image-file = Файл
 image-format = Формат
 image-dimensions-label = Размеры
 image-pixels = { $width } × { $height } пикс.
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Показанное изображение
+image-raw-camera = Превью камеры
+image-raw-developed = Проявлено из RAW
 image-no-camera = Нет сведений о камере.
 image-location = Местоположение
 image-remove-location = Удалить данные о местоположении
@@ -754,8 +747,6 @@ image-close-anyway = Всё равно закрыть
 
 ## Markdown
 
-# Shown if reading the file ends unexpectedly.
-markdown-reading-stopped = чтение прервано
 markdown-read-failed = Apochromatic не может прочитать этот файл
 markdown-draw-failed = Не удалось отрисовать документ
 # Under the export's size choices.
@@ -818,6 +809,83 @@ markdown-words = Слова
 markdown-lines = Строки
 markdown-pictures = Рисунки
 
+## Spreadsheet window
+
+sheet-rows = { $count ->
+    [one] { $shown } строка
+    [few] { $shown } строки
+    [many] { $shown } строк
+   *[other] { $shown } строки
+}
+sheet-rows-estimate = примерно { $shown } строк
+sheet-selection-size = Выделено: { $rows_text } × { $columns_text }
+sheet-sum = Сумма { $value }
+sheet-average = Среднее { $value }
+sheet-row-bubble = Строка { $row }
+sheet-search = Поиск
+sheet-searching = Поиск…
+sheet-not-found = Не найдено
+sheet-match = { $current } из { $total }
+sheet-match-more = { $current } из { $total }+
+sheet-copy-too-much = Столько нельзя скопировать за один раз. Максимальное число ячеек: { $limit }.
+sheet-copy-failed = Не удалось скопировать: { $error }
+sheet-read-failed = Apochromatic не может прочитать эту таблицу
+sheet-changed = Файл изменился
+sheet-changed-detail = Другая программа изменила его, пока он был открыт. Загрузите его заново, чтобы увидеть новое содержимое.
+sheet-reload = Загрузить заново
+sheet-go-to = Перейти к ячейке или строке
+sheet-smaller = Уменьшить
+sheet-larger = Увеличить
+sheet-zoom = { $percent }%
+sheet-actual-size = Фактический размер
+sheet-open-as-text = Открыть как текст
+sheet-settings = Настройки
+sheet-export-csv = Экспортировать в CSV…
+sheet-exporting = Экспорт: { $percent }%
+sheet-export-same-file = выберите другое имя: лист читается из этого файла
+sheet-export-too-long = в ячейке больше текста, чем можно записать
+sheet-cell-empty = Эта ячейка пуста
+sheet-cell-clipped = Показано только начало текста (символов: { $count }). При копировании берётся весь текст.
+sheet-cell-value = Хранимое значение
+sheet-cell-formula = Формула
+sheet-chart = Этот лист — диаграмма
+sheet-chart-detail = Apochromatic показывает ячейки книги, но не её диаграммы.
+sheet-cut-off = Файл повреждён: следующие строки прочитать нельзя
+sheet-missing = Не показано: { $list }
+sheet-missing-charts = { $count ->
+    [one] { $count } диаграмма
+    [few] { $count } диаграммы
+    [many] { $count } диаграмм
+   *[other] { $count } диаграммы
+}
+sheet-missing-pictures = { $count ->
+    [one] { $count } рисунок
+    [few] { $count } рисунка
+    [many] { $count } рисунков
+   *[other] { $count } рисунка
+}
+sheet-missing-shapes = { $count ->
+    [one] { $count } фигура
+    [few] { $count } фигуры
+    [many] { $count } фигур
+   *[other] { $count } фигуры
+}
+sheet-missing-comments = { $count ->
+    [one] { $count } комментарий
+    [few] { $count } комментария
+    [many] { $count } комментариев
+   *[other] { $count } комментария
+}
+sheet-missing-conditional = условное форматирование
+sheet-missing-sparklines = спарклайны
+sheet-missing-table-colors = цвета таблиц
+sheet-missing-sheets = { $count ->
+    [one] { $count } скрытый лист
+    [few] { $count } скрытых листа
+    [many] { $count } скрытых листов
+   *[other] { $count } скрытого листа
+}
+
 ## Text editor
 # Text files open in the editor, and Markdown's source can be edited.
 # Edits are saved a moment after the typing stops.
@@ -835,6 +903,7 @@ editor-vim-visual-line = ВИЗУАЛЬНАЯ СТРОКА
 editor-vim-unknown = Это не команда редактора: { $command }
 editor-vim-not-found = Не найдено: { $text }
 editor-too-large = Этот файл слишком велик, чтобы открыть его как текст.
+editor-read-only = Только чтение: одна из строк слишком длинна для правки
 editor-changed-elsewhere = Другое приложение изменило этот файл. При сохранении ваши правки заменят его текст; прежний текст останется в разделе «Вернуть к версии».
 editor-save-failed = Не удалось сохранить файл: { $error }
 editor-keep-failed = Не удалось сохранить прежнюю версию файла: { $error }

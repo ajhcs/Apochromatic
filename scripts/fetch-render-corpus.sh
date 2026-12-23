@@ -5,7 +5,7 @@ set -euo pipefail
 
 commit=d52fdf411a6e4d338180687456e0df019e28475e
 base="https://raw.githubusercontent.com/mozilla/pdf.js/$commit/test/pdfs"
-list="$(cd "$(dirname "$0")/.." && pwd)/crates/prev-pdf/tests/render-corpus/files.sha256"
+list="$(cd "$(dirname "$0")/.." && pwd)/crates/apochromatic-pdf/tests/render-corpus/files.sha256"
 target=${1:?usage: fetch-render-corpus.sh <directory>}
 
 mkdir -p "$target"

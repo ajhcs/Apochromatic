@@ -11,11 +11,15 @@ license = "AGPL-3.0-or-later"
 repository = "https://github.com/ajhcs/Apochromatic"
 
 [workspace.dependencies]
-prev-image = { path = "crates/prev-image", version = "2.2.2" }
-prev-pdf = { path = "crates/prev-pdf", version = "2.2.2" }
-prev-store = { path = "crates/prev-store", version = "2.2.2" }
+apochromatic-fonts = { path = "crates/apochromatic-fonts", version = "2.2.2" }
+apochromatic-image = { path = "crates/apochromatic-image", version = "2.2.2" }
+apochromatic-iwork = { path = "crates/apochromatic-iwork", version = "2.2.2" }
+apochromatic-office = { path = "crates/apochromatic-office", version = "2.2.2" }
+apochromatic-sheet = { path = "crates/apochromatic-sheet", version = "2.2.2" }
+apochromatic-pdf = { path = "crates/apochromatic-pdf", version = "2.2.2" }
+apochromatic-store = { path = "crates/apochromatic-store", version = "2.2.2" }
 # Material Design 3 for iced, shared by Scramble Tools apps.
-scramble-ui = { path = "vendor/scramble-ui" }
+scramble-ui = { path = "vendor/scramble-ui", version = "0.1.0" }
 
 [workspace.lints.rust]
 unsafe_code = "deny"
@@ -33,10 +37,18 @@ strip = true
 smithay-clipboard = { path = "vendor/smithay-clipboard" }
 # Right to left text in text inputs; the copies live with scramble-ui, see
 # its vendor/PATCHES.md.
-iced_graphics = { git = "https://github.com/scrambletools/scramble-ui", rev = "aee5b74ac65bf184c61c0eaa8975b11df521d432" }
 iced_widget = { git = "https://github.com/scrambletools/scramble-ui", rev = "aee5b74ac65bf184c61c0eaa8975b11df521d432" }
-# The same revision, with surface copies enabled for live glass backdrops.
+# The same revision, with long texts shaped only near the view.
+iced_graphics = { path = "vendor/iced_graphics" }
+# The first frames are drawn on the CPU while the graphics driver loads.
+iced_renderer = { path = "vendor/iced_renderer" }
+iced_tiny_skia = { path = "vendor/iced_tiny_skia" }
+# The same revision, letting go of the memory pictures were uploaded from.
 iced_wgpu = { path = "vendor/iced_wgpu" }
 # The keyboard layout in use, for the side empty text fields start on; see
 # vendor/PATCHES.md.
 winit = { path = "vendor/winit" }
+# No longer maintained by their authors, so this app maintains them. The
+# crates that also need them, such as usvg and dicom-encoding, get these.
+encoding = { path = "vendor/encoding" }
+rustybuzz = { path = "vendor/rustybuzz" }

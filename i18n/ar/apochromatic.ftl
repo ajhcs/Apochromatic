@@ -25,10 +25,8 @@ common-save = حفظ
 
 settings-title = الإعدادات
 settings-appearance = المظهر
-settings-colors = الألوان
 settings-windows = النوافذ
 settings-default-app = التطبيق الافتراضي
-settings-default-app-label = فتح الملفات باستخدام Apochromatic
 settings-default-app-note = اجعل Apochromatic التطبيق الذي يفتح ملفات PDF والصور ورسومات SVG وملفات Markdown.
 settings-default-app-note-windows = يتيح Windows اختيار التطبيقات الافتراضية في إعداداته فقط. يفتح هذا صفحة Apochromatic هناك.
 settings-default-app-note-macos = يطلب macOS تأكيد كل نوع: PDF وPNG وJPEG وHEIC وGIF وTIFF وWebP وAVIF.
@@ -59,8 +57,6 @@ markup-notation-circle = دائرة
 markup-notation-box = إطار
 markup-tool-shapes = الأشكال
 markup-tool-text-box = مربع نص
-# The button that opens the menu of highlight, underline and strikethrough.
-markup-tool-highlight = تمييز
 markup-tool-note = ملاحظة
 # Opens the menu of saved signatures (a verb).
 markup-tool-sign = توقيع
@@ -268,7 +264,6 @@ pdf-search-match-more = { $current } من { $total }+
 # Inspector: section headings.
 pdf-inspector-file = الملف
 pdf-inspector-document = المستند
-pdf-inspector-pages = الصفحات
 # Inspector: fact labels and values.
 pdf-inspector-title = العنوان
 pdf-inspector-author = المؤلف
@@ -433,7 +428,7 @@ pages-export-stopped = توقف التصدير
 ## Start window
 
 # Under the app name in a window with no file open.
-app-start-hint = افتح ملف PDF أو صورة أو SVG أو Markdown، أو أفلته هنا.
+app-start-hint = افتح ملفًا أو أفلته هنا.
 app-start-open = فتح ملف
 app-start-practice = جرّب التوصيف
 app-start-practice-tip = تدرّب على ملف PDF نموذجي
@@ -467,9 +462,7 @@ app-toolbar-more = المزيد
 ## File facts
 
 # Labels in a file's inspector.
-app-fact-name = الاسم
 app-fact-folder = المجلد
-app-fact-size = الحجم
 app-fact-modified = تاريخ التعديل
 # File sizes; $size is a number such as 1.5 or 73.
 app-size-bytes = { $count } بايت
@@ -530,7 +523,7 @@ dialog-choose-picture = اختر صورة
 usage-help =
     الاستخدام: Apochromatic [FILE]...
 
-    عرض ملفات PDF والصور وتحريرها. تُفتح الملفات في نوافذ Apochromatic قيد التشغيل،
+    عارض لكل أنواع الملفات. تُفتح الملفات في نوافذ Apochromatic قيد التشغيل،
     والذي يبدأ عند الحاجة.
 
     الخيارات:
@@ -557,12 +550,10 @@ settings-editor-font-system = خط النظام ذو العرض الثابت
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = حركات Vim
 settings-vim-note = حرّر بأوضاع Vim وأوامره: Esc للوضع العادي، i للكتابة، ‎:w للحفظ.
-settings-update-held = ينتظر التحديث حتى يُصدَّر التوصيف أو تُغلق نافذته.
 
 settings-appearance-system = النظام
 settings-appearance-light = فاتح
 settings-appearance-dark = داكن
-settings-fonts = الخطوط
 settings-document-font = Markdown
 settings-document-font-note = نص مستندات Markdown.
 settings-document-font-default = الافتراضي
@@ -575,17 +566,14 @@ settings-system-accent-note = الألوان مبنية على لون التمي
 settings-system-accent-none = لا يوجد لون تمييز في النظام، لذا يستخدم Apochromatic اللون المختار أدناه.
 settings-accent-chosen-note = الألوان مبنية على اللون المختار أدناه.
 settings-auto-hide = إخفاء شريط الأدوات عند مغادرة المؤشر
-settings-auto-hide-note = يطفو شريط الأدوات فوق المستند وينزلق بعيدًا عندما يكون المؤشر خارج النافذة.
+settings-auto-hide-note = يطفو شريط الأدوات فوق المستند ويختفي عندما يكون المؤشر خارج النافذة.
 settings-animations = الحركات
-settings-animations-note = أشرطة ولوحات منزلقة، ومربعات حوار تتسع، وأزرار نابضة.
+settings-animations-note = تنساب المستندات بسلاسة أثناء التمرير والتكبير.
 settings-animations-reduced = متوقفة عندما يطلب النظام تقليل الحركة.
 settings-corner-radius = نصف قطر الزوايا
-settings-corner-radius-note = لمربعات الحوار وشريط الأدوات العائم.
+settings-corner-radius-note = لمربعات الحوار.
 # $radius is a whole number of pixels.
 settings-corner-radius-value = { $radius } بكسل
-settings-overlay = شفافية الطبقة العائمة
-settings-overlay-note = مقدار ما يظهر من الصفحة عبر شريط الأدوات العائم.
-settings-overlay-value = { $percent }%
 settings-storage-signatures = مجلد التوقيعات
 settings-storage-versions = مجلد سجل الإصدارات
 settings-storage-bookmarks = ملف الإشارات المرجعية
@@ -733,6 +721,11 @@ image-file = الملف
 image-format = التنسيق
 image-dimensions-label = الأبعاد
 image-pixels = { $width } × { $height } بكسل
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = الصورة المعروضة
+image-raw-camera = معاينة الكاميرا
+image-raw-developed = مُظهَّرة من RAW
 image-no-camera = لا توجد معلومات عن الكاميرا.
 image-location = الموقع
 image-remove-location = إزالة معلومات الموقع
@@ -763,8 +756,6 @@ image-close-anyway = الإغلاق على أي حال
 
 ## Markdown
 
-# Shown if reading the file ends unexpectedly.
-markdown-reading-stopped = توقفت القراءة
 markdown-read-failed = لا يمكن لـ Apochromatic قراءة هذا الملف
 markdown-draw-failed = تعذّر رسم المستند
 # Under the export's size choices.
@@ -827,6 +818,95 @@ markdown-words = الكلمات
 markdown-lines = الأسطر
 markdown-pictures = الصور
 
+## Spreadsheet window
+
+sheet-rows = { $count ->
+    [zero] { $shown } صف
+    [one] صف واحد
+    [two] صفان
+    [few] { $shown } صفوف
+    [many] { $shown } صفًا
+   *[other] { $shown } صف
+}
+sheet-rows-estimate = نحو { $shown } صف
+sheet-selection-size = تم تحديد { $rows_text } × { $columns_text }
+sheet-sum = المجموع { $value }
+sheet-average = المتوسط { $value }
+sheet-row-bubble = الصف { $row }
+sheet-search = بحث
+sheet-searching = جارٍ البحث…
+sheet-not-found = لم يُعثر على نتائج
+sheet-match = { $current } من { $total }
+sheet-match-more = { $current } من { $total }+
+sheet-copy-too-much = هذا أكثر مما يمكن نسخه دفعة واحدة. حدّد ما لا يزيد على { $limit } خلية.
+sheet-copy-failed = تعذّر النسخ: { $error }
+sheet-read-failed = لا يمكن لـ Apochromatic قراءة جدول البيانات هذا
+sheet-changed = تغيّر الملف
+sheet-changed-detail = غيّره برنامج آخر أثناء فتحه. أعد تحميله لرؤية المحتويات الجديدة.
+sheet-reload = إعادة التحميل
+sheet-go-to = الانتقال إلى خلية أو صف
+sheet-smaller = أصغر
+sheet-larger = أكبر
+sheet-zoom = { $percent }%
+sheet-actual-size = الحجم الفعلي
+sheet-open-as-text = فتح كنص
+sheet-settings = الإعدادات
+sheet-export-csv = تصدير كملف CSV…
+sheet-exporting = جارٍ التصدير { $percent }%
+sheet-export-same-file = اختر اسمًا آخر؛ فالورقة تُقرأ من هذا الملف
+sheet-export-too-long = تحتوي إحدى الخلايا على نص أطول مما يمكن كتابته
+sheet-cell-empty = هذه الخلية فارغة
+sheet-cell-clipped = تظهر أول { $count } حرف فقط. يشمل النسخ النص كله.
+sheet-cell-value = القيمة المخزنة
+sheet-cell-formula = الصيغة
+sheet-chart = هذه الورقة مخطط
+sheet-chart-detail = يعرض Apochromatic خلايا المصنف، لا مخططاته.
+sheet-cut-off = الملف تالف: تتعذر قراءة الصفوف التالية
+sheet-missing = غير معروض: { $list }
+sheet-missing-charts = { $count ->
+    [zero] { $count } مخطط
+    [one] مخطط واحد
+    [two] مخططان
+    [few] { $count } مخططات
+    [many] { $count } مخططًا
+   *[other] { $count } مخطط
+}
+sheet-missing-pictures = { $count ->
+    [zero] { $count } صورة
+    [one] صورة واحدة
+    [two] صورتان
+    [few] { $count } صور
+    [many] { $count } صورة
+   *[other] { $count } صورة
+}
+sheet-missing-shapes = { $count ->
+    [zero] { $count } شكل
+    [one] شكل واحد
+    [two] شكلان
+    [few] { $count } أشكال
+    [many] { $count } شكلًا
+   *[other] { $count } شكل
+}
+sheet-missing-comments = { $count ->
+    [zero] { $count } تعليق
+    [one] تعليق واحد
+    [two] تعليقان
+    [few] { $count } تعليقات
+    [many] { $count } تعليقًا
+   *[other] { $count } تعليق
+}
+sheet-missing-conditional = التنسيق الشرطي
+sheet-missing-sparklines = خطوط المؤشرات
+sheet-missing-table-colors = ألوان الجداول
+sheet-missing-sheets = { $count ->
+    [zero] { $count } ورقة مخفية
+    [one] ورقة مخفية واحدة
+    [two] ورقتان مخفيتان
+    [few] { $count } أوراق مخفية
+    [many] { $count } ورقة مخفية
+   *[other] { $count } ورقة مخفية
+}
+
 ## Text editor
 # Text files open in the editor, and Markdown's source can be edited.
 # Edits are saved a moment after the typing stops.
@@ -844,6 +924,7 @@ editor-vim-visual-line = VISUAL LINE
 editor-vim-unknown = ليس أمرًا من أوامر المحرر: { $command }
 editor-vim-not-found = لم يُعثر على: { $text }
 editor-too-large = هذا الملف أكبر من أن يُفتح كنص.
+editor-read-only = للقراءة فقط: أحد الأسطر أطول من أن يُحرَّر
 editor-changed-elsewhere = غيّر تطبيق آخر هذا الملف. عند الحفظ تحل تعديلاتك محل نصه، ويُحتفظ بنصه السابق في “الرجوع إلى”.
 editor-save-failed = تعذّر حفظ الملف: { $error }
 editor-keep-failed = تعذّر الاحتفاظ بالإصدار السابق من الملف: { $error }

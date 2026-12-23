@@ -24,12 +24,19 @@ const LONGEST_FRAME: f32 = 0.1;
 
 pub struct Smooth<'a, Message> {
     content: Element<'a, Message>,
+    on_gpu: bool,
 }
 
-/// `content`, with mouse wheel scrolling inside it made smooth.
-pub fn smooth<'a, Message: 'a>(content: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
+/// `content`, with mouse wheel scrolling inside it made smooth. `on_gpu` has
+/// its window drawn by the graphics card as soon as that is ready, which
+/// takes far more memory than drawing a window that hardly changes without.
+pub fn smooth<'a, Message: 'a>(
+    content: impl Into<Element<'a, Message>>,
+    on_gpu: bool,
+) -> Element<'a, Message> {
     Element::new(Smooth {
         content: content.into(),
+        on_gpu,
     })
 }
 
@@ -208,6 +215,9 @@ impl<'a, Message: 'a> Widget<Message, Theme, iced::Renderer> for Smooth<'a, Mess
         cursor: Cursor,
         viewport: &Rectangle,
     ) {
+        if self.on_gpu {
+            renderer.want_primary();
+        }
         self.content.as_widget().draw(
             &tree.children[0],
             renderer,

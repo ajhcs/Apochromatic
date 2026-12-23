@@ -1,6 +1,6 @@
-# Translating prev
+# Translating Apochromatic
 
-Every word prev shows is in one place: `i18n/<language>/apochromatic.ftl`, one file
+Every word Apochromatic shows is in one place: `i18n/<language>/apochromatic.ftl`, one file
 per language, in [Project Fluent](https://projectfluent.org)'s format.
 `i18n/en/apochromatic.ftl` is the source; other languages translate its messages.
 
@@ -13,9 +13,9 @@ per language, in [Project Fluent](https://projectfluent.org)'s format.
    language's name in itself (such as Deutsch or עברית); the Settings
    language list shows it.
 3. Try it: choose the language in Settings, or run
-   `PREV_LANG=he cargo run -- some.pdf`, which wins over Settings. By
-   default prev follows the system's language.
-4. Run `cargo test -p prev i18n`, which checks that the file loads and
+   `APOCHROMATIC_LANG=he cargo run -- some.pdf`, which wins over Settings. By
+   default Apochromatic follows the system's language.
+4. Run `cargo test -p apochromatic i18n`, which checks that the file loads and
    matches the English one.
 
 A language can be translated a part at a time: messages it does not have
@@ -29,8 +29,8 @@ from the US English source.
   use, such as for API key, token, model, server, address and the
   system's keychain, rather than a word-for-word coinage, and the same
   term each time it comes up.
-- Keep names as they are: prev, Anthropic, OpenAI, Google Gemini, Ollama
-  and the like.
+- Keep names as they are: Apochromatic, PowerPoint, MuPDF, Hyprland and
+  the like.
 - Short labels, such as buttons and menu entries, stay short.
 
 ## The format
@@ -45,7 +45,7 @@ pages-copied = { $count ->
 }
 ```
 
-- `{ $name }` is a value prev fills in, such as a page number or a file
+- `{ $name }` is a value Apochromatic fills in, such as a page number or a file
   name. Keep it, and move it wherever the language needs it.
 - `{ $count -> … }` chooses a variant by number. Each language uses its
   own plural categories (`zero`, `one`, `two`, `few`, `many`, `other`);
@@ -57,7 +57,7 @@ rest.
 
 ## For developers
 
-- Show text with `crate::fl!("key")`, or `prev::fl!("key")` in the app's
+- Show text with `crate::fl!("key")`, or `apochromatic::fl!("key")` in the app's
   binary, and pass values as `fl!("key", count = pages)`. The macro fails
   the build when the key is missing from the English file.
 - Add new keys to `i18n/en/apochromatic.ftl`, in the section for that part of the
@@ -66,7 +66,7 @@ rest.
   one message with variables.
 - Text that goes into files (PDF annotation subjects, form values, file
   names on disk) stays in English, as do log messages.
-- prev's libraries (`prev-pdf`, `prev-image`, `prev-store`) have no text
+- Apochromatic's libraries (`apochromatic-pdf`, `apochromatic-image`, `apochromatic-store`) have no text
   of their own for the interface: they return typed errors and data, and
   the app words them. Show a library error with
   `i18n::Describe::describe()`, not `to_string()`, which stays English
@@ -88,7 +88,7 @@ rest.
 
 ## The website
 
-prev.run is in every language the app is. The English pages in `site/`
+The website is in every language the app is. The English pages in `site/`
 are the source; `site/i18n/en.json` holds their text block by block, and
 `site/i18n/LANG.json` each language's, keyed by the English's hash. A tag
 with attributes stands as a short name such as `<a1>…</a1>`, and a

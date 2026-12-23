@@ -1,12 +1,14 @@
 # Vendored dependencies
 
-## liquid-rust 0.2.6
+## scramble-ui 0.1.0
 
-Vendored from [al1h3n/liquid-rust](https://github.com/al1h3n/liquid-rust/tree/e5558cea5c52d5c73ab4a3e01056868ab4a0d1f4) under MIT or Apache-2.0. The renderer and WGSL shaders use iced’s wgpu 27 device and the workspace’s glam 0.25. The local copy omits the standalone examples and their development dependencies. The welcome screen caches a composite until its geometry or theme changes. The UI library uses native iced drawing and adapts the same lighting and spring math to document controls.
+A copy of [scramble-ui](https://github.com/scrambletools/scramble-ui) with this app's flat look: neutral greys, one fill for each state of a control, and no motion in the controls. The colors are in `src/scheme.rs` and the fills in `src/style.rs`. `src/motion.rs` keeps the spring that documents glide on. A drop-down's menu keeps 8 px from the window's edge (`src/dropdown.rs`). The contrast test is `crates/apochromatic/src/app/bar_contrast_test.rs`.
+
+The icons are this app's own drawings instead of Material Symbols, so the two icon fonts are gone. `src/icon.rs` holds the drawings as path data and `src/symbol.rs` reads and paints them. `cargo test --bin Apochromatic icon_sheet -- --ignored` draws them all on a sheet.
 
 ## iced_wgpu 0.14.0
 
-The local copy preserves the Scramble UI patches to iced and asks the swapchain for copy access where supported. The optional flags let Apochromatic capture the document underneath an iced toolbar, composite a frosted version with liquid-rust, and magnify just the activated controls after painting the glyphs. These copies remain on the GPU. Unsupported surfaces retain the translucent toolbar. See the two MIT licenses in the vendored directory.
+The local copy preserves the Scramble UI patches to iced. What this app adds is listed under the iced sections below. See the two MIT licenses in the vendored directory.
 
 ## smithay-clipboard 0.7.3
 
@@ -15,8 +17,8 @@ Copied from crates.io and wired in with `[patch.crates-io]` in the root
 
 **Why:** winit 0.30 has no file drag and drop on Wayland, and Hyprland
 delivers drag events only to the first `wl_data_device` a client creates.
-iced's clipboard creates that device, so a second device in prev would never
-see a drag.
+iced's clipboard creates that device, so a second device in Apochromatic would
+never see a drag.
 
 **Change:** `src/dnd.rs` is new, and `src/state.rs` (whose drag hooks are
 empty upstream) now handles drag and drop both ways, reported to a handler
@@ -40,16 +42,16 @@ installed with `smithay_clipboard::dnd::set_drag_handler`:
 
 **Change:** `src/lib.rs` shares one worker among all `Clipboard`s on a
 display, and dropping them no longer stops it; `smithay_clipboard::shutdown`
-does, and prev calls it just before exiting, while the Wayland connection
+does, and Apochromatic calls it just before exiting, while the Wayland connection
 is still open.
 
 **Why:** iced makes a clipboard per window and drops it with the window.
-When prev replaced its start window with a document window, the worker
+When Apochromatic replaced its start window with a document window, the worker
 released its data devices just as Hyprland sent them a new selection
 offer. libwayland discards events for destroyed objects without taking
 the server-allocated ids they carry, so the next offer's id left a gap in
 its object map ("not a valid new object id"), and the connection, and
-prev, ended.
+Apochromatic, ended.
 
 Clipboard behaviour is otherwise unchanged. The full diff is
 `smithay-clipboard-dnd.patch` (`diff -ruN` of `src/` against the crates.io
@@ -59,12 +61,92 @@ release).
 patch to that version, or drop the vendored copy if upstream has an
 equivalent drag API.
 
-## iced_graphics and iced_widget
+## iced_widget
 
-Patched for right to left text input and pick lists; the copies now live
-in [scramble-ui](https://github.com/scrambletools/scramble-ui), with their
-notes in its `vendor/PATCHES.md`. The root `Cargo.toml` patches both from
-the same scramble-ui commit prev depends on, so they move together.
+Patched for right to left text input and pick lists; the copy lives
+in [scramble-ui](https://github.com/scrambletools/scramble-ui), with its
+notes in its `vendor/PATCHES.md`. The root `Cargo.toml` patches it from
+the same scramble-ui commit Apochromatic depends on, so they move together.
+
+## iced_graphics 0.14.0
+
+Copied from the same scramble-ui commit, with that project's patches for
+right to left text. License: MIT (see its `LICENSE`).
+
+**Why:** the text editor shaped every line of a file as it was opened, then
+laid all of them out again at the size of the window: a 6 MB text took 2 GB
+of memory and many seconds.
+
+**Change:** `src/text/editor.rs`, marked `Apochromatic:`:
+
+- The lines of a new editor are made without shaping any, without copying the
+  whole text and without holding the font system.
+- An update sets the size and the metrics in one step, as either alone lays
+  out lines out of view.
+- A move or scroll over many screens goes there without laying out all it
+  passes, and lines far out of view are let go again.
+- The selection is worked out for the lines in view.
+- A selection of whole lines (`Action::SelectLine`) shows its last line, or an
+  empty one, as wide as the text, and takes in the lines already selected.
+  Vim's visual line mode selects so.
+- A line over 128 KB is held in parts, whose ending is `LineEnding::None`.
+  Copying joins them, and the source editor makes such a text read only.
+
+**Updating:** copy the crate again from the new scramble-ui commit and make
+the changes marked `Apochromatic:`.
+
+Also for starting quickly, see docs/PREVIEW-PERFORMANCE.md:
+
+- `iced_graphics/src/geometry/cache.rs`: `forget_all` has every geometry
+  cache drawn again, for a window that changes its renderer.
+- `iced_graphics/src/text.rs` and `iced_wgpu/src/window/compositor.rs`: log
+  lines with the target `startup`.
+- `iced_graphics/src/text.rs`: a font that is part of the program is read
+  where it is, not from a copy in memory.
+- `iced_graphics/src/viewport.rs`: `latest_scale` tells the scale of a window
+  that has just opened without a round through the event loop.
+- `iced_wgpu/src/window/compositor.rs`: Windows tries Vulkan alone before
+  all backends, and lists adapters only for a logger that wants them.
+- `iced_wgpu/src/image/cache.rs`: the upload thread frees its buffers when
+  it has nothing left to upload.
+
+## iced_renderer 0.14.0
+
+The crates.io release with one change, marked `Apochromatic:` in the source. On
+Windows, when no renderer is asked for with `ICED_BACKEND`, the secondary
+renderer (tiny-skia) draws every window from its first frame. The primary
+compositor (wgpu) takes far more memory, so it is made, on a thread of its
+own, only when a window wants it: `Renderer::expect_primary` says that one is
+about to open, and `Renderer::want_primary` is called while drawing it. That
+window moves over once the GPU holds the pictures it shows; others never do.
+When the last of them has closed, the primary compositor is let go. If the
+GPU fails, the secondary renderer stays. Other systems start as before.
+
+- `src/warming.rs` (new): the threads, and the pictures a window needs. The
+  driver starts a moment late, as loading it can block the window's thread.
+- `src/fallback.rs`: the `Paired` compositor and the move in `present`.
+
+**Updating:** drop the copy if iced comes to do this itself.
+
+## iced_tiny_skia 0.14.1
+
+The crates.io release with these changes, marked `Apochromatic:` in the source:
+
+- `src/engine.rs`: a shadow is worked out only for the part being drawn and
+  not under an opaque quad. It used to be drawn over the whole window for
+  each damaged part, which left dark rectangles over PDF pages.
+- `src/blit.rs` (new), `src/raster.rs`: upright, opaque pictures go to whole
+  pixels as on the GPU, on several threads.
+- `src/engine.rs`: that shadow is worked out only around what the quad covers,
+  as looking at every pixel under a page took 80 ms. Large plain rectangles
+  are filled directly. Every upright picture takes the way of `src/blit.rs`,
+  whether it asks for whole pixels or not.
+- `src/blit.rs`, `src/raster.rs`: opaque pictures are taken over a row at a
+  time when they are drawn in their own size.
+- `src/text.rs`: glyphs without a picture, such as spaces, are remembered.
+  They were looked up again each time they were drawn, which in the hinted
+  fonts of a spreadsheet took most of a frame.
+- `src/window/compositor.rs`: log lines with the target `startup`.
 
 ## winit 0.30.13
 
@@ -96,15 +178,15 @@ keeps to itself:
   when the state is made) it looks up what that layout types on the
   three letter rows.
 - `src/platform/keyboard_layout.rs` (new): `letters()` returns those
-  letters. prev tells the layout's direction from their script
-  (`crates/prev/src/input.rs`), so it needs no list of layout names.
+  letters. Apochromatic tells the layout's direction from their script
+  (`crates/apochromatic/src/input.rs`), so it needs no list of layout names.
 - `src/platform_impl/linux/wayland/window/mod.rs` and
   `event_loop/mod.rs`: when `request_inner_size` changes a floating
   window's size at once, the window is flagged, and the event loop sends
   `Resized` with the new size before the window's next redraw, as it
   does after the compositor configures the window. iced throws away the
   size `request_inner_size` returns and draws at the size `Resized` gave
-  it, so a window prev resized, through `set_window` or to fit the
+  it, so a window Apochromatic resized, through `set_window` or to fit the
   monitor, showed its old frame stretched to the new size (seen under
   labwc on Raspberry Pi OS).
 - `src/platform_impl/linux/wayland/event_loop/mod.rs`: a window the
@@ -117,27 +199,27 @@ keeps to itself:
   mode on Wayland.
 - `src/platform_impl/macos/app_state.rs`: the application delegate
   implements `application:openURLs:` and hands the file paths to
-  `src/platform/open_files.rs` (new), which keeps them until prev sets a
+  `src/platform/open_files.rs` (new), which keeps them until Apochromatic sets a
   handler; `Cargo.toml` adds the `NSURL` feature it needs.
 - `src/platform_impl/macos/window_delegate.rs`: the window's dragging
   destination methods (and `draggingUpdated:`, which it adds) hand the
   `NSWindow` and the `NSDraggingInfo` to a hook in
-  `src/platform/drag_drop.rs` (new) when prev has set one, and return
-  its drag operation; without a hook they behave as before. prev reads
-  the drag's pasteboard with its own bindings (`crates/prev/src/dnd_macos.rs`).
+  `src/platform/drag_drop.rs` (new) when Apochromatic has set one, and return
+  its drag operation; without a hook they behave as before. Apochromatic reads
+  the drag's pasteboard with its own bindings (`crates/apochromatic/src/dnd_macos.rs`).
 - `src/platform/mod.rs`: the new modules.
 - `src/platform_impl/macos/app_state.rs`: winit's default menu goes up
-  only when the application has none, since iced starts prev, which puts
+  only when the application has none, since iced starts Apochromatic, which puts
   up its menu bar, before winit's launch handler runs.
 - `src/platform_impl/macos/view.rs`: the view answers `cut:`, `copy:`,
   `paste:` and `selectAll:` from the menu bar by handing the application
   the Command key press, the one that chose the item or, when it was
   chosen with the mouse, one made for it; without this, the menu's key
-  equivalents would keep those keys from prev's text fields.
+  equivalents would keep those keys from Apochromatic's text fields.
 - `src/platform_impl/macos/window_delegate.rs` and `view.rs`: a new
   cursor is also set straight away when the pointer is over the view.
   winit sets it through cursor rects alone, which AppKit applies only
-  when the mouse moves and not while a button is held, so a cursor prev
+  when the mouse moves and not while a button is held, so a cursor Apochromatic
   sets on a key press or as a drag starts waited for the pointer to
   move.
 - `src/platform_impl/macos/window_delegate.rs`: each window also
@@ -148,12 +230,78 @@ keeps to itself:
   system.
 - `src/window.rs`: `set_cursor` shows the standard arrow for
   `CursorIcon::Pointer`, `CursorIcon::Grab` and `CursorIcon::Grabbing`.
-  prev uses no hand cursors, and iced's own widgets, such as buttons,
+  Apochromatic uses no hand cursors, and iced's own widgets, such as buttons,
   checkboxes, menus and sliders, ask for them; this one place catches
   them all, on every system.
+- `src/platform_impl/windows/hidden.rs` (new), and its uses in `window.rs`,
+  `window_state.rs` and `event_loop.rs`: while `APOCHROMATIC_HIDDEN` is set,
+  no window is shown or focused, so that the app can be measured without
+  disturbing whoever uses the computer. Redraws are posted as messages, as
+  Windows paints no hidden window.
 
 The full diff is `winit.patch` (`diff -ruN` of `src/` and `Cargo.toml`
 against the crates.io release).
 
 **Updating:** when iced moves to a newer winit, re-apply the patch to that
 version, or drop the copy if winit comes to expose both.
+
+## rustybuzz 0.20.1
+
+Copied from crates.io and wired in with `[patch.crates-io]` in the root
+`Cargo.toml`, so `usvg` uses it too. License: MIT (see `rustybuzz/LICENSE`).
+
+**Why:** its authors no longer maintain it
+([RUSTSEC-2026-0206](https://rustsec.org/advisories/RUSTSEC-2026-0206)).
+It shapes text with fonts that come inside files, so it has to take
+whatever a file holds.
+
+**Change:**
+
+- A context, ligature or reverse chain rule whose tables lie outside the
+  font matches nothing (`src/hb/ot_layout_gsubgpos.rs`,
+  `src/hb/ot/layout/GSUB/`); it panicked.
+- An Indic syllable of more than 255 letters wraps its count, as HarfBuzz
+  does (`src/hb/ot_shaper_indic.rs`); it panicked, with any text of that
+  kind and a sound font.
+- A glyph range listed backwards (`src/hb/set_digest.rs`) and extreme
+  heights and boxes (`src/hb/face.rs`) no longer overflow. A feature value
+  too large for Apple's tables is left out (`src/hb/aat_map.rs`).
+- The `wasm-shaper` feature, which ran programs inside fonts, is gone with
+  its dependency, and so are the examples.
+- The test that all Unicode tables have one version is gone: the crates
+  they come from are updated on their own.
+
+`crates/apochromatic-fonts/tests/shaping.rs` covers the panics. When the
+copy was made, it shaped 84,528 samples with 564 fonts exactly as 0.20.1
+does.
+
+**Updating:** nothing more is expected upstream. Its successor is
+[harfrust](https://github.com/harfbuzz/harfrust), which the interface's text
+already uses; drop the copy when `usvg` and `apochromatic-fonts` move to it.
+
+## encoding 0.2.33
+
+Copied from crates.io and wired in with `[patch.crates-io]` in the root
+`Cargo.toml`, so `dicom-encoding` uses it too. License: MIT (see
+`encoding/LICENSE.txt` and `encoding/AUTHORS.txt`). Its tables are still the
+`encoding-index-*` crates, which are data only.
+
+**Why:** its author no longer maintains it
+([RUSTSEC-2021-0153](https://rustsec.org/advisories/RUSTSEC-2021-0153)). It
+reads text in older character sets, in tables, datasets and DICOM files.
+
+**Change:**
+
+- No unsafe code: letters and text are checked as they are made
+  (`src/util.rs`, `src/codec/ascii.rs`, `src/codec/utf_8.rs`), and
+  `src/lib.rs` forbids it from now on. A UTF-8 letter that arrives in two
+  pieces is written as one.
+- The 2021 edition, through `cargo fix`.
+- The benchmarks, which needed nightly Rust, and the sample texts they read
+  are gone, so the tests run on stable Rust. A test compares the UTF-8
+  decoder with Rust's own.
+
+When the copy was made, all its 44 encodings read 31.9 million samples
+exactly as 0.2.33 does.
+
+**Updating:** nothing more is expected upstream.

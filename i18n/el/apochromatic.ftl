@@ -24,10 +24,8 @@ common-save = Αποθήκευση
 
 settings-title = Ρυθμίσεις
 settings-appearance = Εμφάνιση
-settings-colors = Χρώματα
 settings-windows = Παράθυρα
 settings-default-app = Προεπιλεγμένη εφαρμογή
-settings-default-app-label = Άνοιγμα αρχείων με το Apochromatic
 settings-default-app-note = Ορισμός του Apochromatic ως της εφαρμογής που ανοίγει αρχεία PDF, εικόνες, σχέδια SVG και αρχεία Markdown.
 settings-default-app-note-windows = Στα Windows οι προεπιλεγμένες εφαρμογές ορίζονται μόνο από τις Ρυθμίσεις του συστήματος. Με αυτό ανοίγει εκεί η σελίδα του Apochromatic.
 settings-default-app-note-macos = Το macOS ζητά επιβεβαίωση για κάθε τύπο: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP και AVIF.
@@ -58,7 +56,6 @@ markup-notation-circle = Κύκλος
 markup-notation-box = Πλαίσιο
 markup-tool-shapes = Σχήματα
 markup-tool-text-box = Πλαίσιο κειμένου
-markup-tool-highlight = Επισήμανση
 markup-tool-note = Σημείωση
 markup-tool-sign = Υπογραφή
 markup-tool-redact = Απόκρυψη
@@ -216,7 +213,6 @@ pdf-search-match-more = { $current } από { $total }+
 
 pdf-inspector-file = Αρχείο
 pdf-inspector-document = Έγγραφο
-pdf-inspector-pages = Σελίδες
 pdf-inspector-title = Τίτλος
 pdf-inspector-author = Συντάκτης
 pdf-inspector-subject = Θέμα
@@ -330,7 +326,7 @@ pages-export-stopped = η εξαγωγή διακόπηκε
 
 ## Start window
 
-app-start-hint = Ανοίξτε ή αφήστε εδώ ένα αρχείο PDF, εικόνας, SVG ή Markdown.
+app-start-hint = Ανοίξτε ένα αρχείο ή αφήστε το εδώ.
 app-start-open = Άνοιγμα αρχείου
 app-start-practice = Δοκιμή σήμανσης
 app-start-practice-tip = Εξασκηθείτε σε ένα δείγμα PDF
@@ -358,9 +354,7 @@ app-toolbar-more = Περισσότερα
 
 ## File facts
 
-app-fact-name = Όνομα
 app-fact-folder = Φάκελος
-app-fact-size = Μέγεθος
 app-fact-modified = Τροποποίηση
 app-size-bytes = { $count } byte
 app-size-kb = { $size } KB
@@ -414,7 +408,7 @@ dialog-choose-picture = Επιλέξτε εικόνα
 usage-help =
     Χρήση: Apochromatic [FILE]...
 
-    Προβολή και επεξεργασία PDF και εικόνων. Τα αρχεία ανοίγουν σε παράθυρα
+    Πρόγραμμα προβολής για κάθε είδος αρχείου. Τα αρχεία ανοίγουν σε παράθυρα
     του Apochromatic που εκτελείται, το οποίο ξεκινά αν χρειάζεται.
 
     Επιλογές:
@@ -433,12 +427,10 @@ settings-text-editor = Επεξεργαστής κειμένου
 settings-editor-font-system = Γραμματοσειρά σταθερού πλάτους του συστήματος
 settings-vim = Κινήσεις Vim
 settings-vim-note = Επεξεργασία με τις λειτουργίες και τις εντολές του Vim: Esc για την κανονική λειτουργία, i για πληκτρολόγηση, :w για αποθήκευση.
-settings-update-held = Η ενημέρωση περιμένει μέχρι να εξαχθεί η σήμανση ή να κλείσει το παράθυρό της.
 
 settings-appearance-system = Σύστημα
 settings-appearance-light = Φωτεινή
 settings-appearance-dark = Σκούρα
-settings-fonts = Γραμματοσειρές
 settings-document-font = Markdown
 settings-document-font-note = Το κείμενο των εγγράφων Markdown.
 settings-document-font-default = Προεπιλογή
@@ -452,14 +444,11 @@ settings-accent-chosen-note = Τα χρώματα προκύπτουν από τ
 settings-auto-hide = Απόκρυψη της γραμμής εργαλείων όταν ο δείκτης βγαίνει από το παράθυρο
 settings-auto-hide-note = Η γραμμή εργαλείων αιωρείται πάνω από το έγγραφο και αποσύρεται όσο ο δείκτης βρίσκεται έξω από το παράθυρο.
 settings-animations = Κινούμενα εφέ
-settings-animations-note = Γραμμές και πλαίσια που γλιστρούν, παράθυρα διαλόγου που μεγαλώνουν και ελαστικά κουμπιά.
+settings-animations-note = Τα έγγραφα κινούνται ομαλά κατά την κύλιση και το ζουμ.
 settings-animations-reduced = Ανενεργά όσο το σύστημα ζητά μειωμένη κίνηση.
 settings-corner-radius = Ακτίνα γωνιών
-settings-corner-radius-note = Για τα παράθυρα διαλόγου και την αιωρούμενη γραμμή εργαλείων.
+settings-corner-radius-note = Για τα παράθυρα διαλόγου.
 settings-corner-radius-value = { $radius } px
-settings-overlay = Διαφάνεια επικάλυψης
-settings-overlay-note = Πόσο διακρίνεται η σελίδα μέσα από την αιωρούμενη γραμμή εργαλείων.
-settings-overlay-value = { $percent }%
 settings-storage-signatures = Φάκελος υπογραφών
 settings-storage-versions = Φάκελος ιστορικού εκδόσεων
 settings-storage-bookmarks = Αρχείο σελιδοδεικτών
@@ -578,6 +567,11 @@ image-file = Αρχείο
 image-format = Μορφή
 image-dimensions-label = Διαστάσεις
 image-pixels = { $width } × { $height } εικονοστοιχεία
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Εικόνα που εμφανίζεται
+image-raw-camera = Προεπισκόπηση κάμερας
+image-raw-developed = Επεξεργασμένη από RAW
 image-no-camera = Δεν υπάρχουν πληροφορίες κάμερας.
 image-location = Τοποθεσία
 image-remove-location = Αφαίρεση πληροφοριών τοποθεσίας
@@ -600,7 +594,6 @@ image-close-anyway = Κλείσιμο παρ’ όλα αυτά
 
 ## Markdown
 
-markdown-reading-stopped = η ανάγνωση διακόπηκε
 markdown-read-failed = Το Apochromatic δεν μπορεί να διαβάσει αυτό το αρχείο
 markdown-draw-failed = Δεν ήταν δυνατή η σχεδίαση του εγγράφου
 markdown-export-size = Ολόκληρο το έγγραφο, { $width } × { $height } εικονοστοιχεία
@@ -656,6 +649,71 @@ markdown-words = Λέξεις
 markdown-lines = Γραμμές
 markdown-pictures = Εικόνες
 
+## Spreadsheet window
+
+sheet-rows = { $count ->
+    [one] { $shown } γραμμή
+   *[other] { $shown } γραμμές
+}
+sheet-rows-estimate = περίπου { $shown } γραμμές
+sheet-selection-size = Επιλογή: { $rows_text } × { $columns_text }
+sheet-sum = Άθροισμα { $value }
+sheet-average = Μέσος όρος { $value }
+sheet-row-bubble = Γραμμή { $row }
+sheet-search = Αναζήτηση
+sheet-searching = Αναζήτηση…
+sheet-not-found = Δεν βρέθηκε
+sheet-match = { $current } από { $total }
+sheet-match-more = { $current } από { $total }+
+sheet-copy-too-much = Δεν είναι δυνατή η αντιγραφή τόσων κελιών μαζί. Επιλέξτε έως { $limit } κελιά.
+sheet-copy-failed = Δεν ήταν δυνατή η αντιγραφή: { $error }
+sheet-read-failed = Το Apochromatic δεν μπορεί να διαβάσει αυτό το υπολογιστικό φύλλο
+sheet-changed = Το αρχείο άλλαξε
+sheet-changed-detail = Ένα άλλο πρόγραμμα το άλλαξε ενώ ήταν ανοιχτό. Φορτώστε το ξανά για να δείτε το νέο περιεχόμενο.
+sheet-reload = Επαναφόρτωση
+sheet-go-to = Μετάβαση σε κελί ή γραμμή
+sheet-smaller = Μικρότερα
+sheet-larger = Μεγαλύτερα
+sheet-zoom = { $percent }%
+sheet-actual-size = Πραγματικό μέγεθος
+sheet-open-as-text = Άνοιγμα ως κείμενο
+sheet-settings = Ρυθμίσεις
+sheet-export-csv = Εξαγωγή ως CSV…
+sheet-exporting = Εξαγωγή { $percent }%
+sheet-export-same-file = επιλέξτε άλλο όνομα· το φύλλο διαβάζεται από αυτό το αρχείο
+sheet-export-too-long = ένα κελί περιέχει περισσότερο κείμενο από όσο μπορεί να γραφτεί
+sheet-cell-empty = Αυτό το κελί είναι κενό
+sheet-cell-clipped = Εμφανίζονται μόνο οι πρώτοι { $count } χαρακτήρες. Με την αντιγραφή λαμβάνονται όλοι.
+sheet-cell-value = Αποθηκευμένη τιμή
+sheet-cell-formula = Τύπος
+sheet-chart = Αυτό το φύλλο είναι γράφημα
+sheet-chart-detail = Το Apochromatic εμφανίζει τα κελιά ενός βιβλίου εργασίας, όχι τα γραφήματά του.
+sheet-cut-off = Κατεστραμμένο αρχείο: οι επόμενες γραμμές δεν διαβάζονται
+sheet-missing = Δεν εμφανίζονται: { $list }
+sheet-missing-charts = { $count ->
+    [one] { $count } γράφημα
+   *[other] { $count } γραφήματα
+}
+sheet-missing-pictures = { $count ->
+    [one] { $count } εικόνα
+   *[other] { $count } εικόνες
+}
+sheet-missing-shapes = { $count ->
+    [one] { $count } σχήμα
+   *[other] { $count } σχήματα
+}
+sheet-missing-comments = { $count ->
+    [one] { $count } σχόλιο
+   *[other] { $count } σχόλια
+}
+sheet-missing-conditional = μορφοποίηση υπό όρους
+sheet-missing-sparklines = γραφήματα sparkline
+sheet-missing-table-colors = χρώματα πίνακα
+sheet-missing-sheets = { $count ->
+    [one] { $count } κρυφό φύλλο
+   *[other] { $count } κρυφά φύλλα
+}
+
 ## Text editor
 
 editor-text = Κείμενο
@@ -667,6 +725,7 @@ editor-vim-visual-line = VISUAL LINE
 editor-vim-unknown = Δεν είναι εντολή του επεξεργαστή: { $command }
 editor-vim-not-found = Δεν βρέθηκε: { $text }
 editor-too-large = Αυτό το αρχείο είναι πολύ μεγάλο για να ανοίξει ως κείμενο.
+editor-read-only = Μόνο για ανάγνωση: μια γραμμή είναι πολύ μεγάλη για επεξεργασία
 editor-changed-elsewhere = Μια άλλη εφαρμογή άλλαξε αυτό το αρχείο. Κατά την αποθήκευση, οι αλλαγές σας αντικαθιστούν το κείμενό του· το κείμενο που είχε διατηρείται στην «Επαναφορά σε έκδοση».
 editor-save-failed = Δεν ήταν δυνατή η αποθήκευση του αρχείου: { $error }
 editor-keep-failed = Δεν ήταν δυνατή η διατήρηση της προηγούμενης έκδοσης του αρχείου: { $error }

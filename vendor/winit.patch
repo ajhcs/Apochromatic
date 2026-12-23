@@ -13,7 +13,7 @@ diff -ruN '--exclude=hand_cursors' a/src/platform/drag_drop.rs b/src/platform/dr
 --- a/src/platform/drag_drop.rs	1969-12-31 16:00:00.000000000 -0800
 +++ b/src/platform/drag_drop.rs	2026-09-30 12:11:28.232686161 -0700
 @@ -0,0 +1,37 @@
-+//! prev: drags over a window, for the application to handle itself.
++//! Apochromatic: drags over a window, for the application to handle itself.
 +//!
 +//! winit's macOS window takes only file names from a drag. With a hook
 +//! set, the window's dragging destination methods call it instead, with
@@ -54,7 +54,7 @@ diff -ruN '--exclude=hand_cursors' a/src/platform/keyboard_layout.rs b/src/platf
 --- a/src/platform/keyboard_layout.rs	1969-12-31 16:00:00.000000000 -0800
 +++ b/src/platform/keyboard_layout.rs	2026-09-29 20:59:21.130810023 -0700
 @@ -0,0 +1,20 @@
-+//! prev: the keyboard layout the user is typing with.
++//! Apochromatic: the keyboard layout the user is typing with.
 +//!
 +//! X11 and Wayland tell clients which of the keymap's layouts is active,
 +//! but winit keeps it to itself. This publishes what the active layout
@@ -94,7 +94,7 @@ diff -ruN '--exclude=hand_cursors' a/src/platform/open_files.rs b/src/platform/o
 --- a/src/platform/open_files.rs	1969-12-31 16:00:00.000000000 -0800
 +++ b/src/platform/open_files.rs	2026-09-29 20:59:21.130810023 -0700
 @@ -0,0 +1,35 @@
-+//! prev: files macOS asks the application to open.
++//! Apochromatic: files macOS asks the application to open.
 +//!
 +//! Finder, the Dock and `open` hand a Mac application its files through
 +//! the application delegate's `application:openURLs:`, not as arguments,
@@ -146,7 +146,7 @@ diff -ruN '--exclude=hand_cursors' a/src/platform_impl/linux/common/xkb/state.rs
  pub struct XkbState {
      state: NonNull<xkb_state>,
      modifiers: ModifiersState,
-+    // prev: the keymap the state was made from, which lives as long as the
++    // Apochromatic: the keymap the state was made from, which lives as long as the
 +    // state, to read what the active layout types.
 +    keymap: *mut xkb_keymap,
  }
@@ -178,7 +178,7 @@ diff -ruN '--exclude=hand_cursors' a/src/platform_impl/linux/common/xkb/state.rs
          this
      }
  
-+    /// prev: publishes the letters the active layout types, for
++    /// Apochromatic: publishes the letters the active layout types, for
 +    /// `winit::platform::keyboard_layout`.
 +    fn publish_layout_letters(&mut self) {
 +        let layout = unsafe {
@@ -227,7 +227,7 @@ diff -ruN '--exclude=hand_cursors' a/src/platform_impl/linux/wayland/event_loop/
          // Drain the pending compositor updates.
          self.with_state(|state| compositor_updates.append(&mut state.window_compositor_updates));
  
-+        // prev: windows the compositor just resized draw without waiting for a frame callback.
++        // Apochromatic: windows the compositor just resized draw without waiting for a frame callback.
 +        let mut resized_by_compositor = Vec::new();
          for mut compositor_update in compositor_updates.drain(..) {
              let window_id = compositor_update.window_id;
@@ -241,7 +241,7 @@ diff -ruN '--exclude=hand_cursors' a/src/platform_impl/linux/wayland/event_loop/
          });
  
          for window_id in window_ids.iter() {
-+            // prev: a size the window took at once, reported before it redraws.
++            // Apochromatic: a size the window took at once, reported before it redraws.
 +            let resized = self.with_state(|state| {
 +                if !state.window_requests.get_mut().get(window_id)?.take_resized() {
 +                    return None;
@@ -290,7 +290,7 @@ diff -ruN '--exclude=hand_cursors' a/src/platform_impl/linux/wayland/window/mod.
          let mut window_state = self.window_state.lock().unwrap();
 +        let old_size = window_state.inner_size();
          let new_size = window_state.request_inner_size(size);
-+        // prev: a size applied at once is reported as Resized, as one from the
++        // Apochromatic: a size applied at once is reported as Resized, as one from the
 +        // compositor is, since apps such as iced draw at the size Resized gave
 +        // them; otherwise the compositor stretches the old frame to fit.
 +        if window_state.inner_size() != old_size {
@@ -305,7 +305,7 @@ diff -ruN '--exclude=hand_cursors' a/src/platform_impl/linux/wayland/window/mod.
      /// Redraw Requested.
      pub redraw_requested: AtomicBool,
 +
-+    /// prev: the window took a size it asked for, so Resized is due.
++    /// Apochromatic: the window took a size it asked for, so Resized is due.
 +    pub resized: AtomicBool,
  }
  
@@ -340,7 +340,7 @@ diff -ruN '--exclude=hand_cursors' a/src/platform_impl/macos/app_state.rs b/src/
              self.will_terminate(notification)
          }
 +
-+        // prev: files Finder, the Dock or `open` hand the app, at launch
++        // Apochromatic: files Finder, the Dock or `open` hand the app, at launch
 +        // and while it runs.
 +        #[method(application:openURLs:)]
 +        fn app_open_urls(&self, _application: &NSApplication, urls: &NSArray<NSURL>) {
@@ -360,7 +360,7 @@ diff -ruN '--exclude=hand_cursors' a/src/platform_impl/macos/app_state.rs b/src/
          app.activateIgnoringOtherApps(self.ivars().activate_ignoring_other_apps);
  
 -        if self.ivars().default_menu {
-+        // prev: only when the application has no menu yet; iced starts
++        // Apochromatic: only when the application has no menu yet; iced starts
 +        // the application, which may put up its own, before this runs.
 +        if self.ivars().default_menu && unsafe { app.mainMenu() }.is_none() {
              // The menubar initialization should be before the `NewEvents` event, to allow
@@ -373,7 +373,7 @@ diff -ruN '--exclude=hand_cursors' a/src/platform_impl/macos/view.rs b/src/platf
              self.update_modifiers(event, true);
          }
  
-+        // prev: the menu bar's Cut, Copy, Paste and Select All take their
++        // Apochromatic: the menu bar's Cut, Copy, Paste and Select All take their
 +        // keys before the view sees them; these hand the keys on, so the
 +        // application handles them as it does without a menu.
 +        #[method(cut:)]
@@ -403,7 +403,7 @@ diff -ruN '--exclude=hand_cursors' a/src/platform_impl/macos/view.rs b/src/platf
  );
  
  impl WinitView {
-+    /// prev: sends the application Command and `character` (virtual key
++    /// Apochromatic: sends the application Command and `character` (virtual key
 +    /// `key_code`), for an edit command from the menu bar. When the menu
 +    /// item's key equivalent chose it, that key press is the current
 +    /// event and goes on as it is; chosen with the mouse, a press and
@@ -571,7 +571,7 @@ diff -ruN '--exclude=hand_cursors' a/src/platform_impl/macos/window_delegate.rs 
  }
  
  impl WindowDelegate {
-+    /// prev: hands a dragging destination call to the application's hook,
++    /// Apochromatic: hands a dragging destination call to the application's hook,
 +    /// if one is set.
 +    fn drag_hook(
 +        &self,
@@ -631,7 +631,7 @@ diff -ruN '--exclude=hand_cursors' a/src/window.rs b/src/window.rs
      #[inline]
      pub fn set_cursor(&self, cursor: impl Into<Cursor>) {
 -        let cursor = cursor.into();
-+        // prev shows the standard arrow where a widget asks for a hand.
++        // Apochromatic shows the standard arrow where a widget asks for a hand.
 +        let cursor = match cursor.into() {
 +            Cursor::Icon(CursorIcon::Pointer | CursorIcon::Grab | CursorIcon::Grabbing) => {
 +                Cursor::Icon(CursorIcon::Default)
@@ -641,3 +641,217 @@ diff -ruN '--exclude=hand_cursors' a/src/window.rs b/src/window.rs
          let _span = tracing::debug_span!("winit::Window::set_cursor",).entered();
          self.window.maybe_queue_on_main(move |w| w.set_cursor(cursor))
      }
+diff -ruN a/src/platform_impl/windows/event_loop.rs b/src/platform_impl/windows/event_loop.rs
+--- a/src/platform_impl/windows/event_loop.rs
++++ b/src/platform_impl/windows/event_loop.rs
+@@ -92,7 +92,7 @@ use crate::window::{
+ use runner::{EventLoopRunner, EventLoopRunnerShared};
+ 
+ use super::window::set_skip_taskbar;
+-use super::SelectedCursor;
++use super::{hidden, SelectedCursor};
+ 
+ /// some backends like macos uses an uninhabited `Never` type,
+ /// on windows, `UserEvent`s are also dispatched through the
+@@ -957,7 +957,8 @@ fn create_event_target_window() -> HWND {
+             // The window technically has to be visible to receive WM_PAINT messages (which are
+             // used for delivering events during resizes), but it isn't displayed to
+             // the user because of the LAYERED style.
+-            (WS_VISIBLE | WS_POPUP) as isize,
++            // Apochromatic: not even that for an app that is to show nothing.
++            (if hidden::is_on() { WS_POPUP } else { WS_VISIBLE | WS_POPUP }) as isize,
+         );
+         window
+     }
+@@ -1274,13 +1275,14 @@ unsafe fn public_window_callback_inner(
+         },
+ 
+         WM_PAINT => {
+-            userdata.window_state_lock().redraw_requested =
+-                userdata.event_loop_runner.should_buffer();
++            // Apochromatic: read once, as a hidden window is asked again below only if it was buffered.
++            let buffered = userdata.event_loop_runner.should_buffer();
++            userdata.window_state_lock().redraw_requested = buffered;
+ 
+             // We'll buffer only in response to `UpdateWindow`, if win32 decides to redraw the
+             // window outside the normal flow of the event loop. This way mark event as handled
+             // and request a normal redraw with `RedrawWindow`.
+-            if !userdata.event_loop_runner.should_buffer() {
++            if !buffered {
+                 userdata.send_event(Event::WindowEvent {
+                     window_id: RootWindowId(WindowId(window)),
+                     event: WindowEvent::RedrawRequested,
+@@ -1292,11 +1294,18 @@ unsafe fn public_window_callback_inner(
+             // user asked for redraw during `RedrawRequested` event handling and request it again
+             // after marking `WM_PAINT` as handled.
+             result = ProcResult::Value(unsafe { DefWindowProcW(window, msg, wparam, lparam) });
+-            if std::mem::take(&mut userdata.window_state_lock().redraw_requested) {
++            if hidden::is_on() {
++                // A redraw asked for while drawing has posted its message already.
++                if buffered {
++                    hidden::post_redraw(window);
++                }
++            } else if std::mem::take(&mut userdata.window_state_lock().redraw_requested) {
+                 unsafe { RedrawWindow(window, ptr::null(), 0, RDW_INTERNALPAINT) };
+             }
+         },
+         WM_WINDOWPOSCHANGING => {
++            // Apochromatic: a window made to stay hidden does.
++            hidden::refuse(unsafe { &mut *(lparam as *mut WINDOWPOS) });
+             let mut window_state = userdata.window_state_lock();
+             if let Some(ref mut fullscreen) = window_state.fullscreen {
+                 let window_pos = unsafe { &mut *(lparam as *mut WINDOWPOS) };
+diff -ruN a/src/platform_impl/windows/hidden.rs b/src/platform_impl/windows/hidden.rs
+--- /dev/null
++++ b/src/platform_impl/windows/hidden.rs
+@@ -0,0 +1,39 @@
++//! Apochromatic: windows that are made but never shown, to measure the app on a computer someone is using.
++//!
++//! While `APOCHROMATIC_HIDDEN` is set, whatever its value, nothing here shows, focuses or flashes a
++//! window, sends keys or opens a menu. Windows does not paint a hidden window, so a redraw is
++//! posted to it as a message instead.
++
++use std::sync::OnceLock;
++
++use windows_sys::Win32::Foundation::HWND;
++use windows_sys::Win32::UI::WindowsAndMessaging::{
++    PostMessageW, SWP_NOACTIVATE, SWP_SHOWWINDOW, WINDOWPOS, WM_PAINT,
++};
++
++use super::window_state::WindowFlags;
++
++pub(super) fn is_on() -> bool {
++    static ON: OnceLock<bool> = OnceLock::new();
++    *ON.get_or_init(|| std::env::var_os("APOCHROMATIC_HIDDEN").is_some())
++}
++
++/// Takes out the flags whose change calls `ShowWindow` with anything but `SW_HIDE`. Restoring and
++/// maximizing a hidden window would show it.
++pub(super) fn limit(flags: &mut WindowFlags) {
++    if is_on() {
++        flags.remove(WindowFlags::VISIBLE | WindowFlags::MAXIMIZED | WindowFlags::MINIMIZED);
++    }
++}
++
++/// Every way to show a window asks it here first, so this refuses also what `limit` did not see.
++pub(super) fn refuse(position: &mut WINDOWPOS) {
++    if is_on() {
++        position.flags &= !SWP_SHOWWINDOW;
++        position.flags |= SWP_NOACTIVATE;
++    }
++}
++
++pub(super) fn post_redraw(window: HWND) {
++    unsafe { PostMessageW(window, WM_PAINT, 0, 0) };
++}
+diff -ruN a/src/platform_impl/windows/mod.rs b/src/platform_impl/windows/mod.rs
+--- a/src/platform_impl/windows/mod.rs
++++ b/src/platform_impl/windows/mod.rs
+@@ -186,6 +186,7 @@ mod definitions;
+ mod dpi;
+ mod drop_handler;
+ mod event_loop;
++mod hidden;
+ mod icon;
+ mod ime;
+ mod keyboard;
+diff -ruN a/src/platform_impl/windows/window.rs b/src/platform_impl/windows/window.rs
+--- a/src/platform_impl/windows/window.rs
++++ b/src/platform_impl/windows/window.rs
+@@ -67,7 +67,7 @@ use crate::platform_impl::platform::monitor::{self, MonitorHandle};
+ use crate::platform_impl::platform::window_state::{
+     CursorFlags, SavedWindow, WindowFlags, WindowState,
+ };
+-use crate::platform_impl::platform::{util, Fullscreen, SelectedCursor, WindowId};
++use crate::platform_impl::platform::{hidden, util, Fullscreen, SelectedCursor, WindowId};
+ use crate::window::{
+     CursorGrabMode, ImePurpose, ResizeDirection, Theme, UserAttentionType, WindowAttributes,
+     WindowButtons, WindowLevel,
+@@ -151,7 +151,15 @@ impl Window {
+     #[inline]
+     pub fn request_redraw(&self) {
+         // NOTE: mark that we requested a redraw to handle requests during `WM_PAINT` handling.
+-        self.window_state.lock().unwrap().redraw_requested = true;
++        let asked =
++            mem::replace(&mut self.window_state.lock().unwrap().redraw_requested, true);
++        // Apochromatic: a hidden window is not painted; one message at a time asks for it.
++        if hidden::is_on() {
++            if !asked {
++                hidden::post_redraw(self.hwnd());
++            }
++            return;
++        }
+         unsafe {
+             RedrawWindow(self.hwnd(), ptr::null(), 0, RDW_INTERNALPAINT);
+         }
+@@ -623,6 +631,9 @@ impl Window {
+ 
+     #[inline]
+     pub fn show_window_menu(&self, position: Position) {
++        if hidden::is_on() {
++            return;
++        }
+         unsafe {
+             self.handle_showing_window_menu(position);
+         }
+@@ -696,6 +707,10 @@ impl Window {
+ 
+     #[inline]
+     pub fn set_fullscreen(&self, fullscreen: Option<Fullscreen>) {
++        // Apochromatic: this would show the window and could change the display's mode.
++        if hidden::is_on() {
++            return;
++        }
+         let window = self.window;
+         let window_state = Arc::clone(&self.window_state);
+ 
+@@ -933,6 +948,9 @@ impl Window {
+ 
+     #[inline]
+     pub fn request_user_attention(&self, request_type: Option<UserAttentionType>) {
++        if hidden::is_on() {
++            return;
++        }
+         let window = self.window;
+         let active_window_handle = unsafe { GetActiveWindow() };
+         if window == active_window_handle {
+@@ -1535,6 +1553,10 @@ pub(crate) unsafe fn set_skip_taskbar(hwnd: HWND, skip: bool) {
+ }
+ 
+ unsafe fn force_window_active(handle: HWND) {
++    // Apochromatic: neither the keys nor the focus.
++    if hidden::is_on() {
++        return;
++    }
+     // In some situation, calling SetForegroundWindow could not bring up the window,
+     // This is a little hack which can "steal" the foreground window permission
+     // We only call this function in the window creation, so it should be fine.
+diff -ruN a/src/platform_impl/windows/window_state.rs b/src/platform_impl/windows/window_state.rs
+--- a/src/platform_impl/windows/window_state.rs
++++ b/src/platform_impl/windows/window_state.rs
+@@ -1,7 +1,7 @@
+ use crate::dpi::{PhysicalPosition, PhysicalSize, Size};
+ use crate::icon::Icon;
+ use crate::keyboard::ModifiersState;
+-use crate::platform_impl::platform::{event_loop, util, Fullscreen, SelectedCursor};
++use crate::platform_impl::platform::{event_loop, hidden, util, Fullscreen, SelectedCursor};
+ use crate::window::{Theme, WindowAttributes};
+ use bitflags::bitflags;
+ use std::io;
+@@ -190,6 +190,8 @@ impl WindowState {
+     {
+         let old_flags = this.window_flags;
+         f(&mut this.window_flags);
++        // Apochromatic: see `hidden`.
++        hidden::limit(&mut this.window_flags);
+         let new_flags = this.window_flags;
+ 
+         drop(this);
+@@ -201,6 +203,7 @@ impl WindowState {
+         F: FnOnce(&mut WindowFlags),
+     {
+         f(&mut self.window_flags);
++        hidden::limit(&mut self.window_flags);
+     }
+ 
+     pub fn has_active_focus(&self) -> bool {

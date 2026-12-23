@@ -25,12 +25,10 @@ common-save = Save
 
 settings-title = Settings
 settings-appearance = Appearance
-settings-colors = Colors
 settings-windows = Windows
 # The button that makes Apochromatic the system's default app. It changes the
 # system's setting, not Apochromatic's.
 settings-default-app = Default app
-settings-default-app-label = Open files with Apochromatic
 settings-default-app-note = Make Apochromatic the app that opens PDFs, images, SVG drawings and Markdown files.
 settings-default-app-note-windows = Windows lets you choose default apps only in its own Settings. This opens Apochromatic's page there.
 settings-default-app-note-macos = macOS asks you to confirm each type: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP and AVIF.
@@ -63,8 +61,6 @@ markup-notation-circle = Circle
 markup-notation-box = Box
 markup-tool-shapes = Shapes
 markup-tool-text-box = Text box
-# The button that opens the menu of highlight, underline and strikethrough.
-markup-tool-highlight = Highlight
 markup-tool-note = Note
 # Opens the menu of saved signatures (a verb).
 markup-tool-sign = Sign
@@ -231,7 +227,8 @@ pdf-unlock = Unlock
 
 # Toolbar tooltips and labels.
 pdf-sidebar = Sidebar
-# After the page number box: "3 of 12". $count is the number of pages.
+# After the page number box: "3 of 12". $count is the number of pages, with a
+# plus while more are being laid out: "3 of 412+".
 pdf-page-of = of { $count }
 pdf-zoom-out = Zoom out
 pdf-zoom-in = Zoom in
@@ -265,7 +262,6 @@ pdf-search-match-more = { $current } of { $total }+
 # Inspector: section headings.
 pdf-inspector-file = File
 pdf-inspector-document = Document
-pdf-inspector-pages = Pages
 # Inspector: fact labels and values.
 pdf-inspector-title = Title
 pdf-inspector-author = Author
@@ -399,7 +395,7 @@ pages-export-stopped = exporting stopped
 ## Start window
 
 # Under the app name in a window with no file open.
-app-start-hint = Open or drop a PDF, image, SVG or Markdown file.
+app-start-hint = Open a file, or drop one here.
 app-start-open = Open file
 app-start-practice = Try markup
 app-start-practice-tip = Practice on a sample PDF
@@ -433,9 +429,7 @@ app-toolbar-more = More
 ## File facts
 
 # Labels in a file's inspector.
-app-fact-name = Name
 app-fact-folder = Folder
-app-fact-size = Size
 app-fact-modified = Modified
 # File sizes; $size is a number such as 1.5 or 73.
 app-size-bytes = { $count } bytes
@@ -488,6 +482,7 @@ dialog-filter-all = All supported files
 dialog-filter-pdf = PDF documents
 dialog-filter-images = Images
 dialog-filter-svg = SVG drawings
+dialog-filter-sheets = Spreadsheets
 dialog-filter-markdown = Markdown
 dialog-filter-text = Text files
 dialog-choose-signatures = Choose the signatures folder
@@ -502,7 +497,7 @@ dialog-choose-picture = Choose an image
 usage-help =
     Usage: Apochromatic [FILE]...
 
-    View and edit PDFs and images. Files open in windows of the running Apochromatic,
+    Universal File Viewer. Files open in windows of the running Apochromatic,
     which starts if needed.
 
     Options:
@@ -529,12 +524,10 @@ settings-editor-font-system = System fixed width font
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Vim motions
 settings-vim-note = Edit with vim's modes and commands: Esc for normal mode, i to type, :w to save.
-settings-update-held = Updating waits until the markup is exported or its window is closed.
 
 settings-appearance-system = System
 settings-appearance-light = Light
 settings-appearance-dark = Dark
-settings-fonts = Fonts
 settings-document-font = Markdown
 settings-document-font-note = The text of Markdown documents.
 settings-document-font-default = Default
@@ -547,17 +540,14 @@ settings-system-accent-note = Colors are built from the system's accent color.
 settings-system-accent-none = The system has no accent color, so Apochromatic uses the one chosen below.
 settings-accent-chosen-note = Colors are built from the color chosen below.
 settings-auto-hide = Hide the toolbar when the pointer leaves
-settings-auto-hide-note = The toolbar floats over the document and slides away while the pointer is outside the window.
+settings-auto-hide-note = The toolbar floats over the document and hides while the pointer is outside the window.
 settings-animations = Animations
-settings-animations-note = Sliding bars and panels, growing dialogs and springy buttons.
+settings-animations-note = Documents glide as you scroll and zoom.
 settings-animations-reduced = Off while the system asks for reduced motion.
 settings-corner-radius = Corner radius
-settings-corner-radius-note = For dialogs and the floating toolbar.
+settings-corner-radius-note = For dialogs.
 # $radius is a whole number of pixels.
 settings-corner-radius-value = { $radius } px
-settings-overlay = Toolbar transparency
-settings-overlay-note = How much of the document shows through the toolbar.
-settings-overlay-value = { $percent }%
 settings-storage-signatures = Signatures folder
 settings-storage-versions = Version history folder
 settings-storage-bookmarks = Bookmarks file
@@ -709,6 +699,11 @@ image-file = File
 image-format = Format
 image-dimensions-label = Dimensions
 image-pixels = { $width } × { $height } pixels
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Picture shown
+image-raw-camera = Camera's preview
+image-raw-developed = Developed from RAW
 image-no-camera = No camera information.
 image-location = Location
 image-remove-location = Remove Location Info
@@ -735,8 +730,6 @@ image-close-anyway = Close Anyway
 
 ## Markdown
 
-# Shown if reading the file ends unexpectedly.
-markdown-reading-stopped = reading stopped
 markdown-read-failed = Apochromatic can't read this file
 markdown-draw-failed = Could not draw the document
 # Under the export's size choices.
@@ -800,12 +793,102 @@ markdown-words = Words
 markdown-lines = Lines
 markdown-pictures = Pictures
 
+## Spreadsheet window
+
+# The strip under the grid. $shown is the count with separators, $count the number itself.
+sheet-rows =
+    { $count ->
+        [one] { $shown } row
+       *[other] { $shown } rows
+    }
+# While the file is still being counted; the number is a guess.
+sheet-rows-estimate = about { $shown } rows
+sheet-selection-size = { $rows_text } × { $columns_text } selected
+sheet-sum = Sum { $value }
+sheet-average = Average { $value }
+# The words beside the scroll bar while it is dragged.
+sheet-row-bubble = Row { $row }
+# Search.
+sheet-search = Search
+sheet-searching = Searching…
+sheet-not-found = Not found
+sheet-match = { $current } of { $total }
+sheet-match-more = { $current } of { $total }+
+# Copying.
+sheet-copy-too-much = That is more than can be copied at once. Select up to { $limit } cells.
+sheet-copy-failed = Could not copy: { $error }
+# Errors.
+sheet-read-failed = Apochromatic can't read this spreadsheet
+sheet-changed = The file changed
+sheet-changed-detail = Another program changed it while it was open. Load it again to see the new contents.
+sheet-reload = Load again
+# Toolbar.
+sheet-go-to = Go to cell or row
+sheet-smaller = Smaller
+sheet-larger = Larger
+sheet-zoom = { $percent }%
+sheet-actual-size = Actual size
+sheet-open-as-text = Open as text
+sheet-settings = Settings
+# The menu of the export button.
+sheet-export-csv = Export as CSV…
+# Shown under the grid while a sheet is written to a file.
+sheet-exporting = Exporting { $percent }%
+# Shown after "Could not export:".
+sheet-export-same-file = choose another name; the sheet is read from this file
+sheet-export-too-long = a cell holds more text than can be written
+# The card that shows one cell in full.
+sheet-cell-empty = This cell is empty
+sheet-cell-clipped = Only the first { $count } characters are shown. Copying takes all of them.
+# The value as the file stores it, such as 45000.25 for a date.
+sheet-cell-value = Stored value
+sheet-cell-formula = Formula
+# In place of the grid, for a sheet of a workbook that is one large chart.
+sheet-chart = This sheet is a chart
+sheet-chart-detail = Apochromatic shows the cells of a workbook, not its charts.
+# Under the grid, for a file that breaks off.
+sheet-cut-off = File damaged: rows after these can't be read
+# Under the grid: what the file has that is not drawn. $list is made of the
+# phrases below, with commas between them.
+sheet-missing = Not shown: { $list }
+sheet-missing-charts =
+    { $count ->
+        [one] { $count } chart
+       *[other] { $count } charts
+    }
+sheet-missing-pictures =
+    { $count ->
+        [one] { $count } picture
+       *[other] { $count } pictures
+    }
+sheet-missing-shapes =
+    { $count ->
+        [one] { $count } shape
+       *[other] { $count } shapes
+    }
+sheet-missing-comments =
+    { $count ->
+        [one] { $count } comment
+       *[other] { $count } comments
+    }
+sheet-missing-conditional = conditional formatting
+sheet-missing-sparklines = sparklines
+# The colors Excel gives the header and the stripes of a table.
+sheet-missing-table-colors = table colors
+sheet-missing-sheets =
+    { $count ->
+        [one] { $count } hidden sheet
+       *[other] { $count } hidden sheets
+    }
+
 ## Text editor
 # Text files open in the editor, and Markdown's source can be edited.
 # Edits are saved a moment after the typing stops.
 
 # The inspector heading over a text file's counts.
 editor-text = Text
+# Over the source of a web page that is all script, which Apochromatic does not run.
+editor-page-shows-nothing = This page shows nothing without its scripts, so here is its source.
 # Where the cursor is, under the editor: line and column numbers.
 editor-position = Ln { $line }, Col { $column }
 # Vim's modes, shown under the editor as vim shows them.
@@ -817,6 +900,7 @@ editor-vim-visual-line = VISUAL LINE
 editor-vim-unknown = Not an editor command: { $command }
 editor-vim-not-found = Not found: { $text }
 editor-too-large = This file is too large to open as text.
+editor-read-only = Read only: a line is too long to edit
 editor-changed-elsewhere = Another app changed this file. Your edits replace its text when saved; the text it had is kept in Revert To.
 editor-save-failed = Could not save the file: { $error }
 editor-keep-failed = Could not keep the file's earlier version: { $error }

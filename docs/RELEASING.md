@@ -2,7 +2,7 @@
 
 Apochromatic uses its own app ID, installer upgrade code and GitHub repository. The application opens the fork's releases in a browser. It has no in-app installer or update signing key.
 
-The build recipes below come from upstream. The previous publisher's code signing and notarization accounts, domains and distribution channels do not apply to this fork. Configure your own before using the signing workflow. For local Windows builds, follow the README and the Windows CI packaging steps.
+The build recipes below come from `prev`, by Scramble Tools. The previous publisher's code signing and notarization accounts, domains and distribution channels do not apply to this fork. Configure your own before using the signing workflow. For local Windows builds, follow the README and the Windows CI packaging steps.
 
 | Path | What |
 |---|---|
@@ -11,8 +11,10 @@ The build recipes below come from upstream. The previous publisher's code signin
 | `data/icons/hicolor/` | App icon: the SVG and PNGs made from it |
 | `docs/Apochromatic.1` | Man page |
 | `docs/THIRD-PARTY.md` | Bundled components and their licenses, from `scripts/third-party.py` |
+| `docs/THIRD-PARTY-LICENSES.txt` | Their copyright notices and license texts, from the same script |
+| `docs/CREDITS.md`, `site/crates.html` | The credits: edit `site/credits.html`, then run the same script |
 | `scripts/dist-install.sh` | Installs a build and the files above into a system layout; every package uses it |
-| `packaging/arch/` | AUR packages `Apochromatic` (release tarball) and `Apochromatic-git` |
+| `packaging/arch/` | AUR packages `apochromatic` (release tarball) and `apochromatic-git` |
 | `packaging/nfpm.yaml` | Debian and RPM packages, made with nfpm |
 | `packaging/appimage/build.sh` | The AppImage |
 | `packaging/flatpak/` | Flatpak manifest and the crate sources it builds from |
@@ -29,7 +31,7 @@ for RISC-V, which has no runners. Both macOS disk images are built on
 Apple Silicon: `Apochromatic-X.Y.Z-arm64.dmg`, and `Apochromatic-X.Y.Z-x86_64.dmg` for
 Intel Macs, cross-compiled and started under Rosetta.
 
-Packages are built with `PREV_PRODUCTION=1`, which makes the installed
+Packages are built with `APOCHROMATIC_PRODUCTION=1`, which makes the installed
 copy: settings in `Apochromatic.toml` (`~/.config` on Linux, `%APPDATA%\Apochromatic` on
 Windows, `~/Library/Application Support/Apochromatic` on macOS), data under
 `Apochromatic`, app id `io.github.ajhcs.Apochromatic`.

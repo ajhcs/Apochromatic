@@ -1,7 +1,7 @@
 {
- "1558c72d3c90": {
+ "5fb2fe13d408": {
   "page": "index.html",
-  "text": "Apochromatic: a fast PDF and image viewer for Linux, Windows and macOS"
+  "text": "Apochromatic: Universal File Viewer for Windows, Linux and macOS"
  },
  "391a41c5b2fb": {
   "page": "index.html",
@@ -23,133 +23,321 @@
   "page": "index.html",
   "text": "Specs"
  },
+ "bfac50d6424b": {
+  "page": "index.html",
+  "text": "Credits"
+ },
  "c60f2f817f12": {
   "page": "index.html",
   "text": "Source on GitHub"
  },
- "294713447b95": {
+ "c0acb1b62160": {
   "page": "index.html",
-  "text": "Apochromatic"
+  "text": "Universal File Viewer"
  },
- "fb42fe68c953": {
+ "f0b6b30a922b": {
   "page": "index.html",
-  "text": "<span1>Fast, easy document and image preview.</span1> <span2>Any PDF, including forms, annotations and encryption. Markdown files, most image formats, including RAW and SVG. Review, annotate, sign and redact your files.</span2>"
+  "text": "Apochromatic opens documents, slides, spreadsheets, books, photos and code in one fast, native app, with the same tools in the same place."
  },
- "2864b98fe9ba": {
+ "ee1da4bfc85b": {
   "page": "index.html",
-  "text": "<a1>GitHub releases</a1> <a2>Source on GitHub</a2>"
+  "text": "<a1>Download</a1> <a2>Source on GitHub</a2>"
  },
- "fac8990ef697": {
+ "ff07f0c4ef97": {
   "page": "index.html",
-  "text": "Free and open source under AGPL 3 on Linux, Windows and macOS. In 38 languages, including right-to-left."
+  "text": "Free and open source, for Windows, Linux and macOS. If there is no package for your system yet, you can <a1>build it from source</a1>."
  },
- "b6957caf66a0": {
+ "04e225730574": {
   "page": "index.html",
-  "text": "What Apochromatic does"
+  "text": "Why Apochromatic"
  },
- "968171945b29": {
+ "9e560116dfd4": {
   "page": "index.html",
-  "text": "PDFs, fast"
+  "text": "<strong>Our goal is to open any file, instantly, in one app.</strong>"
  },
- "9c5338cfc39b": {
+ "6387560ccb65": {
   "page": "index.html",
-  "text": "Pages render in tiles as you scroll, with thumbnails, the table of contents, bookmarks, search that highlights every match, text selection, links, full screen, slideshow and printing."
+  "text": "Files come in hundreds of formats. Each one asks for a different app, with its own layout and its own tools. Most of the time, people only want to look."
  },
- "1b11a2cab993": {
+ "f526a0000fa5": {
   "page": "index.html",
-  "text": "Markup and forms"
+  "text": "More and more, software and AI agents do the editing. People read, check and approve. For that, a viewer should be the simplest thing on the computer."
  },
- "03af78fb811a": {
+ "06e9a02363f7": {
   "page": "index.html",
-  "text": "Highlight, underline, draw, add shapes, arrows, text boxes and notes, and fill in forms. Everything is saved as standard PDF annotations."
+  "text": "So we are building one: fast, light, private, faithful to the original, and free for everyone."
  },
- "1ebd45fcbe28": {
+ "148c8d4e6991": {
   "page": "index.html",
-  "text": "Signing"
+  "text": "Open almost anything"
  },
- "9b1ad859c2b9": {
+ "df662c0674bd": {
   "page": "index.html",
-  "text": "Draw your signature with a mouse, pen or touchpad, type it in a handwriting font, or bring in a scan with the paper made transparent. Keep as many as you like in the Sign menu, and place one on a PDF or a photo with a click."
+  "text": "Apochromatic reads more than 140 file extensions itself. It does not need Office, a browser engine or a converter."
  },
- "b022be560b9a": {
+ "687c82861c95": {
   "page": "index.html",
-  "text": "Page editing"
+  "text": "Documents"
  },
- "23de17bdaa48": {
+ "8a6b32107151": {
   "page": "index.html",
-  "text": "Reorder, rotate, delete, crop and insert pages, drag them between documents or out as a PDF, and export pages as images or a smaller, encrypted or flattened PDF."
+  "text": "PDF, Word and Pages"
  },
- "5a9ae81a43ce": {
+ "25c4116b66b1": {
   "page": "index.html",
-  "text": "Redaction"
+  "text": "Presentations"
  },
- "2ad7e06d1fc8": {
+ "df1c2bf55801": {
   "page": "index.html",
-  "text": "Mark text or areas and apply. What was underneath is deleted from the file, earlier revisions included, so nothing is left under the black box."
+  "text": "PowerPoint and Keynote"
+ },
+ "efda97fed16c": {
+  "page": "index.html",
+  "text": "Spreadsheets and data"
+ },
+ "7964e04d2d46": {
+  "page": "index.html",
+  "text": "Excel, Numbers, CSV, TSV, Parquet, SPSS and Stata"
+ },
+ "f73537205595": {
+  "page": "index.html",
+  "text": "Books and web pages"
+ },
+ "737aa6ee9d53": {
+  "page": "index.html",
+  "text": "EPUB, Kindle and MOBI, FictionBook, comics (CBZ) and HTML"
+ },
+ "d0795962fc61": {
+  "page": "index.html",
+  "text": "Print and scans"
+ },
+ "83bcc1bf8482": {
+  "page": "index.html",
+  "text": "PostScript, EPS, DjVu and TeX output (DVI)"
+ },
+ "60fc978eaff9": {
+  "page": "index.html",
+  "text": "Photos and images"
+ },
+ "94c225f1a690": {
+  "page": "index.html",
+  "text": "PNG, JPEG, HEIC, AVIF, WebP, TIFF, GIF, JPEG XL, Photoshop, OpenEXR and camera RAW"
+ },
+ "d80a665c4b08": {
+  "page": "index.html",
+  "text": "Drawings"
+ },
+ "6dd3381f2fb9": {
+  "page": "index.html",
+  "text": "SVG and Mermaid diagrams"
+ },
+ "ebd4a1441dfe": {
+  "page": "index.html",
+  "text": "Text and code"
+ },
+ "158d6a085c99": {
+  "page": "index.html",
+  "text": "Markdown, reStructuredText, AsciiDoc, TeX source, plain text and code"
+ },
+ "fc0e7771470b": {
+  "page": "index.html",
+  "text": "Medical images"
+ },
+ "3673f78d818d": {
+  "page": "index.html",
+  "text": "Single-frame DICOM. Not for diagnosis"
+ },
+ "af1c4635345c": {
+  "page": "index.html",
+  "text": "<strong>Not yet:</strong> older Word and PowerPoint files (.doc, .ppt), RTF, OpenDocument and password-protected Office files do not open. Charts in Excel and Numbers files are not drawn. The <a1>specifications</a1> list every format."
+ },
+ "81e90d377fee": {
+  "page": "index.html",
+  "text": "Fast because it does less"
+ },
+ "425e52899896": {
+  "page": "index.html",
+  "text": "Speed is worked out from the fundamentals: do only the work you can see, and do it first."
+ },
+ "fbf9e2f2b8bb": {
+  "page": "index.html",
+  "text": "<a1>See the measurements</a1>"
+ },
+ "27dcd73e66f7": {
+  "page": "index.html",
+  "text": "Only what is on screen"
+ },
+ "36a8e2c40637": {
+  "page": "index.html",
+  "text": "A spreadsheet reads the rows you are looking at, so a CSV with millions of rows opens at once."
+ },
+ "cf8507c9e187": {
+  "page": "index.html",
+  "text": "The first page first"
+ },
+ "4ebce308e9bc": {
+  "page": "index.html",
+  "text": "A long document shows its first page while the rest is still being laid out."
+ },
+ "54e9b77ea818": {
+  "page": "index.html",
+  "text": "No waiting for graphics"
+ },
+ "35171af1322f": {
+  "page": "index.html",
+  "text": "On Windows, the first frames are drawn without the graphics card, while its driver loads."
+ },
+ "fcef79b33969": {
+  "page": "index.html",
+  "text": "Light when idle"
+ },
+ "8b34c7e72a90": {
+  "page": "index.html",
+  "text": "A window that is not changing draws nothing, so the app is easy on modest computers."
+ },
+ "4e79196a1694": {
+  "page": "index.html",
+  "text": "Every tool in one place"
+ },
+ "1665492dae35": {
+  "page": "index.html",
+  "text": "Learn the toolbar once. The main tools stay in the same place for a slide deck, a report, a novel or a photo."
+ },
+ "62f4e17b5ff9": {
+  "page": "index.html",
+  "text": "On the left"
+ },
+ "b731b92b9176": {
+  "page": "index.html",
+  "text": "Open a file, show the sidebar and see which page you are on."
+ },
+ "6ddb08949e42": {
+  "page": "index.html",
+  "text": "In the middle"
+ },
+ "5639067be863": {
+  "page": "index.html",
+  "text": "Zoom in and out, and fit the page or its width to the window."
+ },
+ "fed5a5776932": {
+  "page": "index.html",
+  "text": "On the right"
+ },
+ "0e2c425f740f": {
+  "page": "index.html",
+  "text": "Search, mark up, export, see the details of the file, and find the rest under More."
+ },
+ "95222fe0eea4": {
+  "page": "index.html",
+  "text": "More than looking"
+ },
+ "bd3e049f183f": {
+  "page": "index.html",
+  "text": "When a file needs a small change, you can make it here."
+ },
+ "3414d9cedb4d": {
+  "page": "index.html",
+  "text": "Mark up PDFs"
+ },
+ "7020311c4108": {
+  "page": "index.html",
+  "text": "Highlight, underline, circle, draw, and add shapes, text and notes. Marks are saved as standard PDF annotations."
+ },
+ "731a33a68aa7": {
+  "page": "index.html",
+  "text": "Fill in and sign"
+ },
+ "bf7358a45dc1": {
+  "page": "index.html",
+  "text": "Fill in PDF forms. Draw your signature, type it, or use a photo of it on paper."
+ },
+ "e1617abf7d26": {
+  "page": "index.html",
+  "text": "Redact"
+ },
+ "3942ec78397e": {
+  "page": "index.html",
+  "text": "The text, pixels and drawings under a mark are removed from the file, not covered."
+ },
+ "1635007e0be9": {
+  "page": "index.html",
+  "text": "Arrange pages"
+ },
+ "d3ed7fce7320": {
+  "page": "index.html",
+  "text": "Reorder, rotate, crop, insert and delete pages, or drag them into another PDF."
+ },
+ "f3e4fadb9e37": {
+  "page": "index.html",
+  "text": "Export"
+ },
+ "156d4cd60f30": {
+  "page": "index.html",
+  "text": "Save a smaller, flattened or encrypted PDF, or save the pages as images."
+ },
+ "5b221e9c2a45": {
+  "page": "index.html",
+  "text": "Print"
+ },
+ "c7ba283077eb": {
+  "page": "index.html",
+  "text": "Print PDFs, documents, slides, images and Markdown from the print dialog of your system."
  },
  "c8b2e864eccb": {
   "page": "index.html",
   "text": "Photos"
  },
- "bfceeb33bdb3": {
+ "0c001a9e253e": {
   "page": "index.html",
-  "text": "PNG, JPEG, WebP, AVIF, HEIC, TIFF, camera RAW and more. Crop, rotate, resize and adjust color with undo, mark up, print, and export to nine formats. Edits keep EXIF and color profiles."
+  "text": "Crop, rotate, resize, adjust color and mark up. Open camera RAW files and export to nine formats."
  },
- "289e4f62f180": {
+ "32f9022d1a9e": {
   "page": "index.html",
-  "text": "SVG and Markdown"
+  "text": "Text and Markdown"
  },
- "fbba66108f24": {
+ "c6fd8712e698": {
   "page": "index.html",
-  "text": "SVG drawings stay sharp at any zoom. Markdown shows with tables, task lists and highlighted code, reloads as you edit, prints on pages and exports as a picture."
+  "text": "Edit Markdown on the page or as source. Edit code and plain text, with Vim motions if you like them."
  },
- "9b9cba6b5374": {
+ "ad3edae34bf7": {
   "page": "index.html",
-  "text": "This screenshot is in English. Apochromatic is also available in many other languages."
+  "text": "<a1>Take the tour</a1>"
  },
- "39e54d916f69": {
+ "0692a75742ef": {
   "page": "index.html",
-  "text": "Table of contents and bookmarks"
+  "text": "Private and safe"
  },
- "931992e8ec87": {
+ "cfe1a790c95d": {
   "page": "index.html",
-  "text": "Markup on photos too"
+  "text": "Your files stay with you"
  },
- "078004a5a581": {
+ "429fa4788b57": {
   "page": "index.html",
-  "text": "Drag pages to reorder"
+  "text": "Files are read on your computer and are never uploaded. There is no account, no tracking and no check for updates."
  },
- "74aadb8dd217": {
+ "5ac27362f5f3": {
   "page": "index.html",
-  "text": "Redaction that removes the content"
+  "text": "Online only when you ask"
  },
- "32abcc3e3ff2": {
+ "375003ac8726": {
   "page": "index.html",
-  "text": "Pick a saved signature to place it"
+  "text": "A link you click opens in your browser. A picture or PDF you drag in from a web page is downloaded if the browser gives only its address."
  },
- "0c2430cf02e4": {
+ "eb0c9514ee26": {
   "page": "index.html",
-  "text": "Draw, type or import a signature"
+  "text": "Your original is safe"
  },
- "dd4dafd023ae": {
+ "a9fa2cc19aae": {
   "page": "index.html",
-  "text": "Drag pictures, text and files in from other apps, such as a photo from a web page, and pages and pictures out"
+  "text": "Office, Apple, book and data files are never written. Before the first change to a PDF, photo or text file, the original is kept."
  },
- "3c6d5af5a204": {
+ "03aba891dde6": {
   "page": "index.html",
-  "text": "Apochromatic in your language"
+  "text": "In your language"
  },
- "d6c29acb480c": {
+ "1081e94e0d2c": {
   "page": "index.html",
-  "text": "The interface comes in 38 languages and follows your system, laid out right to left for Arabic, Hebrew, Persian and Urdu. Here is the same annual report in six of them."
- },
- "649df08a448e": {
-  "page": "index.html",
-  "text": "English"
- },
- "93659150d0e5": {
-  "page": "index.html",
-  "text": "简体中文"
+  "text": "Apochromatic speaks 38 languages and follows your system. In Arabic, Hebrew, Persian and Urdu, its panels, dialogs and menus read from right to left."
  },
  "c12140a0ffb4": {
   "page": "index.html",
@@ -159,147 +347,298 @@
   "page": "index.html",
   "text": "العربية"
  },
- "6e254acf6408": {
-  "page": "index.html",
-  "text": "עברית"
- },
  "5537fc8e69d7": {
   "page": "index.html",
   "text": "Русский"
  },
- "d75531af49e4": {
+ "6b7f8dd0fae8": {
   "page": "index.html",
-  "text": "At home on each system"
+  "text": "On every desktop"
  },
- "dff10b54582c": {
+ "a10f752327cb": {
   "page": "index.html",
-  "text": "The same app on Linux, Windows and macOS, with each system's own window, shortcuts and, on the Mac, the menu bar."
+  "text": "One app and one design, with the window, shortcuts and print dialog of your system."
  },
- "dcd80dfc79ef": {
+ "26d9c28d789c": {
   "page": "index.html",
-  "text": "Filling in and signing a form on Windows"
+  "text": "Windows"
  },
- "fff90cd79db6": {
+ "3e3ebf8233cc": {
   "page": "index.html",
-  "text": "Marking up a photo on Windows"
+  "text": "Windows 10 and 11, on x64 and ARM64."
  },
- "e4ae12e07eb4": {
+ "cd6fdcbf5a86": {
   "page": "index.html",
-  "text": "The same form on macOS"
+  "text": "macOS"
  },
- "d8a4bac72474": {
+ "2627d508ae81": {
   "page": "index.html",
-  "text": "The same photo on macOS"
+  "text": "macOS 11 or later, on Apple Silicon and Intel."
  },
- "b5672d56559a": {
+ "83ad8510bbd3": {
   "page": "index.html",
-  "text": "Apochromatic is free software under the <a1>GNU AGPL-3.0</a1>. Forked from <a2>Scramble Tools</a2>."
+  "text": "Linux"
  },
- "898023c15567": {
+ "7b46615de805": {
   "page": "index.html",
-  "text": "The Apochromatic icon: a signed document with a beach photo on it",
+  "text": "Wayland and X11, on x86_64, ARM64 and RISC-V."
+ },
+ "e54c7055d701": {
+  "page": "index.html",
+  "text": "Built on open source"
+ },
+ "2b03c19a4355": {
+  "page": "index.html",
+  "text": "Apochromatic stands on the work of many people who share theirs freely. These are the main projects and what each one does here. Thank you to all of them."
+ },
+ "ee144de94a21": {
+  "page": "index.html",
+  "text": "<a1>Rust</a1>"
+ },
+ "ef5dbd833d0c": {
+  "page": "index.html",
+  "text": "The language the app is written in"
+ },
+ "2c9f048c80d0": {
+  "page": "index.html",
+  "text": "<a1>iced</a1>"
+ },
+ "e83840ffd4ff": {
+  "page": "index.html",
+  "text": "The interface. We use changed copies of some of its parts"
+ },
+ "b105ff603ff8": {
+  "page": "index.html",
+  "text": "<a1>scramble-ui</a1>"
+ },
+ "b2627d15806c": {
+  "page": "index.html",
+  "text": "Buttons, menus and other controls, in a changed copy with our own look and icons"
+ },
+ "fe006d723970": {
+  "page": "index.html",
+  "text": "<a1>winit</a1>"
+ },
+ "1060ecb77b84": {
+  "page": "index.html",
+  "text": "Windows, keyboard and pointer, in a changed copy"
+ },
+ "5fd14b5fd489": {
+  "page": "index.html",
+  "text": "<a1>wgpu</a1>, <a2>tiny-skia</a2>"
+ },
+ "78669caaec7f": {
+  "page": "index.html",
+  "text": "Drawing on the graphics card, and without it"
+ },
+ "e9215c49dc6d": {
+  "page": "index.html",
+  "text": "<a1>cosmic-text</a1>, <a2>rustybuzz</a2>"
+ },
+ "58b38423593b": {
+  "page": "index.html",
+  "text": "Text in the interface, and text in Office files"
+ },
+ "b4ebdba4e646": {
+  "page": "index.html",
+  "text": "<a1>MuPDF</a1>"
+ },
+ "a0e66d787f26": {
+  "page": "index.html",
+  "text": "PDFs, books and web pages. It also draws the pages of the other documents"
+ },
+ "c8b255963590": {
+  "page": "index.html",
+  "text": "<a1>stet</a1>, <a2>djvu-rs</a2>"
+ },
+ "09f933b7dbd8": {
+  "page": "index.html",
+  "text": "PostScript files, and DjVu files"
+ },
+ "4e56fdf83d22": {
+  "page": "index.html",
+  "text": "<a1>image</a1>, <a2>jxl-oxide</a2>"
+ },
+ "16385e1a88e1": {
+  "page": "index.html",
+  "text": "Most image formats, and JPEG XL"
+ },
+ "6443b71cd01f": {
+  "page": "index.html",
+  "text": "<a1>libheif</a1>, <a2>libde265</a2>, <a3>aom</a3>"
+ },
+ "9a0c5ae346b3": {
+  "page": "index.html",
+  "text": "HEIC and AVIF photos, through separate libraries"
+ },
+ "54eddba0f487": {
+  "page": "index.html",
+  "text": "<a1>rawler</a1>"
+ },
+ "00036192c1a2": {
+  "page": "index.html",
+  "text": "Camera RAW photos"
+ },
+ "5b3a7e3c372e": {
+  "page": "index.html",
+  "text": "<a1>DICOM-rs</a1>"
+ },
+ "4be6694ea783": {
+  "page": "index.html",
+  "text": "<a1>resvg</a1>, <a2>mermaid-rs-renderer</a2>"
+ },
+ "819d080af2b0": {
+  "page": "index.html",
+  "text": "SVG drawings, and Mermaid diagrams"
+ },
+ "cbb53aa74ebd": {
+  "page": "index.html",
+  "text": "<a1>pulldown-cmark</a1>, <a2>syntect</a2>"
+ },
+ "0a969ae4a681": {
+  "page": "index.html",
+  "text": "Markdown, and the colors of code"
+ },
+ "a4bb3dc3bead": {
+  "page": "index.html",
+  "text": "<a1>Rough Notation</a1>"
+ },
+ "54f4833c0a29": {
+  "page": "index.html",
+  "text": "The hand-drawn marks, adapted to Rust"
+ },
+ "d9b7b2596194": {
+  "page": "index.html",
+  "text": "<a1>Fluent</a1>"
+ },
+ "8ad8302d110b": {
+  "page": "index.html",
+  "text": "Translations"
+ },
+ "22e338585c59": {
+  "page": "index.html",
+  "text": "<a1>Roboto Flex</a1>"
+ },
+ "6b452f52028e": {
+  "page": "index.html",
+  "text": "The typeface of the app and of this website"
+ },
+ "929d695467dd": {
+  "page": "index.html",
+  "text": "The readers for Word, PowerPoint, Excel, Pages, Keynote, Numbers and data files are our own, written in Rust for this app."
+ },
+ "95ea7e6ef191": {
+  "page": "index.html",
+  "text": "Apochromatic began as a fork of <a1>prev</a1> by Scramble Tools, and still builds on that work. We are grateful for it."
+ },
+ "b50f12417701": {
+  "page": "index.html",
+  "text": "<a1>See everyone we thank</a1>"
+ },
+ "e4036e91deb1": {
+  "page": "index.html",
+  "text": "Help us open one more file"
+ },
+ "f918d8b51fa1": {
+  "page": "index.html",
+  "text": "We are looking for contributors. Add a format, make a file open faster, improve a translation, or fix a file that looks wrong."
+ },
+ "13d5295fa52f": {
+  "page": "index.html",
+  "text": "<a1>How to contribute</a1> <a2>Source on GitHub</a2>"
+ },
+ "970c74e734bb": {
+  "page": "index.html",
+  "text": "Apochromatic is free software under the <a1>GNU AGPL-3.0</a1>. Forked from <a2>prev by Scramble Tools</a2>. <a3>Credits</a3>"
+ },
+ "8d2e6eb6c17d": {
+  "page": "index.html",
+  "text": "Open PDFs, Office files, spreadsheets, books, photos, camera RAW and code in one fast, native app. Free and open source.",
   "attribute": true
  },
- "2bc878bcb07b": {
+ "4bc871762be7": {
   "page": "index.html",
-  "text": "A PDF with its table of contents in the sidebar",
+  "text": "A slide deck, a Word report, a spreadsheet and a photo, each in its own window with the same toolbar",
   "attribute": true
  },
- "5c09f29ed1ee": {
+ "93389fcacb2d": {
   "page": "index.html",
-  "text": "A landscape photo marked up with an oval around the moon, an arrow and the word Moonrise",
+  "text": "A slide deck with thumbnails in the sidebar and one toolbar along the top",
   "attribute": true
  },
- "3c5df1642910": {
+ "0a9ea579696d": {
   "page": "index.html",
-  "text": "Page 7 of an annual report being dragged above page 6 in the page thumbnails, with a line showing where it will go, then dropped so it becomes page 6",
+  "text": "A form filled in, marked up with a highlight, shapes, a text box and a note, and signed",
   "attribute": true
  },
- "eae503bafe51": {
+ "d28357d29bc2": {
   "page": "index.html",
-  "text": "An annual report's contacts page after redaction, with black boxes where three phone numbers and email addresses were, and a notice that six redactions were applied",
+  "text": "A photo open with the Adjust Color panel",
   "attribute": true
  },
- "2cce2a555fdd": {
+ "4d0e391f6a22": {
   "page": "index.html",
-  "text": "The Sign menu open over a garden plot application, listing a drawn and a typed signature and Create Signature",
+  "text": "A planting plan with its Markdown source on the left and the document on the right",
   "attribute": true
  },
- "54740e883168": {
+ "fe41492f88b4": {
   "page": "index.html",
-  "text": "Signing Jordan Example in blue ink in the Create Signature dialog, then typing the description",
+  "text": "Apochromatic in Japanese",
   "attribute": true
  },
- "36955d3abfdd": {
+ "67a51066f0b6": {
   "page": "index.html",
-  "text": "Dragging a photo of Saturn from a Wikimedia Commons page in a browser into the empty photo space of a newsletter PDF open in Apochromatic, where it lands as a picture above its caption",
+  "text": "Apochromatic in Arabic",
   "attribute": true
  },
- "76423b6ad76f": {
+ "2df4daed2c96": {
   "page": "index.html",
-  "text": "Apochromatic in English, showing the annual report of a community garden with its table of contents",
-  "attribute": true
- },
- "6221826d9486": {
-  "page": "index.html",
-  "text": "Apochromatic in Simplified Chinese, showing the annual report in Chinese",
-  "attribute": true
- },
- "0861d9f3f4aa": {
-  "page": "index.html",
-  "text": "Apochromatic in Japanese, showing the annual report in Japanese",
-  "attribute": true
- },
- "89c3a8ca6942": {
-  "page": "index.html",
-  "text": "Apochromatic in Arabic, laid out right to left, showing the annual report in Arabic",
-  "attribute": true
- },
- "67e0ab10d509": {
-  "page": "index.html",
-  "text": "Apochromatic in Hebrew, laid out right to left, showing the annual report in Hebrew",
-  "attribute": true
- },
- "b1fdedecf46c": {
-  "page": "index.html",
-  "text": "Apochromatic in Russian, showing the annual report in Russian",
-  "attribute": true
- },
- "9ff316572074": {
-  "page": "index.html",
-  "text": "Apochromatic on Windows 11 with a garden plot application filled in, highlighted, circled, noted and signed",
-  "attribute": true
- },
- "9f34c1bb360d": {
-  "page": "index.html",
-  "text": "Apochromatic on Windows 11 with a landscape photo marked up with an oval, an arrow and the word Moonrise",
-  "attribute": true
- },
- "77bf6680363f": {
-  "page": "index.html",
-  "text": "Apochromatic on macOS, below its menu bar, with the garden plot application filled in and signed",
-  "attribute": true
- },
- "4b6d62825d2f": {
-  "page": "index.html",
-  "text": "Apochromatic on macOS, below its menu bar, with the landscape photo marked up",
+  "text": "Apochromatic in Russian",
   "attribute": true
  },
  "7c617a0eeff6": {
   "page": "guide.html",
   "text": "A tour of Apochromatic"
  },
+ "316f4d54aa93": {
+  "page": "guide.html",
+  "text": "Open a file, look around, and change it if you need to. This tour follows that order."
+ },
+ "89ec50d78d5a": {
+  "page": "guide.html",
+  "text": "On macOS, use ⌘ where this tour says Ctrl, and ⌥ (Option) where it says Alt. Every shortcut is in the <a1>user guide</a1>, and you can change them in <a2>Settings</a2>."
+ },
  "9b25d5aa5c89": {
   "page": "guide.html",
   "text": "<a1>Opening files</a1>"
  },
- "a2c598e77c05": {
+ "4208697d996e": {
   "page": "guide.html",
-  "text": "<a1>Reading PDFs</a1>"
+  "text": "<a1>The toolbar</a1>"
  },
- "2e8e9357819d": {
+ "30f5c0deb433": {
   "page": "guide.html",
-  "text": "<a1>Marking up</a1>"
+  "text": "<a1>Documents and slides</a1>"
+ },
+ "09b7f6a6af27": {
+  "page": "guide.html",
+  "text": "<a1>Spreadsheets and data</a1>"
+ },
+ "4c066306da69": {
+  "page": "guide.html",
+  "text": "<a1>Books and web pages</a1>"
+ },
+ "7441f96d5c10": {
+  "page": "guide.html",
+  "text": "<a1>Photos and images</a1>"
+ },
+ "ad01884572a7": {
+  "page": "guide.html",
+  "text": "<a1>Text and Markdown</a1>"
+ },
+ "9d0af5ce7e56": {
+  "page": "guide.html",
+  "text": "<a1>Marking up PDFs</a1>"
  },
  "dfdd791c3893": {
   "page": "guide.html",
@@ -317,18 +656,6 @@
   "page": "guide.html",
   "text": "<a1>Printing</a1>"
  },
- "95720fe773c9": {
-  "page": "guide.html",
-  "text": "<a1>Images</a1>"
- },
- "31e173cf710c": {
-  "page": "guide.html",
-  "text": "<a1>SVG and Markdown</a1>"
- },
- "16b3002dd396": {
-  "page": "guide.html",
-  "text": "<a1>Editing Markdown and text</a1>"
- },
  "9e24965d94e5": {
   "page": "guide.html",
   "text": "<a1>Inspector</a1>"
@@ -345,325 +672,465 @@
   "page": "guide.html",
   "text": "<a1>Settings</a1>"
  },
- "2c9fb2c41916": {
-  "page": "guide.html",
-  "text": "<a1>Looks</a1>"
- },
- "0dd5c3e0d1a8": {
-  "page": "guide.html",
-  "text": "This guide walks through what Apochromatic does, in the order you are likely to meet it. Keyboard shortcuts are listed in the <a1>README</a1>; on macOS, use ⌘ where this guide says Ctrl and ⌥ (Option) where it says Alt, and the menu bar lists each shortcut. Shortcuts can be changed; see <a2>Settings</a2>."
- },
- "bf4a7bc2019c": {
-  "page": "guide.html",
-  "text": "Documents shown: a sample form, a sample annual report, a sample account statement, a newsletter, a landscape image, a planting plan and a drip timer's settings, all fictional and made for Apochromatic."
- },
  "a535bff5bb48": {
   "page": "guide.html",
   "text": "Opening files"
  },
- "0d0aaea7d4e2": {
+ "25df017d324a": {
   "page": "guide.html",
-  "text": "Open files with Ctrl+O, from the file manager's \"Open With\", from the command line (<code>Apochromatic report.pdf photo.jpg</code>), or by dropping them on a Apochromatic window (see <a1>Drag and drop</a1> for drops that do more than open files). Each document gets its own window; images opened together share one window with a thumbnail strip. Apochromatic keeps a single running instance, so opening another file from the launcher adds a window instead of starting over. On macOS, files opened from Finder or dropped on Apochromatic's icon in the Dock go to the running Apochromatic the same way."
+  "text": "Choose <strong>Open file</strong>, press Ctrl+O, or drop a file on the window. You can also use Open With in your file manager, or the command line:"
  },
- "12dd4abb5640": {
+ "cbbab31371a2": {
   "page": "guide.html",
-  "text": "Reading PDFs"
+  "text": "<strong>Try markup</strong> opens a practice PDF on your computer. Your marks stay in it for next time."
  },
- "fbf19a33972a": {
+ "1ebd5c2ecdef": {
   "page": "guide.html",
-  "text": "The toolbar holds the page number, zoom, fit to page or width, actual size, and the view mode: continuous scroll, single page or two pages side by side. Image windows share its layout: what is shown and the view on the left, editing, the panels and Export on the right. Ctrl+scroll zooms in and out around the pointer, and pages stay sharp at any zoom because they render in tiles on background threads. Ctrl+drag pans around a zoomed-in view whatever tool is chosen, and in image windows a plain drag on the picture does too (unless the selection tool or markup is in use). The middle mouse button scrolls as in a browser."
+  "text": "Each document gets its own window. Images opened together share one window, with thumbnails in the sidebar. Apochromatic runs once, so a second file adds a window and does not start the app again."
  },
- "4ff9ae863599": {
+ "00571ea3fabe": {
   "page": "guide.html",
-  "text": "The sidebar (the button at the far left, or Ctrl+Alt+2 to 5) has four tabs: page thumbnails, the table of contents, highlights and notes, and bookmarks (Ctrl+D bookmarks the current page). Drag the sidebar's edge to make it wider; the thumbnails grow with it."
+  "text": "The toolbar"
  },
- "62f64d4b4dc5": {
+ "b5ecb44322b6": {
   "page": "guide.html",
-  "text": "In two-page mode pages sit in pairs, 1 and 2, 3 and 4, and the arrow keys move a pair at a time."
+  "text": "Every window has the same toolbar."
  },
- "64427bc24df9": {
+ "5b149f73e394": {
   "page": "guide.html",
-  "text": "Search (Ctrl+F) highlights every match and counts them as it goes; Ctrl+G and Ctrl+Shift+G step through them. Text can be selected and copied across pages; double-click selects a word and triple-click a line. Links inside the document and to the web work, and Ctrl+Shift+F starts a full-screen slideshow. F11 makes the window full screen; on macOS the View menu's Enter Full Screen does too. The <a1>inspector</a1> (Ctrl+I) shows the file and the document's details. Ctrl+P <a2>prints</a2>."
+  "text": "<strong>On the left:</strong> open a file, show the sidebar, and see or type the page number."
  },
- "0db3465628bf": {
+ "5305c10f068f": {
   "page": "guide.html",
-  "text": "Marking up"
+  "text": "<strong>In the middle:</strong> zoom out and in, and fit the page or its width to the window. Click the percentage for the actual size."
  },
- "1e46b2aa3cca": {
+ "b184a297584b": {
   "page": "guide.html",
-  "text": "The markup toolbar (the pen button on the right, or Ctrl+Shift+A) follows Preview's:"
+  "text": "<strong>On the right:</strong> search, Markup or Edit source, Export, the inspector and the More menu."
  },
- "577db003ab50": {
+ "3a0781cfff65": {
   "page": "guide.html",
-  "text": "<strong>Select</strong> moves, resizes and restyles annotations; Delete removes the selected one."
+  "text": "The More menu has the page layout, rotation, hiding the toolbar, and Settings. In a narrow window, tools that do not fit move there too."
  },
- "7173a9331f33": {
+ "bece86d17ce3": {
   "page": "guide.html",
-  "text": "<strong>Rectangular selection</strong> chooses an area to copy as an image, or to crop the page to (Ctrl+K)."
+  "text": "Moving around"
  },
- "d49141919eed": {
+ "d31d32ff9856": {
   "page": "guide.html",
-  "text": "<strong>Sketch</strong> turns strokes that look like a rectangle, oval or line into that shape; <strong>Draw</strong> keeps them as drawn."
+  "text": "Ctrl+scroll zooms around the pointer."
  },
- "b8a5dc9e4e1a": {
+ "fee17516af4c": {
   "page": "guide.html",
-  "text": "<strong>Shapes</strong>: rectangle, rounded rectangle, oval, line, arrow, star, polygon, speech bubble, a loupe that magnifies the page under it, and a mask that dims everything but a hole."
+  "text": "Ctrl+drag moves a page that is larger than the window. In an image, a plain drag does the same, unless you are selecting or marking up."
  },
- "499581862a15": {
+ "beaf7587277b": {
   "page": "guide.html",
-  "text": "<strong>Text box</strong> and <strong>Note</strong>, with fonts, sizes, colors and alignment. While you type in a text box, a bar above it makes the selected text bold (Ctrl+B), italic (Ctrl+I) or another color."
+  "text": "The middle mouse button scrolls as in a browser."
  },
- "3d014d05326a": {
+ "89465ec830ac": {
   "page": "guide.html",
-  "text": "<strong>Highlight</strong>, underline and strikethrough over selected text, in five colors."
+  "text": "F11 shows the window full screen. Ctrl+Shift+F starts a slideshow."
  },
- "4a0cff4fe457": {
+ "cef4dfdd1a38": {
   "page": "guide.html",
-  "text": "<strong>Sign</strong> and <strong>Redact</strong>, described below."
+  "text": "The floating toolbar"
  },
- "05fe1d0ecdfd": {
+ "91906a901ab6": {
   "page": "guide.html",
-  "text": "Border color, fill color, line width and dashes for shapes."
+  "text": "Choose “Hide the toolbar when the pointer leaves” in the More menu or in Settings. The bars then float over the document, and go away when the pointer leaves the window."
  },
- "9a857257a67e": {
+ "05c4198fff32": {
   "page": "guide.html",
-  "text": "Paste (Ctrl+V) puts an image or text from the clipboard on the current page, whatever tool is chosen: an image at its own size (smaller if it doesn't fit), text as a text box. An image file copied in the file manager (or Finder) pastes as the image; on Linux, pasting images needs wl-clipboard. Pages copied in Apochromatic paste as pages instead, after the selected one, when they are the latest thing copied."
+  "text": "Documents and slides"
  },
- "35d048f43e33": {
+ "f0b593087689": {
   "page": "guide.html",
-  "text": "Everything is saved as standard PDF annotations that other viewers show and edit. Undo and redo (Ctrl+Z, Ctrl+Shift+Z) cover every change, markup and page edits alike. Their buttons are on the toolbar, and move to the markup bar while it is open."
+  "text": "PDF, Word, PowerPoint, Pages and Keynote files open as pages in the same kind of window. So do PostScript, DjVu and TeX output files."
+ },
+ "129b6fb61eb3": {
+  "page": "guide.html",
+  "text": "The More menu switches between continuous scroll, single page and two pages side by side."
+ },
+ "908f67c57b45": {
+  "page": "guide.html",
+  "text": "The sidebar has tabs for page thumbnails, the table of contents, and bookmarks. In a PDF you can edit, it also lists highlights and notes. Ctrl+D bookmarks the current page. Drag the edge of the sidebar to make it wider."
+ },
+ "0a915f547e23": {
+  "page": "guide.html",
+  "text": "Search, copy and links"
+ },
+ "4f63e35e0a3c": {
+  "page": "guide.html",
+  "text": "Ctrl+F searches, highlights every match and counts them. Ctrl+G goes to the next match, and Ctrl+Shift+G to the one before."
+ },
+ "07e74ff6df86": {
+  "page": "guide.html",
+  "text": "Select text to copy it, across pages if you like. A double click selects a word, and a triple click a line. Links work, inside the document and to the web."
+ },
+ "95fb5f9af1b0": {
+  "page": "guide.html",
+  "text": "What to expect from Office and Apple files"
+ },
+ "d2e743cfe87d": {
+  "page": "guide.html",
+  "text": "They are view only. The file is never written, and macros are never run."
+ },
+ "94931602d151": {
+  "page": "guide.html",
+  "text": "Fonts the file carries are used first, then the fonts on your computer, then the closest match. Lines can break in other places than in the original app."
+ },
+ "801bb7150e12": {
+  "page": "guide.html",
+  "text": "Animations, transitions, sound and video in slides are not shown."
+ },
+ "2febf576678c": {
+  "page": "guide.html",
+  "text": "Tracked changes in Word files are shown as accepted, and comments are left out."
+ },
+ "182d9e369dc1": {
+  "page": "guide.html",
+  "text": "Older Word and PowerPoint files (.doc, .ppt), RTF, OpenDocument and password-protected Office files do not open."
+ },
+ "77fd8f8485d3": {
+  "page": "guide.html",
+  "text": "Excel, Numbers, CSV, TSV, Parquet, SPSS and Stata files open in a grid. Only the part on screen is read, so a very large file opens at once. They are view only."
+ },
+ "e799530644c2": {
+  "page": "guide.html",
+  "text": "Each sheet has a tab. Frozen rows and columns stay in place."
+ },
+ "13696d6dd239": {
+  "page": "guide.html",
+  "text": "Press Space or Enter, or double click a cell, to see it in full. Excel files also show the formula."
+ },
+ "97a63f43bafc": {
+  "page": "guide.html",
+  "text": "Drag the edge of a column to resize it. Double click the edge to fit it."
+ },
+ "0a131ffe2f16": {
+  "page": "guide.html",
+  "text": "Select cells, rows or columns and copy them as text."
+ },
+ "9ae3bcb307ff": {
+  "page": "guide.html",
+  "text": "Type a cell or row on the left of the toolbar to go there."
+ },
+ "43805390c038": {
+  "page": "guide.html",
+  "text": "<strong>Export as CSV</strong> writes the open sheet to a new file. <strong>Open as text</strong> shows a CSV or TSV file in the text editor."
+ },
+ "5a5876c34156": {
+  "page": "guide.html",
+  "text": "Formulas are not worked out again. You see the values the file saved. Charts and pictures in Excel and Numbers files are not drawn, and the window says what is missing."
+ },
+ "da6751407b2f": {
+  "page": "guide.html",
+  "text": "EPUB, Kindle, MOBI and FictionBook files are laid out as pages, with contents, links, notes and search. Right-to-left books read from the right. Books protected against copying do not open."
+ },
+ "4450b2f021c6": {
+  "page": "guide.html",
+  "text": "Comics (.cbz) show one page at a time. Turn pages with the arrow keys or the sidebar."
+ },
+ "1a1b52dc3726": {
+  "page": "guide.html",
+  "text": "HTML files open as pages too. Scripts are not run, and nothing is loaded from the network. <strong>Edit source</strong> shows the text of the page, to read or change."
+ },
+ "9342654e7951": {
+  "page": "guide.html",
+  "text": "The toolbar crops, rotates right and adjusts color. The More menu rotates left, flips and resizes. Undo and redo appear after the first change."
+ },
+ "21a16a3896a1": {
+  "page": "guide.html",
+  "text": "<strong>Adjust Color</strong> (Ctrl+Shift+C) has exposure, contrast, saturation, temperature, tint, sepia, sharpness and levels."
+ },
+ "74914aae250c": {
+  "page": "guide.html",
+  "text": "Drop more images on the window to add them to its sidebar. HEIC and AVIF photos need the libheif library. It comes with the Windows and macOS packages and with the Flatpak."
+ },
+ "82cf6f7679d0": {
+  "page": "guide.html",
+  "text": "Camera RAW"
+ },
+ "1c8a3e2cf04c": {
+  "page": "guide.html",
+  "text": "A RAW photo opens with the picture the camera stored in the file. When you edit or export it, Apochromatic develops the RAW data to match the brightness, contrast and color of that picture. The RAW file is never written."
+ },
+ "88ac7f827214": {
+  "page": "guide.html",
+  "text": "Markup on images"
+ },
+ "ba396a60a013": {
+  "page": "guide.html",
+  "text": "Images have the same Markup tools as PDFs, without redaction. Marks stay movable while the window is open. Export draws them into a copy at full resolution. If you close the window first, Apochromatic asks what to do."
+ },
+ "6f0572ddb088": {
+  "page": "guide.html",
+  "text": "You cannot rotate, crop or change colors while an image has marks. Animations and SVG drawings can be viewed, but not edited or marked up."
+ },
+ "64b6567522ea": {
+  "page": "guide.html",
+  "text": "SVG and Mermaid"
+ },
+ "8116e31c93c2": {
+  "page": "guide.html",
+  "text": "SVG drawings and Mermaid diagrams stay sharp at any zoom. Export saves them as a picture, at their own size or two or four times larger."
+ },
+ "a59c57ad2ab1": {
+  "page": "guide.html",
+  "text": "Single-frame DICOM images open for viewing. They are not for diagnosis. An exported picture leaves out the DICOM tags, but any name written in the image itself stays visible."
+ },
+ "66ade2176615": {
+  "page": "guide.html",
+  "text": "Markdown files show as formatted documents, and load again when another app changes them. reStructuredText and AsciiDoc files show formatted too, with their source one click away. TeX files open as source, with their headings as contents."
+ },
+ "d5fdeda6775c": {
+  "page": "guide.html",
+  "text": "Editing on the page"
+ },
+ "aa994de3e72c": {
+  "page": "guide.html",
+  "text": "Click in a Markdown document and type. Enter starts a new paragraph or list item, and Shift+Enter a new line. Click the box of a task to tick it."
+ },
+ "f0011fba6f68": {
+  "page": "guide.html",
+  "text": "Select text to see the format bar. It has bold (Ctrl+B), italic (Ctrl+I), links (Ctrl+K), headings, lists, quotes and code. On an empty line, it adds a horizontal line, a table or an image."
+ },
+ "a82142f12923": {
+  "page": "guide.html",
+  "text": "Tables and images have a bar of their own. Point at a link and choose Go to open it."
+ },
+ "8844cc321a91": {
+  "page": "guide.html",
+  "text": "Editing the source"
+ },
+ "ec7a1928e5eb": {
+  "page": "guide.html",
+  "text": "<strong>Edit source</strong> shows the Markdown beside the document, which follows each keystroke. Drag the line between them to make either side wider."
+ },
+ "9cdbd2d7dcf3": {
+  "page": "guide.html",
+  "text": "Text files of any kind open in the same editor. Search, undo and text size work as in Markdown, and the line and column of the cursor show below."
+ },
+ "331f9f8096dc": {
+  "page": "guide.html",
+  "text": "Turn on <strong>Vim motions</strong> in Settings to edit with the keys of Vim: modes, counts, operators, text objects, search and repeat. <code>:w</code> saves, <code>:q</code> closes the window, and <code>:</code> with a number goes to that line."
+ },
+ "743d826d68a4": {
+  "page": "guide.html",
+  "text": "Marking up PDFs"
+ },
+ "8cdb33ec7fd6": {
+  "page": "guide.html",
+  "text": "Choose <strong>Markup</strong>, or press Ctrl+Shift+A, to show the markup bar."
+ },
+ "03deaa11e058": {
+  "page": "guide.html",
+  "text": "<strong>Select</strong> moves, resizes and restyles a mark. Delete removes it."
+ },
+ "9b115a604906": {
+  "page": "guide.html",
+  "text": "<strong>Rectangular selection</strong> takes an area to copy as an image, or to crop the page to (Ctrl+K)."
+ },
+ "07e73ed6ead2": {
+  "page": "guide.html",
+  "text": "<strong>Draw</strong> keeps your strokes as you made them."
+ },
+ "ff1ae35fe691": {
+  "page": "guide.html",
+  "text": "<strong>Mark</strong> has hand-drawn styles: underline, highlight, circle, box, strikethrough, cross out and brackets. Select text first, or drag on the page. Its PDF text tab has plain highlight, underline and strikethrough."
+ },
+ "cb73e19964d1": {
+  "page": "guide.html",
+  "text": "<strong>Shapes</strong> has rectangles, ovals, lines, arrows, stars, polygons and speech bubbles. A loupe magnifies the page under it, and a mask dims everything around it. Sketch turns a rough stroke into a neat shape."
+ },
+ "9b380fb415e2": {
+  "page": "guide.html",
+  "text": "<strong>Text box</strong> and <strong>Note</strong> add your words. Text can be bold, italic or in color."
+ },
+ "3b26a740f74c": {
+  "page": "guide.html",
+  "text": "<strong>Sign</strong> and <strong>Redact</strong> are described below."
+ },
+ "9af333dd17de": {
+  "page": "guide.html",
+  "text": "The style button on the right of the bar sets the color, fill, line and font. Undo and redo (Ctrl+Z, Ctrl+Shift+Z) cover every change."
+ },
+ "dfdcb8d0f271": {
+  "page": "guide.html",
+  "text": "Marks are saved as standard PDF annotations, which other viewers can show and edit."
+ },
+ "66263d8582e4": {
+  "page": "guide.html",
+  "text": "Ctrl+V adds an image or text from the clipboard to the page. On Linux, copying and pasting images needs wl-clipboard."
  },
  "4bec9575721b": {
   "page": "guide.html",
   "text": "Forms"
  },
- "deb9f3d893e9": {
+ "67aed5363d0a": {
   "page": "guide.html",
-  "text": "Click into text fields and type; checkboxes, radio buttons and drop-down menus work as they do in other viewers. Values are saved into the form so other apps read them."
+  "text": "Click a field and type. Checkboxes, radio buttons and drop-down menus work too. Your answers are saved in the form, so other apps can read them."
  },
  "e4cf03922960": {
   "page": "guide.html",
   "text": "Signatures"
  },
- "f7785478637f": {
+ "a674b15fc6d4": {
   "page": "guide.html",
-  "text": "The Sign menu keeps as many signatures as you like. Click one to place it on the current page, then drag and resize it like any annotation."
+  "text": "The Sign menu keeps as many signatures as you like. Click one to place it on the page, then move and resize it. <strong>Create Signature</strong> offers three ways to make one:"
  },
- "55dbb619fdbd": {
+ "5ef8d736c0b6": {
   "page": "guide.html",
-  "text": "Create Signature offers three ways in:"
+  "text": "<strong>Draw</strong> it with a mouse, pen or touchpad, and choose the ink and its thickness."
  },
- "b5cc1a2bb26c": {
+ "97f3a92555b0": {
   "page": "guide.html",
-  "text": "<strong>Draw</strong> with the mouse, a pen or the touchpad. Choose the ink color and the pen's thickness under the pad; changing them redraws what you signed."
+  "text": "<strong>Type</strong> your name, shown in a handwriting font."
  },
- "f1e50508b538": {
+ "516dae8325b1": {
   "page": "guide.html",
-  "text": "<strong>Type</strong> your name, shown in a handwriting font in the ink you choose."
- },
- "ad081437807d": {
-  "page": "guide.html",
-  "text": "<strong>Image</strong> takes a photo or scan of a signature on paper and makes the paper transparent."
+  "text": "<strong>Image</strong> takes a photo or scan of a signature on white paper and makes the paper transparent."
  },
  "239f9440c7bf": {
   "page": "guide.html",
   "text": "Editing pages"
  },
- "748db2081ca0": {
+ "9a07ec04b8ad": {
   "page": "guide.html",
-  "text": "In the page thumbnails, click a page to select it, Ctrl+click to add pages and Shift+click to select a range. Then:"
+  "text": "Click a page thumbnail in the sidebar to select it. Ctrl+click adds pages, and Shift+click selects a range. Then you can:"
  },
- "549e1619d02a": {
+ "7496a65ef2db": {
   "page": "guide.html",
-  "text": "Drag the selection to reorder; a line shows where it will go."
+  "text": "Drag the pages to reorder them. A line shows where they will go."
  },
- "c656c2f93618": {
+ "cdcdd060e302": {
   "page": "guide.html",
-  "text": "Rotate with the toolbar buttons (Ctrl+L, Ctrl+R)."
+  "text": "Rotate them with Ctrl+L and Ctrl+R, or from the More menu."
  },
- "8afbc27623be": {
+ "998c6c6e111c": {
   "page": "guide.html",
-  "text": "Delete with the Delete key."
+  "text": "Remove them with Delete."
  },
- "deb25a15bbb8": {
+ "7a9989698550": {
   "page": "guide.html",
-  "text": "Copy with Ctrl+C and paste with Ctrl+V after the selected page, in the same window or another document's. Pasted pages keep their annotations and form fields."
+  "text": "Copy and paste them with Ctrl+C and Ctrl+V, also into another document. They keep their marks and form fields."
  },
- "1979d25ba232": {
+ "3836a3b30572": {
   "page": "guide.html",
-  "text": "Drop PDF files on the thumbnails to insert their pages where you let go."
+  "text": "Drop PDF files between the thumbnails to insert their pages."
  },
- "4dad6846269d": {
+ "7092a77618ec": {
   "page": "guide.html",
-  "text": "Drag thumbnails out of the window to copy the pages into another Apochromatic window, where they go where you drop them, or into the file manager as a PDF. Hold Shift while dropping to move them instead. See <a1>Drag and drop</a1>."
+  "text": "Drag them out of the window, to another document or to a folder."
  },
- "a8ca4b1c08b5": {
+ "85e7b52df648": {
   "page": "guide.html",
-  "text": "The Pages menu (the stacked-pages button, beside the rotate buttons) has Insert Blank Page, Insert from File, Copy and Paste, Crop to Selection, Select All Pages and Delete. Every page edit can be undone."
+  "text": "The Pages button in the toolbar can also insert a blank page or a file, and crop. You can undo every page edit."
  },
  "eaabde013d2d": {
   "page": "guide.html",
   "text": "Redacting"
  },
- "e2ebac4a9011": {
+ "1dff93a217a4": {
   "page": "guide.html",
-  "text": "The Redact tool marks what should go: drag a box over it, or select text first and then pick the tool. Marks are ordinary annotations until you press <strong>Apply</strong> and confirm. Applying removes the text, image pixels and drawings under each mark from the file and draws black boxes in their place. The next save rewrites the whole file, so no earlier revision keeps the content, and Apochromatic deletes the earlier versions of the file it kept. This cannot be undone."
+  "text": "Choose <strong>Redact</strong> in the markup bar and drag over what should go, or select text first. Until you apply them, these are only marks, and you can move or delete them."
+ },
+ "cce27d023666": {
+  "page": "guide.html",
+  "text": "<strong>Apply</strong> removes the text, image pixels and drawings under each mark and draws black boxes in their place. The whole file is written again, so no earlier revision keeps the content. Apochromatic also deletes the earlier versions it kept of the file. This cannot be undone."
  },
  "c37343fbc2a7": {
   "page": "guide.html",
   "text": "Exporting"
  },
- "8cdf8313b4b7": {
+ "53cf6944466d": {
   "page": "guide.html",
-  "text": "Export (Export… in the export button's menu, a page with an arrow near the right of the toolbar, or Ctrl+Shift+S) writes a new file:"
+  "text": "Export (Ctrl+Shift+S) always writes a new file."
  },
- "987925f7b975": {
+ "1635d461e26a": {
   "page": "guide.html",
-  "text": "<strong>PDF</strong>, optionally:"
+  "text": "PDFs, documents and slides"
  },
- "cd78d5dca587": {
+ "899e163e2763": {
   "page": "guide.html",
-  "text": "<strong>Reduce file size</strong>: images are downsampled to 150 dpi and saved as JPEG."
+  "text": "<strong>PDF</strong>, with images reduced to 150 dpi, with marks and form fields flattened into the page, or encrypted with a password (AES-256)."
  },
- "3b6ab13f5db8": {
+ "b57f6c8df7d8": {
   "page": "guide.html",
-  "text": "<strong>Flatten annotations and form fields</strong>: markup and filled-in fields are drawn into the pages and can no longer be edited. Redaction marks not yet applied are left out."
+  "text": "<strong>PNG, JPEG, TIFF, WebP or OpenEXR</strong>, at 72 to 600 dpi. TIFF puts all pages in one file. The others save one file for each page."
  },
- "1a68eebf158d": {
+ "ecc93a769fa9": {
   "page": "guide.html",
-  "text": "<strong>Encrypt with a password</strong> (AES-256): the password is needed to open the file."
+  "text": "To export only some pages, select them in the sidebar first."
  },
- "d5b273a1340d": {
+ "e224d37c0a04": {
   "page": "guide.html",
-  "text": "<strong>PNG, JPEG, TIFF, WebP or OpenEXR</strong> at 72 to 600 dpi, with a quality choice for JPEG. TIFF puts every page in one file; the others save a file per page, numbered after the name you choose."
+  "text": "Images, drawings and Markdown"
  },
- "dc31dcd7e937": {
+ "e0fda2fb6747": {
   "page": "guide.html",
-  "text": "Tick \"Only the selected pages\" to export just the pages chosen in the sidebar."
+  "text": "Export as PNG, JPEG, WebP, TIFF, BMP, TGA, QOI, PPM or OpenEXR. A Markdown document becomes one tall picture."
  },
  "f16eadab2a72": {
   "page": "guide.html",
   "text": "Printing"
  },
- "673322bde6c5": {
+ "a7a8b43769d0": {
   "page": "guide.html",
-  "text": "The export button opens a menu with Export… and Print…, in document, image and Markdown windows alike. Print… (Ctrl+P) opens the system's print dialog: the desktop's on Linux, through its portal; Windows' print dialog; and on macOS the print panel, whose preview shows the pages as Apochromatic draws them."
+  "text": "Print is in the menu of the Export button, or press Ctrl+P. It opens the print dialog of your system."
  },
- "8cdc627a0c47": {
+ "9ce213b74dc4": {
   "page": "guide.html",
-  "text": "<strong>PDFs</strong> print with their markup and filled-in fields, including an edit made a moment before."
+  "text": "PDFs print with their marks and filled-in fields."
  },
- "7b3f59747f6f": {
+ "1c09cb6610f7": {
   "page": "guide.html",
-  "text": "<strong>Images</strong> print as Export would write them, with their edits and markup; an animation prints the frame shown."
+  "text": "Images print as Export would save them. An animation prints the frame you see."
  },
- "a3602fddba15": {
+ "127605c11321": {
   "page": "guide.html",
-  "text": "<strong>Markdown</strong> prints light, whatever the look, on Letter or A4 pages as your region has it. Each page ends between lines, and a picture that fits on a page is kept whole."
+  "text": "Markdown prints on white Letter or A4 pages, by the region of your system."
  },
- "18f206d803e8": {
+ "62ce2b402e30": {
   "page": "guide.html",
-  "text": "On Linux, printing needs CUPS and a print dialog portal, such as xdg-desktop-portal-gtk; the packages suggest both without installing them. Apochromatic checks nothing until you print. When a print doesn't go through, Apochromatic says what's missing: the print dialog, CUPS, or a printer that's set up, and names any printer it found on the network that isn't set up yet. A printer the dialog only found on the network can stop at \"Getting printer information\" until it is added in the desktop's printer settings or at <code>localhost:631</code>."
- },
- "09e871c98fef": {
-  "page": "guide.html",
-  "text": "Images"
- },
- "534209416769": {
-  "page": "guide.html",
-  "text": "Apochromatic opens PNG, JPEG, GIF (animated too), WebP, AVIF, HEIC, TIFF, BMP, ICO, TGA, PNM, QOI, JPEG 2000, OpenEXR, Radiance HDR and camera RAW. RAW photos open looking like the JPEG the camera would have made: Apochromatic compares the RAW with the small JPEG preview the camera stores in the file and gives it the same brightness, contrast and color balance. The toolbar rotates, flips, crops and resizes (Adjust Size). Adjust Color (Ctrl+Shift+C) has exposure, contrast, saturation, temperature, tint, sepia, sharpness and levels. Undo and redo are on the toolbar. The <a1>inspector</a1> (Ctrl+I) shows the file and camera details and can remove location info and edit keywords and a description. Export asks for the format (PNG, JPEG, WebP, TIFF, BMP, TGA, QOI, PPM or OpenEXR) and, for JPEG, the quality, then where to save; the choices are kept for the next export from the window. Print… in the same menu, or Ctrl+P, <a2>prints</a2> the image. Drop more image files on the window to add them to its thumbnail sidebar."
- },
- "7f0b4404f7cb": {
-  "page": "guide.html",
-  "text": "Images take markup too: the Markup button (Ctrl+Shift+A) brings up the same markup bar as PDFs, with Sketch, Draw, shapes, text boxes, notes and signatures. Markup stays while the window is open and can be moved, restyled and undone; rotating, cropping and color changes wait until it is gone. Paste works on images too, and starts the markup if there is none yet. Export draws it into the pixels of the copy you save, at the image's full resolution. Closing the window, or quitting, with markup you haven't exported asks first, with a button to export."
- },
- "e251120481b3": {
-  "page": "guide.html",
-  "text": "SVG drawings open sharp at any zoom, in the image window. They can't be edited, so the tools that change pixels are greyed out, but Export saves the drawing as a picture in any of the image formats, at its actual size or two or four times larger (Size in the Export dialog, which shows the picture's size in pixels), and it prints as a picture too."
- },
- "0fd544588366": {
-  "page": "guide.html",
-  "text": "Markdown files show with tables, task lists, syntax highlighted code and images, and reload when the file changes on disk. The toolbar makes the text larger or smaller (Ctrl+= and Ctrl+-, Ctrl+0 for the normal size), searches the document (Ctrl+F, then Enter or the arrows for the next and previous match) and opens the <a1>inspector</a1> with the file's details and word count. Code is colored to suit the light or dark look, and pictures show at their own size, shrunk only to fit the page. Export saves the whole document as one picture, in any of the image formats, at its actual size or twice as sharp; very long documents are scaled down to fit the 16,383 pixel height some formats allow. Print (Ctrl+P) puts it on pages; see <a2>Printing</a2>."
- },
- "b860f4c68961": {
-  "page": "guide.html",
-  "text": "Editing Markdown and text"
- },
- "aae9fb5393c3": {
-  "page": "guide.html",
-  "text": "Markdown documents can be edited where they show. Click in a heading, paragraph, list item, quote, table cell or code block and type: the marks stay hidden, Enter starts a new paragraph or list item, and Shift+Enter a new line. A selection can run across paragraphs, code blocks and tables, and copies, cuts and deletes as one. The file saves a moment after you stop typing; see <a1>Saving and versions</a1>."
- },
- "629a9923283d": {
-  "page": "guide.html",
-  "text": "Selecting text brings up the format bar. It makes text bold, italic, struck through, code or plain, adds links (Ctrl+B, Ctrl+I and Ctrl+K work too), and sets what the paragraphs are: body text, a heading, a bulleted, numbered or task list, a quote or a code block. On an empty line it inserts a horizontal line, a table or an image. A click on a task list's box ticks or unticks it, and pointing at a link shows a Go button that opens it in the browser, as Ctrl+click does."
- },
- "6f8c91e5b0cd": {
-  "page": "guide.html",
-  "text": "The bar of the table being edited adds and deletes rows and columns, aligns a column and deletes the table. A click selects an image, and its bar changes the image's description, chooses another file, opens the image in a window of its own to edit, or deletes it."
- },
- "5f0eb343b2ac": {
-  "page": "guide.html",
-  "text": "The source"
- },
- "7a128598d933": {
-  "page": "guide.html",
-  "text": "Edit source, in the toolbar, shows the file's Markdown beside the document, with its marks dimmed. The document follows each keystroke, and the cursor's line and column show under the source. Drag the line between them to make either side wider; the next window opens with it where you left it."
- },
- "0a988a505d4f": {
-  "page": "guide.html",
-  "text": "Text files"
- },
- "9eaca755ca67": {
-  "page": "guide.html",
-  "text": "Text files of any kind, such as notes, settings files and scripts, open in the same editor, without a preview. Search, undo and the text size work as in Markdown windows, and the cursor's line and column show under the text. Choose the fonts in Settings, under Appearance: one for Markdown documents, and a fixed width one for raw text, meaning code, text files and Markdown's source."
- },
- "e08367359c5d": {
-  "page": "guide.html",
-  "text": "Vim motions"
- },
- "b2c178c37ac6": {
-  "page": "guide.html",
-  "text": "Turn on Vim motions in Settings, under General, to edit text files and Markdown's source with vim's keys. Esc goes to normal mode; <code>i</code>, <code>a</code> and <code>o</code> start typing; <code>v</code> and <code>V</code> select by character and by line. Counts, operators such as <code>d</code>, <code>c</code> and <code>y</code>, text objects, searching with <code>/</code> and <code>?</code>, and <code>.</code> to repeat work as they do in vim, and the mode shows under the text. <code>:w</code> saves at once, <code>:q</code> closes the window, <code>:wq</code> does both, and <code>:</code> with a number goes to that line."
+  "text": "On Linux, printing needs CUPS and a print dialog portal, such as xdg-desktop-portal-gtk. If something is missing, Apochromatic says what. A printer found on the network may first need to be added in your printer settings, or at <code>localhost:631</code>."
  },
  "8222c902ae07": {
   "page": "guide.html",
   "text": "Inspector"
  },
- "3de2b77ec9b4": {
+ "d723296cf946": {
   "page": "guide.html",
-  "text": "The inspector (the info button on the toolbar, or Ctrl+I) opens a panel on the right with what Apochromatic knows about the file. Close it with its close button or Ctrl+I again. Every inspector starts with the file itself: its name, the folder it is in, its size and when it was last changed."
+  "text": "The info button, or Ctrl+I, opens a panel with the name, folder, size and date of the file, and more by kind:"
  },
- "762332927e28": {
+ "f50d9d4910e6": {
   "page": "guide.html",
-  "text": "<strong>PDFs</strong> add the document's own details, where the file has them: title, author, subject, keywords, when it was created and last changed, the application that made it and the PDF producer, the PDF version and whether it is encrypted, and with what. Under Pages come the number of pages and the current page's size, in millimeters and inches."
+  "text": "<strong>Documents:</strong> title, author, dates, the app that made the file, page size and encryption."
  },
- "6e2dc1b5f896": {
+ "d00d516af2cc": {
   "page": "guide.html",
-  "text": "<strong>Images</strong> add the format and size in pixels, then what the camera recorded: make, model and lens, exposure time, f-number, ISO and focal length, and when the photo was taken. Where the photo says where it was taken, Location shows the coordinates, and Remove Location Info takes them out of the file. Keywords and a description can be added and saved into JPEG, PNG and WebP files. Revert To lists the earlier versions Apochromatic kept, with their dates and sizes, and puts one back."
+  "text": "<strong>Images:</strong> size in pixels, camera, lens, exposure and location. <strong>Remove Location Info</strong> takes the location out of the file. You can add keywords and a description to JPEG, PNG and WebP files."
  },
- "9069f462b541": {
+ "5e16891da935": {
   "page": "guide.html",
-  "text": "<strong>Markdown</strong> adds the number of words."
+  "text": "<strong>Text and Markdown:</strong> the number of words."
  },
  "f5e1911f3477": {
   "page": "guide.html",
   "text": "Drag and drop"
  },
- "59115894c0ae": {
+ "b36709f169f6": {
   "page": "guide.html",
-  "text": "Saturn: NASA/JPL/Space Science Institute, public domain, shown on Wikimedia Commons. The newsletter is a sample made for Apochromatic."
+  "text": "Drag files, pictures, text and pages into a window, and drag pages, text, areas and images out. They land where you let go."
  },
- "579297d12ce3": {
+ "fbe2b89b6b26": {
   "page": "guide.html",
-  "text": "Drag and drop works both ways: things dragged into Apochromatic land where you let go, and pages, text, areas and images drag out of Apochromatic to other Apochromatic windows, the file manager and other apps. While a drag that Apochromatic can take is over a window, the window is highlighted; over the page thumbnails, a line shows where the pages would go."
+  "text": "Hold Ctrl while dropping on a page to send things to the sidebar. On macOS this is the Control key, not ⌘."
  },
- "9bb7d65ed8d2": {
+ "7456b10238be": {
   "page": "guide.html",
-  "text": "Things dropped on the page view land on the page; things dropped on the sidebar (a document's page thumbnails, an image window's images) go there. Hold Ctrl (Control on macOS, not ⌘) while dropping on the page view to send the drop to the sidebar instead, without aiming for it."
- },
- "d7358034dddf": {
-  "page": "guide.html",
-  "text": "Dropping into a document"
+  "text": "Dropping into a PDF"
  },
  "dbd9acbd7ed3": {
   "page": "guide.html",
@@ -673,81 +1140,65 @@
   "page": "guide.html",
   "text": "On a page"
  },
- "d5493805d575": {
+ "f537292cafb5": {
   "page": "guide.html",
-  "text": "On the page thumbnails, or anywhere with Ctrl"
+  "text": "On the thumbnails, or with Ctrl"
  },
- "c07ebd2cd57a": {
+ "bf8a473a2baa": {
   "page": "guide.html",
-  "text": "An image file"
+  "text": "An image"
  },
- "260a2eb0e0e1": {
+ "135c3107917c": {
   "page": "guide.html",
-  "text": "It goes on the page as an image, centered where you let go, at its own size (96 pixels to the inch), made smaller if it is larger than 80% of the page. Several image files open together in an image window"
+  "text": "A picture on the page"
  },
- "52bcdea84978": {
+ "af6729447da9": {
   "page": "guide.html",
-  "text": "A new page at the line, the size of the page before it, with the image as large as fits, centered"
+  "text": "A new page with the picture"
  },
- "8695e2113749": {
+ "d916968e4967": {
   "page": "guide.html",
-  "text": "An image from another app (a web page, a screenshot tool, an area dragged from Apochromatic)"
+  "text": "A PDF file"
  },
- "8fd8dab6e0a5": {
+ "57fd7c47ccb9": {
   "page": "guide.html",
-  "text": "As an image file: on the page where you let go"
+  "text": "You choose: add it at the end, or open it in its own window"
  },
- "a74c2e8f3c2e": {
+ "71d819b32bcb": {
   "page": "guide.html",
-  "text": "A new page at the line, as an image file"
+  "text": "Its pages, where the line shows"
  },
- "b3ca0a1b6541": {
+ "e244e1b1cd46": {
   "page": "guide.html",
-  "text": "A PDF file from the file manager"
+  "text": "Pages from another window"
  },
- "77117b11602d": {
+ "f2e247989b98": {
   "page": "guide.html",
-  "text": "Apochromatic asks whether to add it to the end of the document or open it in its own window"
+  "text": "After the selected page"
  },
- "6729a512e79a": {
+ "4351875d2412": {
   "page": "guide.html",
-  "text": "Its pages are inserted at the line; with Ctrl over the page view, at the end"
+  "text": "Where the line shows"
  },
- "849fb8f50315": {
+ "c3328c39b0e2": {
   "page": "guide.html",
-  "text": "Pages dragged from another Apochromatic window, or a PDF dragged from a web page"
+  "text": "Text"
  },
- "71ef4073f467": {
+ "d27f0dbbf63a": {
   "page": "guide.html",
-  "text": "Inserted after the selected page"
+  "text": "A text box"
  },
- "e138da1aaea4": {
+ "282d84a94608": {
   "page": "guide.html",
-  "text": "Inserted at the line; with Ctrl over the page view, at the end"
+  "text": "A text box in the middle of the view"
  },
- "df08e8b2a63a": {
+ "b0c0a3787c5b": {
   "page": "guide.html",
-  "text": "Text (from another app, or selected text dragged from Apochromatic)"
- },
- "8fc67b601a96": {
-  "page": "guide.html",
-  "text": "A text box with that text, sized to fit it, where you let go"
- },
- "b41fd5f1a168": {
-  "page": "guide.html",
-  "text": "A text box in the middle of what is visible of the current page"
- },
- "783847ddedd0": {
-  "page": "guide.html",
-  "text": "Any other files"
+  "text": "Other files"
  },
  "0412651f069f": {
   "page": "guide.html",
   "text": "Each opens in its own window"
- },
- "5e468f93b07e": {
-  "page": "guide.html",
-  "text": "Whatever tool is chosen, dropped images and text become annotations the select tool can move, and Undo takes them back. An image annotation dragged from a page onto the thumbnails becomes a new page there too: it is copied, and stays on its page unless you hold Shift (or Command on macOS), which moves it."
  },
  "b418c6d5fed8": {
   "page": "guide.html",
@@ -757,61 +1208,37 @@
   "page": "guide.html",
   "text": "On the picture"
  },
- "70299be3fd52": {
+ "1208ef68084f": {
   "page": "guide.html",
-  "text": "On the sidebar, or anywhere with Ctrl"
+  "text": "On the sidebar, or with Ctrl"
  },
  "527a85f8f7a4": {
   "page": "guide.html",
   "text": "Image files"
  },
- "7e4ea35b9e87": {
+ "e60c393733bf": {
   "page": "guide.html",
-  "text": "They join the window, after its images, in the thumbnail sidebar, which opens; the first of them is shown. Images the window has already are skipped. With the markup bar open, one image file goes on the markup instead"
+  "text": "They join the window. While you mark up, a single image goes on the picture"
  },
- "4671c8675802": {
+ "cd04735a2d12": {
   "page": "guide.html",
-  "text": "They join the window, as on the picture"
+  "text": "They join the window"
  },
  "cb8070ee4cf1": {
   "page": "guide.html",
   "text": "An image from another app"
  },
- "fd923f651896": {
+ "72bfc4c5e4b9": {
   "page": "guide.html",
-  "text": "It goes on the markup where you let go. If the image had no markup yet, the markup opens and it goes in the middle. Remember to export: markup lasts only while the window is open"
+  "text": "It goes on the picture as markup"
  },
- "37f2c58fb24a": {
+ "d82fe92e0c05": {
   "page": "guide.html",
-  "text": "It is saved to your Downloads folder (the one your desktop's user folders name, or <code>~/Downloads</code>), under its own name, numbered if a file has that name already, and joins the window"
+  "text": "It is saved in your Downloads folder and joins the window"
  },
- "c3328c39b0e2": {
+ "5b7f32fc4717": {
   "page": "guide.html",
-  "text": "Text"
- },
- "93981d158c08": {
-  "page": "guide.html",
-  "text": "It goes on the markup, as an image from another app does on the picture"
- },
- "565dfbc8d28d": {
-  "page": "guide.html",
-  "text": "Other files, such as PDFs"
- },
- "600584c2d5cc": {
-  "page": "guide.html",
-  "text": "Pages"
- },
- "676f9edf81a6": {
-  "page": "guide.html",
-  "text": "Nothing: Apochromatic says to drop them on a document"
- },
- "6a32438b5a34": {
-  "page": "guide.html",
-  "text": "An image annotation dragged from the markup onto the sidebar is saved to Downloads as <code>Image.png</code> and joins the window; Shift (or Command on macOS) also takes it off the markup."
- },
- "f0467f86d1ab": {
-  "page": "guide.html",
-  "text": "Dragging out of Apochromatic"
+  "text": "Dragging out"
  },
  "97211a888812": {
   "page": "guide.html",
@@ -821,278 +1248,205 @@
   "page": "guide.html",
   "text": "How to drag it"
  },
- "b8894c811fd5": {
+ "47e00207e590": {
   "page": "guide.html",
-  "text": "What it carries"
+  "text": "What arrives"
+ },
+ "600584c2d5cc": {
+  "page": "guide.html",
+  "text": "Pages"
+ },
+ "f0d728d420ca": {
+  "page": "guide.html",
+  "text": "Drag thumbnails out of the window"
+ },
+ "a6325906f91e": {
+  "page": "guide.html",
+  "text": "Pages in another PDF window, or a PDF file in a folder"
  },
  "7bb2287ff531": {
   "page": "guide.html",
   "text": "Selected text"
  },
- "731af5184496": {
+ "158260849ba8": {
   "page": "guide.html",
-  "text": "With the Select tool, press on the selected text and drag"
+  "text": "Press on it with the Select tool and drag"
  },
- "7e539e8cb5f0": {
+ "4cb5a4878d48": {
   "page": "guide.html",
-  "text": "The text, for any app that takes text"
+  "text": "The text"
  },
  "bbeb934ce50c": {
   "page": "guide.html",
   "text": "An area"
  },
- "ebb18ce3fd6d": {
+ "9be1ca49d0f5": {
   "page": "guide.html",
-  "text": "With the rectangular selection tool, choose an area, then press inside it and drag"
+  "text": "Take it with Rectangular selection, then drag from inside it"
  },
- "3337f1fe031d": {
+ "873b80a5507e": {
   "page": "guide.html",
-  "text": "A PNG image of the area at twice the screen's resolution"
+  "text": "A PNG image"
  },
- "fa60a229c4ef": {
+ "de39e54756c2": {
   "page": "guide.html",
-  "text": "Drag thumbnails out of the window (inside the window, dragging reorders them)"
+  "text": "An image in the sidebar"
  },
- "467fa7607497": {
+ "774bf1a7a090": {
   "page": "guide.html",
-  "text": "The pages: another Apochromatic window inserts them; the file manager saves them as a PDF named after the document and pages, such as <code>Report (pages 2–4).pdf</code>"
+  "text": "Drag it out of the window"
  },
- "533a057a2e0c": {
+ "bdb170c1d63b": {
   "page": "guide.html",
-  "text": "An image in an image window"
+  "text": "The file itself"
  },
- "d25e5de49051": {
+ "82c913b7f8e1": {
   "page": "guide.html",
-  "text": "Drag it out of the thumbnail sidebar"
+  "text": "Pages are copied. Hold Shift when you let go to move them instead. On macOS, Command works too."
  },
- "1eda065d5646": {
+ "dc76db0f141c": {
   "page": "guide.html",
-  "text": "The file itself, which the file manager copies and other apps open"
+  "text": "From a web browser"
  },
- "d060334e0ea6": {
+ "6d2cb659e117": {
   "page": "guide.html",
-  "text": "On Linux and macOS, a small picture of the pages, area or image follows the pointer while it is dragged; Windows shows its own drag cursor. Dragged images and text are copied. Pages are copied unless you hold Shift (or Command on macOS) when you let go, which moves them: they are removed from the document they came from. A page dragged out and dropped back on the same window moves there with Shift, or is copied there without it. An image dragged out of the sidebar and dropped back on its own window is left alone."
+  "text": "Some browsers hand over the picture itself, and others only its address. Then Apochromatic downloads the picture or PDF, up to 64 MB, with curl. Windows and macOS include curl. On Linux without it, the address arrives as text. Other links always arrive as text and are not downloaded."
  },
- "6e85920f9a63": {
+ "6a5ae9c9e91b": {
   "page": "guide.html",
-  "text": "For pages going to the file manager, Apochromatic writes the PDF to a <code>drag</code> folder in its cache (<code>~/.cache/Apochromatic</code>, <code>~/Library/Caches/Apochromatic</code> on macOS, or <code>%LOCALAPPDATA%\\Apochromatic\\cache</code> on Windows); it is removed when the next drag starts and when Apochromatic quits."
- },
- "67d0abcd3d30": {
-  "page": "guide.html",
-  "text": "Browsers and other apps"
- },
- "6be02110a05b": {
-  "page": "guide.html",
-  "text": "Chromium hands over the picture itself, so it arrives at full size. Browsers that give only the picture's web address have it downloaded (with curl, within 20 seconds and 64 MB); on Linux without curl installed, the address arrives as text instead. Windows includes curl."
- },
- "1b81e0d1e361": {
-  "page": "guide.html",
-  "text": "Links to anything other than a picture or a PDF arrive as their address, as text; Apochromatic does not fetch them."
- },
- "c10ff988b054": {
-  "page": "guide.html",
-  "text": "On Linux, drag and drop does not need wl-clipboard; copying and pasting images does."
- },
- "0553c511fe5b": {
-  "page": "guide.html",
-  "text": "On Windows and macOS, these keys work for drags from any app."
- },
- "1b38d8ca1511": {
-  "page": "guide.html",
-  "text": "Wayland tells the window under a drag nothing about the keys held. Apochromatic sees Shift and Ctrl during drags from other apps because Hyprland moves the keyboard focus with the pointer; under compositors that do not, they work only for drags that start in Apochromatic. Hyprland also never reports whether a drop copied or moved, so Apochromatic goes by Shift at both ends."
- },
- "8de95fd5b412": {
-  "page": "guide.html",
-  "text": "Not yet"
- },
- "f358c9fc0541": {
-  "page": "guide.html",
-  "text": "Annotations cannot be dragged out of a window, nor from one document to another; copy an area instead. Image annotations can go to their own window's sidebar, as above."
- },
- "d6f789bd8457": {
-  "page": "guide.html",
-  "text": "Images dropped on an image window's sidebar join it after its images, not where they are let go."
- },
- "bb035be82b3b": {
-  "page": "guide.html",
-  "text": "An image window showing a single image has no sidebar to drag it from; drag it from the file manager instead."
- },
- "0a207286869b": {
-  "page": "guide.html",
-  "text": "The page thumbnails do not scroll by themselves while dragging near their top or bottom; the scroll wheel scrolls them during a drag."
+  "text": "On Wayland, Shift and Ctrl may not work for drags from other apps, as not every desktop tells a window which keys are held."
  },
  "5e67cc484f29": {
   "page": "guide.html",
   "text": "Saving and versions"
  },
- "73b6b289d6d1": {
+ "9a806e514a2d": {
   "page": "guide.html",
-  "text": "There is no Save command: edits to PDFs, images, Markdown and text files are written in place a moment after you stop, and when a window closes. Before the first write, Apochromatic keeps the original as a version in the version history folder (<code>~/.local/share/Apochromatic/versions</code>; <code>%APPDATA%\\Apochromatic\\versions</code> on Windows; <code>~/Library/Application Support/Apochromatic/versions</code> on macOS), unless the settings say otherwise. For images, Markdown and text files, the inspector's Revert To list puts an earlier version back; Revert To for PDFs is still to come."
+  "text": "There is no Save command. Changes to PDFs, images, Markdown and text files are saved in the same file a moment after you stop, and when the window closes."
+ },
+ "1f1e29d80341": {
+  "page": "guide.html",
+  "text": "Before the first change, Apochromatic keeps the original in its version folder. For images, Markdown and text files, <strong>Revert To</strong> in the inspector brings an earlier version back. For PDFs, open the kept file from the folder."
+ },
+ "79f26b790688": {
+  "page": "guide.html",
+  "text": "Keep your own copy of important files. View-only files are never written."
  },
  "c7f73bb54d92": {
   "page": "guide.html",
   "text": "Settings"
  },
- "659a8404b8f7": {
+ "034b82d2b099": {
   "page": "guide.html",
-  "text": "Settings opens over the current window, from the gear button at the end of the toolbar or Ctrl+,. Close it with its close button, Escape or a click outside it. Changes apply to every window at once. Its three tabs are General, Appearance and Storage."
+  "text": "Open Settings from the More menu or with Ctrl+,. Changes apply to every window at once."
  },
- "04846aae4f2e": {
+ "9239ee2cda84": {
   "page": "guide.html",
-  "text": "<strong>Appearance</strong>: follow the system's light or dark setting, or choose one."
+  "text": "General"
  },
- "659c12cc307b": {
+ "28e0192029d8": {
   "page": "guide.html",
-  "text": "<strong>Language</strong>: follow the system's language (the default), or choose one of the languages Apochromatic has been translated into, each listed by its own name."
+  "text": "<strong>Language</strong> follows your system, or is one you choose."
  },
- "348d00693e12": {
+ "4000bed11889": {
   "page": "guide.html",
-  "text": "Hebrew"
+  "text": "<strong>Input language</strong> sets the side an empty text field starts on. It follows your keyboard layout, or a language you choose."
  },
- "9239c22d1d1c": {
+ "e8f53a80e9ca": {
   "page": "guide.html",
-  "text": "Japanese"
+  "text": "<strong>Default app</strong> makes Apochromatic the app that opens PDFs, images, SVG drawings and Markdown files."
  },
- "3e68ce34870c": {
+ "ce18ae8312ad": {
   "page": "guide.html",
-  "text": "<strong>Input language</strong>: the language you type in, which sets the side an empty text field starts on: the right for Arabic, Hebrew, Persian, Urdu and the other right to left languages. By default it follows the keyboard layout in use (on Windows, the input language; on macOS, the input source in the menu bar), so switching layouts moves the cursor of an empty field. Text you type keeps its own direction whichever you choose."
+  "text": "Each system handles default apps in its own way:"
  },
- "370c832c961a": {
+ "2bd3d2065fa6": {
   "page": "guide.html",
-  "text": "<strong>Use the system accent color</strong>: colors are built from the system's accent color: the desktop theme's on Linux, and the one set in Windows' or macOS's settings. Off, or where the system has none, a row of colors below it picks the color instead; Apochromatic's blue is the first."
+  "text": "On Windows, <strong>Open Settings</strong> takes you to the page where you choose default apps."
  },
- "b38ed57e89ca": {
+ "e5d0058955af": {
   "page": "guide.html",
-  "text": "<strong>Hide the toolbar when the pointer leaves</strong>: see below."
+  "text": "On macOS, <strong>Make Default</strong> covers PDF and the common image types, and macOS asks you to confirm each one. For other types, use Get Info in Finder. Apochromatic must run from Apochromatic.app."
  },
- "8478ef987bbe": {
+ "3fef2ad0a69c": {
   "page": "guide.html",
-  "text": "<strong>Animations</strong>: off at first, so bars, panels and dialogs appear at once; on, they move into place. Apochromatic also stops moving things when the system asks for reduced motion."
+  "text": "On Linux, <strong>Make Default</strong> sets every type at once in <code>~/.config/mimeapps.list</code>. It needs the desktop entry that the packages and <code>scripts/install.sh</code> add."
  },
- "192e3a42905f": {
+ "41def7a0febe": {
   "page": "guide.html",
-  "text": "<strong>Overlay transparency</strong>: lets the page show through the floating toolbar, 0 to 90%, 25% at first; its buttons stay solid."
+  "text": "Appearance"
  },
- "852e44551d45": {
+ "ff49d4956639": {
   "page": "guide.html",
-  "text": "<strong>Corner radius</strong>: rounds dialogs and the floating toolbar, from square corners at 0 to a full pill at 32; 20 at first."
+  "text": "<strong>System, Light or Dark.</strong> You can also use the sun or moon in the start window."
  },
- "f4a53a8c641a": {
+ "7e1cd79c3fc4": {
   "page": "guide.html",
-  "text": "On Linux it sets Apochromatic for all 41 types in <code>~/.config/mimeapps.list</code>. That needs Apochromatic's desktop entry, which the packages and <code>scripts/install.sh</code> install."
+  "text": "<strong>Accent color</strong> comes from your system, or is one you choose."
  },
- "e65c6732af3b": {
+ "b2338d135c97": {
   "page": "guide.html",
-  "text": "On macOS it asks for PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP and AVIF, and macOS asks you to confirm each. For other types, such as camera RAW, use Get Info on a file in Finder, then Open with and Change All. Apochromatic must run from Apochromatic.app."
+  "text": "<strong>Hide the toolbar when the pointer leaves</strong> turns on the <a1>floating toolbar</a1>."
  },
- "c00e31c5418b": {
+ "32c32c4bfa79": {
   "page": "guide.html",
-  "text": "Windows lets only you choose default apps, so there the button opens Apochromatic's page in Settings, Apps, Default apps."
+  "text": "<strong>Animations</strong> makes documents glide as you scroll and zoom. It is off at first. Buttons and menus never move, and the reduced motion setting of your system turns gliding off."
  },
- "55a4d89914a0": {
+ "208c2d28f4cb": {
   "page": "guide.html",
-  "text": "<strong>Storage</strong>: where Apochromatic keeps signatures, version history and bookmarks."
+  "text": "<strong>Corner radius</strong> rounds the dialogs."
  },
- "9601a66820d2": {
+ "e1926b937a33": {
   "page": "guide.html",
-  "text": "None, some and all of Apochromatic's file types opening with Apochromatic."
+  "text": "Text editor"
  },
- "59aeec384449": {
+ "1c3582e5c151": {
   "page": "guide.html",
-  "text": "Keyboard shortcuts can be changed in the <code>[keys]</code> table of the settings file, <code>Apochromatic.toml</code>; the Settings dialog has no place for them. The <a1>README</a1> lists the actions and how to write a shortcut. Menus on macOS and the hints Apochromatic shows name the shortcuts in effect."
+  "text": "Turn on Vim motions, and choose one font for Markdown documents and one for code and plain text."
  },
- "cef4dfdd1a38": {
+ "9e092dda4f0e": {
   "page": "guide.html",
-  "text": "The floating toolbar"
+  "text": "Storage"
  },
- "36e1c0ab3963": {
+ "d81675efec5b": {
   "page": "guide.html",
-  "text": "With \"Hide the toolbar when the pointer leaves\" on (or the top-panel button at the end of the toolbar), the toolbar floats over the document as a rounded bar, and the markup bar floats along the bottom. They slide in while the pointer is over the window and go away when it leaves, so the whole window shows the page. Sidebars and panels stay clear of them."
+  "text": "Choose where Apochromatic keeps signatures, versions and bookmarks. Files already in the old place stay there, so move them if you want to keep using them. The <a1>specifications</a1> list the folders on each system."
  },
- "e33d87bb774b": {
+ "266695479a94": {
   "page": "guide.html",
-  "text": "Where files go"
+  "text": "Keyboard shortcuts"
  },
- "a7aeae28731a": {
+ "36f5f80fc88b": {
   "page": "guide.html",
-  "text": "Settings are kept in <code>Apochromatic.toml</code>, which lists every setting, including where Apochromatic keeps your files:"
+  "text": "Change shortcuts in the <code>[keys]</code> table of the settings file, <code>Apochromatic.toml</code>. The <a1>user guide</a1> lists the actions and shows how to write a shortcut."
  },
- "bc0792d8dc81": {
+ "b5a670b45d86": {
   "page": "guide.html",
-  "text": "System"
+  "text": "The documents and photos in these pictures are samples made for Apochromatic. The people and places are not real."
  },
- "81fef7ff25d7": {
+ "146cc2dddd87": {
   "page": "guide.html",
-  "text": "Signatures, versions and bookmarks"
- },
- "83ad8510bbd3": {
-  "page": "guide.html",
-  "text": "Linux"
- },
- "c75322109f89": {
-  "page": "guide.html",
-  "text": "<code>~/.config/Apochromatic.toml</code>"
- },
- "7e74f82e0ee2": {
-  "page": "guide.html",
-  "text": "<code>~/.local/share/Apochromatic</code>"
- },
- "26d9c28d789c": {
-  "page": "guide.html",
-  "text": "Windows"
- },
- "c02d8db182cf": {
-  "page": "guide.html",
-  "text": "<code>%APPDATA%\\Apochromatic\\Apochromatic.toml</code>"
- },
- "72aae780aba7": {
-  "page": "guide.html",
-  "text": "<code>%APPDATA%\\Apochromatic</code>"
- },
- "cd6fdcbf5a86": {
-  "page": "guide.html",
-  "text": "macOS"
- },
- "35a84d0bf84e": {
-  "page": "guide.html",
-  "text": "<code>~/Library/Application Support/Apochromatic/Apochromatic.toml</code>"
- },
- "6f922c8a9e58": {
-  "page": "guide.html",
-  "text": "<code>~/Library/Application Support/Apochromatic</code>"
- },
- "754c537851a0": {
-  "page": "guide.html",
-  "text": "On Linux, for example:"
- },
- "16dedcb01b47": {
-  "page": "guide.html",
-  "text": "The Flatpak keeps its own under <code>~/.var/app/io.github.ajhcs.Apochromatic</code>."
- },
- "418d76b06a04": {
-  "page": "guide.html",
-  "text": "Change them in the Storage section: type a path (<code>~</code> works) and press Enter or Apply, or pick a folder with Choose. Apochromatic checks that the folder exists and can be written, uses the new place at once and saves it to the file. Files already at the old place stay there; move them over to keep using them. The paths are filled in when the file is first made and then stay as they are."
- },
- "cd941cc66ca0": {
-  "page": "guide.html",
-  "text": "Looks"
- },
- "429496819e46": {
-  "page": "guide.html",
-  "text": "Apochromatic follows the system's light or dark setting and reduced motion setting, and its accent color. It looks the same on Windows and macOS, in each system's own window; on the Mac its menus are in the menu bar, and its shortcuts use ⌘ instead of Ctrl. In narrow windows, toolbar groups that don't fit move into a More menu, which closes as soon as you choose something from it (a button that opens its own menu, such as Pages, keeps it open under that menu). The search field grows into whatever room the toolbar has left."
- },
- "5710c4e352d8": {
-  "page": "guide.html",
-  "text": "On Linux desktops that draw no title bar above a window, such as Hyprland, niri and river, the toolbar ends with a button that closes the window, and a window with no file open has one in its corner."
+  "text": "How to use Apochromatic: open any file, find your way around, mark up and sign PDFs, edit photos and text, export and print.",
+  "attribute": true
  },
  "f5cbdf6bfb51": {
   "page": "guide.html",
   "text": "Contents",
   "attribute": true
  },
- "15de33a38893": {
+ "f850f8d2dbb4": {
   "page": "guide.html",
-  "text": "Two pages side by side",
+  "text": "The start window, with the buttons Open file and Try markup",
+  "attribute": true
+ },
+ "ccc645e1c69b": {
+  "page": "guide.html",
+  "text": "The toolbar and markup bar floating over the document",
+  "attribute": true
+ },
+ "5a0586b0c284": {
+  "page": "guide.html",
+  "text": "A Word report with its headings in the sidebar",
   "attribute": true
  },
  "b2a9f7de5e9b": {
@@ -1100,9 +1454,39 @@
   "text": "Searching a PDF, with matches highlighted and page thumbnails in the sidebar",
   "attribute": true
  },
- "0a9ea579696d": {
+ "b7f4723e734a": {
   "page": "guide.html",
-  "text": "A form filled in, marked up with a highlight, shapes, a text box and a note, and signed",
+  "text": "A spreadsheet with a colored header, a selected cell and a tab for each sheet",
+  "attribute": true
+ },
+ "41b33987565e": {
+  "page": "guide.html",
+  "text": "A book with its chapters in the sidebar and two pages side by side",
+  "attribute": true
+ },
+ "78da6815193f": {
+  "page": "guide.html",
+  "text": "A photo of the night sky, with crop, rotate and color tools in the toolbar",
+  "attribute": true
+ },
+ "5c09f29ed1ee": {
+  "page": "guide.html",
+  "text": "A landscape photo marked up with an oval around the moon, an arrow and the word Moonrise",
+  "attribute": true
+ },
+ "c97076277f9f": {
+  "page": "guide.html",
+  "text": "A Markdown file shown with headings, a task list and a table",
+  "attribute": true
+ },
+ "bfee24cebbe7": {
+  "page": "guide.html",
+  "text": "Words selected in a Markdown document, with the format bar above them",
+  "attribute": true
+ },
+ "6e2cf0b98014": {
+  "page": "guide.html",
+  "text": "A settings file open in the text editor, with lines selected in Vim’s Visual Line mode",
   "attribute": true
  },
  "a67c614afe69": {
@@ -1110,14 +1494,9 @@
   "text": "The Sign menu open over a garden plot application, listing a drawn and a typed signature",
   "attribute": true
  },
- "2e1da27379ec": {
+ "ff8c357055c8": {
   "page": "guide.html",
-  "text": "Signing &quot;Jordan Example&quot; in blue ink in the Create Signature dialog, then typing the description",
-  "attribute": true
- },
- "89285bded5e8": {
-  "page": "guide.html",
-  "text": "The contacts page of an annual report with three phone numbers and email addresses marked for redaction, and Apply in the markup bar",
+  "text": "A contacts page with three phone numbers and email addresses marked for redaction, and Apply in the markup bar",
   "attribute": true
  },
  "9399aac556b6": {
@@ -1130,84 +1509,19 @@
   "text": "The export dialog with reduce file size and flatten chosen",
   "attribute": true
  },
- "53a23e5282c0": {
+ "d83de70f876d": {
   "page": "guide.html",
-  "text": "The export button's menu open over the annual report, with Export… and Print…",
+  "text": "A PDF with the inspector open on the right, showing details of the file and the document",
   "attribute": true
  },
- "d28357d29bc2": {
+ "68fbd878a0ea": {
   "page": "guide.html",
-  "text": "A photo open with the Adjust Color panel",
+  "text": "The Appearance section of Settings, with light and dark, the accent color, and options for windows",
   "attribute": true
  },
- "9ad2178efe75": {
+ "d1da2612f50b": {
   "page": "guide.html",
-  "text": "The spring planting plan with &quot;three weekends in April&quot; selected and the format bar above it: bold, italic, strikethrough, code, plain text and link, Body text, the three kinds of list, quote and code block",
-  "attribute": true
- },
- "c89744ba17f1": {
-  "page": "guide.html",
-  "text": "The planting plan with its Markdown source on the left and the document on the right, a row for bed 17 typed into the source's table and already shown in the document",
-  "attribute": true
- },
- "a8b0e8e91748": {
-  "page": "guide.html",
-  "text": "A drip timer's settings file with the Potatoes zone selected in Vim's Visual Line mode, VISUAL LINE under the text and the cursor on line 23",
-  "attribute": true
- },
- "0578216ed437": {
-  "page": "guide.html",
-  "text": "A PDF with the inspector open on the right, listing its file name, folder, size and date, its title, author, subject, keywords, producing application, PDF version and security, and its page count and page size",
-  "attribute": true
- },
- "820d100fb56d": {
-  "page": "guide.html",
-  "text": "A landscape photo with the inspector open, showing the file, the camera make, model and lens, the exposure time, f-number, ISO and focal length, the date taken, the camera's software and the location's coordinates",
-  "attribute": true
- },
- "73429827e981": {
-  "page": "guide.html",
-  "text": "Dragging a photo of Saturn from a Wikimedia Commons page in a browser into the empty photo space of a newsletter PDF open in Apochromatic, where it lands as a picture, selected, above its caption",
-  "attribute": true
- },
- "80e5b3da05ba": {
-  "page": "guide.html",
-  "text": "The Appearance tab of Settings: light or dark, the accent color, and how windows look",
-  "attribute": true
- },
- "faa83a8bb76d": {
-  "page": "guide.html",
-  "text": "Apochromatic in Hebrew, laid out right to left",
-  "attribute": true
- },
- "fe41492f88b4": {
-  "page": "guide.html",
-  "text": "Apochromatic in Japanese",
-  "attribute": true
- },
- "d410b00072a7": {
-  "page": "guide.html",
-  "text": "The General tab of Settings, with the languages and Default app: a green dot beside Make Default and the line 41 of 41 file types open with Apochromatic",
-  "attribute": true
- },
- "9350b9c5b839": {
-  "page": "guide.html",
-  "text": "The Default app row three times: a red dot with 0 of 41 file types, an amber dot with 3 of 41, and a green dot with 41 of 41",
-  "attribute": true
- },
- "ccc645e1c69b": {
-  "page": "guide.html",
-  "text": "The toolbar and markup bar floating over the document",
-  "attribute": true
- },
- "4a308d4d346e": {
-  "page": "guide.html",
-  "text": "Apochromatic on Windows 11 with the garden plot application filled in and signed",
-  "attribute": true
- },
- "642a71393365": {
-  "page": "guide.html",
-  "text": "Apochromatic on macOS, below its menu bar, with a landscape photo marked up",
+  "text": "The General section of Settings, with Language, Input language and Default app",
   "attribute": true
  },
  "10507dfdfcd6": {
@@ -1218,9 +1532,9 @@
   "page": "specs.html",
   "text": "Specifications"
  },
- "0de1a4465b91": {
+ "fe1b0f573e42": {
   "page": "specs.html",
-  "text": "Apochromatic {v}, a document and image viewer and editor. For what each feature does, see the <a1>tour</a1>."
+  "text": "Every system, format and feature in one list. The <a1>tour</a1> shows how to use them."
  },
  "77df58244ee6": {
   "page": "specs.html",
@@ -1230,25 +1544,33 @@
   "page": "specs.html",
   "text": "<a1>File formats</a1>"
  },
- "27a5541dc368": {
+ "3bf750c7e2f3": {
   "page": "specs.html",
-  "text": "<a1>PDF features</a1>"
+  "text": "<a1>Known limits</a1>"
  },
- "4a8e4a99ccc3": {
+ "67f76d27551c": {
   "page": "specs.html",
-  "text": "<a1>Languages</a1>"
+  "text": "<a1>Export</a1>"
+ },
+ "e568356da324": {
+  "page": "specs.html",
+  "text": "<a1>PDF tools</a1>"
  },
  "cb800d221665": {
   "page": "specs.html",
   "text": "<a1>Input</a1>"
  },
- "0e3d994d9865": {
+ "4a8e4a99ccc3": {
   "page": "specs.html",
-  "text": "<a1>Technology</a1>"
+  "text": "<a1>Languages</a1>"
  },
  "b014d1c44be3": {
   "page": "specs.html",
   "text": "<a1>Performance</a1>"
+ },
+ "0e3d994d9865": {
+  "page": "specs.html",
+  "text": "<a1>Technology</a1>"
  },
  "47da9a90205a": {
   "page": "specs.html",
@@ -1258,9 +1580,13 @@
   "page": "specs.html",
   "text": "<a1>License and privacy</a1>"
  },
- "1413f8bb4824": {
+ "e26dfc1f8d96": {
   "page": "specs.html",
-  "text": "Systems and processors"
+  "text": "Systems"
+ },
+ "bc0792d8dc81": {
+  "page": "specs.html",
+  "text": "System"
  },
  "a239107ef28f": {
   "page": "specs.html",
@@ -1274,18 +1600,6 @@
   "page": "specs.html",
   "text": "Packages"
  },
- "7d629994918d": {
-  "page": "specs.html",
-  "text": "Wayland (Hyprland first), X11; glibc 2.35 or newer for the .deb, .rpm and AppImage; Raspberry Pi OS on the Raspberry Pi 5"
- },
- "ae5ba4af13a1": {
-  "page": "specs.html",
-  "text": "x86_64, ARM64, RISC-V"
- },
- "807e8765dc1f": {
-  "page": "specs.html",
-  "text": ".deb, .rpm, AppImage, Flatpak, tarball, PKGBUILD for Arch; mise. No AppImage or Flatpak on RISC-V"
- },
  "de89bebd80f9": {
   "page": "specs.html",
   "text": "Windows 10 and 11"
@@ -1294,9 +1608,9 @@
   "page": "specs.html",
   "text": "x64, ARM64"
  },
- "3950472118c0": {
+ "9dc99e3e95c0": {
   "page": "specs.html",
-  "text": "Per-user installer (.msi), portable .zip"
+  "text": "Installer (.msi) and portable .zip"
  },
  "d6adcf4d46ee": {
   "page": "specs.html",
@@ -1306,193 +1620,253 @@
   "page": "specs.html",
   "text": "Apple Silicon, Intel"
  },
- "f92ca90b718d": {
+ "e6268f54a076": {
   "page": "specs.html",
-  "text": "Disk image (.dmg); Homebrew"
+  "text": "Disk image (.dmg)"
+ },
+ "67edc6aaa0b8": {
+  "page": "specs.html",
+  "text": "Wayland and X11, with glibc 2.35 or newer"
+ },
+ "ae5ba4af13a1": {
+  "page": "specs.html",
+  "text": "x86_64, ARM64, RISC-V"
+ },
+ "cb380a722386": {
+  "page": "specs.html",
+  "text": ".deb, .rpm, AppImage, Flatpak and tarball. No AppImage or Flatpak for RISC-V"
+ },
+ "f1d5eae41f1b": {
+  "page": "specs.html",
+  "text": "The project has build recipes for all of these packages. Finished ones are on the <a1>releases page</a1>. You can also <a2>build it from source</a2>."
  },
  "ab255c27aec8": {
   "page": "specs.html",
   "text": "Graphics"
  },
- "92a99f7559b8": {
+ "ae81680051c7": {
   "page": "specs.html",
-  "text": "The GPU through Vulkan on Linux, DirectX 12 or Vulkan on Windows, and Metal on macOS; the CPU when no GPU backend starts"
+  "text": "Vulkan or OpenGL on Linux, Vulkan or DirectX on Windows, and Metal on macOS. Without a graphics card, the processor draws everything"
  },
- "86d67413e7f1": {
+ "b3880ac23ff5": {
   "page": "specs.html",
-  "text": "Instances"
+  "text": "Start on Windows"
  },
- "47390f825155": {
+ "65b29be4ec14": {
   "page": "specs.html",
-  "text": "One running Apochromatic per user; opening more files adds windows to it"
+  "text": "The start window and the first frames of a document are drawn by the processor. The graphics card starts with the first document that needs it"
  },
- "b8db515e7ae6": {
+ "de73815d47dc": {
   "page": "specs.html",
-  "text": "Look"
+  "text": "Windows and files"
  },
- "c9283a58313e": {
+ "c0c1f5ffbeab": {
   "page": "specs.html",
-  "text": "Material Design 3, light or dark and the accent color from the system"
+  "text": "The app runs once for each user. Opening more files adds windows"
  },
  "05a91092a66e": {
   "page": "specs.html",
   "text": "File formats"
  },
- "687c82861c95": {
+ "d613d88cb2d8": {
   "page": "specs.html",
-  "text": "Documents"
+  "text": "PDF"
  },
- "4048e2f715a8": {
+ "705b5aa9da94": {
   "page": "specs.html",
-  "text": "PDF, including password-protected files"
+  "text": ".pdf, including password-protected files"
  },
- "31630b4faa5b": {
+ "4f698665d8c9": {
   "page": "specs.html",
-  "text": "PNG, JPEG, GIF and animated GIF, WebP, AVIF, HEIC and HEIF, TIFF, BMP, ICO, TGA, PNM (PBM, PGM, PPM), QOI, JPEG 2000, OpenEXR, Radiance HDR"
+  "text": "Word and Pages"
  },
- "82cf6f7679d0": {
+ "5d8e496c7b0c": {
   "page": "specs.html",
-  "text": "Camera RAW"
+  "text": ".docx .docm .dotx .dotm, .pages"
  },
- "e7a818daf5a1": {
+ "0fe164a44946": {
   "page": "specs.html",
-  "text": "DNG and the RAW formats of the cameras rawler supports, among them Canon CR2, CR3 and CRW, Nikon NEF and NRW, Sony ARW, SR2 and SRF, Fujifilm RAF, Olympus ORF, Panasonic RW2, Pentax PEF, Samsung SRW, Sigma X3F and Hasselblad 3FR"
+  "text": ".pptx .pptm .ppsx .ppsm .potx .potm, .key"
  },
- "d80a665c4b08": {
+ "e0d43444c921": {
   "page": "specs.html",
-  "text": "Drawings"
+  "text": "Excel and Numbers"
  },
- "a51eb28c3bbd": {
+ "66e42fd912c6": {
   "page": "specs.html",
-  "text": "SVG and compressed SVG (.svgz)"
+  "text": ".xlsx .xlsm .xltx .xltm .xlsb .xls, .numbers"
  },
- "705f98605807": {
+ "e5e429bcc9c2": {
   "page": "specs.html",
-  "text": "Markdown (.md, .markdown), with tables, task lists and syntax-highlighted code"
+  "text": "Data"
  },
- "120678235e9b": {
+ "e7fdf8c6951e": {
   "page": "specs.html",
-  "text": "PDF export"
+  "text": ".csv .tsv .tab, Parquet (.parquet), SPSS (.sav .zsav .por), Stata (.dta)"
  },
- "9ac47d3fec8a": {
+ "e6037f27d20a": {
   "page": "specs.html",
-  "text": "PDF, optionally flattened, encrypted with AES-256 or with images reduced to 150 dpi; or each page as PNG, JPEG, WebP or OpenEXR, or all pages as one TIFF, at 72 to 600 dpi"
+  "text": "Books and comics"
  },
- "4a4f76ea85cc": {
+ "229c5fad604f": {
   "page": "specs.html",
-  "text": "Image export"
+  "text": "EPUB (.epub), Kindle and MOBI (.mobi .azw .azw3 .prc), FictionBook (.fb2), comics (.cbz)"
  },
- "c807a65613c4": {
+ "c573c2856cb0": {
   "page": "specs.html",
-  "text": "PNG, JPEG, WebP, TIFF, BMP, TGA, QOI, PPM, OpenEXR; SVG and Markdown export as pictures in the same formats"
+  "text": "Web pages"
  },
- "251edc0eb5a8": {
+ "55cfe42bc6f8": {
   "page": "specs.html",
-  "text": "Metadata"
+  "text": ".html .htm .xhtml"
  },
- "81b71dc9405b": {
+ "8f702039bef3": {
   "page": "specs.html",
-  "text": "EXIF, ICC color profiles and XMP kept through edits in JPEG, PNG, WebP and TIFF; keywords and descriptions saved to JPEG, PNG and WebP; location removable"
+  "text": "PostScript (.ps .eps .epsf), DjVu (.djvu .djv), TeX output (.dvi)"
+ },
+ "09e871c98fef": {
+  "page": "specs.html",
+  "text": "Images"
+ },
+ "00a87829bcc7": {
+  "page": "specs.html",
+  "text": "PNG, JPEG, GIF, WebP, HEIC, HEIF, AVIF, TIFF, BMP, ICO, TGA, PNM, QOI, JPEG 2000, JPEG XL, Farbfeld, OpenEXR, Radiance HDR, Photoshop (.psd)"
+ },
+ "3dfd52125eeb": {
+  "page": "specs.html",
+  "text": ".3fr .arw .cr2 .cr3 .crw .dcr .dng .erf .iiq .kdc .mef .mos .mrw .nef .nrw .orf .pef .raf .rw2 .rwl .sr2 .srf .srw .x3f, for the cameras that rawler supports"
+ },
+ "60077007ea2a": {
+  "page": "specs.html",
+  "text": "Single-frame DICOM (.dcm .dicom). Not for diagnosis"
+ },
+ "b10a1f322ada": {
+  "page": "specs.html",
+  "text": "SVG (.svg .svgz), Mermaid (.mmd .mermaid)"
+ },
+ "f2e1f5752c20": {
+  "page": "specs.html",
+  "text": "Markdown (.md .markdown), reStructuredText (.rst), AsciiDoc (.adoc .asciidoc), TeX source (.tex .ltx), and plain text and code of any kind"
+ },
+ "e556a61650c9": {
+  "page": "specs.html",
+  "text": "Known limits"
+ },
+ "e00e0218c614": {
+  "page": "specs.html",
+  "text": "Charts and pictures in Excel and Numbers files are not drawn."
+ },
+ "40bb361f24be": {
+  "page": "specs.html",
+  "text": "Lines and pages in Office and Apple files can break in other places than in the original app."
+ },
+ "65e325479368": {
+  "page": "specs.html",
+  "text": "Books protected against copying do not open."
+ },
+ "7dd0448a2d96": {
+  "page": "specs.html",
+  "text": "Photoshop files show their saved picture, not their layers. JPEG XL animations do not open."
+ },
+ "8077a9de1119": {
+  "page": "specs.html",
+  "text": "Animations and drawings cannot be edited."
+ },
+ "82453cae3340": {
+  "page": "specs.html",
+  "text": "The <a1>user guide</a1> says more about each format."
+ },
+ "bde6f88071bb": {
+  "page": "specs.html",
+  "text": "PDF, or pages as PNG, JPEG, TIFF, WebP or OpenEXR at 72 to 600 dpi"
+ },
+ "1ef117d404ff": {
+  "page": "specs.html",
+  "text": "PDF options"
+ },
+ "8e601e6aad86": {
+  "page": "specs.html",
+  "text": "Images reduced to 150 dpi, marks and form fields flattened, encryption with AES-256"
+ },
+ "999eb0dc5045": {
+  "page": "specs.html",
+  "text": "PNG, JPEG, WebP, TIFF, BMP, TGA, QOI, PPM, OpenEXR"
+ },
+ "3281188351b8": {
+  "page": "specs.html",
+  "text": "CSV"
+ },
+ "e1a16ebc1bd7": {
+  "page": "specs.html",
+  "text": "Kept in photos"
+ },
+ "7e940c2fb38e": {
+  "page": "specs.html",
+  "text": "EXIF, color profiles and XMP in JPEG, PNG, WebP and TIFF. The location can be removed"
  },
  "bbfa2e63586f": {
   "page": "specs.html",
   "text": "Never written"
  },
- "17d5836459c7": {
+ "65f8a41e211d": {
   "page": "specs.html",
-  "text": "HEIC, AVIF and camera RAW open only; edits to them are exported to another format"
+  "text": "Office, Apple, book and data files, HEIC, AVIF and camera RAW"
  },
- "c391024cfe5c": {
+ "7cfec1d69775": {
   "page": "specs.html",
-  "text": "PDF features"
+  "text": "PDF tools"
  },
  "24be61285e09": {
   "page": "specs.html",
   "text": "Views"
  },
- "22ddd7a70036": {
+ "533301ca1bea": {
   "page": "specs.html",
-  "text": "Continuous, single page, two pages side by side; fit page, fit width, actual size, zoom from 10% to 1,600%"
+  "text": "Continuous scroll, single page, two pages, slideshow and full screen, with zoom from 10% to 1,600%"
  },
- "cf03cf2e9cdf": {
+ "57e8becd7a43": {
   "page": "specs.html",
-  "text": "Navigation"
+  "text": "Finding"
  },
- "4e76125fd488": {
+ "fbdaba210555": {
   "page": "specs.html",
-  "text": "Page thumbnails, table of contents, highlights and notes, bookmarks, search with every match highlighted, links, slideshow"
+  "text": "Thumbnails, table of contents, bookmarks, list of highlights and notes, and search with every match highlighted"
  },
- "3d221e822859": {
+ "738056da909b": {
   "page": "specs.html",
-  "text": "Markup"
+  "text": "Marks"
  },
- "e93a54438d64": {
+ "626757d5d5dd": {
   "page": "specs.html",
-  "text": "Highlight, underline, strikethrough; sketch, draw; rectangle, rounded rectangle, oval, line, arrow, star, polygon, speech bubble, loupe, mask; text boxes, with bold, italic and colored parts, and notes. Saved as standard PDF annotations"
+  "text": "Highlight, underline, strikethrough, circle, box, brackets, cross out, freehand drawing, shapes, text boxes and notes"
  },
- "da81c7ed7935": {
+ "ec2aa0f3594b": {
   "page": "specs.html",
-  "text": "Text fields, checkboxes, radio buttons, drop-down menus"
+  "text": "Text fields, checkboxes, radio buttons and drop-down menus"
  },
- "bedc5a9d866d": {
+ "77020f1803c8": {
   "page": "specs.html",
-  "text": "Drawn, typed in a handwriting font, or imported from a photo or scan; kept in a library and placed as images"
+  "text": "Drawn, typed or taken from a photo, and placed as images. They are not digital certificates"
  },
- "a8267cec0f7a": {
+ "2d5c039ac94d": {
   "page": "specs.html",
-  "text": "Reorder, rotate, delete, crop, insert blank pages or other PDFs, copy and paste between documents with their annotations and form fields"
+  "text": "Reorder, rotate, crop, delete, insert, and copy between documents"
  },
- "56e3092204a3": {
+ "5a9ae81a43ce": {
   "page": "specs.html",
-  "text": "Removes the text, image pixels and drawings under each mark and rewrites the file, so no earlier revision keeps them"
+  "text": "Redaction"
+ },
+ "a2a173dc3a17": {
+  "page": "specs.html",
+  "text": "Removes text, image pixels and drawings, and writes the whole file again"
  },
  "369c534df344": {
   "page": "specs.html",
   "text": "Saving"
  },
- "ce2ff23d1ac8": {
+ "4414670d3b39": {
   "page": "specs.html",
-  "text": "Automatic, in place, with the original kept as a version; annotations saved incrementally"
- },
- "d3d1708b2c71": {
-  "page": "specs.html",
-  "text": "The desktop's print dialog on Linux, through its XDG portal and CUPS; Windows' print dialog; the macOS print panel. PDFs print with their markup and fields, images as exported, Markdown on light Letter or A4 pages, by the system's region"
- },
- "db07be184479": {
-  "page": "specs.html",
-  "text": "Languages"
- },
- "7b4db7ef1fa2": {
-  "page": "specs.html",
-  "text": "Interface"
- },
- "bac8259c4599": {
-  "page": "specs.html",
-  "text": "38 languages: Arabic, Bengali, Catalan, Chinese (Simplified and Traditional), Czech, Danish, Dutch, English (US and UK), Finnish, French, German, Greek, Hebrew, Hindi, Hungarian, Indonesian, Italian, Japanese, Korean, Malay, Norwegian (Bokmål), Persian, Polish, Portuguese (Brazil and Portugal), Romanian, Russian, Spanish, Swahili, Swedish, Tamil, Thai, Turkish, Ukrainian, Urdu, Vietnamese"
- },
- "da502a644e54": {
-  "page": "specs.html",
-  "text": "Right to left"
- },
- "80a118a8824b": {
-  "page": "specs.html",
-  "text": "Arabic, Hebrew, Persian and Urdu lay out right to left inside panels, dialogs and menus"
- },
- "27d0b935919a": {
-  "page": "specs.html",
-  "text": "Choosing"
- },
- "7205038d73d8": {
-  "page": "specs.html",
-  "text": "Follows the system's language, or the one chosen in Settings"
- },
- "8ad8302d110b": {
-  "page": "specs.html",
-  "text": "Translations"
- },
- "cb07bf8d6578": {
-  "page": "specs.html",
-  "text": "One Fluent file per language; the translations other than English are first drafts open to further review"
+  "text": "Automatic, in the same file, with the original kept as a version"
  },
  "b568d47f2e24": {
   "page": "specs.html",
@@ -1502,197 +1876,109 @@
   "page": "specs.html",
   "text": "Keyboard"
  },
- "804c35a71128": {
+ "fb39a7363215": {
   "page": "specs.html",
-  "text": "Shortcuts for every main action, with ⌘ on macOS and Ctrl elsewhere; changeable in the settings file, for every system or for one"
- },
- "5614fd83d7c1": {
-  "page": "specs.html",
-  "text": "Typing"
- },
- "2bf2b97c6ce7": {
-  "page": "specs.html",
-  "text": "Text fields follow the system's keyboard layout and input methods; an empty field starts on the side the input language reads from, taken from the keyboard layout on Linux, the input language on Windows and the input source on macOS"
+  "text": "Shortcuts for every main action. You can change them in the settings file. Tab and Shift+Tab move between controls"
  },
  "bc5de071a8ad": {
   "page": "specs.html",
   "text": "Pointer"
  },
- "f36bd4e81ddf": {
+ "1e07c7ab2bf6": {
   "page": "specs.html",
-  "text": "Mouse and touchpad: smooth scrolling, Ctrl+scroll (⌘+scroll on macOS) to zoom around the pointer, dragging to pan, select and draw"
+  "text": "Mouse, touchpad and pen"
  },
- "6c67ef54c80d": {
+ "6ebf21b78488": {
   "page": "specs.html",
-  "text": "Mouse, touchpad, pen or touch in the signature pad"
- },
- "df78776ba01e": {
-  "page": "specs.html",
-  "text": "Both ways on Linux (Wayland), Windows and macOS: pictures, text, files and pages in, with Ctrl (Control on macOS) sending a drop to the sidebar; text, areas, pages and images out, with Shift (or Command) to move pages"
+  "text": "Files, pictures, text and pages, in and out, on Windows, macOS and Linux with Wayland"
  },
  "5efe0c9323a4": {
   "page": "specs.html",
   "text": "Clipboard"
  },
- "295897ccfd39": {
+ "9e96af393292": {
   "page": "specs.html",
-  "text": "Text, images, files copied in the file manager, and pages between Apochromatic windows; wl-clipboard on Linux"
+  "text": "Text, images, files and pages. On Linux, images need wl-clipboard"
  },
- "d660049bc1f2": {
+ "8e0b09362d49": {
   "page": "specs.html",
-  "text": "Accessibility"
+  "text": "Optional Vim motions"
  },
- "05955717738e": {
+ "db07be184479": {
   "page": "specs.html",
-  "text": "Keyboard focus with Tab and Shift+Tab; follows the system's reduced motion setting"
+  "text": "Languages"
  },
- "d018b082e8a3": {
+ "7b4db7ef1fa2": {
   "page": "specs.html",
-  "text": "Technology"
+  "text": "Interface"
  },
- "89b86ab0e66f": {
+ "12648ea4f8bd": {
   "page": "specs.html",
-  "text": "Language"
+  "text": "Arabic, Bengali, Catalan, Chinese (Simplified and Traditional), Czech, Danish, Dutch, English (US and UK), Finnish, French, German, Greek, Hebrew, Hindi, Hungarian, Indonesian, Italian, Japanese, Korean, Malay, Norwegian (Bokmål), Persian, Polish, Portuguese (Brazil and Portugal), Romanian, Russian, Spanish, Swahili, Swedish, Tamil, Thai, Turkish, Ukrainian, Urdu, Vietnamese"
  },
- "fc9b6ba994bf": {
+ "da502a644e54": {
   "page": "specs.html",
-  "text": "Rust, edition 2024, Rust 1.95 or newer to build"
+  "text": "Right to left"
  },
- "dc3d7137e926": {
+ "b8906a730289": {
   "page": "specs.html",
-  "text": "iced 0.14 with wgpu, and tiny-skia for drawing on the CPU"
+  "text": "Panels, dialogs and menus in Arabic, Hebrew, Persian and Urdu"
  },
- "bc20f4fcb4a0": {
+ "deee15492da0": {
   "page": "specs.html",
-  "text": "PDF engine"
- },
- "e84ef65fb777": {
-  "page": "specs.html",
-  "text": "MuPDF 1.27, through the mupdf crate"
- },
- "0c3b18ffbc52": {
-  "page": "specs.html",
-  "text": "The image crate; rawler for camera RAW; libheif with libde265 and aom's AV1 decoder for HEIC and AVIF"
- },
- "58a5c50de021": {
-  "page": "specs.html",
-  "text": "resvg; pulldown-cmark with syntect for highlighting"
- },
- "4bd9be830185": {
-  "page": "specs.html",
-  "text": "Project Fluent"
- },
- "ffe688a50143": {
-  "page": "specs.html",
-  "text": "Fonts"
- },
- "35c771fcde4f": {
-  "page": "specs.html",
-  "text": "Roboto Flex, Material Symbols Rounded and Dancing Script, bundled"
- },
- "2aa3f35f0aaf": {
-  "page": "specs.html",
-  "text": "System integration"
- },
- "25134d2432ec": {
-  "page": "specs.html",
-  "text": "XDG desktop portals on Linux; Win32 and OLE on Windows; AppKit and Launch Services on macOS, with a menu bar through muda"
- },
- "0562f32dc56f": {
-  "page": "specs.html",
-  "text": "Dependencies"
- },
- "ab778d5a85aa": {
-  "page": "specs.html",
-  "text": "All open source, with licenses checked by cargo-deny in CI; GPL-2.0-only is refused"
+  "text": "Translations other than English are first drafts. <a1>Corrections are welcome</a1>"
  },
  "63c904559993": {
   "page": "specs.html",
   "text": "Performance"
  },
- "d1e5f2cd0c5a": {
+ "6f4a76f13c29": {
   "page": "specs.html",
-  "text": "Measured on Linux with a release build, an RTX 4080 SUPER and a 3840 × 1080 display at 120 Hz."
+  "text": "Measurements are in the <a1>README</a1>. How each kind of file is measured is in the <a2>performance notes</a2>."
  },
- "d4fd0a232ee5": {
+ "d018b082e8a3": {
   "page": "specs.html",
-  "text": "Measure"
+  "text": "Technology"
  },
- "61ad50a9b918": {
+ "9ae4d3331f2b": {
   "page": "specs.html",
-  "text": "Target"
- },
- "9550373e8b9b": {
-  "page": "specs.html",
-  "text": "Measured"
- },
- "af2079fc2511": {
-  "page": "specs.html",
-  "text": "Start to window"
- },
- "d886e96f291e": {
-  "page": "specs.html",
-  "text": "under 150 ms"
- },
- "245547aae5f9": {
-  "page": "specs.html",
-  "text": "about 230 ms, 200 ms of it Vulkan setup"
- },
- "2b4390a76bf7": {
-  "page": "specs.html",
-  "text": "Open a PDF to its first page drawn"
- },
- "30261cb88e4b": {
-  "page": "specs.html",
-  "text": "under 100 ms"
- },
- "d0af43b2d082": {
-  "page": "specs.html",
-  "text": "20 ms for 499 pages, 93 ms for 7,025 pages"
- },
- "dbbd0e71dcaa": {
-  "page": "specs.html",
-  "text": "Scroll and zoom"
- },
- "4058a22ae5dc": {
-  "page": "specs.html",
-  "text": "60 fps without dropped frames"
- },
- "5636f823e680": {
-  "page": "specs.html",
-  "text": "120 fps, no slow frames"
- },
- "216e7d78c8f3": {
-  "page": "specs.html",
-  "text": "Memory with one 100-page PDF open"
- },
- "8d2f1e84ac4e": {
-  "page": "specs.html",
-  "text": "under 150 MB"
- },
- "f633cee6c40a": {
-  "page": "specs.html",
-  "text": "61 MB heap, 179 MB resident with GPU drivers"
- },
- "25c3f10bb4ed": {
-  "page": "specs.html",
-  "text": "Program size"
- },
- "cc5c632e8474": {
-  "page": "specs.html",
-  "text": "under 60 MB, with everything it needs inside"
- },
- "d3bf441133cd": {
-  "page": "specs.html",
-  "text": "58.3 MB, 52.4 MB without camera RAW"
- },
- "17c7c8c2667e": {
-  "page": "specs.html",
-  "text": "Pages render in tiles on background threads, with a 128 MB tile cache. On the CPU renderer Apochromatic scrolls at about 60 fps and zooms at about 30 fps."
+  "text": "The <a1>credits</a1> list every project, its authors and its license."
  },
  "8906c977181f": {
   "page": "specs.html",
   "text": "Settings and data"
+ },
+ "81fef7ff25d7": {
+  "page": "specs.html",
+  "text": "Signatures, versions and bookmarks"
+ },
+ "c02d8db182cf": {
+  "page": "specs.html",
+  "text": "<code>%APPDATA%\\Apochromatic\\Apochromatic.toml</code>"
+ },
+ "72aae780aba7": {
+  "page": "specs.html",
+  "text": "<code>%APPDATA%\\Apochromatic</code>"
+ },
+ "35a84d0bf84e": {
+  "page": "specs.html",
+  "text": "<code>~/Library/Application Support/Apochromatic/Apochromatic.toml</code>"
+ },
+ "6f922c8a9e58": {
+  "page": "specs.html",
+  "text": "<code>~/Library/Application Support/Apochromatic</code>"
+ },
+ "c75322109f89": {
+  "page": "specs.html",
+  "text": "<code>~/.config/Apochromatic.toml</code>"
+ },
+ "7e74f82e0ee2": {
+  "page": "specs.html",
+  "text": "<code>~/.local/share/Apochromatic</code>"
+ },
+ "16dedcb01b47": {
+  "page": "specs.html",
+  "text": "The Flatpak keeps its own under <code>~/.var/app/io.github.ajhcs.Apochromatic</code>."
  },
  "bef020fa479b": {
   "page": "specs.html",
@@ -1702,9 +1988,9 @@
   "page": "specs.html",
   "text": "License"
  },
- "fdb9a990a9df": {
+ "b7aa7df72496": {
   "page": "specs.html",
-  "text": "GNU AGPL-3.0 or later, as MuPDF requires; the bundled fonts keep their own licenses (SIL Open Font License 1.1, Apache 2.0)"
+  "text": "GNU AGPL-3.0 or later"
  },
  "6da13addb000": {
   "page": "specs.html",
@@ -1714,9 +2000,466 @@
   "page": "specs.html",
   "text": "<a1>github.com/ajhcs/Apochromatic</a1>"
  },
- "b8235ff714d8": {
+ "f1096a5b4c77": {
   "page": "specs.html",
-  "text": "Apochromatic's specifications: the systems and processors it runs on, the file formats it opens and exports, its languages and input, the software it is built on, and its performance.",
+  "text": "Your files"
+ },
+ "53ebc572b4a4": {
+  "page": "specs.html",
+  "text": "Network"
+ },
+ "246201ba7a2c": {
+  "page": "specs.html",
+  "text": "The systems Apochromatic runs on, the file formats it opens and exports, its languages, and the software it is built on.",
+  "attribute": true
+ },
+ "f2b53885e75e": {
+  "page": "credits.html",
+  "text": "Apochromatic credits"
+ },
+ "f2338125be81": {
+  "page": "credits.html",
+  "text": "Apochromatic stands on the work of many people. This page names them, says how we use what they made, and under which license."
+ },
+ "8dc3281a135b": {
+  "page": "credits.html",
+  "text": "<a1>Where it began</a1>"
+ },
+ "f94867e54f5c": {
+  "page": "credits.html",
+  "text": "<a1>The foundations</a1>"
+ },
+ "0343df8c5df8": {
+  "page": "credits.html",
+  "text": "<a1>Documents</a1>"
+ },
+ "b885adedd82e": {
+  "page": "credits.html",
+  "text": "<a1>Inside MuPDF</a1>"
+ },
+ "6ceb0e761184": {
+  "page": "credits.html",
+  "text": "<a1>Photos and pictures</a1>"
+ },
+ "e9dbe1e18216": {
+  "page": "credits.html",
+  "text": "<a1>Desktop</a1>"
+ },
+ "caefc2adfc1f": {
+  "page": "credits.html",
+  "text": "<a1>Fonts</a1>"
+ },
+ "8af77c7b25ef": {
+  "page": "credits.html",
+  "text": "<a1>Every crate</a1>"
+ },
+ "e8a3e75dfbd2": {
+  "page": "credits.html",
+  "text": "<a1>Tools</a1>"
+ },
+ "b408447af765": {
+  "page": "credits.html",
+  "text": "<a1>Tested against</a1>"
+ },
+ "befd5b1b80d2": {
+  "page": "credits.html",
+  "text": "<a1>Learned from</a1>"
+ },
+ "aebb50aa8bba": {
+  "page": "credits.html",
+  "text": "<a1>Standards</a1>"
+ },
+ "e8d424d975dd": {
+  "page": "credits.html",
+  "text": "Where it began"
+ },
+ "a6147d844c53": {
+  "page": "credits.html",
+  "text": "The PDF viewer, the drawing tools, form filling, page editing, photo editing, the Markdown view and the packages for each system all started in prev. So did the care for speed and for keeping files on your computer."
+ },
+ "ca0e0426aee1": {
+  "page": "credits.html",
+  "text": "The app Apochromatic grew from"
+ },
+ "7bf698375801": {
+  "page": "credits.html",
+  "text": "The foundations"
+ },
+ "12a0658233bd": {
+  "page": "credits.html",
+  "text": "Lets Rust programs use MuPDF"
+ },
+ "db00261afa76": {
+  "page": "credits.html",
+  "text": "Fax, JBIG2 and JPEG 2000 pictures in PostScript files"
+ },
+ "ba4b1f055d8c": {
+  "page": "credits.html",
+  "text": "Reads the XML inside Office files"
+ },
+ "19f1817934ab": {
+  "page": "credits.html",
+  "text": "Open the compressed files that many formats are made of"
+ },
+ "b01e6b298acc": {
+  "page": "credits.html",
+  "text": "Compressed columns in Parquet files"
+ },
+ "3c7be55a5230": {
+  "page": "credits.html",
+  "text": "Text in older character sets"
+ },
+ "e3b5d1326d46": {
+  "page": "credits.html",
+  "text": "Right to left text, and where lines and characters end"
+ },
+ "560c65c8e9cb": {
+  "page": "credits.html",
+  "text": "The languages and themes that code is colored with"
+ },
+ "a408fa6c2148": {
+  "page": "credits.html",
+  "text": "Inside MuPDF"
+ },
+ "a72758788503": {
+  "page": "credits.html",
+  "text": "MuPDF is itself built on the work of others. These parts of it are in Apochromatic."
+ },
+ "025a02b17095": {
+  "page": "credits.html",
+  "text": "Font outlines, and the shaping of text"
+ },
+ "b1af06961ed7": {
+  "page": "credits.html",
+  "text": "JPEG 2000, JBIG2 and JPEG pictures in PDFs"
+ },
+ "48eb3bd2af44": {
+  "page": "credits.html",
+  "text": "Color profiles"
+ },
+ "a1d00f8820c0": {
+  "page": "credits.html",
+  "text": "Compressed data in PDFs and web fonts"
+ },
+ "265708190d7d": {
+  "page": "credits.html",
+  "text": "Reads web pages"
+ },
+ "b419a621df79": {
+  "page": "credits.html",
+  "text": "Stand-ins for the standard PDF fonts"
+ },
+ "0386bf66a4b7": {
+  "page": "credits.html",
+  "text": "Character codes of East Asian fonts, and the names of letters"
+ },
+ "44a88784d46d": {
+  "page": "credits.html",
+  "text": "Where words divide in books and web pages"
+ },
+ "1d5527718db1": {
+  "page": "credits.html",
+  "text": "Unicode data, and the order of right to left text"
+ },
+ "d233f63eafd5": {
+  "page": "credits.html",
+  "text": "Icons of notes in PDFs"
+ },
+ "1d046b3b5a96": {
+  "page": "credits.html",
+  "text": "Smaller pieces by Christophe Devine, Alexander Peslyak, Kalle Kaukonen, Florian Loitsch, SunSoft and the musl authors are listed with their notices in the <a1>list of components</a1>."
+ },
+ "70dc5afcf3d0": {
+  "page": "credits.html",
+  "text": "Photos and pictures"
+ },
+ "838605d94a7b": {
+  "page": "credits.html",
+  "text": "AVIF photos in the Flatpak, from the system it runs on"
+ },
+ "a7dc6309db09": {
+  "page": "credits.html",
+  "text": "The names of the entries in medical images"
+ },
+ "a2a3793674c0": {
+  "page": "credits.html",
+  "text": "OpenEXR, QOI and TIFF pictures"
+ },
+ "2ef794fb0431": {
+  "page": "credits.html",
+  "text": "Read JPEG pictures, and write them"
+ },
+ "6eb88297da41": {
+  "page": "credits.html",
+  "text": "Photo details, read and kept when saving"
+ },
+ "d7f047e23872": {
+  "page": "credits.html",
+  "text": "The desktop and languages"
+ },
+ "7de0c89b718d": {
+  "page": "credits.html",
+  "text": "Windows features, and its clipboard"
+ },
+ "22af857563a9": {
+  "page": "credits.html",
+  "text": "macOS features, and its menu bar"
+ },
+ "63bf7694fe35": {
+  "page": "credits.html",
+  "text": "The clipboard and drag and drop on Wayland, in a changed copy"
+ },
+ "5c28b57c67d5": {
+  "page": "credits.html",
+  "text": "Wayland and X11, the two kinds of Linux desktop"
+ },
+ "5e3e5423b2df": {
+  "page": "credits.html",
+  "text": "Window frames on Wayland, and file dialogs on Windows and macOS"
+ },
+ "e7c660aeffcd": {
+  "page": "credits.html",
+  "text": "File dialogs, printing and settings on Linux"
+ },
+ "4bec8ae90b3e": {
+  "page": "credits.html",
+  "text": "Pictures on the clipboard on Wayland, as a separate program"
+ },
+ "b96b1b3c8c98": {
+  "page": "credits.html",
+  "text": "Reads and writes the settings"
+ },
+ "ffe688a50143": {
+  "page": "credits.html",
+  "text": "Fonts"
+ },
+ "2fceb42324ec": {
+  "page": "credits.html",
+  "text": "Typed signatures"
+ },
+ "f276e475e389": {
+  "page": "credits.html",
+  "text": "Handwritten notes"
+ },
+ "00fc22bace54": {
+  "page": "credits.html",
+  "text": "Large titles"
+ },
+ "1c983ba0caff": {
+  "page": "credits.html",
+  "text": "Window titles on Wayland where the system has no font for them"
+ },
+ "9fb233227ac9": {
+  "page": "credits.html",
+  "text": "Every Rust crate"
+ },
+ "7b3799f4991e": {
+  "page": "credits.html",
+  "text": "Rust programs are built from packages called crates. These are all the ones in Apochromatic, for every system it runs on, with the people each one names as its authors."
+ },
+ "4072a049bce6": {
+  "page": "credits.html",
+  "text": "Show the full list"
+ },
+ "396839a8d91e": {
+  "page": "credits.html",
+  "text": "Their copyright notices and licenses are in the <a1>license texts</a1>, which come with every download."
+ },
+ "4fa8cc860c52": {
+  "page": "credits.html",
+  "text": "Tools"
+ },
+ "f479557b6ca4": {
+  "page": "credits.html",
+  "text": "These build, check and package Apochromatic. They are not in the app."
+ },
+ "dcc853df6b3d": {
+  "page": "credits.html",
+  "text": "Build and check the Rust code"
+ },
+ "de80d4e36692": {
+  "page": "credits.html",
+  "text": "Build the C and C++ libraries"
+ },
+ "743e6300c674": {
+  "page": "credits.html",
+  "text": "Checks licenses and security notices"
+ },
+ "d808c29f2918": {
+  "page": "credits.html",
+  "text": "The Windows installer, and the icon of the app"
+ },
+ "765275bff9ed": {
+  "page": "credits.html",
+  "text": "The .deb and .rpm packages, and the AppImage"
+ },
+ "7b9846fc1802": {
+  "page": "credits.html",
+  "text": "The Flatpak package"
+ },
+ "abdb0f246c30": {
+  "page": "credits.html",
+  "text": "Build and test every change"
+ },
+ "df37742851d2": {
+  "page": "credits.html",
+  "text": "Our scripts, and the fonts made smaller for the app"
+ },
+ "dc037be76ad5": {
+  "page": "credits.html",
+  "text": "Make the sample files in the pictures"
+ },
+ "a863c55a029e": {
+  "page": "credits.html",
+  "text": "Make the sample Office files"
+ },
+ "2890f104d0a4": {
+  "page": "credits.html",
+  "text": "Tested against"
+ },
+ "7be1d4936318": {
+  "page": "credits.html",
+  "text": "We compare our pages and values with these projects, or open their public test files. They are not in the app."
+ },
+ "3d91560f4c51": {
+  "page": "credits.html",
+  "text": "Its test files, and its pages next to ours"
+ },
+ "261782bba785": {
+  "page": "credits.html",
+  "text": "Test files for Office formats"
+ },
+ "1b249ac7ebc0": {
+  "page": "credits.html",
+  "text": "Test files for PDF"
+ },
+ "c27ccf4b5d92": {
+  "page": "credits.html",
+  "text": "Their pages next to ours"
+ },
+ "17004f7c3131": {
+  "page": "credits.html",
+  "text": "Test files and values for medical images"
+ },
+ "77289c09c4cf": {
+  "page": "credits.html",
+  "text": "Test files and values for JPEG XL, and for Photoshop files"
+ },
+ "0c443e78d382": {
+  "page": "credits.html",
+  "text": "Test files for pictures and photos"
+ },
+ "aa50b079470d": {
+  "page": "credits.html",
+  "text": "Test files for data"
+ },
+ "9236ea59c364": {
+  "page": "credits.html",
+  "text": "Test files for Pages, Keynote and Numbers"
+ },
+ "4a7fdd8c1742": {
+  "page": "credits.html",
+  "text": "Books"
+ },
+ "16be0abd2f32": {
+  "page": "credits.html",
+  "text": "Projects we learned from"
+ },
+ "f9afbef3ec10": {
+  "page": "credits.html",
+  "text": "While planning Apochromatic we looked at how these projects solve the same problems. None of their code is in the app. None of them has endorsed it."
+ },
+ "79c4ef6e903c": {
+  "page": "credits.html",
+  "text": "Their findings helped"
+ },
+ "9a1a41b730a0": {
+  "page": "credits.html",
+  "text": "We used facts, measurements, documentation or test results from these, and wrote the code ourselves."
+ },
+ "46b03353cad7": {
+  "page": "credits.html",
+  "text": "How Word lays out a page"
+ },
+ "725fb6741001": {
+  "page": "credits.html",
+  "text": "How PowerPoint measures lines and colors"
+ },
+ "e8ef6d06c4e4": {
+  "page": "credits.html",
+  "text": "How Pages, Keynote and Numbers store their contents"
+ },
+ "cab1178442de": {
+  "page": "credits.html",
+  "text": "How Kindle books are stored"
+ },
+ "f72d3c3bf660": {
+  "page": "credits.html",
+  "text": "The rules of AsciiDoc"
+ },
+ "f5b2367e7390": {
+  "page": "credits.html",
+  "text": "The rules of reStructuredText"
+ },
+ "14b74c94bdef": {
+  "page": "credits.html",
+  "text": "How SPSS files are stored"
+ },
+ "c6e07b136c33": {
+  "page": "credits.html",
+  "text": "The idea of matching a RAW photo to the camera's own picture"
+ },
+ "4b73095a5e41": {
+  "page": "credits.html",
+  "text": "We looked at these"
+ },
+ "8e7e5dc98ed9": {
+  "page": "credits.html",
+  "text": "They showed what is possible, and which formats people care about."
+ },
+ "69cf1ec405e4": {
+  "page": "credits.html",
+  "text": "Office files and spreadsheets"
+ },
+ "df0e766d40c0": {
+  "page": "credits.html",
+  "text": "Other documents"
+ },
+ "02cf3db9ebf2": {
+  "page": "credits.html",
+  "text": "Pictures and other viewers"
+ },
+ "b45093f82b2c": {
+  "page": "credits.html",
+  "text": "Scans, microscope pictures and pictures of the sky"
+ },
+ "0ce01678de5c": {
+  "page": "credits.html",
+  "text": "Recorded signals and motion"
+ },
+ "47b4bb2881dd": {
+  "page": "credits.html",
+  "text": "3D models, molecules and maps"
+ },
+ "4b6ff4e56f27": {
+  "page": "credits.html",
+  "text": "Standards and documentation"
+ },
+ "47bfbf51dbdd": {
+  "page": "credits.html",
+  "text": "File formats can be read because people wrote down how they work. Our readers follow the published documents of Ecma International, Microsoft, Adobe, the W3C, the Unicode Consortium, NEMA for DICOM, StataCorp, Google for Protocol Buffers, Apple for early Keynote files, and Donald Knuth and the TeX community."
+ },
+ "6b50e31a7e13": {
+  "page": "credits.html",
+  "text": "Thank you"
+ },
+ "b6527fb3d1e9": {
+  "page": "credits.html",
+  "text": "Thank you to everyone above, to the many people who helped these projects without being named, and to everyone who corrects a translation. If a name, a link or a license is wrong or missing, please <a1>send us a correction</a1>."
+ },
+ "a7a955ae04e7": {
+  "page": "credits.html",
+  "text": "The people and open source projects Apochromatic is built on, tested with and learned from, with their licenses.",
   "attribute": true
  }
 }

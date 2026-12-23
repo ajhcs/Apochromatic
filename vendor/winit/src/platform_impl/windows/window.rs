@@ -67,7 +67,7 @@ use crate::platform_impl::platform::monitor::{self, MonitorHandle};
 use crate::platform_impl::platform::window_state::{
     CursorFlags, SavedWindow, WindowFlags, WindowState,
 };
-use crate::platform_impl::platform::{util, Fullscreen, SelectedCursor, WindowId};
+use crate::platform_impl::platform::{hidden, util, Fullscreen, SelectedCursor, WindowId};
 use crate::window::{
     CursorGrabMode, ImePurpose, ResizeDirection, Theme, UserAttentionType, WindowAttributes,
     WindowButtons, WindowLevel,
@@ -151,7 +151,15 @@ impl Window {
     #[inline]
     pub fn request_redraw(&self) {
         // NOTE: mark that we requested a redraw to handle requests during `WM_PAINT` handling.
-        self.window_state.lock().unwrap().redraw_requested = true;
+        let asked =
+            mem::replace(&mut self.window_state.lock().unwrap().redraw_requested, true);
+        // Apochromatic: a hidden window is not painted; one message at a time asks for it.
+        if hidden::is_on() {
+            if !asked {
+                hidden::post_redraw(self.hwnd());
+            }
+            return;
+        }
         unsafe {
             RedrawWindow(self.hwnd(), ptr::null(), 0, RDW_INTERNALPAINT);
         }
@@ -623,6 +631,9 @@ impl Window {
 
     #[inline]
     pub fn show_window_menu(&self, position: Position) {
+        if hidden::is_on() {
+            return;
+        }
         unsafe {
             self.handle_showing_window_menu(position);
         }
@@ -696,6 +707,10 @@ impl Window {
 
     #[inline]
     pub fn set_fullscreen(&self, fullscreen: Option<Fullscreen>) {
+        // Apochromatic: this would show the window and could change the display's mode.
+        if hidden::is_on() {
+            return;
+        }
         let window = self.window;
         let window_state = Arc::clone(&self.window_state);
 
@@ -933,6 +948,9 @@ impl Window {
 
     #[inline]
     pub fn request_user_attention(&self, request_type: Option<UserAttentionType>) {
+        if hidden::is_on() {
+            return;
+        }
         let window = self.window;
         let active_window_handle = unsafe { GetActiveWindow() };
         if window == active_window_handle {
@@ -1535,6 +1553,10 @@ pub(crate) unsafe fn set_skip_taskbar(hwnd: HWND, skip: bool) {
 }
 
 unsafe fn force_window_active(handle: HWND) {
+    // Apochromatic: neither the keys nor the focus.
+    if hidden::is_on() {
+        return;
+    }
     // In some situation, calling SetForegroundWindow could not bring up the window,
     // This is a little hack which can "steal" the foreground window permission
     // We only call this function in the window creation, so it should be fine.

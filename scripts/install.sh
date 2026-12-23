@@ -7,11 +7,11 @@
 #
 # On Omarchy, it also keeps Apochromatic's windows fully opaque: Omarchy makes
 # every window slightly see-through, which dims photos and pages. Set
-# PREV_NO_HYPRLAND=1 to leave the Hyprland configuration alone.
+# APOCHROMATIC_NO_HYPRLAND=1 to leave the Hyprland configuration alone.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-prefix=${PREV_PREFIX:-$HOME/.local}
+prefix=${APOCHROMATIC_PREFIX:-$HOME/.local}
 bin_dir=$prefix/bin
 # Launchers such as Omarchy's read the session's data directory, which a
 # shell's own XDG_DATA_HOME may not match, so use the standard location.
@@ -19,7 +19,7 @@ share_dir=$prefix/share
 
 # A target directory of its own, so switching between production and
 # development builds does not rebuild everything each time.
-PREV_PRODUCTION=1 cargo build --release --locked -p apochromatic \
+APOCHROMATIC_PRODUCTION=1 cargo build --release --locked -p apochromatic \
     --manifest-path "$root/Cargo.toml" --target-dir "$root/target/production"
 
 "$root/scripts/dist-install.sh" "$root/target/production/release/Apochromatic" "" "$prefix"
@@ -37,7 +37,7 @@ fi
 # does not take it.
 hypr_dir=${XDG_CONFIG_HOME:-$HOME/.config}/hypr
 hypr_config=$hypr_dir/hyprland.lua
-if [ -z "${PREV_NO_HYPRLAND:-}" ] && [ -f "$hypr_config" ] && command -v omarchy >/dev/null; then
+if [ -z "${APOCHROMATIC_NO_HYPRLAND:-}" ] && [ -f "$hypr_config" ] && command -v omarchy >/dev/null; then
     if grep -rqsE 'io.*github.*ajhcs.*Apochromatic' "$hypr_dir"; then
         echo "Hyprland already has a rule for Apochromatic windows; left as it is."
     else

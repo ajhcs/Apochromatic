@@ -25,10 +25,8 @@ common-save = Opslaan
 
 settings-title = Instellingen
 settings-appearance = Weergave
-settings-colors = Kleuren
 settings-windows = Vensters
 settings-default-app = Standaardapp
-settings-default-app-label = Bestanden openen met Apochromatic
 settings-default-app-note = Maak Apochromatic de app die pdf’s, afbeeldingen, SVG-tekeningen en Markdown-bestanden opent.
 settings-default-app-note-windows = In Windows kun je standaardapps alleen in de eigen Instellingen kiezen. Dit opent daar de pagina van Apochromatic.
 settings-default-app-note-macos = macOS vraagt je elk type te bevestigen: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP en AVIF.
@@ -59,8 +57,6 @@ markup-notation-circle = Cirkel
 markup-notation-box = Kader
 markup-tool-shapes = Vormen
 markup-tool-text-box = Tekstvak
-# The button that opens the menu of highlight, underline and strikethrough.
-markup-tool-highlight = Markeren
 markup-tool-note = Notitie
 # Opens the menu of saved signatures (a verb).
 markup-tool-sign = Ondertekenen
@@ -264,7 +260,6 @@ pdf-search-match-more = { $current } van { $total }+
 # Inspector: section headings.
 pdf-inspector-file = Bestand
 pdf-inspector-document = Document
-pdf-inspector-pages = Pagina's
 # Inspector: fact labels and values.
 pdf-inspector-title = Titel
 pdf-inspector-author = Auteur
@@ -397,7 +392,7 @@ pages-export-stopped = exporteren is gestopt
 ## Start window
 
 # Under the app name in a window with no file open.
-app-start-hint = Open of sleep een PDF, afbeelding, SVG- of Markdown-bestand hierheen.
+app-start-hint = Open een bestand of sleep het hierheen.
 app-start-open = Bestand openen
 app-start-practice = Annoteren oefenen
 app-start-practice-tip = Oefen met een voorbeeld-pdf
@@ -431,9 +426,7 @@ app-toolbar-more = Meer
 ## File facts
 
 # Labels in a file's inspector.
-app-fact-name = Naam
 app-fact-folder = Map
-app-fact-size = Grootte
 app-fact-modified = Gewijzigd
 # File sizes; $size is a number such as 1.5 or 73.
 app-size-bytes = { $count ->
@@ -497,8 +490,8 @@ dialog-choose-picture = Kies een afbeelding
 usage-help =
     Gebruik: Apochromatic [FILE]...
 
-    Bekijk en bewerk PDF's en afbeeldingen. Bestanden openen in vensters van
-    Apochromatic als dat al draait; anders wordt Apochromatic eerst gestart.
+    Universele bestandsviewer. Bestanden openen in vensters van Apochromatic als
+    dat al draait; anders wordt Apochromatic eerst gestart.
 
     Opties:
       -h, --help     Deze hulp tonen
@@ -524,12 +517,10 @@ settings-editor-font-system = Systeemlettertype met vaste breedte
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Vim-bewegingen
 settings-vim-note = Bewerk met de modi en opdrachten van vim: Esc voor de normaalmodus, i om te typen, :w om op te slaan.
-settings-update-held = De update wacht tot de annotaties zijn geëxporteerd of hun venster is gesloten.
 
 settings-appearance-system = Systeem
 settings-appearance-light = Licht
 settings-appearance-dark = Donker
-settings-fonts = Lettertypen
 settings-document-font = Markdown
 settings-document-font-note = De tekst van Markdown-documenten.
 settings-document-font-default = Standaard
@@ -542,17 +533,14 @@ settings-system-accent-note = De kleuren zijn afgeleid van de accentkleur van he
 settings-system-accent-none = Het systeem heeft geen accentkleur, dus Apochromatic gebruikt de hieronder gekozen kleur.
 settings-accent-chosen-note = De kleuren zijn afgeleid van de hieronder gekozen kleur.
 settings-auto-hide = Knoppenbalk verbergen als de aanwijzer het venster verlaat
-settings-auto-hide-note = De knoppenbalk zweeft boven het document en schuift weg zolang de aanwijzer buiten het venster is.
+settings-auto-hide-note = De knoppenbalk zweeft boven het document en verdwijnt zolang de aanwijzer buiten het venster is.
 settings-animations = Animaties
-settings-animations-note = Schuivende balken en panelen, groeiende dialoogvensters en verende knoppen.
+settings-animations-note = Documenten glijden tijdens het scrollen en zoomen.
 settings-animations-reduced = Uit zolang het systeem om minder beweging vraagt.
 settings-corner-radius = Hoekradius
-settings-corner-radius-note = Voor dialoogvensters en de zwevende knoppenbalk.
+settings-corner-radius-note = Voor dialoogvensters.
 # $radius is a whole number of pixels.
 settings-corner-radius-value = { $radius } px
-settings-overlay = Transparantie van de overlay
-settings-overlay-note = Hoeveel van de pagina door de zwevende knoppenbalk schijnt.
-settings-overlay-value = { $percent }%
 settings-storage-signatures = Map voor handtekeningen
 settings-storage-versions = Map voor versiegeschiedenis
 settings-storage-bookmarks = Bestand voor bladwijzers
@@ -700,6 +688,11 @@ image-file = Bestand
 image-format = Indeling
 image-dimensions-label = Afmetingen
 image-pixels = { $width } × { $height } pixels
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Getoonde afbeelding
+image-raw-camera = Voorbeeld van de camera
+image-raw-developed = Ontwikkeld uit RAW
 image-no-camera = Geen cameragegevens.
 image-location = Locatie
 image-remove-location = Locatiegegevens verwijderen
@@ -726,8 +719,6 @@ image-close-anyway = Toch sluiten
 
 ## Markdown
 
-# Shown if reading the file ends unexpectedly.
-markdown-reading-stopped = lezen is gestopt
 markdown-read-failed = Apochromatic kan dit bestand niet lezen
 markdown-draw-failed = Kan het document niet weergeven
 # Under the export's size choices.
@@ -790,6 +781,77 @@ markdown-words = Woorden
 markdown-lines = Regels
 markdown-pictures = Afbeeldingen
 
+## Spreadsheet window
+
+sheet-rows =
+    { $count ->
+        [one] { $shown } rij
+       *[other] { $shown } rijen
+    }
+sheet-rows-estimate = ongeveer { $shown } rijen
+sheet-selection-size = { $rows_text } × { $columns_text } geselecteerd
+sheet-sum = Som { $value }
+sheet-average = Gemiddelde { $value }
+sheet-row-bubble = Rij { $row }
+sheet-search = Zoeken
+sheet-searching = Zoeken…
+sheet-not-found = Niet gevonden
+sheet-match = { $current } van { $total }
+sheet-match-more = { $current } van { $total }+
+sheet-copy-too-much = Dit is meer dan in één keer kan worden gekopieerd. Selecteer maximaal { $limit } cellen.
+sheet-copy-failed = Kan niet kopiëren: { $error }
+sheet-read-failed = Apochromatic kan deze spreadsheet niet lezen
+sheet-changed = Het bestand is gewijzigd
+sheet-changed-detail = Een ander programma heeft het gewijzigd terwijl het geopend was. Laad het opnieuw om de nieuwe inhoud te zien.
+sheet-reload = Opnieuw laden
+sheet-go-to = Ga naar cel of rij
+sheet-smaller = Kleiner
+sheet-larger = Groter
+sheet-zoom = { $percent }%
+sheet-actual-size = Ware grootte
+sheet-open-as-text = Openen als tekst
+sheet-settings = Instellingen
+sheet-export-csv = Exporteren als CSV…
+sheet-exporting = Exporteren { $percent }%
+sheet-export-same-file = kies een andere naam; het werkblad wordt uit dit bestand gelezen
+sheet-export-too-long = een cel bevat meer tekst dan kan worden geschreven
+sheet-cell-empty = Deze cel is leeg
+sheet-cell-clipped = Alleen de eerste { $count } tekens worden getoond. Bij kopiëren worden ze allemaal meegenomen.
+sheet-cell-value = Opgeslagen waarde
+sheet-cell-formula = Formule
+sheet-chart = Dit blad is een grafiek
+sheet-chart-detail = Apochromatic toont de cellen van een werkmap, niet de grafieken.
+sheet-cut-off = Bestand beschadigd: de volgende rijen zijn niet leesbaar
+sheet-missing = Niet getoond: { $list }
+sheet-missing-charts =
+    { $count ->
+        [one] { $count } grafiek
+       *[other] { $count } grafieken
+    }
+sheet-missing-pictures =
+    { $count ->
+        [one] { $count } afbeelding
+       *[other] { $count } afbeeldingen
+    }
+sheet-missing-shapes =
+    { $count ->
+        [one] { $count } vorm
+       *[other] { $count } vormen
+    }
+sheet-missing-comments =
+    { $count ->
+        [one] { $count } opmerking
+       *[other] { $count } opmerkingen
+    }
+sheet-missing-conditional = voorwaardelijke opmaak
+sheet-missing-sparklines = sparklines
+sheet-missing-table-colors = tabelkleuren
+sheet-missing-sheets =
+    { $count ->
+        [one] { $count } verborgen werkblad
+       *[other] { $count } verborgen werkbladen
+    }
+
 ## Text editor
 # Text files open in the editor, and Markdown's source can be edited.
 # Edits are saved a moment after the typing stops.
@@ -807,6 +869,7 @@ editor-vim-visual-line = VISUELE REGEL
 editor-vim-unknown = Geen editoropdracht: { $command }
 editor-vim-not-found = Niet gevonden: { $text }
 editor-too-large = Dit bestand is te groot om als tekst te openen.
+editor-read-only = Alleen-lezen: een regel is te lang om te bewerken
 editor-changed-elsewhere = Een andere app heeft dit bestand gewijzigd. Bij het opslaan vervangen je wijzigingen de tekst ervan; de tekst die het had, blijft bewaard onder Terugzetten naar.
 editor-save-failed = Kan het bestand niet opslaan: { $error }
 editor-keep-failed = Kan de eerdere versie van het bestand niet behouden: { $error }

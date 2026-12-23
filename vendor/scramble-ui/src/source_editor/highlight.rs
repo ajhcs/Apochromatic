@@ -6,6 +6,7 @@ use iced::advanced::text::highlighter::{self, Format};
 use iced::font::{Style, Weight};
 use iced::{Font, Theme};
 
+use super::markup;
 use crate::Scheme;
 
 /// How the editor colors its text.
@@ -14,6 +15,9 @@ pub enum Syntax {
     #[default]
     Plain,
     Markdown,
+    Rst,
+    Asciidoc,
+    Tex,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -47,9 +51,14 @@ pub struct Highlight {
 
 /// The block a line starts in, carried from the line before.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Block {
+pub(super) enum Block {
     Text,
-    Fence { mark: u8, length: usize },
+    /// Code, for as long as lines are indented by more than this.
+    Indented(usize),
+    Fence {
+        mark: u8,
+        length: usize,
+    },
     FrontMatter,
     Comment,
 }
@@ -91,6 +100,9 @@ impl highlighter::Highlighter for Highlighter {
             .unwrap_or(Block::Text);
         let (pieces, next) = match self.settings.syntax {
             Syntax::Plain => (Vec::new(), Block::Text),
+            Syntax::Rst => markup::rst_line(line, block),
+            Syntax::Asciidoc => markup::asciidoc_line(line, block),
+            Syntax::Tex => markup::tex_line(line, block),
             Syntax::Markdown => markdown_line(line, block, self.current == 0),
         };
         self.blocks.truncate(self.current + 1);
@@ -163,7 +175,7 @@ fn font_for(kind: Kind, font: Font) -> Font {
 pub fn format(highlight: &Highlight, theme: &Theme) -> Format<Font> {
     let scheme = Scheme::of(theme);
     let color = match highlight.kind {
-        Kind::Mark | Kind::Html => Some(scheme.outline),
+        Kind::Mark | Kind::Html => Some(scheme.on_surface_variant),
         Kind::Heading | Kind::Link => Some(scheme.primary),
         Kind::Code => Some(scheme.tertiary),
         Kind::Address => Some(scheme.secondary),
@@ -176,7 +188,7 @@ pub fn format(highlight: &Highlight, theme: &Theme) -> Format<Font> {
     }
 }
 
-type Pieces = Vec<(Range<usize>, Kind)>;
+pub(super) type Pieces = Vec<(Range<usize>, Kind)>;
 
 /// The pieces of one line of Markdown, and the block the next line starts in.
 fn markdown_line(line: &str, block: Block, first: bool) -> (Pieces, Block) {
@@ -211,7 +223,7 @@ fn markdown_line(line: &str, block: Block, first: bool) -> (Pieces, Block) {
                 None => (whole(Kind::Html), block),
             };
         }
-        Block::Text => {}
+        Block::Text | Block::Indented(_) => {}
     }
     if first && line.trim_end() == "---" {
         return (whole(Kind::Mark), Block::FrontMatter);

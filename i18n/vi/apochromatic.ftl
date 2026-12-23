@@ -25,10 +25,8 @@ common-save = Lưu
 
 settings-title = Cài đặt
 settings-appearance = Giao diện
-settings-colors = Màu sắc
 settings-windows = Cửa sổ
 settings-default-app = Ứng dụng mặc định
-settings-default-app-label = Mở tệp bằng Apochromatic
 settings-default-app-note = Đặt Apochromatic làm ứng dụng mở tệp PDF, hình ảnh, bản vẽ SVG và tệp Markdown.
 settings-default-app-note-windows = Windows chỉ cho phép chọn ứng dụng mặc định trong phần Cài đặt của chính nó. Nút này sẽ mở trang của Apochromatic ở đó.
 settings-default-app-note-macos = macOS yêu cầu bạn xác nhận từng loại: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP và AVIF.
@@ -59,7 +57,6 @@ markup-notation-circle = Hình tròn
 markup-notation-box = Khung
 markup-tool-shapes = Hình dạng
 markup-tool-text-box = Hộp văn bản
-markup-tool-highlight = Tô sáng
 markup-tool-note = Ghi chú
 markup-tool-sign = Ký
 markup-tool-redact = Che thông tin
@@ -214,7 +211,6 @@ pdf-search-match-more = { $current } trên { $total }+
 
 pdf-inspector-file = Tệp
 pdf-inspector-document = Tài liệu
-pdf-inspector-pages = Trang
 pdf-inspector-title = Tiêu đề
 pdf-inspector-author = Tác giả
 pdf-inspector-subject = Chủ đề
@@ -320,7 +316,7 @@ pages-export-stopped = việc xuất đã dừng
 
 ## Start window
 
-app-start-hint = Mở hoặc thả tệp PDF, hình ảnh, SVG hoặc Markdown.
+app-start-hint = Mở tệp hoặc thả tệp vào đây.
 app-start-open = Mở tệp
 app-start-practice = Thử đánh dấu
 app-start-practice-tip = Thực hành trên tệp PDF mẫu
@@ -348,9 +344,7 @@ app-toolbar-more = Thêm
 
 ## File facts
 
-app-fact-name = Tên
 app-fact-folder = Thư mục
-app-fact-size = Kích thước
 app-fact-modified = Ngày sửa đổi
 app-size-bytes = { $count } byte
 app-size-kb = { $size } KB
@@ -404,8 +398,8 @@ dialog-choose-picture = Chọn một hình ảnh
 usage-help =
     Cách dùng: Apochromatic [FILE]...
 
-    Xem và chỉnh sửa PDF và hình ảnh. Tệp được mở trong cửa sổ của Apochromatic đang
-    chạy, và Apochromatic sẽ khởi động nếu cần.
+    Trình xem mọi loại tệp. Tệp được mở trong cửa sổ của Apochromatic đang chạy,
+    và Apochromatic sẽ khởi động nếu cần.
 
     Tùy chọn:
       -h, --help     Hiển thị trợ giúp này
@@ -423,12 +417,10 @@ settings-text-editor = Trình soạn thảo văn bản
 settings-editor-font-system = Phông chữ độ rộng cố định của hệ thống
 settings-vim = Chuyển động Vim
 settings-vim-note = Sửa bằng các chế độ và câu lệnh của vim: Esc để về chế độ Normal, i để gõ, :w để lưu.
-settings-update-held = Bản cập nhật sẽ chờ đến khi phần đánh dấu được xuất hoặc cửa sổ của nó được đóng.
 
 settings-appearance-system = Hệ thống
 settings-appearance-light = Sáng
 settings-appearance-dark = Tối
-settings-fonts = Phông chữ
 settings-document-font = Markdown
 settings-document-font-note = Văn bản của tài liệu Markdown.
 settings-document-font-default = Mặc định
@@ -440,16 +432,13 @@ settings-system-accent-note = Màu sắc được tạo từ màu nhấn của h
 settings-system-accent-none = Hệ thống không có màu nhấn nên Apochromatic dùng màu được chọn bên dưới.
 settings-accent-chosen-note = Màu sắc được tạo từ màu được chọn bên dưới.
 settings-auto-hide = Ẩn thanh công cụ khi con trỏ rời đi
-settings-auto-hide-note = Thanh công cụ nổi phía trên tài liệu và trượt đi khi con trỏ ở ngoài cửa sổ.
+settings-auto-hide-note = Thanh công cụ nổi phía trên tài liệu và ẩn đi khi con trỏ ở ngoài cửa sổ.
 settings-animations = Hiệu ứng động
-settings-animations-note = Thanh và bảng trượt, hộp thoại phóng to và nút bấm nảy.
+settings-animations-note = Tài liệu lướt mượt khi bạn cuộn và thu phóng.
 settings-animations-reduced = Tắt khi hệ thống yêu cầu giảm chuyển động.
 settings-corner-radius = Bán kính góc
-settings-corner-radius-note = Cho hộp thoại và thanh công cụ nổi.
+settings-corner-radius-note = Dành cho hộp thoại.
 settings-corner-radius-value = { $radius } px
-settings-overlay = Độ trong suốt lớp phủ
-settings-overlay-note = Mức độ trang hiện xuyên qua thanh công cụ nổi.
-settings-overlay-value = { $percent }%
 settings-storage-signatures = Thư mục chữ ký
 settings-storage-versions = Thư mục lịch sử phiên bản
 settings-storage-bookmarks = Tệp dấu trang
@@ -568,6 +557,11 @@ image-file = Tệp
 image-format = Định dạng
 image-dimensions-label = Kích thước ảnh
 image-pixels = { $width } × { $height } pixel
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Ảnh đang hiển thị
+image-raw-camera = Ảnh xem trước của máy ảnh
+image-raw-developed = Xử lý từ RAW
 image-no-camera = Không có thông tin máy ảnh.
 image-location = Vị trí
 image-remove-location = Xóa thông tin vị trí
@@ -589,7 +583,6 @@ image-close-anyway = Vẫn đóng
 
 ## Markdown
 
-markdown-reading-stopped = việc đọc đã dừng
 markdown-read-failed = Apochromatic không thể đọc tệp này
 markdown-draw-failed = Không thể vẽ tài liệu
 markdown-export-size = Toàn bộ tài liệu, { $width } × { $height } pixel
@@ -645,6 +638,55 @@ markdown-words = Số từ
 markdown-lines = Số dòng
 markdown-pictures = Hình ảnh
 
+## Spreadsheet window
+
+sheet-rows = { $count ->
+   *[other] { $shown } hàng
+}
+sheet-rows-estimate = khoảng { $shown } hàng
+sheet-selection-size = Đã chọn { $rows_text } × { $columns_text }
+sheet-sum = Tổng { $value }
+sheet-average = Trung bình { $value }
+sheet-row-bubble = Hàng { $row }
+sheet-search = Tìm kiếm
+sheet-searching = Đang tìm kiếm…
+sheet-not-found = Không tìm thấy
+sheet-match = { $current } trên { $total }
+sheet-match-more = { $current } trên { $total }+
+sheet-copy-too-much = Vùng chọn quá lớn để sao chép một lần. Hãy chọn tối đa { $limit } ô.
+sheet-copy-failed = Không thể sao chép: { $error }
+sheet-read-failed = Apochromatic không thể đọc bảng tính này
+sheet-changed = Tệp đã thay đổi
+sheet-changed-detail = Một chương trình khác đã thay đổi tệp khi tệp đang mở. Hãy tải lại để xem nội dung mới.
+sheet-reload = Tải lại
+sheet-go-to = Đi tới ô hoặc hàng
+sheet-smaller = Nhỏ hơn
+sheet-larger = Lớn hơn
+sheet-zoom = { $percent }%
+sheet-actual-size = Kích thước thực
+sheet-open-as-text = Mở dưới dạng văn bản
+sheet-settings = Cài đặt
+sheet-export-csv = Xuất dưới dạng CSV…
+sheet-exporting = Đang xuất { $percent }%
+sheet-export-same-file = hãy chọn tên khác; trang tính đang được đọc từ tệp này
+sheet-export-too-long = có ô chứa nhiều văn bản hơn mức có thể ghi
+sheet-cell-empty = Ô này trống
+sheet-cell-clipped = Chỉ hiển thị { $count } ký tự đầu tiên. Khi sao chép sẽ lấy toàn bộ.
+sheet-cell-value = Giá trị được lưu
+sheet-cell-formula = Công thức
+sheet-chart = Trang tính này là một biểu đồ
+sheet-chart-detail = Apochromatic hiển thị các ô của sổ làm việc, không hiển thị biểu đồ.
+sheet-cut-off = Tệp bị hỏng: không thể đọc các hàng tiếp theo
+sheet-missing = Không hiển thị: { $list }
+sheet-missing-charts = { $count } biểu đồ
+sheet-missing-pictures = { $count } hình ảnh
+sheet-missing-shapes = { $count } hình dạng
+sheet-missing-comments = { $count } nhận xét
+sheet-missing-conditional = định dạng có điều kiện
+sheet-missing-sparklines = biểu đồ thu nhỏ
+sheet-missing-table-colors = màu bảng
+sheet-missing-sheets = { $count } trang tính ẩn
+
 ## Text editor
 
 editor-text = Văn bản
@@ -656,6 +698,7 @@ editor-vim-visual-line = DÒNG VISUAL
 editor-vim-unknown = Không phải là câu lệnh của trình soạn thảo: { $command }
 editor-vim-not-found = Không tìm thấy: { $text }
 editor-too-large = Tệp này quá lớn để mở dưới dạng văn bản.
+editor-read-only = Chỉ đọc: có dòng quá dài để chỉnh sửa
 editor-changed-elsewhere = Một ứng dụng khác đã thay đổi tệp này. Khi được lưu, các chỉnh sửa của bạn sẽ thay thế văn bản của tệp; văn bản trước đó được giữ trong “Khôi phục về”.
 editor-save-failed = Không thể lưu tệp: { $error }
 editor-keep-failed = Không thể giữ phiên bản trước của tệp: { $error }

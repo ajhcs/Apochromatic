@@ -25,10 +25,8 @@ common-save = 保存
 
 settings-title = 設定
 settings-appearance = 外観
-settings-colors = カラー
 settings-windows = ウインドウ
 settings-default-app = デフォルトのアプリ
-settings-default-app-label = Apochromaticでファイルを開く
 settings-default-app-note = PDF、画像、SVG図形、MarkdownファイルをApochromaticで開くようにします。
 settings-default-app-note-windows = Windowsでは、デフォルトのアプリはWindowsの設定でのみ選べます。ここからその設定のApochromaticのページを開きます。
 settings-default-app-note-macos = macOSは種類ごとに確認を求めます: PDF、PNG、JPEG、HEIC、GIF、TIFF、WebP、AVIF。
@@ -59,8 +57,6 @@ markup-notation-circle = 円
 markup-notation-box = 枠
 markup-tool-shapes = 図形
 markup-tool-text-box = テキストボックス
-# The button that opens the menu of highlight, underline and strikethrough.
-markup-tool-highlight = ハイライト
 markup-tool-note = メモ
 # Opens the menu of saved signatures (a verb).
 markup-tool-sign = 署名
@@ -261,7 +257,6 @@ pdf-search-match-more = { $current }/{ $total }+
 # Inspector: section headings.
 pdf-inspector-file = ファイル
 pdf-inspector-document = 書類
-pdf-inspector-pages = ページ
 # Inspector: fact labels and values.
 pdf-inspector-title = タイトル
 pdf-inspector-author = 作成者
@@ -370,7 +365,7 @@ pages-export-stopped = 書き出しが中断されました
 ## Start window
 
 # Under the app name in a window with no file open.
-app-start-hint = PDF、画像、SVG、Markdownファイルを開くか、ドロップしてください。
+app-start-hint = ファイルを開くか、ここにドロップしてください。
 app-start-open = ファイルを開く
 app-start-practice = マークアップを試す
 app-start-practice-tip = サンプルPDFで練習する
@@ -404,9 +399,7 @@ app-toolbar-more = その他
 ## File facts
 
 # Labels in a file's inspector.
-app-fact-name = 名前
 app-fact-folder = フォルダ
-app-fact-size = サイズ
 app-fact-modified = 変更日
 # File sizes; $size is a number such as 1.5 or 73.
 app-size-bytes = { $count }バイト
@@ -467,8 +460,8 @@ dialog-choose-picture = 画像を選択
 usage-help =
     使い方：Apochromatic [FILE]...
 
-    PDFと画像を表示・編集します。ファイルは実行中のApochromaticのウインドウで
-    開きます。Apochromaticが起動していない場合は起動します。
+    万能ファイルビューア。ファイルは実行中のApochromaticのウインドウで開きます。
+    Apochromaticが起動していない場合は起動します。
 
     オプション：
       -h, --help     このヘルプを表示
@@ -494,12 +487,10 @@ settings-editor-font-system = システムの等幅フォント
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Vimモーション
 settings-vim-note = Vimのモードとコマンドで編集します：Escでノーマルモード、iで入力、:wで保存。
-settings-update-held = マークアップを書き出すか、そのウインドウを閉じるまで、アップデートは待機します。
 
 settings-appearance-system = システム
 settings-appearance-light = ライト
 settings-appearance-dark = ダーク
-settings-fonts = フォント
 settings-document-font = Markdown
 settings-document-font-note = Markdown文書の本文。
 settings-document-font-default = デフォルト
@@ -512,17 +503,14 @@ settings-system-accent-note = システムのアクセントカラーからカ�
 settings-system-accent-none = システムにアクセントカラーがないため、Apochromaticは下で選択したカラーを使用しています。
 settings-accent-chosen-note = 下で選択したカラーからカラーを作成しています。
 settings-auto-hide = ポインタが離れたらツールバーを隠す
-settings-auto-hide-note = ツールバーは書類の上に浮かび、ポインタがウインドウの外にあるあいだはスライドして隠れます。
+settings-auto-hide-note = ツールバーは書類の上に浮かび、ポインタがウインドウの外にあるあいだは隠れます。
 settings-animations = アニメーション
-settings-animations-note = バーやパネルのスライド、ダイアログの拡大、弾むボタン。
+settings-animations-note = スクロールや拡大縮小のとき、書類がなめらかに動きます。
 settings-animations-reduced = システムで動きを減らす設定がオンのあいだはオフになります。
 settings-corner-radius = 角の半径
-settings-corner-radius-note = ダイアログとフローティングツールバーに適用されます。
+settings-corner-radius-note = ダイアログに適用されます。
 # $radius is a whole number of pixels.
 settings-corner-radius-value = { $radius } px
-settings-overlay = オーバーレイの透明度
-settings-overlay-note = フローティングツールバー越しにページが透けて見える度合いです。
-settings-overlay-value = { $percent }%
 settings-storage-signatures = 署名フォルダ
 settings-storage-versions = バージョン履歴フォルダ
 settings-storage-bookmarks = ブックマークファイル
@@ -670,6 +658,11 @@ image-file = ファイル
 image-format = フォーマット
 image-dimensions-label = 寸法
 image-pixels = { $width } × { $height }ピクセル
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = 表示中の画像
+image-raw-camera = カメラのプレビュー
+image-raw-developed = RAWから現像
 image-no-camera = カメラ情報はありません。
 image-location = 位置情報
 image-remove-location = 位置情報を削除
@@ -693,8 +686,6 @@ image-close-anyway = このまま閉じる
 
 ## Markdown
 
-# Shown if reading the file ends unexpectedly.
-markdown-reading-stopped = 読み込みが中断されました
 markdown-read-failed = Apochromaticではこのファイルを読み込めません
 markdown-draw-failed = 書類を描画できませんでした
 # Under the export's size choices.
@@ -757,6 +748,71 @@ markdown-words = 単語数
 markdown-lines = 行数
 markdown-pictures = 画像
 
+## Spreadsheet window
+
+sheet-rows =
+    { $count ->
+       *[other] { $shown }行
+    }
+sheet-rows-estimate = 約{ $shown }行
+sheet-selection-size = { $rows_text } × { $columns_text }を選択中
+sheet-sum = 合計 { $value }
+sheet-average = 平均 { $value }
+sheet-row-bubble = { $row }行目
+sheet-search = 検索
+sheet-searching = 検索中…
+sheet-not-found = 見つかりません
+sheet-match = { $current }/{ $total }
+sheet-match-more = { $current }/{ $total }+
+sheet-copy-too-much = 一度にコピーできる量を超えています。{ $limit }セル以内で選択してください。
+sheet-copy-failed = コピーできませんでした：{ $error }
+sheet-read-failed = Apochromaticではこのスプレッドシートを読み込めません
+sheet-changed = ファイルが変更されました
+sheet-changed-detail = 開いている間に別のプログラムがこのファイルを変更しました。新しい内容を表示するには、再読み込みしてください。
+sheet-reload = 再読み込み
+sheet-go-to = セルまたは行へ移動
+sheet-smaller = 縮小
+sheet-larger = 拡大
+sheet-zoom = { $percent }%
+sheet-actual-size = 実際のサイズ
+sheet-open-as-text = テキストとして開く
+sheet-settings = 設定
+sheet-export-csv = CSVとして書き出す…
+sheet-exporting = 書き出し中 { $percent }%
+sheet-export-same-file = 別の名前を選んでください。シートはこのファイルから読み込まれています
+sheet-export-too-long = 書き込める量を超えるテキストを含むセルがあります
+sheet-cell-empty = このセルは空です
+sheet-cell-clipped = 最初の{ $count }文字だけを表示しています。コピーするとすべての文字が含まれます。
+sheet-cell-value = 格納されている値
+sheet-cell-formula = 数式
+sheet-chart = このシートはグラフです
+sheet-chart-detail = Apochromaticはブックのセルを表示しますが、グラフは表示しません。
+sheet-cut-off = ファイルが破損しています。以降の行は読み取れません
+sheet-missing = 表示されない項目：{ $list }
+sheet-missing-charts =
+    { $count ->
+       *[other] グラフ{ $count }個
+    }
+sheet-missing-pictures =
+    { $count ->
+       *[other] 画像{ $count }個
+    }
+sheet-missing-shapes =
+    { $count ->
+       *[other] 図形{ $count }個
+    }
+sheet-missing-comments =
+    { $count ->
+       *[other] コメント{ $count }件
+    }
+sheet-missing-conditional = 条件付き書式
+sheet-missing-sparklines = スパークライン
+sheet-missing-table-colors = テーブルの色
+sheet-missing-sheets =
+    { $count ->
+       *[other] 非表示のシート{ $count }枚
+    }
+
 ## Text editor
 # Text files open in the editor, and Markdown's source can be edited.
 # Edits are saved a moment after the typing stops.
@@ -774,6 +830,7 @@ editor-vim-visual-line = ビジュアル 行
 editor-vim-unknown = エディタのコマンドではありません：{ $command }
 editor-vim-not-found = 見つかりません：{ $text }
 editor-too-large = このファイルは大きすぎるため、テキストとして開けません。
+editor-read-only = 読み取り専用: 編集するには長すぎる行があります
 editor-changed-elsewhere = 別のアプリがこのファイルを変更しました。保存すると、編集内容でそのテキストが置き換えられます。元のテキストは「バージョンを戻す」に保持されます。
 editor-save-failed = ファイルを保存できませんでした：{ $error }
 editor-keep-failed = ファイルの以前のバージョンを保持できませんでした：{ $error }

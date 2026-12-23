@@ -1,0 +1,272 @@
+%!PS-Adobe-3.0 Resource-ProcSet
+%%Title: CIDInit
+%%Creator: stet
+%%VMusage: 4000 200
+%%EndComments
+
+% CIDInit ProcSet - provides CMap construction operators
+% Used by CID-keyed font infrastructure (Adobe CMap files, CUPS output, etc.)
+
+<<
+    /Title (CID Init)
+    /Version 1.0
+    /Revision 0
+
+    % ---- CMap construction operators ----
+
+    /begincmap {
+        % Mark start of CMap definition
+        % The CMap dict should already be on the dict stack
+    } bind
+
+    /endcmap {
+        % Finalize the CMap
+        .joinfonts
+        .joinmappings
+        % Build a CodeMap array from collected mappings if not already present
+        currentdict /CIDCharMappings known
+        currentdict /CIDRangeMappings known or
+        currentdict /BFCharMappings known or
+        currentdict /BFRangeMappings known or {
+            % Collect all mappings into a single CodeMap array
+            [
+                currentdict /CIDCharMappings known {
+                    currentdict /CIDCharMappings get aload pop
+                } if
+                currentdict /CIDRangeMappings known {
+                    currentdict /CIDRangeMappings get aload pop
+                } if
+                currentdict /BFCharMappings known {
+                    currentdict /BFCharMappings get aload pop
+                } if
+                currentdict /BFRangeMappings known {
+                    currentdict /BFRangeMappings get aload pop
+                } if
+            ]
+            currentdict exch /CodeMap exch put
+        } if
+    } bind
+
+    % arr key .appendmappings -
+    % A CMap writes its entries in blocks of at most 100, and each block adds
+    % to the ones before it. The blocks are kept in order under key in the
+    % CMap's .MappingBlocks, and endcmap joins each key's blocks once
+    % (.joinmappings): copying every earlier block at each block left a large
+    % CMap's discarded copies in VM, tens of megabytes for UniJIS-UCS2-H.
+    /.appendmappings {
+        currentdict /.MappingBlocks known not {
+            currentdict /.MappingBlocks 8 dict put
+        } if
+        currentdict /.MappingBlocks get
+        dup 2 index known not { dup 2 index 8 dict put } if
+        exch get
+        dup length 3 -1 roll put
+    } bind
+
+    % arr key .appendfontmappings -
+    % .appendmappings for a block of character mappings, which also notes
+    % the font number usefont last set (0 if none) as the block's font, under
+    % key in the CMap's .MappingFontBlocks.
+    /.appendfontmappings {
+        currentdict /.MappingFontBlocks known not {
+            currentdict /.MappingFontBlocks 8 dict put
+        } if
+        currentdict /.MappingFontBlocks get
+        dup 2 index known not { dup 2 index 8 dict put } if
+        1 index get
+        dup length
+        currentdict /CurrentFontNum known {
+            currentdict /CurrentFontNum get
+        } {
+            0
+        } ifelse
+        put
+        .appendmappings
+    } bind
+
+    % - .joinfonts -
+    % For each key whose blocks are not all font 0, put under that key in the
+    % CMap's .MappingFonts an array of (length font) pairs, one per block in
+    % order: the next length elements of the joined mappings belong to that
+    % font. Remove .MappingFontBlocks. Runs before .joinmappings, which
+    % removes the blocks this reads the lengths of.
+    /.joinfonts {
+        currentdict /.MappingFontBlocks known {
+            currentdict 8 dict begin
+                /cmap exch def
+                /blocks cmap /.MappingBlocks get def
+                cmap /.MappingFontBlocks get {
+                    /fonts exch def
+                    /key exch def
+                    false fonts { exch pop 0 ne or } forall {
+                        /runs fonts length 2 mul array def
+                        0 1 fonts length 1 sub {
+                            /i exch def
+                            runs i 2 mul blocks key get i get length put
+                            runs i 2 mul 1 add fonts i get put
+                        } for
+                        cmap /.MappingFonts known not {
+                            cmap /.MappingFonts 8 dict put
+                        } if
+                        cmap /.MappingFonts get key runs put
+                    } if
+                } forall
+                cmap /.MappingFontBlocks undef
+            end
+        } if
+    } bind
+
+    % - .joinmappings -
+    % Put under each key .appendmappings kept blocks for one array of all of
+    % them, in order, and remove .MappingBlocks.
+    /.joinmappings {
+        currentdict /.MappingBlocks known {
+            currentdict /.MappingBlocks get {
+                % key blocks
+                dup 0 exch { exch pop length add } forall
+                array 0
+                % key blocks joined offset
+                0 1 4 index length 1 sub {
+                    3 index exch get
+                    3 copy putinterval
+                    length add
+                } for
+                pop exch pop
+                currentdict 3 1 roll put
+            } forall
+            currentdict /.MappingBlocks undef
+        } if
+    } bind
+
+    /begincodespacerange {
+        % n begincodespacerange -
+        /.codespacecount exch def
+    } bind
+
+    /endcodespacerange {
+        % lo1 hi1 ... lon hin endcodespacerange -
+        % Collect n pairs into CodeSpaceRange array
+        .codespacecount 2 mul array astore
+        /CodeSpaceRange .appendmappings
+    } bind
+
+    /usefont {
+        % fontnum usefont -
+        currentdict exch /CurrentFontNum exch put
+    } bind
+
+    /begincidchar {
+        % n begincidchar -
+        /.cidcharcount exch def
+    } bind
+
+    /endcidchar {
+        % src1 dst1 ... srcn dstn endcidchar -
+        .cidcharcount 2 mul array astore
+        /CIDCharMappings .appendfontmappings
+    } bind
+
+    /begincidrange {
+        % n begincidrange -
+        /.cidrangecount exch def
+    } bind
+
+    /endcidrange {
+        % srclo1 srchi1 dstcid1 ... srclon srhin dstcidn endcidrange -
+        .cidrangecount 3 mul array astore
+        /CIDRangeMappings .appendfontmappings
+    } bind
+
+    /beginbfchar {
+        % n beginbfchar -
+        /.bfcharcount exch def
+    } bind
+
+    /endbfchar {
+        % src1 dst1 ... srcn dstn endbfchar -
+        .bfcharcount 2 mul array astore
+        /BFCharMappings .appendfontmappings
+    } bind
+
+    /beginbfrange {
+        % n beginbfrange -
+        /.bfrangecount exch def
+    } bind
+
+    /endbfrange {
+        % srclo1 srchi1 dst1 ... srclon srhin dstn endbfrange -
+        .bfrangecount 3 mul array astore
+        /BFRangeMappings .appendfontmappings
+    } bind
+
+    /beginnotdefchar {
+        % n beginnotdefchar -
+        /.notdefcharcount exch def
+    } bind
+
+    /endnotdefchar {
+        % src1 dst1 ... srcn dstn endnotdefchar -
+        .notdefcharcount 2 mul array astore
+        /NotDefCharMappings .appendfontmappings
+    } bind
+
+    /beginnotdefrange {
+        % n beginnotdefrange -
+        /.notdefrangecount exch def
+    } bind
+
+    /endnotdefrange {
+        % srclo1 srchi1 dst1 ... srclon srhin dstn endnotdefrange -
+        .notdefrangecount 3 mul array astore
+        /NotDefRangeMappings .appendfontmappings
+    } bind
+
+    /beginusematrix {
+        % fontnum beginusematrix -
+        /.usematrixfontnum exch def
+    } bind
+
+    /endusematrix {
+        % matrix endusematrix -
+        % composefont makes the font from its matrix in .FontMatrices.
+        .fontmatrices .usematrixfontnum 3 -1 roll put
+    } bind
+
+    % - .fontmatrices dict
+    % The CMap's .FontMatrices: the usematrix matrix of each font number that
+    % has one.
+    /.fontmatrices {
+        currentdict /.FontMatrices known not {
+            currentdict /.FontMatrices 4 dict put
+        } if
+        currentdict /.FontMatrices get
+    } bind
+
+    /usecmap {
+        % name usecmap -
+        % The parent's mappings are read through UseCMap. Its matrices are
+        % copied, so that a later usematrix here changes this CMap's only.
+        /CMap findresource
+        dup /.FontMatrices known {
+            dup /.FontMatrices get {
+                .fontmatrices 3 1 roll put
+            } forall
+        } if
+        currentdict exch /UseCMap exch put
+    } bind
+
+    /StartData {
+        % (Binary)|(Hex) datalength StartData -
+        %   currentdict is the CIDFont dictionary being built.
+        % .cid_startdata reads the glyph data out of the current file: the
+        % CID map, subroutines and Type 1 charstrings the glyphs are built
+        % from. Reading it is not optional either way: the blob is inline in
+        % the source, so anything left unread reaches the scanner.
+        .cid_startdata /GlyphData exch def
+        /SubrCache 10 dict def
+        CIDFontName currentdict /CIDFont defineresource pop
+        end     % the CIDFont dictionary
+        end     % the CIDInit ProcSet dictionary
+    } bind
+
+>> % CIDInit ProcSet dictionary

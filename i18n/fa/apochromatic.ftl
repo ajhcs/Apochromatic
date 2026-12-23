@@ -25,10 +25,8 @@ common-save = ذخیره
 
 settings-title = تنظیمات
 settings-appearance = ظاهر
-settings-colors = رنگ‌ها
 settings-windows = پنجره‌ها
 settings-default-app = برنامهٔ پیش‌فرض
-settings-default-app-label = باز کردن فایل‌ها با Apochromatic
 settings-default-app-note = Apochromatic را برنامه‌ای کنید که PDFها، تصاویر، طرح‌های SVG و فایل‌های Markdown را باز می‌کند.
 settings-default-app-note-windows = Windows انتخاب برنامه‌های پیش‌فرض را فقط در تنظیمات خودش ممکن می‌کند. این کار صفحهٔ Apochromatic را آنجا باز می‌کند.
 settings-default-app-note-macos = macOS برای هر نوع تأیید می‌خواهد: PDF، PNG، JPEG، HEIC، GIF، TIFF، WebP و AVIF.
@@ -59,8 +57,6 @@ markup-notation-circle = دایره
 markup-notation-box = کادر
 markup-tool-shapes = شکل‌ها
 markup-tool-text-box = کادر متن
-# The button that opens the menu of highlight, underline and strikethrough.
-markup-tool-highlight = برجسته‌سازی
 markup-tool-note = یادداشت
 # Opens the menu of saved signatures (a verb).
 markup-tool-sign = امضا
@@ -264,7 +260,6 @@ pdf-search-match-more = { $current } از { $total }+
 # Inspector: section headings.
 pdf-inspector-file = پرونده
 pdf-inspector-document = سند
-pdf-inspector-pages = صفحه‌ها
 # Inspector: fact labels and values.
 pdf-inspector-title = عنوان
 pdf-inspector-author = نویسنده
@@ -397,7 +392,7 @@ pages-export-stopped = صادر کردن متوقف شد
 ## Start window
 
 # Under the app name in a window with no file open.
-app-start-hint = یک پروندهٔ PDF، تصویر، SVG یا Markdown را باز کنید یا اینجا رها کنید.
+app-start-hint = پرونده‌ای را باز کنید یا اینجا رها کنید.
 app-start-open = باز کردن پرونده
 app-start-practice = تمرین حاشیه‌نویسی
 app-start-practice-tip = روی یک PDF نمونه تمرین کنید
@@ -431,9 +426,7 @@ app-toolbar-more = بیشتر
 ## File facts
 
 # Labels in a file's inspector.
-app-fact-name = نام
 app-fact-folder = پوشه
-app-fact-size = اندازه
 app-fact-modified = تاریخ تغییر
 # File sizes; $size is a number such as 1.5 or 73.
 app-size-bytes = { $count } بایت
@@ -494,7 +487,7 @@ dialog-choose-picture = یک تصویر انتخاب کنید
 usage-help =
     کاربرد: Apochromatic [FILE]...
 
-    مشاهده و ویرایش PDFها و تصویرها. پرونده‌ها در پنجره‌های Apochromatic در حال اجرا
+    نمایشگر همهٔ انواع فایل. پرونده‌ها در پنجره‌های Apochromatic در حال اجرا
     باز می‌شوند و اگر Apochromatic در حال اجرا نباشد، اجرا می‌شود.
 
     گزینه‌ها:
@@ -521,12 +514,10 @@ settings-editor-font-system = قلم هم‌عرض سیستم
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = حرکت‌های Vim
 settings-vim-note = با حالت‌ها و فرمان‌های Vim ویرایش کنید: Esc برای حالت عادی، i برای نوشتن، ‎:w برای ذخیره.
-settings-update-held = به‌روزرسانی تا صادر شدن حاشیه‌نویسی یا بسته شدن پنجره‌اش صبر می‌کند.
 
 settings-appearance-system = سیستم
 settings-appearance-light = روشن
 settings-appearance-dark = تیره
-settings-fonts = قلم‌ها
 settings-document-font = Markdown
 settings-document-font-note = متن سندهای Markdown.
 settings-document-font-default = پیش‌فرض
@@ -539,17 +530,14 @@ settings-system-accent-note = رنگ‌ها از رنگ تأکیدی سیستم 
 settings-system-accent-none = سیستم رنگ تأکیدی ندارد، پس Apochromatic از رنگ انتخاب‌شده در پایین استفاده می‌کند.
 settings-accent-chosen-note = رنگ‌ها از رنگ انتخاب‌شده در پایین ساخته می‌شوند.
 settings-auto-hide = پنهان کردن نوار ابزار هنگام خروج نشانگر
-settings-auto-hide-note = نوار ابزار روی سند شناور است و وقتی نشانگر بیرون از پنجره باشد، کنار می‌رود.
+settings-auto-hide-note = نوار ابزار روی سند شناور است و وقتی نشانگر بیرون از پنجره باشد، پنهان می‌شود.
 settings-animations = پویانمایی‌ها
-settings-animations-note = نوارها و پنل‌های لغزان، پنجره‌های گفتگوی بازشونده و دکمه‌های فنری.
+settings-animations-note = سندها هنگام پیمایش و بزرگ‌نمایی نرم حرکت می‌کنند.
 settings-animations-reduced = وقتی سیستم کاهش حرکت را درخواست کند، خاموش است.
 settings-corner-radius = شعاع گوشه‌ها
-settings-corner-radius-note = برای پنجره‌های گفتگو و نوار ابزار شناور.
+settings-corner-radius-note = برای پنجره‌های گفتگو.
 # $radius is a whole number of pixels.
 settings-corner-radius-value = { $radius } پیکسل
-settings-overlay = شفافیت روکش
-settings-overlay-note = چه مقدار از صفحه از پشت نوار ابزار شناور دیده شود.
-settings-overlay-value = { $percent }%
 settings-storage-signatures = پوشهٔ امضاها
 settings-storage-versions = پوشهٔ تاریخچهٔ نسخه‌ها
 settings-storage-bookmarks = پروندهٔ نشانک‌ها
@@ -697,6 +685,11 @@ image-file = پرونده
 image-format = قالب
 image-dimensions-label = ابعاد
 image-pixels = { $width } × { $height } پیکسل
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = تصویر نمایش‌داده‌شده
+image-raw-camera = پیش‌نمایش دوربین
+image-raw-developed = ظاهرشده از RAW
 image-no-camera = اطلاعاتی از دوربین وجود ندارد.
 image-location = مکان
 image-remove-location = حذف اطلاعات مکان
@@ -723,8 +716,6 @@ image-close-anyway = در هر حال بسته شود
 
 ## Markdown
 
-# Shown if reading the file ends unexpectedly.
-markdown-reading-stopped = خواندن متوقف شد
 markdown-read-failed = Apochromatic نمی‌تواند این پرونده را بخواند
 markdown-draw-failed = ترسیم سند ممکن نشد
 # Under the export's size choices.
@@ -787,6 +778,71 @@ markdown-words = واژه‌ها
 markdown-lines = خط‌ها
 markdown-pictures = تصویرها
 
+## Spreadsheet window
+
+sheet-rows = { $count ->
+    [one] { $shown } سطر
+   *[other] { $shown } سطر
+}
+sheet-rows-estimate = حدود { $shown } سطر
+sheet-selection-size = { $rows_text } × { $columns_text } انتخاب شده
+sheet-sum = مجموع { $value }
+sheet-average = میانگین { $value }
+sheet-row-bubble = سطر { $row }
+sheet-search = جستجو
+sheet-searching = در حال جستجو…
+sheet-not-found = پیدا نشد
+sheet-match = { $current } از { $total }
+sheet-match-more = { $current } از { $total }+
+sheet-copy-too-much = این بیش از مقداری است که یک‌جا کپی می‌شود. حداکثر { $limit } سلول انتخاب کنید.
+sheet-copy-failed = کپی ممکن نشد: { $error }
+sheet-read-failed = Apochromatic نمی‌تواند این صفحه‌گسترده را بخواند
+sheet-changed = پرونده تغییر کرد
+sheet-changed-detail = برنامهٔ دیگری آن را هنگامی که باز بود تغییر داد. برای دیدن محتوای تازه، دوباره بارگذاری‌اش کنید.
+sheet-reload = بارگذاری دوباره
+sheet-go-to = رفتن به سلول یا سطر
+sheet-smaller = کوچک‌تر
+sheet-larger = بزرگ‌تر
+sheet-zoom = { $percent }%
+sheet-actual-size = اندازهٔ واقعی
+sheet-open-as-text = باز کردن به‌صورت متن
+sheet-settings = تنظیمات
+sheet-export-csv = صادر کردن به‌صورت CSV…
+sheet-exporting = در حال صادر کردن { $percent }%
+sheet-export-same-file = نام دیگری انتخاب کنید؛ کاربرگ از همین پرونده خوانده می‌شود
+sheet-export-too-long = متن یکی از سلول‌ها بیش از آن است که بتوان نوشت
+sheet-cell-empty = این سلول خالی است
+sheet-cell-clipped = فقط { $count } نویسهٔ اول نشان داده می‌شود. با کپی کردن، همهٔ آن‌ها کپی می‌شوند.
+sheet-cell-value = مقدار ذخیره‌شده
+sheet-cell-formula = فرمول
+sheet-chart = این کاربرگ یک نمودار است
+sheet-chart-detail = Apochromatic سلول‌های کارپوشه را نشان می‌دهد، نه نمودارهایش را.
+sheet-cut-off = فایل آسیب دیده است: ردیف‌های بعدی خوانده نمی‌شوند
+sheet-missing = نشان داده نشده: { $list }
+sheet-missing-charts = { $count ->
+    [one] { $count } نمودار
+   *[other] { $count } نمودار
+}
+sheet-missing-pictures = { $count ->
+    [one] { $count } تصویر
+   *[other] { $count } تصویر
+}
+sheet-missing-shapes = { $count ->
+    [one] { $count } شکل
+   *[other] { $count } شکل
+}
+sheet-missing-comments = { $count ->
+    [one] { $count } توضیح
+   *[other] { $count } توضیح
+}
+sheet-missing-conditional = قالب‌بندی شرطی
+sheet-missing-sparklines = نمودارهای خطی کوچک
+sheet-missing-table-colors = رنگ‌های جدول
+sheet-missing-sheets = { $count ->
+    [one] { $count } کاربرگ پنهان
+   *[other] { $count } کاربرگ پنهان
+}
+
 ## Text editor
 # Text files open in the editor, and Markdown's source can be edited.
 # Edits are saved a moment after the typing stops.
@@ -804,6 +860,7 @@ editor-vim-visual-line = VISUAL LINE
 editor-vim-unknown = فرمان ویرایشگر نیست: { $command }
 editor-vim-not-found = پیدا نشد: { $text }
 editor-too-large = این پرونده بزرگ‌تر از آن است که به‌صورت متن باز شود.
+editor-read-only = فقط خواندنی: یک خط برای ویرایش بیش از حد بلند است
 editor-changed-elsewhere = برنامهٔ دیگری این پرونده را تغییر داد. هنگام ذخیره، ویرایش‌های شما جای متن آن را می‌گیرند؛ متن قبلی‌اش در «بازگشت به» نگه داشته می‌شود.
 editor-save-failed = ذخیرهٔ پرونده ممکن نشد: { $error }
 editor-keep-failed = نگه‌داشتن نسخهٔ قبلی پرونده ممکن نشد: { $error }

@@ -33,10 +33,8 @@ common-save = सहेजें
 
 settings-title = सेटिंग्स
 settings-appearance = दिखावट
-settings-colors = रंग
 settings-windows = विंडो
 settings-default-app = डिफ़ॉल्ट ऐप
-settings-default-app-label = फ़ाइलें Apochromatic से खोलें
 settings-default-app-note = Apochromatic को वह ऐप बनाएँ जो PDF, चित्र, SVG ड्रॉइंग और Markdown फ़ाइलें खोलता है।
 settings-default-app-note-windows = Windows डिफ़ॉल्ट ऐप केवल अपनी सेटिंग्स में चुनने देता है। यह वहाँ Apochromatic का पृष्ठ खोलता है।
 settings-default-app-note-macos = macOS हर प्रकार की पुष्टि माँगता है: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP और AVIF।
@@ -67,8 +65,6 @@ markup-notation-circle = वृत्त
 markup-notation-box = बॉक्स
 markup-tool-shapes = आकृतियाँ
 markup-tool-text-box = टेक्स्ट बॉक्स
-# The button that opens the menu of highlight, underline and strikethrough.
-markup-tool-highlight = हाइलाइट करें
 markup-tool-note = नोट
 # Opens the menu of saved signatures (a verb).
 markup-tool-sign = हस्ताक्षर करें
@@ -272,7 +268,6 @@ pdf-search-match-more = { $total }+ में से { $current }
 # Inspector: section headings.
 pdf-inspector-file = फ़ाइल
 pdf-inspector-document = दस्तावेज़
-pdf-inspector-pages = पृष्ठ
 # Inspector: fact labels and values.
 pdf-inspector-title = शीर्षक
 pdf-inspector-author = लेखक
@@ -405,7 +400,7 @@ pages-export-stopped = एक्सपोर्ट करना रुक गय
 ## Start window
 
 # Under the app name in a window with no file open.
-app-start-hint = कोई PDF, छवि, SVG या Markdown फ़ाइल खोलें या यहाँ छोड़ें।
+app-start-hint = कोई फ़ाइल खोलें या यहाँ छोड़ें।
 app-start-open = फ़ाइल खोलें
 app-start-practice = मार्कअप आज़माएँ
 app-start-practice-tip = नमूना PDF पर अभ्यास करें
@@ -439,9 +434,7 @@ app-toolbar-more = अधिक
 ## File facts
 
 # Labels in a file's inspector.
-app-fact-name = नाम
 app-fact-folder = फ़ोल्डर
-app-fact-size = आकार
 app-fact-modified = संशोधित
 # File sizes; $size is a number such as 1.5 or 73.
 app-size-bytes = { $count } बाइट
@@ -502,7 +495,7 @@ dialog-choose-picture = एक छवि चुनें
 usage-help =
     उपयोग: Apochromatic [FILE]...
 
-    PDF और छवियाँ देखें और संपादित करें। फ़ाइलें चल रहे Apochromatic की विंडो में
+    हर तरह की फ़ाइलों का व्यूअर। फ़ाइलें चल रहे Apochromatic की विंडो में
     खुलती हैं, जो ज़रूरत पड़ने पर शुरू हो जाता है।
 
     विकल्प:
@@ -529,12 +522,10 @@ settings-editor-font-system = सिस्टम का निश्चित �
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Vim मोशन
 settings-vim-note = Vim के मोड और कमांड से संपादित करें: सामान्य मोड के लिए Esc, टाइप करने के लिए i, सहेजने के लिए :w।
-settings-update-held = मार्कअप एक्सपोर्ट होने या उसकी विंडो बंद होने तक अपडेट रुका रहेगा।
 
 settings-appearance-system = सिस्टम
 settings-appearance-light = लाइट
 settings-appearance-dark = डार्क
-settings-fonts = फ़ॉन्ट
 settings-document-font = Markdown
 settings-document-font-note = Markdown दस्तावेज़ों का टेक्स्ट।
 settings-document-font-default = डिफ़ॉल्ट
@@ -547,17 +538,14 @@ settings-system-accent-note = रंग सिस्टम के एक्स�
 settings-system-accent-none = सिस्टम में कोई एक्सेंट रंग नहीं है, इसलिए Apochromatic नीचे चुने गए रंग का उपयोग करता है।
 settings-accent-chosen-note = रंग नीचे चुने गए रंग से बनाए जाते हैं।
 settings-auto-hide = पॉइंटर हटने पर टूलबार छिपाएँ
-settings-auto-hide-note = टूलबार दस्तावेज़ के ऊपर तैरता है और पॉइंटर के विंडो से बाहर रहने पर खिसककर हट जाता है।
+settings-auto-hide-note = टूलबार दस्तावेज़ के ऊपर तैरता है और पॉइंटर के विंडो से बाहर रहने पर छिप जाता है।
 settings-animations = एनिमेशन
-settings-animations-note = खिसकते बार और पैनल, बढ़ते डायलॉग और उछलते बटन।
+settings-animations-note = स्क्रॉल और ज़ूम करते समय दस्तावेज़ सहजता से सरकते हैं।
 settings-animations-reduced = जब सिस्टम कम गति माँगता है, तब बंद रहता है।
 settings-corner-radius = कोने की त्रिज्या
-settings-corner-radius-note = डायलॉग और तैरते टूलबार के लिए।
+settings-corner-radius-note = डायलॉग के लिए।
 # $radius is a whole number of pixels.
 settings-corner-radius-value = { $radius } px
-settings-overlay = ओवरले पारदर्शिता
-settings-overlay-note = तैरते टूलबार के आर-पार पृष्ठ कितना दिखाई देता है।
-settings-overlay-value = { $percent }%
 settings-storage-signatures = हस्ताक्षर फ़ोल्डर
 settings-storage-versions = संस्करण इतिहास फ़ोल्डर
 settings-storage-bookmarks = बुकमार्क फ़ाइल
@@ -705,6 +693,11 @@ image-file = फ़ाइल
 image-format = फ़ॉर्मेट
 image-dimensions-label = आयाम
 image-pixels = { $width } × { $height } पिक्सेल
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = दिखाया गया चित्र
+image-raw-camera = कैमरे का पूर्वावलोकन
+image-raw-developed = RAW से डेवलप किया गया
 image-no-camera = कैमरे की कोई जानकारी नहीं।
 image-location = स्थान
 image-remove-location = स्थान की जानकारी हटाएँ
@@ -731,8 +724,6 @@ image-close-anyway = फिर भी बंद करें
 
 ## Markdown
 
-# Shown if reading the file ends unexpectedly.
-markdown-reading-stopped = पढ़ना रुक गया
 markdown-read-failed = Apochromatic यह फ़ाइल नहीं पढ़ सकता
 markdown-draw-failed = दस्तावेज़ रेंडर नहीं किया जा सका
 # Under the export's size choices.
@@ -795,6 +786,77 @@ markdown-words = शब्द
 markdown-lines = पंक्तियाँ
 markdown-pictures = छवियाँ
 
+## Spreadsheet window
+
+sheet-rows =
+    { $count ->
+        [one] { $shown } पंक्ति
+       *[other] { $shown } पंक्तियाँ
+    }
+sheet-rows-estimate = लगभग { $shown } पंक्तियाँ
+sheet-selection-size = { $rows_text } × { $columns_text } चयनित
+sheet-sum = योग { $value }
+sheet-average = औसत { $value }
+sheet-row-bubble = पंक्ति { $row }
+sheet-search = खोजें
+sheet-searching = खोजा जा रहा है…
+sheet-not-found = नहीं मिला
+sheet-match = { $total } में से { $current }
+sheet-match-more = { $total }+ में से { $current }
+sheet-copy-too-much = एक बार में इतना कॉपी नहीं किया जा सकता। अधिकतम { $limit } सेल चुनें।
+sheet-copy-failed = कॉपी नहीं किया जा सका: { $error }
+sheet-read-failed = Apochromatic यह स्प्रेडशीट नहीं पढ़ सकता
+sheet-changed = फ़ाइल बदल गई है
+sheet-changed-detail = फ़ाइल खुली रहने के दौरान किसी दूसरे प्रोग्राम ने इसे बदल दिया। नई सामग्री देखने के लिए इसे फिर से लोड करें।
+sheet-reload = फिर से लोड करें
+sheet-go-to = सेल या पंक्ति पर जाएँ
+sheet-smaller = छोटा करें
+sheet-larger = बड़ा करें
+sheet-zoom = { $percent }%
+sheet-actual-size = वास्तविक आकार
+sheet-open-as-text = टेक्स्ट के रूप में खोलें
+sheet-settings = सेटिंग्स
+sheet-export-csv = CSV के रूप में एक्सपोर्ट करें…
+sheet-exporting = एक्सपोर्ट किया जा रहा है { $percent }%
+sheet-export-same-file = कोई दूसरा नाम चुनें; शीट इसी फ़ाइल से पढ़ी जा रही है
+sheet-export-too-long = किसी सेल में इतना टेक्स्ट है जितना लिखा नहीं जा सकता
+sheet-cell-empty = यह सेल खाली है
+sheet-cell-clipped = केवल पहले { $count } वर्ण दिखाए गए हैं। कॉपी करने पर सभी वर्ण कॉपी होते हैं।
+sheet-cell-value = संग्रहीत मान
+sheet-cell-formula = सूत्र
+sheet-chart = यह शीट एक चार्ट है
+sheet-chart-detail = Apochromatic वर्कबुक के सेल दिखाता है, उसके चार्ट नहीं।
+sheet-cut-off = फ़ाइल क्षतिग्रस्त है: इसके बाद की पंक्तियाँ पढ़ी नहीं जा सकतीं
+sheet-missing = नहीं दिखाए गए: { $list }
+sheet-missing-charts =
+    { $count ->
+        [one] { $count } चार्ट
+       *[other] { $count } चार्ट
+    }
+sheet-missing-pictures =
+    { $count ->
+        [one] { $count } चित्र
+       *[other] { $count } चित्र
+    }
+sheet-missing-shapes =
+    { $count ->
+        [one] { $count } आकृति
+       *[other] { $count } आकृतियाँ
+    }
+sheet-missing-comments =
+    { $count ->
+        [one] { $count } टिप्पणी
+       *[other] { $count } टिप्पणियाँ
+    }
+sheet-missing-conditional = सशर्त स्वरूपण
+sheet-missing-sparklines = स्पार्कलाइन
+sheet-missing-table-colors = तालिका के रंग
+sheet-missing-sheets =
+    { $count ->
+        [one] { $count } छिपी हुई शीट
+       *[other] { $count } छिपी हुई शीटें
+    }
+
 ## Text editor
 # Text files open in the editor, and Markdown's source can be edited.
 # Edits are saved a moment after the typing stops.
@@ -812,6 +874,7 @@ editor-vim-visual-line = VISUAL LINE
 editor-vim-unknown = यह संपादक कमांड नहीं है: { $command }
 editor-vim-not-found = नहीं मिला: { $text }
 editor-too-large = यह फ़ाइल टेक्स्ट के रूप में खोलने के लिए बहुत बड़ी है।
+editor-read-only = केवल पढ़ने के लिए: एक पंक्ति संपादन के लिए बहुत लंबी है
 editor-changed-elsewhere = किसी दूसरे ऐप ने यह फ़ाइल बदल दी है। सहेजने पर आपके बदलाव उसके टेक्स्ट की जगह ले लेते हैं; उसका पिछला टेक्स्ट “पिछले संस्करण पर लौटें” में रखा जाता है।
 editor-save-failed = फ़ाइल सहेजी नहीं जा सकी: { $error }
 editor-keep-failed = फ़ाइल का पिछला संस्करण रखा नहीं जा सका: { $error }

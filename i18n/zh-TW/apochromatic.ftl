@@ -25,10 +25,8 @@ common-save = 儲存
 
 settings-title = 設定
 settings-appearance = 外觀
-settings-colors = 顏色
 settings-windows = 視窗
 settings-default-app = 預設 App
-settings-default-app-label = 使用 Apochromatic 開啟檔案
 settings-default-app-note = 讓 Apochromatic 成為開啟 PDF、影像、SVG 繪圖和 Markdown 檔案的 App。
 settings-default-app-note-windows = Windows 只允許在其自身的「設定」中選擇預設 App。此按鈕會在那裡開啟 Apochromatic 的頁面。
 settings-default-app-note-macos = macOS 會要求逐一確認每種類型：PDF、PNG、JPEG、HEIC、GIF、TIFF、WebP 和 AVIF。
@@ -59,8 +57,6 @@ markup-notation-circle = 圓圈
 markup-notation-box = 方框
 markup-tool-shapes = 形狀
 markup-tool-text-box = 文字框
-# The button that opens the menu of highlight, underline and strikethrough.
-markup-tool-highlight = 標示重點
 markup-tool-note = 附註
 # Opens the menu of saved signatures (a verb).
 markup-tool-sign = 簽名
@@ -261,7 +257,6 @@ pdf-search-match-more = { $current } / { $total }+
 # Inspector: section headings.
 pdf-inspector-file = 檔案
 pdf-inspector-document = 文件
-pdf-inspector-pages = 頁面
 # Inspector: fact labels and values.
 pdf-inspector-title = 標題
 pdf-inspector-author = 作者
@@ -370,7 +365,7 @@ pages-export-stopped = 輸出已中斷
 ## Start window
 
 # Under the app name in a window with no file open.
-app-start-hint = 開啟或拖入 PDF、影像、SVG 或 Markdown 檔案。
+app-start-hint = 開啟檔案，或將檔案拖放到此處。
 app-start-open = 開啟檔案
 app-start-practice = 試用標示
 app-start-practice-tip = 在範例 PDF 上練習
@@ -404,9 +399,7 @@ app-toolbar-more = 更多
 ## File facts
 
 # Labels in a file's inspector.
-app-fact-name = 名稱
 app-fact-folder = 資料夾
-app-fact-size = 大小
 app-fact-modified = 修改日期
 # File sizes; $size is a number such as 1.5 or 73.
 app-size-bytes = { $count } 位元組
@@ -467,7 +460,7 @@ dialog-choose-picture = 選擇圖片
 usage-help =
     用法：Apochromatic [FILE]...
 
-    檢視和編輯 PDF 與影像。檔案會在執行中的 Apochromatic 視窗內開啟，
+    萬用檔案檢視器。檔案會在執行中的 Apochromatic 視窗內開啟，
     必要時會先啟動 Apochromatic。
 
     選項：
@@ -494,12 +487,10 @@ settings-editor-font-system = 系統等寬字體
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Vim 操作
 settings-vim-note = 以 vim 的模式與命令編輯：Esc 進入一般模式，i 輸入文字，:w 儲存。
-settings-update-held = 更新會等到標示輸出或其視窗關閉後再進行。
 
 settings-appearance-system = 系統
 settings-appearance-light = 淺色
 settings-appearance-dark = 深色
-settings-fonts = 字體
 settings-document-font = Markdown
 settings-document-font-note = Markdown 文件的內文。
 settings-document-font-default = 預設
@@ -512,17 +503,14 @@ settings-system-accent-note = 顏色是根據系統的強調色產生。
 settings-system-accent-none = 系統沒有強調色，因此 Apochromatic 會使用下方選擇的顏色。
 settings-accent-chosen-note = 顏色是根據下方選擇的顏色產生。
 settings-auto-hide = 指標離開時隱藏工具列
-settings-auto-hide-note = 工具列會浮在文件上方，指標移到視窗外時會滑出隱藏。
+settings-auto-hide-note = 工具列會浮在文件上方，指標移到視窗外時會隱藏。
 settings-animations = 動畫
-settings-animations-note = 滑動的列與面板、展開的對話框和有彈性的按鈕。
+settings-animations-note = 捲動和縮放時，文件會平滑移動。
 settings-animations-reduced = 系統要求減少動態效果時會關閉。
 settings-corner-radius = 圓角半徑
-settings-corner-radius-note = 用於對話框和浮動工具列。
+settings-corner-radius-note = 用於對話框。
 # $radius is a whole number of pixels.
 settings-corner-radius-value = { $radius } px
-settings-overlay = 覆疊透明度
-settings-overlay-note = 透過浮動工具列能看到多少頁面內容。
-settings-overlay-value = { $percent }%
 settings-storage-signatures = 簽名資料夾
 settings-storage-versions = 版本記錄資料夾
 settings-storage-bookmarks = 書籤檔案
@@ -670,6 +658,11 @@ image-file = 檔案
 image-format = 格式
 image-dimensions-label = 尺寸
 image-pixels = { $width } × { $height } 像素
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = 顯示的圖片
+image-raw-camera = 相機預覽圖
+image-raw-developed = 由 RAW 顯影
 image-no-camera = 沒有相機資訊。
 image-location = 位置
 image-remove-location = 移除位置資訊
@@ -693,8 +686,6 @@ image-close-anyway = 仍要關閉
 
 ## Markdown
 
-# Shown if reading the file ends unexpectedly.
-markdown-reading-stopped = 讀取已中斷
 markdown-read-failed = Apochromatic 無法讀取此檔案
 markdown-draw-failed = 無法繪製文件
 # Under the export's size choices.
@@ -757,6 +748,55 @@ markdown-words = 字數
 markdown-lines = 行數
 markdown-pictures = 圖片
 
+## Spreadsheet window
+
+sheet-rows = { $count ->
+   *[other] { $shown } 列
+}
+sheet-rows-estimate = 約 { $shown } 列
+sheet-selection-size = 已選取 { $rows_text } × { $columns_text }
+sheet-sum = 加總 { $value }
+sheet-average = 平均值 { $value }
+sheet-row-bubble = 第 { $row } 列
+sheet-search = 搜尋
+sheet-searching = 正在搜尋…
+sheet-not-found = 找不到
+sheet-match = { $current } / { $total }
+sheet-match-more = { $current } / { $total }+
+sheet-copy-too-much = 選取的內容過多，無法一次複製。最多可選取 { $limit } 個儲存格。
+sheet-copy-failed = 無法複製：{ $error }
+sheet-read-failed = Apochromatic 無法讀取此試算表
+sheet-changed = 檔案已變更
+sheet-changed-detail = 檔案開啟期間遭另一個程式變更。請重新載入以查看新內容。
+sheet-reload = 重新載入
+sheet-go-to = 前往儲存格或列
+sheet-smaller = 縮小
+sheet-larger = 放大
+sheet-zoom = { $percent }%
+sheet-actual-size = 實際大小
+sheet-open-as-text = 以文字開啟
+sheet-settings = 設定
+sheet-export-csv = 輸出為 CSV…
+sheet-exporting = 正在輸出 { $percent }%
+sheet-export-same-file = 請選擇其他名稱；工作表正從此檔案讀取
+sheet-export-too-long = 某個儲存格的文字過長，無法寫入
+sheet-cell-empty = 此儲存格是空的
+sheet-cell-clipped = 僅顯示前 { $count } 個字元。複製時會包含全部內容。
+sheet-cell-value = 儲存的值
+sheet-cell-formula = 公式
+sheet-chart = 此工作表是圖表
+sheet-chart-detail = Apochromatic 會顯示活頁簿的儲存格，不會顯示圖表。
+sheet-cut-off = 檔案已損毀：無法讀取後面的列
+sheet-missing = 未顯示：{ $list }
+sheet-missing-charts = { $count } 個圖表
+sheet-missing-pictures = { $count } 張圖片
+sheet-missing-shapes = { $count } 個圖案
+sheet-missing-comments = { $count } 則註解
+sheet-missing-conditional = 條件式格式設定
+sheet-missing-sparklines = 走勢圖
+sheet-missing-table-colors = 表格顏色
+sheet-missing-sheets = { $count } 個隱藏的工作表
+
 ## Text editor
 # Text files open in the editor, and Markdown's source can be edited.
 # Edits are saved a moment after the typing stops.
@@ -774,6 +814,7 @@ editor-vim-visual-line = [行]
 editor-vim-unknown = 不是編輯器的命令：{ $command }
 editor-vim-not-found = 找不到：{ $text }
 editor-too-large = 此檔案太大，無法以文字形式開啟。
+editor-read-only = 唯讀：有一行太長，無法編輯
 editor-changed-elsewhere = 另一個 App 變更了此檔案。儲存時，你的編輯會取代其中的文字；原有的文字會保留在「回復成」中。
 editor-save-failed = 無法儲存檔案：{ $error }
 editor-keep-failed = 無法保留檔案先前的版本：{ $error }

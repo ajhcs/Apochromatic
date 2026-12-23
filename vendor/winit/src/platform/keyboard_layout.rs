@@ -1,4 +1,4 @@
-//! prev: the keyboard layout the user is typing with.
+//! Apochromatic: the keyboard layout the user is typing with.
 //!
 //! X11 and Wayland tell clients which of the keymap's layouts is active,
 //! but winit keeps it to itself. This publishes what the active layout

@@ -1,1 +1,2 @@
 i18n/** linguist-detectable=false
+crates/apochromatic-pdf/resources/postscript/** -text

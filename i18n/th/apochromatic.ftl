@@ -24,10 +24,8 @@ common-save = บันทึก
 
 settings-title = การตั้งค่า
 settings-appearance = ลักษณะที่ปรากฏ
-settings-colors = สี
 settings-windows = หน้าต่าง
 settings-default-app = แอปเริ่มต้น
-settings-default-app-label = เปิดไฟล์ด้วย Apochromatic
 settings-default-app-note = ให้ Apochromatic เป็นแอปที่เปิดไฟล์ PDF รูปภาพ ภาพวาด SVG และไฟล์ Markdown
 settings-default-app-note-windows = Windows ให้เลือกแอปเริ่มต้นได้เฉพาะในการตั้งค่าของ Windows เอง ปุ่มนี้จะเปิดหน้าของ Apochromatic ในนั้น
 settings-default-app-note-macos = macOS จะขอให้คุณยืนยันทีละประเภท: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP และ AVIF
@@ -58,7 +56,6 @@ markup-notation-circle = วงกลม
 markup-notation-box = กรอบ
 markup-tool-shapes = รูปทรง
 markup-tool-text-box = กล่องข้อความ
-markup-tool-highlight = ไฮไลท์
 markup-tool-note = โน้ต
 markup-tool-sign = ลงชื่อ
 markup-tool-redact = ปกปิดข้อมูล
@@ -213,7 +210,6 @@ pdf-search-match-more = { $current } จาก { $total }+
 
 pdf-inspector-file = ไฟล์
 pdf-inspector-document = เอกสาร
-pdf-inspector-pages = หน้า
 pdf-inspector-title = ชื่อเรื่อง
 pdf-inspector-author = ผู้เขียน
 pdf-inspector-subject = หัวเรื่อง
@@ -319,7 +315,7 @@ pages-export-stopped = การส่งออกหยุดลง
 
 ## Start window
 
-app-start-hint = เปิดหรือวางไฟล์ PDF รูปภาพ SVG หรือ Markdown
+app-start-hint = เปิดไฟล์หรือวางไฟล์ที่นี่
 app-start-open = เปิดไฟล์
 app-start-practice = ลองใช้มาร์กอัป
 app-start-practice-tip = ฝึกใช้มาร์กอัปกับไฟล์ PDF ตัวอย่าง
@@ -347,9 +343,7 @@ app-toolbar-more = เพิ่มเติม
 
 ## File facts
 
-app-fact-name = ชื่อ
 app-fact-folder = โฟลเดอร์
-app-fact-size = ขนาด
 app-fact-modified = แก้ไขเมื่อ
 app-size-bytes = { $count } ไบต์
 app-size-kb = { $size } KB
@@ -403,7 +397,7 @@ dialog-choose-picture = เลือกรูปภาพ
 usage-help =
     วิธีใช้: Apochromatic [FILE]...
 
-    ดูและแก้ไข PDF และรูปภาพ ไฟล์จะเปิดในหน้าต่างของ Apochromatic ที่กำลังทำงานอยู่
+    โปรแกรมดูไฟล์ทุกชนิด ไฟล์จะเปิดในหน้าต่างของ Apochromatic ที่กำลังทำงานอยู่
     ซึ่งจะเริ่มทำงานเองหากจำเป็น
 
     ตัวเลือก:
@@ -422,12 +416,10 @@ settings-text-editor = ตัวแก้ไขข้อความ
 settings-editor-font-system = แบบอักษรความกว้างคงที่ของระบบ
 settings-vim = Vim โมชัน
 settings-vim-note = แก้ไขด้วยโหมดและคำสั่งของ vim: Esc เพื่อเข้าโหมดปกติ, i เพื่อพิมพ์, :w เพื่อบันทึก
-settings-update-held = การอัปเดตจะรอจนกว่าจะส่งออกมาร์กอัปหรือปิดหน้าต่างของมาร์กอัป
 
 settings-appearance-system = ระบบ
 settings-appearance-light = สว่าง
 settings-appearance-dark = มืด
-settings-fonts = แบบอักษร
 settings-document-font = Markdown
 settings-document-font-note = ข้อความของเอกสาร Markdown
 settings-document-font-default = ค่าเริ่มต้น
@@ -439,16 +431,13 @@ settings-system-accent-note = สีสร้างจากสีเน้น�
 settings-system-accent-none = ระบบไม่มีสีเน้น Apochromatic จึงใช้สีที่เลือกไว้ด้านล่าง
 settings-accent-chosen-note = สีสร้างจากสีที่เลือกไว้ด้านล่าง
 settings-auto-hide = ซ่อนแถบเครื่องมือเมื่อตัวชี้ออกไป
-settings-auto-hide-note = แถบเครื่องมือจะลอยอยู่เหนือเอกสารและเลื่อนหายไปเมื่อตัวชี้อยู่นอกหน้าต่าง
+settings-auto-hide-note = แถบเครื่องมือจะลอยอยู่เหนือเอกสารและซ่อนไปเมื่อตัวชี้อยู่นอกหน้าต่าง
 settings-animations = ภาพเคลื่อนไหว
-settings-animations-note = แถบและแผงที่เลื่อนเข้าออก กล่องโต้ตอบที่ขยายขึ้น และปุ่มที่เด้งได้
+settings-animations-note = เอกสารเลื่อนอย่างนุ่มนวลเมื่อเลื่อนหน้าและซูม
 settings-animations-reduced = ปิดอยู่ขณะที่ระบบขอให้ลดการเคลื่อนไหว
 settings-corner-radius = รัศมีมุม
-settings-corner-radius-note = สำหรับกล่องโต้ตอบและแถบเครื่องมือแบบลอย
+settings-corner-radius-note = สำหรับกล่องโต้ตอบ
 settings-corner-radius-value = { $radius } px
-settings-overlay = ความโปร่งใสของโอเวอร์เลย์
-settings-overlay-note = หน้าเอกสารจะมองเห็นผ่านแถบเครื่องมือแบบลอยได้มากเพียงใด
-settings-overlay-value = { $percent }%
 settings-storage-signatures = โฟลเดอร์ลายเซ็น
 settings-storage-versions = โฟลเดอร์ประวัติเวอร์ชัน
 settings-storage-bookmarks = ไฟล์บุ๊กมาร์ก
@@ -567,6 +556,11 @@ image-file = ไฟล์
 image-format = รูปแบบ
 image-dimensions-label = ขนาดภาพ
 image-pixels = { $width } × { $height } พิกเซล
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = ภาพที่แสดง
+image-raw-camera = ภาพตัวอย่างจากกล้อง
+image-raw-developed = ประมวลผลจาก RAW
 image-no-camera = ไม่มีข้อมูลกล้อง
 image-location = ตำแหน่งที่ตั้ง
 image-remove-location = ลบข้อมูลตำแหน่งที่ตั้ง
@@ -588,7 +582,6 @@ image-close-anyway = ปิดเลย
 
 ## Markdown
 
-markdown-reading-stopped = การอ่านหยุดลง
 markdown-read-failed = Apochromatic อ่านไฟล์นี้ไม่ได้
 markdown-draw-failed = ไม่สามารถวาดเอกสารได้
 markdown-export-size = ทั้งเอกสาร { $width } × { $height } พิกเซล
@@ -644,6 +637,55 @@ markdown-words = คำ
 markdown-lines = บรรทัด
 markdown-pictures = รูปภาพ
 
+## Spreadsheet window
+
+sheet-rows = { $count ->
+   *[other] { $shown } แถว
+}
+sheet-rows-estimate = ประมาณ { $shown } แถว
+sheet-selection-size = เลือก { $rows_text } × { $columns_text }
+sheet-sum = ผลรวม { $value }
+sheet-average = ค่าเฉลี่ย { $value }
+sheet-row-bubble = แถว { $row }
+sheet-search = ค้นหา
+sheet-searching = กำลังค้นหา…
+sheet-not-found = ไม่พบ
+sheet-match = { $current } จาก { $total }
+sheet-match-more = { $current } จาก { $total }+
+sheet-copy-too-much = มากเกินกว่าจะคัดลอกได้ในครั้งเดียว เลือกได้สูงสุด { $limit } เซลล์
+sheet-copy-failed = ไม่สามารถคัดลอกได้: { $error }
+sheet-read-failed = Apochromatic อ่านสเปรดชีตนี้ไม่ได้
+sheet-changed = ไฟล์มีการเปลี่ยนแปลง
+sheet-changed-detail = โปรแกรมอื่นเปลี่ยนแปลงไฟล์ขณะที่เปิดอยู่ โหลดอีกครั้งเพื่อดูเนื้อหาใหม่
+sheet-reload = โหลดอีกครั้ง
+sheet-go-to = ไปที่เซลล์หรือแถว
+sheet-smaller = เล็กลง
+sheet-larger = ใหญ่ขึ้น
+sheet-zoom = { $percent }%
+sheet-actual-size = ขนาดจริง
+sheet-open-as-text = เปิดเป็นข้อความ
+sheet-settings = การตั้งค่า
+sheet-export-csv = ส่งออกเป็น CSV…
+sheet-exporting = กำลังส่งออก { $percent }%
+sheet-export-same-file = เลือกชื่ออื่น เนื่องจากกำลังอ่านแผ่นงานจากไฟล์นี้
+sheet-export-too-long = มีเซลล์ที่มีข้อความยาวเกินกว่าจะเขียนได้
+sheet-cell-empty = เซลล์นี้ว่างเปล่า
+sheet-cell-clipped = แสดงเฉพาะ { $count } อักขระแรก การคัดลอกจะได้ข้อความทั้งหมด
+sheet-cell-value = ค่าที่จัดเก็บ
+sheet-cell-formula = สูตร
+sheet-chart = แผ่นงานนี้เป็นแผนภูมิ
+sheet-chart-detail = Apochromatic แสดงเซลล์ของเวิร์กบุ๊ก แต่ไม่แสดงแผนภูมิ
+sheet-cut-off = ไฟล์เสียหาย: อ่านแถวถัดจากนี้ไม่ได้
+sheet-missing = ไม่ได้แสดง: { $list }
+sheet-missing-charts = แผนภูมิ { $count } รายการ
+sheet-missing-pictures = รูปภาพ { $count } รูป
+sheet-missing-shapes = รูปร่าง { $count } รายการ
+sheet-missing-comments = ข้อคิดเห็น { $count } รายการ
+sheet-missing-conditional = การจัดรูปแบบตามเงื่อนไข
+sheet-missing-sparklines = สปาร์กไลน์
+sheet-missing-table-colors = สีของตาราง
+sheet-missing-sheets = แผ่นงานที่ซ่อนอยู่ { $count } แผ่น
+
 ## Text editor
 
 editor-text = ข้อความ
@@ -655,6 +697,7 @@ editor-vim-visual-line = VISUAL LINE
 editor-vim-unknown = ไม่ใช่คำสั่งของตัวแก้ไข: { $command }
 editor-vim-not-found = ไม่พบ: { $text }
 editor-too-large = ไฟล์นี้ใหญ่เกินกว่าจะเปิดเป็นข้อความได้
+editor-read-only = อ่านอย่างเดียว: มีบรรทัดที่ยาวเกินกว่าจะแก้ไขได้
 editor-changed-elsewhere = แอปอื่นเปลี่ยนแปลงไฟล์นี้ เมื่อบันทึก การแก้ไขของคุณจะแทนที่ข้อความของไฟล์ ส่วนข้อความเดิมจะเก็บไว้ใน “ย้อนกลับเป็น”
 editor-save-failed = ไม่สามารถบันทึกไฟล์ได้: { $error }
 editor-keep-failed = ไม่สามารถเก็บเวอร์ชันก่อนหน้าของไฟล์ไว้ได้: { $error }

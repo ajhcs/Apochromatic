@@ -25,10 +25,8 @@ common-save = Guardar
 
 settings-title = Definições
 settings-appearance = Aspeto
-settings-colors = Cores
 settings-windows = Janelas
 settings-default-app = Aplicação predefinida
-settings-default-app-label = Abrir ficheiros com o Apochromatic
 settings-default-app-note = Torne o Apochromatic a aplicação que abre PDF, imagens, desenhos SVG e ficheiros Markdown.
 settings-default-app-note-windows = O Windows só permite escolher as aplicações predefinidas nas suas próprias Definições. Este botão abre lá a página do Apochromatic.
 settings-default-app-note-macos = O macOS pede que confirme cada tipo: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP e AVIF.
@@ -59,7 +57,6 @@ markup-notation-circle = Círculo
 markup-notation-box = Moldura
 markup-tool-shapes = Formas
 markup-tool-text-box = Caixa de texto
-markup-tool-highlight = Realçar
 markup-tool-note = Nota
 markup-tool-sign = Assinar
 markup-tool-redact = Rasurar
@@ -217,7 +214,6 @@ pdf-search-match-more = { $current } de { $total }+
 
 pdf-inspector-file = Ficheiro
 pdf-inspector-document = Documento
-pdf-inspector-pages = Páginas
 pdf-inspector-title = Título
 pdf-inspector-author = Autor
 pdf-inspector-subject = Assunto
@@ -334,7 +330,7 @@ pages-export-stopped = a exportação foi interrompida
 
 ## Start window
 
-app-start-hint = Abra ou largue aqui um ficheiro PDF, de imagem, SVG ou Markdown.
+app-start-hint = Abra um ficheiro ou largue-o aqui.
 app-start-open = Abrir ficheiro
 app-start-practice = Testar marcações
 app-start-practice-tip = Pratique num PDF de exemplo
@@ -362,9 +358,7 @@ app-toolbar-more = Mais
 
 ## File facts
 
-app-fact-name = Nome
 app-fact-folder = Pasta
-app-fact-size = Tamanho
 app-fact-modified = Modificação
 app-size-bytes = { $count ->
     [one] { $count } byte
@@ -421,8 +415,8 @@ dialog-choose-picture = Escolha uma imagem
 usage-help =
     Utilização: Apochromatic [FILE]...
 
-    Visualiza e edita PDF e imagens. Os ficheiros abrem em janelas do Apochromatic
-    em execução, que é iniciado se for preciso.
+    Visualizador universal de ficheiros. Os ficheiros abrem em janelas do
+    Apochromatic em execução, que é iniciado se for preciso.
 
     Opções:
       -h, --help     Mostra esta ajuda
@@ -440,12 +434,10 @@ settings-text-editor = Editor de texto
 settings-editor-font-system = Tipo de letra monoespaçado do sistema
 settings-vim = Movimentos do Vim
 settings-vim-note = Edite com os modos e comandos do vim: Esc para o modo normal, i para escrever, :w para guardar.
-settings-update-held = A atualização aguarda até as marcações serem exportadas ou a respetiva janela ser fechada.
 
 settings-appearance-system = Sistema
 settings-appearance-light = Claro
 settings-appearance-dark = Escuro
-settings-fonts = Tipos de letra
 settings-document-font = Markdown
 settings-document-font-note = O texto dos documentos Markdown.
 settings-document-font-default = Predefinido
@@ -459,14 +451,11 @@ settings-accent-chosen-note = As cores são criadas a partir da cor escolhida ab
 settings-auto-hide = Ocultar a barra de ferramentas quando o ponteiro sai
 settings-auto-hide-note = A barra de ferramentas flutua sobre o documento e recolhe-se enquanto o ponteiro está fora da janela.
 settings-animations = Animações
-settings-animations-note = Barras e painéis deslizantes, caixas de diálogo que crescem e botões com efeito de mola.
+settings-animations-note = Os documentos deslizam ao percorrer e ampliar.
 settings-animations-reduced = Desativadas enquanto o sistema pedir movimento reduzido.
 settings-corner-radius = Raio dos cantos
-settings-corner-radius-note = Para caixas de diálogo e a barra de ferramentas flutuante.
+settings-corner-radius-note = Para as caixas de diálogo.
 settings-corner-radius-value = { $radius } px
-settings-overlay = Transparência da sobreposição
-settings-overlay-note = Quanto da página se vê através da barra de ferramentas flutuante.
-settings-overlay-value = { $percent }%
 settings-storage-signatures = Pasta das assinaturas
 settings-storage-versions = Pasta do histórico de versões
 settings-storage-bookmarks = Ficheiro de marcadores
@@ -585,6 +574,11 @@ image-file = Ficheiro
 image-format = Formato
 image-dimensions-label = Dimensões
 image-pixels = { $width } × { $height } píxeis
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Imagem apresentada
+image-raw-camera = Pré-visualização da câmara
+image-raw-developed = Revelada a partir do RAW
 image-no-camera = Sem informações da câmara.
 image-location = Localização
 image-remove-location = Remover informações de localização
@@ -607,7 +601,6 @@ image-close-anyway = Fechar mesmo assim
 
 ## Markdown
 
-markdown-reading-stopped = a leitura foi interrompida
 markdown-read-failed = O Apochromatic não consegue ler este ficheiro
 markdown-draw-failed = Não foi possível desenhar o documento
 markdown-export-size = O documento inteiro, { $width } × { $height } píxeis
@@ -663,6 +656,72 @@ markdown-words = Palavras
 markdown-lines = Linhas
 markdown-pictures = Imagens
 
+## Spreadsheet window
+
+sheet-rows = { $count ->
+    [one] { $shown } linha
+    [many] { $shown } de linhas
+   *[other] { $shown } linhas
+}
+sheet-rows-estimate = cerca de { $shown } linhas
+sheet-selection-size = Seleção: { $rows_text } × { $columns_text }
+sheet-sum = Soma { $value }
+sheet-average = Média { $value }
+sheet-row-bubble = Linha { $row }
+sheet-search = Pesquisar
+sheet-searching = A pesquisar…
+sheet-not-found = Não encontrado
+sheet-match = { $current } de { $total }
+sheet-match-more = { $current } de { $total }+
+sheet-copy-too-much = A seleção é demasiado grande para ser copiada de uma só vez. Selecione até { $limit } células.
+sheet-copy-failed = Não foi possível copiar: { $error }
+sheet-read-failed = O Apochromatic não consegue ler esta folha de cálculo
+sheet-changed = O ficheiro foi alterado
+sheet-changed-detail = Outro programa alterou-o enquanto estava aberto. Recarregue-o para ver o novo conteúdo.
+sheet-reload = Recarregar
+sheet-go-to = Ir para célula ou linha
+sheet-smaller = Diminuir
+sheet-larger = Aumentar
+sheet-zoom = { $percent }%
+sheet-actual-size = Tamanho real
+sheet-open-as-text = Abrir como texto
+sheet-settings = Definições
+sheet-export-csv = Exportar como CSV…
+sheet-exporting = A exportar { $percent }%
+sheet-export-same-file = escolha outro nome; a folha está a ser lida deste ficheiro
+sheet-export-too-long = uma célula contém mais texto do que é possível gravar
+sheet-cell-empty = Esta célula está vazia
+sheet-cell-clipped = Só são mostrados os primeiros { $count } caracteres. Ao copiar, são incluídos todos.
+sheet-cell-value = Valor armazenado
+sheet-cell-formula = Fórmula
+sheet-chart = Esta folha é um gráfico
+sheet-chart-detail = O Apochromatic mostra as células de um livro, não os gráficos.
+sheet-cut-off = Ficheiro danificado: não é possível ler as linhas seguintes
+sheet-missing = Não mostrado: { $list }
+sheet-missing-charts = { $count ->
+    [one] { $count } gráfico
+   *[other] { $count } gráficos
+}
+sheet-missing-pictures = { $count ->
+    [one] { $count } imagem
+   *[other] { $count } imagens
+}
+sheet-missing-shapes = { $count ->
+    [one] { $count } forma
+   *[other] { $count } formas
+}
+sheet-missing-comments = { $count ->
+    [one] { $count } comentário
+   *[other] { $count } comentários
+}
+sheet-missing-conditional = formatação condicional
+sheet-missing-sparklines = gráficos sparkline
+sheet-missing-table-colors = cores de tabela
+sheet-missing-sheets = { $count ->
+    [one] { $count } folha oculta
+   *[other] { $count } folhas ocultas
+}
+
 ## Text editor
 
 editor-text = Texto
@@ -674,6 +733,7 @@ editor-vim-visual-line = VISUAL LINE
 editor-vim-unknown = Não é um comando do editor: { $command }
 editor-vim-not-found = Não encontrado: { $text }
 editor-too-large = Este ficheiro é demasiado grande para ser aberto como texto.
+editor-read-only = Só de leitura: uma linha é demasiado longa para editar
 editor-changed-elsewhere = Outra aplicação alterou este ficheiro. Ao guardar, as suas alterações substituem o texto dele; o texto anterior fica guardado em Reverter para.
 editor-save-failed = Não foi possível guardar o ficheiro: { $error }
 editor-keep-failed = Não foi possível manter a versão anterior do ficheiro: { $error }

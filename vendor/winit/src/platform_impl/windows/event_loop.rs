@@ -92,7 +92,7 @@ use crate::window::{
 use runner::{EventLoopRunner, EventLoopRunnerShared};
 
 use super::window::set_skip_taskbar;
-use super::SelectedCursor;
+use super::{hidden, SelectedCursor};
 
 /// some backends like macos uses an uninhabited `Never` type,
 /// on windows, `UserEvent`s are also dispatched through the
@@ -957,7 +957,8 @@ fn create_event_target_window() -> HWND {
             // The window technically has to be visible to receive WM_PAINT messages (which are
             // used for delivering events during resizes), but it isn't displayed to
             // the user because of the LAYERED style.
-            (WS_VISIBLE | WS_POPUP) as isize,
+            // Apochromatic: not even that for an app that is to show nothing.
+            (if hidden::is_on() { WS_POPUP } else { WS_VISIBLE | WS_POPUP }) as isize,
         );
         window
     }
@@ -1274,13 +1275,14 @@ unsafe fn public_window_callback_inner(
         },
 
         WM_PAINT => {
-            userdata.window_state_lock().redraw_requested =
-                userdata.event_loop_runner.should_buffer();
+            // Apochromatic: read once, as a hidden window is asked again below only if it was buffered.
+            let buffered = userdata.event_loop_runner.should_buffer();
+            userdata.window_state_lock().redraw_requested = buffered;
 
             // We'll buffer only in response to `UpdateWindow`, if win32 decides to redraw the
             // window outside the normal flow of the event loop. This way mark event as handled
             // and request a normal redraw with `RedrawWindow`.
-            if !userdata.event_loop_runner.should_buffer() {
+            if !buffered {
                 userdata.send_event(Event::WindowEvent {
                     window_id: RootWindowId(WindowId(window)),
                     event: WindowEvent::RedrawRequested,
@@ -1292,11 +1294,18 @@ unsafe fn public_window_callback_inner(
             // user asked for redraw during `RedrawRequested` event handling and request it again
             // after marking `WM_PAINT` as handled.
             result = ProcResult::Value(unsafe { DefWindowProcW(window, msg, wparam, lparam) });
-            if std::mem::take(&mut userdata.window_state_lock().redraw_requested) {
+            if hidden::is_on() {
+                // A redraw asked for while drawing has posted its message already.
+                if buffered {
+                    hidden::post_redraw(window);
+                }
+            } else if std::mem::take(&mut userdata.window_state_lock().redraw_requested) {
                 unsafe { RedrawWindow(window, ptr::null(), 0, RDW_INTERNALPAINT) };
             }
         },
         WM_WINDOWPOSCHANGING => {
+            // Apochromatic: a window made to stay hidden does.
+            hidden::refuse(unsafe { &mut *(lparam as *mut WINDOWPOS) });
             let mut window_state = userdata.window_state_lock();
             if let Some(ref mut fullscreen) = window_state.fullscreen {
                 let window_pos = unsafe { &mut *(lparam as *mut WINDOWPOS) };

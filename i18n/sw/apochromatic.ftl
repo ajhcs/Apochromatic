@@ -26,10 +26,8 @@ common-save = Hifadhi
 
 settings-title = Mipangilio
 settings-appearance = Mwonekano
-settings-colors = Rangi
 settings-windows = Madirisha
 settings-default-app = Programu chaguomsingi
-settings-default-app-label = Fungua faili kwa Apochromatic
 settings-default-app-note = Fanya Apochromatic iwe programu inayofungua PDF, picha, michoro ya SVG na faili za Markdown.
 settings-default-app-note-windows = Windows hukuruhusu kuchagua programu chaguomsingi katika Mipangilio yake tu. Kitufe hiki kinafungua ukurasa wa Apochromatic huko.
 settings-default-app-note-macos = macOS hukuomba uthibitishe kila aina: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP na AVIF.
@@ -60,7 +58,6 @@ markup-notation-circle = Duara
 markup-notation-box = Kisanduku
 markup-tool-shapes = Maumbo
 markup-tool-text-box = Kisanduku cha maandishi
-markup-tool-highlight = Angazia
 markup-tool-note = Dokezo
 markup-tool-sign = Weka sahihi
 markup-tool-redact = Ficha
@@ -218,7 +215,6 @@ pdf-search-match-more = { $current } kati ya { $total }+
 
 pdf-inspector-file = Faili
 pdf-inspector-document = Hati
-pdf-inspector-pages = Kurasa
 pdf-inspector-title = Kichwa
 pdf-inspector-author = Mwandishi
 pdf-inspector-subject = Mada
@@ -335,7 +331,7 @@ pages-export-stopped = kuhamisha kumesimama
 
 ## Start window
 
-app-start-hint = Fungua au dondosha faili ya PDF, picha, SVG au Markdown.
+app-start-hint = Fungua faili au uidondoshe hapa.
 app-start-open = Fungua faili
 app-start-practice = Jaribu alama
 app-start-practice-tip = Fanya mazoezi kwenye sampuli ya PDF
@@ -363,9 +359,7 @@ app-toolbar-more = Zaidi
 
 ## File facts
 
-app-fact-name = Jina
 app-fact-folder = Folda
-app-fact-size = Ukubwa
 app-fact-modified = Ilibadilishwa
 app-size-bytes = baiti { $count }
 app-size-kb = { $size } KB
@@ -419,8 +413,8 @@ dialog-choose-picture = Chagua picha
 usage-help =
     Matumizi: Apochromatic [FILE]...
 
-    Tazama na uhariri PDF na picha. Faili hufunguka katika madirisha ya Apochromatic
-    inayoendeshwa, ambayo huanza ikihitajika.
+    Kitazamaji cha faili za kila aina. Faili hufunguka katika madirisha ya
+    Apochromatic inayoendeshwa, ambayo huanza ikihitajika.
 
     Chaguo:
       -h, --help     Onyesha msaada huu
@@ -438,12 +432,10 @@ settings-text-editor = Kihariri cha maandishi
 settings-editor-font-system = Fonti ya mfumo ya upana usiobadilika
 settings-vim = Miondoko ya Vim
 settings-vim-note = Hariri kwa hali na amri za vim: Esc kwa hali ya kawaida, i kuandika, :w kuhifadhi.
-settings-update-held = Usasishaji unasubiri hadi alama zihamishwe au dirisha lake lifungwe.
 
 settings-appearance-system = Mfumo
 settings-appearance-light = Angavu
 settings-appearance-dark = Giza
-settings-fonts = Fonti
 settings-document-font = Markdown
 settings-document-font-note = Maandishi ya hati za Markdown.
 settings-document-font-default = Chaguomsingi
@@ -455,16 +447,13 @@ settings-system-accent-note = Rangi zinatokana na rangi ya msisitizo ya mfumo.
 settings-system-accent-none = Mfumo hauna rangi ya msisitizo, kwa hivyo Apochromatic inatumia rangi iliyochaguliwa hapa chini.
 settings-accent-chosen-note = Rangi zinatokana na rangi iliyochaguliwa hapa chini.
 settings-auto-hide = Ficha upau wa zana kielekezi kinapoondoka
-settings-auto-hide-note = Upau wa zana huelea juu ya hati na huteleza mbali wakati kielekezi kiko nje ya dirisha.
+settings-auto-hide-note = Upau wa zana huelea juu ya hati na hufichwa wakati kielekezi kiko nje ya dirisha.
 settings-animations = Uhuishaji
-settings-animations-note = Pau na paneli zinazoteleza, vidirisha vinavyokua na vitufe vinavyodunda.
+settings-animations-note = Hati huteleza unapotembeza na kukuza.
 settings-animations-reduced = Umezimwa wakati mfumo unaomba mwendo uliopunguzwa.
 settings-corner-radius = Mviringo wa pembe
-settings-corner-radius-note = Kwa vidirisha na upau wa zana unaoelea.
+settings-corner-radius-note = Kwa vidirisha.
 settings-corner-radius-value = pikseli { $radius }
-settings-overlay = Uwazi wa kiwekelezo
-settings-overlay-note = Kiasi cha ukurasa kinachoonekana kupitia upau wa zana unaoelea.
-settings-overlay-value = { $percent }%
 settings-storage-signatures = Folda ya sahihi
 settings-storage-versions = Folda ya historia ya matoleo
 settings-storage-bookmarks = Faili ya alamisho
@@ -583,6 +572,11 @@ image-file = Faili
 image-format = Umbizo
 image-dimensions-label = Vipimo
 image-pixels = pikseli { $width } × { $height }
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Picha inayoonyeshwa
+image-raw-camera = Onyesho la awali la kamera
+image-raw-developed = Imetengenezwa kutoka RAW
 image-no-camera = Hakuna taarifa za kamera.
 image-location = Mahali
 image-remove-location = Ondoa Taarifa za Mahali
@@ -605,7 +599,6 @@ image-close-anyway = Funga Hata Hivyo
 
 ## Markdown
 
-markdown-reading-stopped = kusoma kumesimama
 markdown-read-failed = Apochromatic haiwezi kusoma faili hii
 markdown-draw-failed = Imeshindwa kuchora hati
 markdown-export-size = Hati nzima, pikseli { $width } × { $height }
@@ -661,6 +654,71 @@ markdown-words = Maneno
 markdown-lines = Mistari
 markdown-pictures = Picha
 
+## Spreadsheet window
+
+sheet-rows = { $count ->
+    [one] Safu mlalo { $shown }
+   *[other] Safu mlalo { $shown }
+}
+sheet-rows-estimate = takriban safu mlalo { $shown }
+sheet-selection-size = Zilizochaguliwa: { $rows_text } × { $columns_text }
+sheet-sum = Jumla { $value }
+sheet-average = Wastani { $value }
+sheet-row-bubble = Safu mlalo { $row }
+sheet-search = Tafuta
+sheet-searching = Inatafuta…
+sheet-not-found = Haikupatikana
+sheet-match = { $current } kati ya { $total }
+sheet-match-more = { $current } kati ya { $total }+
+sheet-copy-too-much = Hizo ni nyingi mno kunakiliwa kwa mara moja. Chagua hadi seli { $limit }.
+sheet-copy-failed = Imeshindwa kunakili: { $error }
+sheet-read-failed = Apochromatic haiwezi kusoma lahajedwali hii
+sheet-changed = Faili imebadilika
+sheet-changed-detail = Programu nyingine iliibadilisha ilipokuwa imefunguliwa. Ipakie tena ili uone maudhui mapya.
+sheet-reload = Pakia tena
+sheet-go-to = Nenda kwenye seli au safu mlalo
+sheet-smaller = Punguza
+sheet-larger = Kuza
+sheet-zoom = { $percent }%
+sheet-actual-size = Ukubwa halisi
+sheet-open-as-text = Fungua kama maandishi
+sheet-settings = Mipangilio
+sheet-export-csv = Hamisha kama CSV…
+sheet-exporting = Inahamisha { $percent }%
+sheet-export-same-file = chagua jina lingine; laha inasomwa kutoka faili hii
+sheet-export-too-long = seli moja ina maandishi mengi kuliko yanayoweza kuandikwa
+sheet-cell-empty = Seli hii ni tupu
+sheet-cell-clipped = Herufi { $count } za kwanza pekee ndizo zinaonyeshwa. Kunakili huchukua zote.
+sheet-cell-value = Thamani iliyohifadhiwa
+sheet-cell-formula = Fomula
+sheet-chart = Laha hii ni chati
+sheet-chart-detail = Apochromatic huonyesha seli za kitabu cha kazi, si chati zake.
+sheet-cut-off = Faili imeharibika: safu zinazofuata haziwezi kusomwa
+sheet-missing = Hazijaonyeshwa: { $list }
+sheet-missing-charts = { $count ->
+    [one] chati { $count }
+   *[other] chati { $count }
+}
+sheet-missing-pictures = { $count ->
+    [one] picha { $count }
+   *[other] picha { $count }
+}
+sheet-missing-shapes = { $count ->
+    [one] umbo { $count }
+   *[other] maumbo { $count }
+}
+sheet-missing-comments = { $count ->
+    [one] maoni { $count }
+   *[other] maoni { $count }
+}
+sheet-missing-conditional = uumbizaji wa masharti
+sheet-missing-sparklines = chati ndogo za seli
+sheet-missing-table-colors = rangi za jedwali
+sheet-missing-sheets = { $count ->
+    [one] laha { $count } iliyofichwa
+   *[other] laha { $count } zilizofichwa
+}
+
 ## Text editor
 
 editor-text = Maandishi
@@ -672,6 +730,7 @@ editor-vim-visual-line = VISUAL LINE
 editor-vim-unknown = Si amri ya kihariri: { $command }
 editor-vim-not-found = Haikupatikana: { $text }
 editor-too-large = Faili hii ni kubwa mno kuweza kufunguliwa kama maandishi.
+editor-read-only = Kusoma tu: mstari mmoja ni mrefu mno kuhaririwa
 editor-changed-elsewhere = Programu nyingine imebadilisha faili hii. Mabadiliko yako yakihifadhiwa yatachukua nafasi ya maandishi yake; maandishi iliyokuwa nayo yanabaki katika Rejesha Hadi.
 editor-save-failed = Imeshindwa kuhifadhi faili: { $error }
 editor-keep-failed = Imeshindwa kuhifadhi toleo la awali la faili: { $error }

@@ -1,0 +1,21 @@
+[package]
+name = "encoding"
+version = "0.2.33"
+edition = "2021"
+authors = ["Kang Seonghoon <public+rust@mearie.org>"]
+description = "Character encoding support for Rust, kept by Apochromatic"
+repository = "https://github.com/lifthrasiir/rust-encoding"
+readme = "README.md"
+license = "MIT"
+publish = false
+
+[lib]
+name = "encoding"
+
+# The tables of the WHATWG Encoding Standard: data only.
+[dependencies]
+encoding-index-singlebyte = "~1.20141219.5"
+encoding-index-korean = "~1.20141219.5"
+encoding-index-japanese = "~1.20141219.5"
+encoding-index-simpchinese = "~1.20141219.5"
+encoding-index-tradchinese = "~1.20141219.5"

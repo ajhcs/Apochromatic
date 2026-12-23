@@ -25,17 +25,15 @@ common-save = Enregistrer
 
 settings-title = Réglages
 settings-appearance = Apparence
-settings-colors = Couleurs
 settings-windows = Fenêtres
 settings-default-app = App par défaut
-settings-default-app-label = Ouvrir les fichiers avec Apochromatic
-settings-default-app-note = Faire de Apochromatic l’app qui ouvre les PDF, les images, les dessins SVG et les fichiers Markdown.
-settings-default-app-note-windows = Windows ne permet de choisir les apps par défaut que dans ses propres Paramètres. Ceci y ouvre la page de Apochromatic.
+settings-default-app-note = Faire d’Apochromatic l’app qui ouvre les PDF, les images, les dessins SVG et les fichiers Markdown.
+settings-default-app-note-windows = Windows ne permet de choisir les apps par défaut que dans ses propres Paramètres. Ceci y ouvre la page d’Apochromatic.
 settings-default-app-note-macos = macOS vous demande de confirmer chaque type : PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP et AVIF.
 settings-default-app-status = { $set } types de fichiers sur { $total } s’ouvrent avec Apochromatic.
 settings-default-app-button = Définir par défaut
 settings-default-app-button-windows = Ouvrir les Paramètres
-settings-default-app-no-entry = L’entrée de bureau de Apochromatic n’est pas installée, le système ne peut donc pas ouvrir de fichiers avec elle. Installez Apochromatic depuis un paquet ou avec scripts/install.sh.
+settings-default-app-no-entry = L’entrée de bureau d’Apochromatic n’est pas installée, le système ne peut donc pas ouvrir de fichiers avec elle. Installez Apochromatic depuis un paquet ou avec scripts/install.sh.
 settings-default-app-no-bundle = Ouvrez Apochromatic depuis Apochromatic.app pour le définir par défaut.
 settings-default-app-failed = Impossible de définir Apochromatic par défaut : { $error }
 settings-storage = Stockage
@@ -59,8 +57,6 @@ markup-notation-circle = Cercle
 markup-notation-box = Cadre
 markup-tool-shapes = Formes
 markup-tool-text-box = Zone de texte
-# The button that opens the menu of highlight, underline and strikethrough.
-markup-tool-highlight = Surligner
 markup-tool-note = Note
 # Opens the menu of saved signatures (a verb).
 markup-tool-sign = Signer
@@ -170,7 +166,7 @@ signature-no-data-folder = aucun dossier de données : HOME n’est pas défini
 signature-removing-stopped = la suppression s’est interrompue
 signature-saving-stopped = l’enregistrement s’est interrompu
 signature-reading-stopped = la lecture s’est interrompue
-signature-not-an-image = ce fichier n’est pas une image que Apochromatic peut lire
+signature-not-an-image = ce fichier n’est pas une image qu’Apochromatic peut lire
 signature-no-frames = l’image ne contient aucune trame
 signature-not-found = aucune signature trouvée dans l’image
 
@@ -264,7 +260,6 @@ pdf-search-match-more = { $current } sur { $total }+
 # Inspector: section headings.
 pdf-inspector-file = Fichier
 pdf-inspector-document = Document
-pdf-inspector-pages = Pages
 # Inspector: fact labels and values.
 pdf-inspector-title = Titre
 pdf-inspector-author = Auteur
@@ -333,7 +328,7 @@ pages-copy-failed = Impossible de copier les pages : { $error }
 pages-reading-stopped = la lecture s’est interrompue
 # Shown after a file name when an image dropped among the pages could
 # not be read.
-pages-image-unreadable = n’est pas une image que Apochromatic peut lire
+pages-image-unreadable = n’est pas une image qu’Apochromatic peut lire
 pages-read-failed = Impossible de lire le fichier : { $error }
 pages-at-least-one = Un document doit contenir au moins une page.
 pages-crop-needs-area = Choisissez d’abord une zone avec l’outil de sélection rectangulaire.
@@ -397,7 +392,7 @@ pages-export-stopped = l’exportation s’est interrompue
 ## Start window
 
 # Under the app name in a window with no file open.
-app-start-hint = Ouvrez ou déposez un fichier PDF, image, SVG ou Markdown.
+app-start-hint = Ouvrez un fichier ou déposez-le ici.
 app-start-open = Ouvrir un fichier
 app-start-practice = Essayer d’annoter
 app-start-practice-tip = Exercez-vous sur un PDF d’exemple
@@ -431,9 +426,7 @@ app-toolbar-more = Plus
 ## File facts
 
 # Labels in a file's inspector.
-app-fact-name = Nom
 app-fact-folder = Dossier
-app-fact-size = Taille
 app-fact-modified = Modification
 # File sizes; $size is a number such as 1.5 or 73.
 app-size-bytes = { $count ->
@@ -497,8 +490,8 @@ dialog-choose-picture = Choisir une image
 usage-help =
     Utilisation : Apochromatic [FILE]...
 
-    Affiche et modifie des PDF et des images. Les fichiers s’ouvrent dans les
-    fenêtres de Apochromatic s’il est déjà lancé ; sinon, Apochromatic démarre.
+    Visionneuse de fichiers universelle. Les fichiers s’ouvrent dans les
+    fenêtres d’Apochromatic s’il est déjà lancé ; sinon, Apochromatic démarre.
 
     Options :
       -h, --help     Afficher cette aide
@@ -524,12 +517,10 @@ settings-editor-font-system = Police à chasse fixe du système
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Mouvements Vim
 settings-vim-note = Modifier le texte avec les modes et les commandes de Vim : Esc pour le mode normal, i pour saisir, :w pour enregistrer.
-settings-update-held = La mise à jour attend que les annotations soient exportées ou que leur fenêtre soit fermée.
 
 settings-appearance-system = Système
 settings-appearance-light = Clair
 settings-appearance-dark = Sombre
-settings-fonts = Polices
 settings-document-font = Markdown
 settings-document-font-note = Le texte des documents Markdown.
 settings-document-font-default = Par défaut
@@ -544,22 +535,19 @@ settings-accent-chosen-note = Les couleurs sont dérivées de la couleur choisie
 settings-auto-hide = Masquer la barre d’outils quand le pointeur quitte la fenêtre
 settings-auto-hide-note = La barre d’outils flotte au-dessus du document et s’escamote tant que le pointeur est hors de la fenêtre.
 settings-animations = Animations
-settings-animations-note = Barres et panneaux qui glissent, zones de dialogue qui s’agrandissent et boutons élastiques.
+settings-animations-note = Les documents glissent pendant le défilement et le zoom.
 settings-animations-reduced = Désactivées tant que le système demande de réduire les animations.
 settings-corner-radius = Arrondi des angles
-settings-corner-radius-note = Pour les zones de dialogue et la barre d’outils flottante.
+settings-corner-radius-note = Pour les zones de dialogue.
 # $radius is a whole number of pixels.
 settings-corner-radius-value = { $radius } px
-settings-overlay = Transparence de la superposition
-settings-overlay-note = La part de la page visible à travers la barre d’outils flottante.
-settings-overlay-value = { $percent } %
 settings-storage-signatures = Dossier des signatures
 settings-storage-versions = Dossier de l’historique des versions
 settings-storage-bookmarks = Fichier des signets
 settings-storage-apply = Appliquer
 settings-storage-choose = Choisir…
 # $file is where the settings file is.
-settings-storage-note = Les fichiers déjà stockés à l’ancien emplacement y restent ; déplacez-les pour continuer à les utiliser. Les réglages de Apochromatic sont enregistrés dans { $file }.
+settings-storage-note = Les fichiers déjà stockés à l’ancien emplacement y restent ; déplacez-les pour continuer à les utiliser. Les réglages d’Apochromatic sont enregistrés dans { $file }.
 settings-save-failed = Impossible d’enregistrer les réglages : { $error }
 settings-no-location = Aucun emplacement pour les réglages : HOME n’est pas défini
 settings-full-path = Utilisez un chemin complet, par exemple ~/Documents/Apochromatic.
@@ -700,6 +688,11 @@ image-file = Fichier
 image-format = Format
 image-dimensions-label = Dimensions
 image-pixels = { $width } × { $height } pixels
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Image affichée
+image-raw-camera = Aperçu de l’appareil photo
+image-raw-developed = Développée à partir du RAW
 image-no-camera = Aucune information sur l’appareil photo.
 image-location = Lieu
 image-remove-location = Supprimer les informations de lieu
@@ -726,8 +719,6 @@ image-close-anyway = Fermer quand même
 
 ## Markdown
 
-# Shown if reading the file ends unexpectedly.
-markdown-reading-stopped = la lecture s’est interrompue
 markdown-read-failed = Apochromatic ne peut pas lire ce fichier
 markdown-draw-failed = Impossible d’afficher le document
 # Under the export's size choices.
@@ -790,6 +781,72 @@ markdown-words = Mots
 markdown-lines = Lignes
 markdown-pictures = Images
 
+## Spreadsheet window
+
+sheet-rows = { $count ->
+    [one] { $shown } ligne
+    [many] { $shown } de lignes
+   *[other] { $shown } lignes
+}
+sheet-rows-estimate = environ { $shown } lignes
+sheet-selection-size = Sélection : { $rows_text } × { $columns_text }
+sheet-sum = Somme { $value }
+sheet-average = Moyenne { $value }
+sheet-row-bubble = Ligne { $row }
+sheet-search = Rechercher
+sheet-searching = Recherche…
+sheet-not-found = Introuvable
+sheet-match = { $current } sur { $total }
+sheet-match-more = { $current } sur { $total }+
+sheet-copy-too-much = C’est plus que ce qui peut être copié en une fois. Sélectionnez au plus { $limit } cellules.
+sheet-copy-failed = Impossible de copier : { $error }
+sheet-read-failed = Apochromatic ne peut pas lire cette feuille de calcul
+sheet-changed = Le fichier a changé
+sheet-changed-detail = Un autre programme l’a modifié pendant qu’il était ouvert. Rechargez-le pour voir le nouveau contenu.
+sheet-reload = Recharger
+sheet-go-to = Atteindre une cellule ou une ligne
+sheet-smaller = Plus petit
+sheet-larger = Plus grand
+sheet-zoom = { $percent } %
+sheet-actual-size = Taille réelle
+sheet-open-as-text = Ouvrir en tant que texte
+sheet-settings = Réglages
+sheet-export-csv = Exporter en CSV…
+sheet-exporting = Exportation : { $percent } %
+sheet-export-same-file = choisissez un autre nom ; la feuille est lue depuis ce fichier
+sheet-export-too-long = une cellule contient plus de texte qu’il n’est possible d’en écrire
+sheet-cell-empty = Cette cellule est vide
+sheet-cell-clipped = Seuls les { $count } premiers caractères sont affichés. La copie les prend tous.
+sheet-cell-value = Valeur enregistrée
+sheet-cell-formula = Formule
+sheet-chart = Cette feuille est un graphique
+sheet-chart-detail = Apochromatic affiche les cellules d’un classeur, pas ses graphiques.
+sheet-cut-off = Fichier endommagé : les lignes suivantes sont illisibles
+sheet-missing = Non affiché : { $list }
+sheet-missing-charts = { $count ->
+    [one] { $count } graphique
+   *[other] { $count } graphiques
+}
+sheet-missing-pictures = { $count ->
+    [one] { $count } image
+   *[other] { $count } images
+}
+sheet-missing-shapes = { $count ->
+    [one] { $count } forme
+   *[other] { $count } formes
+}
+sheet-missing-comments = { $count ->
+    [one] { $count } commentaire
+   *[other] { $count } commentaires
+}
+sheet-missing-conditional = mise en forme conditionnelle
+sheet-missing-sparklines = graphiques sparkline
+sheet-missing-table-colors = couleurs de tableau
+sheet-missing-sheets = { $count ->
+    [one] { $count } feuille masquée
+   *[other] { $count } feuilles masquées
+}
+
 ## Text editor
 # Text files open in the editor, and Markdown's source can be edited.
 # Edits are saved a moment after the typing stops.
@@ -807,6 +864,7 @@ editor-vim-visual-line = VISUEL LIGNE
 editor-vim-unknown = Commande inconnue : { $command }
 editor-vim-not-found = Introuvable : { $text }
 editor-too-large = Ce fichier est trop volumineux pour être ouvert en tant que texte.
+editor-read-only = Lecture seule : une ligne est trop longue pour être modifiée
 editor-changed-elsewhere = Une autre app a modifié ce fichier. Vos modifications remplacent son texte à l’enregistrement ; le texte qu’il contenait est conservé dans « Revenir à ».
 editor-save-failed = Impossible d’enregistrer le fichier : { $error }
 editor-keep-failed = Impossible de conserver la version précédente du fichier : { $error }
@@ -914,7 +972,7 @@ error-xmp-unsupported = les mots-clés et descriptions ne peuvent être enregist
 format-camera-raw = RAW d’appareil photo
 
 ## The macOS menu bar, named as in macOS's own apps.
-menu-about = À propos de Apochromatic
+menu-about = À propos d’Apochromatic
 menu-settings = Réglages…
 menu-services = Services
 menu-hide = Masquer Apochromatic

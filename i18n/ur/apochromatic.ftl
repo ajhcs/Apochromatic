@@ -24,10 +24,8 @@ common-save = محفوظ کریں
 
 settings-title = ترتیبات
 settings-appearance = ظاہری شکل
-settings-colors = رنگ
 settings-windows = ونڈوز
 settings-default-app = ڈیفالٹ ایپ
-settings-default-app-label = فائلیں Apochromatic سے کھولیں
 settings-default-app-note = Apochromatic کو وہ ایپ بنائیں جو PDF، تصاویر، SVG ڈرائنگز اور Markdown فائلیں کھولتی ہے۔
 settings-default-app-note-windows = Windows ڈیفالٹ ایپس صرف اپنی ترتیبات میں منتخب کرنے دیتا ہے۔ یہ بٹن وہاں Apochromatic کا صفحہ کھولتا ہے۔
 settings-default-app-note-macos = macOS ہر قسم کی الگ تصدیق مانگتا ہے: PDF، PNG، JPEG، HEIC، GIF، TIFF، WebP اور AVIF۔
@@ -58,7 +56,6 @@ markup-notation-circle = دائرہ
 markup-notation-box = خانہ
 markup-tool-shapes = اشکال
 markup-tool-text-box = ٹیکسٹ باکس
-markup-tool-highlight = نمایاں کریں
 markup-tool-note = نوٹ
 markup-tool-sign = دستخط کریں
 markup-tool-redact = پوشیدہ کریں
@@ -216,7 +213,6 @@ pdf-search-match-more = { $total }+ میں سے { $current }
 
 pdf-inspector-file = فائل
 pdf-inspector-document = دستاویز
-pdf-inspector-pages = صفحات
 pdf-inspector-title = عنوان
 pdf-inspector-author = مصنف
 pdf-inspector-subject = موضوع
@@ -333,7 +329,7 @@ pages-export-stopped = برآمد کرنا رک گیا
 
 ## Start window
 
-app-start-hint = کوئی PDF، تصویر، SVG یا Markdown فائل کھولیں یا یہاں ڈراپ کریں۔
+app-start-hint = کوئی فائل کھولیں یا یہاں ڈراپ کریں۔
 app-start-open = فائل کھولیں
 app-start-practice = مارک اپ آزمائیں
 app-start-practice-tip = نمونہ PDF پر مشق کریں
@@ -361,9 +357,7 @@ app-toolbar-more = مزید
 
 ## File facts
 
-app-fact-name = نام
 app-fact-folder = فولڈر
-app-fact-size = سائز
 app-fact-modified = ترمیم کی تاریخ
 app-size-bytes = { $count } بائٹس
 app-size-kb = { $size } KB
@@ -417,8 +411,8 @@ dialog-choose-picture = ایک تصویر منتخب کریں
 usage-help =
     استعمال: Apochromatic [FILE]...
 
-    PDF اور تصاویر دیکھیں اور ان میں ترمیم کریں۔ فائلیں چلتے ہوئے Apochromatic کی
-    ونڈوز میں کھلتی ہیں، جو ضرورت ہو تو شروع ہو جاتا ہے۔
+    ہر قسم کی فائلوں کا ویوئر۔ فائلیں چلتے ہوئے Apochromatic کی ونڈوز میں
+    کھلتی ہیں، جو ضرورت ہو تو شروع ہو جاتا ہے۔
 
     اختیارات:
       -h, --help     یہ مدد دکھائیں
@@ -436,12 +430,10 @@ settings-text-editor = ٹیکسٹ ایڈیٹر
 settings-editor-font-system = سسٹم کا یکساں چوڑائی والا فونٹ
 settings-vim = Vim موشنز
 settings-vim-note = vim کے موڈز اور کمانڈز سے ترمیم کریں: Esc سے نارمل موڈ، i سے ٹائپ کریں، ‎:w سے محفوظ کریں۔
-settings-update-held = اپ ڈیٹ اس وقت تک رکے گی جب تک مارک اپ برآمد نہ ہو یا اس کی ونڈو بند نہ ہو۔
 
 settings-appearance-system = سسٹم
 settings-appearance-light = روشن
 settings-appearance-dark = تاریک
-settings-fonts = فونٹ
 settings-document-font = Markdown
 settings-document-font-note = Markdown دستاویزات کا متن۔
 settings-document-font-default = طے شدہ
@@ -453,16 +445,13 @@ settings-system-accent-note = رنگ سسٹم کے ایکسنٹ رنگ سے بن
 settings-system-accent-none = سسٹم میں کوئی ایکسنٹ رنگ نہیں ہے، اس لیے Apochromatic نیچے منتخب کیا گیا رنگ استعمال کرتا ہے۔
 settings-accent-chosen-note = رنگ نیچے منتخب کیے گئے رنگ سے بنائے جاتے ہیں۔
 settings-auto-hide = پوائنٹر ہٹنے پر ٹول بار چھپائیں
-settings-auto-hide-note = ٹول بار دستاویز کے اوپر تیرتا ہے اور جب پوائنٹر ونڈو سے باہر ہو تو کھسک کر ہٹ جاتا ہے۔
+settings-auto-hide-note = ٹول بار دستاویز کے اوپر تیرتا ہے اور جب پوائنٹر ونڈو سے باہر ہو تو چھپ جاتا ہے۔
 settings-animations = اینیمیشنز
-settings-animations-note = کھسکتی بارز اور پینلز، پھیلتے ڈائیلاگز اور لچکدار بٹن۔
+settings-animations-note = اسکرول اور زوم کرتے وقت دستاویزات روانی سے حرکت کرتی ہیں۔
 settings-animations-reduced = جب سسٹم کم حرکت کا تقاضا کرے تو بند رہتی ہیں۔
 settings-corner-radius = کونوں کی گولائی
-settings-corner-radius-note = ڈائیلاگز اور تیرتے ٹول بار کے لیے۔
+settings-corner-radius-note = ڈائیلاگز کے لیے۔
 settings-corner-radius-value = { $radius } پکسل
-settings-overlay = اوورلے کی شفافیت
-settings-overlay-note = تیرتے ٹول بار میں سے صفحہ کتنا نظر آئے۔
-settings-overlay-value = { $percent }%
 settings-storage-signatures = دستخطوں کا فولڈر
 settings-storage-versions = ورژن ہسٹری کا فولڈر
 settings-storage-bookmarks = بک مارکس کی فائل
@@ -581,6 +570,11 @@ image-file = فائل
 image-format = فارمیٹ
 image-dimensions-label = ابعاد
 image-pixels = { $width } × { $height } پکسلز
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = دکھائی گئی تصویر
+image-raw-camera = کیمرے کا پیش منظر
+image-raw-developed = RAW سے تیار کردہ
 image-no-camera = کیمرے کی کوئی معلومات نہیں۔
 image-location = مقام
 image-remove-location = مقام کی معلومات ہٹائیں
@@ -603,7 +597,6 @@ image-close-anyway = پھر بھی بند کریں
 
 ## Markdown
 
-markdown-reading-stopped = پڑھنا رک گیا
 markdown-read-failed = Apochromatic یہ فائل نہیں پڑھ سکتا
 markdown-draw-failed = دستاویز رینڈر نہیں کی جا سکی
 markdown-export-size = پوری دستاویز، { $width } × { $height } پکسلز
@@ -659,6 +652,71 @@ markdown-words = الفاظ
 markdown-lines = سطریں
 markdown-pictures = تصاویر
 
+## Spreadsheet window
+
+sheet-rows = { $count ->
+    [one] { $shown } قطار
+   *[other] { $shown } قطاریں
+}
+sheet-rows-estimate = تقریباً { $shown } قطاریں
+sheet-selection-size = منتخب: { $rows_text } × { $columns_text }
+sheet-sum = مجموعہ { $value }
+sheet-average = اوسط { $value }
+sheet-row-bubble = قطار { $row }
+sheet-search = تلاش کریں
+sheet-searching = تلاش جاری ہے…
+sheet-not-found = نہیں ملا
+sheet-match = { $total } میں سے { $current }
+sheet-match-more = { $total }+ میں سے { $current }
+sheet-copy-too-much = اتنا مواد ایک ساتھ کاپی نہیں کیا جا سکتا۔ زیادہ سے زیادہ { $limit } سیل منتخب کریں۔
+sheet-copy-failed = کاپی نہیں کیا جا سکا: { $error }
+sheet-read-failed = Apochromatic یہ اسپریڈشیٹ نہیں پڑھ سکتا
+sheet-changed = فائل بدل گئی ہے
+sheet-changed-detail = فائل کھلی ہونے کے دوران کسی دوسرے پروگرام نے اسے بدل دیا۔ نیا مواد دیکھنے کے لیے اسے دوبارہ لوڈ کریں۔
+sheet-reload = دوبارہ لوڈ کریں
+sheet-go-to = سیل یا قطار پر جائیں
+sheet-smaller = چھوٹا کریں
+sheet-larger = بڑا کریں
+sheet-zoom = { $percent }%
+sheet-actual-size = اصل سائز
+sheet-open-as-text = متن کے طور پر کھولیں
+sheet-settings = ترتیبات
+sheet-export-csv = CSV کے طور پر برآمد کریں…
+sheet-exporting = برآمد کیا جا رہا ہے { $percent }%
+sheet-export-same-file = کوئی اور نام منتخب کریں؛ شیٹ اسی فائل سے پڑھی جا رہی ہے
+sheet-export-too-long = ایک سیل میں اتنا زیادہ متن ہے کہ لکھا نہیں جا سکتا
+sheet-cell-empty = یہ سیل خالی ہے
+sheet-cell-clipped = صرف پہلے { $count } حروف دکھائے گئے ہیں۔ کاپی کرنے پر تمام حروف شامل ہوتے ہیں۔
+sheet-cell-value = محفوظ شدہ قدر
+sheet-cell-formula = فارمولا
+sheet-chart = یہ شیٹ ایک چارٹ ہے
+sheet-chart-detail = Apochromatic ورک بک کے سیل دکھاتا ہے، اس کے چارٹ نہیں۔
+sheet-cut-off = فائل خراب ہے: اس کے بعد کی قطاریں پڑھی نہیں جا سکتیں
+sheet-missing = نہیں دکھایا گیا: { $list }
+sheet-missing-charts = { $count ->
+    [one] { $count } چارٹ
+   *[other] { $count } چارٹس
+}
+sheet-missing-pictures = { $count ->
+    [one] { $count } تصویر
+   *[other] { $count } تصاویر
+}
+sheet-missing-shapes = { $count ->
+    [one] { $count } شکل
+   *[other] { $count } اشکال
+}
+sheet-missing-comments = { $count ->
+    [one] { $count } تبصرہ
+   *[other] { $count } تبصرے
+}
+sheet-missing-conditional = مشروط فارمیٹنگ
+sheet-missing-sparklines = اسپارک لائنز
+sheet-missing-table-colors = ٹیبل کے رنگ
+sheet-missing-sheets = { $count ->
+    [one] { $count } پوشیدہ شیٹ
+   *[other] { $count } پوشیدہ شیٹس
+}
+
 ## Text editor
 
 editor-text = متن
@@ -670,6 +728,7 @@ editor-vim-visual-line = VISUAL LINE
 editor-vim-unknown = ایڈیٹر کی کمانڈ نہیں: { $command }
 editor-vim-not-found = نہیں ملا: { $text }
 editor-too-large = یہ فائل بطور متن کھولنے کے لیے بہت بڑی ہے۔
+editor-read-only = صرف پڑھنے کے لیے: ایک سطر ترمیم کے لیے بہت لمبی ہے
 editor-changed-elsewhere = کسی دوسری ایپ نے یہ فائل بدل دی ہے۔ محفوظ ہونے پر آپ کی ترامیم اس کے متن کی جگہ لے لیں گی؛ اس کا پچھلا متن “کسی ورژن پر بحال کریں” میں رکھا جاتا ہے۔
 editor-save-failed = فائل محفوظ نہیں کی جا سکی: { $error }
 editor-keep-failed = فائل کا پچھلا ورژن نہیں رکھا جا سکا: { $error }

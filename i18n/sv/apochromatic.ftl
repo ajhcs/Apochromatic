@@ -21,17 +21,15 @@ common-save = Spara
 
 settings-title = Inställningar
 settings-appearance = Utseende
-settings-colors = Färger
 settings-windows = Fönster
 settings-default-app = Standardapp
-settings-default-app-label = Öppna filer med Apochromatic
 settings-default-app-note = Gör Apochromatic till appen som öppnar PDF-filer, bilder, SVG-teckningar och Markdown-filer.
-settings-default-app-note-windows = I Windows kan du bara välja standardappar i systemets egna Inställningar. Det här öppnar prevs sida där.
+settings-default-app-note-windows = I Windows kan du bara välja standardappar i systemets egna Inställningar. Det här öppnar Apochromatics sida där.
 settings-default-app-note-macos = macOS ber dig bekräfta varje typ: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP och AVIF.
 settings-default-app-status = { $set } av { $total } filtyper öppnas med Apochromatic.
 settings-default-app-button = Gör till standard
 settings-default-app-button-windows = Öppna Inställningar
-settings-default-app-no-entry = prevs skrivbordsfil är inte installerad, så systemet kan inte öppna filer med Apochromatic. Installera Apochromatic från ett paket eller med scripts/install.sh.
+settings-default-app-no-entry = Apochromatics skrivbordsfil är inte installerad, så systemet kan inte öppna filer med Apochromatic. Installera Apochromatic från ett paket eller med scripts/install.sh.
 settings-default-app-no-bundle = Öppna Apochromatic från Apochromatic.app för att göra den till standard.
 settings-default-app-failed = Det gick inte att göra Apochromatic till standard: { $error }
 settings-storage = Lagring
@@ -55,7 +53,6 @@ markup-notation-circle = Cirkel
 markup-notation-box = Ram
 markup-tool-shapes = Former
 markup-tool-text-box = Textruta
-markup-tool-highlight = Överstrykning
 markup-tool-note = Anteckning
 markup-tool-sign = Signera
 markup-tool-redact = Svärta
@@ -213,7 +210,6 @@ pdf-search-match-more = { $current } av { $total }+
 
 pdf-inspector-file = Fil
 pdf-inspector-document = Dokument
-pdf-inspector-pages = Sidor
 pdf-inspector-title = Titel
 pdf-inspector-author = Författare
 pdf-inspector-subject = Ämne
@@ -327,7 +323,7 @@ pages-export-stopped = exporten avbröts
 
 ## Start window
 
-app-start-hint = Öppna eller släpp en PDF-, bild-, SVG- eller Markdown-fil.
+app-start-hint = Öppna en fil eller släpp den här.
 app-start-open = Öppna fil
 app-start-practice = Prova märkning
 app-start-practice-tip = Öva på ett PDF-exempel
@@ -355,9 +351,7 @@ app-toolbar-more = Mer
 
 ## File facts
 
-app-fact-name = Namn
 app-fact-folder = Mapp
-app-fact-size = Storlek
 app-fact-modified = Ändrad
 app-size-bytes = { $count } byte
 app-size-kb = { $size } kB
@@ -411,7 +405,7 @@ dialog-choose-picture = Välj en bild
 usage-help =
     Användning: Apochromatic [FILE]...
 
-    Visa och redigera PDF-filer och bilder. Filerna öppnas i fönster i den
+    En visare för alla sorters filer. Filerna öppnas i fönster i den
     Apochromatic-instans som körs, och Apochromatic startas vid behov.
 
     Alternativ:
@@ -430,12 +424,10 @@ settings-text-editor = Textredigerare
 settings-editor-font-system = Systemets typsnitt med fast bredd
 settings-vim = Vim-rörelser
 settings-vim-note = Redigera med vims lägen och kommandon: Esc för normalläge, i för att skriva, :w för att spara.
-settings-update-held = Uppdateringen väntar tills märkningen har exporterats eller dess fönster har stängts.
 
 settings-appearance-system = Följ systemet
 settings-appearance-light = Ljust
 settings-appearance-dark = Mörkt
-settings-fonts = Typsnitt
 settings-document-font = Markdown
 settings-document-font-note = Texten i Markdown-dokument.
 settings-document-font-default = Standard
@@ -447,16 +439,13 @@ settings-system-accent-note = Färgerna bygger på systemets accentfärg.
 settings-system-accent-none = Systemet har ingen accentfärg, så Apochromatic använder den som är vald nedan.
 settings-accent-chosen-note = Färgerna bygger på färgen som är vald nedan.
 settings-auto-hide = Göm verktygsfältet när pekaren lämnar fönstret
-settings-auto-hide-note = Verktygsfältet svävar över dokumentet och glider undan medan pekaren är utanför fönstret.
+settings-auto-hide-note = Verktygsfältet svävar över dokumentet och döljs medan pekaren är utanför fönstret.
 settings-animations = Animeringar
-settings-animations-note = Glidande fält och paneler, växande dialogrutor och fjädrande knappar.
+settings-animations-note = Dokument glider när du rullar och zoomar.
 settings-animations-reduced = Av så länge systemet begär minskad rörelse.
 settings-corner-radius = Hörnradie
-settings-corner-radius-note = För dialogrutor och det svävande verktygsfältet.
+settings-corner-radius-note = För dialogrutor.
 settings-corner-radius-value = { $radius } px
-settings-overlay = Genomskinlighet för överlägg
-settings-overlay-note = Hur mycket av sidan som syns genom det svävande verktygsfältet.
-settings-overlay-value = { $percent } %
 settings-storage-signatures = Mapp för signaturer
 settings-storage-versions = Mapp för versionshistorik
 settings-storage-bookmarks = Fil för bokmärken
@@ -575,6 +564,11 @@ image-file = Fil
 image-format = Filformat
 image-dimensions-label = Mått
 image-pixels = { $width } × { $height } pixlar
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Visad bild
+image-raw-camera = Kamerans förhandsvisning
+image-raw-developed = Framkallad från RAW
 image-no-camera = Ingen kamerainformation.
 image-location = Plats
 image-remove-location = Ta bort platsinformation
@@ -597,7 +591,6 @@ image-close-anyway = Stäng ändå
 
 ## Markdown
 
-markdown-reading-stopped = läsningen avbröts
 markdown-read-failed = Apochromatic kan inte läsa den här filen
 markdown-draw-failed = Det gick inte att rita dokumentet
 markdown-export-size = Hela dokumentet, { $width } × { $height } pixlar
@@ -653,6 +646,71 @@ markdown-words = Ord
 markdown-lines = Rader
 markdown-pictures = Bilder
 
+## Spreadsheet window
+
+sheet-rows = { $count ->
+    [one] { $shown } rad
+   *[other] { $shown } rader
+}
+sheet-rows-estimate = ungefär { $shown } rader
+sheet-selection-size = { $rows_text } × { $columns_text } markerade
+sheet-sum = Summa { $value }
+sheet-average = Medel { $value }
+sheet-row-bubble = Rad { $row }
+sheet-search = Sök
+sheet-searching = Söker…
+sheet-not-found = Hittades inte
+sheet-match = { $current } av { $total }
+sheet-match-more = { $current } av { $total }+
+sheet-copy-too-much = Det är mer än vad som kan kopieras på en gång. Markera högst { $limit } celler.
+sheet-copy-failed = Det gick inte att kopiera: { $error }
+sheet-read-failed = Apochromatic kan inte läsa det här kalkylarket
+sheet-changed = Filen har ändrats
+sheet-changed-detail = Ett annat program ändrade den medan den var öppen. Läs in den igen för att se det nya innehållet.
+sheet-reload = Läs in igen
+sheet-go-to = Gå till cell eller rad
+sheet-smaller = Mindre
+sheet-larger = Större
+sheet-zoom = { $percent } %
+sheet-actual-size = Verklig storlek
+sheet-open-as-text = Öppna som text
+sheet-settings = Inställningar
+sheet-export-csv = Exportera som CSV…
+sheet-exporting = Exporterar { $percent } %
+sheet-export-same-file = välj ett annat namn; bladet läses från den här filen
+sheet-export-too-long = en cell innehåller mer text än vad som kan skrivas
+sheet-cell-empty = Den här cellen är tom
+sheet-cell-clipped = Endast de första { $count } tecknen visas. Vid kopiering kommer alla med.
+sheet-cell-value = Lagrat värde
+sheet-cell-formula = Formel
+sheet-chart = Det här bladet är ett diagram
+sheet-chart-detail = Apochromatic visar cellerna i en arbetsbok, inte dess diagram.
+sheet-cut-off = Filen är skadad: raderna efter dessa går inte att läsa
+sheet-missing = Visas inte: { $list }
+sheet-missing-charts = { $count ->
+    [one] { $count } diagram
+   *[other] { $count } diagram
+}
+sheet-missing-pictures = { $count ->
+    [one] { $count } bild
+   *[other] { $count } bilder
+}
+sheet-missing-shapes = { $count ->
+    [one] { $count } form
+   *[other] { $count } former
+}
+sheet-missing-comments = { $count ->
+    [one] { $count } kommentar
+   *[other] { $count } kommentarer
+}
+sheet-missing-conditional = villkorsstyrd formatering
+sheet-missing-sparklines = miniatyrdiagram
+sheet-missing-table-colors = tabellfärger
+sheet-missing-sheets = { $count ->
+    [one] { $count } dolt blad
+   *[other] { $count } dolda blad
+}
+
 ## Text editor
 
 editor-text = Text
@@ -664,6 +722,7 @@ editor-vim-visual-line = VISUELL RAD
 editor-vim-unknown = Inte ett redigerarkommando: { $command }
 editor-vim-not-found = Hittades inte: { $text }
 editor-too-large = Filen är för stor för att öppnas som text.
+editor-read-only = Skrivskyddad: en rad är för lång för att redigeras
 editor-changed-elsewhere = En annan app har ändrat filen. Dina ändringar ersätter filens text när de sparas; texten den hade behålls under Återställ till.
 editor-save-failed = Det gick inte att spara filen: { $error }
 editor-keep-failed = Det gick inte att behålla filens tidigare version: { $error }

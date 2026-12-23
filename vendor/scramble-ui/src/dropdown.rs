@@ -4,7 +4,7 @@
 //! opens under it, as wide as its longest entry and at least as wide as
 //! the button, and closes on a choice, a click outside it or Escape; a
 //! choice kept open, as a style to try, leaves it open. Besides items and
-//! dividers, the menu takes headings, notes, color swatches, connected
+//! dividers, the menu takes headings, notes, color swatches, rows of
 //! buttons and pictures. It keeps whether it is open itself, as iced's
 //! pick list does, unless the app keeps it, to open it itself.
 
@@ -18,27 +18,33 @@ use iced::alignment::Vertical;
 use iced::mouse::{self, Cursor};
 use iced::widget::text::LineHeight;
 use iced::{
-    Background, Border, Color, Element, Event, Fill, Font, Length, Pixels, Point, Rectangle, Size,
-    Theme, Vector, keyboard, touch,
+    Color, Element, Event, Fill, Font, Length, Pixels, Point, Rectangle, Size, Theme, Vector,
+    keyboard, touch,
 };
 
-use super::button::Size as Height;
+use super::button::{HEIGHT, ICON, Kind};
 use super::font::{self, Type};
 use super::icon::Icon;
-use super::{Scheme, component, dir, faded, glass, shape, symbol};
+use super::popover::MENU_PADDING;
+use super::style::{field_border, state_fill};
+use super::{Scheme, component, dir, shape, symbol};
 
 const GAP: f32 = 4.0;
-const ARROW: f32 = 18.0;
+/// Between a menu and the window's side.
+const EDGE: f32 = 8.0;
+const ARROW: f32 = 14.0;
 /// Between the label and the arrow.
 const ARROW_GAP: f32 = 4.0;
-const LEADING_GLYPH: f32 = 20.0;
-const LEADING_ROOM: f32 = LEADING_GLYPH + 6.0;
+const LEADING_ROOM: f32 = ICON + 7.0;
+/// Beside the label, and beside an icon in front of it.
+const PADDING: f32 = 10.0;
+const ICON_PADDING: f32 = 8.0;
 /// What a menu row adds to its label: its padding either side and room to
 /// spare; with an icon, the icon and the gap after it.
-const ROW_ROOM: f32 = 2.0 * 16.0 + 8.0;
-const ICON_ROOM: f32 = 20.0 + 12.0;
+const ROW_ROOM: f32 = 2.0 * (PADDING + MENU_PADDING) + 8.0;
+const ICON_ROOM: f32 = ICON + component::ROW_GAP;
 /// What a badge after an item's label adds: its icon and the row's gap.
-const BADGE_ROOM: f32 = component::BADGE_SIZE as f32 + 12.0;
+const BADGE_ROOM: f32 = component::BADGE_SIZE as f32 + component::ROW_GAP;
 
 /// How the button looks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -46,8 +52,10 @@ pub enum Look {
     /// Plain until pointed at, as a table's heading; the default.
     #[default]
     Quiet,
-    /// Outlined, for a form that boxes its fields.
-    Outlined,
+    /// On its own ground, as a form's text fields are.
+    Field,
+    /// A line of another menu, in line with the commands beside it.
+    Row,
 }
 
 /// A line in the menu.
@@ -78,7 +86,7 @@ pub enum Entry<Message> {
         columns: usize,
         stays: bool,
     },
-    /// A row of connected buttons, one of them picked, such as sizes or
+    /// A row of buttons, one of them picked, such as sizes or
     /// alignments.
     Segments {
         segments: Vec<Segment<Message>>,
@@ -248,10 +256,7 @@ pub struct Dropdown<Message> {
     entries: Vec<Entry<Message>>,
     look: Look,
     width: Length,
-    height: Height,
     text: Option<Type>,
-    /// A second line on the button, under its label.
-    detail: Option<String>,
     /// Shown as selected while closed too, as a tool in use.
     selected: bool,
     /// The button's tooltip.
@@ -292,9 +297,7 @@ where
         entries,
         look: Look::Quiet,
         width: Length::Shrink,
-        height: Height::Small,
         text: None,
-        detail: None,
         selected: false,
         tip: None,
         menu_width: 0.0,
@@ -313,9 +316,7 @@ pub fn menu<Message>(label: impl Into<String>, entries: Vec<Entry<Message>>) -> 
         entries,
         look: Look::Quiet,
         width: Length::Shrink,
-        height: Height::ExtraSmall,
         text: None,
-        detail: None,
         selected: false,
         tip: None,
         menu_width: 0.0,
@@ -357,20 +358,6 @@ impl<Message> Dropdown<Message> {
         self
     }
 
-    /// The button's height: extra small (32 pixels) for headings and bars,
-    /// small (40) for forms.
-    pub fn size(mut self, height: Height) -> Self {
-        self.height = height;
-        self
-    }
-
-    /// A second line on the button, under its label, as the group a value
-    /// picked belongs to.
-    pub fn detail(mut self, detail: impl Into<String>) -> Self {
-        self.detail = Some(detail.into());
-        self
-    }
-
     /// Shows the button as selected while its menu is closed, as a tool
     /// in use.
     pub fn selected(mut self, selected: bool) -> Self {
@@ -404,8 +391,7 @@ impl<Message> Dropdown<Message> {
     }
 
     /// The type style of the button's label: by default body text for a
-    /// value picked, smaller on an extra small button, and a label's for a
-    /// menu of actions.
+    /// value picked and a label's for a menu of actions.
     pub fn text(mut self, style: Type) -> Self {
         self.text = Some(style);
         self
@@ -422,30 +408,21 @@ impl<'a, Message: Clone + 'a> From<Dropdown<Message>> for Element<'a, Message> {
         let _reading = dir::reading();
         let rows = dropdown.entries.into_iter().map(entry_view);
         let rows = iced::widget::Column::with_children(rows).width(Fill);
-        let menu = super::popover::surface(glass::controls(component::scroll(rows).width(Fill)));
+        let menu = super::popover::surface(component::scroll(rows).width(Fill));
         let widget = Element::new(DropdownWidget {
-            text: dropdown
-                .text
-                .unwrap_or(match (dropdown.value, dropdown.height) {
-                    (false, _) => Type::LabelLarge,
-                    (true, Height::ExtraSmall) => Type::BodyMedium,
-                    (true, Height::Small | Height::Medium) => Type::BodyLarge,
-                }),
-            padding: match dropdown.height {
-                Height::ExtraSmall => 12.0,
-                Height::Small | Height::Medium => 16.0,
-            },
+            text: dropdown.text.unwrap_or(if dropdown.value {
+                Type::BodyMedium
+            } else {
+                Type::LabelLarge
+            }),
             label: dropdown.label,
             glyph: dropdown.glyph,
             leading: dropdown.leading,
             mirrored,
             placeholder: dropdown.placeholder,
-            value: dropdown.value,
             look: dropdown.look,
             width: dropdown.width,
-            height: dropdown.height.height(),
             natural,
-            detail: dropdown.detail,
             selected: dropdown.selected,
             open: dropdown.open,
             menu,
@@ -499,24 +476,28 @@ fn natural_width<Message>(entries: &[Entry<Message>]) -> f32 {
                     + if badge.is_some() { BADGE_ROOM } else { 0.0 }
                     + preview.as_ref().map_or(0., |(width, _)| width + 12.)
             }
-            Entry::Heading(label) => font::measure(label, Type::LabelMedium) + 2.0 * 16.0,
-            Entry::Note(note) => font::measure(note, Type::BodyMedium) + 2.0 * 16.0,
+            Entry::Heading(label) => {
+                font::measure(label, Type::LabelMedium) + 2.0 * (PADDING + MENU_PADDING)
+            }
+            Entry::Note(note) => {
+                font::measure(note, Type::BodyMedium) + 2.0 * (PADDING + MENU_PADDING)
+            }
             Entry::Swatches {
                 swatches, columns, ..
             } => {
                 let across = (*columns).min(swatches.len()) as f32;
-                across * SWATCH + (across - 1.0).max(0.0) * SWATCH_GAP + 2.0 * 12.0
+                across * SWATCH + (across - 1.0).max(0.0) * SWATCH_GAP + 2.0 * MENU_PADDING
             }
             Entry::Segments { segments, .. } => {
                 segments
                     .iter()
                     .map(|segment| match segment.icon {
-                        Some(_) => 32.0,
-                        None => font::measure(&segment.label, Type::LabelLarge) + 2.0 * 12.0,
+                        Some(_) => HEIGHT,
+                        None => font::measure(&segment.label, Type::LabelLarge) + 2.0 * PADDING,
                     })
                     .sum::<f32>()
-                    + 2.0 * segments.len() as f32
-                    + 2.0 * 12.0
+                    + component::GROUP_GAP * segments.len() as f32
+                    + 2.0 * MENU_PADDING
             }
             Entry::Divider | Entry::Picture { .. } => 0.0,
         })
@@ -561,20 +542,20 @@ fn entry_view<'a, Message: Clone + 'a>(entry: Entry<Message>) -> Element<'a, Pic
         Entry::Heading(label) => container(quiet(label, Type::LabelMedium))
             .padding(iced::Padding {
                 top: 8.0,
-                right: 16.0,
+                right: PADDING,
                 bottom: 4.0,
-                left: 16.0,
+                left: PADDING,
             })
             .into(),
         Entry::Note(note) => container(quiet(note, Type::BodyMedium))
-            .padding([8, 16])
+            .padding([8.0, PADDING])
             .into(),
         Entry::Swatches {
             swatches,
             columns,
             stays,
         } => {
-            let mut grid = column![].spacing(SWATCH_GAP).padding([4, 12]);
+            let mut grid = column![].spacing(SWATCH_GAP).padding([4, 0]);
             let mut swatches = swatches.into_iter().peekable();
             while swatches.peek().is_some() {
                 let line = swatches.by_ref().take(columns).map(|one| {
@@ -591,27 +572,20 @@ fn entry_view<'a, Message: Clone + 'a>(entry: Entry<Message>) -> Element<'a, Pic
             }
             grid.into()
         }
-        Entry::Segments { segments, stays } => container(component::connected(
-            segments
-                .into_iter()
-                .map(|segment| {
-                    let button = match segment.icon {
-                        Some(glyph) => super::icon_button(glyph),
-                        None => super::button(super::button::Kind::Tonal, segment.label),
-                    };
-                    button
-                        .kind(super::button::Kind::Tonal)
-                        .size(Height::ExtraSmall)
-                        .selected(segment.selected)
-                        .on_press(Pick {
-                            message: segment.message,
-                            close: !stays,
-                        })
+        Entry::Segments { segments, stays } => {
+            container(component::group(segments.into_iter().map(|segment| {
+                let button = match segment.icon {
+                    Some(glyph) => super::icon_button(glyph),
+                    None => super::button(Kind::Plain, segment.label),
+                };
+                button.selected(segment.selected).on_press(Pick {
+                    message: segment.message,
+                    close: !stays,
                 })
-                .collect(),
-        ))
-        .padding([4, 12])
-        .into(),
+            })))
+            .padding([4, 0])
+            .into()
+        }
         Entry::Picture {
             image,
             label,
@@ -634,14 +608,13 @@ fn entry_view<'a, Message: Clone + 'a>(entry: Entry<Message>) -> Element<'a, Pic
                 ..Default::default()
             });
             let entry = super::button::custom(
-                super::button::Kind::Row,
+                Kind::Row,
                 column![preview, quiet(label, Type::LabelMedium)]
                     .spacing(4)
                     .padding([6, 0]),
             )
             .height(76.0)
             .width(Fill)
-            .shape(super::button::Shape::Square)
             .on_press(Pick {
                 message,
                 close: true,
@@ -650,12 +623,10 @@ fn entry_view<'a, Message: Clone + 'a>(entry: Entry<Message>) -> Element<'a, Pic
                 Some(action) => crate::row![
                     entry,
                     component::tip(
-                        super::icon_button(action.icon)
-                            .size(Height::ExtraSmall)
-                            .on_press(Pick {
-                                message: action.message,
-                                close: false,
-                            }),
+                        super::icon_button(action.icon).on_press(Pick {
+                            message: action.message,
+                            close: false,
+                        }),
                         action.label,
                     )
                 ]
@@ -664,14 +635,12 @@ fn entry_view<'a, Message: Clone + 'a>(entry: Entry<Message>) -> Element<'a, Pic
                 .into(),
                 None => entry.into(),
             };
-            container(line).padding([0, 8]).into()
+            line
         }
     }
 }
 
 struct DropdownWidget<'a, Message> {
-    /// The label is the value picked.
-    value: bool,
     label: String,
     glyph: Option<Icon>,
     leading: Option<Icon>,
@@ -681,23 +650,29 @@ struct DropdownWidget<'a, Message> {
     placeholder: bool,
     look: Look,
     width: Length,
-    height: f32,
-    padding: f32,
     text: Type,
     /// The width the menu's widest entry needs.
     natural: f32,
-    detail: Option<String>,
     selected: bool,
     open: Option<(bool, OnToggle<Message>)>,
     menu: Element<'a, Pick<Message>>,
 }
 
 impl<Message> DropdownWidget<'_, Message> {
-    fn leading_room(&self) -> f32 {
-        if self.leading.is_some() {
-            LEADING_ROOM
+    /// The room beside the label's side of the button.
+    fn start(&self) -> f32 {
+        if self.leading.is_some() && self.look != Look::Row {
+            ICON_PADDING
         } else {
-            0.0
+            PADDING
+        }
+    }
+
+    fn leading_room(&self) -> f32 {
+        match self.look {
+            _ if self.leading.is_none() => 0.0,
+            Look::Row => ICON_ROOM,
+            _ => LEADING_ROOM,
         }
     }
 
@@ -717,12 +692,8 @@ struct State {
     arrow: symbol::Art,
     /// The label last measured, in its type style, and its width.
     measured: Option<(String, Type, f32)>,
-    /// The second line last measured, and its width.
-    measured_detail: Option<(String, f32)>,
     /// The label as it fits the button.
     shown: String,
-    /// The second line as it fits the button.
-    shown_detail: String,
 }
 
 /// `content` cut short with an ellipsis to fit `room` pixels.
@@ -786,7 +757,7 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer>
     }
 
     fn size(&self) -> Size<Length> {
-        Size::new(self.width, Length::Fixed(self.height))
+        Size::new(self.width, Length::Fixed(HEIGHT))
     }
 
     fn layout(
@@ -796,12 +767,8 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer>
         limits: &layout::Limits,
     ) -> layout::Node {
         if self.glyph.is_some() {
-            let side = Length::Fixed(self.height);
-            return layout::Node::new(limits.resolve(
-                side,
-                side,
-                Size::new(self.height, self.height),
-            ));
+            let side = Length::Fixed(HEIGHT);
+            return layout::Node::new(limits.resolve(side, side, Size::new(HEIGHT, HEIGHT)));
         }
         let state = tree.state.downcast_mut::<State>();
         let label_width = match &state.measured {
@@ -812,20 +779,11 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer>
                 width
             }
         };
-        let detail_width = match (&self.detail, &state.measured_detail) {
-            (None, _) => 0.0,
-            (Some(detail), Some((measured, width))) if detail == measured => *width,
-            (Some(detail), _) => {
-                let width = font::measure(detail, DETAIL);
-                state.measured_detail = Some((detail.clone(), width));
-                width
-            }
-        };
-        let around = 2.0 * self.padding + self.leading_room() + ARROW_GAP + ARROW;
+        let around = self.start() + self.leading_room() + ARROW_GAP + ARROW + ICON_PADDING;
         let size = limits.resolve(
             self.width,
-            Length::Fixed(self.height),
-            Size::new(label_width.max(detail_width) + around, self.height),
+            Length::Fixed(HEIGHT),
+            Size::new(label_width + around, HEIGHT),
         );
         let room = (size.width - around).max(0.0);
         // A button sized to its label gets back a hair less room after
@@ -840,10 +798,6 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer>
             }
         };
         state.shown = fitted(&self.label, self.text, label_width);
-        state.shown_detail = match &self.detail {
-            Some(detail) => fitted(detail, DETAIL, detail_width),
-            None => String::new(),
-        };
         layout::Node::new(size)
     }
 
@@ -906,84 +860,38 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer>
         let Some(clip) = bounds.intersection(viewport) else {
             return;
         };
-        let face = if self.look == Look::Quiet {
-            glass::inset(bounds)
-        } else {
-            bounds
-        };
         let open = self.is_open(state);
-        // A quiet button is lit while its menu is open, or while selected.
+        // Lit while its menu is open, or while its tool is in use.
         let lit = open || self.selected;
-        let content = match (self.look, lit) {
-            _ if super::refract::in_bar() => scheme.on_surface,
-            _ if self.placeholder => scheme.on_surface_variant,
-            (Look::Quiet, true) => scheme.on_primary_container,
-            (Look::Quiet, false) if self.glyph.is_some() || self.leading.is_some() => {
-                scheme.on_surface
-            }
-            _ if self.value => scheme.on_surface,
-            _ => scheme.on_surface_variant,
-        };
-        if super::refract::in_bar() {
-            let intensity = if lit || state.hovered { 1. } else { 0. };
-            super::refract::highlight(
-                renderer,
-                bounds,
-                intensity,
-                if lit { 1.0 } else { 0.68 },
-                scheme.dark,
-            );
+        let quiet = self.placeholder && !(lit || state.hovered);
+        let content = if quiet {
+            scheme.on_surface_variant
         } else {
-            let border = match self.look {
-                Look::Quiet => Border {
-                    radius: (face.height.min(face.width) / 2.0).into(),
-                    ..Border::default()
-                },
-                Look::Outlined => {
-                    let (color, width) = if open {
-                        (scheme.primary, 2.0)
-                    } else if state.hovered {
-                        (scheme.primary, 1.0)
-                    } else {
-                        (faded(scheme.outline, 0.66), 1.0)
-                    };
-                    Border {
-                        color,
-                        width,
-                        radius: shape::MEDIUM.into(),
-                    }
-                }
-            };
-            let container = match self.look {
-                Look::Quiet if lit => glass::face(glass::selection(&scheme), false),
-                Look::Quiet => Background::Color(Color::TRANSPARENT),
-                Look::Outlined => glass::well(&scheme),
-            };
+            scheme.on_surface
+        };
+        let (fill, border) = match self.look {
+            Look::Quiet | Look::Row => (
+                state_fill(&scheme, lit, state.hovered, false),
+                iced::border::rounded(shape::SMALL),
+            ),
+            Look::Field => (
+                state_fill(&scheme, open || state.hovered, true, false),
+                field_border(&scheme, open),
+            ),
+        };
+        if fill.a > 0.0 {
             renderer.fill_quad(
                 Quad {
-                    bounds: face,
+                    bounds,
                     border,
                     ..Quad::default()
                 },
-                container,
+                fill,
             );
-            if self.look == Look::Quiet && state.hovered {
-                renderer.fill_quad(
-                    Quad {
-                        bounds: face,
-                        border,
-                        ..Quad::default()
-                    },
-                    glass::hover(&scheme, if lit { 0.45 } else { 1.0 }),
-                );
-            }
-            if self.look == Look::Quiet && (lit || state.hovered) {
-                glass::draw_rim(renderer, face, clip, face.height * 0.5, 0.42);
-            }
         }
 
         let mut glyph_at = |glyph: Icon, side: f32, center: Point| {
-            let side = side.min(face.width).min(face.height);
+            let side = side.min(bounds.width).min(bounds.height);
             if side < 1. {
                 return;
             }
@@ -994,38 +902,27 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer>
             let Some(visible) = area.intersection(&clip) else {
                 return;
             };
-            if state.icon.try_draw(renderer, glyph, content, area, visible) {
-                return;
-            }
-            renderer.fill_text(
-                text::Text {
-                    align_x: text::Alignment::Center,
-                    shaping: text::Shaping::Basic,
-                    ..line(glyph.codepoint().to_string(), font::ICONS, side, side, side)
-                },
-                center,
-                content,
-                clip,
-            );
+            state.icon.try_draw(renderer, glyph, content, area, visible);
         };
         if let Some(glyph) = self.glyph {
-            glyph_at(glyph, Height::Small.icon(), bounds.center());
+            glyph_at(glyph, ICON, bounds.center());
             return;
         }
 
         // The label at the start and the arrow at the end.
         let leading = self.leading_room();
-        let room = (bounds.width - 2.0 * self.padding - leading - ARROW_GAP - ARROW).max(0.0);
+        let room =
+            (bounds.width - self.start() - leading - ARROW_GAP - ARROW - ICON_PADDING).max(0.0);
         if let Some(icon) = self.leading
             && room > 0.
         {
-            let from_start = self.padding + LEADING_GLYPH / 2.;
+            let from_start = self.start() + ICON / 2.;
             let x = if self.mirrored {
                 bounds.x + bounds.width - from_start
             } else {
                 bounds.x + from_start
             };
-            glyph_at(icon, LEADING_GLYPH, Point::new(x, bounds.center_y()));
+            glyph_at(icon, ICON, Point::new(x, bounds.center_y()));
         }
         let align_x = if self.mirrored {
             text::Alignment::Right
@@ -1034,34 +931,16 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer>
         };
         let (label_x, arrow_x) = if self.mirrored {
             (
-                bounds.x + bounds.width - self.padding - leading,
-                bounds.x + self.padding + ARROW,
+                bounds.x + bounds.width - self.start() - leading,
+                bounds.x + ICON_PADDING + ARROW,
             )
         } else {
             (
-                bounds.x + self.padding + leading,
-                bounds.x + bounds.width - self.padding - ARROW,
+                bounds.x + self.start() + leading,
+                bounds.x + bounds.width - ICON_PADDING - ARROW,
             )
         };
         let (size, line_height) = self.text.metrics();
-        // With a second line, the two lines are centred together. A lit
-        // quiet button colors both alike; otherwise the label stands out
-        // from the line under it.
-        let (detail_size, detail_height) = DETAIL.metrics();
-        let together = lit && self.look == Look::Quiet;
-        let (label_y, label_color, detail_color) = match self.detail {
-            Some(_) if together => (
-                bounds.center_y() - (detail_height + LINE_GAP) / 2.0,
-                content,
-                content,
-            ),
-            Some(_) => (
-                bounds.center_y() - (detail_height + LINE_GAP) / 2.0,
-                scheme.on_surface,
-                scheme.on_surface_variant,
-            ),
-            None => (bounds.center_y(), content, content),
-        };
         // The label is fitted already; a box exactly its width would drop
         // its last letter, so the gap before the arrow is spare.
         renderer.fill_text(
@@ -1075,31 +954,11 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer>
                     room + ARROW_GAP,
                 )
             },
-            Point::new(label_x, label_y),
-            label_color,
+            Point::new(label_x, bounds.center_y()),
+            content,
             clip,
         );
-        if self.detail.is_some() {
-            renderer.fill_text(
-                text::Text {
-                    align_x,
-                    ..line(
-                        state.shown_detail.clone(),
-                        DETAIL.font(false),
-                        detail_size,
-                        detail_height,
-                        room + ARROW_GAP,
-                    )
-                },
-                Point::new(
-                    label_x,
-                    label_y + (line_height + detail_height) / 2.0 + LINE_GAP,
-                ),
-                detail_color,
-                clip,
-            );
-        }
-        // Keep the chevron clear of an adjacent lens at narrow widths.
+        // A button cut off at its end shows no part of its arrow.
         let arrow_left = if self.mirrored {
             arrow_x - ARROW
         } else {
@@ -1120,7 +979,12 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer>
                 } else {
                     Icon::ArrowDropDown
                 },
-                content,
+                // Quieter than the label, where the ground is bare.
+                if lit || state.hovered || self.look == Look::Field {
+                    content
+                } else {
+                    scheme.on_surface_variant
+                },
                 area,
                 visible,
             );
@@ -1173,10 +1037,6 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer>
     }
 }
 
-/// The type style of a button's second line, and the gap above it.
-const DETAIL: Type = Type::BodySmall;
-const LINE_GAP: f32 = 2.0;
-
 struct Menu<'a, 'b, Message> {
     content: &'a mut Element<'b, Pick<Message>>,
     tree: &'a mut Tree,
@@ -1222,7 +1082,9 @@ impl<Message: Clone> overlay::Overlay<Message, Theme, iced::Renderer> for Menu<'
         } else {
             self.anchor.x
         };
-        let x = x.min(bounds.width - size.width).max(0.0);
+        // Clear of the window's edge, unless the button itself is closer to it.
+        let end = (bounds.width - EDGE).max(self.anchor.x + self.anchor.width);
+        let x = x.min(end - size.width).max(0.0);
         let y = if size.height <= below || below >= above {
             self.anchor.y + self.anchor.height + GAP
         } else {
@@ -1438,7 +1300,7 @@ mod tests {
 
     #[test]
     fn a_choice_sends_its_message_and_closes_the_menu() {
-        for look in [Look::Quiet, Look::Outlined] {
+        for look in [Look::Quiet, Look::Field] {
             let mut simulator = window(look);
             assert!(simulator.find("Dark").is_err(), "closed at first");
             simulator.click("Light").expect("the button");
@@ -1495,7 +1357,7 @@ mod tests {
 
     #[test]
     fn escape_a_click_outside_or_the_button_closes_the_menu() {
-        let mut simulator = window(Look::Outlined);
+        let mut simulator = window(Look::Field);
         let open = |simulator: &mut iced_test::Simulator<'_, &str>| {
             simulator.click("Light").expect("the button");
             assert!(simulator.find("Dark").is_ok(), "open");

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Sets up an x86_64 Ubuntu (the release uses 22.04, as GitHub's runners
-# do) to cross-compile prev for another Linux architecture:
+# do) to cross-compile Apochromatic for another Linux architecture:
 #
 #   scripts/cross-setup.sh riscv64
 #

@@ -1,5 +1,6 @@
-//! Material 3 color roles, generated from a seed color with
-//! material-color-utilities, and the iced theme built from them.
+//! The colors of the interface: neutral greys fixed by hand, and the accent
+//! and error colors generated from a seed with material-color-utilities.
+//! Also the iced theme built from them.
 
 use std::cell::RefCell;
 
@@ -9,7 +10,7 @@ use material_colors::color::Argb;
 use material_colors::dynamic_color::{DynamicScheme, Variant};
 use material_colors::palette::TonalPalette;
 
-/// Periwinkle from the glass A, used when no accent has been selected.
+/// Periwinkle, used when no accent has been selected.
 pub const DEFAULT_SEED: Color = Color::from_rgb8(0x56, 0x62, 0xe8);
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -21,37 +22,49 @@ pub struct Scheme {
     pub on_primary: Color,
     pub primary_container: Color,
     pub on_primary_container: Color,
-    pub inverse_primary: Color,
     pub secondary: Color,
-    pub on_secondary: Color,
-    pub secondary_container: Color,
-    pub on_secondary_container: Color,
     pub tertiary: Color,
-    pub on_tertiary: Color,
-    pub tertiary_container: Color,
-    pub on_tertiary_container: Color,
     pub error: Color,
     pub on_error: Color,
     pub error_container: Color,
     pub on_error_container: Color,
+    /// Bars and dialogs, and the page of a text document or spreadsheet.
     pub surface: Color,
-    pub surface_dim: Color,
-    pub surface_bright: Color,
-    pub surface_container_lowest: Color,
-    pub surface_container_low: Color,
-    pub surface_container: Color,
-    pub surface_container_high: Color,
-    pub surface_container_highest: Color,
+    /// Menus and dialogs, which stand out from the bars in the dark.
+    pub menu: Color,
+    /// The title strip and the side panels.
+    pub side: Color,
+    /// Behind a document's pages.
+    pub ground: Color,
+    /// A block set off from the page it lies on, such as code.
+    pub raised: Color,
+    /// Text and icons.
     pub on_surface: Color,
+    /// Quiet text.
     pub on_surface_variant: Color,
+    /// The edge of a control that has no fill. Too light for text.
     pub outline: Color,
+    /// The hairlines between and around surfaces.
     pub outline_variant: Color,
-    pub inverse_surface: Color,
+    /// Text on a fill of the ink's own color, as on the main button.
     pub inverse_on_surface: Color,
-    pub scrim: Color,
-    pub shadow: Color,
-    /// The glass behind window controls, panels and menus.
-    pub chrome: Color,
+    /// What a control under the pointer lays over its ground.
+    pub hover: Color,
+    pub selected: Color,
+    pub pressed: Color,
+    /// What documents laid out here, such as Markdown, are drawn with.
+    pub page: Page,
+}
+
+/// The colors of a document, which keep the tint of the accent while the
+/// controls around it are neutral.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Page {
+    pub ink: Color,
+    pub line: Color,
+    pub strong_line: Color,
+    pub fill: Color,
+    pub strong_fill: Color,
 }
 
 fn color(argb: Argb) -> Color {
@@ -61,6 +74,11 @@ fn color(argb: Argb) -> Color {
         argb.blue,
         f32::from(argb.alpha) / 255.0,
     )
+}
+
+/// A grey with the same amount of each channel.
+fn grey(level: u8) -> Color {
+    Color::from_rgb8(level, level, level)
 }
 
 fn argb(color: Color) -> Argb {
@@ -73,8 +91,8 @@ impl Scheme {
         // A grey seed has no hue to build a tonal scheme from; it gets a
         // monochrome one rather than an arbitrary tint.
         let [red, green, blue, _] = seed.into_rgba8();
-        let grey = red.max(green).max(blue) - red.min(green).min(blue) <= 8;
-        let variant = if grey {
+        let colorless = red.max(green).max(blue) - red.min(green).min(blue) <= 8;
+        let variant = if colorless {
             Variant::Monochrome
         } else {
             Variant::TonalSpot
@@ -82,12 +100,16 @@ impl Scheme {
         let mut scheme = DynamicScheme::by_variant(argb(seed), &variant, dark, None);
         // TonalSpot normally desaturates every accent to a fixed chroma.
         // Carry richer accents through to active tools while keeping the
-        // generated light/dark contrast and the quieter neutral surfaces.
+        // generated light/dark contrast.
         let accent = &scheme.source_color_hct;
-        if !grey && accent.get_chroma() > 36.0 {
+        if !colorless && accent.get_chroma() > 36.0 {
             scheme.primary_palette =
                 TonalPalette::of(accent.get_hue(), accent.get_chroma().min(64.0));
         }
+        let pick = |light: u8, dark_level: u8| grey(if dark { dark_level } else { light });
+        let ink = if dark { Color::WHITE } else { Color::BLACK };
+        let fill =
+            |light: f32, dark_alpha: f32| crate::faded(ink, if dark { dark_alpha } else { light });
         Self {
             seed,
             dark,
@@ -95,41 +117,32 @@ impl Scheme {
             on_primary: color(scheme.on_primary()),
             primary_container: color(scheme.primary_container()),
             on_primary_container: color(scheme.on_primary_container()),
-            inverse_primary: color(scheme.inverse_primary()),
             secondary: color(scheme.secondary()),
-            on_secondary: color(scheme.on_secondary()),
-            secondary_container: color(scheme.secondary_container()),
-            on_secondary_container: color(scheme.on_secondary_container()),
             tertiary: color(scheme.tertiary()),
-            on_tertiary: color(scheme.on_tertiary()),
-            tertiary_container: color(scheme.tertiary_container()),
-            on_tertiary_container: color(scheme.on_tertiary_container()),
             error: color(scheme.error()),
             on_error: color(scheme.on_error()),
             error_container: color(scheme.error_container()),
             on_error_container: color(scheme.on_error_container()),
-            surface: color(scheme.surface()),
-            surface_dim: color(scheme.surface_dim()),
-            surface_bright: color(scheme.surface_bright()),
-            surface_container_lowest: color(scheme.surface_container_lowest()),
-            surface_container_low: color(scheme.surface_container_low()),
-            surface_container: color(scheme.surface_container()),
-            surface_container_high: color(scheme.surface_container_high()),
-            surface_container_highest: color(scheme.surface_container_highest()),
-            on_surface: color(scheme.on_surface()),
-            on_surface_variant: color(scheme.on_surface_variant()),
-            outline: color(scheme.outline()),
-            outline_variant: color(scheme.outline_variant()),
-            inverse_surface: color(scheme.inverse_surface()),
-            inverse_on_surface: color(scheme.inverse_on_surface()),
-            scrim: color(scheme.scrim()),
-            shadow: color(scheme.shadow()),
-            // Keep the tint out of user content, including the page white.
-            chrome: crate::blend(
-                color(scheme.surface_container_low()),
-                color(scheme.primary()),
-                if dark { 0.075 } else { 0.06 },
-            ),
+            surface: pick(0xff, 0x21),
+            menu: pick(0xff, 0x2a),
+            side: pick(0xf9, 0x18),
+            ground: pick(0xf4, 0x14),
+            raised: pick(0xf0, 0x2f),
+            on_surface: pick(0x0d, 0xf3),
+            on_surface_variant: pick(0x6b, 0xa3),
+            outline: pick(0x8c, 0x82),
+            outline_variant: pick(0xec, 0x2f),
+            inverse_on_surface: pick(0xff, 0x0d),
+            hover: fill(0.05, 0.08),
+            selected: fill(0.08, 0.13),
+            pressed: fill(0.11, 0.17),
+            page: Page {
+                ink: color(scheme.on_surface()),
+                line: color(scheme.outline_variant()),
+                strong_line: color(scheme.outline()),
+                fill: color(scheme.surface_container_high()),
+                strong_fill: color(scheme.surface_container_highest()),
+            },
         }
     }
 
@@ -167,7 +180,7 @@ impl Scheme {
         }
     }
 
-    /// iced's own widgets read the extended palette; map it onto M3 roles.
+    /// iced's own widgets read the extended palette; map it onto ours.
     fn extended(&self) -> Extended {
         let pair = Pair::new;
         let base = self.palette();
@@ -175,11 +188,11 @@ impl Scheme {
         Extended {
             background: palette::Background {
                 base: pair(self.surface, self.on_surface),
-                weakest: pair(self.surface_container_lowest, self.on_surface),
-                weaker: pair(self.surface_container_low, self.on_surface),
-                weak: pair(self.surface_container, self.on_surface),
-                neutral: pair(self.surface_container_high, self.on_surface),
-                strong: pair(self.surface_container_highest, self.on_surface),
+                weakest: pair(self.surface, self.on_surface),
+                weaker: pair(self.side, self.on_surface),
+                weak: pair(self.ground, self.on_surface),
+                neutral: pair(self.raised, self.on_surface),
+                strong: pair(self.raised, self.on_surface),
                 stronger: pair(self.outline_variant, self.on_surface),
                 strongest: pair(self.outline, self.surface),
             },
@@ -189,9 +202,9 @@ impl Scheme {
                 strong: pair(self.on_primary_container, self.primary_container),
             },
             secondary: palette::Secondary {
-                base: pair(self.secondary_container, self.on_secondary_container),
-                weak: pair(self.surface_container_high, self.on_surface),
-                strong: pair(self.secondary, self.on_secondary),
+                base: pair(self.raised, self.on_surface),
+                weak: pair(self.raised, self.on_surface),
+                strong: pair(self.on_surface, self.inverse_on_surface),
             },
             danger: palette::Danger {
                 base: pair(self.error, self.on_error),
@@ -232,7 +245,7 @@ fn remember(schemes: &mut Vec<(Key, Scheme)>, key: Key, scheme: Scheme) {
     schemes.push((key, scheme));
 }
 
-/// An iced theme whose colors come from the M3 scheme for `seed`.
+/// An iced theme whose colors come from the scheme for `seed`.
 pub fn theme(name: String, seed: Color, dark: bool) -> Theme {
     let scheme = Scheme::new(seed, dark);
     let palette = scheme.palette();
@@ -254,7 +267,7 @@ mod tests {
     }
 
     #[test]
-    fn glass_text_and_selected_tools_have_contrast() {
+    fn text_reads_on_every_surface_and_fill() {
         let relative = |c: Color| {
             let [r, g, b, _] = c.into_linear();
             0.2126 * r + 0.7152 * g + 0.0722 * b
@@ -271,34 +284,34 @@ mod tests {
                 Color::from_rgb8(255, 170, 0),
             ] {
                 let s = Scheme::new(seed, dark);
-                assert!(contrast(s.on_surface, s.chrome) >= 4.5);
-                assert!(contrast(s.on_surface_variant, s.chrome) >= 4.5);
+                for ground in [s.surface, s.menu, s.side, s.ground, s.raised] {
+                    for fill in [s.hover, s.selected, s.pressed] {
+                        let under = crate::blend(ground, crate::faded(fill, 1.0), fill.a);
+                        assert!(contrast(s.on_surface, under) >= 4.5);
+                    }
+                }
+                // Quiet text lies on bare surfaces; under a fill it turns
+                // to ink.
+                for ground in [s.surface, s.menu, s.side, s.ground] {
+                    assert!(contrast(s.on_surface_variant, ground) >= 4.5);
+                }
                 assert!(contrast(s.on_primary, s.primary) >= 4.5);
+                assert!(contrast(s.inverse_on_surface, s.on_surface) >= 4.5);
             }
         }
     }
 
     #[test]
-    fn light_and_dark_surfaces() {
-        let light = Scheme::new(DEFAULT_SEED, false);
-        let dark = Scheme::new(DEFAULT_SEED, true);
-        assert!(luminance(light.surface) > 0.8);
-        assert!(luminance(dark.surface) < 0.1);
-        assert!(luminance(light.on_surface) < 0.2);
-        assert!(luminance(dark.on_surface) > 0.7);
-        // Containers step away from the surface in order.
-        let steps = [
-            light.surface_container_lowest,
-            light.surface_container_low,
-            light.surface_container,
-            light.surface_container_high,
-            light.surface_container_highest,
-        ];
-        assert!(
-            steps
-                .windows(2)
-                .all(|pair| luminance(pair[0]) >= luminance(pair[1]))
-        );
+    fn greys_do_not_take_the_accent() {
+        for dark in [false, true] {
+            let blue = Scheme::new(DEFAULT_SEED, dark);
+            let orange = Scheme::new(Color::from_rgb8(255, 120, 0), dark);
+            assert_eq!(blue.surface, orange.surface);
+            assert_eq!(blue.on_surface, orange.on_surface);
+            assert_ne!(blue.primary, orange.primary);
+            assert_eq!(luminance(blue.surface) > 0.5, !dark);
+            assert_eq!(luminance(blue.on_surface) < 0.5, !dark);
+        }
     }
 
     #[test]

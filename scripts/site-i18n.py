@@ -17,7 +17,8 @@ In the catalog, a tag with attributes stands as a short name, such as
 <a1>...</a1> for the block's first link, which the build puts back from
 the English, and release numbers such as 2.2.2 stand as {v}: so a
 translator sees only the words, and a new release or link does not make
-the translations of a block stale.
+the translations of a block stale. An element with translate="no",
+such as a list of names, is left as it is.
 
 """
 
@@ -33,7 +34,12 @@ ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 CATALOGS = SITE / "i18n"
 APP_I18N = ROOT / "i18n"
-PAGES = ["index.html", "guide.html", "specs.html"]
+PAGES = ["index.html", "guide.html", "specs.html", "credits.html"]
+# The full list of crates, which scripts/third-party.py writes. It holds
+# names, versions and licenses only, so it goes into the credits after
+# translation and never into the catalogs.
+CRATES = SITE / "crates.html"
+CRATES_MARK = "<!-- crates -->"
 ORIGIN = "https://ajhcs.github.io/Apochromatic"
 # Languages that read right to left.
 RIGHT_TO_LEFT = {"ar", "fa", "he", "ur"}
@@ -140,7 +146,7 @@ class Segments(HTMLParser):
         for line in source.splitlines(keepends=True):
             self.lines.append(self.lines[-1] + len(line))
         # (tag, where its content starts, whether it is a block, whether
-        # it holds one)
+        # it holds one, whether what is in it stays as it is)
         self.stack = []
         self.blocks = []  # (start, end, source)
         self.attributes = []  # (start, end, value)
@@ -154,25 +160,37 @@ class Segments(HTMLParser):
     def in_block(self):
         return any(entry[2] for entry in self.stack)
 
+    def keeping(self):
+        return any(entry[4] for entry in self.stack)
+
     def handle_starttag(self, tag, attrs):
         start = self.position()
         text = self.get_starttag_text()
-        self.attribute_spans(start, text, tag, attrs)
+        # Inside a block, a name keeps its place in the text to translate.
+        kept = not self.in_block() and dict(attrs).get("translate") == "no"
+        if not kept:
+            self.attribute_spans(start, text, tag, attrs)
         if tag in VOID:
             return
-        if tag in SKIP:
+        skip = tag in SKIP or kept
+        if skip:
             self.skipping += 1
-        block = tag in BLOCKS or (tag in INLINE and not self.in_block())
+        # What stays as it is holds no block, but code is found as before.
+        block = not self.keeping() and not kept and (
+            tag in BLOCKS or (tag in INLINE and not self.in_block())
+        )
         if block:
             for entry in self.stack:
                 if entry[2]:
                     entry[3] = True
-        self.stack.append([tag, start + len(text), block, False])
+        self.stack.append([tag, start + len(text), block, False, kept])
 
     def handle_startendtag(self, tag, attrs):
         self.attribute_spans(self.position(), self.get_starttag_text(), tag, attrs)
 
     def attribute_spans(self, start, text, tag, attrs):
+        if self.keeping():
+            return
         names = set(ATTRIBUTES)
         if tag == "meta" and dict(attrs).get("name") == "description":
             names.add("content")
@@ -192,8 +210,8 @@ class Segments(HTMLParser):
             return
         end = self.position()
         while self.stack:
-            open_tag, inner, block, holds = self.stack.pop()
-            if open_tag in SKIP:
+            open_tag, inner, block, holds, kept = self.stack.pop()
+            if open_tag in SKIP or kept:
                 self.skipping -= 1
             if block and not holds and open_tag == tag:
                 content = self.source[inner:end]
@@ -402,7 +420,7 @@ def build_page(page, language, names):
     out = out.replace('<html lang="en">', f'<html lang="{language}"{direction}>', 1)
     if language != "en":
         out = re.sub(
-            r'(\s(?:src|href)=")([^"]+)"',
+            r'(\s(?:src|href|srcset)=")([^"]+)"',
             lambda m: f'{m.group(1)}../{m.group(2)}"' if asset(m.group(2)) else m.group(0),
             out,
         )
@@ -420,6 +438,8 @@ def build_page(page, language, names):
         count=1,
         flags=re.S,
     )
+    if CRATES_MARK in out:
+        out = out.replace(CRATES_MARK, CRATES.read_text().strip(), 1)
     return out
 
 

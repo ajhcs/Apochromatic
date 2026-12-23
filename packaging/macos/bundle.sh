@@ -11,15 +11,15 @@
 # Mac's kind by default; for the other kind it is cross-compiled, with
 # the Rust target added (rustup target add x86_64-apple-darwin).
 #
-# PREV_PRODUCTION=1 makes a release build, as in CI; without it the app
+# APOCHROMATIC_PRODUCTION=1 makes a release build, as in CI; without it the app
 # is the development build, with its own settings and data.
 #
-# PREV_SIGN_IDENTITY signs the app, the libraries it carries and the
+# APOCHROMATIC_SIGN_IDENTITY signs the app, the libraries it carries and the
 # disk image with that identity, the hardened runtime and a secure
-# timestamp, as notarization asks, from the keychain PREV_SIGN_KEYCHAIN
-# when given, unlocked with PREV_SIGN_KEYCHAIN_PASSWORD.
-# PREV_NOTARY_KEY, an App Store Connect API key's .p8 file, with
-# PREV_NOTARY_KEY_ID and PREV_NOTARY_ISSUER, has the app and the disk
+# timestamp, as notarization asks, from the keychain APOCHROMATIC_SIGN_KEYCHAIN
+# when given, unlocked with APOCHROMATIC_SIGN_KEYCHAIN_PASSWORD.
+# APOCHROMATIC_NOTARY_KEY, an App Store Connect API key's .p8 file, with
+# APOCHROMATIC_NOTARY_KEY_ID and APOCHROMATIC_NOTARY_ISSUER, has the app and the disk
 # image notarized and their tickets stapled to them.
 set -euo pipefail
 
@@ -43,7 +43,7 @@ case $arch in
 esac
 
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' "$root/Cargo.toml" | head -1)
-if [ -n "${PREV_PRODUCTION:-}" ]; then
+if [ -n "${APOCHROMATIC_PRODUCTION:-}" ]; then
     name=Apochromatic; id=io.github.ajhcs.Apochromatic
 else
     name=Apochromatic-dev; id=io.github.ajhcs.Apochromatic.dev
@@ -155,10 +155,11 @@ plutil -lint "$app/Contents/Info.plist" >/dev/null
 # has been built for this kind of Mac (the release does); else, for a
 # build on this Mac only, Homebrew's, with the libraries it needs.
 licenses="$app/Contents/Resources/licenses"
+mkdir -p "$licenses"
+cp "$root"/{LICENSE,docs/THIRD-PARTY.md,docs/THIRD-PARTY-LICENSES.txt} "$licenses/"
 libheif="$root/target/libheif/$arch"
 if [ -e "$libheif/lib/libheif.1.dylib" ]; then
     cp "$libheif/lib/libheif.1.dylib" "$app/Contents/Frameworks/"
-    mkdir -p "$licenses"
     cp "$libheif"/{COPYING-*,LICENSE-*,PATENTS-*} "$licenses/"
 else
     for prefix in /opt/homebrew /usr/local; do
@@ -181,14 +182,14 @@ fi
 
 # Extended attributes would break the signature's seal.
 xattr -cr "$app"
-identity=${PREV_SIGN_IDENTITY:--}
+identity=${APOCHROMATIC_SIGN_IDENTITY:--}
 sign=(--force --sign "$identity")
 if [ "$identity" != - ]; then
     sign+=(--options runtime --timestamp)
 fi
-if [ -n "${PREV_SIGN_KEYCHAIN:-}" ]; then
-    security unlock-keychain -p "${PREV_SIGN_KEYCHAIN_PASSWORD:-}" "$PREV_SIGN_KEYCHAIN"
-    sign+=(--keychain "$PREV_SIGN_KEYCHAIN")
+if [ -n "${APOCHROMATIC_SIGN_KEYCHAIN:-}" ]; then
+    security unlock-keychain -p "${APOCHROMATIC_SIGN_KEYCHAIN_PASSWORD:-}" "$APOCHROMATIC_SIGN_KEYCHAIN"
+    sign+=(--keychain "$APOCHROMATIC_SIGN_KEYCHAIN")
 fi
 for library in "$app"/Contents/Frameworks/*.dylib; do
     [ -e "$library" ] || continue
@@ -225,9 +226,9 @@ notarize() {
     done
 }
 
-if [ -n "${PREV_NOTARY_KEY:-}" ]; then
-    notary=(--key "$PREV_NOTARY_KEY" --key-id "${PREV_NOTARY_KEY_ID:?}"
-        --issuer "${PREV_NOTARY_ISSUER:?}")
+if [ -n "${APOCHROMATIC_NOTARY_KEY:-}" ]; then
+    notary=(--key "$APOCHROMATIC_NOTARY_KEY" --key-id "${APOCHROMATIC_NOTARY_KEY_ID:?}"
+        --issuer "${APOCHROMATIC_NOTARY_ISSUER:?}")
     # The app on its own first, so its ticket goes with it out of the
     # disk image and it opens without asking Apple's servers.
     archive=$(mktemp -d)/Apochromatic.zip
@@ -245,12 +246,12 @@ if $dmg; then
     hdiutil create -volname "$name" -srcfolder "$stage" -ov -format UDZO "$image" >/dev/null
     if [ "$identity" != - ]; then
         image_sign=(--force --sign "$identity" --timestamp)
-        if [ -n "${PREV_SIGN_KEYCHAIN:-}" ]; then
-            image_sign+=(--keychain "$PREV_SIGN_KEYCHAIN")
+        if [ -n "${APOCHROMATIC_SIGN_KEYCHAIN:-}" ]; then
+            image_sign+=(--keychain "$APOCHROMATIC_SIGN_KEYCHAIN")
         fi
         codesign "${image_sign[@]}" "$image"
     fi
-    if [ -n "${PREV_NOTARY_KEY:-}" ]; then
+    if [ -n "${APOCHROMATIC_NOTARY_KEY:-}" ]; then
         notarize "$image" "$image"
     fi
     echo "$image"

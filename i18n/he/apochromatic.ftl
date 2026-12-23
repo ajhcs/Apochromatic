@@ -22,10 +22,8 @@ common-save = שמירה
 
 settings-title = הגדרות
 settings-appearance = מראה
-settings-colors = צבעים
 settings-windows = חלונות
 settings-default-app = אפליקציית ברירת מחדל
-settings-default-app-label = פתיחת קבצים ב-Apochromatic
 settings-default-app-note = להפוך את Apochromatic לאפליקציה שפותחת קובצי PDF, תמונות, ציורי SVG וקובצי Markdown.
 settings-default-app-note-windows = ב-Windows אפשר לבחור אפליקציות ברירת מחדל רק בהגדרות שלה. הכפתור פותח שם את הדף של Apochromatic.
 settings-default-app-note-macos = macOS מבקשת לאשר כל סוג: PDF,‏ PNG,‏ JPEG,‏ HEIC,‏ GIF,‏ TIFF,‏ WebP ו-AVIF.
@@ -56,7 +54,6 @@ markup-notation-circle = עיגול
 markup-notation-box = מסגרת
 markup-tool-shapes = צורות
 markup-tool-text-box = תיבת טקסט
-markup-tool-highlight = הדגשה
 markup-tool-note = פתק
 markup-tool-sign = חתימה
 markup-tool-redact = השחרה
@@ -215,7 +212,6 @@ pdf-search-match-more = { $current } מתוך { $total }+
 
 pdf-inspector-file = קובץ
 pdf-inspector-document = מסמך
-pdf-inspector-pages = עמודים
 pdf-inspector-title = כותרת
 pdf-inspector-author = מחבר
 pdf-inspector-subject = נושא
@@ -334,7 +330,7 @@ pages-export-stopped = הייצוא הופסק
 
 ## Start window
 
-app-start-hint = אפשר לפתוח או לשחרר כאן קובץ PDF, תמונה, SVG או Markdown.
+app-start-hint = אפשר לפתוח קובץ או לשחרר אותו כאן.
 app-start-open = פתיחת קובץ
 app-start-practice = התנסות בסימון
 app-start-practice-tip = תרגול על קובץ PDF לדוגמה
@@ -362,9 +358,7 @@ app-toolbar-more = עוד
 
 ## File facts
 
-app-fact-name = שם
 app-fact-folder = תיקייה
-app-fact-size = גודל
 app-fact-modified = שונה
 app-size-bytes = { $count } בתים
 app-size-kb = { $size } KB
@@ -418,8 +412,8 @@ dialog-choose-picture = בחירת תמונה
 usage-help =
     שימוש: Apochromatic [FILE]...
 
-    הצגה ועריכה של קובצי PDF ותמונות. הקבצים נפתחים בחלונות של Apochromatic
-    שכבר פועל, והוא מופעל אם צריך.
+    מציג קבצים מכל סוג. הקבצים נפתחים בחלונות של Apochromatic שכבר פועל,
+    והוא מופעל אם צריך.
 
     אפשרויות:
       -h, --help     הצגת העזרה הזו
@@ -437,12 +431,10 @@ settings-text-editor = עורך טקסט
 settings-editor-font-system = גופן ברוחב קבוע של המערכת
 settings-vim = תנועות Vim
 settings-vim-note = עריכה עם המצבים והפקודות של Vim: Esc למצב רגיל, i להקלדה, ‎:w לשמירה.
-settings-update-held = העדכון ימתין עד שהסימונים ייוצאו או שהחלון שלהם ייסגר.
 
 settings-appearance-system = מערכת
 settings-appearance-light = בהיר
 settings-appearance-dark = כהה
-settings-fonts = גופנים
 settings-document-font = Markdown
 settings-document-font-note = הטקסט של מסמכי Markdown.
 settings-document-font-default = ברירת מחדל
@@ -454,16 +446,13 @@ settings-system-accent-note = הצבעים נבנים מצבע ההדגשה של
 settings-system-accent-none = למערכת אין צבע הדגשה, ולכן Apochromatic משתמש בצבע שנבחר למטה.
 settings-accent-chosen-note = הצבעים נבנים מהצבע שנבחר למטה.
 settings-auto-hide = הסתרת סרגל הכלים כשהסמן יוצא
-settings-auto-hide-note = סרגל הכלים צף מעל המסמך ומחליק הצידה כשהסמן מחוץ לחלון.
+settings-auto-hide-note = סרגל הכלים צף מעל המסמך ומוסתר כשהסמן מחוץ לחלון.
 settings-animations = אנימציות
-settings-animations-note = סרגלים וחלוניות שמחליקים, חלונות דו-שיח שגדלים וכפתורים קפיציים.
+settings-animations-note = מסמכים מחליקים בעת גלילה ושינוי גודל התצוגה.
 settings-animations-reduced = כבויות כשהמערכת מבקשת להפחית תנועה.
 settings-corner-radius = רדיוס פינות
-settings-corner-radius-note = לחלונות דו-שיח ולסרגל הכלים הצף.
+settings-corner-radius-note = לחלונות דו-שיח.
 settings-corner-radius-value = { $radius } פיקסלים
-settings-overlay = שקיפות השכבה העליונה
-settings-overlay-note = כמה מהעמוד נראה דרך סרגל הכלים הצף.
-settings-overlay-value = { $percent }%
 settings-storage-signatures = תיקיית החתימות
 settings-storage-versions = תיקיית היסטוריית הגרסאות
 settings-storage-bookmarks = קובץ הסימניות
@@ -582,6 +571,11 @@ image-file = קובץ
 image-format = פורמט
 image-dimensions-label = ממדים
 image-pixels = { $width } × { $height } פיקסלים
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = התמונה המוצגת
+image-raw-camera = תצוגה מקדימה מהמצלמה
+image-raw-developed = פותחה מ-RAW
 image-no-camera = אין מידע על המצלמה.
 image-location = מיקום
 image-remove-location = הסרת פרטי המיקום
@@ -604,7 +598,6 @@ image-close-anyway = סגירה בכל זאת
 
 ## Markdown
 
-markdown-reading-stopped = הקריאה הופסקה
 markdown-read-failed = Apochromatic לא יכול לקרוא את הקובץ הזה
 markdown-draw-failed = לא ניתן לצייר את המסמך
 markdown-export-size = המסמך כולו, { $width } × { $height } פיקסלים
@@ -660,6 +653,83 @@ markdown-words = מילים
 markdown-lines = שורות
 markdown-pictures = תמונות
 
+## Spreadsheet window
+
+sheet-rows =
+    { $count ->
+        [one] שורה אחת
+        [two] שתי שורות
+       *[other] { $shown } שורות
+    }
+sheet-rows-estimate = כ-{ $shown } שורות
+sheet-selection-size = נבחרו { $rows_text } × { $columns_text }
+sheet-sum = סכום { $value }
+sheet-average = ממוצע { $value }
+sheet-row-bubble = שורה { $row }
+sheet-search = חיפוש
+sheet-searching = בחיפוש…
+sheet-not-found = לא נמצא
+sheet-match = { $current } מתוך { $total }
+sheet-match-more = { $current } מתוך { $total }+
+sheet-copy-too-much = זה יותר ממה שניתן להעתיק בבת אחת. יש לבחור עד { $limit } תאים.
+sheet-copy-failed = לא ניתן להעתיק: { $error }
+sheet-read-failed = Apochromatic לא יכול לקרוא את הגיליון האלקטרוני הזה
+sheet-changed = הקובץ השתנה
+sheet-changed-detail = תוכנה אחרת שינתה אותו בזמן שהיה פתוח. יש לטעון אותו מחדש כדי לראות את התוכן החדש.
+sheet-reload = טעינה מחדש
+sheet-go-to = מעבר לתא או לשורה
+sheet-smaller = הקטנה
+sheet-larger = הגדלה
+sheet-zoom = { $percent }%
+sheet-actual-size = גודל אמיתי
+sheet-open-as-text = פתיחה כטקסט
+sheet-settings = הגדרות
+sheet-export-csv = ייצוא כ-CSV…
+sheet-exporting = בייצוא { $percent }%
+sheet-export-same-file = יש לבחור שם אחר; הגיליון נקרא מהקובץ הזה
+sheet-export-too-long = תא מכיל יותר טקסט ממה שניתן לכתוב
+sheet-cell-empty = התא הזה ריק
+sheet-cell-clipped = מוצגים רק { $count } התווים הראשונים. בהעתקה יועתקו כולם.
+sheet-cell-value = ערך מאוחסן
+sheet-cell-formula = נוסחה
+sheet-chart = הגיליון הזה הוא תרשים
+sheet-chart-detail = Apochromatic מציג את התאים של חוברת עבודה, לא את התרשימים שלה.
+sheet-cut-off = הקובץ פגום: אי אפשר לקרוא את השורות שאחרי אלה
+sheet-missing = לא מוצגים: { $list }
+sheet-missing-charts =
+    { $count ->
+        [one] תרשים אחד
+        [two] שני תרשימים
+       *[other] { $count } תרשימים
+    }
+sheet-missing-pictures =
+    { $count ->
+        [one] תמונה אחת
+        [two] שתי תמונות
+       *[other] { $count } תמונות
+    }
+sheet-missing-shapes =
+    { $count ->
+        [one] צורה אחת
+        [two] שתי צורות
+       *[other] { $count } צורות
+    }
+sheet-missing-comments =
+    { $count ->
+        [one] הערה אחת
+        [two] שתי הערות
+       *[other] { $count } הערות
+    }
+sheet-missing-conditional = עיצוב מותנה
+sheet-missing-sparklines = תרשימים זעירים
+sheet-missing-table-colors = צבעי טבלה
+sheet-missing-sheets =
+    { $count ->
+        [one] גיליון מוסתר אחד
+        [two] שני גיליונות מוסתרים
+       *[other] { $count } גיליונות מוסתרים
+    }
+
 ## Text editor
 
 editor-text = טקסט
@@ -671,6 +741,7 @@ editor-vim-visual-line = VISUAL LINE
 editor-vim-unknown = זו לא פקודה של העורך: { $command }
 editor-vim-not-found = לא נמצא: { $text }
 editor-too-large = הקובץ הזה גדול מדי לפתיחה כטקסט.
+editor-read-only = לקריאה בלבד: יש שורה ארוכה מדי לעריכה
 editor-changed-elsewhere = אפליקציה אחרת שינתה את הקובץ הזה. בשמירה, העריכות שלך יחליפו את הטקסט שלו; הטקסט הקודם נשמר תחת "שחזור לגרסה".
 editor-save-failed = לא ניתן לשמור את הקובץ: { $error }
 editor-keep-failed = לא ניתן לשמור את הגרסה הקודמת של הקובץ: { $error }

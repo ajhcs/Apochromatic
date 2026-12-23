@@ -25,10 +25,8 @@ common-save = Simpan
 
 settings-title = Pengaturan
 settings-appearance = Tampilan
-settings-colors = Warna
 settings-windows = Jendela
 settings-default-app = Aplikasi bawaan
-settings-default-app-label = Buka berkas dengan Apochromatic
 settings-default-app-note = Jadikan Apochromatic sebagai aplikasi yang membuka PDF, gambar, grafik SVG, dan berkas Markdown.
 settings-default-app-note-windows = Windows hanya mengizinkan pemilihan aplikasi bawaan di Pengaturannya sendiri. Tombol ini membuka halaman Apochromatic di sana.
 settings-default-app-note-macos = macOS meminta Anda mengonfirmasi setiap jenis: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP, dan AVIF.
@@ -59,7 +57,6 @@ markup-notation-circle = Lingkaran
 markup-notation-box = Kotak
 markup-tool-shapes = Bentuk
 markup-tool-text-box = Kotak teks
-markup-tool-highlight = Sorot
 markup-tool-note = Catatan
 markup-tool-sign = Tanda tangani
 markup-tool-redact = Sensor
@@ -214,7 +211,6 @@ pdf-search-match-more = { $current } dari { $total }+
 
 pdf-inspector-file = Berkas
 pdf-inspector-document = Dokumen
-pdf-inspector-pages = Halaman
 pdf-inspector-title = Judul
 pdf-inspector-author = Penulis
 pdf-inspector-subject = Subjek
@@ -320,7 +316,7 @@ pages-export-stopped = ekspor terhenti
 
 ## Start window
 
-app-start-hint = Buka atau letakkan berkas PDF, gambar, SVG, atau Markdown.
+app-start-hint = Buka berkas atau letakkan di sini.
 app-start-open = Buka berkas
 app-start-practice = Coba markah
 app-start-practice-tip = Berlatih dengan contoh PDF
@@ -348,9 +344,7 @@ app-toolbar-more = Lainnya
 
 ## File facts
 
-app-fact-name = Nama
 app-fact-folder = Folder
-app-fact-size = Ukuran
 app-fact-modified = Diubah
 app-size-bytes = { $count } byte
 app-size-kb = { $size } KB
@@ -404,8 +398,8 @@ dialog-choose-picture = Pilih gambar
 usage-help =
     Penggunaan: Apochromatic [FILE]...
 
-    Lihat dan edit PDF dan gambar. Berkas dibuka di jendela Apochromatic yang sedang
-    berjalan, yang akan dijalankan bila perlu.
+    Penampil segala jenis berkas. Berkas dibuka di jendela Apochromatic yang
+    sedang berjalan, yang akan dijalankan bila perlu.
 
     Opsi:
       -h, --help     Tampilkan bantuan ini
@@ -423,12 +417,10 @@ settings-text-editor = Editor teks
 settings-editor-font-system = Fon lebar tetap sistem
 settings-vim = Gerakan Vim
 settings-vim-note = Edit dengan mode dan perintah Vim: Esc untuk mode normal, i untuk mengetik, :w untuk menyimpan.
-settings-update-held = Pembaruan menunggu sampai markah diekspor atau jendelanya ditutup.
 
 settings-appearance-system = Sistem
 settings-appearance-light = Terang
 settings-appearance-dark = Gelap
-settings-fonts = Fon
 settings-document-font = Markdown
 settings-document-font-note = Teks dokumen Markdown.
 settings-document-font-default = Bawaan
@@ -440,16 +432,13 @@ settings-system-accent-note = Warna dibuat dari warna aksen sistem.
 settings-system-accent-none = Sistem tidak memiliki warna aksen, sehingga Apochromatic memakai warna yang dipilih di bawah.
 settings-accent-chosen-note = Warna dibuat dari warna yang dipilih di bawah.
 settings-auto-hide = Sembunyikan bilah alat saat penunjuk keluar
-settings-auto-hide-note = Bilah alat melayang di atas dokumen dan bergeser menyingkir saat penunjuk berada di luar jendela.
+settings-auto-hide-note = Bilah alat melayang di atas dokumen dan tersembunyi saat penunjuk berada di luar jendela.
 settings-animations = Animasi
-settings-animations-note = Bilah dan panel yang bergeser, dialog yang membesar, dan tombol yang memantul.
+settings-animations-note = Dokumen bergerak halus saat digulir dan diperbesar.
 settings-animations-reduced = Nonaktif selama sistem meminta gerakan dikurangi.
 settings-corner-radius = Radius sudut
-settings-corner-radius-note = Untuk dialog dan bilah alat melayang.
+settings-corner-radius-note = Untuk dialog.
 settings-corner-radius-value = { $radius } px
-settings-overlay = Transparansi lapisan
-settings-overlay-note = Seberapa banyak halaman yang terlihat menembus bilah alat melayang.
-settings-overlay-value = { $percent }%
 settings-storage-signatures = Folder tanda tangan
 settings-storage-versions = Folder riwayat versi
 settings-storage-bookmarks = Berkas penanda
@@ -568,6 +557,11 @@ image-file = Berkas
 image-format = Format berkas
 image-dimensions-label = Dimensi
 image-pixels = { $width } × { $height } piksel
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Gambar yang ditampilkan
+image-raw-camera = Pratinjau dari kamera
+image-raw-developed = Diolah dari RAW
 image-no-camera = Tidak ada informasi kamera.
 image-location = Lokasi
 image-remove-location = Hapus Info Lokasi
@@ -589,7 +583,6 @@ image-close-anyway = Tetap Tutup
 
 ## Markdown
 
-markdown-reading-stopped = pembacaan terhenti
 markdown-read-failed = Apochromatic tidak dapat membaca berkas ini
 markdown-draw-failed = Tidak dapat menggambar dokumen
 markdown-export-size = Seluruh dokumen, { $width } × { $height } piksel
@@ -645,6 +638,71 @@ markdown-words = Kata
 markdown-lines = Baris
 markdown-pictures = Gambar
 
+## Spreadsheet window
+
+sheet-rows =
+    { $count ->
+       *[other] { $shown } baris
+    }
+sheet-rows-estimate = sekitar { $shown } baris
+sheet-selection-size = { $rows_text } × { $columns_text } dipilih
+sheet-sum = Jumlah { $value }
+sheet-average = Rata-rata { $value }
+sheet-row-bubble = Baris { $row }
+sheet-search = Cari
+sheet-searching = Mencari…
+sheet-not-found = Tidak ditemukan
+sheet-match = { $current } dari { $total }
+sheet-match-more = { $current } dari { $total }+
+sheet-copy-too-much = Terlalu banyak untuk disalin sekaligus. Pilih hingga { $limit } sel.
+sheet-copy-failed = Tidak dapat menyalin: { $error }
+sheet-read-failed = Apochromatic tidak dapat membaca spreadsheet ini
+sheet-changed = Berkas berubah
+sheet-changed-detail = Program lain mengubahnya saat sedang terbuka. Muat ulang untuk melihat isi yang baru.
+sheet-reload = Muat ulang
+sheet-go-to = Buka sel atau baris
+sheet-smaller = Perkecil
+sheet-larger = Perbesar
+sheet-zoom = { $percent }%
+sheet-actual-size = Ukuran sebenarnya
+sheet-open-as-text = Buka sebagai teks
+sheet-settings = Pengaturan
+sheet-export-csv = Ekspor sebagai CSV…
+sheet-exporting = Mengekspor { $percent }%
+sheet-export-same-file = pilih nama lain; lembar ini dibaca dari berkas ini
+sheet-export-too-long = ada sel yang berisi lebih banyak teks daripada yang dapat ditulis
+sheet-cell-empty = Sel ini kosong
+sheet-cell-clipped = Hanya { $count } karakter pertama yang ditampilkan. Menyalin akan mengambil semuanya.
+sheet-cell-value = Nilai tersimpan
+sheet-cell-formula = Rumus
+sheet-chart = Lembar ini berupa bagan
+sheet-chart-detail = Apochromatic menampilkan sel buku kerja, bukan bagannya.
+sheet-cut-off = Berkas rusak: baris setelah ini tidak dapat dibaca
+sheet-missing = Tidak ditampilkan: { $list }
+sheet-missing-charts =
+    { $count ->
+       *[other] { $count } bagan
+    }
+sheet-missing-pictures =
+    { $count ->
+       *[other] { $count } gambar
+    }
+sheet-missing-shapes =
+    { $count ->
+       *[other] { $count } bentuk
+    }
+sheet-missing-comments =
+    { $count ->
+       *[other] { $count } komentar
+    }
+sheet-missing-conditional = pemformatan bersyarat
+sheet-missing-sparklines = sparkline
+sheet-missing-table-colors = warna tabel
+sheet-missing-sheets =
+    { $count ->
+       *[other] { $count } lembar tersembunyi
+    }
+
 ## Text editor
 
 editor-text = Teks
@@ -656,6 +714,7 @@ editor-vim-visual-line = VISUAL LINE
 editor-vim-unknown = Bukan perintah editor: { $command }
 editor-vim-not-found = Tidak ditemukan: { $text }
 editor-too-large = Berkas ini terlalu besar untuk dibuka sebagai teks.
+editor-read-only = Hanya baca: ada baris yang terlalu panjang untuk diedit
 editor-changed-elsewhere = Aplikasi lain mengubah berkas ini. Saat disimpan, editan Anda menggantikan teksnya; teks sebelumnya disimpan di “Kembalikan ke”.
 editor-save-failed = Tidak dapat menyimpan berkas: { $error }
 editor-keep-failed = Tidak dapat menyimpan versi sebelumnya dari berkas: { $error }

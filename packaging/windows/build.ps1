@@ -21,7 +21,7 @@ $runtime = (Get-ChildItem $Source -Filter *.dll | Where-Object Name -ne 'heif.dl
 if (-not $runtime) { throw "No Visual C++ runtime in ${Source}; run check-dlls.py --bundle-crt first" }
 
 $msi = Join-Path $Out "Apochromatic-$Version-$Arch.msi"
-wix build (Join-Path $here 'prev.wxs') -arch $Arch -d "Version=$Version" -d "Source=$((Resolve-Path $Source).Path)" -d "Runtime=$runtime" -o $msi
+wix build (Join-Path $here 'apochromatic.wxs') -arch $Arch -d "Version=$Version" -d "Source=$((Resolve-Path $Source).Path)" -d "Runtime=$runtime" -o $msi
 if ($LASTEXITCODE -ne 0) { throw "wix build failed" }
 # WiX's debug symbols are no use to people installing Apochromatic.
 Remove-Item (Join-Path $Out '*.wixpdb') -ErrorAction SilentlyContinue
@@ -33,6 +33,7 @@ New-Item -ItemType Directory $stage | Out-Null
 Copy-Item (Join-Path $Source '*') $stage
 Copy-Item (Join-Path $here '..\..\LICENSE') $stage
 Copy-Item (Join-Path $here '..\..\docs\THIRD-PARTY.md') $stage
+Copy-Item (Join-Path $here '..\..\docs\THIRD-PARTY-LICENSES.txt') $stage
 Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -Force
 
 Get-ChildItem $Out

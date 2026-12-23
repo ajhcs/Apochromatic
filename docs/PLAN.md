@@ -1,18 +1,18 @@
 # Apochromatic design notes
 
-Apochromatic is a fast, open source document and image viewer for Linux, Windows
-and macOS, similar to macOS Preview. It views and edits PDFs (markup, forms,
+Apochromatic is a fast, open source, universal file viewer for Linux, Windows
+and macOS. It views and edits PDFs (markup, forms,
 signatures, page editing, redaction, export), views and edits images, and
-opens SVG, Markdown and plain text. See the [README](../README.md).
+opens SVG, Markdown, plain text and the other formats listed in the README. See the [README](../README.md).
 
 ## Guiding priorities
 
-1. Open source: prev and every dependency are open source, checked in CI.
+1. Open source: Apochromatic and every dependency are open source, checked in CI.
 2. Performance: instant open, smooth scroll and zoom, low latency input.
 3. Small footprint: few dependencies, a lean binary and memory use.
 
 Preview is the reference for features and behaviour, unless something is
-not possible on one of the systems prev runs on; the look follows
+not possible on one of the systems Apochromatic runs on; the look follows
 Material Design 3.
 
 ## Decisions
@@ -31,9 +31,9 @@ Material Design 3.
 | Text editing | scramble-ui's source editor on iced's `text_editor`: fixed width fonts only, Markdown highlighting, undo history and optional Vim motions; every text file opens in it |
 | Windows | One window per document; images opened together share one window with a thumbnail sidebar; one running instance |
 | Saving | Autosave in place, with the original kept as a version ("Revert To"); Export for copies |
-| Design | Material Design 3 Expressive, drawn with scramble-ui's iced styles and widgets |
-| Colors | M3 dynamic color from a seed: the system's accent color (the desktop theme's on Linux, through the settings portal; Windows' and macOS's own), prev's blue otherwise or when turned off; light or dark and the accent follow the system as they change. On Windows and macOS, toolbars, panels and dialogs take the system's title bar color |
-| Fonts | Roboto Flex (OFL-1.1) and Material Symbols Rounded (Apache-2.0), bundled |
+| Design | Flat and neutral, with one fill for each state and no motion in the controls, drawn with scramble-ui's iced styles and widgets |
+| Colors | M3 dynamic color from a seed: the system's accent color (the desktop theme's on Linux, through the settings portal; Windows' and macOS's own), Apochromatic's blue otherwise or when turned off; light or dark and the accent follow the system as they change. On Windows and macOS, toolbars, panels and dialogs take the system's title bar color |
+| Fonts | Roboto Flex (OFL-1.1), bundled. The icons are our own drawings |
 | Interface languages | Fluent files in `i18n/`, one per language, 38 languages; the layout mirrors inside panels, dialogs and menus for right to left languages ([TRANSLATING.md](TRANSLATING.md)) |
 | Distribution | GitHub releases: .deb, .rpm, AppImage, tarball, Flatpak bundle, PKGBUILD, Windows MSI and zip, macOS disk images; AUR once published; not on Flathub |
 
@@ -44,7 +44,7 @@ scripting and animation.
 
 ## Not built yet
 
-Planned or considered, but not in prev today:
+Planned or considered, but not in Apochromatic today:
 
 - Revert To for PDFs, as images have it.
 - Dragging annotations out of a window or between documents (image
@@ -62,18 +62,18 @@ Planned or considered, but not in prev today:
 - JPEG 2000 export (the `image` crate cannot encode it).
 - On Windows, a picture of what is dragged under the pointer (Windows
   shows its own drag cursor).
-- On macOS, copying files in Finder to paste them into prev.
+- On macOS, copying files in Finder to paste them into Apochromatic.
 - Further review of the translations other than English.
+- 3D models, medical scans, whole slides, signals, simulations and molecules,
+  in the order of [ADR 0006](decisions/0006-scenes-volumes-signals.md).
 
 ## Next
 
-- **winget**: the listing for `ScrambleTools.prev` is in review; each
-  release after it needs its own manifests. See
-  [RELEASING.md](RELEASING.md#windows-code-signing).
-- **The AUR packages** (`prev`, `prev-git`), once an AUR account can be
-  made.
-- **A Homebrew cask**, now that macOS releases are signed and
-  notarized. See [RELEASING.md](RELEASING.md#macos-signing).
+- **Signing**: accounts of our own for Windows and macOS packages, as the
+  ones `prev` used belong to Scramble Tools. See
+  [RELEASING.md](RELEASING.md).
+- **Listings**: winget, the AUR (`apochromatic`, `apochromatic-git`) and a
+  Homebrew cask. None exists yet.
 - The items above, roughly in the order listed.
 
 ## Architecture
@@ -82,20 +82,24 @@ Planned or considered, but not in prev today:
 
 ```
 crates/
-  prev/          the app: iced windows, tools, dialogs, platform code
-  prev-pdf/      engine trait and MuPDF implementation: rendering, text,
-                 annotations, forms, page operations, redaction, export
-  prev-image/    decoding (including RAW and HEIC), editing, metadata, export
-  prev-store/    settings, file locations, atomic writes, version history,
-                 signatures, bookmarks
+  apochromatic/          the app: iced windows, tools, dialogs, platform code
+  apochromatic-pdf/      engine trait and MuPDF implementation: rendering, text,
+                         annotations, forms, page operations, redaction, export
+  apochromatic-image/    decoding (including RAW and HEIC), editing, metadata, export
+  apochromatic-store/    settings, file locations, atomic writes, version history,
+                         signatures, bookmarks
+  apochromatic-fonts/    installed fonts, substitutes, embedded fonts, subsets
+  apochromatic-office/   Word, PowerPoint, Pages and Keynote, laid out as pages
+  apochromatic-sheet/    delimited text, Excel, Numbers and datasets, as rows
+  apochromatic-iwork/    the files of Pages, Keynote and Numbers
 ```
 
-SVG and Markdown are small enough to live in `prev`.
+SVG and Markdown are small enough to live in `crates/apochromatic`.
 
 ### PDF engine
 
 All PDF access goes through the `Engine` and `Document` traits in
-`prev-pdf`. MuPDF is the only implementation; a PDFium one could be added
+`apochromatic-pdf`. MuPDF is the only implementation; a PDFium one could be added
 without touching the interface if MuPDF's license ever became a problem.
 
 - MuPDF documents are not `Send`, so each open document lives on its own
@@ -130,12 +134,12 @@ without touching the interface if MuPDF's license ever became a problem.
   pixels and drawings under each mark, and the next save rewrites the
   whole file with unused objects dropped. Tests check the saved bytes.
 - Annotations go through an engine-neutral model; each carries an `/NM`
-  id, and prev names its shapes in `/Subj` so they read back as drawn.
-  Loupes and masks are stamps with prev's own appearance. Signatures are
+  id, and Apochromatic names its shapes in `/Subj` so they read back as drawn.
+  Loupes and masks are stamps with Apochromatic's own appearance. Signatures are
   image stamps; they are stored as PNGs with an index of descriptions.
-- MuPDF's page graft leaves annotations and form fields behind, so prev
+- MuPDF's page graft leaves annotations and form fields behind, so Apochromatic
   copies them onto copied pages itself. MuPDF also shifts or invents page
-  labels on insert and delete; prev keeps the labels a document had.
+  labels on insert and delete; Apochromatic keeps the labels a document had.
 - Markup on images reuses the PDF markup: the image becomes a one-page
   PDF (long side 800 points) held in memory, and export draws the
   annotations, rendered alone, over the image's pixels.
@@ -155,16 +159,16 @@ a Windows and a macOS side; the rest of the app is shared.
 
 | Area | Linux | Windows | macOS |
 |---|---|---|---|
-| Settings and data | XDG folders (`~/.config/prev.toml`, `~/.local/share/prev`) | `%APPDATA%\prev`, `%LOCALAPPDATA%\prev` | `~/Library/Application Support/prev` |
+| Settings and data | XDG folders (`~/.config/Apochromatic.toml`, `~/.local/share/Apochromatic`) | `%APPDATA%\Apochromatic`, `%LOCALAPPDATA%\Apochromatic` | `~/Library/Application Support/Apochromatic` |
 | Single instance | Unix socket | named pipe | Unix socket, and the files Finder and the Dock send the running app |
 | File dialogs | XDG desktop portal (ashpd) | rfd, the system dialogs | rfd, the system panels |
 | Printing | XDG desktop portal | print dialog and GDI | AppKit's print panel, with pages MuPDF renders |
 | Links, reduced motion | XDG desktop portal | URL handler, system setting | NSWorkspace |
 | Menus | in the window | in the window | the menu bar (muda), built in the interface language |
 | Keyboard layout, for the input language | XKB layout from winit | the input locale | the input source (TIS) |
-| Clipboard images and prev's page marker | `wl-copy`, `wl-paste` | clipboard-win | the general pasteboard |
+| Clipboard images and Apochromatic's page marker | `wl-copy`, `wl-paste` | clipboard-win | the general pasteboard |
 | Drag and drop | vendored smithay-clipboard with a drag and drop patch ([PATCHES.md](../vendor/PATCHES.md)) | OLE drop target, data object and drop source (`dnd_windows.rs`) | AppKit dragging, through the vendored winit's drag hook ([PATCHES.md](../vendor/PATCHES.md), `dnd_macos.rs`) |
-| Theme | desktop theme's accent, system light or dark, through the settings portal, watched | accent color (DWM), light or dark, the title bar's color | accent color (NSColor), light or dark, the title bar's color, prev's chrome drawn behind the transparent title bar |
+| Theme | desktop theme's accent, system light or dark, through the settings portal, watched | accent color (DWM), light or dark, the title bar's color | accent color (NSColor), light or dark, the title bar's color, Apochromatic's chrome drawn behind the transparent title bar |
 | Pictures dropped as web addresses | curl | curl, which Windows includes | curl, which macOS includes |
 
 Drag and drop on every system feeds the same drag events, in the types
@@ -179,7 +183,7 @@ files dropped on the same disk.
 Material 3 components come from
 [scramble-ui](https://github.com/scrambletools/scramble-ui), shared by
 Scramble Tools apps and pinned by commit in the root `Cargo.toml`;
-`crates/prev/src/ui` re-exports it beside prev's export dialog. It has
+`crates/apochromatic/src/ui` re-exports it beside Apochromatic's export dialog. It has
 toolbars that move
 groups that do not fit into a "More" menu, side sheets, dialogs over a
 scrim, snackbars, tabs, M3 sliders and fields, state layers and spring
@@ -205,8 +209,8 @@ notches into short eased glides.
 ## Performance
 
 Targets, with the last measurement (Linux, release build, RTX 4080 SUPER,
-3840x1080 at 120 Hz). `cargo run --release -p prev-pdf --example
-open_bench -- <file>` times opening; `PREV_BENCH=<seconds> prev <file>`
+3840x1080 at 120 Hz). `cargo run --release -p apochromatic-pdf --example
+open_bench -- <file>` times opening; `APOCHROMATIC_BENCH=<seconds> Apochromatic <file>`
 runs a scripted scroll and zoom and prints frame, CPU, memory and tile
 statistics.
 
@@ -217,7 +221,7 @@ statistics.
 | Scroll and zoom | 60 fps, no dropped frames | 120 fps, no slow frames |
 | Idle memory, one 100-page PDF | < 150 MB | 61 MB heap, 179 MB resident with GPU drivers |
 
-On the CPU renderer prev manages about 60 fps scrolling and 30 fps zooming,
+On the CPU renderer Apochromatic manages about 60 fps scrolling and 30 fps zooming,
 at four times the CPU. wgpu's OpenGL backend cannot draw to iced's
 Wayland windows. Most memory past the tile cache is MuPDF's resource
 store (256 MB, not configurable through the `mupdf` crate) and GPU
@@ -229,14 +233,14 @@ driver mappings.
 - Render regression: a PDF corpus (a subset of the pdf.js and PDFium test
   suites, fetched in CI, not committed) rendered and compared against
   stored hashes.
-- Round trips: annotations, page edits and form values written by prev are
+- Round trips: annotations, page edits and form values written by Apochromatic are
   read back by MuPDF and by Poppler.
 - Redaction: text, image pixels and drawings under a mark must be gone
   from the saved bytes.
 - Every push and pull request: `cargo fmt`, clippy with warnings as
   errors, the tests and the render regression on Linux, the same build,
   lint and tests on Windows (which also builds the MSI and zip) and on
-  macOS (which also builds prev.app), there for Intel Macs too,
+  macOS (which also builds Apochromatic.app), there for Intel Macs too,
   cross-compiled and tested under Rosetta,
   `cargo deny`, the minimum Rust version, AppStream and desktop entry
   validation, and the Flatpak crate list check.
@@ -245,7 +249,7 @@ driver mappings.
   from x86_64 and started once under QEMU, and the macOS disk images on
   Apple Silicon, the Intel one cross-compiled and started under
   Rosetta. Every build runs
-  `prev --version` before it is packaged; the ARM64, RISC-V and Intel
+  `Apochromatic --version` before it is packaged; the ARM64, RISC-V and Intel
   Mac builds are otherwise untested by hand.
 - The interface is tested by hand, on Hyprland, in a Windows 11 virtual
   machine and on a Mac mini.
@@ -256,7 +260,7 @@ driver mappings.
 
 | Risk | Mitigation |
 |---|---|
-| `mupdf-rs` lacks an API prev needs | What prev uses is covered (`crates/prev-pdf/tests/mupdf_capabilities.rs`); stamp appearances are built with the object API. Contribute missing wrappers upstream |
+| `mupdf-rs` lacks an API Apochromatic needs | What Apochromatic uses is covered (`crates/apochromatic-pdf/tests/mupdf_capabilities.rs`); stamp appearances are built with the object API. Contribute missing wrappers upstream |
 | MuPDF is weaker on JBIG2 refinement and halftone scans | Keep such files in the regression corpus; follow jbig2dec upstream |
 | Artifex relicenses MuPDF | Released AGPL versions stay usable; the engine trait allows another engine |
 | mupdf-sys builds MuPDF with MSBuild only for x86 and x64 | CI patches its build script for ARM64 (`packaging/windows/mupdf-sys-arm64.ps1`), which fails loudly when mupdf-sys changes; offer the change upstream |
@@ -264,7 +268,7 @@ driver mappings.
 | Autosave damaging files | Atomic writes, the original kept as a version, a test that checks every cross-reference offset after repeated saves |
 | Redaction leaking content | Dedicated tests; whole-file rewrite only |
 | Memory under heavy use, mostly MuPDF's store | Add a store size limit to the `mupdf` crate upstream if it becomes a problem, and remeasure |
-| Unsigned Windows downloads trigger SmartScreen warnings | Signed with Azure Artifact Signing since 2.2.1 |
+| Unsigned Windows downloads trigger SmartScreen warnings | The release workflow signs with Azure Artifact Signing once an account is set |
 | A package needs something a clean system lacks, as 2.2.2's Windows files needed the Visual C++ runtime | Every package installed and started on a clean system before a release is drafted (`install-test.yml`); `check-dlls.py` checks every DLL the Windows files load |
-| Gatekeeper blocks the macOS app until it is notarized | Signed with Scramble Tools' Developer ID and notarized by the release workflow |
+| Gatekeeper blocks the macOS app until it is notarized | The release workflow signs with a Developer ID and notarizes once one is set |
 | Draft translations read awkwardly | Marked as first drafts in the README; corrections welcome |

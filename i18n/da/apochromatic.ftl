@@ -25,17 +25,15 @@ common-save = Gem
 
 settings-title = Indstillinger
 settings-appearance = Udseende
-settings-colors = Farver
 settings-windows = Vinduer
 settings-default-app = Standardapp
-settings-default-app-label = Åbn filer med Apochromatic
 settings-default-app-note = Gør Apochromatic til den app, der åbner PDF'er, billeder, SVG-tegninger og Markdown-filer.
-settings-default-app-note-windows = Windows lader dig kun vælge standardapps i sine egne Indstillinger. Dette åbner prevs side der.
+settings-default-app-note-windows = Windows lader dig kun vælge standardapps i sine egne Indstillinger. Dette åbner Apochromatics side der.
 settings-default-app-note-macos = macOS beder dig bekræfte hver type: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP og AVIF.
 settings-default-app-status = { $set } af { $total } filtyper åbnes med Apochromatic.
 settings-default-app-button = Gør til standard
 settings-default-app-button-windows = Åbn Indstillinger
-settings-default-app-no-entry = prevs skrivebordsfil er ikke installeret, så systemet kan ikke åbne filer med den. Installer Apochromatic fra en pakke eller med scripts/install.sh.
+settings-default-app-no-entry = Apochromatics skrivebordsfil er ikke installeret, så systemet kan ikke åbne filer med den. Installer Apochromatic fra en pakke eller med scripts/install.sh.
 settings-default-app-no-bundle = Åbn Apochromatic fra Apochromatic.app for at gøre den til standard.
 settings-default-app-failed = Apochromatic kunne ikke gøres til standard: { $error }
 settings-storage = Lagring
@@ -59,8 +57,6 @@ markup-notation-circle = Cirkel
 markup-notation-box = Ramme
 markup-tool-shapes = Figurer
 markup-tool-text-box = Tekstfelt
-# The button that opens the menu of highlight, underline and strikethrough.
-markup-tool-highlight = Fremhæv
 markup-tool-note = Note
 # Opens the menu of saved signatures (a verb).
 markup-tool-sign = Underskriv
@@ -264,7 +260,6 @@ pdf-search-match-more = { $current } af { $total }+
 # Inspector: section headings.
 pdf-inspector-file = Fil
 pdf-inspector-document = Dokument
-pdf-inspector-pages = Sider
 # Inspector: fact labels and values.
 pdf-inspector-title = Titel
 pdf-inspector-author = Forfatter
@@ -397,7 +392,7 @@ pages-export-stopped = eksporten stoppede
 ## Start window
 
 # Under the app name in a window with no file open.
-app-start-hint = Åbn eller slip en PDF-, billed-, SVG- eller Markdown-fil.
+app-start-hint = Åbn en fil, eller slip den her.
 app-start-open = Åbn fil
 app-start-practice = Prøv markering
 app-start-practice-tip = Øv dig på en PDF-fil med eksempler
@@ -431,9 +426,7 @@ app-toolbar-more = Mere
 ## File facts
 
 # Labels in a file's inspector.
-app-fact-name = Navn
 app-fact-folder = Mappe
-app-fact-size = Størrelse
 app-fact-modified = Ændret
 # File sizes; $size is a number such as 1.5 or 73.
 app-size-bytes = { $count } byte
@@ -494,7 +487,7 @@ dialog-choose-picture = Vælg et billede
 usage-help =
     Brug: Apochromatic [FILE]...
 
-    Se og rediger PDF'er og billeder. Filer åbnes i vinduer i den kørende
+    En fremviser til alle slags filer. Filer åbnes i vinduer i den kørende
     Apochromatic, som starter, hvis det er nødvendigt.
 
     Tilvalg:
@@ -521,12 +514,10 @@ settings-editor-font-system = Systemets skrift med fast bredde
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Vim-bevægelser
 settings-vim-note = Rediger med Vims tilstande og kommandoer: Esc for normal tilstand, i for at skrive, :w for at gemme.
-settings-update-held = Opdateringen venter, til markeringerne er eksporteret, eller deres vindue er lukket.
 
 settings-appearance-system = System
 settings-appearance-light = Lys
 settings-appearance-dark = Mørk
-settings-fonts = Skrifter
 settings-document-font = Markdown
 settings-document-font-note = Teksten i Markdown-dokumenter.
 settings-document-font-default = Standard
@@ -539,17 +530,14 @@ settings-system-accent-note = Farverne er dannet ud fra systemets accentfarve.
 settings-system-accent-none = Systemet har ingen accentfarve, så Apochromatic bruger den, der er valgt nedenfor.
 settings-accent-chosen-note = Farverne er dannet ud fra den farve, der er valgt nedenfor.
 settings-auto-hide = Skjul værktøjslinjen, når markøren forlader vinduet
-settings-auto-hide-note = Værktøjslinjen svæver over dokumentet og glider væk, mens markøren er uden for vinduet.
+settings-auto-hide-note = Værktøjslinjen svæver over dokumentet og skjules, mens markøren er uden for vinduet.
 settings-animations = Animationer
-settings-animations-note = Glidende linjer og paneler, voksende dialoger og fjedrende knapper.
+settings-animations-note = Dokumenter glider, når du ruller og zoomer.
 settings-animations-reduced = Slået fra, mens systemet beder om reduceret bevægelse.
 settings-corner-radius = Hjørneradius
-settings-corner-radius-note = Til dialoger og den svævende værktøjslinje.
+settings-corner-radius-note = Til dialoger.
 # $radius is a whole number of pixels.
 settings-corner-radius-value = { $radius } px
-settings-overlay = Gennemsigtighed for overlay
-settings-overlay-note = Hvor meget af siden der skinner igennem den svævende værktøjslinje.
-settings-overlay-value = { $percent }%
 settings-storage-signatures = Mappe til underskrifter
 settings-storage-versions = Mappe til versionshistorik
 settings-storage-bookmarks = Fil til bogmærker
@@ -697,6 +685,11 @@ image-file = Fil
 image-format = Format
 image-dimensions-label = Dimensioner
 image-pixels = { $width } × { $height } pixels
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Vist billede
+image-raw-camera = Kameraets eksempelbillede
+image-raw-developed = Fremkaldt fra RAW
 image-no-camera = Ingen kameraoplysninger.
 image-location = Placering
 image-remove-location = Fjern placeringsoplysninger
@@ -723,8 +716,6 @@ image-close-anyway = Luk alligevel
 
 ## Markdown
 
-# Shown if reading the file ends unexpectedly.
-markdown-reading-stopped = læsningen stoppede
 markdown-read-failed = Apochromatic kan ikke læse denne fil
 markdown-draw-failed = Dokumentet kunne ikke tegnes
 # Under the export's size choices.
@@ -787,6 +778,71 @@ markdown-words = Ord
 markdown-lines = Linjer
 markdown-pictures = Billeder
 
+## Spreadsheet window
+
+sheet-rows = { $count ->
+    [one] { $shown } række
+   *[other] { $shown } rækker
+}
+sheet-rows-estimate = ca. { $shown } rækker
+sheet-selection-size = { $rows_text } × { $columns_text } markeret
+sheet-sum = Sum { $value }
+sheet-average = Middel { $value }
+sheet-row-bubble = Række { $row }
+sheet-search = Søg
+sheet-searching = Søger…
+sheet-not-found = Ikke fundet
+sheet-match = { $current } af { $total }
+sheet-match-more = { $current } af { $total }+
+sheet-copy-too-much = Det er mere, end der kan kopieres på én gang. Markér højst { $limit } celler.
+sheet-copy-failed = Kunne ikke kopiere: { $error }
+sheet-read-failed = Apochromatic kan ikke læse dette regneark
+sheet-changed = Filen er ændret
+sheet-changed-detail = Et andet program ændrede den, mens den var åben. Indlæs den igen for at se det nye indhold.
+sheet-reload = Indlæs igen
+sheet-go-to = Gå til celle eller række
+sheet-smaller = Mindre
+sheet-larger = Større
+sheet-zoom = { $percent }%
+sheet-actual-size = Faktisk størrelse
+sheet-open-as-text = Åbn som tekst
+sheet-settings = Indstillinger
+sheet-export-csv = Eksporter som CSV…
+sheet-exporting = Eksporterer { $percent }%
+sheet-export-same-file = vælg et andet navn; arket læses fra denne fil
+sheet-export-too-long = en celle indeholder mere tekst, end der kan skrives
+sheet-cell-empty = Denne celle er tom
+sheet-cell-clipped = Kun de første { $count } tegn vises. Når du kopierer, kommer alle med.
+sheet-cell-value = Gemt værdi
+sheet-cell-formula = Formel
+sheet-chart = Dette ark er et diagram
+sheet-chart-detail = Apochromatic viser cellerne i en projektmappe, ikke dens diagrammer.
+sheet-cut-off = Filen er beskadiget: rækkerne herefter kan ikke læses
+sheet-missing = Vises ikke: { $list }
+sheet-missing-charts = { $count ->
+    [one] { $count } diagram
+   *[other] { $count } diagrammer
+}
+sheet-missing-pictures = { $count ->
+    [one] { $count } billede
+   *[other] { $count } billeder
+}
+sheet-missing-shapes = { $count ->
+    [one] { $count } figur
+   *[other] { $count } figurer
+}
+sheet-missing-comments = { $count ->
+    [one] { $count } kommentar
+   *[other] { $count } kommentarer
+}
+sheet-missing-conditional = betinget formatering
+sheet-missing-sparklines = minidiagrammer
+sheet-missing-table-colors = tabelfarver
+sheet-missing-sheets = { $count ->
+    [one] { $count } skjult ark
+   *[other] { $count } skjulte ark
+}
+
 ## Text editor
 # Text files open in the editor, and Markdown's source can be edited.
 # Edits are saved a moment after the typing stops.
@@ -804,6 +860,7 @@ editor-vim-visual-line = VISUEL LINJE
 editor-vim-unknown = Ikke en editor-kommando: { $command }
 editor-vim-not-found = Ikke fundet: { $text }
 editor-too-large = Denne fil er for stor til at blive åbnet som tekst.
+editor-read-only = Skrivebeskyttet: en linje er for lang til at redigere
 editor-changed-elsewhere = En anden app har ændret denne fil. Når dine ændringer gemmes, erstatter de filens tekst; den tidligere tekst bevares under Gendan til.
 editor-save-failed = Filen kunne ikke gemmes: { $error }
 editor-keep-failed = Filens tidligere version kunne ikke bevares: { $error }

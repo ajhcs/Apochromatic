@@ -4,148 +4,175 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Apochromatic specifications</title>
-<meta name="description" content="Apochromatic's specifications: the systems and processors it runs on, the file formats it opens and exports, its languages and input, the software it is built on, and its performance.">
+<meta name="description" content="The systems Apochromatic runs on, the file formats it opens and exports, its languages, and the software it is built on.">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
 <header class="top">
-  <a class="brand" href="./"><img src="icon.svg" alt="" width="32" height="32">Apochromatic</a>
+  <a class="brand" href="./"><img src="icon.svg" alt="" width="28" height="28">Apochromatic</a>
   <nav>
     <a href="./#features">Features</a>
     <a href="https://github.com/ajhcs/Apochromatic/releases">Download</a>
     <a href="guide.html">Tour</a>
     <a href="specs.html" aria-current="page">Specs</a>
+    <a href="credits.html">Credits</a>
     <a href="https://github.com/ajhcs/Apochromatic">Source on GitHub</a>
   </nav>
 </header>
 
-<main class="guide specs">
-  <h1>Specifications</h1>
-  <p class="lede-left">Apochromatic 2.4.2, a document and image viewer and editor. For what each feature does, see the <a href="guide.html">tour</a>.</p>
-  <nav class="contents" aria-label="Contents">
+<main class="guide">
+<h1>Specifications</h1>
+<p class="lede">Every system, format and feature in one list. The <a href="guide.html">tour</a> shows how to use them.</p>
+<nav class="contents" aria-label="Contents">
 <ul>
 <li><a href="#systems">Systems</a></li>
 <li><a href="#formats">File formats</a></li>
-<li><a href="#documents">PDF features</a></li>
-<li><a href="#languages">Languages</a></li>
+<li><a href="#limits">Known limits</a></li>
+<li><a href="#export">Export</a></li>
+<li><a href="#documents">PDF tools</a></li>
 <li><a href="#input">Input</a></li>
-<li><a href="#technology">Technology</a></li>
+<li><a href="#languages">Languages</a></li>
 <li><a href="#performance">Performance</a></li>
+<li><a href="#technology">Technology</a></li>
 <li><a href="#files">Settings and data</a></li>
 <li><a href="#license">License and privacy</a></li>
 </ul>
-  </nav>
+</nav>
 
-<h2 id="systems">Systems and processors</h2>
+<h2 id="systems">Systems</h2>
 <div class="table"><table>
 <thead><tr><th>System</th><th>Versions</th><th>Processors</th><th>Packages</th></tr></thead>
 <tbody>
-<tr><td>Linux</td><td>Wayland (Hyprland first), X11; glibc 2.35 or newer for the .deb, .rpm and AppImage; Raspberry Pi OS on the Raspberry Pi 5</td><td>x86_64, ARM64, RISC-V</td><td>.deb, .rpm, AppImage, Flatpak, tarball, PKGBUILD for Arch; mise. No AppImage or Flatpak on RISC-V</td></tr>
-<tr><td>Windows</td><td>Windows 10 and 11</td><td>x64, ARM64</td><td>Per-user installer (.msi), portable .zip</td></tr>
-<tr><td>macOS</td><td>macOS 11 or later</td><td>Apple Silicon, Intel</td><td>Disk image (.dmg); Homebrew</td></tr>
+<tr><td>Windows</td><td>Windows 10 and 11</td><td>x64, ARM64</td><td>Installer (.msi) and portable .zip</td></tr>
+<tr><td>macOS</td><td>macOS 11 or later</td><td>Apple Silicon, Intel</td><td>Disk image (.dmg)</td></tr>
+<tr><td>Linux</td><td>Wayland and X11, with glibc 2.35 or newer</td><td>x86_64, ARM64, RISC-V</td><td>.deb, .rpm, AppImage, Flatpak and tarball. No AppImage or Flatpak for RISC-V</td></tr>
 </tbody>
 </table></div>
+<p>The project has build recipes for all of these packages. Finished ones are on the <a href="https://github.com/ajhcs/Apochromatic/releases">releases page</a>. You can also <a href="https://github.com/ajhcs/Apochromatic/blob/main/docs/BUILDING.md">build it from source</a>.</p>
 <table class="spec"><tbody>
-<tr><th>Graphics</th><td>The GPU through Vulkan on Linux, DirectX 12 or Vulkan on Windows, and Metal on macOS; the CPU when no GPU backend starts</td></tr>
-<tr><th>Instances</th><td>One running Apochromatic per user; opening more files adds windows to it</td></tr>
-<tr><th>Look</th><td>Material Design 3, light or dark and the accent color from the system</td></tr>
+<tr><th>Graphics</th><td>Vulkan or OpenGL on Linux, Vulkan or DirectX on Windows, and Metal on macOS. Without a graphics card, the processor draws everything</td></tr>
+<tr><th>Start on Windows</th><td>The start window and the first frames of a document are drawn by the processor. The graphics card starts with the first document that needs it</td></tr>
+<tr><th>Windows and files</th><td>The app runs once for each user. Opening more files adds windows</td></tr>
 </tbody></table>
 
 <h2 id="formats">File formats</h2>
 <table class="spec"><tbody>
-<tr><th>Documents</th><td>PDF, including password-protected files</td></tr>
-<tr><th>Images</th><td>PNG, JPEG, GIF and animated GIF, WebP, AVIF, HEIC and HEIF, TIFF, BMP, ICO, TGA, PNM (PBM, PGM, PPM), QOI, JPEG 2000, OpenEXR, Radiance HDR</td></tr>
-<tr><th>Camera RAW</th><td>DNG and the RAW formats of the cameras rawler supports, among them Canon CR2, CR3 and CRW, Nikon NEF and NRW, Sony ARW, SR2 and SRF, Fujifilm RAF, Olympus ORF, Panasonic RW2, Pentax PEF, Samsung SRW, Sigma X3F and Hasselblad 3FR</td></tr>
-<tr><th>Drawings</th><td>SVG and compressed SVG (.svgz)</td></tr>
-<tr><th>Text</th><td>Markdown (.md, .markdown), with tables, task lists and syntax-highlighted code</td></tr>
-<tr><th>PDF export</th><td>PDF, optionally flattened, encrypted with AES-256 or with images reduced to 150 dpi; or each page as PNG, JPEG, WebP or OpenEXR, or all pages as one TIFF, at 72 to 600 dpi</td></tr>
-<tr><th>Image export</th><td>PNG, JPEG, WebP, TIFF, BMP, TGA, QOI, PPM, OpenEXR; SVG and Markdown export as pictures in the same formats</td></tr>
-<tr><th>Metadata</th><td>EXIF, ICC color profiles and XMP kept through edits in JPEG, PNG, WebP and TIFF; keywords and descriptions saved to JPEG, PNG and WebP; location removable</td></tr>
-<tr><th>Never written</th><td>HEIC, AVIF and camera RAW open only; edits to them are exported to another format</td></tr>
+<tr><th>PDF</th><td>.pdf, including password-protected files</td></tr>
+<tr><th>Word and Pages</th><td>.docx .docm .dotx .dotm, .pages</td></tr>
+<tr><th>PowerPoint and Keynote</th><td>.pptx .pptm .ppsx .ppsm .potx .potm, .key</td></tr>
+<tr><th>Excel and Numbers</th><td>.xlsx .xlsm .xltx .xltm .xlsb .xls, .numbers</td></tr>
+<tr><th>Data</th><td>.csv .tsv .tab, Parquet (.parquet), SPSS (.sav .zsav .por), Stata (.dta)</td></tr>
+<tr><th>Books and comics</th><td>EPUB (.epub), Kindle and MOBI (.mobi .azw .azw3 .prc), FictionBook (.fb2), comics (.cbz)</td></tr>
+<tr><th>Web pages</th><td>.html .htm .xhtml</td></tr>
+<tr><th>Print and scans</th><td>PostScript (.ps .eps .epsf), DjVu (.djvu .djv), TeX output (.dvi)</td></tr>
+<tr><th>Images</th><td>PNG, JPEG, GIF, WebP, HEIC, HEIF, AVIF, TIFF, BMP, ICO, TGA, PNM, QOI, JPEG 2000, JPEG XL, Farbfeld, OpenEXR, Radiance HDR, Photoshop (.psd)</td></tr>
+<tr><th>Camera RAW</th><td>.3fr .arw .cr2 .cr3 .crw .dcr .dng .erf .iiq .kdc .mef .mos .mrw .nef .nrw .orf .pef .raf .rw2 .rwl .sr2 .srf .srw .x3f, for the cameras that rawler supports</td></tr>
+<tr><th>Medical images</th><td>Single-frame DICOM (.dcm .dicom). Not for diagnosis</td></tr>
+<tr><th>Drawings</th><td>SVG (.svg .svgz), Mermaid (.mmd .mermaid)</td></tr>
+<tr><th>Text and code</th><td>Markdown (.md .markdown), reStructuredText (.rst), AsciiDoc (.adoc .asciidoc), TeX source (.tex .ltx), and plain text and code of any kind</td></tr>
 </tbody></table>
 
-<h2 id="documents">PDF features</h2>
+<h2 id="limits">Known limits</h2>
+<ul>
+<li>Older Word and PowerPoint files (.doc, .ppt), RTF, OpenDocument and password-protected Office files do not open.</li>
+<li>Charts and pictures in Excel and Numbers files are not drawn.</li>
+<li>Lines and pages in Office and Apple files can break in other places than in the original app.</li>
+<li>Animations, transitions, sound and video in slides are not shown.</li>
+<li>Books protected against copying do not open.</li>
+<li>Photoshop files show their saved picture, not their layers. JPEG XL animations do not open.</li>
+<li>Animations and drawings cannot be edited.</li>
+</ul>
+<p>The <a href="https://github.com/ajhcs/Apochromatic/blob/main/docs/GUIDE.md#preview-formats">user guide</a> says more about each format.</p>
+
+<h2 id="export">Export</h2>
 <table class="spec"><tbody>
-<tr><th>Views</th><td>Continuous, single page, two pages side by side; fit page, fit width, actual size, zoom from 10% to 1,600%</td></tr>
-<tr><th>Navigation</th><td>Page thumbnails, table of contents, highlights and notes, bookmarks, search with every match highlighted, links, slideshow</td></tr>
-<tr><th>Markup</th><td>Highlight, underline, strikethrough; sketch, draw; rectangle, rounded rectangle, oval, line, arrow, star, polygon, speech bubble, loupe, mask; text boxes, with bold, italic and colored parts, and notes. Saved as standard PDF annotations</td></tr>
-<tr><th>Forms</th><td>Text fields, checkboxes, radio buttons, drop-down menus</td></tr>
-<tr><th>Signatures</th><td>Drawn, typed in a handwriting font, or imported from a photo or scan; kept in a library and placed as images</td></tr>
-<tr><th>Pages</th><td>Reorder, rotate, delete, crop, insert blank pages or other PDFs, copy and paste between documents with their annotations and form fields</td></tr>
-<tr><th>Redaction</th><td>Removes the text, image pixels and drawings under each mark and rewrites the file, so no earlier revision keeps them</td></tr>
-<tr><th>Saving</th><td>Automatic, in place, with the original kept as a version; annotations saved incrementally</td></tr>
-<tr><th>Printing</th><td>The desktop's print dialog on Linux, through its XDG portal and CUPS; Windows' print dialog; the macOS print panel. PDFs print with their markup and fields, images as exported, Markdown on light Letter or A4 pages, by the system's region</td></tr>
+<tr><th>Documents and slides</th><td>PDF, or pages as PNG, JPEG, TIFF, WebP or OpenEXR at 72 to 600 dpi</td></tr>
+<tr><th>PDF options</th><td>Images reduced to 150 dpi, marks and form fields flattened, encryption with AES-256</td></tr>
+<tr><th>Images, drawings and Markdown</th><td>PNG, JPEG, WebP, TIFF, BMP, TGA, QOI, PPM, OpenEXR</td></tr>
+<tr><th>Spreadsheets and data</th><td>CSV</td></tr>
+<tr><th>Kept in photos</th><td>EXIF, color profiles and XMP in JPEG, PNG, WebP and TIFF. The location can be removed</td></tr>
+<tr><th>Never written</th><td>Office, Apple, book and data files, HEIC, AVIF and camera RAW</td></tr>
 </tbody></table>
 
-<h2 id="languages">Languages</h2>
+<h2 id="documents">PDF tools</h2>
 <table class="spec"><tbody>
-<tr><th>Interface</th><td>38 languages: Arabic, Bengali, Catalan, Chinese (Simplified and Traditional), Czech, Danish, Dutch, English (US and UK), Finnish, French, German, Greek, Hebrew, Hindi, Hungarian, Indonesian, Italian, Japanese, Korean, Malay, Norwegian (Bokmål), Persian, Polish, Portuguese (Brazil and Portugal), Romanian, Russian, Spanish, Swahili, Swedish, Tamil, Thai, Turkish, Ukrainian, Urdu, Vietnamese</td></tr>
-<tr><th>Right to left</th><td>Arabic, Hebrew, Persian and Urdu lay out right to left inside panels, dialogs and menus</td></tr>
-<tr><th>Choosing</th><td>Follows the system's language, or the one chosen in Settings</td></tr>
-<tr><th>Translations</th><td>One Fluent file per language; the translations other than English are first drafts open to further review</td></tr>
+<tr><th>Views</th><td>Continuous scroll, single page, two pages, slideshow and full screen, with zoom from 10% to 1,600%</td></tr>
+<tr><th>Finding</th><td>Thumbnails, table of contents, bookmarks, list of highlights and notes, and search with every match highlighted</td></tr>
+<tr><th>Marks</th><td>Highlight, underline, strikethrough, circle, box, brackets, cross out, freehand drawing, shapes, text boxes and notes</td></tr>
+<tr><th>Forms</th><td>Text fields, checkboxes, radio buttons and drop-down menus</td></tr>
+<tr><th>Signatures</th><td>Drawn, typed or taken from a photo, and placed as images. They are not digital certificates</td></tr>
+<tr><th>Pages</th><td>Reorder, rotate, crop, delete, insert, and copy between documents</td></tr>
+<tr><th>Redaction</th><td>Removes text, image pixels and drawings, and writes the whole file again</td></tr>
+<tr><th>Saving</th><td>Automatic, in the same file, with the original kept as a version</td></tr>
 </tbody></table>
 
 <h2 id="input">Input</h2>
 <table class="spec"><tbody>
-<tr><th>Keyboard</th><td>Shortcuts for every main action, with ⌘ on macOS and Ctrl elsewhere; changeable in the settings file, for every system or for one</td></tr>
-<tr><th>Typing</th><td>Text fields follow the system's keyboard layout and input methods; an empty field starts on the side the input language reads from, taken from the keyboard layout on Linux, the input language on Windows and the input source on macOS</td></tr>
-<tr><th>Pointer</th><td>Mouse and touchpad: smooth scrolling, Ctrl+scroll (⌘+scroll on macOS) to zoom around the pointer, dragging to pan, select and draw</td></tr>
-<tr><th>Signing</th><td>Mouse, touchpad, pen or touch in the signature pad</td></tr>
-<tr><th>Drag and drop</th><td>Both ways on Linux (Wayland), Windows and macOS: pictures, text, files and pages in, with Ctrl (Control on macOS) sending a drop to the sidebar; text, areas, pages and images out, with Shift (or Command) to move pages</td></tr>
-<tr><th>Clipboard</th><td>Text, images, files copied in the file manager, and pages between Apochromatic windows; wl-clipboard on Linux</td></tr>
-<tr><th>Accessibility</th><td>Keyboard focus with Tab and Shift+Tab; follows the system's reduced motion setting</td></tr>
+<tr><th>Keyboard</th><td>Shortcuts for every main action. You can change them in the settings file. Tab and Shift+Tab move between controls</td></tr>
+<tr><th>Pointer</th><td>Mouse, touchpad and pen</td></tr>
+<tr><th>Drag and drop</th><td>Files, pictures, text and pages, in and out, on Windows, macOS and Linux with Wayland</td></tr>
+<tr><th>Clipboard</th><td>Text, images, files and pages. On Linux, images need wl-clipboard</td></tr>
+<tr><th>Text editor</th><td>Optional Vim motions</td></tr>
 </tbody></table>
 
-<h2 id="technology">Technology</h2>
+<h2 id="languages">Languages</h2>
 <table class="spec"><tbody>
-<tr><th>Language</th><td>Rust, edition 2024, Rust 1.95 or newer to build</td></tr>
-<tr><th>Interface</th><td>iced 0.14 with wgpu, and tiny-skia for drawing on the CPU</td></tr>
-<tr><th>PDF engine</th><td>MuPDF 1.27, through the mupdf crate</td></tr>
-<tr><th>Images</th><td>The image crate; rawler for camera RAW; libheif with libde265 and aom's AV1 decoder for HEIC and AVIF</td></tr>
-<tr><th>SVG and Markdown</th><td>resvg; pulldown-cmark with syntect for highlighting</td></tr>
-<tr><th>Translations</th><td>Project Fluent</td></tr>
-<tr><th>Fonts</th><td>Roboto Flex, Material Symbols Rounded and Dancing Script, bundled</td></tr>
-<tr><th>System integration</th><td>XDG desktop portals on Linux; Win32 and OLE on Windows; AppKit and Launch Services on macOS, with a menu bar through muda</td></tr>
-<tr><th>Dependencies</th><td>All open source, with licenses checked by cargo-deny in CI; GPL-2.0-only is refused</td></tr>
+<tr><th>Interface</th><td>Arabic, Bengali, Catalan, Chinese (Simplified and Traditional), Czech, Danish, Dutch, English (US and UK), Finnish, French, German, Greek, Hebrew, Hindi, Hungarian, Indonesian, Italian, Japanese, Korean, Malay, Norwegian (Bokmål), Persian, Polish, Portuguese (Brazil and Portugal), Romanian, Russian, Spanish, Swahili, Swedish, Tamil, Thai, Turkish, Ukrainian, Urdu, Vietnamese</td></tr>
+<tr><th>Right to left</th><td>Panels, dialogs and menus in Arabic, Hebrew, Persian and Urdu</td></tr>
+<tr><th>Translations</th><td>Translations other than English are first drafts. <a href="https://github.com/ajhcs/Apochromatic/blob/main/docs/TRANSLATING.md">Corrections are welcome</a></td></tr>
 </tbody></table>
 
 <h2 id="performance">Performance</h2>
-<p>Measured on Linux with a release build, an RTX 4080 SUPER and a 3840 × 1080 display at 120 Hz.</p>
-<div class="table"><table>
-<thead><tr><th>Measure</th><th>Target</th><th>Measured</th></tr></thead>
-<tbody>
-<tr><td>Start to window</td><td>under 150 ms</td><td>about 230 ms, 200 ms of it Vulkan setup</td></tr>
-<tr><td>Open a PDF to its first page drawn</td><td>under 100 ms</td><td>20 ms for 499 pages, 93 ms for 7,025 pages</td></tr>
-<tr><td>Scroll and zoom</td><td>60 fps without dropped frames</td><td>120 fps, no slow frames</td></tr>
-<tr><td>Memory with one 100-page PDF open</td><td>under 150 MB</td><td>61 MB heap, 179 MB resident with GPU drivers</td></tr>
-<tr><td>Program size</td><td>under 60 MB, with everything it needs inside</td><td>58.3 MB, 52.4 MB without camera RAW</td></tr>
-</tbody>
-</table></div>
-<p>Pages render in tiles on background threads, with a 128 MB tile cache. On the CPU renderer Apochromatic scrolls at about 60 fps and zooms at about 30 fps.</p>
+<p>Measurements are in the <a href="https://github.com/ajhcs/Apochromatic#speed">README</a>. How each kind of file is measured is in the <a href="https://github.com/ajhcs/Apochromatic/blob/main/docs/PREVIEW-PERFORMANCE.md">performance notes</a>.</p>
+
+<h2 id="technology">Technology</h2>
+<table class="spec"><tbody>
+<tr><th><a href="https://www.rust-lang.org">Rust</a></th><td>The language the app is written in</td></tr>
+<tr><th><a href="https://iced.rs">iced</a></th><td>The interface. We use changed copies of some of its parts</td></tr>
+<tr><th><a href="https://github.com/scrambletools/scramble-ui">scramble-ui</a></th><td>Buttons, menus and other controls, in a changed copy with our own look and icons</td></tr>
+<tr><th><a href="https://github.com/rust-windowing/winit">winit</a></th><td>Windows, keyboard and pointer, in a changed copy</td></tr>
+<tr><th><a href="https://wgpu.rs">wgpu</a>, <a href="https://github.com/linebender/tiny-skia">tiny-skia</a></th><td>Drawing on the graphics card, and without it</td></tr>
+<tr><th><a href="https://github.com/pop-os/cosmic-text">cosmic-text</a>, <a href="https://github.com/harfbuzz/rustybuzz">rustybuzz</a></th><td>Text in the interface, and text in Office files</td></tr>
+<tr><th><a href="https://mupdf.com">MuPDF</a></th><td>PDFs, books and web pages. It also draws the pages of the other documents</td></tr>
+<tr><th><a href="https://github.com/AndyCappDev/stet">stet</a>, <a href="https://github.com/matyushkin/djvu-rs">djvu-rs</a></th><td>PostScript files, and DjVu files</td></tr>
+<tr><th><a href="https://github.com/image-rs/image">image</a>, <a href="https://github.com/tirr-c/jxl-oxide">jxl-oxide</a></th><td>Most image formats, and JPEG XL</td></tr>
+<tr><th><a href="https://github.com/strukturag/libheif">libheif</a>, <a href="https://github.com/strukturag/libde265">libde265</a>, <a href="https://aomedia.googlesource.com/aom">aom</a></th><td>HEIC and AVIF photos, through separate libraries</td></tr>
+<tr><th><a href="https://github.com/dnglab/dnglab">rawler</a></th><td>Camera RAW photos</td></tr>
+<tr><th><a href="https://github.com/Enet4/dicom-rs">DICOM-rs</a></th><td>Medical images</td></tr>
+<tr><th><a href="https://github.com/linebender/resvg">resvg</a>, <a href="https://github.com/1jehuang/mermaid-rs-renderer">mermaid-rs-renderer</a></th><td>SVG drawings, and Mermaid diagrams</td></tr>
+<tr><th><a href="https://github.com/pulldown-cmark/pulldown-cmark">pulldown-cmark</a>, <a href="https://github.com/trishume/syntect">syntect</a></th><td>Markdown, and the colors of code</td></tr>
+<tr><th><a href="https://github.com/rough-stuff/rough-notation">Rough Notation</a></th><td>The hand-drawn marks, adapted to Rust</td></tr>
+<tr><th><a href="https://projectfluent.org">Fluent</a></th><td>Translations</td></tr>
+<tr><th><a href="https://github.com/googlefonts/roboto-flex">Roboto Flex</a></th><td>The typeface of the app and of this website</td></tr>
+</tbody></table>
+<p>The readers for Word, PowerPoint, Excel, Pages, Keynote, Numbers and data files are our own, written in Rust for this app.</p>
+<p>The <a href="credits.html">credits</a> list every project, its authors and its license.</p>
 
 <h2 id="files">Settings and data</h2>
 <div class="table"><table>
 <thead><tr><th>System</th><th>Settings</th><th>Signatures, versions and bookmarks</th></tr></thead>
 <tbody>
-<tr><td>Linux</td><td><code>~/.config/Apochromatic.toml</code></td><td><code>~/.local/share/Apochromatic</code></td></tr>
 <tr><td>Windows</td><td><code>%APPDATA%\Apochromatic\Apochromatic.toml</code></td><td><code>%APPDATA%\Apochromatic</code></td></tr>
 <tr><td>macOS</td><td><code>~/Library/Application Support/Apochromatic/Apochromatic.toml</code></td><td><code>~/Library/Application Support/Apochromatic</code></td></tr>
+<tr><td>Linux</td><td><code>~/.config/Apochromatic.toml</code></td><td><code>~/.local/share/Apochromatic</code></td></tr>
 </tbody>
 </table></div>
 <p>The Flatpak keeps its own under <code>~/.var/app/io.github.ajhcs.Apochromatic</code>.</p>
 
 <h2 id="license">License and privacy</h2>
 <table class="spec"><tbody>
-<tr><th>License</th><td>GNU AGPL-3.0 or later, as MuPDF requires; the bundled fonts keep their own licenses (SIL Open Font License 1.1, Apache 2.0)</td></tr>
+<tr><th>License</th><td>GNU AGPL-3.0 or later</td></tr>
 <tr><th>Source</th><td><a href="https://github.com/ajhcs/Apochromatic">github.com/ajhcs/Apochromatic</a></td></tr>
+<tr><th>Your files</th><td>Files are read on your computer and are never uploaded. There is no account, no tracking and no check for updates.</td></tr>
+<tr><th>Network</th><td>A link you click opens in your browser. A picture or PDF you drag in from a web page is downloaded if the browser gives only its address.</td></tr>
 </tbody></table>
 </main>
 
 <footer>
   <p>Apochromatic is free software under the <a href="https://github.com/ajhcs/Apochromatic/blob/main/LICENSE">GNU AGPL-3.0</a>.
-    Forked from <a href="https://github.com/scrambletools">Scramble Tools</a>.</p>
+    Forked from <a href="https://github.com/scrambletools/prev">prev by Scramble Tools</a>. <a href="credits.html">Credits</a></p>
 </footer>
 
 </body>

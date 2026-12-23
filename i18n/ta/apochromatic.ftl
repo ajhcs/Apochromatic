@@ -26,10 +26,8 @@ common-save = சேமி
 
 settings-title = அமைப்புகள்
 settings-appearance = தோற்றம்
-settings-colors = வண்ணங்கள்
 settings-windows = சாளரங்கள்
 settings-default-app = இயல்புநிலைப் பயன்பாடு
-settings-default-app-label = கோப்புகளை Apochromatic மூலம் திற
 settings-default-app-note = PDFகள், படங்கள், SVG வரைபடங்கள், Markdown கோப்புகளைத் திறக்கும் பயன்பாடாக Apochromatic-ஐ அமைக்கவும்.
 settings-default-app-note-windows = Windows அதன் சொந்த அமைப்புகளில் மட்டுமே இயல்புநிலைப் பயன்பாடுகளைத் தேர்வுசெய்ய அனுமதிக்கிறது. இது அங்கே Apochromatic-இன் பக்கத்தைத் திறக்கும்.
 settings-default-app-note-macos = macOS ஒவ்வொரு வகையையும் உறுதிப்படுத்தக் கேட்கும்: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP, AVIF.
@@ -60,7 +58,6 @@ markup-notation-circle = வட்டம்
 markup-notation-box = பெட்டி
 markup-tool-shapes = வடிவங்கள்
 markup-tool-text-box = உரைப் பெட்டி
-markup-tool-highlight = தனிப்படுத்து
 markup-tool-note = குறிப்பு
 markup-tool-sign = கையொப்பமிடு
 markup-tool-redact = தகவலை மறை
@@ -218,7 +215,6 @@ pdf-search-match-more = { $total }+ இல் { $current }
 
 pdf-inspector-file = கோப்பு
 pdf-inspector-document = ஆவணம்
-pdf-inspector-pages = பக்கங்கள்
 pdf-inspector-title = தலைப்பு
 pdf-inspector-author = ஆசிரியர்
 pdf-inspector-subject = பொருள்
@@ -332,7 +328,7 @@ pages-export-stopped = ஏற்றுமதி நின்றுவிட்�
 
 ## Start window
 
-app-start-hint = PDF, படம், SVG அல்லது Markdown கோப்பைத் திறக்கவும் அல்லது இங்கே விடவும்.
+app-start-hint = ஒரு கோப்பைத் திறக்கவும் அல்லது இங்கே விடவும்.
 app-start-open = கோப்பைத் திற
 app-start-practice = மார்க்அப்பை முயல்க
 app-start-practice-tip = மாதிரி PDF கோப்பில் பயிற்சி செய்யவும்
@@ -360,9 +356,7 @@ app-toolbar-more = மேலும்
 
 ## File facts
 
-app-fact-name = பெயர்
 app-fact-folder = கோப்புறை
-app-fact-size = அளவு
 app-fact-modified = மாற்றப்பட்டது
 app-size-bytes = { $count } பைட்டுகள்
 app-size-kb = { $size } KB
@@ -416,7 +410,7 @@ dialog-choose-picture = ஒரு படத்தைத் தேர்ந்த
 usage-help =
     பயன்பாடு: Apochromatic [FILE]...
 
-    PDFகளையும் படங்களையும் பார்க்கவும் திருத்தவும். கோப்புகள் இயங்கும் Apochromatic-இன்
+    எல்லா வகைக் கோப்புகளின் பார்வையாளர். கோப்புகள் இயங்கும் Apochromatic-இன்
     சாளரங்களில் திறக்கும்; தேவைப்பட்டால் Apochromatic தானாகத் தொடங்கும்.
 
     விருப்பங்கள்:
@@ -435,12 +429,10 @@ settings-text-editor = உரைத் திருத்தி
 settings-editor-font-system = கணினியின் நிலையான அகல எழுத்துரு
 settings-vim = Vim மோஷன்கள்
 settings-vim-note = vim-இன் பயன்முறைகள், கட்டளைகளைக் கொண்டு திருத்தவும்: இயல்புப் பயன்முறைக்கு Esc, தட்டச்சிட i, சேமிக்க :w.
-settings-update-held = மார்க்அப் ஏற்றுமதி செய்யப்படும் வரை அல்லது அதன் சாளரம் மூடப்படும் வரை புதுப்பிப்பு காத்திருக்கும்.
 
 settings-appearance-system = கணினி
 settings-appearance-light = வெளிர்
 settings-appearance-dark = அடர்
-settings-fonts = எழுத்துருக்கள்
 settings-document-font = Markdown
 settings-document-font-note = Markdown ஆவணங்களின் உரை.
 settings-document-font-default = இயல்புநிலை
@@ -452,16 +444,13 @@ settings-system-accent-note = வண்ணங்கள் கணினியி�
 settings-system-accent-none = கணினியில் அக்சென்ட் வண்ணம் இல்லை, எனவே Apochromatic கீழே தேர்ந்தெடுக்கப்பட்ட வண்ணத்தைப் பயன்படுத்துகிறது.
 settings-accent-chosen-note = வண்ணங்கள் கீழே தேர்ந்தெடுக்கப்பட்ட வண்ணத்திலிருந்து உருவாக்கப்படுகின்றன.
 settings-auto-hide = சுட்டி வெளியேறும்போது கருவிப்பட்டியை மறை
-settings-auto-hide-note = கருவிப்பட்டி ஆவணத்தின் மேல் மிதக்கும், சுட்டி சாளரத்திற்கு வெளியே இருக்கும்போது நகர்ந்து மறையும்.
+settings-auto-hide-note = கருவிப்பட்டி ஆவணத்தின் மேல் மிதக்கும், சுட்டி சாளரத்திற்கு வெளியே இருக்கும்போது மறையும்.
 settings-animations = அனிமேஷன்கள்
-settings-animations-note = நகரும் பட்டிகளும் பலகங்களும், விரியும் உரையாடல்களும், துள்ளும் பொத்தான்களும்.
+settings-animations-note = நகர்த்தும்போதும் பெரிதாக்கும்போதும் ஆவணங்கள் மென்மையாக நகரும்.
 settings-animations-reduced = கணினி குறைந்த இயக்கத்தைக் கோரும்போது முடக்கப்படும்.
 settings-corner-radius = மூலை ஆரம்
-settings-corner-radius-note = உரையாடல்களுக்கும் மிதக்கும் கருவிப்பட்டிக்கும்.
+settings-corner-radius-note = உரையாடல்களுக்கு.
 settings-corner-radius-value = { $radius } px
-settings-overlay = மேலடுக்கு ஒளிபுகுதன்மை
-settings-overlay-note = மிதக்கும் கருவிப்பட்டியின் வழியே பக்கம் எவ்வளவு தெரியும்.
-settings-overlay-value = { $percent }%
 settings-storage-signatures = கையொப்பக் கோப்புறை
 settings-storage-versions = பதிப்பு வரலாற்றுக் கோப்புறை
 settings-storage-bookmarks = புத்தகக்குறிக் கோப்பு
@@ -580,6 +569,11 @@ image-file = கோப்பு
 image-format = வடிவமைப்பு
 image-dimensions-label = பரிமாணங்கள்
 image-pixels = { $width } × { $height } பிக்சல்கள்
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = காட்டப்படும் படம்
+image-raw-camera = கேமராவின் முன்னோட்டம்
+image-raw-developed = RAW இலிருந்து உருவாக்கப்பட்டது
 image-no-camera = கேமரா தகவல் இல்லை.
 image-location = இருப்பிடம்
 image-remove-location = இருப்பிடத் தகவலை அகற்று
@@ -602,7 +596,6 @@ image-close-anyway = பரவாயில்லை, மூடு
 
 ## Markdown
 
-markdown-reading-stopped = படித்தல் நின்றுவிட்டது
 markdown-read-failed = Apochromatic-ஆல் இந்தக் கோப்பைப் படிக்க முடியாது
 markdown-draw-failed = ஆவணத்தை வரைய முடியவில்லை
 markdown-export-size = முழு ஆவணம், { $width } × { $height } பிக்சல்கள்
@@ -658,6 +651,71 @@ markdown-words = சொற்கள்
 markdown-lines = வரிகள்
 markdown-pictures = படங்கள்
 
+## Spreadsheet window
+
+sheet-rows = { $count ->
+    [one] { $shown } வரிசை
+   *[other] { $shown } வரிசைகள்
+}
+sheet-rows-estimate = சுமார் { $shown } வரிசைகள்
+sheet-selection-size = { $rows_text } × { $columns_text } தேர்ந்தெடுக்கப்பட்டது
+sheet-sum = கூட்டுத்தொகை { $value }
+sheet-average = சராசரி { $value }
+sheet-row-bubble = வரிசை { $row }
+sheet-search = தேடு
+sheet-searching = தேடுகிறது…
+sheet-not-found = கிடைக்கவில்லை
+sheet-match = { $total } இல் { $current }
+sheet-match-more = { $total }+ இல் { $current }
+sheet-copy-too-much = ஒரே நேரத்தில் இவ்வளவு நகலெடுக்க முடியாது. அதிகபட்சம் { $limit } கலங்களைத் தேர்ந்தெடுக்கவும்.
+sheet-copy-failed = நகலெடுக்க முடியவில்லை: { $error }
+sheet-read-failed = Apochromatic-ஆல் இந்த விரிதாளைப் படிக்க முடியாது
+sheet-changed = கோப்பு மாறியுள்ளது
+sheet-changed-detail = இது திறந்திருந்தபோது வேறொரு நிரல் இதை மாற்றியது. புதிய உள்ளடக்கத்தைக் காண மீண்டும் ஏற்றவும்.
+sheet-reload = மீண்டும் ஏற்று
+sheet-go-to = கலம் அல்லது வரிசைக்குச் செல்
+sheet-smaller = சிறிதாக்கு
+sheet-larger = பெரிதாக்கு
+sheet-zoom = { $percent }%
+sheet-actual-size = உண்மையான அளவு
+sheet-open-as-text = உரையாகத் திற
+sheet-settings = அமைப்புகள்
+sheet-export-csv = CSV ஆக ஏற்றுமதி செய்…
+sheet-exporting = ஏற்றுமதி செய்யப்படுகிறது { $percent }%
+sheet-export-same-file = வேறு பெயரைத் தேர்ந்தெடுக்கவும்; தாள் இந்தக் கோப்பிலிருந்தே படிக்கப்படுகிறது
+sheet-export-too-long = ஒரு கலத்தில் எழுதக்கூடியதை விட அதிக உரை உள்ளது
+sheet-cell-empty = இந்தக் கலம் காலியாக உள்ளது
+sheet-cell-clipped = முதல் { $count } எழுத்துக்குறிகள் மட்டுமே காட்டப்படுகின்றன. நகலெடுக்கும்போது அனைத்தும் சேர்க்கப்படும்.
+sheet-cell-value = சேமிக்கப்பட்ட மதிப்பு
+sheet-cell-formula = சூத்திரம்
+sheet-chart = இந்தத் தாள் ஒரு விளக்கப்படம்
+sheet-chart-detail = Apochromatic பணிப்புத்தகத்தின் கலங்களைக் காட்டும், அதன் விளக்கப்படங்களை அல்ல.
+sheet-cut-off = கோப்பு சேதமடைந்துள்ளது: இதற்குப் பிந்தைய வரிசைகளைப் படிக்க முடியவில்லை
+sheet-missing = காட்டப்படாதவை: { $list }
+sheet-missing-charts = { $count ->
+    [one] { $count } விளக்கப்படம்
+   *[other] { $count } விளக்கப்படங்கள்
+}
+sheet-missing-pictures = { $count ->
+    [one] { $count } படம்
+   *[other] { $count } படங்கள்
+}
+sheet-missing-shapes = { $count ->
+    [one] { $count } வடிவம்
+   *[other] { $count } வடிவங்கள்
+}
+sheet-missing-comments = { $count ->
+    [one] { $count } கருத்து
+   *[other] { $count } கருத்துகள்
+}
+sheet-missing-conditional = நிபந்தனை வடிவமைப்பு
+sheet-missing-sparklines = ஸ்பார்க்லைன்கள்
+sheet-missing-table-colors = அட்டவணை வண்ணங்கள்
+sheet-missing-sheets = { $count ->
+    [one] { $count } மறைக்கப்பட்ட தாள்
+   *[other] { $count } மறைக்கப்பட்ட தாள்கள்
+}
+
 ## Text editor
 
 editor-text = உரை
@@ -669,6 +727,7 @@ editor-vim-visual-line = VISUAL LINE
 editor-vim-unknown = திருத்தியின் கட்டளை அல்ல: { $command }
 editor-vim-not-found = கிடைக்கவில்லை: { $text }
 editor-too-large = இந்தக் கோப்பு உரையாகத் திறக்க முடியாத அளவுக்குப் பெரியது.
+editor-read-only = படிக்க மட்டும்: ஒரு வரி திருத்த முடியாத அளவுக்கு நீளமானது
 editor-changed-elsewhere = வேறொரு பயன்பாடு இந்தக் கோப்பை மாற்றியுள்ளது. உங்கள் திருத்தங்கள் சேமிக்கப்படும்போது அதன் உரைக்குப் பதிலாக அமையும்; அதில் முன்பு இருந்த உரை “முந்தைய பதிப்புக்கு மீட்டமை” என்பதில் வைக்கப்படும்.
 editor-save-failed = கோப்பைச் சேமிக்க முடியவில்லை: { $error }
 editor-keep-failed = கோப்பின் முந்தைய பதிப்பை வைத்திருக்க முடியவில்லை: { $error }

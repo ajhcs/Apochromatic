@@ -25,10 +25,8 @@ common-save = Kaydet
 
 settings-title = Ayarlar
 settings-appearance = Görünüm
-settings-colors = Renkler
 settings-windows = Pencereler
 settings-default-app = Varsayılan uygulama
-settings-default-app-label = Dosyaları Apochromatic ile aç
 settings-default-app-note = PDF'leri, görüntüleri, SVG çizimlerini ve Markdown dosyalarını açan uygulama Apochromatic olsun.
 settings-default-app-note-windows = Windows varsayılan uygulamaları yalnızca kendi Ayarlar'ında seçmenize izin verir. Bu, orada Apochromatic'in sayfasını açar.
 settings-default-app-note-macos = macOS her tür için onay ister: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP ve AVIF.
@@ -59,8 +57,6 @@ markup-notation-circle = Daire
 markup-notation-box = Çerçeve
 markup-tool-shapes = Şekiller
 markup-tool-text-box = Metin kutusu
-# The button that opens the menu of highlight, underline and strikethrough.
-markup-tool-highlight = Vurgula
 markup-tool-note = Not
 # Opens the menu of saved signatures (a verb).
 markup-tool-sign = İmzala
@@ -264,7 +260,6 @@ pdf-search-match-more = { $current } / { $total }+
 # Inspector: section headings.
 pdf-inspector-file = Dosya
 pdf-inspector-document = Belge
-pdf-inspector-pages = Sayfalar
 # Inspector: fact labels and values.
 pdf-inspector-title = Başlık
 pdf-inspector-author = Yazar
@@ -397,7 +392,7 @@ pages-export-stopped = dışa aktarma durdu
 ## Start window
 
 # Under the app name in a window with no file open.
-app-start-hint = Bir PDF, resim, SVG veya Markdown dosyası açın ya da buraya bırakın.
+app-start-hint = Bir dosya açın ya da buraya bırakın.
 app-start-open = Dosya aç
 app-start-practice = İşaretlemeyi dene
 app-start-practice-tip = Örnek bir PDF üzerinde alıştırma yapın
@@ -431,9 +426,7 @@ app-toolbar-more = Diğer
 ## File facts
 
 # Labels in a file's inspector.
-app-fact-name = Ad
 app-fact-folder = Klasör
-app-fact-size = Boyut
 app-fact-modified = Değiştirilme
 # File sizes; $size is a number such as 1.5 or 73.
 app-size-bytes = { $count } bayt
@@ -494,7 +487,7 @@ dialog-choose-picture = Bir görüntü seçin
 usage-help =
     Kullanım: Apochromatic [FILE]...
 
-    PDF'leri ve resimleri görüntüleyin ve düzenleyin. Dosyalar, çalışan Apochromatic'in
+    Her tür dosyayı açan görüntüleyici. Dosyalar, çalışan Apochromatic'in
     pencerelerinde açılır; Apochromatic gerekirse başlatılır.
 
     Seçenekler:
@@ -521,12 +514,10 @@ settings-editor-font-system = Sistemin sabit genişlikli yazı tipi
 # and editing, which this turns on. Keep "Vim" as it is.
 settings-vim = Vim hareketleri
 settings-vim-note = Vim'in kipleri ve komutlarıyla düzenleyin: normal kip için Esc, yazmak için i, kaydetmek için :w.
-settings-update-held = Güncelleme, işaretleme dışa aktarılana veya penceresi kapatılana kadar bekler.
 
 settings-appearance-system = Sistem
 settings-appearance-light = Açık
 settings-appearance-dark = Koyu
-settings-fonts = Yazı tipleri
 settings-document-font = Markdown
 settings-document-font-note = Markdown belgelerinin metni.
 settings-document-font-default = Varsayılan
@@ -539,17 +530,14 @@ settings-system-accent-note = Renkler sistemin vurgu renginden oluşturulur.
 settings-system-accent-none = Sistemin vurgu rengi yok, bu yüzden Apochromatic aşağıda seçilen rengi kullanıyor.
 settings-accent-chosen-note = Renkler aşağıda seçilen renkten oluşturulur.
 settings-auto-hide = İşaretçi ayrılınca araç çubuğunu gizle
-settings-auto-hide-note = Araç çubuğu belgenin üzerinde durur ve işaretçi pencerenin dışındayken kayarak gizlenir.
+settings-auto-hide-note = Araç çubuğu belgenin üzerinde durur ve işaretçi pencerenin dışındayken gizlenir.
 settings-animations = Animasyonlar
-settings-animations-note = Kayan çubuklar ve paneller, büyüyen iletişim kutuları ve yaylanan düğmeler.
+settings-animations-note = Kaydırırken ve yakınlaştırırken belgeler yumuşakça hareket eder.
 settings-animations-reduced = Sistem hareketin azaltılmasını istediğinde kapalıdır.
 settings-corner-radius = Köşe yarıçapı
-settings-corner-radius-note = İletişim kutuları ve yüzen araç çubuğu için.
+settings-corner-radius-note = İletişim kutuları için.
 # $radius is a whole number of pixels.
 settings-corner-radius-value = { $radius } px
-settings-overlay = Katman saydamlığı
-settings-overlay-note = Yüzen araç çubuğunun arkasından sayfanın ne kadarının görüneceği.
-settings-overlay-value = %{ $percent }
 settings-storage-signatures = İmzalar klasörü
 settings-storage-versions = Sürüm geçmişi klasörü
 settings-storage-bookmarks = Yer işaretleri dosyası
@@ -697,6 +685,11 @@ image-file = Dosya
 image-format = Biçim
 image-dimensions-label = Boyutlar
 image-pixels = { $width } × { $height } piksel
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Gösterilen görüntü
+image-raw-camera = Kameranın önizlemesi
+image-raw-developed = RAW'dan işlendi
 image-no-camera = Kamera bilgisi yok.
 image-location = Konum
 image-remove-location = Konum Bilgisini Kaldır
@@ -723,8 +716,6 @@ image-close-anyway = Yine de Kapat
 
 ## Markdown
 
-# Shown if reading the file ends unexpectedly.
-markdown-reading-stopped = okuma durdu
 markdown-read-failed = Apochromatic bu dosyayı okuyamıyor
 markdown-draw-failed = Belge çizilemedi
 # Under the export's size choices.
@@ -787,6 +778,71 @@ markdown-words = Sözcükler
 markdown-lines = Satırlar
 markdown-pictures = Resimler
 
+## Spreadsheet window
+
+sheet-rows = { $count ->
+    [one] { $shown } satır
+   *[other] { $shown } satır
+}
+sheet-rows-estimate = yaklaşık { $shown } satır
+sheet-selection-size = { $rows_text } × { $columns_text } seçili
+sheet-sum = Toplam { $value }
+sheet-average = Ortalama { $value }
+sheet-row-bubble = Satır { $row }
+sheet-search = Ara
+sheet-searching = Aranıyor…
+sheet-not-found = Bulunamadı
+sheet-match = { $current } / { $total }
+sheet-match-more = { $current } / { $total }+
+sheet-copy-too-much = Bu kadarı tek seferde kopyalanamaz. En fazla { $limit } hücre seçin.
+sheet-copy-failed = Kopyalanamadı: { $error }
+sheet-read-failed = Apochromatic bu elektronik tabloyu okuyamıyor
+sheet-changed = Dosya değişti
+sheet-changed-detail = Dosya açıkken başka bir program onu değiştirdi. Yeni içeriği görmek için yeniden yükleyin.
+sheet-reload = Yeniden yükle
+sheet-go-to = Hücreye veya satıra git
+sheet-smaller = Küçült
+sheet-larger = Büyüt
+sheet-zoom = %{ $percent }
+sheet-actual-size = Gerçek boyut
+sheet-open-as-text = Metin olarak aç
+sheet-settings = Ayarlar
+sheet-export-csv = CSV Olarak Dışa Aktar…
+sheet-exporting = Dışa aktarılıyor: %{ $percent }
+sheet-export-same-file = başka bir ad seçin; sayfa bu dosyadan okunuyor
+sheet-export-too-long = bir hücrede yazılabilecek olandan fazla metin var
+sheet-cell-empty = Bu hücre boş
+sheet-cell-clipped = Yalnızca ilk { $count } karakter gösteriliyor. Kopyalandığında tümü alınır.
+sheet-cell-value = Saklanan değer
+sheet-cell-formula = Formül
+sheet-chart = Bu sayfa bir grafik
+sheet-chart-detail = Apochromatic bir çalışma kitabının hücrelerini gösterir, grafiklerini göstermez.
+sheet-cut-off = Dosya hasarlı: sonraki satırlar okunamıyor
+sheet-missing = Gösterilmeyenler: { $list }
+sheet-missing-charts = { $count ->
+    [one] { $count } grafik
+   *[other] { $count } grafik
+}
+sheet-missing-pictures = { $count ->
+    [one] { $count } resim
+   *[other] { $count } resim
+}
+sheet-missing-shapes = { $count ->
+    [one] { $count } şekil
+   *[other] { $count } şekil
+}
+sheet-missing-comments = { $count ->
+    [one] { $count } açıklama
+   *[other] { $count } açıklama
+}
+sheet-missing-conditional = koşullu biçimlendirme
+sheet-missing-sparklines = mini grafikler
+sheet-missing-table-colors = tablo renkleri
+sheet-missing-sheets = { $count ->
+    [one] { $count } gizli sayfa
+   *[other] { $count } gizli sayfa
+}
+
 ## Text editor
 # Text files open in the editor, and Markdown's source can be edited.
 # Edits are saved a moment after the typing stops.
@@ -804,6 +860,7 @@ editor-vim-visual-line = GÖRSEL SATIR
 editor-vim-unknown = Bir düzenleyici komutu değil: { $command }
 editor-vim-not-found = Bulunamadı: { $text }
 editor-too-large = Bu dosya metin olarak açılamayacak kadar büyük.
+editor-read-only = Salt okunur: bir satır düzenlenemeyecek kadar uzun
 editor-changed-elsewhere = Başka bir uygulama bu dosyayı değiştirdi. Düzenlemeleriniz kaydedildiğinde dosyadaki metnin yerini alır; dosyanın önceki metni “Şu Sürüme Geri Döndür” içinde saklanır.
 editor-save-failed = Dosya kaydedilemedi: { $error }
 editor-keep-failed = Dosyanın önceki sürümü saklanamadı: { $error }

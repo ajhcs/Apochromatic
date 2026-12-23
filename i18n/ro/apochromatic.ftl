@@ -24,10 +24,8 @@ common-save = Salvează
 
 settings-title = Configurări
 settings-appearance = Aspect
-settings-colors = Culori
 settings-windows = Ferestre
 settings-default-app = Aplicație implicită
-settings-default-app-label = Deschide fișierele cu Apochromatic
 settings-default-app-note = Fă din Apochromatic aplicația care deschide PDF-uri, imagini, desene SVG și fișiere Markdown.
 settings-default-app-note-windows = Windows îți permite să alegi aplicațiile implicite doar în propriile Setări. Butonul deschide acolo pagina Apochromatic.
 settings-default-app-note-macos = macOS îți cere să confirmi fiecare tip: PDF, PNG, JPEG, HEIC, GIF, TIFF, WebP și AVIF.
@@ -58,7 +56,6 @@ markup-notation-circle = Cerc
 markup-notation-box = Chenar
 markup-tool-shapes = Forme
 markup-tool-text-box = Casetă de text
-markup-tool-highlight = Evidențiază
 markup-tool-note = Notă
 markup-tool-sign = Semnează
 markup-tool-redact = Înnegrește
@@ -217,7 +214,6 @@ pdf-search-match-more = { $current } din { $total }+
 
 pdf-inspector-file = Fișier
 pdf-inspector-document = Document
-pdf-inspector-pages = Pagini
 pdf-inspector-title = Titlu
 pdf-inspector-author = Autor
 pdf-inspector-subject = Subiect
@@ -341,7 +337,7 @@ pages-export-stopped = exportul s-a oprit
 
 ## Start window
 
-app-start-hint = Deschide sau trage aici un fișier PDF, o imagine, un desen SVG sau un fișier Markdown.
+app-start-hint = Deschide un fișier sau trage-l aici.
 app-start-open = Deschide fișierul
 app-start-practice = Încearcă marcajele
 app-start-practice-tip = Exersează pe un PDF de exemplu
@@ -369,9 +365,7 @@ app-toolbar-more = Mai multe
 
 ## File facts
 
-app-fact-name = Nume
 app-fact-folder = Dosar
-app-fact-size = Dimensiune
 app-fact-modified = Modificat
 app-size-bytes = { $count ->
     [one] { $count } octet
@@ -429,8 +423,8 @@ dialog-choose-picture = Alegeți o imagine
 usage-help =
     Utilizare: Apochromatic [FILE]...
 
-    Vizualizează și editează PDF-uri și imagini. Fișierele se deschid în ferestre
-    ale instanței Apochromatic care rulează, pornită la nevoie.
+    Vizualizator universal de fișiere. Fișierele se deschid în ferestre ale
+    instanței Apochromatic care rulează, pornită la nevoie.
 
     Opțiuni:
       -h, --help     Afișează acest ajutor
@@ -448,12 +442,10 @@ settings-text-editor = Editor de text
 settings-editor-font-system = Fontul cu lățime fixă al sistemului
 settings-vim = Mișcări Vim
 settings-vim-note = Editează cu modurile și comenzile vim: Esc pentru modul normal, i pentru a scrie, :w pentru a salva.
-settings-update-held = Actualizarea așteaptă până când marcajele sunt exportate sau fereastra lor este închisă.
 
 settings-appearance-system = Sistem
 settings-appearance-light = Luminos
 settings-appearance-dark = Întunecat
-settings-fonts = Fonturi
 settings-document-font = Markdown
 settings-document-font-note = Textul documentelor Markdown.
 settings-document-font-default = Implicit
@@ -467,14 +459,11 @@ settings-accent-chosen-note = Culorile sunt create din culoarea aleasă mai jos.
 settings-auto-hide = Ascunde bara de instrumente când indicatorul iese din fereastră
 settings-auto-hide-note = Bara de instrumente plutește deasupra documentului și se retrage cât timp indicatorul este în afara ferestrei.
 settings-animations = Animații
-settings-animations-note = Bare și panouri care glisează, dialoguri care cresc și butoane elastice.
+settings-animations-note = Documentele glisează când derulați și măriți.
 settings-animations-reduced = Dezactivate cât timp sistemul cere mișcare redusă.
 settings-corner-radius = Raza colțurilor
-settings-corner-radius-note = Pentru dialoguri și bara de instrumente plutitoare.
+settings-corner-radius-note = Pentru dialoguri.
 settings-corner-radius-value = { $radius } px
-settings-overlay = Transparența suprapunerii
-settings-overlay-note = Cât din pagină se vede prin bara de instrumente plutitoare.
-settings-overlay-value = { $percent }%
 settings-storage-signatures = Dosarul de semnături
 settings-storage-versions = Dosarul istoricului de versiuni
 settings-storage-bookmarks = Fișierul de semne de carte
@@ -593,6 +582,11 @@ image-file = Fișier
 image-format = Format
 image-dimensions-label = Dimensiuni
 image-pixels = { $width } × { $height } pixeli
+# Which picture of a camera's RAW file is on screen: the label, and its two
+# values. The preview is the JPEG that the camera stored in the file.
+image-raw-shown = Imaginea afișată
+image-raw-camera = Previzualizarea camerei
+image-raw-developed = Developată din RAW
 image-no-camera = Nicio informație despre cameră.
 image-location = Locație
 image-remove-location = Elimină informațiile de locație
@@ -615,7 +609,6 @@ image-close-anyway = Închide oricum
 
 ## Markdown
 
-markdown-reading-stopped = citirea s-a oprit
 markdown-read-failed = Apochromatic nu poate citi acest fișier
 markdown-draw-failed = Documentul nu a putut fi desenat
 markdown-export-size = Întregul document, { $width } × { $height } pixeli
@@ -671,6 +664,77 @@ markdown-words = Cuvinte
 markdown-lines = Rânduri
 markdown-pictures = Imagini
 
+## Spreadsheet window
+
+sheet-rows = { $count ->
+    [one] { $shown } rând
+    [few] { $shown } rânduri
+   *[other] { $shown } de rânduri
+}
+sheet-rows-estimate = aproximativ { $shown } rânduri
+sheet-selection-size = Selecție: { $rows_text } × { $columns_text }
+sheet-sum = Sumă { $value }
+sheet-average = Medie { $value }
+sheet-row-bubble = Rândul { $row }
+sheet-search = Caută
+sheet-searching = Se caută…
+sheet-not-found = Nu s-a găsit
+sheet-match = { $current } din { $total }
+sheet-match-more = { $current } din { $total }+
+sheet-copy-too-much = Selecția este prea mare pentru a fi copiată dintr-odată. Numărul maxim de celule: { $limit }.
+sheet-copy-failed = Nu s-a putut copia: { $error }
+sheet-read-failed = Apochromatic nu poate citi această foaie de calcul
+sheet-changed = Fișierul s-a modificat
+sheet-changed-detail = Alt program l-a modificat cât timp era deschis. Reîncarcă-l ca să vezi noul conținut.
+sheet-reload = Reîncarcă
+sheet-go-to = Salt la celulă sau rând
+sheet-smaller = Micșorează
+sheet-larger = Mărește
+sheet-zoom = { $percent }%
+sheet-actual-size = Dimensiune reală
+sheet-open-as-text = Deschide ca text
+sheet-settings = Configurări
+sheet-export-csv = Exportă ca CSV…
+sheet-exporting = Se exportă { $percent }%
+sheet-export-same-file = alege alt nume; foaia este citită din acest fișier
+sheet-export-too-long = o celulă conține mai mult text decât se poate scrie
+sheet-cell-empty = Această celulă este goală
+sheet-cell-clipped = Se afișează doar începutul textului (caractere: { $count }). La copiere se preia tot textul.
+sheet-cell-value = Valoare stocată
+sheet-cell-formula = Formulă
+sheet-chart = Această foaie este o diagramă
+sheet-chart-detail = Apochromatic afișează celulele unui registru de lucru, nu și diagramele.
+sheet-cut-off = Fișier deteriorat: rândurile următoare nu pot fi citite
+sheet-missing = Neafișate: { $list }
+sheet-missing-charts = { $count ->
+    [one] { $count } diagramă
+    [few] { $count } diagrame
+   *[other] { $count } de diagrame
+}
+sheet-missing-pictures = { $count ->
+    [one] { $count } imagine
+    [few] { $count } imagini
+   *[other] { $count } de imagini
+}
+sheet-missing-shapes = { $count ->
+    [one] { $count } formă
+    [few] { $count } forme
+   *[other] { $count } de forme
+}
+sheet-missing-comments = { $count ->
+    [one] { $count } comentariu
+    [few] { $count } comentarii
+   *[other] { $count } de comentarii
+}
+sheet-missing-conditional = formatare condiționată
+sheet-missing-sparklines = diagrame sparkline
+sheet-missing-table-colors = culori de tabel
+sheet-missing-sheets = { $count ->
+    [one] { $count } foaie ascunsă
+    [few] { $count } foi ascunse
+   *[other] { $count } de foi ascunse
+}
+
 ## Text editor
 
 editor-text = Text
@@ -682,6 +746,7 @@ editor-vim-visual-line = VISUAL LINE
 editor-vim-unknown = Nu este o comandă a editorului: { $command }
 editor-vim-not-found = Nu s-a găsit: { $text }
 editor-too-large = Acest fișier este prea mare pentru a fi deschis ca text.
+editor-read-only = Doar citire: o linie este prea lungă pentru a fi editată
 editor-changed-elsewhere = O altă aplicație a modificat acest fișier. La salvare, modificările tale îi înlocuiesc textul; textul pe care îl avea este păstrat în Revino la.
 editor-save-failed = Fișierul nu a putut fi salvat: { $error }
 editor-keep-failed = Versiunea anterioară a fișierului nu a putut fi păstrată: { $error }

@@ -17,19 +17,6 @@ pub struct Compositor {
     settings: Settings,
 }
 
-// Apochromatic takes an in-GPU snapshot of the pixels underneath floating
-// controls. Only request transfer directions the surface actually supports.
-// The validation probe and each real window must use the same policy.
-fn surface_usage(
-    surface: &wgpu::Surface<'_>,
-    adapter: &wgpu::Adapter,
-) -> wgpu::TextureUsages {
-    use wgpu::TextureUsages as Usage;
-
-    let supported = surface.get_capabilities(adapter).usages;
-    Usage::RENDER_ATTACHMENT | (supported & (Usage::COPY_SRC | Usage::COPY_DST))
-}
-
 /// A compositor error.
 #[derive(Debug, Clone, thiserror::Error)]
 pub enum Error {
@@ -67,6 +54,8 @@ impl Compositor {
     ) -> Result<Self, Error> {
         use wgpu::rwh::RawWindowHandle;
 
+        log::info!(target: "startup", "window made");
+
         let wayland = compatible_window.as_ref().is_some_and(|window| {
             window.window_handle().is_ok_and(|handle| {
                 matches!(handle.as_raw(), RawWindowHandle::Wayland(_))
@@ -86,10 +75,11 @@ impl Compositor {
         )
         .await;
 
+        log::info!(target: "startup", "graphics instance made");
         log::info!("{settings:#?}");
 
         #[cfg(not(target_arch = "wasm32"))]
-        if log::max_level() >= log::LevelFilter::Info {
+        if log::log_enabled!(log::Level::Info) {
             let available_adapters: Vec<_> = instance
                 .enumerate_adapters(settings.backends)
                 .iter()
@@ -114,6 +104,7 @@ impl Compositor {
                 |_error| Error::NoAdapterFound(format!("{adapter_options:?}")),
             )?;
 
+        log::info!(target: "startup", "adapter found: {:?} {}", adapter.get_info().backend, adapter.get_info().name);
         log::info!("Selected: {:#?}", adapter.get_info());
 
         let (format, alpha_mode) = compatible_surface
@@ -217,6 +208,7 @@ impl Compositor {
 
             match result {
                 Ok((device, queue)) => {
+                    log::info!(target: "startup", "device made");
                     // scramble-ui: a surface the device cannot be set up
                     // with makes wgpu panic once the window is drawn, and
                     // iced falls back to drawing on the CPU only when the
@@ -227,7 +219,7 @@ impl Compositor {
                         surface.configure(
                             &device,
                             &wgpu::SurfaceConfiguration {
-                                usage: surface_usage(surface, &adapter),
+                                usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
                                 format,
                                 present_mode: settings.present_mode,
                                 width: 1,
@@ -243,6 +235,7 @@ impl Compositor {
                         }
                     }
 
+                    log::info!(target: "startup", "surface tried");
                     let engine = Engine::new(
                         &adapter,
                         device,
@@ -252,6 +245,7 @@ impl Compositor {
                         shell,
                     );
 
+                    log::info!(target: "startup", "pipelines made");
                     return Ok(Compositor {
                         instance,
                         adapter,
@@ -268,6 +262,13 @@ impl Compositor {
         }
 
         Err(Error::RequestDeviceFailed(errors))
+    }
+}
+
+impl Compositor {
+    /// Apochromatic: whether a program draws rather than a graphics card.
+    fn is_software(&self) -> bool {
+        self.adapter.get_info().device_type == wgpu::DeviceType::Cpu
     }
 }
 
@@ -325,6 +326,7 @@ pub fn present(
             // Present the frame
             on_pre_present();
             frame.present();
+            log::info!(target: "startup", "presented");
 
             Ok(())
         }
@@ -351,7 +353,7 @@ impl graphics::Compositor for Compositor {
     async fn with_backend(
         settings: graphics::Settings,
         _display: impl compositor::Display,
-        compatible_window: impl compositor::Window,
+        compatible_window: impl compositor::Window + Clone,
         shell: Shell,
         backend: Option<&str>,
     ) -> Result<Self, graphics::Error> {
@@ -359,12 +361,27 @@ impl graphics::Compositor for Compositor {
             None | Some("wgpu") => {
                 let mut settings = Settings::from(settings);
 
-                if let Some(backends) = wgpu::Backends::from_env() {
-                    settings.backends = backends;
-                }
-
                 if let Some(present_mode) = settings::present_mode_from_env() {
                     settings.present_mode = present_mode;
+                }
+
+                if let Some(backends) = wgpu::Backends::from_env() {
+                    settings.backends = backends;
+                } else if cfg!(windows) {
+                    // Apochromatic: wgpu takes Vulkan when all are offered. Asking
+                    // for the others too loads three drivers for one, which
+                    // takes 200 ms and 25 MB.
+                    let vulkan = Settings {
+                        backends: wgpu::Backends::VULKAN,
+                        ..settings
+                    };
+                    let window = compatible_window.clone();
+                    match new(vulkan, window, shell.clone()).await {
+                        Ok(compositor) if !compositor.is_software() => {
+                            return Ok(compositor);
+                        }
+                        _ => {}
+                    }
                 }
 
                 Ok(new(settings, compatible_window, shell).await?)
@@ -418,7 +435,7 @@ impl graphics::Compositor for Compositor {
         surface.configure(
             &self.engine.device,
             &wgpu::SurfaceConfiguration {
-                usage: surface_usage(surface, &self.adapter),
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
                 format: self.format,
                 present_mode: self.settings.present_mode,
                 width: width.min(largest),

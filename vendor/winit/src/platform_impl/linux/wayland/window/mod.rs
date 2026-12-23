@@ -315,7 +315,7 @@ impl Window {
         let mut window_state = self.window_state.lock().unwrap();
         let old_size = window_state.inner_size();
         let new_size = window_state.request_inner_size(size);
-        // prev: a size applied at once is reported as Resized, as one from the
+        // Apochromatic: a size applied at once is reported as Resized, as one from the
         // compositor is, since apps such as iced draw at the size Resized gave
         // them; otherwise the compositor stretches the old frame to fit.
         if window_state.inner_size() != old_size {
@@ -740,7 +740,7 @@ pub struct WindowRequests {
     /// Redraw Requested.
     pub redraw_requested: AtomicBool,
 
-    /// prev: the window took a size it asked for, so Resized is due.
+    /// Apochromatic: the window took a size it asked for, so Resized is due.
     pub resized: AtomicBool,
 }
 

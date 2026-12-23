@@ -8,7 +8,6 @@ language-name = English (UK)
 
 ## Settings
 
-settings-colors = Colours
 
 ## Markup toolbar
 
@@ -45,9 +44,7 @@ settings-system-accent-note = Colours are built from the system's accent colour.
 settings-system-accent-none = The system has no accent colour, so Apochromatic uses the one chosen below.
 settings-accent-chosen-note = Colours are built from the colour chosen below.
 
-settings-animations-note = Sliding bars and panels, growing dialogues and springy buttons.
-
-settings-corner-radius-note = For dialogues and the floating toolbar.
+settings-corner-radius-note = For dialogues.
 
 ## Export dialog
 
@@ -73,3 +70,7 @@ markup-text-box-color = Box colour
 ## Markdown editing
 
 markdown-table-align-center = Align centre
+
+## Spreadsheet window
+
+sheet-missing-table-colors = table colours
