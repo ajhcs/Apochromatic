@@ -41,6 +41,10 @@ Open a file with **Ctrl+O** (**⌘O** on Mac) or drop it into the window. The sh
 
 Use the sun or moon on the start screen to switch themes, or choose **System** in Settings. You can dock the toolbar above the document or let it float over it and hide when the pointer leaves the window. **Animations** makes documents glide as you scroll and zoom; the controls themselves never move.
 
+## In the tray (Windows)
+
+Closing the last window leaves Apochromatic running, with an icon beside the taskbar clock and little memory in use. Click the icon for the start window, or right-click it for a menu to open or quit. The icon shows only while no window is open. Ctrl+Q always quits. To have the app end with its last window, turn off **Keep running in the tray after the last window closes** in Settings, under General.
+
 ## Keyboard shortcuts
 
 On macOS, use ⌘ in place of Ctrl, and ⌥ in place of Alt. The menu bar
