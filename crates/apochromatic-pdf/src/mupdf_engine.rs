@@ -451,6 +451,101 @@ fn offset_quad(quad: mupdf::Quad, origin: &mupdf::Rect) -> Quad {
     }
 }
 
+/// Marks that fonts draw in sizes of their own, up to many times the
+/// height of a line.
+const STRETCHED: &str = "∑∏∐∫∬∭∮⋂⋃⋀⋁⨄⨆⨀⨁⨂√⎛⎜⎝⎞⎟⎠⎡⎢⎣⎤⎥⎦⎧⎨⎩⎫⎬⎭⎪⎮";
+
+/// How far a character's box reaches above and below its baseline.
+fn reach(char: &TextChar) -> (f32, f32) {
+    let quad = &char.quad;
+    let (x, y) = (quad.ul.x - quad.ll.x, quad.ul.y - quad.ll.y);
+    let height = x.hypot(y);
+    if height <= 0.0 {
+        return (0.0, 0.0);
+    }
+    let up =
+        |point: Point| ((point.x - char.origin.x) * x + (point.y - char.origin.y) * y) / height;
+    (up(quad.ul), -up(quad.ll))
+}
+
+/// A letter of a font made of parts for equations, such as TeX's cmex10,
+/// which hang from the baseline and often go by the names of letters.
+fn hangs(char: &TextChar) -> bool {
+    let (above, below) = reach(char);
+    above < char.size * 0.3 && below > char.size * 0.45
+}
+
+fn may_be_tall(char: &TextChar) -> bool {
+    let (above, below) = reach(char);
+    hangs(char)
+        || STRETCHED.contains(char.character)
+        || above + below > char.size * 1.6
+            && !char.character.is_alphanumeric()
+            && !char.character.is_whitespace()
+}
+
+/// Gives the letters taller than a line the boxes of their ink.
+fn mark_tall(text: &TextLayout, ink: &TextLayout) -> Option<TextLayout> {
+    if text.lines.len() != ink.lines.len() {
+        return None;
+    }
+    let mut marked = text.clone();
+    let (mut tall, mut all) = (0, 0);
+    for (line, ink) in marked.lines.iter_mut().zip(&ink.lines) {
+        if line.chars.len() != ink.chars.len() {
+            return None;
+        }
+        all += line.chars.len();
+        for (char, ink) in line.chars.iter_mut().zip(&ink.chars) {
+            let (above, below) = reach(ink);
+            if may_be_tall(char) && (above + below > char.size * 1.2 || below > char.size * 0.45) {
+                char.quad = ink.quad;
+                char.tall = true;
+                tall += 1;
+            }
+        }
+    }
+    // When most letters are, it is the font that states its size wrongly.
+    (tall * 2 < all || all < 8).then_some(marked)
+}
+
+impl MupdfPage {
+    fn text_layout(&self, flags: TextPageFlags) -> Result<TextLayout> {
+        let page = self.list.to_text_page(flags).map_err(engine_error)?;
+        let mut lines = Vec::new();
+        for block in page
+            .blocks()
+            .filter(|block| block.r#type() == TextBlockType::Text)
+        {
+            for line in block.lines() {
+                let chars: Vec<TextChar> = line
+                    .chars()
+                    .filter_map(|char| {
+                        let origin = char.origin();
+                        Some(TextChar {
+                            character: char.char()?,
+                            quad: offset_quad(char.quad(), &self.bounds),
+                            origin: Point::new(
+                                origin.x - self.bounds.x0,
+                                origin.y - self.bounds.y0,
+                            ),
+                            size: char.size(),
+                            tall: false,
+                        })
+                    })
+                    .collect();
+                if !chars.is_empty() {
+                    lines.push(TextLine {
+                        bounds: offset_rect(line.bounds(), self.bounds),
+                        chars,
+                    });
+                }
+            }
+        }
+        Ok(TextLayout { lines })
+    }
+}
+
 impl PageDisplay for MupdfPage {
     fn size(&self) -> Size {
         Size::new(self.bounds.width(), self.bounds.height())
@@ -489,34 +584,13 @@ impl PageDisplay for MupdfPage {
     }
 
     fn text(&self) -> Result<TextLayout> {
-        let page = self
-            .list
-            .to_text_page(TextPageFlags::empty())
-            .map_err(engine_error)?;
-        let mut lines = Vec::new();
-        for block in page
-            .blocks()
-            .filter(|block| block.r#type() == TextBlockType::Text)
-        {
-            for line in block.lines() {
-                let chars: Vec<TextChar> = line
-                    .chars()
-                    .filter_map(|char| {
-                        Some(TextChar {
-                            character: char.char()?,
-                            quad: offset_quad(char.quad(), &self.bounds),
-                        })
-                    })
-                    .collect();
-                if !chars.is_empty() {
-                    lines.push(TextLine {
-                        bounds: offset_rect(line.bounds(), self.bounds),
-                        chars,
-                    });
-                }
-            }
+        let text = self.text_layout(TextPageFlags::empty())?;
+        let mut chars = text.lines.iter().flat_map(|line| &line.chars);
+        if chars.any(may_be_tall) {
+            let ink = self.text_layout(TextPageFlags::ACCURATE_BBOXES)?;
+            return Ok(mark_tall(&text, &ink).unwrap_or(text));
         }
-        Ok(TextLayout { lines })
+        Ok(text)
     }
 
     fn search(&self, needle: &str) -> Result<Vec<Quad>> {

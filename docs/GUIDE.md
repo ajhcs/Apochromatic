@@ -7,6 +7,7 @@ Open a file with **Ctrl+O** (**⌘O** on Mac) or drop it into the window. The sh
 ## Read and edit
 
 - **PDFs.** Use the sidebar for thumbnails, bookmarks, and the table of contents. Search a document, fill out a form, sign it, or drag thumbnails to rearrange pages. Select several pages to copy, rotate, or export them together. Applying a redaction permanently removes the selected content.
+- **Selecting text.** Drag over text to select it, across pages if you like. The selection stays in its column, takes fractions and other math as a whole, and leaves out watermarks and page stamps. Two clicks select a word, three a line and four a paragraph, and a drag after them goes on by as much. Hold Shift and click to extend a selection, or move its end with the arrow keys. Copied text comes out in paragraphs, with the words that were divided at the end of a line whole again.
 - **Markup.** Choose **Markup** and open **Mark** to underline, circle, box, highlight, strike through, cross out, or bracket a passage. Drag over the page or start with a text selection. Hand-drawn marks are editable PDF ink. Image markup is drawn into the exported pixels.
 - **Images.** Open several photos together to browse them in the sidebar. Crop, resize, adjust color, and export to another format. HEIC and AVIF need libheif. Camera RAW support depends on the camera models supported by [rawler](https://github.com/dnglab/dnglab).
 - **Text and Markdown.** Find text, edit source files, or work in a formatted Markdown view. reStructuredText and AsciiDoc files open laid out, with their source to edit a step away; TeX files open as source, with their headings as contents. Choose the editor font and enable Vim motions in Settings.
@@ -59,6 +60,9 @@ lists each shortcut too.
 | Paste an image or text from the clipboard | Ctrl+V |
 | Copy, paste pages (after clicking a thumbnail) | Ctrl+C, Ctrl+V |
 | Select all pages (after clicking a thumbnail) | Ctrl+A |
+| Extend the text selection by a letter or a line | Shift+arrow keys |
+| Extend the text selection by a word | Ctrl+Shift+Left, Ctrl+Shift+Right |
+| Extend the text selection to the end of the line, of the document | Shift+Home or End, Ctrl+Shift+Home or End |
 | Slideshow | Ctrl+Shift+F |
 | Full screen | F11 |
 | Rotate left, right | Ctrl+L, Ctrl+R |
@@ -128,4 +132,4 @@ language. See [docs/TRANSLATING.md](TRANSLATING.md) to add one.
 
 Apochromatic builds on [prev by Scramble Tools](https://github.com/scrambletools/prev/commit/5538135). It keeps its own settings, bookmarks, signatures, and version history. The fork removes the assistant, model services, API key setup, and external agent control.
 
-The markup tools adapt [Rough Notation](https://github.com/rough-stuff/rough-notation) to native Rust. See [third-party notices](THIRD-PARTY.md) for sources and licenses.
+The markup tools adapt [Rough Notation](https://github.com/rough-stuff/rough-notation) to native Rust, and text selection adapts [textglide](https://github.com/exezbcz/textglide). See [third-party notices](THIRD-PARTY.md) for sources and licenses.

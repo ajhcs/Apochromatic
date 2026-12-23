@@ -414,6 +414,7 @@ impl PdfViewer {
         self.markup_requested.clear();
         self.pending_copy = false;
         self.selection = None;
+        self.selecting = Default::default();
         self.edit.selected = None;
         self.edit.area = None;
         self.edit.drag = None;

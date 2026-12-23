@@ -100,6 +100,7 @@ Apochromatic stands on the work of many open source projects. These are the main
 | [resvg](https://github.com/linebender/resvg), [mermaid-rs-renderer](https://github.com/1jehuang/mermaid-rs-renderer) | SVG, and Mermaid diagrams |
 | [pulldown-cmark](https://github.com/pulldown-cmark/pulldown-cmark), [syntect](https://github.com/trishume/syntect) | Markdown, and the colors of code |
 | [Rough Notation](https://github.com/rough-stuff/rough-notation) | The hand-drawn marks, adapted to Rust |
+| [textglide](https://github.com/exezbcz/textglide) | Text selection in documents, adapted to Rust |
 | [Fluent](https://projectfluent.org) | Translations |
 | [Roboto Flex](https://github.com/googlefonts/roboto-flex) | The typeface of the interface |
 

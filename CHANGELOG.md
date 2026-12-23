@@ -27,6 +27,12 @@ The first version of Apochromatic that sets out to open everything.
 - **reStructuredText and AsciiDoc**, formatted and with their source, and
   TeX source with its headings as contents.
 - Photoshop, JPEG XL, Farbfeld, comics, Mermaid and DICOM previews.
+- **Text selection that follows how a page reads**, in PDFs and in every
+  other document laid out into pages. A drag stays in its column, fractions
+  and matrices are taken whole, and watermarks are left out. Four clicks
+  take a paragraph, a drag goes on by words or lines after two or three
+  clicks, and Shift extends a selection with a click or the arrow keys.
+  The selection is one shape, and copied text comes out in paragraphs.
 - Fonts a file asks for but does not carry are matched from the installed
   ones through an index kept between runs.
 

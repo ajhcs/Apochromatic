@@ -2117,6 +2117,10 @@
   "page": "credits.html",
   "text": "The languages and themes that code is colored with"
  },
+ "16aa2162ffa3": {
+  "page": "credits.html",
+  "text": "Selecting text in documents, adapted to Rust"
+ },
  "a408fa6c2148": {
   "page": "credits.html",
   "text": "Inside MuPDF"

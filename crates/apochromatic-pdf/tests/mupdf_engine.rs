@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use apochromatic_pdf::engine::{Document, Engine, Error, LinkTarget};
 use apochromatic_pdf::geometry::{PixelRect, Point, Size};
 use apochromatic_pdf::mupdf_engine::MupdfEngine;
+use apochromatic_pdf::reading::{PageText, Selection};
 
 fn write_fixture(dir: &tempfile::TempDir, name: &str, bytes: &[u8]) -> PathBuf {
     let path = dir.path().join(name);
@@ -159,18 +160,21 @@ fn text_layout_selection_and_search() {
     let page = document.display(0).unwrap();
     let text = page.text().unwrap();
     assert_eq!(text.lines.len(), 2);
-    let all = text.select_all().unwrap();
-    assert_eq!(text.text(all), "Hello world\nSecond line here");
 
     let first_line = text.lines[0].bounds;
     let second_line = text.lines[1].bounds;
-    let selection = text
-        .select(
-            Point::new(first_line.x1 - 10.0, first_line.center().y),
-            Point::new(second_line.x0 + 1.0, second_line.center().y),
-        )
-        .unwrap();
-    assert_eq!(text.text(selection), "d\n");
+    let text = PageText::new(&text, page.size());
+    assert_eq!(
+        text.text(text.all().unwrap()),
+        "Hello world Second line here"
+    );
+    let caret = |x: f32, y: f32| text.caret_at(Point::new(x, y)).unwrap();
+    let selection = Selection::new(
+        caret(first_line.x1 - 10.0, first_line.center().y),
+        caret(second_line.x0 + 20.0, second_line.center().y),
+    );
+    assert_eq!(text.text(selection), "d S");
+    assert_eq!(text.rects(selection).len(), 2);
 
     let hits = page.search("WORLD").unwrap();
     assert_eq!(hits.len(), 1);

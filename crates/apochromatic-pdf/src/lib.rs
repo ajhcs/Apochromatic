@@ -19,6 +19,7 @@ mod postscript;
 pub use mupdf_pages::{PictureDocument, image_document, image_page_document};
 pub mod pages;
 mod readers;
+pub mod reading;
 pub mod rich;
 pub mod text;
 mod word_engine;

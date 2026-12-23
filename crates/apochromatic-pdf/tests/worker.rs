@@ -77,7 +77,8 @@ fn renders_on_the_pool() {
     .unwrap();
     assert_eq!((bitmap.width, bitmap.height), (306, 396));
     let text = flatten(block_on(pool.text(display, 0, Ticket::new()))).unwrap();
-    assert_eq!(text.lines.len(), 2);
+    let all = text.all().unwrap();
+    assert!(text.text(all).starts_with("Hello world"));
 }
 
 #[test]

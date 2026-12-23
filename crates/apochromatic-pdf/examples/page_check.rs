@@ -3,19 +3,24 @@
 //!
 //! `page_check draw OUT PAGES FILE...` writes PNGs, `PAGES` as `1,3-5`,
 //! `page_check time FILE...`, `page_check text PAGES FILE...`,
-//! `page_check about FILE...`, `page_check pdf OUT.pdf FILE` exports.
+//! `page_check about FILE...`, `page_check pdf OUT.pdf FILE` exports,
+//! `page_check select OUT PAGE X0,Y0,X1,Y1 FILE...` draws the outline of a
+//! drag between two points and prints its text; `all` selects the page.
 
 use std::path::Path;
 use std::time::Instant;
 
-use apochromatic_pdf::engine::{Document, Engine, ExportOptions, Growth, PageDisplay, page_pixels};
-use apochromatic_pdf::geometry::PixelRect;
+use apochromatic_pdf::engine::{
+    Bitmap, Document, Engine, ExportOptions, Growth, PageDisplay, page_pixels,
+};
+use apochromatic_pdf::geometry::{PixelRect, Point};
 use apochromatic_pdf::mupdf_engine::MupdfEngine;
+use apochromatic_pdf::reading::{Outline, PageText, Selection};
 
 const SCALE: f32 = 2.0;
 const ROUNDS: usize = 5;
 
-fn draw(display: &dyn PageDisplay, scale: f32) -> apochromatic_pdf::engine::Bitmap {
+fn draw(display: &dyn PageDisplay, scale: f32) -> Bitmap {
     let (width, height) = page_pixels(display.size(), scale);
     let area = PixelRect {
         x: 0,
@@ -107,6 +112,97 @@ fn time(path: &str) {
     );
 }
 
+fn write_png(name: &str, bitmap: &Bitmap) {
+    let file = std::fs::File::create(name).expect("the output");
+    let mut encoder = png::Encoder::new(file, bitmap.width, bitmap.height);
+    encoder.set_color(png::ColorType::Rgba);
+    let mut writer = encoder.write_header().unwrap();
+    writer.write_image_data(&bitmap.pixels).unwrap();
+    println!("{name}");
+}
+
+/// Tints what is inside an outline.
+fn tint(bitmap: &mut Bitmap, outline: &Outline, scale: f32) {
+    let mut sides: Vec<(Point, Point)> = Vec::new();
+    for contour in &outline.contours {
+        let mut points = Vec::new();
+        for corner in contour {
+            for step in 0..=4 {
+                let t = step as f32 / 4.0;
+                let bend = |a: f32, b: f32, c: f32| {
+                    ((1.0 - t) * (1.0 - t) * a + 2.0 * t * (1.0 - t) * b + t * t * c) * scale
+                };
+                points.push(Point::new(
+                    bend(corner.from.x, corner.corner.x, corner.to.x),
+                    bend(corner.from.y, corner.corner.y, corner.to.y),
+                ));
+            }
+        }
+        sides.extend(
+            points
+                .iter()
+                .copied()
+                .zip(points.iter().copied().cycle().skip(1)),
+        );
+    }
+    for row in 0..bitmap.height as usize {
+        let y = row as f32 + 0.5;
+        let mut crossings: Vec<f32> = sides
+            .iter()
+            .filter(|(a, b)| (a.y > y) != (b.y > y))
+            .map(|(a, b)| (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x)
+            .collect();
+        crossings.sort_by(f32::total_cmp);
+        for inside in crossings.as_chunks::<2>().0 {
+            let end = (inside[1].round() as usize).min(bitmap.width as usize);
+            for column in inside[0].round().max(0.0) as usize..end {
+                let at = (row * bitmap.width as usize + column) * 4;
+                for (channel, tint) in bitmap.pixels[at..at + 3].iter_mut().zip([70, 130, 255]) {
+                    *channel = (f32::from(*channel) * 0.65 + tint as f32 * 0.35) as u8;
+                }
+            }
+        }
+    }
+}
+
+fn select(out: &str, page: usize, drag: &str, path: &str) {
+    const SCALE: f32 = 1.5;
+    let Some(document) = open(path, page) else {
+        return;
+    };
+    let display = document.display(page - 1).expect("a page");
+    let start = Instant::now();
+    let layout = display.text().expect("its text");
+    let read = millis(start);
+    let start = Instant::now();
+    let text = PageText::new(&layout, display.size());
+    let laid = millis(start);
+    let numbers: Vec<f32> = drag.split(',').filter_map(|n| n.parse().ok()).collect();
+    let selection = match numbers[..] {
+        [x0, y0, x1, y1] => text.follow(Point::new(x0, y0), None).and_then(|(a, hold)| {
+            let (b, _) = text.follow(Point::new(x1, y1), Some(hold))?;
+            Some(Selection::new(a, b))
+        }),
+        _ => text.all(),
+    };
+    let Some(selection) = selection else {
+        println!("{path}: no text");
+        return;
+    };
+    let start = Instant::now();
+    let outline = text.outline(selection);
+    println!(
+        "{path}: text {read:.1} ms, order {laid:.1} ms, outline {:.1} ms, {} contours",
+        millis(start),
+        outline.contours.len()
+    );
+    let mut bitmap = draw(display.as_ref(), SCALE);
+    tint(&mut bitmap, &outline, SCALE);
+    let stem = Path::new(path).file_stem().unwrap().display();
+    write_png(&format!("{out}/{stem}-{page}-selected.png"), &bitmap);
+    println!("{}\n", text.text(selection));
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
@@ -125,12 +221,7 @@ fn main() {
                     let bitmap = draw(display.as_ref(), scale);
                     let stem = Path::new(file).file_stem().unwrap().display().to_string();
                     let name = format!("{out}/{stem}-{page}.png");
-                    let file = std::fs::File::create(&name).expect("the output");
-                    let mut encoder = png::Encoder::new(file, bitmap.width, bitmap.height);
-                    encoder.set_color(png::ColorType::Rgba);
-                    let mut writer = encoder.write_header().unwrap();
-                    writer.write_image_data(&bitmap.pixels).unwrap();
-                    println!("{name}");
+                    write_png(&name, &bitmap);
                 }
             }
         }
@@ -175,7 +266,11 @@ fn main() {
             println!("{} bytes", bytes.len());
             std::fs::write(out, bytes).expect("the output");
         }
+        ["select", out, page, drag, files @ ..] => {
+            let page = page.parse().expect("a page number");
+            files.iter().for_each(|file| select(out, page, drag, file));
+        }
         ["time", files @ ..] => files.iter().for_each(|file| time(file)),
-        _ => eprintln!("modes: draw, time, text, about, pdf"),
+        _ => eprintln!("modes: draw, time, text, about, pdf, select"),
     }
 }

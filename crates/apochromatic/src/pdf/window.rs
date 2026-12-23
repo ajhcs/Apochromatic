@@ -9,6 +9,7 @@ use crate::ui::dir::column;
 use crate::{column, row};
 use apochromatic_pdf::engine::{Engine, Form, LinkTarget, OutlineItem};
 use apochromatic_pdf::mupdf_engine::MupdfEngine;
+use apochromatic_pdf::reading::Step as Move;
 use apochromatic_pdf::worker::{DocumentHandle, DocumentInfo, Opened, RenderPool, flatten};
 use apochromatic_store::bookmarks::{self, Bookmark, BookmarkStore};
 use iced::keyboard::{Key, Modifiers, key::Named};
@@ -20,7 +21,7 @@ use super::bench::{self, Bench, Step};
 use super::canvas::PageCanvas;
 use super::layout::{Fit, ViewMode};
 use super::viewer::editing::EditMessage;
-use super::viewer::{PdfMessage, PdfViewer, Request, Zoom};
+use super::viewer::{Extend, PdfMessage, PdfViewer, Request, Zoom};
 
 mod drag_ui;
 mod markup_ui;
@@ -1484,11 +1485,21 @@ impl PdfWindow {
         }
     }
 
-    /// Navigation keys without modifiers.
+    /// Navigation keys without modifiers, and those that extend the text
+    /// selection with Shift.
     pub fn key(&mut self, key: &Key, modifiers: Modifiers) -> Option<Task<Message>> {
         let State::Ready(viewer) = &self.state else {
             return None;
         };
+        // A notation keeps its keys, and slides change with the arrows.
+        if modifiers.shift()
+            && self.slideshow.is_none()
+            && !self.image_mode
+            && viewer.can_extend()
+            && let Some(how) = extends(key, modifiers)
+        {
+            return Some(self.viewer_update(PdfMessage::Extend(how)));
+        }
         if modifiers.control() || modifiers.alt() || modifiers.logo() {
             return None;
         }
@@ -2200,6 +2211,49 @@ impl PdfWindow {
     }
 }
 
+/// How `key`, pressed with Shift, moves the end of the text selection: by
+/// words with Ctrl (Option on macOS), and to the ends of the line or the
+/// document with Home and End or, on macOS, with Command and an arrow.
+fn extends(key: &Key, modifiers: Modifiers) -> Option<Extend> {
+    let Key::Named(named) = key else {
+        return None;
+    };
+    let words = modifiers.jump();
+    let edges = modifiers.macos_command();
+    let whole = modifiers.command();
+    if modifiers.logo() && !edges || modifiers.alt() && !words {
+        return None;
+    }
+    let step = match named {
+        Named::ArrowLeft | Named::ArrowRight => {
+            let forward = *named == Named::ArrowRight;
+            if edges {
+                Move::LineEnd { forward }
+            } else if words {
+                Move::Word { forward }
+            } else {
+                Move::Letter { forward }
+            }
+        }
+        Named::ArrowUp | Named::ArrowDown => {
+            let down = *named == Named::ArrowDown;
+            if edges {
+                return Some(Extend::Document { end: down });
+            }
+            Move::Line { down }
+        }
+        Named::Home | Named::End => {
+            let forward = *named == Named::End;
+            if whole {
+                return Some(Extend::Document { end: forward });
+            }
+            Move::LineEnd { forward }
+        }
+        _ => return None,
+    };
+    Some(Extend::By(step))
+}
+
 fn thumbnail_height(size: &apochromatic_pdf::geometry::Size, width: f32) -> f32 {
     width * size.height / size.width.max(1.0)
 }
@@ -2335,6 +2389,39 @@ mod tests {
         let (mut window, _opening) = PdfWindow::open(PathBuf::from("missing.pptx"));
         window.read_only = true;
         window
+    }
+
+    #[test]
+    fn keys_with_shift_extend_the_selection() {
+        let key = |named, modifiers| extends(&Key::Named(named), modifiers | Modifiers::SHIFT);
+        let none = Modifiers::empty();
+        assert_eq!(
+            key(Named::ArrowRight, none),
+            Some(Extend::By(Move::Letter { forward: true }))
+        );
+        assert_eq!(
+            key(Named::ArrowUp, none),
+            Some(Extend::By(Move::Line { down: false }))
+        );
+        assert_eq!(
+            key(Named::End, none),
+            Some(Extend::By(Move::LineEnd { forward: true }))
+        );
+        assert_eq!(
+            key(Named::Home, Modifiers::COMMAND),
+            Some(Extend::Document { end: false })
+        );
+        let words = if cfg!(target_os = "macos") {
+            Modifiers::ALT
+        } else {
+            Modifiers::CTRL
+        };
+        assert_eq!(
+            key(Named::ArrowLeft, words),
+            Some(Extend::By(Move::Word { forward: false }))
+        );
+        assert_eq!(key(Named::Space, none), None);
+        assert_eq!(key(Named::PageDown, none), None);
     }
 
     #[test]
