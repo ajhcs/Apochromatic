@@ -152,12 +152,9 @@ pub fn keyboard_changes() -> impl iced::futures::Stream<Item = Option<bool>> {
             // Nobody listens while no window is open.
             while !sender.is_closed() {
                 let now = keyboard_right_to_left();
-                if last != Some(now) {
-                    match sender.try_send(now) {
-                        Ok(()) => last = Some(now),
-                        // Full, or closed: looked at again next time.
-                        Err(_) => {}
-                    }
+                // Full, or closed: tried again next time.
+                if last != Some(now) && sender.try_send(now).is_ok() {
+                    last = Some(now);
                 }
                 std::thread::sleep(POLL);
             }
