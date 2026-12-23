@@ -18,7 +18,6 @@ use crate::engine::{
     OutlineItem, PageDisplay, RemovedPage, Result,
 };
 use crate::geometry::{PixelRect, Quad, Rect, Size};
-use crate::mupdf_store;
 use crate::text::TextLayout;
 
 const DISPLAY_CACHE_PAGES: usize = 48;
@@ -131,7 +130,7 @@ impl Jobs {
                         Some(Duration::ZERO) => {
                             self.work.lock().unwrap().ended = None;
                             drop(queue);
-                            mupdf_store::shrink();
+                            crate::mupdf_store::shrink();
                             self.queue.lock().unwrap()
                         }
                         Some(left) => self.available.wait_timeout(queue, left).unwrap().0,
