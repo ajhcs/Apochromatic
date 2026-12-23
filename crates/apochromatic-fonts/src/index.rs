@@ -1,14 +1,15 @@
 //! The list of installed faces: found by scanning the font folders, kept in
 //! a file between runs, and valid for as long as the folders are unchanged.
 
-use std::collections::HashMap;
 use std::fs;
+use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::SystemTime;
 
 use crate::info::{Entry, entries_for};
 use crate::map_file;
+use crate::names::normalize;
 use crate::subst::Kind;
 
 const MAGIC: &str = "Apochromatic font index 2";
@@ -71,12 +72,18 @@ fn storable(path: &Path) -> Option<&str> {
         .filter(|text| !text.contains(['\t', '\n', '\r']))
 }
 
+fn key_at(entries: &[Entry], (at, key): (u32, u16)) -> &str {
+    &entries[at as usize].keys[usize::from(key)]
+}
+
 /// Every installed face, and how to find one by name.
 #[derive(Default)]
 pub(crate) struct Index {
     pub entries: Vec<Entry>,
-    by_key: HashMap<String, Vec<u32>>,
-    by_postscript: HashMap<String, u32>,
+    /// Each key of each entry, as their places, sorted by the key.
+    by_key: Box<[(u32, u16)]>,
+    /// The entries with a PostScript name, sorted by it.
+    by_postscript: Box<[u32]>,
     roots: Vec<(PathBuf, u128)>,
     dirs: Vec<(PathBuf, u128)>,
 }
@@ -176,35 +183,48 @@ impl Index {
         roots: Vec<(PathBuf, u128)>,
         dirs: Vec<(PathBuf, u128)>,
     ) -> Index {
-        let mut by_key: HashMap<String, Vec<u32>> = HashMap::new();
-        let mut by_postscript = HashMap::new();
-        for (at, entry) in entries.iter().enumerate() {
-            let at = at as u32;
-            for key in &entry.keys {
-                by_key.entry(key.clone()).or_default().push(at);
-            }
-            let key = crate::names::normalize(&entry.postscript);
-            if !key.is_empty() {
-                by_postscript.entry(key).or_insert(at);
-            }
-        }
+        let mut by_key: Vec<(u32, u16)> = entries
+            .iter()
+            .enumerate()
+            .flat_map(|(at, entry)| (0..entry.keys.len()).map(move |key| (at as u32, key as u16)))
+            .collect();
+        by_key.sort_by_key(|&place| (key_at(&entries, place), place));
+        let mut by_postscript: Vec<(String, u32)> = entries
+            .iter()
+            .enumerate()
+            .map(|(at, entry)| (normalize(&entry.postscript), at as u32))
+            .filter(|(key, _)| !key.is_empty())
+            .collect();
+        by_postscript.sort();
         Index {
+            by_key: by_key.into(),
+            by_postscript: by_postscript.into_iter().map(|(_, at)| at).collect(),
             entries,
-            by_key,
-            by_postscript,
             roots,
             dirs,
         }
     }
 
     /// Faces with this family or full name. `key` is normalized.
-    pub(crate) fn with_key(&self, key: &str) -> &[u32] {
-        self.by_key.get(key).map_or(&[], Vec::as_slice)
+    pub(crate) fn with_key(&self, key: &str) -> Vec<u32> {
+        let start = self
+            .by_key
+            .partition_point(|&place| key_at(&self.entries, place) < key);
+        self.by_key[start..]
+            .iter()
+            .take_while(|&&place| key_at(&self.entries, place) == key)
+            .map(|&(at, _)| at)
+            .collect()
     }
 
     /// The face with this PostScript name. `key` is normalized.
     pub(crate) fn with_postscript(&self, key: &str) -> Option<u32> {
-        self.by_postscript.get(key).copied()
+        let name = |at: u32| normalize(&self.entries[at as usize].postscript);
+        let start = self
+            .by_postscript
+            .partition_point(|&at| name(at).as_str() < key);
+        let found = self.by_postscript.get(start).copied()?;
+        (name(found) == key).then_some(found)
     }
 
     /// The first face of this kind, a plain one before a styled one.
@@ -237,16 +257,42 @@ impl Index {
         index
     }
 
-    fn load(cache: &Path, roots: &[PathBuf]) -> Option<Index> {
-        let text = fs::read_to_string(cache).ok()?;
-        let index = Index::parse(&text)?;
-        let same_roots = index.roots.len() == roots.len()
-            && index
+    /// Whether the saved index is there and matches the folders. The list of
+    /// faces, which takes far more memory than the folders, is not read.
+    pub(crate) fn is_saved(cache: &Path, roots: &[PathBuf]) -> bool {
+        let Ok(file) = fs::File::open(cache) else {
+            return false;
+        };
+        let mut lines = BufReader::new(file).lines().map_while(Result::ok);
+        if lines.next().as_deref() != Some(MAGIC) {
+            return false;
+        }
+        // The folders come first.
+        let mut saved: Vec<String> = lines
+            .take_while(|line| !line.starts_with("face\t"))
+            .collect();
+        saved.retain(|line| !line.starts_with("end\t"));
+        let count = saved.len();
+        saved.insert(0, MAGIC.into());
+        saved.push("end\t0".into());
+        count > 0 && Index::parse(&saved.join("\n")).is_some_and(|index| index.matches(roots))
+    }
+
+    fn matches(&self, roots: &[PathBuf]) -> bool {
+        self.roots.len() == roots.len()
+            && self
                 .roots
                 .iter()
                 .zip(roots)
-                .all(|((saved, _), now)| saved == now);
-        (same_roots && unchanged(&index.roots) && unchanged(&index.dirs)).then_some(index)
+                .all(|((saved, _), now)| saved == now)
+            && unchanged(&self.roots)
+            && unchanged(&self.dirs)
+    }
+
+    fn load(cache: &Path, roots: &[PathBuf]) -> Option<Index> {
+        let text = fs::read_to_string(cache).ok()?;
+        let index = Index::parse(&text)?;
+        index.matches(roots).then_some(index)
     }
 
     fn parse(text: &str) -> Option<Index> {
@@ -429,6 +475,55 @@ mod tests {
         );
         let rebuilt = Index::load_or_build(Some(&cache), &roots);
         assert_eq!(rebuilt.entries.len(), 2);
+    }
+
+    #[test]
+    fn a_saved_index_is_checked_without_its_faces() {
+        let (dir, fonts) = folder_with_font();
+        let cache = dir.path().join("index.txt");
+        let roots = vec![fonts.clone()];
+        assert!(!Index::is_saved(&cache, &roots));
+        Index::load_or_build(Some(&cache), &roots);
+        assert!(Index::is_saved(&cache, &roots));
+        assert!(!Index::is_saved(
+            &cache,
+            &[fonts.clone(), dir.path().join("more")]
+        ));
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        fs::write(fonts.join("nested/two.ttf"), ROBOTO).unwrap();
+        assert!(!Index::is_saved(&cache, &roots));
+    }
+
+    #[test]
+    fn faces_are_found_by_each_of_their_names() {
+        let entry = |postscript: &str, keys: &[&str]| Entry {
+            path: "font.ttf".into(),
+            index: 0,
+            family: String::new(),
+            postscript: postscript.into(),
+            keys: keys.iter().map(|key| (*key).into()).collect(),
+            weight: 400,
+            italic: false,
+            kind: Kind::Sans,
+            symbol: false,
+            blocks: Vec::new(),
+        };
+        let index = Index::assemble(
+            vec![
+                entry("Two-Bold", &["two", "twobold"]),
+                entry("", &["one"]),
+                entry("two bold", &["two", "\u{5b8b}\u{4f53}"]),
+            ],
+            Vec::new(),
+            Vec::new(),
+        );
+        assert_eq!(index.with_key("two"), [0, 2]);
+        assert_eq!(index.with_key("one"), [1]);
+        assert_eq!(index.with_key("\u{5b8b}\u{4f53}"), [2]);
+        assert!(index.with_key("tw").is_empty() && index.with_key("zz").is_empty());
+        assert_eq!(index.with_postscript("twobold"), Some(0));
+        assert_eq!(index.with_postscript("two"), None);
+        assert_eq!(index.with_postscript(""), None);
     }
 
     #[test]

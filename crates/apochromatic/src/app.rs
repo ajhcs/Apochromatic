@@ -395,6 +395,7 @@ impl Apochromatic {
         // Signatures, versions and bookmarks live where the settings say.
         apochromatic_store::paths::set_locations(settings.locations());
         apochromatic::i18n::set_language(settings.chosen_language());
+        apochromatic::startup::load_fonts_of_language();
         let mut prev = Self {
             drag_origin: None,
             control: false,
@@ -969,7 +970,10 @@ impl Apochromatic {
             #[cfg(windows)]
             Message::External(External::Tray(event)) => self.tray_event(event),
             Message::WindowOpened(id) => {
-                apochromatic::font_index::warm();
+                match self.windows.get(&id).map(|window| &window.content) {
+                    Some(Content::Document(_)) => apochromatic::font_index::warm(),
+                    _ => apochromatic::font_index::renew(),
+                }
                 // The answer to the question below comes after the frames
                 // that wait already, and pages are not made before it.
                 let likely = iced::advanced::graphics::latest_scale()

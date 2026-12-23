@@ -244,6 +244,18 @@ impl FontBook {
         self.index().entries.len()
     }
 
+    /// Has the index file ready for the first lookup, without keeping the
+    /// index in memory: reads the fonts only if the file is missing or no
+    /// longer matches the folders.
+    pub fn save_ahead(&self) {
+        if let Some(cache) = &self.cache
+            && self.index.get().is_none()
+            && !Index::is_saved(cache, &self.roots)
+        {
+            Index::load_or_build(Some(cache), &self.roots);
+        }
+    }
+
     fn index(&self) -> &Index {
         self.index
             .get_or_init(|| Index::load_or_build(self.cache.as_deref(), &self.roots))
@@ -360,8 +372,7 @@ impl FontBook {
             let key = normalize(name);
             let covering: Vec<u32> = index
                 .with_key(&key)
-                .iter()
-                .copied()
+                .into_iter()
                 .filter(|&at| self.covers(at, character))
                 .collect();
             if let Some(at) = pick(index, &covering, want) {
@@ -376,8 +387,7 @@ impl FontBook {
         let family = normalize(&index.entries[first as usize].family);
         let siblings: Vec<u32> = index
             .with_key(&family)
-            .iter()
-            .copied()
+            .into_iter()
             .filter(|&at| self.covers(at, character))
             .collect();
         pick(index, &siblings, want).or(Some(first))
@@ -411,7 +421,8 @@ impl FontBook {
     fn find_exact(&self, name: &str, want: Want) -> Option<Arc<Face>> {
         let key = normalize(name);
         let index = self.index();
-        let at = pick(index, index.with_key(&key), want).or_else(|| index.with_postscript(&key))?;
+        let at =
+            pick(index, &index.with_key(&key), want).or_else(|| index.with_postscript(&key))?;
         self.load(at, want)
     }
 

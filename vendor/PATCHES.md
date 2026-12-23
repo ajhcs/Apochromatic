@@ -110,6 +110,46 @@ Also for starting quickly, see docs/PREVIEW-PERFORMANCE.md:
 - `iced_wgpu/src/image/cache.rs`: the upload thread frees its buffers when
   it has nothing left to upload.
 
+For holding less memory, with the copy of cosmic-text below:
+
+- `iced_graphics/src/text.rs`: on Windows the installed fonts are listed once
+  text needs one. `read_installed` reads them ahead without holding the font
+  system, and `FontSystem::installed` is the list with all of them; code that
+  looks a font up uses it instead of `raw().db()`. Which families need their
+  italics slanted is noted as fonts are added, and asking about a family that
+  is not known yet reads the installed fonts first.
+
+## cosmic-text 0.15.0
+
+Copied from crates.io and wired in with `[patch.crates-io]` in the root
+`Cargo.toml`. License: MIT or Apache-2.0 (see both in `cosmic-text/`).
+
+**Why:** it lists every installed font before the first text is shaped, which
+took a third of the time to the first frame, though the start window needs
+none of them.
+
+**Change**, marked `Apochromatic:` in the source:
+
+- `src/font/system.rs`: `FontSystem::new_listing_later` starts with the given
+  fonts alone. The installed ones are added when text asks for a family, or a
+  weight of one, that is not among them. Fonts keep their IDs, so text laid
+  out before stays right. `new` and `new_with_fonts` are as before.
+- `src/shape.rs`: they are also added when a character is missing from the
+  font of a run, which is then shaped again.
+- `src/font/system.rs`, `src/font/fallback/mod.rs`: the installed fonts still
+  come first where several fonts would do, as when they were listed first.
+- Medium weight of a bundled family counts as there on Windows, as no common
+  fallback of Windows has it. A new fallback list has to be checked for that.
+- The tests, benchmarks and sample fonts are left out.
+
+One thing differs: where a font of the same family as a bundled one is also
+installed, the bundled one is used.
+
+`crates/apochromatic/tests/installed_fonts.rs` compares both ways of listing.
+
+**Updating:** copy the crate again and make the changes marked
+`Apochromatic:`. Drop the copy if cosmic-text comes to list fonts late.
+
 ## iced_renderer 0.14.0
 
 The crates.io release with one change, marked `Apochromatic:` in the source. On

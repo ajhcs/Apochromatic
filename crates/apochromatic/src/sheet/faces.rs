@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use iced::Font;
 use iced::advanced::graphics::text::cosmic_text::fontdb;
-use iced::advanced::graphics::text::font_system;
+use iced::advanced::graphics::text::{font_system, read_installed};
 use iced::font::{Family, Stretch, Style as Slant, Weight};
 
 use super::text::{self, Advances};
@@ -167,17 +167,19 @@ fn slant(italic: bool) -> Slant {
 /// face lacks where it cannot be the same. The last is whether it is the very
 /// face, and not one of nearly the same weight.
 fn listed(face: &apochromatic_fonts::Face, bold: bool) -> Option<(Font, Option<Font>, bool)> {
+    // Read first, so that the window can draw meanwhile.
+    read_installed();
     let mut fonts = font_system()
         .write()
         .unwrap_or_else(PoisonError::into_inner);
     let named = |info: &&fontdb::FaceInfo| {
         !face.postscript.is_empty() && info.post_script_name == face.postscript
     };
-    if !fonts.raw().db().faces().any(|info| named(&info)) {
+    if !fonts.installed().faces().any(|info| named(&info)) {
         // Fonts Office fetched for itself are not in the system's folders.
         fonts.load_font(Cow::Borrowed(face.installed_data()?));
     }
-    let db = fonts.raw().db();
+    let db = fonts.installed();
     let found = db.faces().find(named)?;
     let family = &found.families.first()?.0;
     let siblings = || {
