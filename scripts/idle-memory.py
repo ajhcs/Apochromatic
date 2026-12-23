@@ -129,9 +129,21 @@ def threads(pid):
     return count
 
 
+def kind(handle, allocation, guarded):
+    """What an allocation without a file is."""
+    head = (ctypes.c_uint32 * 12)()
+    kernel32.ReadProcessMemory(
+        handle, ctypes.c_void_p(allocation), head, ctypes.sizeof(head), None
+    )
+    if head[4] == 0xFFEEFFEE:  # A segment of a heap, and which one's.
+        return f"heap {head[10] | head[11] << 32:x}"
+    return "stack" if guarded else "bitmaps, large blocks, drivers"
+
+
 def pieces(handle):
     """Private bytes in memory, by allocation."""
     found, names, address = collections.Counter(), {}, 0
+    guarded = set()
     region = Region()
     while kernel32.VirtualQueryEx(handle, address, ctypes.byref(region), ctypes.sizeof(region)):
         if region.state == 0x1000:
@@ -148,8 +160,28 @@ def pieces(handle):
                 name = ctypes.create_unicode_buffer(1024)
                 psapi.GetMappedFileNameW(handle, region.allocation, name, 1024)
                 names[region.allocation] = os.path.basename(name.value)
+            if region.protect & 0x100:  # PAGE_GUARD
+                guarded.add(region.allocation)
         address = region.base + region.size
-    return [(size, names[at]) for at, size in found.most_common() if size]
+    return [
+        (size, names[at] or kind(handle, at, at in guarded))
+        for at, size in found.most_common()
+        if size
+    ]
+
+
+def show(parts, most):
+    """Prints the largest pieces, and the sum of each kind."""
+    for size, name in parts[:most]:
+        print(f"    {size / MB:7.2f} MB  {name}")
+    sums, counts = collections.Counter(), collections.Counter()
+    for size, name in parts:
+        what = "program and libraries" if "." in name else name
+        sums[what] += size
+        counts[what] += 1
+    print("    in all")
+    for what, size in sums.most_common():
+        print(f"    {size / MB:7.2f} MB  {what} ({counts[what]})")
 
 
 def measure(exe, home, file, idle, want_map):
@@ -223,9 +255,13 @@ def steps(exe, home, files, idle, want_map):
             user32.PostMessageW(wintypes.HWND(document), 0x10, 0, 0)  # WM_CLOSE
             until(lambda: document not in app_windows(app.pid), "end of the window")
             report("closed, start window")
+        for window in app_windows(app.pid):
+            user32.PostMessageW(wintypes.HWND(window), 0x10, 0, 0)
+        time.sleep(1)
+        if app.poll() is None:
+            report("no window")
         if want_map:
-            for size, name in pieces(int(app._handle))[:24]:
-                print(f"    {size / MB:7.2f} MB  {name or 'heap, stacks, bitmaps'}")
+            show(pieces(int(app._handle)), 12)
     finally:
         # Only the process started here.
         app.kill()
@@ -236,7 +272,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("builds", nargs="+")
     parser.add_argument("--runs", type=int, default=5)
-    parser.add_argument("--idle", type=float, default=8)
+    parser.add_argument("--idle", type=float, default=8, help="seconds; a graphics driver"
+                        " takes up to 8 to free its own, so 12 or more with --steps")
     parser.add_argument("--file")
     parser.add_argument("--map", action="store_true")
     parser.add_argument("--steps", nargs="+", metavar="FILE")
@@ -276,8 +313,8 @@ def main():
                 f"  {name:30} {statistics.median(values):7.1f} MB"
                 f"  ({min(values):.1f} to {max(values):.1f})"
             )
-        for size, name in parts[:16]:
-            print(f"    {size / MB:7.2f} MB  {name or 'heap, stacks, bitmaps'}")
+        if parts:
+            show(parts, 16)
 
 
 if __name__ == "__main__":
