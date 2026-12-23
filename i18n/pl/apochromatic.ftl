@@ -1064,3 +1064,4 @@ menu-zoom = Zmień rozmiar
 menu-bring-all-to-front = Przenieś wszystko na wierzch
 
 settings-tab-general = Ogólne
+tray-open = Otwórz Apochromatic

@@ -875,3 +875,4 @@ menu-zoom = Nagyítás/kicsinyítés
 menu-bring-all-to-front = Az összes előtérbe hozása
 
 settings-tab-general = Általános
+tray-open = Az Apochromatic megnyitása

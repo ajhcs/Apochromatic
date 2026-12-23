@@ -975,3 +975,4 @@ menu-zoom = 缩放
 menu-bring-all-to-front = 前置全部窗口
 
 settings-tab-general = 通用
+tray-open = 打开 Apochromatic

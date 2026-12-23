@@ -1064,3 +1064,4 @@ menu-zoom = Изменить масштаб
 menu-bring-all-to-front = Все окна — на передний план
 
 settings-tab-general = Общие
+tray-open = Открыть Apochromatic

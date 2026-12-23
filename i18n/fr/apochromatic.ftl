@@ -1025,3 +1025,6 @@ menu-zoom = Réduire/agrandir
 menu-bring-all-to-front = Tout ramener au premier plan
 
 settings-tab-general = Général
+settings-tray = Rester dans la zone de notification après la fermeture de la dernière fenêtre
+settings-tray-note = Son icône, près de l’horloge de la barre des tâches, ouvre une fenêtre ou quitte l’application. Elle ne s’affiche que si aucune fenêtre n’est ouverte.
+tray-open = Ouvrir Apochromatic

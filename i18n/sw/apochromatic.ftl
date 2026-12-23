@@ -874,3 +874,4 @@ menu-zoom = Kuza
 menu-bring-all-to-front = Leta Zote Mbele
 
 settings-tab-general = Jumla
+tray-open = Fungua Apochromatic

@@ -1064,3 +1064,4 @@ menu-zoom = Масштаб
 menu-bring-all-to-front = Усі на передній план
 
 settings-tab-general = Загальні
+tray-open = Відкрити Apochromatic

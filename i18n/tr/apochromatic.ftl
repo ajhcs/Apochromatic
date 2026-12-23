@@ -1021,3 +1021,4 @@ menu-zoom = Büyüt/Küçült
 menu-bring-all-to-front = Tümünü Öne Getir
 
 settings-tab-general = Genel
+tray-open = Apochromatic'i Aç

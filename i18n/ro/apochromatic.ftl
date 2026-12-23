@@ -890,3 +890,4 @@ menu-zoom = Redimensionează
 menu-bring-all-to-front = Adu-le pe toate în față
 
 settings-tab-general = General
+tray-open = Deschide Apochromatic

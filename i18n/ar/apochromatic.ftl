@@ -1085,3 +1085,4 @@ menu-zoom = تكبير/تصغير
 menu-bring-all-to-front = إحضار الكل إلى الأمام
 
 settings-tab-general = عام
+tray-open = فتح Apochromatic

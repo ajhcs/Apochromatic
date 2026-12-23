@@ -975,3 +975,4 @@ menu-zoom = 縮放
 menu-bring-all-to-front = 將此程式所有視窗移至最前
 
 settings-tab-general = 一般
+tray-open = 開啟 Apochromatic

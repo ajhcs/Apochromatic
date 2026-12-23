@@ -412,7 +412,7 @@ impl Apochromatic {
     }
 
     fn general_settings(&self, width: f32) -> Column<'_, Message> {
-        column![
+        let rows = column![
             field(
                 apochromatic::fl!("settings-language"),
                 self.language_field(),
@@ -431,7 +431,16 @@ impl Apochromatic {
             separator(),
             self.default_app_view(width),
         ]
-        .spacing(15)
+        .spacing(15);
+        if !cfg!(windows) {
+            return rows;
+        }
+        rows.push(separator()).push(switch_row(
+            apochromatic::fl!("settings-tray"),
+            apochromatic::fl!("settings-tray-note"),
+            self.settings.keep_in_tray,
+            Message::KeepInTrayToggled,
+        ))
     }
 
     fn default_app_view(&self, width: f32) -> Element<'_, Message> {
