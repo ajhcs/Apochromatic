@@ -12,7 +12,7 @@ mod names;
 mod subset;
 mod subst;
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fs::File;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -37,7 +37,6 @@ pub struct FontBook {
     cache: Option<PathBuf>,
     roots: Vec<PathBuf>,
     index: OnceLock<Index>,
-    files: Mutex<HashMap<PathBuf, Option<&'static [u8]>>>,
     faces: Mutex<HashMap<(u32, Want), Loaded>>,
     characters: Mutex<HashMap<CharacterKey, Option<u32>>>,
     bundled: Mutex<HashMap<(bool, bool), Arc<Face>>>,
@@ -203,6 +202,10 @@ pub enum Subset {
     Cff(Vec<u8>),
 }
 
+/// The font files mapped so far, by path. They stay mapped for the rest of
+/// the run, as faces borrow from them, and serve the next book too.
+static FILES: Mutex<BTreeMap<PathBuf, Option<&'static [u8]>>> = Mutex::new(BTreeMap::new());
+
 fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -230,7 +233,6 @@ impl FontBook {
             cache: cache.map(Path::to_path_buf),
             roots,
             index: OnceLock::new(),
-            files: Mutex::default(),
             faces: Mutex::default(),
             characters: Mutex::default(),
             bundled: Mutex::default(),
@@ -427,7 +429,7 @@ impl FontBook {
     }
 
     fn file(&self, path: &Path) -> Option<&'static [u8]> {
-        let mut files = locked(&self.files);
+        let mut files = locked(&FILES);
         if let Some(known) = files.get(path) {
             return *known;
         }
@@ -1079,13 +1081,15 @@ mod tests {
         for character in ['\u{e01}', '\u{1800}', '\u{f8ff}', '\u{1f600}', '\u{5b8b}'] {
             assert!(book.with_character(character, &like).is_none());
         }
+        let opened = |entry: &Entry| locked(&FILES).contains_key(&entry.path);
         assert!(
-            locked(&book.files).is_empty(),
+            !book.index().entries.iter().any(opened),
             "the summary ruled every face out"
         );
         let covered = book.with_character('\u{2020}', &like);
         assert!(covered.is_some_and(|face| face.has('\u{2020}')));
         let summary = &book.index().entries[0];
+        assert!(opened(summary));
         assert!(summary.may_cover('A') && !summary.may_cover('\u{e01}'));
     }
 

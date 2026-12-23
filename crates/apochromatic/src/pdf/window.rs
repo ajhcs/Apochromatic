@@ -3,7 +3,7 @@
 
 use std::cell::Cell;
 use std::path::PathBuf;
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError, Weak};
 
 use crate::ui::dir::column;
 use crate::{column, row};
@@ -63,8 +63,14 @@ fn engine() -> Arc<dyn Engine> {
 }
 
 fn render_pool() -> Arc<RenderPool> {
-    static POOL: OnceLock<Arc<RenderPool>> = OnceLock::new();
-    Arc::clone(POOL.get_or_init(|| RenderPool::new(RenderPool::default_threads())))
+    // Its threads go with the last document: each holds 100 KB and more.
+    static POOL: Mutex<Weak<RenderPool>> = Mutex::new(Weak::new());
+    let mut shared = POOL.lock().unwrap_or_else(PoisonError::into_inner);
+    shared.upgrade().unwrap_or_else(|| {
+        let pool = RenderPool::new(RenderPool::default_threads());
+        *shared = Arc::downgrade(&pool);
+        pool
+    })
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

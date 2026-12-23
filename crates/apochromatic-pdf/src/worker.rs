@@ -77,28 +77,63 @@ impl Ord for QueuedJob {
     }
 }
 
-/// Worker threads shared by all documents.
+/// Worker threads shared by all documents. They end when the last document
+/// lets go of the pool; what still waits is then not done.
 pub struct RenderPool {
-    queue: Mutex<BinaryHeap<QueuedJob>>,
-    available: Condvar,
+    jobs: Arc<Jobs>,
     sequence: AtomicU64,
+}
+
+struct Jobs {
+    /// `None` once the pool is gone.
+    queue: Mutex<Option<BinaryHeap<QueuedJob>>>,
+    available: Condvar,
+}
+
+impl Jobs {
+    fn run(&self) {
+        loop {
+            let queued = {
+                let mut queue = self.queue.lock().unwrap();
+                loop {
+                    let Some(jobs) = queue.as_mut() else { return };
+                    match jobs.pop() {
+                        Some(queued) if queued.ticket.is_cancelled() => continue,
+                        Some(queued) => break queued,
+                        None => queue = self.available.wait(queue).unwrap(),
+                    }
+                }
+            };
+            (queued.job)();
+        }
+    }
+}
+
+impl Drop for RenderPool {
+    fn drop(&mut self) {
+        // The jobs are dropped after the lock.
+        let _waiting = self.jobs.queue.lock().unwrap().take();
+        self.jobs.available.notify_all();
+    }
 }
 
 impl RenderPool {
     pub fn new(threads: usize) -> Arc<Self> {
-        let pool = Arc::new(Self {
-            queue: Mutex::new(BinaryHeap::new()),
+        let jobs = Arc::new(Jobs {
+            queue: Mutex::new(Some(BinaryHeap::new())),
             available: Condvar::new(),
-            sequence: AtomicU64::new(0),
         });
         for index in 0..threads.max(1) {
-            let pool = Arc::clone(&pool);
+            let jobs = Arc::clone(&jobs);
             std::thread::Builder::new()
                 .name(format!("render-{index}"))
-                .spawn(move || pool.run())
+                .spawn(move || jobs.run())
                 .expect("spawn render thread");
         }
-        pool
+        Arc::new(Self {
+            jobs,
+            sequence: AtomicU64::new(0),
+        })
     }
 
     /// One thread fewer than the machine has, at most six.
@@ -110,23 +145,8 @@ impl RenderPool {
 
     /// Whether no job is waiting for a worker.
     pub fn is_idle_queue(&self) -> bool {
-        self.queue.lock().unwrap().is_empty()
-    }
-
-    fn run(&self) {
-        loop {
-            let queued = {
-                let mut queue = self.queue.lock().unwrap();
-                loop {
-                    match queue.pop() {
-                        Some(queued) if queued.ticket.is_cancelled() => continue,
-                        Some(queued) => break queued,
-                        None => queue = self.available.wait(queue).unwrap(),
-                    }
-                }
-            };
-            (queued.job)();
-        }
+        let queue = self.jobs.queue.lock().unwrap();
+        queue.as_ref().is_none_or(BinaryHeap::is_empty)
     }
 
     fn submit<T: Send + 'static>(
@@ -143,13 +163,15 @@ impl RenderPool {
             }
         });
         let sequence = self.sequence.fetch_add(1, Ordering::Relaxed);
-        self.queue.lock().unwrap().push(QueuedJob {
-            priority,
-            sequence,
-            ticket,
-            job,
-        });
-        self.available.notify_one();
+        if let Some(queue) = self.jobs.queue.lock().unwrap().as_mut() {
+            queue.push(QueuedJob {
+                priority,
+                sequence,
+                ticket,
+                job,
+            });
+        }
+        self.jobs.available.notify_one();
         receiver
     }
 
