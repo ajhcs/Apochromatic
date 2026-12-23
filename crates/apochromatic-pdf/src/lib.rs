@@ -21,6 +21,7 @@ pub mod pages;
 mod readers;
 pub mod reading;
 pub mod rich;
+mod tex_fonts;
 pub mod text;
 mod word_engine;
 pub mod worker;

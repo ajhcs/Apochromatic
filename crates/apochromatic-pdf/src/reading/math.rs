@@ -1,10 +1,11 @@
 //! Equations: the rows of fractions and matrices between tall brackets,
 //! and the limits of sums, read inside the line that holds them instead of
-//! as lines above and below it.
+//! as lines above and below it. Fractions with a bar are in `stacks`.
 
 use std::collections::HashSet;
 
 use super::build::{Piece, into_lines};
+use super::stacks::Stacked;
 use super::{overlap, union_all};
 use crate::geometry::Rect;
 
@@ -19,9 +20,8 @@ const OPENERS: &str = "([{⌊⌈⟨\u{2329}\u{3008}⎛⎜⎝⎡⎢⎣⎧⎨⎩\
     \u{f8eb}\u{f8ec}\u{f8ed}\u{f8ee}\u{f8ef}\u{f8f0}\u{f8f1}\u{f8f2}\u{f8f3}";
 const CLOSERS: &str = ")]}⌋⌉⟩\u{232a}\u{3009}⎞⎟⎠⎤⎥⎦⎫⎬⎭\
     \u{f8f6}\u{f8f7}\u{f8f8}\u{f8f9}\u{f8fa}\u{f8fb}\u{f8fc}\u{f8fd}\u{f8fe}";
-/// Operators that carry limits above and below. The letters are codes of
-/// TeX's cmex10, whose fonts often come without names for them.
-const OPERATORS: &str = "∑∏∐⋂⋃⋀⋁⨄⨆⨀⨁⨂FGJKLMNOPQSTUVWXY[\\]^_`a";
+/// Operators that carry limits above and below.
+const OPERATORS: &str = "∑∏∐⋂⋃⋀⋁⨄⨆⨀⨁⨂";
 
 /// The side of a tall bracket.
 pub(super) fn side(character: char) -> Option<Side> {
@@ -31,23 +31,29 @@ pub(super) fn side(character: char) -> Option<Side> {
     if CLOSERS.contains(character) {
         return Some(Side::Close);
     }
-    // cmex10 has opening brackets on even codes, each with its closing
-    // twin right after it.
-    let code = u32::from(character);
-    let bracket = code < 0x46 && code != 0x3e && code != 0x3f && (code >= 0x30 || code % 16 < 12);
-    bracket.then_some(if code.is_multiple_of(2) {
-        Side::Open
-    } else {
-        Side::Close
-    })
+    None
 }
 
-/// Integrals carry their limits to the right, at the top and the bottom.
-/// The letters are cmex10's again.
-const INTEGRALS: &str = "∫∬∭∮HIRZ";
+/// Signs that carry a label above or below when they stand alone.
+const ARROWS: &str = "=∼≅←→↔⇐⇒⇔⟵⟶⟷⟸⟹⟺";
 
-fn is_operator(character: char) -> bool {
-    side(character).is_none() && (OPERATORS.contains(character) || INTEGRALS.contains(character))
+/// Integrals carry their limits to the right, at the top and the bottom.
+const INTEGRALS: &str = "∫∬∭∮";
+
+pub(super) fn is_operator(character: char) -> bool {
+    OPERATORS.contains(character) || INTEGRALS.contains(character)
+}
+
+/// Whether letters are an arrow, drawn in parts perhaps, or an equals sign.
+pub(super) fn is_arrow(mut letters: impl Iterator<Item = char> + Clone) -> bool {
+    let arrow = |letter: char| ARROWS.contains(letter);
+    letters.clone().any(arrow) && letters.all(|letter| arrow(letter) || "−-—".contains(letter))
+}
+
+/// Whether letters make a word that has its limit below it.
+pub(super) fn is_limit_word(letters: impl Iterator<Item = char> + Clone) -> bool {
+    const WORDS: [&str; 8] = ["lim", "max", "min", "sup", "inf", "det", "argmax", "argmin"];
+    (WORDS.iter()).any(|word| word.chars().eq(letters.clone()))
 }
 
 /// Whether two tall letters in a row belong to one run: never two brackets
@@ -70,6 +76,15 @@ fn brackets(pieces: &[Piece], side: Side, em: f32) -> Vec<Bracket> {
         .iter()
         .filter(|piece| piece.bracket == Some(side))
         .collect();
+    // What a tall brace is made longer with is the same on both sides.
+    let braces: Vec<Rect> = (parts.iter())
+        .filter(|part| part.tall)
+        .map(|part| part.rect)
+        .collect();
+    parts.extend(pieces.iter().filter(|piece| {
+        let over = |brace: &Rect| overlap(brace.x0, brace.x1, piece.rect.x0, piece.rect.x1) > 0.0;
+        piece.first == '⎪' && braces.iter().any(over)
+    }));
     parts.sort_by(|a, b| a.rect.y0.total_cmp(&b.rect.y0));
     let mut brackets: Vec<Bracket> = Vec::new();
     for part in parts {
@@ -95,7 +110,7 @@ fn brackets(pieces: &[Piece], side: Side, em: f32) -> Vec<Bracket> {
 }
 
 /// Whether the middle of `rect` is inside `bounds`.
-fn holds(bounds: &Rect, rect: &Rect) -> bool {
+pub(super) fn holds(bounds: &Rect, rect: &Rect) -> bool {
     let middle = rect.center();
     middle.x > bounds.x0 && middle.x < bounds.x1 && middle.y > bounds.y0 && middle.y < bounds.y1
 }
@@ -104,9 +119,6 @@ fn holds(bounds: &Rect, rect: &Rect) -> bool {
 /// brackets, the brackets included.
 pub(super) fn group_rows(pieces: Vec<Piece>, em: f32) -> Vec<Piece> {
     let mut closers = brackets(&pieces, Side::Close, em);
-    if closers.is_empty() {
-        return pieces;
-    }
     // The rightmost first: an inner pair before the pair around it.
     let mut openers = brackets(&pieces, Side::Open, em);
     openers.sort_by(|a, b| b.rect.x0.total_cmp(&a.rect.x0));
@@ -120,10 +132,18 @@ pub(super) fn group_rows(pieces: Vec<Piece>, em: f32) -> Vec<Piece> {
             })
             .min_by(|(_, a), (_, b)| a.rect.x0.total_cmp(&b.rect.x0))
             .map(|(index, _)| index);
-        let Some(twin) = twin else {
-            continue;
+        let close = match twin {
+            Some(twin) => closers.remove(twin),
+            // The cases of a definition have no bracket at their end.
+            None if "{⎧⎨⎩⎪".contains(open.parts[0].first) => Bracket {
+                rect: Rect {
+                    x1: f32::MAX,
+                    ..open.rect
+                },
+                parts: Vec::new(),
+            },
+            None => continue,
         };
-        let close = closers.remove(twin);
         let bounds = open.rect.union(&close.rect);
         let mut members: HashSet<usize> = (open.parts.iter().chain(&close.parts))
             .map(|piece| piece.id)
@@ -141,10 +161,15 @@ pub(super) fn group_rows(pieces: Vec<Piece>, em: f32) -> Vec<Piece> {
         }
         let mut group = open.parts[0].clone();
         group.bracket = None;
-        group.rect = rect.union(&bounds);
+        group.rect = rect.union(&if close.parts.is_empty() {
+            open.rect
+        } else {
+            bounds
+        });
+        group.stacked = Some(Stacked::Matrix);
         group.rows = std::iter::once(open.parts)
             .chain(rows)
-            .chain(std::iter::once(close.parts))
+            .chain(std::iter::once(close.parts).filter(|parts| !parts.is_empty()))
             .collect();
         current.retain(|piece| !members.contains(&piece.id));
         current.push(group);
@@ -187,8 +212,9 @@ fn limits_beside(
             let shared = overlap(rect.y0, rect.y1, bounds.y0, bounds.y1);
             if row.contains(&index)
                 || pieces[index].tall
-                || shared < rect.height() * 0.3
-                || apart(rect, &bounds) > operator.width() * 0.1
+                || rect == operator
+                || shared < rect.height() * 0.2
+                || apart(rect, &bounds) > (operator.width() * 0.1).max(em * 0.45)
             {
                 index += 1;
                 continue;
@@ -244,6 +270,9 @@ fn limits_behind(
     }
 }
 
+/// Finds the limits on one side of an operator.
+type Limits = fn(&Rect, bool, &mut HashSet<usize>, &[Piece], f32) -> Vec<usize>;
+
 /// Puts one piece in the place of each large operator with limits, which
 /// then read right after it, the lower one first.
 ///
@@ -251,9 +280,14 @@ fn limits_behind(
 /// the numerator of a plain fraction: that row is a line of its own, and a
 /// drag would hop between the two.
 pub(super) fn group_limits(pieces: Vec<Piece>, em: f32) -> Vec<Piece> {
-    let operators: Vec<usize> = (0..pieces.len())
-        .filter(|index| pieces[*index].tall && is_operator(pieces[*index].first))
+    let mut operators: Vec<usize> = (0..pieces.len())
+        .filter(|index| pieces[*index].operator)
         .collect();
+    // A limit wider than its sum may reach the sign before it.
+    operators.sort_by_key(|index| {
+        let piece = &pieces[*index];
+        (!piece.tall, ARROWS.contains(piece.first))
+    });
     if operators.is_empty() {
         return pieces;
     }
@@ -264,13 +298,32 @@ pub(super) fn group_limits(pieces: Vec<Piece>, em: f32) -> Vec<Piece> {
         .into_iter()
         .map(|operator| {
             let rect = pieces[operator].rect;
-            let limits = if INTEGRALS.contains(pieces[operator].first) {
+            let mut both = |limits: Limits| {
+                let mut limits = |below| limits(&rect, below, &mut small, &pieces, em);
+                (limits(true), limits(false))
+            };
+            let integral = INTEGRALS.contains(pieces[operator].first);
+            let sign = pieces[operator].tall || is_operator(pieces[operator].first);
+            let (mut below, mut above) = both(if integral {
                 limits_behind
             } else {
                 limits_beside
+            });
+            // Word can put those of an integral above and below it too.
+            if integral && below.is_empty() && above.is_empty() {
+                (below, above) = both(limits_beside);
+            }
+            // A label over an equals sign or a short arrow is no wider than
+            // that; what is wider is part of another line.
+            let widest = |limits: &[usize]| {
+                union_all(limits.iter().map(|index| &pieces[*index].rect)).width()
             };
-            let below = limits(&rect, true, &mut small, &pieces, em);
-            let above = limits(&rect, false, &mut small, &pieces, em);
+            let word = pieces[operator].first.is_alphabetic();
+            for limits in [&mut below, &mut above] {
+                if !sign && !word && widest(limits) > rect.width() * 1.6 {
+                    limits.clear();
+                }
+            }
             (operator, below, above)
         })
         .collect();
@@ -295,13 +348,15 @@ pub(super) fn group_limits(pieces: Vec<Piece>, em: f32) -> Vec<Piece> {
         }
         let rows = |part: &[usize]| {
             let part = part.iter().map(|index| pieces[*index].clone()).collect();
-            into_lines(part, em)
+            into_lines(part, em * 0.7)
         };
         let mut group = pieces[operator].clone();
         group.rect = rect.union(&union_all(limits.iter().map(|index| &pieces[*index].rect)));
         group.axis = Some(rect.center().y);
+        let below = rows(&below);
+        group.stacked = Some(Stacked::Limits(below.len()));
         group.rows = std::iter::once(vec![pieces[operator].clone()])
-            .chain(rows(&below))
+            .chain(below)
             .chain(rows(&above))
             .collect();
         groups.push(group);
@@ -349,35 +404,15 @@ fn another_row_is_level(
             let limit = &pieces[*limit].rect;
             overlap(rect.y0, rect.y1, limit.y0, limit.y1) > rect.height().min(limit.height()) * 0.4
         };
+        // What reaches across the axis is on the operator's own row, and
+        // small letters are indices of it.
         !piece.tall
+            && rect.height() > em * 0.85
+            && !(rect.y0 < axis && rect.y1 > axis)
             && !every_limit.contains(&index)
             && rect.x0 < right + em * 0.77
             && rect.x1 > left - em * 0.77
             && limits.iter().any(level)
             && !(matrices.iter()).any(|matrix| !holds(matrix, operator) && holds(matrix, rect))
     })
-}
-
-/// Puts the runs of groups back in reading order, and notes which start a
-/// row and so have a space before them.
-pub(super) fn expand(line: Vec<Piece>, row_starts: &mut Vec<usize>) -> Vec<Piece> {
-    let mut expanded = Vec::with_capacity(line.len());
-    for mut piece in line {
-        if piece.rows.is_empty() {
-            expanded.push(piece);
-            continue;
-        }
-        let rows = std::mem::take(&mut piece.rows);
-        // The first row of a matrix follows its bracket without a space; a
-        // limit is set apart from its operator.
-        let first = if rows[0][0].bracket.is_some() { 2 } else { 1 };
-        for (at, row) in rows.into_iter().enumerate() {
-            let row = expand(row, row_starts);
-            if at >= first && row[0].bracket != Some(Side::Close) {
-                row_starts.push(row[0].id);
-            }
-            expanded.extend(row);
-        }
-    }
-    expanded
 }

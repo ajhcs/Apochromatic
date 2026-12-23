@@ -10,11 +10,15 @@
 //! frame turned with it, where it reads left to right and top to bottom
 //! like any other. Boxes called upright are in such a frame.
 
+mod accents;
 mod build;
 mod caret;
 mod copy;
+mod linear;
 mod math;
+mod order;
 mod outline;
+mod stacks;
 #[cfg(test)]
 mod tests;
 
@@ -148,6 +152,31 @@ struct Run {
     spaced: bool,
 }
 
+/// How runs of an equation belong together.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Shape {
+    /// The first run below the bar.
+    Fraction { bar: usize },
+    /// Its sign comes first.
+    Root,
+    /// Which root it is, before its sign.
+    Degree,
+    /// A lower limit or an index.
+    Lower,
+    /// An upper limit or an exponent.
+    Upper,
+    /// A row of a matrix below another.
+    Row,
+}
+
+/// Runs that belong together, from the first to the last.
+#[derive(Debug, Clone, Copy)]
+struct Part {
+    shape: Shape,
+    from: usize,
+    to: usize,
+}
+
 #[derive(Debug, Clone)]
 struct Line {
     runs: Range<usize>,
@@ -177,6 +206,9 @@ pub struct PageText {
     /// The lines of each paragraph.
     paragraphs: Vec<Range<usize>>,
     blocks: Vec<Block>,
+    /// The parts of equations by where they start, an outer one before
+    /// those inside it.
+    parts: Vec<Part>,
     /// The size of the page's body text, in points.
     em: f32,
     /// The outline last asked for, as drawing asks for it in every frame.

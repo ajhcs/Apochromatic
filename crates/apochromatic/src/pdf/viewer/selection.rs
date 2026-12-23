@@ -568,6 +568,8 @@ mod tests {
         });
         let layout = TextLayout {
             lines: lines.collect(),
+            rules: Vec::new(),
+            scanned: false,
         };
         Arc::new(PageText::new(&layout, PAGE))
     }

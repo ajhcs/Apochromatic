@@ -3,6 +3,7 @@
 //! paragraphs.
 
 use super::build::SENTENCE_ENDS;
+use super::linear::Mark;
 use super::{PageText, Selection, overlap};
 
 fn is_hyphen(character: char) -> bool {
@@ -48,18 +49,39 @@ impl PageText {
     pub fn text(&self, selection: Selection) -> String {
         let mut text = String::new();
         let mut last: Option<usize> = None;
+        let mut notation = self.notation(selection).into_iter().peekable();
+        // The parts of equations the run at hand is in.
+        let mut open: Vec<Mark> = Vec::new();
         for (run, range) in self.slices(selection) {
-            let part: String = (self.letters(run)[range].iter())
-                .map(|letter| letter.character)
-                .collect();
+            // "a^T b", or b would be read as raised too.
+            let ended = last.is_some() && open.iter().any(|mark| mark.runs_on(run - 1));
+            open.retain(|mark| mark.holds(run));
+            while let Some(mark) = notation.next_if(|mark| mark.starts_by(run)) {
+                open.push(mark);
+            }
+            let marked = open.iter().any(|mark| mark.joins(run));
+            let mut part = String::new();
+            for mark in &open {
+                mark.open(run, &mut part);
+            }
+            match (open.iter()).find_map(|mark| mark.figures(run)) {
+                Some(figures) => part.push_str(figures),
+                None => part.extend(self.letters(run)[range].iter().map(|l| l.character)),
+            }
+            for mark in &open {
+                mark.close(run, &mut part);
+            }
             let line = self.runs[run].line;
             match last {
                 None => text.push_str(&part),
                 Some(last) if last == line => {
                     let spaced = self.runs[run].spaced
+                        && !marked
                         && !text.ends_with(|end: char| end.is_whitespace() || "([{".contains(end))
                         && !part.starts_with(|start: char| ",.;:!?)]}".contains(start));
-                    if spaced {
+                    let ended = ended
+                        && part.starts_with(|c: char| c.is_alphabetic() || c.is_ascii_digit());
+                    if spaced || ended {
                         text.push(' ');
                     }
                     text.push_str(&part);
@@ -179,6 +201,13 @@ pub(super) fn tidy(text: &str) -> String {
             '⎤' => Some("]"),
             '⎧' => Some("{"),
             '⎫' => Some("}"),
+            // The braces over and under a sum say nothing by themselves.
+            '⏞' | '⏟' => Some(if tidy.ends_with(' ') && next == Some(' ') {
+                at += 1;
+                ""
+            } else {
+                ""
+            }),
             '⎜' | '⎝' | '⎟' | '⎠' | '⎢' | '⎣' | '⎥' | '⎦' | '⎨' | '⎩' | '⎪' | '⎬' | '⎭' => {
                 Some("")
             }

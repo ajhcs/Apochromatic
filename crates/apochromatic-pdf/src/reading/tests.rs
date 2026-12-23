@@ -4,6 +4,8 @@ use super::outline::{Selected, join, trace};
 use super::*;
 use crate::text::{TextChar, TextLine};
 
+mod equations;
+
 const PAGE: Size = Size::new(612.0, 792.0);
 
 /// A line of evenly wide letters `length` long and `height` high, around
@@ -63,7 +65,16 @@ fn share(x: f32, y: f32) -> Point {
 }
 
 fn page(lines: Vec<TextLine>) -> PageText {
-    PageText::new(&TextLayout { lines }, PAGE)
+    ruled(lines, Vec::new())
+}
+
+fn ruled(lines: Vec<TextLine>, rules: Vec<Rect>) -> PageText {
+    let text = TextLayout {
+        lines,
+        rules,
+        scanned: false,
+    };
+    PageText::new(&text, PAGE)
 }
 
 /// One line below the other, every letter as wide as a hundredth of the
@@ -424,7 +435,7 @@ fn matrices_are_read_row_by_row() {
     lines.push(line("A =", 0.22, 0.33, 0.04, 0.016));
     let text = page(lines);
     assert_eq!(text.lines.len(), 1);
-    assert_eq!(copied(&text), "A = (1 2 3 4 5 6)");
+    assert_eq!(copied(&text), "A = (1 2; 3 4; 5 6)");
     // The row under the pointer counts.
     let caret = text.caret_at(share(0.33, 0.366)).unwrap();
     assert_eq!(run_text(&text, caret.run), "5");
@@ -454,7 +465,7 @@ fn limits_follow_their_sum() {
         ),
     ]);
     let caret = at(&text, "∑", 0);
-    assert_eq!(text.text(text.line(caret)), "x = ∑ i=1 n a");
+    assert_eq!(text.text(text.line(caret)), "x = ∑_(i=1)^n a");
 }
 
 #[test]

@@ -618,6 +618,20 @@ impl Setter<'_> {
             let heavy = if n == 1 { 1.8 } else { 1.0 };
             out.line(pair[0], pair[1], weight * heavy, self.color);
         }
+        // The sign as a letter that does not show, for text that is copied.
+        let height = foot - top;
+        let mut sign = Self {
+            size: height / 1.02,
+            color: Color {
+                alpha: 0.0,
+                ..self.color
+            },
+            ..*self
+        }
+        .text("√", true, false);
+        let width = std::mem::take(&mut sign.width);
+        (sign.ascent, sign.descent) = (0.0, 0.0);
+        out.put(sign, start - width, foot - height * 0.215);
         out.put(body, start + self.size * 0.03, 0.0);
         out.width = end + self.size * 0.04;
         out.ascent = out.ascent.max(weight - top);

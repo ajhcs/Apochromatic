@@ -6,6 +6,11 @@ use crate::geometry::{Point, Quad, Rect};
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct TextLayout {
     pub lines: Vec<TextLine>,
+    /// Thin straight lines on the page, such as the bars of fractions.
+    pub rules: Vec<Rect>,
+    /// The letters are invisible, over a scan whose words a program read:
+    /// their sizes and heights are only roughly those on the page.
+    pub scanned: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]

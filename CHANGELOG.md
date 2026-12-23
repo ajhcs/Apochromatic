@@ -33,6 +33,9 @@ The first version of Apochromatic that sets out to open everything.
   take a paragraph, a drag goes on by words or lines after two or three
   clicks, and Shift extends a selection with a click or the arrow keys.
   The selection is one shape, and copied text comes out in paragraphs.
+  Equations are copied on one line in Word's linear notation, with their
+  fractions, roots, exponents, sums and matrices: `(a + b)/c`, `x²`,
+  `∑_(k=1)^n`.
 - Fonts a file asks for but does not carry are matched from the installed
   ones through an index kept between runs.
 

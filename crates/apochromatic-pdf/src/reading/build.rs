@@ -6,9 +6,12 @@
 
 use std::ops::Range;
 
+use super::accents::{self, is_combining};
 use super::copy::is_unspaced;
 use super::math::{self, Side};
-use super::{Block, Letter, Line, PageText, Run, Turn, overlap, union_all};
+use super::order::Order;
+use super::stacks::{self, Stacked};
+use super::{Block, Letter, Line, PageText, Run, Shape, Turn, overlap, union_all};
 use crate::geometry::{Point, Quad, Rect, Size};
 use crate::text::{TextChar, TextLayout};
 
@@ -38,16 +41,29 @@ pub(super) struct Piece {
     pub background: bool,
     pub rtl: bool,
     pub tall: bool,
+    /// Carries limits: a sum, an integral, or a word such as "lim".
+    pub operator: bool,
     pub bracket: Option<Side>,
     /// A space separates it from the piece before.
     pub spaced: bool,
     /// The rows of runs a group stands for, in reading order.
     pub rows: Vec<Vec<Piece>>,
+    /// What the rows are, in a group.
+    pub stacked: Option<Stacked>,
     /// The height that decides a group's line when its box is lopsided.
     pub axis: Option<f32>,
 }
 
 impl Piece {
+    /// Whether it is or ends in a tall closing bracket.
+    pub fn closes(&self) -> bool {
+        self.bracket == Some(Side::Close)
+            || self.tall && matches!(self.first, '|' | '‖' | '∥')
+            || (self.rows.last())
+                .and_then(|row| row.last())
+                .is_some_and(|last| self.stacked == Some(Stacked::Matrix) && last.closes())
+    }
+
     pub fn mid_y(&self) -> f32 {
         (self.rect.y0 + self.rect.y1) / 2.0
     }
@@ -59,18 +75,46 @@ pub(super) fn median(mut values: Vec<f32>, fallback: f32) -> f32 {
 }
 
 pub(super) fn page_text(text: &TextLayout, page: Size) -> PageText {
+    let placed = accents::placed(text);
+    let text = placed.as_ref().unwrap_or(text);
     let mut letters = Vec::new();
     let mut pieces = Vec::new();
     for line in &text.lines {
         split_line(&line.chars, &mut letters, &mut pieces);
     }
     let em = body_size(&pieces);
-    let mut pieces = split_at_scripts(pieces, &letters, em);
+    // The bars of fractions, for each way text may read.
+    let bars: [Vec<Rect>; 4] = std::array::from_fn(|turn| {
+        let turn = Turn(turn as u8);
+        if text.scanned || !pieces.iter().any(|piece| piece.turn == turn) {
+            return Vec::new();
+        }
+        let upright = text.rules.iter().map(|rule| turn.upright_rect(rule));
+        stacks::bars(upright, &pieces, em)
+    });
+    let mut pieces = split_at_scripts(pieces, &letters, &bars, em);
+    // Word sets tall brackets and sums in a larger size of the same font.
+    for piece in &mut pieces {
+        let alone = piece.letters.len() == 1 && !piece.tall && !piece.tilted;
+        let bounds = piece
+            .turn
+            .upright_rect(&letters[piece.letters.start].quad.bounds());
+        if alone && bounds.height() > em * 1.25 {
+            piece.bracket = math::side(piece.first);
+            piece.operator = math::is_operator(piece.first);
+            if piece.bracket.is_some() || piece.operator {
+                piece.rect = bounds;
+                piece.tall = true;
+            }
+            piece.tall |= piece.first == '√';
+        }
+    }
     let body = body_turn(&pieces);
     find_background(&mut pieces, &letters, body, em, page);
 
     let mut laid = Laid {
         letters: &letters,
+        scanned: text.scanned,
         em,
         text: PageText {
             em,
@@ -83,7 +127,9 @@ pub(super) fn page_text(text: &TextLayout, page: Size) -> PageText {
     for quarter in 0..4 {
         let turn = Turn((body.0 + quarter) & 3);
         let turned = foreground.iter().filter(|piece| piece.turn == turn);
-        let turned = math::group_limits(turned.cloned().collect(), em);
+        let bars = &bars[usize::from(turn.0)];
+        let turned = stacks::group_stacks(turned.cloned().collect(), bars, em);
+        let turned = math::group_limits(turned, em);
         let mut turned = math::group_rows(turned, em);
         let shrink = join_leaders(&mut turned, &letters, em);
         let frame = if turn.0.is_multiple_of(2) {
@@ -213,7 +259,7 @@ fn letter_rect(char: &TextChar, turn: Turn, tilted: bool) -> Rect {
     if tilted || char.tall || centered || size <= 0.0 || above <= 0.0 || below < -0.01 * size {
         return rect;
     }
-    let (above, below) = if above < size * 0.4 {
+    let (above, below) = if above < size * 0.6 {
         (size * 0.75, size * 0.2)
     } else {
         (above.min(size * 0.8), below.min(size * 0.22))
@@ -261,6 +307,12 @@ fn split_line(chars: &[TextChar], letters: &mut Vec<Letter>, pieces: &mut Vec<Pi
 
     let mut runs: Vec<Open> = Vec::new();
     for (at, char) in chars.iter().enumerate().filter(|(_, char)| ink(char)) {
+        if is_combining(char.character)
+            && let Some(run) = runs.last_mut()
+        {
+            run.chars.end = at + 1;
+            continue;
+        }
         let rect = letter_rect(char, turn, tilted);
         let spaced = runs.last().is_some_and(|run| run.chars.end < at);
         if let Some(run) = runs.last_mut()
@@ -304,9 +356,16 @@ fn split_line(chars: &[TextChar], letters: &mut Vec<Letter>, pieces: &mut Vec<Pi
                 forward => forward < 0,
             },
             tall: chars[0].tall,
+            operator: if chars[0].tall || chars.len() == 1 && math::is_operator(first) {
+                math::is_operator(first)
+            } else {
+                let letters = chars.iter().map(|char| char.character);
+                math::is_limit_word(letters.clone()) || math::is_arrow(letters)
+            },
             bracket: chars[0].tall.then(|| math::side(first)).flatten(),
             spaced: run.spaced,
             rows: Vec::new(),
+            stacked: None,
             axis: None,
         });
     }
@@ -319,6 +378,24 @@ fn continues(run: &Open, chars: &[TextChar], at: usize, turn: Turn, tilted: bool
         return false;
     }
     let size = last.size.max(next.size).max(1.0);
+    // What has a limit is a run of its own.
+    if math::is_operator(last.character) || math::is_operator(next.character) {
+        return false;
+    }
+    let word = &chars[run.chars.clone()];
+    let ended = !next.character.is_alphabetic() || run.chars.end < at;
+    if ended && math::is_limit_word(word.iter().map(|char| char.character)) {
+        return false;
+    }
+    // MuPDF adds no space after the signs of mathematics.
+    let sign = matches!(last.character,
+        '\u{2100}'..='\u{2bff}' | '\u{1d400}'..='\u{1d7ff}' | '\u{f000}'..='\u{f8ff}');
+    if sign && !tilted && run.chars.end == at {
+        let gap = letter_rect(next, turn, false).x0 - letter_rect(last, turn, false).x1;
+        if gap > size * SPACE {
+            return false;
+        }
+    }
     if !tilted {
         let (was, is) = (turn.upright(last.origin).y, turn.upright(next.origin).y);
         // Vertical writing sets letters at any height of its lines.
@@ -343,9 +420,15 @@ fn continues(run: &Open, chars: &[TextChar], at: usize, turn: Turn, tilted: bool
     !turned_back && (tilted || gap <= widest)
 }
 
-/// Splits runs where a small piece stands in a gap of theirs, such as the
-/// exponent in "f²(x)", which the engine gives as "f (x)" and a "2".
-fn split_at_scripts(pieces: Vec<Piece>, letters: &[Letter], em: f32) -> Vec<Piece> {
+/// Splits runs where another piece stands in a gap of theirs, such as the
+/// exponent in "f²(x)", which the engine gives as "f (x)" and a "2", and
+/// where the bar of a fraction above or below them ends.
+fn split_at_scripts(
+    pieces: Vec<Piece>,
+    letters: &[Letter],
+    bars: &[Vec<Rect>; 4],
+    em: f32,
+) -> Vec<Piece> {
     let mut scripts: Vec<(Turn, Rect)> = pieces
         .iter()
         .filter(|piece| !piece.tilted && piece.rect.width() < em * 3.0)
@@ -357,20 +440,31 @@ fn split_at_scripts(pieces: Vec<Piece>, letters: &[Letter], em: f32) -> Vec<Piec
     scripts.sort_by(|(_, a), (_, b)| a.y0.total_cmp(&b.y0));
     let mut split = Vec::with_capacity(pieces.len());
     for piece in pieces {
+        if piece.letters.len() < 2 || piece.tilted || piece.tall {
+            split.push(piece);
+            continue;
+        }
         let rect = piece.rect;
-        let from = scripts.partition_point(|(_, script)| script.y0 < rect.y0 - em * 0.85);
+        let from = scripts.partition_point(|(_, script)| script.y0 < rect.y0 - em);
         let near: Vec<Rect> = (scripts[from..].iter())
             .take_while(|(_, script)| script.y0 < rect.y1)
             .filter(|(turn, script)| {
                 *turn == piece.turn
-                    && script.height() < rect.height() * 0.9
+                    && (script.height() - rect.height()).abs() > rect.height() * 0.1
                     && script.x0 > rect.x0
                     && script.x1 < rect.x1
                     && script.y1 > rect.y0
             })
             .map(|(_, script)| *script)
             .collect();
-        if near.is_empty() || piece.tilted || piece.tall {
+        let ends: Vec<f32> = (bars[usize::from(piece.turn.0)].iter())
+            .filter(|bar| {
+                let apart = (bar.center().y - piece.mid_y()).abs();
+                apart < em * 1.5 && bar.x1 > rect.x0 && bar.x0 < rect.x1
+            })
+            .flat_map(|bar| [bar.x0, bar.x1])
+            .collect();
+        if near.is_empty() && ends.is_empty() {
             split.push(piece);
             continue;
         }
@@ -402,7 +496,10 @@ fn split_at_scripts(pieces: Vec<Piece>, letters: &[Letter], em: f32) -> Vec<Piec
                 let middle = script.center().x;
                 middle > left && middle < right && right - left > script.width() * 0.7
             };
-            if near.iter().any(between) {
+            // A bar is a little longer than what it is for.
+            let slack = em * 0.1;
+            let ends_here = |end: &f32| right > left && *end > left - slack && *end < right + slack;
+            if near.iter().any(between) || ends.iter().any(ends_here) {
                 split.push(cut(start, last + 1, spaced));
                 (start, spaced) = (at, false);
             }
@@ -714,6 +811,21 @@ fn wide_zones(pieces: &[Piece], em: f32, frame: Size) -> Vec<Vec<Piece>> {
             _ => wide.push((rect.y0, rect.y1)),
         }
     }
+    // A heading goes with the wide lines right below it.
+    let headings = lines.iter().filter(|line| {
+        let tallest = line.iter().map(|piece| piece.rect.height());
+        !runs_across(line, cut, em, frame) && tallest.fold(f32::MAX, f32::min) > em * 1.12
+    });
+    let headings: Vec<Rect> = headings
+        .map(|line| union_all(line.iter().map(|piece| &piece.rect)))
+        .collect();
+    for (top, _) in &mut wide {
+        let above = (headings.iter())
+            .find(|heading| heading.y1 <= *top + em * 0.2 && heading.y1 > *top - em * 2.2);
+        if let Some(heading) = above {
+            *top = heading.y0;
+        }
+    }
     // Zone 0 is above the first wide band, 1 is that band, 2 lies between
     // it and the next, and so on.
     let mut zones: Vec<Vec<Piece>> = vec![Vec::new(); wide.len() * 2 + 1];
@@ -794,24 +906,82 @@ impl Cluster {
     }
 }
 
+/// Moves the exponents and indices of tall brackets, given by their boxes
+/// and the heights of their lines, from `level` to `waiting`.
+fn raise(
+    closers: Vec<(Rect, f32)>,
+    mut waiting: Vec<Piece>,
+    mut level: Vec<Piece>,
+    em: f32,
+) -> (Vec<Piece>, Vec<Piece>) {
+    level.sort_by(|a, b| a.rect.x0.total_cmp(&b.rect.x0));
+    // Each with its bracket's height, for the rest of a long exponent.
+    let mut raised: Vec<(Rect, f32)> = Vec::new();
+    level.retain_mut(|piece| {
+        let rect = piece.rect;
+        if rect.height() >= em * 0.85 {
+            return true;
+        }
+        let behind = |(bracket, axis): &&(Rect, f32)| {
+            let end = (rect.y0 - bracket.y0).abs();
+            let end = end.min((rect.y1 - bracket.y1).abs());
+            let gap = rect.x0 - bracket.x1;
+            gap > em * -0.2
+                && gap < em * 0.3
+                && end < em * 0.7
+                && (rect.center().y - axis).abs() > em * 0.3
+        };
+        let goes_on = |(before, _): &&(Rect, f32)| {
+            let gap = rect.x0 - before.x1;
+            gap > em * -0.1
+                && gap < em * 0.55
+                && (rect.center().y - before.center().y).abs() < em * 0.3
+        };
+        let axis = (closers.iter().find(behind))
+            .or_else(|| raised.iter().rev().find(goes_on))
+            .map(|(_, axis)| *axis);
+        let Some(axis) = axis else {
+            return true;
+        };
+        raised.push((rect, axis));
+        piece.axis = Some(axis);
+        waiting.push(piece.clone());
+        false
+    });
+    (waiting, level)
+}
+
 /// Sorts the pieces of a block into lines. Pieces of ordinary height make
 /// the lines; tall brackets then join the nearest one, so that they never
 /// melt the rows of a matrix into a single line.
 pub(super) fn into_lines(pieces: Vec<Piece>, em: f32) -> Vec<Vec<Piece>> {
-    let waits = |piece: &Piece| piece.tall || piece.rect.height() > em * 2.1;
+    let waits =
+        |piece: &Piece| piece.tall || !piece.rows.is_empty() || piece.rect.height() > em * 2.1;
     let (mut waiting, mut first): (Vec<Piece>, Vec<Piece>) = pieces.into_iter().partition(waits);
-    if first.is_empty() {
-        std::mem::swap(&mut waiting, &mut first);
+    // An exponent on a tall bracket is far above the line of the bracket,
+    // and an index of a large sum below its line.
+    let closers: Vec<(Rect, f32)> = (waiting.iter())
+        .filter(|piece| piece.closes() || piece.tall && piece.operator && piece.rows.is_empty())
+        .map(|piece| (piece.rect, piece.axis.unwrap_or(piece.mid_y())))
+        .collect();
+    if !closers.is_empty() {
+        (waiting, first) = raise(closers, waiting, first, em);
     }
-    first.sort_by(|a, b| by_height(&a.rect, &b.rect));
+    // Indices and exponents come after the lines they may be on, the one
+    // above as well as the one below, and those on them after that.
+    let small = |piece: &Piece| {
+        let size = piece.rect.height() / em;
+        ((0.85 - size).max(0.0) * 10.0).ceil() as i32
+    };
+    first.sort_by(|a, b| (small(a).cmp(&small(b))).then(by_height(&a.rect, &b.rect)));
 
     let mut clusters: Vec<Cluster> = Vec::new();
     for piece in first {
         let rect = piece.rect;
         let mut best: Option<(usize, f32)> = None;
         for (index, cluster) in clusters.iter().enumerate().rev() {
-            if rect.y0 > cluster.bottom + em * 1.2 {
-                break;
+            if rect.y0 > cluster.bottom + em * 1.2 || rect.y1 < cluster.top - em * 1.2 {
+                continue;
             }
             if let Some(fit) = cluster.fit(&piece, em)
                 && best.is_none_or(|(_, most)| fit > most)
@@ -846,6 +1016,10 @@ pub(super) fn into_lines(pieces: Vec<Piece>, em: f32) -> Vec<Vec<Piece>> {
         let nearest = (0..clusters.len())
             .filter(|index| {
                 let cluster = &clusters[*index];
+                if piece.axis.is_some() && !piece.tall {
+                    // Level with its line, not merely near one.
+                    return at > cluster.top - em * 0.1 && at < cluster.bottom + em * 0.1;
+                }
                 overlap(cluster.top, cluster.bottom, rect.y0, rect.y1) > 0.0
             })
             .min_by(|a, b| {
@@ -894,6 +1068,7 @@ fn is_rtl_line(line: &[Piece]) -> bool {
 /// The text laid out so far.
 struct Laid<'a> {
     letters: &'a [Letter],
+    scanned: bool,
     em: f32,
     text: PageText,
 }
@@ -906,9 +1081,16 @@ impl Laid<'_> {
         let first = text.lines.len();
         for line in into_lines(pieces, em) {
             let rtl = is_rtl_line(&line);
-            let mut row_starts = Vec::new();
-            let line = math::expand(line, &mut row_starts);
             let start = text.runs.len();
+            let mut order = Order::new(self.letters, em, start, !self.scanned);
+            order.expand(line);
+            let Order {
+                pieces: line,
+                row_starts,
+                parts,
+                ..
+            } = order;
+            text.parts.extend(parts);
             for (at, piece) in line.iter().enumerate() {
                 let spaced = at.checked_sub(1).is_some_and(|last| {
                     let last = &line[last];
@@ -990,8 +1172,37 @@ impl Laid<'_> {
         self.text
     }
 
+    /// Whether a line has parts taller than its letters.
     fn is_tall(&self, line: &Line) -> bool {
-        self.text.runs[line.runs.clone()].iter().any(|run| run.tall)
+        let fraction = (self.text.parts_from(line.runs.start))
+            .take_while(|part| part.from < line.runs.end)
+            .any(|part| matches!(part.shape, Shape::Fraction { .. }));
+        fraction || self.text.runs[line.runs.clone()].iter().any(|run| run.tall)
+    }
+
+    /// Whether a line is an equation set apart from the text around it.
+    fn is_display(&self, line: usize) -> bool {
+        let line = &self.text.lines[line];
+        let block = &self.text.blocks[line.block].rect;
+        if line.rect.x0 - block.x0 <= self.em * 1.4 {
+            return false;
+        }
+        // A line of a list may well have an equals sign among its words.
+        let (mut relation, mut words) = (false, 0);
+        for run in line.runs.clone() {
+            let mut length = 0;
+            for letter in self.text.letters(run) {
+                let letter = letter.character;
+                relation |= "=≡≈≃≅∼≤≥≪≫→↦⇒∝∈".contains(letter);
+                length = if letter.is_alphabetic() {
+                    length + 1
+                } else {
+                    0
+                };
+                words += usize::from(length == 4);
+            }
+        }
+        relation && words < 3
     }
 
     /// The size most of a line is set in.
@@ -1103,6 +1314,9 @@ impl Laid<'_> {
         let em = self.em;
         let lines = &self.text.lines;
         let end = lines[line - 1].rect.x1;
+        if self.is_display(line - 1) || self.is_display(line) {
+            return true;
+        }
         if is_bullet(self.ends(line).0) || self.is_row(line - 1) || self.is_row(line) {
             return true;
         }

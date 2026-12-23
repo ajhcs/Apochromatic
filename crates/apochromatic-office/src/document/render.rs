@@ -106,7 +106,11 @@ fn draw_mark(
             color,
         } => {
             if x.is_finite() && y.is_finite() && size.is_finite() {
-                canvas.glyphs(face, *size, *x, *y, glyphs, text, *color);
+                if color.alpha > 0.0 {
+                    canvas.glyphs(face, *size, *x, *y, glyphs, text, *color);
+                } else {
+                    canvas.hidden_glyphs(face, *size, (*x, *y), glyphs, text);
+                }
             }
         }
         // Drawn with those around it.
