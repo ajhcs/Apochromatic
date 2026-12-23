@@ -3,7 +3,7 @@
 
 use std::io::Read;
 use std::path::Path;
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use crate::decode::{DecodeError, Frame};
@@ -15,22 +15,41 @@ const MAX_RENDER_PIXELS: f64 = 64.0 * 1024.0 * 1024.0;
 const MAX_MERMAID_BYTES: usize = 64 * 1024;
 const MAX_MERMAID_NODES: usize = 256;
 
-/// System fonts, loaded once for text in SVGs.
-fn fonts() -> Arc<usvg::fontdb::Database> {
-    static FONTS: OnceLock<Arc<usvg::fontdb::Database>> = OnceLock::new();
-    Arc::clone(FONTS.get_or_init(|| {
+/// Fonts listed once, until they are let go.
+type Fonts = Mutex<Option<Arc<usvg::fontdb::Database>>>;
+
+static SYSTEM_FONTS: Fonts = Mutex::new(None);
+static DIAGRAM_FONTS: Fonts = Mutex::new(None);
+
+fn listed(
+    fonts: &Fonts,
+    list: impl FnOnce(&mut usvg::fontdb::Database),
+) -> Arc<usvg::fontdb::Database> {
+    let mut fonts = fonts.lock().unwrap_or_else(PoisonError::into_inner);
+    Arc::clone(fonts.get_or_insert_with(|| {
         let mut database = usvg::fontdb::Database::new();
-        database.load_system_fonts();
+        list(&mut database);
         Arc::new(database)
     }))
+}
+
+/// Lets go of the lists of fonts. Documents still open keep theirs, and the
+/// next one lists them again.
+pub fn release_fonts() {
+    for fonts in [&SYSTEM_FONTS, &DIAGRAM_FONTS] {
+        let _ = fonts.lock().unwrap_or_else(PoisonError::into_inner).take();
+    }
+}
+
+/// System fonts, for text in SVGs.
+fn fonts() -> Arc<usvg::fontdb::Database> {
+    listed(&SYSTEM_FONTS, usvg::fontdb::Database::load_system_fonts)
 }
 
 /// Plain diagrams can use the same bundled fonts as the toolbar. This avoids
 /// scanning the system font directories in both the layout and SVG libraries.
 fn diagram_fonts() -> Arc<usvg::fontdb::Database> {
-    static FONTS: OnceLock<Arc<usvg::fontdb::Database>> = OnceLock::new();
-    Arc::clone(FONTS.get_or_init(|| {
-        let mut database = usvg::fontdb::Database::new();
+    listed(&DIAGRAM_FONTS, |database| {
         database.load_font_data(
             include_bytes!("../../../vendor/scramble-ui/assets/fonts/RobotoFlex.ttf").to_vec(),
         );
@@ -38,8 +57,7 @@ fn diagram_fonts() -> Arc<usvg::fontdb::Database> {
             include_bytes!("../../../vendor/scramble-ui/assets/fonts/RobotoFlexBold.ttf").to_vec(),
         );
         database.set_sans_serif_family("Roboto Flex");
-        Arc::new(database)
-    }))
+    })
 }
 
 #[derive(Clone)]
@@ -211,6 +229,18 @@ impl Svg {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fonts_let_go_are_freed_once_no_document_has_them() {
+        let list = Fonts::new(None);
+        let held = listed(&list, |_| {});
+        assert!(Arc::ptr_eq(&held, &listed(&list, |_| {})));
+        let freed = Arc::downgrade(&held);
+        drop(held);
+        assert!(freed.upgrade().is_some());
+        let _ = list.lock().unwrap().take();
+        assert!(freed.upgrade().is_none());
+    }
 
     const DRAWING: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20">
         <rect x="0" y="0" width="20" height="20" fill="#ff0000"/>

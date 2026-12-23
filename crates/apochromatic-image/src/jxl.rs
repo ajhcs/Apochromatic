@@ -285,10 +285,9 @@ fn interleave(
         _ => return None,
     };
     let mut pixels = vec![0u8; wide * high * 4];
-    pixels
-        .par_chunks_exact_mut(wide * 4)
-        .enumerate()
-        .for_each(|(y, row)| {
+    let rows = pixels.par_chunks_exact_mut(wide * 4).enumerate();
+    crate::threads::run(|| {
+        rows.for_each(|(y, row)| {
             for (x, out) in row.as_chunks_mut::<4>().0.iter_mut().enumerate() {
                 let at = first.place(place(orientation, (wide, high), x, y));
                 let [red, green, blue] = if let (true, Some(alpha)) = (associated, alpha) {
@@ -305,7 +304,8 @@ fn interleave(
                 };
                 *out = [red, green, blue, alpha];
             }
-        });
+        })
+    });
     Some(pixels)
 }
 
