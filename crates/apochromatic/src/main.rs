@@ -122,7 +122,7 @@ fn main() -> iced::Result {
     }
 
     apochromatic::startup::mark("instance claimed");
-    apochromatic::startup::load_fonts();
+    apochromatic::startup::load_fonts(!paths.is_empty());
     let omarchy_dir = omarchy::current_theme_dir();
     if let Some(dir) = omarchy_dir.clone() {
         let sender = sender.clone();

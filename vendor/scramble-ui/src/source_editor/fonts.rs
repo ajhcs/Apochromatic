@@ -21,7 +21,7 @@ fn fixed_width_families() -> Vec<String> {
     let Ok(mut system) = font_system().write() else {
         return Vec::new();
     };
-    let database = system.raw().db();
+    let database = system.installed();
     let flagged: BTreeSet<&str> = database
         .faces()
         .filter(|face| face.monospaced)
@@ -59,7 +59,7 @@ fn every_family() -> Vec<String> {
     let Ok(mut system) = font_system().write() else {
         return Vec::new();
     };
-    let database = system.raw().db();
+    let database = system.installed();
     // Each family's first face stands for it.
     let mut faces: BTreeMap<&str, ID> = BTreeMap::new();
     for face in database.faces() {

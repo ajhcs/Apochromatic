@@ -65,6 +65,7 @@ BUNDLED = [
     ("scramble-ui", "MIT OR Apache-2.0", "local copy of the controls and desktop integration shared by Scramble Tools apps, drawn flat", "https://github.com/scrambletools/scramble-ui"),
     ("iced_widget", "MIT", "with right to left text input patches, from scramble-ui's vendor/", "https://github.com/iced-rs/iced"),
     ("iced_graphics", "MIT", "local copy with Scramble UI changes, and long texts shaped only near the view", "https://github.com/iced-rs/iced"),
+    ("cosmic-text", "MIT OR Apache-2.0", "local copy that lists the installed fonts once text needs one, see vendor/PATCHES.md", "https://github.com/pop-os/cosmic-text"),
     ("iced_renderer", "MIT", "local copy that draws on the CPU until the graphics driver has loaded", "https://github.com/iced-rs/iced"),
     ("iced_tiny_skia", "MIT", "local copy with faster pictures and shadows kept to the part being drawn", "https://github.com/iced-rs/iced"),
     ("iced_wgpu", "MIT", "local copy with Scramble UI changes that uses less memory after pictures are uploaded", "https://github.com/iced-rs/iced"),

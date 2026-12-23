@@ -391,6 +391,7 @@ impl Apochromatic {
         // Signatures, versions and bookmarks live where the settings say.
         apochromatic_store::paths::set_locations(settings.locations());
         apochromatic::i18n::set_language(settings.chosen_language());
+        apochromatic::startup::load_fonts_of_language();
         let mut prev = Self {
             drag_origin: None,
             control: false,
