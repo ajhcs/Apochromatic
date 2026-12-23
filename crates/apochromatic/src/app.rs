@@ -215,6 +215,10 @@ struct Window {
 }
 
 impl Window {
+    fn is_document(&self) -> bool {
+        matches!(self.content, Content::Document(_))
+    }
+
     /// Notes whether the window is full screen, for its toolbar's button.
     fn show_fullscreen(&mut self, fullscreen: bool) {
         self.fullscreen = fullscreen;
@@ -760,6 +764,9 @@ impl Apochromatic {
         if content.wants_gpu() {
             iced::Renderer::expect_primary();
         }
+        if matches!(content, Content::Document(_)) {
+            apochromatic::rest::end();
+        }
         let (id, opened) = window::open(window::Settings {
             size,
             min_size: matches!(content, Content::Start).then_some(Size::new(420., 410.)),
@@ -1145,19 +1152,22 @@ impl Apochromatic {
                 Task::none()
             }
             Message::WindowClosed(id) => {
-                let flush = self
-                    .windows
-                    .remove(&id)
-                    .and_then(|window| match window.content {
-                        Content::Document(Document {
-                            pdf: Some(mut pdf), ..
-                        }) => pdf.flush().map(|task| task.map(|_| ())),
-                        Content::Document(Document {
-                            markdown: Some(mut document),
-                            ..
-                        }) => document.flush().map(|task| task.map(|_| ())),
-                        _ => None,
-                    });
+                let closed = self.windows.remove(&id);
+                if matches!(&closed, Some(window) if window.is_document())
+                    && !self.windows.values().any(Window::is_document)
+                {
+                    apochromatic::rest::begin();
+                }
+                let flush = closed.and_then(|window| match window.content {
+                    Content::Document(Document {
+                        pdf: Some(mut pdf), ..
+                    }) => pdf.flush().map(|task| task.map(|_| ())),
+                    Content::Document(Document {
+                        markdown: Some(mut document),
+                        ..
+                    }) => document.flush().map(|task| task.map(|_| ())),
+                    _ => None,
+                });
                 if let Some(flush) = flush {
                     // Finish writing edits before the last window's exit.
                     self.pending_saves += 1;
@@ -1822,13 +1832,18 @@ impl Apochromatic {
         } else {
             Subscription::none()
         };
+        // Looks at the keyboard layout four times a second.
+        let keyboard = if self.windows.is_empty() {
+            Subscription::none()
+        } else {
+            Subscription::run(apochromatic::input::keyboard_changes).map(Message::KeyboardDirection)
+        };
         Subscription::batch([
             frames,
             iced::system::theme_changes().map(Message::SystemTheme),
             Subscription::run(portal::accent_changes).map(Message::SystemAccent),
             Subscription::run(crate::external_events).map(Message::External),
-            Subscription::run(apochromatic::input::keyboard_changes)
-                .map(Message::KeyboardDirection),
+            keyboard,
             window::close_events().map(Message::WindowClosed),
             window::close_requests().map(Message::CloseRequested),
             event::listen_with(|event, status, id| match (event, status) {

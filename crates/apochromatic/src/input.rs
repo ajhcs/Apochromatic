@@ -149,13 +149,13 @@ pub fn keyboard_changes() -> impl iced::futures::Stream<Item = Option<bool>> {
         .name("keyboard layout".into())
         .spawn(move || {
             let mut last = None;
-            loop {
+            // Nobody listens while no window is open.
+            while !sender.is_closed() {
                 let now = keyboard_right_to_left();
                 if last != Some(now) {
                     match sender.try_send(now) {
                         Ok(()) => last = Some(now),
-                        Err(error) if error.is_disconnected() => return,
-                        // Full: tried again next time.
+                        // Full, or closed: looked at again next time.
                         Err(_) => {}
                     }
                 }

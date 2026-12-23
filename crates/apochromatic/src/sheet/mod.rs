@@ -11,6 +11,7 @@ mod card;
 mod colors;
 mod export;
 mod faces;
+pub use faces::release as release_faces;
 mod fake;
 mod model;
 mod open;
