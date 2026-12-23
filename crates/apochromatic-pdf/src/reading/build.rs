@@ -1162,8 +1162,8 @@ impl Laid<'_> {
             // Where most lines end early, those that happen to be full do
             // not run on either.
             if breaks * 2 >= lines.len() {
-                for line in lines.start + 1..lines.end {
-                    self.text.lines[line].breaks = true;
+                for line in self.text.lines[lines].iter_mut().skip(1) {
+                    line.breaks = true;
                 }
             }
         }
