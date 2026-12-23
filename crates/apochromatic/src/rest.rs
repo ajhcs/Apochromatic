@@ -108,7 +108,13 @@ mod tests {
         release();
         #[cfg(windows)]
         compact();
-        assert!(freed.upgrade().is_none());
+        // Other tests run beside this one and may hold the fonts for a moment;
+        // what holds them for good still fails here.
+        let patience = std::time::Instant::now() + Duration::from_secs(30);
+        while freed.strong_count() > 0 && std::time::Instant::now() < patience {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert_eq!(freed.strong_count(), 0);
         let style = apochromatic_fonts::Style::default();
         assert!(
             !apochromatic_pdf::fonts::book()
