@@ -642,9 +642,18 @@ diff -ruN '--exclude=hand_cursors' a/src/window.rs b/src/window.rs
          self.window.maybe_queue_on_main(move |w| w.set_cursor(cursor))
      }
 diff -ruN a/src/platform_impl/windows/event_loop.rs b/src/platform_impl/windows/event_loop.rs
---- a/src/platform_impl/windows/event_loop.rs
-+++ b/src/platform_impl/windows/event_loop.rs
-@@ -92,7 +92,7 @@ use crate::window::{
+--- a/src/platform_impl/windows/event_loop.rs	2026-12-23 12:29:24.684498000 -0500
++++ b/src/platform_impl/windows/event_loop.rs	2026-12-23 12:29:24.738133000 -0500
+@@ -22,7 +22,7 @@
+ };
+ use windows_sys::Win32::Graphics::Gdi::{
+     GetMonitorInfoW, MonitorFromRect, MonitorFromWindow, RedrawWindow, ScreenToClient,
+-    ValidateRect, MONITORINFO, MONITOR_DEFAULTTONULL, RDW_INTERNALPAINT, SC_SCREENSAVE,
++    ValidateRect, MONITORINFO, MONITOR_DEFAULTTONULL, RDW_INTERNALPAINT, RDW_INVALIDATE, SC_SCREENSAVE,
+ };
+ use windows_sys::Win32::System::Ole::RevokeDragDrop;
+ use windows_sys::Win32::System::Threading::{
+@@ -92,7 +92,7 @@
  use runner::{EventLoopRunner, EventLoopRunnerShared};
  
  use super::window::set_skip_taskbar;
@@ -653,7 +662,7 @@ diff -ruN a/src/platform_impl/windows/event_loop.rs b/src/platform_impl/windows/
  
  /// some backends like macos uses an uninhabited `Never` type,
  /// on windows, `UserEvent`s are also dispatched through the
-@@ -957,7 +957,8 @@ fn create_event_target_window() -> HWND {
+@@ -957,7 +957,8 @@
              // The window technically has to be visible to receive WM_PAINT messages (which are
              // used for delivering events during resizes), but it isn't displayed to
              // the user because of the LAYERED style.
@@ -663,7 +672,7 @@ diff -ruN a/src/platform_impl/windows/event_loop.rs b/src/platform_impl/windows/
          );
          window
      }
-@@ -1274,13 +1275,14 @@ unsafe fn public_window_callback_inner(
+@@ -1274,13 +1275,14 @@
          },
  
          WM_PAINT => {
@@ -681,18 +690,22 @@ diff -ruN a/src/platform_impl/windows/event_loop.rs b/src/platform_impl/windows/
                  userdata.send_event(Event::WindowEvent {
                      window_id: RootWindowId(WindowId(window)),
                      event: WindowEvent::RedrawRequested,
-@@ -1292,11 +1294,18 @@ unsafe fn public_window_callback_inner(
+@@ -1292,11 +1294,21 @@
              // user asked for redraw during `RedrawRequested` event handling and request it again
              // after marking `WM_PAINT` as handled.
              result = ProcResult::Value(unsafe { DefWindowProcW(window, msg, wparam, lparam) });
 -            if std::mem::take(&mut userdata.window_state_lock().redraw_requested) {
+-                unsafe { RedrawWindow(window, ptr::null(), 0, RDW_INTERNALPAINT) };
 +            if hidden::is_on() {
 +                // A redraw asked for while drawing has posted its message already.
 +                if buffered {
 +                    hidden::post_redraw(window);
 +                }
 +            } else if std::mem::take(&mut userdata.window_state_lock().redraw_requested) {
-                 unsafe { RedrawWindow(window, ptr::null(), 0, RDW_INTERNALPAINT) };
++                // Apochromatic: `DefWindowProcW` just forgot which part had to be painted. The
++                // renderer asks for that part, so a paint put off names all of the window.
++                let all = if buffered { RDW_INVALIDATE } else { 0 };
++                unsafe { RedrawWindow(window, ptr::null(), 0, RDW_INTERNALPAINT | all) };
              }
          },
          WM_WINDOWPOSCHANGING => {

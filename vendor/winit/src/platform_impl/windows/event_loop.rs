@@ -22,7 +22,7 @@ use windows_sys::Win32::Foundation::{
 };
 use windows_sys::Win32::Graphics::Gdi::{
     GetMonitorInfoW, MonitorFromRect, MonitorFromWindow, RedrawWindow, ScreenToClient,
-    ValidateRect, MONITORINFO, MONITOR_DEFAULTTONULL, RDW_INTERNALPAINT, SC_SCREENSAVE,
+    ValidateRect, MONITORINFO, MONITOR_DEFAULTTONULL, RDW_INTERNALPAINT, RDW_INVALIDATE, SC_SCREENSAVE,
 };
 use windows_sys::Win32::System::Ole::RevokeDragDrop;
 use windows_sys::Win32::System::Threading::{
@@ -1300,7 +1300,10 @@ unsafe fn public_window_callback_inner(
                     hidden::post_redraw(window);
                 }
             } else if std::mem::take(&mut userdata.window_state_lock().redraw_requested) {
-                unsafe { RedrawWindow(window, ptr::null(), 0, RDW_INTERNALPAINT) };
+                // Apochromatic: `DefWindowProcW` just forgot which part had to be painted. The
+                // renderer asks for that part, so a paint put off names all of the window.
+                let all = if buffered { RDW_INVALIDATE } else { 0 };
+                unsafe { RedrawWindow(window, ptr::null(), 0, RDW_INTERNALPAINT | all) };
             }
         },
         WM_WINDOWPOSCHANGING => {

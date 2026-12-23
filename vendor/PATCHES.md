@@ -147,6 +147,16 @@ The crates.io release with these changes, marked `Apochromatic:` in the source:
   They were looked up again each time they were drawn, which in the hinted
   fonts of a spreadsheet took most of a frame.
 - `src/window/compositor.rs`: log lines with the target `startup`.
+- `src/window/screen.rs` (new), `src/window/compositor.rs`: on Windows no
+  pixels are kept between frames, as Windows holds what a window shows. Each
+  frame draws the changed parts, and those Windows says it lost, into fresh
+  memory and hands over only them. That was 5 bytes for each pixel of every
+  window. Other systems still use softbuffer, which Windows no longer needs.
+- `src/engine.rs`: the clip mask (`ClipMask`) clears only the part it had set,
+  not all of it for every layer.
+- `src/lib.rs`: the parts to draw are given in whole pixels.
+- `src/engine.rs`, `src/layer.rs`: the shadow of something that moved is drawn
+  again, and one next to a part being drawn is no longer wiped out of it.
 
 ## winit 0.30.13
 
@@ -238,6 +248,9 @@ keeps to itself:
   no window is shown or focused, so that the app can be measured without
   disturbing whoever uses the computer. Redraws are posted as messages, as
   Windows paints no hidden window.
+- `src/platform_impl/windows/event_loop.rs`: a paint put off for later names
+  the whole window, as Windows forgets which part it was for and the CPU
+  renderer asks for that part.
 
 The full diff is `winit.patch` (`diff -ruN` of `src/` and `Cargo.toml`
 against the crates.io release).

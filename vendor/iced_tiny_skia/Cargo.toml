@@ -84,9 +84,16 @@ optional = true
 [dependencies.rustc-hash]
 version = "2.0"
 
-[dependencies.softbuffer]
+[target."cfg(not(windows))".dependencies.softbuffer]
 version = "0.4"
 default-features = false
+
+[target."cfg(windows)".dependencies.raw-window-handle]
+version = "0.6"
+
+[target."cfg(windows)".dependencies.windows-sys]
+version = "0.61"
+features = ["Win32_Foundation", "Win32_Graphics_Gdi"]
 
 [dependencies.tiny-skia]
 version = "0.11"
