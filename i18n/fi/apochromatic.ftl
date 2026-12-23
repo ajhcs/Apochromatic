@@ -867,3 +867,4 @@ menu-zoom = Zoomaa
 menu-bring-all-to-front = Tuo kaikki eteen
 
 settings-tab-general = Yleiset
+tray-open = Avaa Apochromatic

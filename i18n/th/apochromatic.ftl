@@ -841,3 +841,4 @@ menu-zoom = ซูม
 menu-bring-all-to-front = นำทั้งหมดมาไว้ด้านหน้า
 
 settings-tab-general = ทั่วไป
+tray-open = เปิด Apochromatic

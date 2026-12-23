@@ -20,6 +20,9 @@ pub(crate) enum External {
     Menu(apochromatic::shortcuts::Action),
     OmarchyThemeChanged,
     Drag(apochromatic::dnd::DragEvent),
+    /// From the icon in the notification area, or Windows ending the app.
+    #[cfg(windows)]
+    Tray(apochromatic::tray::Event),
 }
 
 static EXTERNAL_EVENTS: Mutex<Option<UnboundedReceiver<External>>> = Mutex::new(None);
@@ -107,6 +110,12 @@ fn main() -> iced::Result {
             listener.spawn(move |paths| files.unbounded_send(External::OpenPaths(paths)).is_ok());
         }
         Err(error) => eprintln!("Apochromatic: running without single instance: {error}"),
+    }
+
+    #[cfg(windows)]
+    {
+        let tray = sender.clone();
+        apochromatic::tray::set_handler(move |event| send(&tray, External::Tray(event)));
     }
 
     // Files Finder and the Dock hand the app, which macOS sends to the

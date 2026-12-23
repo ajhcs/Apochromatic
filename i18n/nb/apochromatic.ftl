@@ -872,3 +872,6 @@ menu-zoom = Zoom
 menu-bring-all-to-front = Legg alle fremst
 
 settings-tab-general = Generelt
+settings-tray = Fortsett i systemstatusfeltet når det siste vinduet lukkes
+settings-tray-note = Ikonet ved klokken på oppgavelinjen åpner et vindu eller avslutter appen. Det vises bare når ingen vinduer er åpne.
+tray-open = Åpne Apochromatic

@@ -1027,3 +1027,6 @@ menu-zoom = Zoom
 menu-bring-all-to-front = Porta tutto in primo piano
 
 settings-tab-general = Generali
+settings-tray = Resta nell'area di notifica dopo la chiusura dell'ultima finestra
+settings-tray-note = L'icona accanto all'orologio della barra delle applicazioni apre una finestra o chiude l'app. Appare solo quando non ci sono finestre aperte.
+tray-open = Apri Apochromatic

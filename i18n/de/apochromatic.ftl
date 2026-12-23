@@ -1021,3 +1021,6 @@ menu-zoom = Zoomen
 menu-bring-all-to-front = Alle nach vorne bringen
 
 settings-tab-general = Allgemein
+settings-tray = Nach dem Schließen des letzten Fensters im Infobereich weiterlaufen
+settings-tray-note = Das Symbol neben der Uhr in der Taskleiste öffnet ein Fenster oder beendet die App. Es erscheint nur, solange kein Fenster offen ist.
+tray-open = Apochromatic öffnen

@@ -1012,3 +1012,4 @@ menu-zoom = 확대/축소
 menu-bring-all-to-front = 모두 앞으로 가져오기
 
 settings-tab-general = 일반
+tray-open = Apochromatic 열기

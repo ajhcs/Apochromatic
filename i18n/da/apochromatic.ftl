@@ -1021,3 +1021,6 @@ menu-zoom = Zoom
 menu-bring-all-to-front = Anbring alle forrest
 
 settings-tab-general = Generelt
+settings-tray = Bliv i meddelelsesområdet, når det sidste vindue lukkes
+settings-tray-note = Ikonet ved uret på proceslinjen åbner et vindue eller slutter appen. Det vises kun, når intet vindue er åbent.
+tray-open = Åbn Apochromatic

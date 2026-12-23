@@ -991,3 +991,4 @@ menu-zoom = 拡大／縮小
 menu-bring-all-to-front = すべてを手前に移動
 
 settings-tab-general = 一般
+tray-open = Apochromaticを開く

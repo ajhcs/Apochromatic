@@ -26,6 +26,10 @@ The first version of Apochromatic that sets out to open everything.
 - **PostScript, EPS, DjVu and TeX output** (`.dvi`).
 - **reStructuredText and AsciiDoc**, formatted and with their source, and
   TeX source with its headings as contents.
+- **The tray.** On Windows, closing the last window leaves Apochromatic
+  running beside the taskbar clock, with no window and little memory. Click
+  its icon for the start window, or right-click to quit. A switch in
+  Settings, General turns this off.
 - Photoshop, JPEG XL, Farbfeld, comics, Mermaid and DICOM previews.
 - Fonts a file asks for but does not carry are matched from the installed
   ones through an index kept between runs.
@@ -59,6 +63,7 @@ The first version of Apochromatic that sets out to open everything.
 - No light lines between the filled cells of tables in Word, PowerPoint,
   Pages, Keynote and Numbers files.
 - Color profiles of JPEG, PNG, WebP, TIFF and HEIC files are applied.
+- Quitting while a PDF is still being saved waits for the save.
 - A launch no longer waits without end for a copy of the app that was
   stopped a moment ago.
 - Vim's visual line mode highlights the last line of the selection, and

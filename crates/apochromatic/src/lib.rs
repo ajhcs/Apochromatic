@@ -36,6 +36,9 @@ pub mod shortcuts;
 pub mod startup;
 #[cfg(target_os = "macos")]
 pub mod title_bar_macos;
+#[cfg(windows)]
+#[path = "tray_windows.rs"]
+pub mod tray;
 pub mod ui;
 // scramble-ui's layout macros, which follow the interface's direction,
 // where Apochromatic's own were.

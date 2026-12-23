@@ -842,3 +842,4 @@ menu-zoom = Thu phóng
 menu-bring-all-to-front = Đưa tất cả ra trước
 
 settings-tab-general = Chung
+tray-open = Mở Apochromatic

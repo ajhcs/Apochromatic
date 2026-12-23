@@ -643,7 +643,7 @@ diff -ruN '--exclude=hand_cursors' a/src/window.rs b/src/window.rs
      }
 diff -ruN a/src/platform_impl/windows/event_loop.rs b/src/platform_impl/windows/event_loop.rs
 --- a/src/platform_impl/windows/event_loop.rs	2026-12-23 12:29:24.684498000 -0500
-+++ b/src/platform_impl/windows/event_loop.rs	2026-12-23 12:29:24.738133000 -0500
++++ b/src/platform_impl/windows/event_loop.rs	2026-12-23 12:47:13.368750000 -0500
 @@ -22,7 +22,7 @@
  };
  use windows_sys::Win32::Graphics::Gdi::{
@@ -662,7 +662,20 @@ diff -ruN a/src/platform_impl/windows/event_loop.rs b/src/platform_impl/windows/
  
  /// some backends like macos uses an uninhabited `Never` type,
  /// on windows, `UserEvent`s are also dispatched through the
-@@ -957,7 +957,8 @@
+@@ -380,7 +380,11 @@
+         // `MsgWaitForMultipleObjectsEx`.
+         //
+         runner.prepare_wait();
+-        wait_for_messages_impl(&mut self.high_resolution_timer, runner.control_flow(), timeout);
++        // Apochromatic: the app can have decided to exit just now, and without a window there may be
++        // no further message to end the wait.
++        if self.window_target.p.exit_code().is_none() {
++            wait_for_messages_impl(&mut self.high_resolution_timer, runner.control_flow(), timeout);
++        }
+         // Before we potentially exit, make sure to consistently emit an event for the wake up
+         runner.wakeup();
+     }
+@@ -957,7 +961,8 @@
              // The window technically has to be visible to receive WM_PAINT messages (which are
              // used for delivering events during resizes), but it isn't displayed to
              // the user because of the LAYERED style.
@@ -672,7 +685,7 @@ diff -ruN a/src/platform_impl/windows/event_loop.rs b/src/platform_impl/windows/
          );
          window
      }
-@@ -1274,13 +1275,14 @@
+@@ -1274,13 +1279,14 @@
          },
  
          WM_PAINT => {
@@ -690,7 +703,7 @@ diff -ruN a/src/platform_impl/windows/event_loop.rs b/src/platform_impl/windows/
                  userdata.send_event(Event::WindowEvent {
                      window_id: RootWindowId(WindowId(window)),
                      event: WindowEvent::RedrawRequested,
-@@ -1292,11 +1294,21 @@
+@@ -1292,11 +1298,21 @@
              // user asked for redraw during `RedrawRequested` event handling and request it again
              // after marking `WM_PAINT` as handled.
              result = ProcResult::Value(unsafe { DefWindowProcW(window, msg, wparam, lparam) });
@@ -714,6 +727,17 @@ diff -ruN a/src/platform_impl/windows/event_loop.rs b/src/platform_impl/windows/
              let mut window_state = userdata.window_state_lock();
              if let Some(ref mut fullscreen) = window_state.fullscreen {
                  let window_pos = unsafe { &mut *(lparam as *mut WINDOWPOS) };
+@@ -2530,6 +2546,10 @@
+             unsafe { DefWindowProcW(window, msg, wparam, lparam) }
+         },
+ 
++        // Apochromatic: an installer and `taskkill` close every window of an app, and without this
++        // one the loop would go on deaf to its own events.
++        WM_CLOSE => 0,
++
+         _ if msg == USER_EVENT_MSG_ID.get() => {
+             // synthesis a placeholder UserEvent, so that if the callback is
+             // re-entered it can be buffered for later delivery. the real
 diff -ruN a/src/platform_impl/windows/hidden.rs b/src/platform_impl/windows/hidden.rs
 --- /dev/null
 +++ b/src/platform_impl/windows/hidden.rs

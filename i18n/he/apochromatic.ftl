@@ -885,3 +885,4 @@ menu-zoom = הגדלת החלון
 menu-bring-all-to-front = הבאת הכול לחזית
 
 settings-tab-general = כללי
+tray-open = פתיחת Apochromatic

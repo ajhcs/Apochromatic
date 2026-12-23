@@ -1030,3 +1030,6 @@ menu-zoom = Zoom
 menu-bring-all-to-front = Breng alles naar voren
 
 settings-tab-general = Algemeen
+settings-tray = In het systeemvak actief blijven nadat het laatste venster is gesloten
+settings-tray-note = Het pictogram naast de klok op de taakbalk opent een venster of stopt de app. Het is alleen te zien als er geen venster open is.
+tray-open = Open Apochromatic

@@ -380,7 +380,11 @@ impl<T: 'static> EventLoop<T> {
         // `MsgWaitForMultipleObjectsEx`.
         //
         runner.prepare_wait();
-        wait_for_messages_impl(&mut self.high_resolution_timer, runner.control_flow(), timeout);
+        // Apochromatic: the app can have decided to exit just now, and without a window there may be
+        // no further message to end the wait.
+        if self.window_target.p.exit_code().is_none() {
+            wait_for_messages_impl(&mut self.high_resolution_timer, runner.control_flow(), timeout);
+        }
         // Before we potentially exit, make sure to consistently emit an event for the wake up
         runner.wakeup();
     }
@@ -2541,6 +2545,10 @@ unsafe extern "system" fn thread_event_target_callback(
 
             unsafe { DefWindowProcW(window, msg, wparam, lparam) }
         },
+
+        // Apochromatic: an installer and `taskkill` close every window of an app, and without this
+        // one the loop would go on deaf to its own events.
+        WM_CLOSE => 0,
 
         _ if msg == USER_EVENT_MSG_ID.get() => {
             // synthesis a placeholder UserEvent, so that if the callback is

@@ -866,3 +866,6 @@ menu-zoom = Zooma
 menu-bring-all-to-front = Lägg alla överst
 
 settings-tab-general = Allmänt
+settings-tray = Fortsätt i meddelandefältet när det sista fönstret stängs
+settings-tray-note = Ikonen vid klockan i aktivitetsfältet öppnar ett fönster eller avslutar appen. Den visas bara när inget fönster är öppet.
+tray-open = Öppna Apochromatic
