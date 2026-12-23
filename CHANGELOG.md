@@ -49,6 +49,9 @@ The first version of Apochromatic that sets out to open everything.
   for the start window instead of 14. A window keeps no second copy of its
   picture, the installed fonts are listed when text needs one, and an app
   left in the tray after documents were open starts itself anew, unseen.
+- **Pictures of pages that were read are let go** five seconds after the
+  last drawing: a book of photos rests at 70 MB instead of 217 MB after 40
+  pages. Pages also take less memory of the graphics card.
 - Documents are drawn with Direct3D 12 on Windows, and with Vulkan where
   that does not start.
 - On Windows a window draws its first frames on the CPU while the graphics

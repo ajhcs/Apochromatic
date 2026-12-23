@@ -256,6 +256,7 @@ dependencies = [
  "image",
  "memory-stats",
  "mupdf",
+ "mupdf-sys",
  "png 0.18.0",
  "roxmltree 0.20.0",
  "stet-core",

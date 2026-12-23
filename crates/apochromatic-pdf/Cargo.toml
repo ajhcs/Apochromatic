@@ -16,7 +16,9 @@ encoding-index-japanese = "1"
 flate2 = "1"
 futures-channel = "0.3"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
-mupdf = { version = "0.8", default-features = false, features = ["base14-fonts", "brotli", "epub", "html", "svg"] }
+# Fixed, as `mupdf_store.rs` relies on how a `Context` is made.
+mupdf = { version = "=0.8.0", default-features = false, features = ["base14-fonts", "brotli", "epub", "html", "svg"] }
+mupdf-sys = { version = "0.8", default-features = false }
 apochromatic-fonts.workspace = true
 apochromatic-office.workspace = true
 roxmltree = "0.20"

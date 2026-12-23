@@ -12,6 +12,7 @@ mod made_pages;
 mod mupdf_annotations;
 pub mod mupdf_engine;
 mod mupdf_pages;
+mod mupdf_store;
 mod office_engine;
 mod page_pdf;
 mod postscript;
