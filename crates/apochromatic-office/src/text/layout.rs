@@ -16,6 +16,8 @@ use super::lines::{self, Span, Tabs, Unit};
 use super::style::{
     Align, BulletKind, BulletSize, Caps, HyperRef, ParaStyle, RunStyle, Spacing, Underline,
 };
+use crate::document::marks::{self as equation, shift_all};
+use crate::document::math;
 use crate::package::Related;
 use crate::slide::{Render, Target};
 use crate::types::{Color, Rect};
@@ -37,6 +39,9 @@ pub struct ParaIn {
     /// Objects that stand in the text like letters: where, in bytes, and how
     /// wide and tall. In order.
     pub objects: Vec<(usize, f32, f32)>,
+    /// Equations that stand in the text like letters: where, in bytes. In
+    /// order.
+    pub equations: Vec<(usize, math::Set)>,
     /// Letters are as wide as the font says, not on PowerPoint's grid.
     pub exact: bool,
 }
@@ -83,6 +88,7 @@ pub enum Mark {
         rect: Rect,
         color: Color,
     },
+    Equation(Vec<equation::Item>),
     Link {
         rect: Rect,
         target: Target,
@@ -235,6 +241,8 @@ struct Item {
     size: f32,
     face: Option<Arc<Face>>,
     glyphs: Vec<Glyph>,
+    /// Which of the paragraph's equations it is.
+    equation: Option<usize>,
 }
 
 /// A cluster of an item.
@@ -356,11 +364,23 @@ impl Builder<'_, '_, '_> {
             size,
             face: Some(open.face),
             glyphs,
+            equation: None,
         });
     }
 
     /// A tab, or an object `width` wide.
     fn tab(&mut self, at: Range<usize>, style: usize, level: u8, width: Option<f32>) {
+        self.thing(at, style, level, width, None);
+    }
+
+    fn thing(
+        &mut self,
+        at: Range<usize>,
+        style: usize,
+        level: u8,
+        width: Option<f32>,
+        equation: Option<usize>,
+    ) {
         let item = self.segment.items.len();
         self.segment.items.push(Item {
             start: at.start,
@@ -369,6 +389,7 @@ impl Builder<'_, '_, '_> {
             size: self.para.styles[style].size,
             face: None,
             glyphs: Vec::new(),
+            equation,
         });
         self.segment.units.push(Unit {
             width: width.unwrap_or(0.0),
@@ -441,6 +462,19 @@ fn items<'a>(
             .binary_search_by_key(&absolute, |object| object.0)
             .ok()
             .map(|index| para.objects[index].1);
+        let equation = para
+            .equations
+            .binary_search_by_key(&absolute, |equation| equation.0)
+            .ok();
+        if let Some(index) = equation {
+            if let Some(done) = open.take() {
+                builder.close(done);
+            }
+            let range = offset..offset + character.len_utf8();
+            let width = para.equations[index].1.width;
+            builder.thing(range, style, level, Some(width), equation);
+            continue;
+        }
         if character == '\t' || object.is_some() {
             if let Some(done) = open.take() {
                 builder.close(done);
@@ -1029,7 +1063,19 @@ impl Layouter<'_, '_> {
             tallest = Some((size, share));
         }
         let (size, share) = tallest.unwrap_or((0.0, 0.8));
-        let (height, baseline) = line_box(size, share, style.line);
+        let (mut height, mut baseline) = line_box(size, share, style.line);
+        if !matches!(style.line, Spacing::Points(_)) {
+            // An equation taller than the line makes room for itself.
+            let below = height - baseline;
+            let sets = pieces.iter().filter_map(|piece| {
+                let index = segment.items[piece.item].equation?;
+                Some(&para.equations.get(index)?.1)
+            });
+            let (up, down) = sets.fold((baseline, below), |(up, down), set| {
+                (up.max(set.ascent), down.max(set.descent))
+            });
+            (height, baseline) = (up + down, up);
+        }
         let column_width = self.column_width();
         if self.flow.columns > 1
             && state.y > 0.0
@@ -1169,6 +1215,11 @@ impl Layouter<'_, '_> {
         }
         if let Some(face) = &item.face {
             self.glyph_mark(segment, piece, placed, item, face, x, frame, style, marks);
+        }
+        if let Some((_, set)) = item.equation.and_then(|index| para.equations.get(index)) {
+            let mut items = set.items.clone();
+            shift_all(&mut items, x, frame.baseline);
+            marks.push(Mark::Equation(items));
         }
         if let Some(link) = &style.link
             && let Some(target) = link_target(self.render, link)

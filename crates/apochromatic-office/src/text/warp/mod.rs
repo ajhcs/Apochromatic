@@ -359,7 +359,7 @@ fn unseen(canvas: &mut Canvas, run: &Run, from: Point, to: Point, tall: f32) {
         from.x,
         from.y,
     ]));
-    canvas.hidden_glyphs(&run.face, run.size, &run.glyphs, &run.text);
+    canvas.hidden_glyphs(&run.face, run.size, (0.0, 0.0), &run.glyphs, &run.text);
     canvas.restore();
 }
 

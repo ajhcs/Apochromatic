@@ -6,11 +6,11 @@
 
 use std::sync::Arc;
 
-use apochromatic_fonts::Face;
+use apochromatic_fonts::{Face, Style};
 
 use super::marks::{Item, Mark, shift_all};
-use super::shared::Shared;
 use crate::package::{self, child, children};
+use crate::slide::Fonts;
 use crate::types::{Affine, Color};
 
 const FAMILY: &str = "Cambria Math";
@@ -99,6 +99,18 @@ pub fn read(root: package::Node<'_>) -> Vec<Node> {
     children(root, "oMath").map(|node| row(node, 0)).collect()
 }
 
+/// Whether there is an equation in `node`.
+pub fn is_in(node: package::Node<'_>) -> bool {
+    node.descendants()
+        .any(|inner| inner.is_element() && inner.tag_name().name() == "oMath")
+}
+
+/// Where the equations of an `m:oMathPara` stand across the page, when it
+/// is not in the middle: `left` or `right`.
+pub fn side(root: package::Node<'_>) -> Option<&str> {
+    value(child(root, "oMathParaPr"), "jc")
+}
+
 /// Splits an equation before its relations, where a line may end.
 pub fn pieces(node: Node) -> Vec<Node> {
     let Node::Row(parts) = node else {
@@ -110,6 +122,27 @@ pub fn pieces(node: Node) -> Vec<Node> {
         if starts {
             out.push(Vec::new());
         }
+        if let Some(piece) = out.last_mut() {
+            piece.push(part);
+        }
+    }
+    out.into_iter().map(Node::Row).collect()
+}
+
+/// Splits a piece that is too wide for a line before its plus signs and the
+/// like.
+pub fn smaller(piece: Node) -> Vec<Node> {
+    let Node::Row(parts) = piece else {
+        return vec![piece];
+    };
+    let mut out: Vec<Vec<Node>> = vec![Vec::new()];
+    let mut after_value = false;
+    for part in parts {
+        if after_value && is(&part, Class::Binary) {
+            // Something before the operator, which gives it its room.
+            out.push(vec![Node::Row(Vec::new())]);
+        }
+        after_value = is(&part, Class::Plain);
         if let Some(piece) = out.last_mut() {
             piece.push(part);
         }
@@ -382,7 +415,7 @@ impl Set {
 /// Sets equations at one size and colour.
 #[derive(Clone, Copy)]
 pub struct Setter<'a> {
-    pub shared: &'a Shared,
+    pub fonts: &'a Fonts,
     pub size: f32,
     pub color: Color,
     /// Standing alone, with full-size fractions and limits above and below.
@@ -494,7 +527,8 @@ impl Setter<'_> {
 
     fn text(&self, text: &str, upright: bool, bold: bool) -> Set {
         let has = |face: &Face, text: &str| text.chars().all(|c| face.has(c) || c.is_whitespace());
-        let face = self.shared.face(FAMILY, bold, false);
+        let style = |italic| Style { bold, italic };
+        let face = self.fonts.face(FAMILY, style(false));
         let styled: String = text
             .chars()
             .map(|c| if upright { shown(c) } else { slanted(c, bold) })
@@ -504,9 +538,9 @@ impl Setter<'_> {
         }
         // Another font than Cambria Math may lack the mathematical letters.
         let plain: String = text.chars().map(shown).collect();
-        let mut face = self.shared.face(FAMILY, bold, !upright);
+        let mut face = self.fonts.face(FAMILY, style(!upright));
         if let Some(missing) = plain.chars().find(|c| !face.has(*c) && !c.is_whitespace()) {
-            face = self.shared.fonts.with_character(missing, &face);
+            face = self.fonts.with_character(missing, &face);
         }
         self.glyphs(&face, plain)
     }
@@ -618,6 +652,20 @@ impl Setter<'_> {
             let heavy = if n == 1 { 1.8 } else { 1.0 };
             out.line(pair[0], pair[1], weight * heavy, self.color);
         }
+        // The sign as a letter that does not show, for text that is copied.
+        let height = foot - top;
+        let mut sign = Self {
+            size: height / 1.02,
+            color: Color {
+                alpha: 0.0,
+                ..self.color
+            },
+            ..*self
+        }
+        .text("√", true, false);
+        let width = std::mem::take(&mut sign.width);
+        (sign.ascent, sign.descent) = (0.0, 0.0);
+        out.put(sign, start - width, foot - height * 0.215);
         out.put(body, start + self.size * 0.03, 0.0);
         out.width = end + self.size * 0.04;
         out.ascent = out.ascent.max(weight - top);
@@ -860,6 +908,14 @@ mod tests {
         let whole = equation("<m:r><m:t>a+b=2</m:t></m:r>");
         assert!(matches!(&whole, Node::Row(parts) if parts.len() == 5));
         assert_eq!(pieces(whole).len(), 2);
+    }
+
+    #[test]
+    fn a_wide_piece_is_cut_before_operators_but_not_before_signs() {
+        let whole = equation("<m:r><m:t>=-a+b-c</m:t></m:r>");
+        let cut = smaller(whole);
+        assert_eq!(cut.len(), 3);
+        assert!(matches!(&cut[0], Node::Row(parts) if parts.len() == 3));
     }
 
     #[test]

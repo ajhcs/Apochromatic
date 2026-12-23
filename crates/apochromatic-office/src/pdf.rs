@@ -1585,6 +1585,7 @@ impl Canvas {
         &mut self,
         face: &Arc<Face>,
         size: f32,
+        (x, y): (f32, f32),
         glyphs: &[Glyph],
         text: &str,
     ) {
@@ -1596,7 +1597,7 @@ impl Canvas {
         num(&mut self.ops, size);
         self.ops.extend_from_slice(b" Tf\n");
         let used = &self.fonts[&face.id];
-        put_text(&mut self.ops, glyphs, size, 0.0, 0.0, 0.0, used);
+        put_text(&mut self.ops, glyphs, size, x, y, 0.0, used);
         self.ops.extend_from_slice(b"ET\nQ\n");
     }
 

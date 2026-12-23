@@ -320,6 +320,7 @@ impl Painter<'_, '_> {
                 level: paragraph.level,
                 end_style,
                 objects: placed,
+                equations: Vec::new(),
                 exact: true,
             },
             label,

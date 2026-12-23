@@ -25,6 +25,7 @@ Portions of this software are copyright The FreeType Project
 | [wl-clipboard](https://github.com/bugaevc/wl-clipboard) | GPL-3.0-or-later | clipboard images on Wayland, run as a separate program; bundled in the Flatpak |
 | [stet start-up files](https://github.com/AndyCappDev/stet) | MIT OR Apache-2.0 | the part of the PostScript interpreter written in PostScript, with changes marked in crates/apochromatic-pdf/resources/postscript |
 | [Rough Notation](https://github.com/rough-stuff/rough-notation/tree/668ba82ac89c903d6f59c9351b9b85855da9882c) | MIT | mark layout and animation adapted to native Rust and PDF ink |
+| [textglide](https://github.com/exezbcz/textglide/tree/9086de814845a5b4fff572ef478fbbf4de22ad8a) | MIT | text selection in documents: reading order, math and outlines, adapted to native Rust |
 | [bat syntaxes and themes](https://github.com/sharkdp/bat) | MIT, BSD, Apache-2.0 and others, one for each | syntax definitions and color themes for code, through the two-face crate |
 | [DCMTK data dictionary](https://github.com/DCMTK/dcmtk) | BSD-3-Clause | names of DICOM elements, through the dicom-dictionary-std crate |
 | [Roboto Flex](https://github.com/googlefonts/roboto-flex) | OFL-1.1 | interface font, and the website's |

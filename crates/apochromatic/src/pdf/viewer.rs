@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use apochromatic_pdf::engine::{Bitmap, Link, LinkTarget, PageDisplay};
 use apochromatic_pdf::geometry::{PixelRect, Point, Quad, Rect, Size};
-use apochromatic_pdf::text::{Selection, TextLayout};
+use apochromatic_pdf::reading::PageText;
 use apochromatic_pdf::worker::{
     DocumentHandle, DocumentInfo, Grown, RenderPool, SearchEvent, Ticket,
 };
@@ -20,7 +20,9 @@ pub use pages::Pick;
 
 pub mod editing;
 pub mod pages;
+pub mod selection;
 pub use editing::{Editing, FieldEdit, TextEdit};
+pub use selection::{Extend, Granularity, TextSelection};
 
 /// Device pixels across a page preview, used until sharp tiles arrive and
 /// for sidebar thumbnails.
@@ -67,20 +69,6 @@ fn scale_key(scale: f32) -> u32 {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Granularity {
-    Character,
-    Word,
-    Line,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct TextSelection {
-    pub anchor: (usize, Point),
-    pub focus: (usize, Point),
-    pub granularity: Granularity,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Zoom {
     In,
     Out,
@@ -102,7 +90,7 @@ pub enum PdfMessage {
     DisplayReady(usize, Option<SharedDisplay>),
     PreviewReady(usize, Option<Handle>),
     TileReady(TileKey, Option<(Handle, usize)>),
-    TextReady(usize, Option<Arc<TextLayout>>),
+    TextReady(usize, Option<Arc<PageText>>),
     LinksReady(usize, Vec<Link>),
     Zoom(Zoom),
     /// Scroll the view by this much, for a drag that pans.
@@ -122,7 +110,7 @@ pub enum PdfMessage {
         dx: f32,
         dy: f32,
     },
-    /// Mouse press in document space, with the click count (1 to 3).
+    /// Mouse press in document space, with the click count (1 to 4).
     Press {
         x: f32,
         y: f32,
@@ -136,6 +124,8 @@ pub enum PdfMessage {
         x: f32,
         y: f32,
     },
+    /// Moves the end of the text selection from the keyboard.
+    Extend(Extend),
     /// Shift held during a press or drag.
     Shift(bool),
     /// The command key (Ctrl, ⌘ on macOS) is held, so a drag pans.
@@ -238,11 +228,12 @@ pub struct PdfViewer {
     /// Request to arrival time of recent tiles, for benchmarks.
     pub tile_latencies: VecDeque<Duration>,
     use_clock: u64,
-    pub texts: HashMap<usize, Arc<TextLayout>>,
+    pub texts: HashMap<usize, Arc<PageText>>,
     texts_requested: HashSet<usize>,
     pub links: HashMap<usize, Vec<Link>>,
     links_requested: HashSet<usize>,
     pub selection: Option<TextSelection>,
+    selecting: selection::Selecting,
     press: Option<(f32, f32)>,
     dragged: bool,
     pending_copy: bool,
@@ -331,6 +322,7 @@ impl PdfViewer {
             links: HashMap::new(),
             links_requested: HashSet::new(),
             selection: None,
+            selecting: selection::Selecting::default(),
             press: None,
             dragged: false,
             pending_copy: false,
@@ -573,7 +565,7 @@ impl PdfViewer {
                     return self.ensure_display(page);
                 }
                 self.displays.insert(page, Arc::clone(&display));
-                let copy_text = if self.pending_copy {
+                let text = if self.pending_copy || self.selecting.is_waiting() {
                     self.request_text(page, &display)
                 } else {
                     Task::none()
@@ -586,7 +578,7 @@ impl PdfViewer {
                 } else {
                     Task::none()
                 };
-                Task::batch([copy_text, thumbnail, self.schedule()])
+                Task::batch([text, thumbnail, self.schedule()])
             }
             PdfMessage::PreviewReady(page, handle) => {
                 if let Some(handle) = handle {
@@ -630,10 +622,11 @@ impl PdfViewer {
                         self.texts_requested.remove(&page);
                     }
                 }
+                let extended = self.extend_waiting();
                 if self.pending_copy {
-                    return self.copy_selection();
+                    return Task::batch([extended, self.copy_selection()]);
                 }
-                Task::none()
+                extended
             }
             PdfMessage::LinksReady(page, links) => {
                 self.links.insert(page, links);
@@ -673,6 +666,7 @@ impl PdfViewer {
                 self.edge = None;
                 self.release(x, y)
             }
+            PdfMessage::Extend(how) => self.extend(how),
             PdfMessage::Shift(shift) => {
                 self.shift = shift;
                 self.request_draft()
@@ -799,6 +793,7 @@ impl PdfViewer {
         *self.generations.entry(page).or_insert(0) += 1;
         self.texts.remove(&page);
         self.texts_requested.remove(&page);
+        self.outdate_selection(page);
         if self.previews_requested.remove(&page) {
             self.previews_outdated.insert(page);
         }
@@ -1233,6 +1228,7 @@ impl PdfViewer {
                 super::markup::Tool::Select | super::markup::Tool::Area
             )
             && self.edit.text.is_none()
+            && !self.press_extends()
             && let Some(out) = self.drag_out_at(x, y)
         {
             self.edit.drag = Some(editing::Drag::Out { start: (x, y), out });
@@ -1244,47 +1240,11 @@ impl PdfViewer {
         self.text_press(x, y, clicks)
     }
 
-    fn text_press(&mut self, x: f32, y: f32, clicks: u8) -> Task<PdfMessage> {
-        self.press = Some((x, y));
-        self.dragged = false;
-        let Some(anchor) = self.layout.hit_nearest(x, y) else {
-            return Task::none();
-        };
-        let granularity = match clicks {
-            2 => Granularity::Word,
-            3.. => Granularity::Line,
-            _ => Granularity::Character,
-        };
-        self.selection = Some(TextSelection {
-            anchor,
-            focus: anchor,
-            granularity,
-        });
-        Task::none()
-    }
-
     fn drag(&mut self, x: f32, y: f32) {
         if self.editing_drag(x, y) {
             return;
         }
-        if let Some((press_x, press_y)) = self.press
-            && (x - press_x).abs() + (y - press_y).abs() > 3.0
-        {
-            self.dragged = true;
-        }
-        // Only a press that began a selection extends it; one that went
-        // on to drag the selection out does not.
-        if self.press.is_none() {
-            return;
-        }
-        if let (Some(selection), Some(focus)) =
-            (self.selection.as_mut(), self.layout.hit_nearest(x, y))
-        {
-            selection.focus = focus;
-            if selection.granularity != Granularity::Character && self.dragged {
-                selection.granularity = Granularity::Character;
-            }
-        }
+        self.text_drag(x, y);
     }
 
     fn release(&mut self, x: f32, y: f32) -> Task<PdfMessage> {
@@ -1292,13 +1252,7 @@ impl PdfViewer {
             return task;
         }
         let was_click = !self.dragged;
-        self.press = None;
-        if let Some(selection) = self.selection
-            && selection.granularity == Granularity::Character
-            && was_click
-        {
-            self.selection = None;
-        }
+        self.text_release();
         if was_click && let Some(target) = self.link_at(x, y) {
             return match target {
                 LinkTarget::Page { index, point } => self.go_to(index, point),
@@ -1318,104 +1272,6 @@ impl PdfViewer {
             .iter()
             .find(|link| link.bounds.contains(point))
             .map(|link| link.target.clone())
-    }
-
-    pub fn is_over_text(&self, x: f32, y: f32) -> bool {
-        self.layout.hit(x, y).is_some_and(|(page, point)| {
-            self.texts
-                .get(&page)
-                .is_some_and(|text| text.is_over_text(point))
-        })
-    }
-
-    /// The selected range on `page`, if the selection covers it.
-    pub fn page_selection(&self, page: usize) -> Option<Selection> {
-        let selection = self.selection?;
-        let text = self.texts.get(&page)?;
-        let (start, end) = if (selection.anchor.0, selection.anchor.1.y)
-            <= (selection.focus.0, selection.focus.1.y)
-        {
-            (selection.anchor, selection.focus)
-        } else {
-            (selection.focus, selection.anchor)
-        };
-        if page < start.0 || page > end.0 {
-            return None;
-        }
-        let all = text.select_all()?;
-        let range = match selection.granularity {
-            Granularity::Word if start == end => text.select_word(start.1)?,
-            Granularity::Line if start == end => text.select_line(start.1)?,
-            _ if start.0 == end.0 => text.select(start.1, end.1)?,
-            _ if page == start.0 => Selection {
-                start: text.caret_at(start.1)?,
-                end: all.end,
-            },
-            _ if page == end.0 => Selection {
-                start: all.start,
-                end: text.caret_at(end.1)?,
-            },
-            _ => all,
-        };
-        (!range.is_empty()).then_some(range)
-    }
-
-    pub fn select_all(&mut self) {
-        self.selection = self.everything();
-    }
-
-    fn everything(&self) -> Option<TextSelection> {
-        let last = self.page_count().saturating_sub(1);
-        let end = self
-            .info
-            .page_sizes
-            .get(last)
-            .map_or(Point::default(), |size| Point::new(size.width, size.height));
-        Some(TextSelection {
-            anchor: (0, Point::default()),
-            focus: (last, end),
-            granularity: Granularity::Character,
-        })
-    }
-
-    /// Copies the selection, loading text for pages not yet seen.
-    pub fn copy_selection(&mut self) -> Task<PdfMessage> {
-        let Some(selection) = self.selection else {
-            return Task::none();
-        };
-        let first = selection.anchor.0.min(selection.focus.0);
-        let last = selection.anchor.0.max(selection.focus.0);
-        let missing: Vec<usize> = (first..=last)
-            .filter(|page| !self.texts.contains_key(page))
-            .collect();
-        if !missing.is_empty() {
-            self.pending_copy = true;
-            let mut tasks = Vec::new();
-            for page in missing {
-                match self.displays.get(&page).cloned() {
-                    Some(display) => tasks.push(self.request_text(page, &display)),
-                    // Its text is requested when it arrives, see `DisplayReady`.
-                    None => tasks.push(self.ensure_display(page)),
-                }
-            }
-            return Task::batch(tasks);
-        }
-        self.pending_copy = false;
-        match self.selected_text() {
-            Some(text) => iced::clipboard::write(text),
-            None => Task::none(),
-        }
-    }
-
-    /// The selected text, from the pages whose text is loaded.
-    pub fn selected_text(&self) -> Option<String> {
-        let selection = self.selection?;
-        let first = selection.anchor.0.min(selection.focus.0);
-        let last = selection.anchor.0.max(selection.focus.0);
-        let text: Vec<String> = (first..=last)
-            .filter_map(|page| Some(self.texts.get(&page)?.text(self.page_selection(page)?)))
-            .collect();
-        (!text.is_empty()).then(|| text.join("\n"))
     }
 
     // Search.
@@ -1520,10 +1376,10 @@ fn to_handle(bitmap: Bitmap) -> (Handle, usize) {
 mod tests {
     use super::*;
 
-    const PAGE: Size = Size::new(432.0, 648.0);
+    pub(super) const PAGE: Size = Size::new(432.0, 648.0);
 
     /// A viewer of `count` pages with no document behind it.
-    fn viewer(count: usize) -> PdfViewer {
+    pub(super) fn viewer(count: usize) -> PdfViewer {
         struct Nothing;
         impl apochromatic_pdf::engine::Engine for Nothing {
             fn open(
@@ -1653,7 +1509,7 @@ mod tests {
         viewer.select_all();
         viewer.select_all_pages();
         grow(&mut viewer, vec![PAGE; 4], true);
-        assert_eq!(viewer.selection.unwrap().focus.0, 6);
+        assert_eq!(viewer.selection.unwrap().focus.page, 6);
         assert_eq!(viewer.selected_pages.len(), 7);
     }
 }

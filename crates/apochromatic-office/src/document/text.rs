@@ -691,7 +691,7 @@ impl<'p> Shaped<'p> {
                 more,
             } => {
                 let setter = Setter {
-                    shared,
+                    fonts: &shared.fonts,
                     size: style.size,
                     color: style.color.unwrap_or(Color::BLACK),
                     display: *display,

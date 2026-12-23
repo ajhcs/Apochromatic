@@ -76,15 +76,13 @@ impl PdfViewer {
         let Some(selection) = self.selection else {
             return Task::none();
         };
-        let first = selection.anchor.0.min(selection.focus.0);
-        let last = selection.anchor.0.max(selection.focus.0);
         let mut tasks = Vec::new();
-        for page in first..=last {
+        for page in selection.pages() {
             let (Some(range), Some(text)) = (self.page_selection(page), self.texts.get(&page))
             else {
                 continue;
             };
-            let lines = text.highlight(range).into_iter();
+            let lines = text.rects(range).into_iter();
             if let Some(mark) = for_lines(kind, lines, self.edit.style, next_seed()) {
                 tasks.push(self.add(page, mark, None, false));
             }

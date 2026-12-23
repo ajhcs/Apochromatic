@@ -13,6 +13,8 @@ use std::sync::Arc;
 
 pub use layout::WrapPiece;
 
+use crate::document::marks::shift_all;
+use crate::document::render::equation;
 use crate::package::{Node, child, flag, number};
 use crate::pdf::GlyphRun;
 use crate::slide::{Link, Render};
@@ -155,8 +157,15 @@ impl Props {
         }
     }
 
-    fn settings(&self) -> read::Settings {
+    /// `width` is that of the text's area.
+    fn settings(&self, width: f32) -> read::Settings {
+        let columns = self.columns.max(1) as f32;
         read::Settings {
+            width: if self.wrap {
+                (width - (columns - 1.0) * self.gap) / columns
+            } else {
+                f32::INFINITY
+            },
             scale: self.scale,
             reduction: self.reduction,
             stacked: self.direction == Direction::Stacked,
@@ -233,11 +242,11 @@ fn flow(props: &Props, plan: &Plan, emit: bool) -> Flow {
 /// Draws `body` in `area`, the shape's text rectangle, before insets.
 pub fn draw(render: &mut Render<'_>, body: &Body<'_>, area: Rect) {
     let props = Props::read(body);
-    let paragraphs = read::paragraphs(render, body, &props.settings());
+    let plan = plan(&props, area);
+    let paragraphs = read::paragraphs(render, body, &props.settings(plan.width));
     if paragraphs.is_empty() {
         return;
     }
-    let plan = plan(&props, area);
     if let Some(warp) = &props.warp {
         // Warped text is stretched to its box and never wraps.
         let flow = Flow {
@@ -337,6 +346,10 @@ pub(crate) fn paint(render: &mut Render<'_>, laid: Laid, matrix: Affine) {
                 render
                     .canvas
                     .fill(&Path::rect(rect), &Paint::Solid(color), false);
+            }
+            Mark::Equation(mut items) => {
+                shift_all(&mut items, dx, dy);
+                equation(render.canvas, &items);
             }
             Mark::Link { rect, target } => {
                 let area = bounds(matrix, rect);
@@ -514,13 +527,14 @@ fn bounds(matrix: Affine, rect: Rect) -> Rect {
 /// How tall `body` is at `width`, with its insets, for a table row.
 pub fn height(render: &Render<'_>, body: &Body<'_>, width: f32) -> f32 {
     let props = Props::read(body);
-    let paragraphs = read::paragraphs(render, body, &props.settings());
     let [left, top, right, bottom] = props.insets;
+    let inner = (width - left - right).max(0.0);
+    let paragraphs = read::paragraphs(render, body, &props.settings(inner));
     if paragraphs.is_empty() {
         return top + bottom;
     }
     let inner = Flow {
-        width: (width - left - right).max(0.0),
+        width: inner,
         height: f32::INFINITY,
         wrap: props.wrap,
         columns: 1,
@@ -535,7 +549,7 @@ pub fn height(render: &Render<'_>, body: &Body<'_>, width: f32) -> f32 {
 /// The pieces of every paragraph of `body`, by its line breaks.
 pub fn pieces(render: &Render<'_>, body: &Body<'_>) -> Vec<Vec<Vec<WrapPiece>>> {
     let props = Props::read(body);
-    read::paragraphs(render, body, &props.settings())
+    read::paragraphs(render, body, &props.settings(f32::INFINITY))
         .iter()
         .map(|paragraph| layout::pieces(render, paragraph))
         .collect()
@@ -577,6 +591,7 @@ fn line_of(text: &str, typeface: &str, size: f32, bold: bool, color: Color) -> P
         level: 0,
         end_style: 0,
         objects: Vec::new(),
+        equations: Vec::new(),
         exact: false,
     }
 }

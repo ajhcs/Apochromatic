@@ -18,7 +18,7 @@ use crate::engine::{
     OutlineItem, PageDisplay, RemovedPage, Result,
 };
 use crate::geometry::{PixelRect, Quad, Rect, Size};
-use crate::text::TextLayout;
+use crate::reading::PageText;
 
 const DISPLAY_CACHE_PAGES: usize = 48;
 /// How long a slow request waits for a page request to overtake it.
@@ -224,13 +224,16 @@ impl RenderPool {
         self.submit(priority, ticket, move || display.render(scale, area))
     }
 
+    /// The text of a page in reading order.
     pub fn text(
         &self,
         display: Arc<dyn PageDisplay>,
         priority: u32,
         ticket: Ticket,
-    ) -> oneshot::Receiver<Result<TextLayout>> {
-        self.submit(priority, ticket, move || display.text())
+    ) -> oneshot::Receiver<Result<PageText>> {
+        self.submit(priority, ticket, move || {
+            Ok(PageText::new(&display.text()?, display.size()))
+        })
     }
 }
 

@@ -266,6 +266,7 @@ dependencies = [
  "stet-ops",
  "stet-pdf",
  "tempfile",
+ "unicode-segmentation",
  "zip",
 ]
 
