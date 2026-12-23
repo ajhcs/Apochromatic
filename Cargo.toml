@@ -48,3 +48,7 @@ iced_wgpu = { path = "vendor/iced_wgpu" }
 # The keyboard layout in use, for the side empty text fields start on; see
 # vendor/PATCHES.md.
 winit = { path = "vendor/winit" }
+# No longer maintained by their authors, so this app maintains them. The
+# crates that also need them, such as usvg and dicom-encoding, get these.
+encoding = { path = "vendor/encoding" }
+rustybuzz = { path = "vendor/rustybuzz" }

@@ -244,3 +244,64 @@ against the crates.io release).
 
 **Updating:** when iced moves to a newer winit, re-apply the patch to that
 version, or drop the copy if winit comes to expose both.
+
+## rustybuzz 0.20.1
+
+Copied from crates.io and wired in with `[patch.crates-io]` in the root
+`Cargo.toml`, so `usvg` uses it too. License: MIT (see `rustybuzz/LICENSE`).
+
+**Why:** its authors no longer maintain it
+([RUSTSEC-2026-0206](https://rustsec.org/advisories/RUSTSEC-2026-0206)).
+It shapes text with fonts that come inside files, so it has to take
+whatever a file holds.
+
+**Change:**
+
+- A context, ligature or reverse chain rule whose tables lie outside the
+  font matches nothing (`src/hb/ot_layout_gsubgpos.rs`,
+  `src/hb/ot/layout/GSUB/`); it panicked.
+- An Indic syllable of more than 255 letters wraps its count, as HarfBuzz
+  does (`src/hb/ot_shaper_indic.rs`); it panicked, with any text of that
+  kind and a sound font.
+- A glyph range listed backwards (`src/hb/set_digest.rs`) and extreme
+  heights and boxes (`src/hb/face.rs`) no longer overflow. A feature value
+  too large for Apple's tables is left out (`src/hb/aat_map.rs`).
+- The `wasm-shaper` feature, which ran programs inside fonts, is gone with
+  its dependency, and so are the examples.
+- The test that all Unicode tables have one version is gone: the crates
+  they come from are updated on their own.
+
+`crates/apochromatic-fonts/tests/shaping.rs` covers the panics. When the
+copy was made, it shaped 84,528 samples with 564 fonts exactly as 0.20.1
+does.
+
+**Updating:** nothing more is expected upstream. Its successor is
+[harfrust](https://github.com/harfbuzz/harfrust), which the interface's text
+already uses; drop the copy when `usvg` and `apochromatic-fonts` move to it.
+
+## encoding 0.2.33
+
+Copied from crates.io and wired in with `[patch.crates-io]` in the root
+`Cargo.toml`, so `dicom-encoding` uses it too. License: MIT (see
+`encoding/LICENSE.txt` and `encoding/AUTHORS.txt`). Its tables are still the
+`encoding-index-*` crates, which are data only.
+
+**Why:** its author no longer maintains it
+([RUSTSEC-2021-0153](https://rustsec.org/advisories/RUSTSEC-2021-0153)). It
+reads text in older character sets, in tables, datasets and DICOM files.
+
+**Change:**
+
+- No unsafe code: letters and text are checked as they are made
+  (`src/util.rs`, `src/codec/ascii.rs`, `src/codec/utf_8.rs`), and
+  `src/lib.rs` forbids it from now on. A UTF-8 letter that arrives in two
+  pieces is written as one.
+- The 2021 edition, through `cargo fix`.
+- The benchmarks, which needed nightly Rust, and the sample texts they read
+  are gone, so the tests run on stable Rust. A test compares the UTF-8
+  decoder with Rust's own.
+
+When the copy was made, all its 44 encodings read 31.9 million samples
+exactly as 0.2.33 does.
+
+**Updating:** nothing more is expected upstream.

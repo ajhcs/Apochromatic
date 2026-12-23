@@ -70,6 +70,8 @@ BUNDLED = [
     ("iced_wgpu", "MIT", "local copy with Scramble UI changes that uses less memory after pictures are uploaded", "https://github.com/iced-rs/iced"),
     ("winit", "Apache-2.0", "vendored with patches for the keyboard layout in use, the files macOS opens, drag and drop, cursors, the standard arrow where a hand is asked for, and sizes a window takes at once on Wayland, see vendor/PATCHES.md", "https://github.com/rust-windowing/winit"),
     ("smithay-clipboard", "MIT", "vendored with a drag and drop patch, see vendor/PATCHES.md", "https://github.com/Smithay/smithay-clipboard"),
+    ("rustybuzz", "MIT", "local copy, kept up here since its authors stopped, that takes damaged fonts, see vendor/PATCHES.md", "https://github.com/harfbuzz/rustybuzz"),
+    ("encoding", "MIT", "local copy, kept up here since its author stopped, without unsafe code, see vendor/PATCHES.md", "https://github.com/lifthrasiir/rust-encoding"),
 ]
 
 # What MuPDF brings with it, for the features crates/apochromatic-pdf asks for.

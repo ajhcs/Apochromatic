@@ -41,6 +41,8 @@ Portions of this software are copyright The FreeType Project
 | [iced_wgpu](https://github.com/iced-rs/iced) | MIT | local copy with Scramble UI changes that uses less memory after pictures are uploaded |
 | [winit](https://github.com/rust-windowing/winit) | Apache-2.0 | vendored with patches for the keyboard layout in use, the files macOS opens, drag and drop, cursors, the standard arrow where a hand is asked for, and sizes a window takes at once on Wayland, see vendor/PATCHES.md |
 | [smithay-clipboard](https://github.com/Smithay/smithay-clipboard) | MIT | vendored with a drag and drop patch, see vendor/PATCHES.md |
+| [rustybuzz](https://github.com/harfbuzz/rustybuzz) | MIT | local copy, kept up here since its authors stopped, that takes damaged fonts, see vendor/PATCHES.md |
+| [encoding](https://github.com/lifthrasiir/rust-encoding) | MIT | local copy, kept up here since its author stopped, without unsafe code, see vendor/PATCHES.md |
 
 ## Inside MuPDF
 
