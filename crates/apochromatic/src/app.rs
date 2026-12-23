@@ -930,7 +930,10 @@ impl Apochromatic {
             }
             Message::External(External::Drag(event)) => self.handle_drag(event),
             Message::WindowOpened(id) => {
-                apochromatic::font_index::warm();
+                match self.windows.get(&id).map(|window| &window.content) {
+                    Some(Content::Document(_)) => apochromatic::font_index::warm(),
+                    _ => apochromatic::font_index::renew(),
+                }
                 // The answer to the question below comes after the frames
                 // that wait already, and pages are not made before it.
                 let likely = iced::advanced::graphics::latest_scale()

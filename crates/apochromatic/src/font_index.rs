@@ -14,10 +14,23 @@ pub fn keep() {
     }
 }
 
+/// Checks the index file on a thread of its own and renews it if fonts were
+/// installed or removed, which takes a while. The index itself is not kept: it
+/// is 1 MB, and the start window needs none of it.
+pub fn renew() {
+    static ONCE: Once = Once::new();
+    ONCE.call_once(|| {
+        let started = std::thread::Builder::new()
+            .name("fonts".into())
+            .spawn(|| apochromatic_pdf::fonts::book().save_ahead());
+        drop(started);
+    });
+}
+
 /// Reads, or builds, the index on a thread of its own, so the first deck or
 /// PDF with fonts it does not carry does not wait for it. Only the first
-/// call does anything; the app calls it once its first window is open, so
-/// that window is not slowed down.
+/// call does anything; the app calls it once the first window with a document
+/// is open, so that window is not slowed down.
 pub fn warm() {
     static ONCE: Once = Once::new();
     ONCE.call_once(|| {
