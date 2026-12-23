@@ -108,6 +108,30 @@ fn spanning(a: Point, b: Point) -> Rect {
     Rect::new(a.x.min(b.x), a.y.min(b.y), a.x.max(b.x), a.y.max(b.y))
 }
 
+/// Sorts by two numbers, the second one for ties; equals keep their order.
+///
+/// Every kind of thing sorted the usual way adds 6 KB of sorting code to the
+/// program, and boxes with much in them are costly to move about. This one
+/// sorts numbers alone, then moves each thing once.
+fn arrange<T>(items: &mut Vec<T>, key: impl Fn(&T) -> (f32, f32)) {
+    if items.len() < 2 {
+        return;
+    }
+    let mut order: Vec<_> = (items.iter().enumerate())
+        .map(|(index, item)| {
+            let (first, second) = key(item);
+            (first, second, index)
+        })
+        .collect();
+    order.sort_unstable_by(|a, b| {
+        (a.0.total_cmp(&b.0))
+            .then(a.1.total_cmp(&b.1))
+            .then(a.2.cmp(&b.2))
+    });
+    let mut from: Vec<Option<T>> = items.drain(..).map(Some).collect();
+    items.extend((order.iter()).filter_map(|(.., index)| from[*index].take()));
+}
+
 /// How much two spans have in common.
 fn overlap(a0: f32, a1: f32, b0: f32, b1: f32) -> f32 {
     (a1.min(b1) - a0.max(b0)).max(0.0)

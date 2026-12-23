@@ -5,7 +5,7 @@ use std::collections::HashSet;
 
 use super::build::{Piece, into_lines};
 use super::math::{group_limits, group_rows, holds};
-use super::{overlap, union_all};
+use super::{arrange, overlap, union_all};
 use crate::geometry::Rect;
 
 /// What the rows of a group are.
@@ -36,7 +36,7 @@ pub(super) fn bars(rules: impl Iterator<Item = Rect>, pieces: &[Piece], em: f32)
     }
     let sorted = |edge: fn(&Rect) -> f32| {
         let mut rects: Vec<Rect> = pieces.iter().map(|piece| piece.rect).collect();
-        rects.sort_by(|a, b| edge(a).total_cmp(&edge(b)));
+        arrange(&mut rects, |rect| (edge(rect), 0.0));
         rects
     };
     let top = |rect: &Rect| rect.y0;
@@ -57,7 +57,7 @@ pub(super) fn bars(rules: impl Iterator<Item = Rect>, pieces: &[Piece], em: f32)
             || near(&tops, top, rule, -0.35, 0.8) && near(&bottoms, bottom, rule, -0.8, 0.35)
     });
     // The sides of a table's cell meet at its corners.
-    upright.sort_by(|a, b| a.x0.total_cmp(&b.x0));
+    arrange(&mut upright, |side| (side.x0, 0.0));
     rules.retain(|rule| {
         let near = em * 0.2;
         ![rule.x0, rule.x1].iter().any(|end| {
@@ -67,7 +67,7 @@ pub(super) fn bars(rules: impl Iterator<Item = Rect>, pieces: &[Piece], em: f32)
                 .any(|side| rule.y1 > side.y0 - near && rule.y0 < side.y1 + near)
         })
     });
-    rules.sort_by(|a, b| a.width().total_cmp(&b.width()));
+    arrange(&mut rules, |rule| (rule.width(), 0.0));
     rules.truncate(MOST_BARS);
     rules
 }
@@ -127,7 +127,7 @@ fn is_centred(part: &[Piece], region: &Rect, bar: &Rect, em: f32) -> bool {
     let mut spans: Vec<(f32, f32)> = (part.iter())
         .map(|piece| (piece.rect.x0, piece.rect.x1))
         .collect();
-    spans.sort_by(|a, b| a.0.total_cmp(&b.0));
+    arrange(&mut spans, |span| (span.0, 0.0));
     let mut end = region.x0;
     let close = spans.iter().all(|(x0, x1)| {
         let gap = x0 - end;

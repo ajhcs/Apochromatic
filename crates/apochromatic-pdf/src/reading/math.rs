@@ -6,7 +6,7 @@ use std::collections::HashSet;
 
 use super::build::{Piece, into_lines};
 use super::stacks::Stacked;
-use super::{overlap, union_all};
+use super::{arrange, overlap, union_all};
 use crate::geometry::Rect;
 
 /// Which side of its contents a bracket stands on.
@@ -85,7 +85,7 @@ fn brackets(pieces: &[Piece], side: Side, em: f32) -> Vec<Bracket> {
         let over = |brace: &Rect| overlap(brace.x0, brace.x1, piece.rect.x0, piece.rect.x1) > 0.0;
         piece.first == '⎪' && braces.iter().any(over)
     }));
-    parts.sort_by(|a, b| a.rect.y0.total_cmp(&b.rect.y0));
+    arrange(&mut parts, |part| (part.rect.y0, 0.0));
     let mut brackets: Vec<Bracket> = Vec::new();
     for part in parts {
         let rect = part.rect;
@@ -121,7 +121,7 @@ pub(super) fn group_rows(pieces: Vec<Piece>, em: f32) -> Vec<Piece> {
     let mut closers = brackets(&pieces, Side::Close, em);
     // The rightmost first: an inner pair before the pair around it.
     let mut openers = brackets(&pieces, Side::Open, em);
-    openers.sort_by(|a, b| b.rect.x0.total_cmp(&a.rect.x0));
+    arrange(&mut openers, |opener| (-opener.rect.x0, 0.0));
     let mut current = pieces;
     for open in openers {
         let twin = (closers.iter().enumerate())
@@ -284,9 +284,10 @@ pub(super) fn group_limits(pieces: Vec<Piece>, em: f32) -> Vec<Piece> {
         .filter(|index| pieces[*index].operator)
         .collect();
     // A limit wider than its sum may reach the sign before it.
-    operators.sort_by_key(|index| {
+    let last = |yes: bool| if yes { 1.0 } else { 0.0 };
+    arrange(&mut operators, |index| {
         let piece = &pieces[*index];
-        (!piece.tall, ARROWS.contains(piece.first))
+        (last(!piece.tall), last(ARROWS.contains(piece.first)))
     });
     if operators.is_empty() {
         return pieces;
@@ -386,13 +387,13 @@ fn another_row_is_level(
         .chain(matrices.iter().copied())
         .filter(|rect| rect.y0 < axis && rect.y1 > axis)
         .collect();
-    level.sort_by(|a, b| a.x0.total_cmp(&b.x0));
+    arrange(&mut level, |rect| (rect.x0, 0.0));
     for rect in &level {
         if rect.x0 < right + em * 1.1 {
             right = right.max(rect.x1);
         }
     }
-    level.sort_by(|a, b| b.x1.total_cmp(&a.x1));
+    arrange(&mut level, |rect| (-rect.x1, 0.0));
     for rect in &level {
         if rect.x1 > left - em * 1.1 {
             left = left.min(rect.x0);

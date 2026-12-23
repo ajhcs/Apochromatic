@@ -7,7 +7,7 @@
 use std::collections::{BTreeSet, HashMap};
 
 use super::build::median;
-use super::{PageText, Selection, Turn, overlap};
+use super::{PageText, Selection, Turn, arrange, overlap};
 use crate::geometry::{Point, Rect};
 
 /// A rounded corner: a curve from `from` to `to`, bent towards `corner`.
@@ -244,10 +244,10 @@ fn join_regions(
     done
 }
 
-fn sort<T>(items: &mut [T], rect: impl Fn(&T) -> Rect) {
-    items.sort_by(|a, b| {
-        let (a, b) = (rect(a), rect(b));
-        a.y0.total_cmp(&b.y0).then(a.x0.total_cmp(&b.x0))
+fn sort<T>(items: &mut Vec<T>, rect: impl Fn(&T) -> Rect) {
+    arrange(items, |item| {
+        let rect = rect(item);
+        (rect.y0, rect.x0)
     });
 }
 

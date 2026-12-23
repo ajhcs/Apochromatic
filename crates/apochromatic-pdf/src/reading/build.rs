@@ -11,7 +11,7 @@ use super::copy::is_unspaced;
 use super::math::{self, Side};
 use super::order::Order;
 use super::stacks::{self, Stacked};
-use super::{Block, Letter, Line, PageText, Run, Shape, Turn, overlap, union_all};
+use super::{Block, Letter, Line, PageText, Run, Shape, Turn, arrange, overlap, union_all};
 use crate::geometry::{Point, Quad, Rect, Size};
 use crate::text::{TextChar, TextLayout};
 
@@ -160,7 +160,7 @@ fn body_size(pieces: &[Piece]) -> f32 {
         .filter(|piece| !piece.tilted && !piece.tall)
         .map(|piece| (piece.rect.height(), piece.letters.len()))
         .collect();
-    sizes.sort_by(|a, b| a.0.total_cmp(&b.0));
+    arrange(&mut sizes, |size| (size.0, 0.0));
     let half = sizes.iter().map(|(_, count)| count).sum::<usize>() / 2;
     let mut seen = 0;
     sizes
@@ -437,7 +437,7 @@ fn split_at_scripts(
     if scripts.is_empty() {
         return pieces;
     }
-    scripts.sort_by(|(_, a), (_, b)| a.y0.total_cmp(&b.y0));
+    arrange(&mut scripts, |(_, rect)| (rect.y0, 0.0));
     let mut split = Vec::with_capacity(pieces.len());
     for piece in pieces {
         if piece.letters.len() < 2 || piece.tilted || piece.tall {
@@ -572,7 +572,7 @@ fn join_leaders(pieces: &mut [Piece], letters: &[Letter], em: f32) -> Vec<(usize
         return Vec::new();
     }
     let mut order: Vec<usize> = (0..pieces.len()).collect();
-    order.sort_by(|a, b| by_height(&pieces[*a].rect, &pieces[*b].rect));
+    arrange(&mut order, |index| by_height(&pieces[*index].rect));
     let mut boxes = Vec::new();
     let mut from = 0;
     while from < order.len() {
@@ -581,7 +581,7 @@ fn join_leaders(pieces: &mut [Piece], letters: &[Letter], em: f32) -> Vec<(usize
         let count = order[from..].partition_point(level);
         let mut line = order[from..from + count].to_vec();
         from += count;
-        line.sort_by(|a, b| pieces[*a].rect.x0.total_cmp(&pieces[*b].rect.x0));
+        arrange(&mut line, |index| (pieces[*index].rect.x0, 0.0));
         let mut at = 0;
         while at < line.len() {
             let near =
@@ -625,7 +625,7 @@ fn join_leaders(pieces: &mut [Piece], letters: &[Letter], em: f32) -> Vec<(usize
 /// Spans that touch, joined, from the first to the last.
 fn bands(spans: impl Iterator<Item = (f32, f32)>) -> Vec<(f32, f32)> {
     let mut spans: Vec<(f32, f32)> = spans.collect();
-    spans.sort_by(|a, b| a.0.total_cmp(&b.0));
+    arrange(&mut spans, |span| (span.0, 0.0));
     let mut bands: Vec<(f32, f32)> = Vec::new();
     for (start, end) in spans {
         match bands.last_mut() {
@@ -699,14 +699,14 @@ fn column_cut<'a>(
     best
 }
 
-fn by_height(a: &Rect, b: &Rect) -> std::cmp::Ordering {
-    a.y0.total_cmp(&b.y0).then(a.x0.total_cmp(&b.x0))
+fn by_height(rect: &Rect) -> (f32, f32) {
+    (rect.y0, rect.x0)
 }
 
 /// Pieces level with each other, before anything is known of columns.
 fn provisional_lines(pieces: &[Piece], em: f32) -> Vec<Vec<&Piece>> {
     let mut sorted: Vec<&Piece> = pieces.iter().collect();
-    sorted.sort_by(|a, b| by_height(&a.rect, &b.rect));
+    arrange(&mut sorted, |piece| by_height(&piece.rect));
     let mut lines: Vec<(f32, f32, Vec<&Piece>)> = Vec::new();
     for piece in sorted {
         let (y0, y1) = (piece.rect.y0, piece.rect.y1);
@@ -738,7 +738,7 @@ fn runs_across(line: &[&Piece], cut: f32, em: f32, frame: Size) -> bool {
     let mut spans: Vec<(f32, f32)> = (line.iter())
         .map(|piece| (piece.rect.x0, piece.rect.x1))
         .collect();
-    spans.sort_by(|a, b| a.0.total_cmp(&b.0));
+    arrange(&mut spans, |span| (span.0, 0.0));
     let mut joined: Vec<(f32, f32)> = Vec::new();
     for (x0, x1) in spans {
         match joined.last_mut() {
@@ -803,7 +803,7 @@ fn wide_zones(pieces: &[Piece], em: f32, frame: Size) -> Vec<Vec<Piece>> {
     if across.is_empty() || across.len() == lines.len() {
         return Vec::new();
     }
-    across.sort_by(by_height);
+    arrange(&mut across, by_height);
     let mut wide: Vec<(f32, f32)> = Vec::new();
     for rect in across {
         match wide.last_mut() {
@@ -914,7 +914,7 @@ fn raise(
     mut level: Vec<Piece>,
     em: f32,
 ) -> (Vec<Piece>, Vec<Piece>) {
-    level.sort_by(|a, b| a.rect.x0.total_cmp(&b.rect.x0));
+    arrange(&mut level, |piece| (piece.rect.x0, 0.0));
     // Each with its bracket's height, for the rest of a long exponent.
     let mut raised: Vec<(Rect, f32)> = Vec::new();
     level.retain_mut(|piece| {
@@ -973,7 +973,8 @@ pub(super) fn into_lines(pieces: Vec<Piece>, em: f32) -> Vec<Vec<Piece>> {
         let size = piece.rect.height() / em;
         ((0.85 - size).max(0.0) * 10.0).ceil() as i32
     };
-    first.sort_by(|a, b| (small(a).cmp(&small(b))).then(by_height(&a.rect, &b.rect)));
+    arrange(&mut first, |piece| by_height(&piece.rect));
+    arrange(&mut first, |piece| (small(piece) as f32, 0.0));
 
     let mut clusters: Vec<Cluster> = Vec::new();
     for piece in first {
@@ -1045,17 +1046,14 @@ pub(super) fn into_lines(pieces: Vec<Piece>, em: f32) -> Vec<Vec<Piece>> {
         }
     }
 
-    clusters.sort_by(|a, b| a.top.total_cmp(&b.top));
+    arrange(&mut clusters, |cluster| (cluster.top, 0.0));
     clusters
         .into_iter()
         .map(|cluster| {
             let mut line = cluster.pieces;
             let rtl = is_rtl_line(&line);
-            line.sort_by(|a, b| {
-                let across = a.rect.x0.total_cmp(&b.rect.x0);
-                let across = if rtl { across.reverse() } else { across };
-                across.then(a.rect.y0.total_cmp(&b.rect.y0))
-            });
+            let ahead = if rtl { -1.0 } else { 1.0 };
+            arrange(&mut line, |piece| (piece.rect.x0 * ahead, piece.rect.y0));
             line
         })
         .collect()

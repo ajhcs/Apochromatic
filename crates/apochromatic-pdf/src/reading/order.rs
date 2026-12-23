@@ -90,8 +90,10 @@ impl<'a> Order<'a> {
 
     /// Adds the indices and exponents of one base, the lower ones first.
     fn close(&mut self, scripts: &mut Vec<(Shape, Vec<Piece>)>) {
-        scripts.sort_by_key(|(shape, _)| *shape != Shape::Lower);
-        for (shape, pieces) in scripts.drain(..) {
+        let (lower, upper): (Vec<_>, Vec<_>) = scripts
+            .drain(..)
+            .partition(|(shape, _)| *shape == Shape::Lower);
+        for (shape, pieces) in lower.into_iter().chain(upper) {
             self.script(shape, pieces);
         }
     }
