@@ -692,19 +692,54 @@ fn premultiplied_to_rgba(pixmap: &Pixmap, width: u32, height: u32) -> Bitmap {
 }
 
 fn rgb_to_rgba(pixmap: &Pixmap, width: u32, height: u32) -> Bitmap {
-    let stride = pixmap.stride() as usize;
-    let samples = pixmap.samples();
-    let mut pixels = Vec::with_capacity(width as usize * height as usize * 4);
-    for row in 0..height as usize {
-        let start = row * stride;
-        let (row_pixels, _) = samples[start..start + width as usize * 3].as_chunks::<3>();
-        for [red, green, blue] in row_pixels {
-            pixels.extend_from_slice(&[*red, *green, *blue, 0xff]);
-        }
+    let (from, to) = (width as usize * 3, width as usize * 4);
+    let mut pixels = vec![0xff; to * height as usize];
+    let rows = pixmap.samples().chunks(pixmap.stride().max(1) as usize);
+    for (row, out) in rows.zip(pixels.chunks_exact_mut(to.max(1))) {
+        opaque(&row[..from], out);
     }
     Bitmap {
         width,
         height,
         pixels,
+    }
+}
+
+/// Copies a row of RGB pixels to one of RGBA pixels, four at a time, which
+/// takes a fraction of the time that one by one does.
+fn opaque(row: &[u8], out: &mut [u8]) {
+    const OPAQUE: u32 = 0xff00_0000;
+    let (fours, rest) = row.as_chunks::<12>();
+    let (out, last) = out.split_at_mut(fours.len() * 16);
+    for (four, out) in fours.iter().zip(out.as_chunks_mut::<16>().0) {
+        let [a, b, c] = [0, 4, 8]
+            .map(|at| u32::from_le_bytes([four[at], four[at + 1], four[at + 2], four[at + 3]]));
+        let pixels = [a, a >> 24 | b << 8, b >> 16 | c << 16, c >> 8];
+        for (pixel, out) in pixels.iter().zip(out.as_chunks_mut::<4>().0) {
+            *out = (pixel | OPAQUE).to_le_bytes();
+        }
+    }
+    let rest = rest.as_chunks::<3>().0.iter();
+    for (pixel, out) in rest.zip(last.as_chunks_mut::<4>().0) {
+        out[..3].copy_from_slice(pixel);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rows_of_any_width_turn_opaque() {
+        for width in 0..14u8 {
+            let row: Vec<u8> = (0..width * 3).map(|value| value * 6).collect();
+            let mut out = vec![0xff; usize::from(width) * 4];
+            opaque(&row, &mut out);
+            let (pixels, _) = row.as_chunks::<3>();
+            let expected: Vec<u8> = (pixels.iter())
+                .flat_map(|[red, green, blue]| [*red, *green, *blue, 0xff])
+                .collect();
+            assert_eq!(out, expected);
+        }
     }
 }
