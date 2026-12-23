@@ -238,6 +238,13 @@ keeps to itself:
   no window is shown or focused, so that the app can be measured without
   disturbing whoever uses the computer. Redraws are posted as messages, as
   Windows paints no hidden window.
+- `src/platform_impl/windows/event_loop.rs`: the window that carries the
+  event loop's own messages no longer closes when it is asked to. An
+  installer and `taskkill` ask every window of an app, and an app that goes
+  on without a window, or asks about unsaved work first, was then deaf to
+  its own events. And the loop no longer waits for one more message once the
+  app has decided to exit: with no window open none may come, and quitting
+  from the tray hung.
 
 The full diff is `winit.patch` (`diff -ruN` of `src/` and `Cargo.toml`
 against the crates.io release).
