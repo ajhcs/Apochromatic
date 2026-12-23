@@ -367,3 +367,32 @@ Memory with a document open did not change: a working set of 202 to 269 MB, of w
 Scrolling and zooming the 1,243-page PDF, 4 alternating runs: the median frame takes 6.0 to 6.2 ms in both, and 95 in 100 take less than 7.3 to 11.8 ms after and 7.0 to 10.1 ms before. The slowest single frame of a run was 35 to 59 ms after and 18 to 64 ms before.
 
 Not measured: a first launch after a restart, and the shipped profile. The runs keep their windows hidden: set `APOCHROMATIC_HIDDEN` to an empty folder, and `APOCHROMATIC_STARTUP` to the time in microseconds, to see the steps of a launch. `scripts/startup-time.py` measures launches turn by turn. It opens windows, so run it when nobody is using the computer.
+
+### Memory while idle
+
+What Task Manager shows for an app is its private working set, the memory in use that no other process shares. The figures above are mostly the whole working set, which counts shared parts of Windows too. In these terms, on Windows, hidden, with a window of 1792 by 1036 pixels:
+
+| Start window | Private working set, MB |
+|---|---:|
+| Before | 14.1 |
+| No second copy of the window's picture | 5.0 |
+| Installed fonts listed when text needs one, our index of them not kept | 3.4 |
+
+* **Windows keeps the picture of a window itself.** The app had another, 4 bytes for each pixel, and a mask of 1 byte for each. A frame is now drawn into memory that is freed right after, and only where it changed. Windows says when it lost a part. A small change takes 0.24 ms instead of 0.90; a whole frame takes 3.4 instead of 1.0.
+* **The index of installed fonts was the largest part of the heap**, 1 MB in 13,000 blocks. The list of the text library, which we suspected, is 0.25 MB.
+
+After a document closed, 12 s later, with the start window open:
+
+| Closed | Before | After |
+|---|---:|---:|
+| PDF | 41.5 | 8.3 |
+| Word document | 39.2 | 10.7 |
+| 45 MP photo | 51.3 | 11.5 |
+
+One process opened these in turn, a single run, and "before" had others in between.
+
+* **NVIDIA's Vulkan driver never leaves a process.** In a program that only makes a device and drops everything again, 13 to 32 MB stay. Its Direct3D 12 driver does leave, so Direct3D is now tried first. It frees its memory 6 to 8 s after the last document; a reading before that is far too high.
+* **Threads and fonts shared between documents** are let go 2 s after the last one closes.
+* **What is left lies scattered over the heap**, and no process can clean that up from within. So an app that has only its icon in the tray left, 10 s after a document closed, starts a fresh process and ends. That one takes 2.5 MB. `crates/apochromatic/src/successor.rs` tells how no file gets lost on the way.
+
+`scripts/idle-memory.py` measures all this without showing a window; give it `--idle 12` or more with `--steps`. Not measured: AMD and Intel graphics, and the shipped profile.

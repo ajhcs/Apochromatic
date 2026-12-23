@@ -23,6 +23,9 @@ pub(crate) enum External {
     /// From the icon in the notification area, or Windows ending the app.
     #[cfg(windows)]
     Tray(apochromatic::tray::Event),
+    /// All that closed documents leave behind is freed, as far as it can be.
+    #[cfg(windows)]
+    Rested,
 }
 
 static EXTERNAL_EVENTS: Mutex<Option<UnboundedReceiver<External>>> = Mutex::new(None);
@@ -47,6 +50,10 @@ fn main() -> iced::Result {
     apochromatic::input::remember_interface_thread();
     let mut paths: Vec<PathBuf> = Vec::new();
     let mut options_done = false;
+    #[cfg(windows)]
+    let mut follows = None;
+    #[cfg(not(windows))]
+    let in_tray = false;
     for argument in std::env::args_os().skip(1) {
         if !options_done {
             match argument.to_str() {
@@ -68,6 +75,12 @@ fn main() -> iced::Result {
                     };
                     println!("Apochromatic {}{build}", env!("CARGO_PKG_VERSION"));
                     return Ok(());
+                }
+                // In place of the process that started this one.
+                #[cfg(windows)]
+                Some(option) if let Some(process) = apochromatic::successor::asked(option) => {
+                    follows = Some(process);
+                    continue;
                 }
                 Some("--") => {
                     options_done = true;
@@ -103,11 +116,28 @@ fn main() -> iced::Result {
     }
 
     #[cfg(windows)]
-    match instance::claim_or_forward(&instance::pipe_name(), &paths) {
+    let in_tray = follows.is_some();
+    #[cfg(windows)]
+    let role = if let Some(process) = follows {
+        apochromatic::successor::wait_for(process);
+        match instance::claim(&instance::pipe_name()) {
+            Ok(Some(listener)) => Ok(Role::Primary(listener)),
+            // Another launch was sooner, and is the app now. Without the
+            // pipe a second app would open for the next file.
+            Ok(None) | Err(_) => return Ok(()),
+        }
+    } else {
+        instance::claim_or_forward(&instance::pipe_name(), &paths)
+    };
+    #[cfg(windows)]
+    match role {
         Ok(Role::Forwarded) => return Ok(()),
         Ok(Role::Primary(listener)) => {
             let files = sender.clone();
-            listener.spawn(move |paths| files.unbounded_send(External::OpenPaths(paths)).is_ok());
+            listener.spawn(move |paths| {
+                !apochromatic::successor::leaving()
+                    && files.unbounded_send(External::OpenPaths(paths)).is_ok()
+            });
         }
         Err(error) => eprintln!("Apochromatic: running without single instance: {error}"),
     }
@@ -116,6 +146,8 @@ fn main() -> iced::Result {
     {
         let tray = sender.clone();
         apochromatic::tray::set_handler(move |event| send(&tray, External::Tray(event)));
+        let rest = sender.clone();
+        apochromatic::rest::set_handler(move || send(&rest, External::Rested));
     }
 
     // Files Finder and the Dock hand the app, which macOS sends to the
@@ -145,7 +177,7 @@ fn main() -> iced::Result {
     *EXTERNAL_EVENTS.lock().unwrap() = Some(receiver);
 
     iced::daemon(
-        move || app::Apochromatic::boot(paths.clone(), omarchy_dir.clone()),
+        move || app::Apochromatic::boot(paths.clone(), in_tray, omarchy_dir.clone()),
         app::Apochromatic::update,
         app::Apochromatic::view,
     )

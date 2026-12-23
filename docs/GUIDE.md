@@ -43,7 +43,7 @@ Use the sun or moon on the start screen to switch themes, or choose **System** i
 
 ## In the tray (Windows)
 
-Closing the last window leaves Apochromatic running, with an icon beside the taskbar clock and little memory in use. Click the icon for the start window, or right-click it for a menu to open or quit. The icon shows only while no window is open. Ctrl+Q always quits. To have the app end with its last window, turn off **Keep running in the tray after the last window closes** in Settings, under General.
+Closing the last window leaves Apochromatic running, with an icon beside the taskbar clock and little memory in use. Click the icon for the start window, or right-click it for a menu to open or quit. The icon shows only while no window is open. Ctrl+Q always quits. About ten seconds after the last document closed, the app in the tray restarts itself to give back the memory the document took; you may see the icon blink. To have the app end with its last window, turn off **Keep running in the tray after the last window closes** in Settings, under General.
 
 ## Keyboard shortcuts
 

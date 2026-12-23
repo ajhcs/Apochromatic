@@ -5,6 +5,7 @@
 //! is shared between them and kept for the next one.
 
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 /// How long after the window closes: threads of the document still end, and
@@ -17,12 +18,20 @@ const DRIVER_DONE: Duration = Duration::from_secs(8);
 /// Counts openings and closings, so that a rest that is over is given up.
 static TURN: AtomicU32 = AtomicU32::new(0);
 
+type Handler = Box<dyn Fn() + Send>;
+static HANDLER: Mutex<Option<Handler>> = Mutex::new(None);
+
+/// Calls `handler`, on a thread of its own, when a rest has freed all it can.
+pub fn set_handler(handler: impl Fn() + Send + 'static) {
+    *HANDLER.lock().unwrap_or_else(PoisonError::into_inner) = Some(Box::new(handler));
+}
+
 /// A document opens: nothing is freed for now.
 pub fn end() {
     TURN.fetch_add(1, Ordering::Relaxed);
 }
 
-/// No document is open anymore.
+/// No document is open anymore, or the last window without one has closed.
 pub fn begin() {
     let turn = TURN.fetch_add(1, Ordering::Relaxed) + 1;
     let resting = move || TURN.load(Ordering::Relaxed) == turn;
@@ -39,8 +48,12 @@ pub fn begin() {
             {
                 compact();
                 std::thread::sleep(DRIVER_DONE);
-                if resting() {
-                    compact();
+                if !resting() {
+                    return;
+                }
+                compact();
+                if let Some(handler) = &*HANDLER.lock().unwrap_or_else(PoisonError::into_inner) {
+                    handler();
                 }
             }
         });

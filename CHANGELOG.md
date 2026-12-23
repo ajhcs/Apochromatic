@@ -45,6 +45,12 @@ The first version of Apochromatic that sets out to open everything.
   hiding the toolbar and Settings are in the More menu, with their names.
 - The start window is plain, shows sooner and, on Windows, does not use
   the graphics card. The card is let go when the last document closes.
+- **An idle app takes a third of the memory or less on Windows**: 3 to 5 MB
+  for the start window instead of 14. A window keeps no second copy of its
+  picture, the installed fonts are listed when text needs one, and an app
+  left in the tray after documents were open starts itself anew, unseen.
+- Documents are drawn with Direct3D 12 on Windows, and with Vulkan where
+  that does not start.
 - On Windows a window draws its first frames on the CPU while the graphics
   driver loads, so it shows without waiting for it.
 - Large photos show a first picture at once and sharpen when they are

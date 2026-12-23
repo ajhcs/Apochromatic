@@ -35,6 +35,8 @@ pub mod rest;
 pub mod sheet;
 pub mod shortcuts;
 pub mod startup;
+#[cfg(windows)]
+pub mod successor;
 #[cfg(target_os = "macos")]
 pub mod title_bar_macos;
 #[cfg(windows)]

@@ -68,6 +68,9 @@ pub struct Apochromatic {
     pending_saves: usize,
     /// The app ends once those are written, windows open or not.
     quitting: bool,
+    /// Whether a document was open, which leaves memory behind.
+    #[cfg(windows)]
+    used: bool,
     /// Whether the system allows animations (its reduced motion setting).
     system_animations: bool,
     /// Whether the keyboard layout in use types right to left, if the
@@ -351,6 +354,9 @@ pub enum Message {
     /// The Markdown font's family, or empty for Apochromatic's own.
     DocumentFontSelected(String),
     VimModeToggled(bool),
+    /// The files taken last have had time to open.
+    #[cfg(windows)]
+    GiveWay,
     /// Only Windows has the switch.
     KeepInTrayToggled(bool),
     OpenReleases,
@@ -374,7 +380,13 @@ pub enum Message {
 }
 
 impl Apochromatic {
-    pub fn boot(paths: Vec<PathBuf>, omarchy_dir: Option<PathBuf>) -> (Self, Task<Message>) {
+    /// Opens the files, or the start window without any; `in_tray` opens
+    /// neither.
+    pub fn boot(
+        paths: Vec<PathBuf>,
+        in_tray: bool,
+        omarchy_dir: Option<PathBuf>,
+    ) -> (Self, Task<Message>) {
         apochromatic::startup::mark("event loop made");
         let settings_path = settings::default_path();
         let legacy = settings::legacy_path();
@@ -414,6 +426,8 @@ impl Apochromatic {
             theme: Theme::Light,
             pending_saves: 0,
             quitting: false,
+            #[cfg(windows)]
+            used: false,
             storage_drafts: Default::default(),
             storage_errors: Default::default(),
             default_app: None,
@@ -436,7 +450,11 @@ impl Apochromatic {
         apochromatic::tray::install();
         prev.reload_omarchy();
         apochromatic::startup::mark("settings read");
-        let task = prev.open_paths(paths);
+        let task = if in_tray {
+            prev.settle()
+        } else {
+            prev.open_paths(paths)
+        };
         apochromatic::startup::mark("windows asked for");
         let system = iced::system::theme().map(Message::SystemTheme);
         // The portal's own answer, in case it came after iced stopped
@@ -976,6 +994,21 @@ impl Apochromatic {
             Message::External(External::Drag(event)) => self.handle_drag(event),
             #[cfg(windows)]
             Message::External(External::Tray(event)) => self.tray_event(event),
+            #[cfg(windows)]
+            Message::External(External::Rested) => {
+                if !self.may_start_anew() {
+                    return Task::none();
+                }
+                apochromatic::successor::set_leaving(true);
+                Task::perform(
+                    apochromatic::image::editor::spawn(|| {
+                        std::thread::sleep(apochromatic::successor::LAST_FILES)
+                    }),
+                    |_| Message::GiveWay,
+                )
+            }
+            #[cfg(windows)]
+            Message::GiveWay => self.give_way(),
             Message::WindowOpened(id) => {
                 match self.windows.get(&id).map(|window| &window.content) {
                     Some(Content::Document(_)) => apochromatic::font_index::warm(),
@@ -1157,6 +1190,10 @@ impl Apochromatic {
                     && !self.windows.values().any(Window::is_document)
                 {
                     apochromatic::rest::begin();
+                    #[cfg(windows)]
+                    {
+                        self.used = true;
+                    }
                 }
                 let flush = closed.and_then(|window| match window.content {
                     Content::Document(Document {
@@ -1546,9 +1583,34 @@ impl Apochromatic {
         #[cfg(windows)]
         if next == Next::Tray {
             apochromatic::tray::show(true);
+            if self.used {
+                apochromatic::rest::begin();
+            }
             return Task::none();
         }
         quit()
+    }
+
+    /// Whether nothing but the icon in the notification area is left of the
+    /// app, after documents were open.
+    #[cfg(windows)]
+    fn may_start_anew(&self) -> bool {
+        self.used && self.windows.is_empty() && self.pending_saves == 0 && !self.quitting
+    }
+
+    /// Gives way to a fresh process, which takes less memory; see
+    /// `successor`.
+    #[cfg(windows)]
+    fn give_way(&self) -> Task<Message> {
+        use apochromatic::successor;
+        if self.may_start_anew() {
+            match successor::start() {
+                Ok(()) => return quit(),
+                Err(error) => log::warn!("cannot start anew: {error}"),
+            }
+        }
+        successor::set_leaving(false);
+        Task::none()
     }
 
     #[cfg(windows)]

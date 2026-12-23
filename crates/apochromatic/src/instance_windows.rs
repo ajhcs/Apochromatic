@@ -8,7 +8,7 @@
 use std::io::{self, Read, Write};
 use std::path::PathBuf;
 use std::sync::mpsc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use interprocess::local_socket::{GenericNamespaced, ListenerOptions, Stream, prelude::*};
 
@@ -18,6 +18,9 @@ const MAX_REQUEST: u32 = 1 << 20;
 /// keeps its pipe for as long as the graphics driver takes to let go, which
 /// can be many seconds, and never answers.
 const ANSWER_TIME: Duration = Duration::from_secs(1);
+/// How long a launch tries to take over from an app that is going.
+const TAKE_OVER: Duration = Duration::from_secs(2);
+const TRY_AGAIN: Duration = Duration::from_millis(20);
 
 pub enum Role {
     /// This process owns the pipe and should serve requests.
@@ -53,29 +56,40 @@ pub fn pipe_name() -> String {
 /// Becomes the primary instance, or hands `paths` to the running one.
 pub fn claim_or_forward(name: &str, paths: &[PathBuf]) -> io::Result<Role> {
     let request = encode(paths)?;
-    for _ in 0..2 {
-        let pipe = name.to_ns_name::<GenericNamespaced>()?;
-        match ListenerOptions::new().name(pipe).create_sync() {
-            Ok(listener) => return Ok(Role::Primary(Listener { listener })),
-            // Windows refuses a second pipe of the same name with "access
-            // is denied", other systems with "address in use".
-            Err(error)
-                if matches!(
-                    error.kind(),
-                    io::ErrorKind::AddrInUse | io::ErrorKind::PermissionDenied
-                ) =>
-            {
-                match forward_in_time(name, &request) {
-                    Ok(()) => return Ok(Role::Forwarded),
-                    // The owner may have just quit; try to take over.
-                    Err(error) if owner_is_gone(&error) => continue,
-                    Err(error) => return Err(error),
-                }
+    let end = Instant::now() + TAKE_OVER;
+    loop {
+        if let Some(listener) = claim(name)? {
+            return Ok(Role::Primary(listener));
+        }
+        match forward_in_time(name, &request) {
+            Ok(()) => return Ok(Role::Forwarded),
+            // The owner is quitting or has just quit; try to take over, or
+            // to reach who did.
+            Err(error) if owner_is_gone(&error) && Instant::now() < end => {
+                std::thread::sleep(TRY_AGAIN);
             }
             Err(error) => return Err(error),
         }
     }
-    Err(io::Error::other("instance pipe keeps changing hands"))
+}
+
+/// Becomes the primary instance, unless there is one.
+pub fn claim(name: &str) -> io::Result<Option<Listener>> {
+    let pipe = name.to_ns_name::<GenericNamespaced>()?;
+    match ListenerOptions::new().name(pipe).create_sync() {
+        Ok(listener) => Ok(Some(Listener { listener })),
+        // Windows refuses a second pipe of the same name with "access is
+        // denied", other systems with "address in use".
+        Err(error)
+            if matches!(
+                error.kind(),
+                io::ErrorKind::AddrInUse | io::ErrorKind::PermissionDenied
+            ) =>
+        {
+            Ok(None)
+        }
+        Err(error) => Err(error),
+    }
 }
 
 /// Whether the pipe went away, before or while it was asked.
@@ -235,6 +249,21 @@ mod tests {
         listener.spawn(|_| false);
         // An error, on which a launch goes on without the other instance.
         assert!(claim_or_forward(&name, &[PathBuf::from("a.pdf")]).is_err());
+    }
+
+    #[test]
+    fn a_launch_takes_over_from_an_app_that_goes() {
+        let name = format!("Apochromatic-test-going-{}", std::process::id());
+        let owner = claim(&name).unwrap().unwrap();
+        assert!(claim(&name).unwrap().is_none());
+        let launch = std::thread::spawn({
+            let name = name.clone();
+            move || claim_or_forward(&name, &[PathBuf::from("a.pdf")]).unwrap()
+        });
+        // Hears the launch and hangs up, as an app does that is going.
+        drop(owner.listener.accept().unwrap());
+        drop(owner);
+        assert!(matches!(launch.join().unwrap(), Role::Primary(_)));
     }
 
     #[test]
