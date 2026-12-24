@@ -13,7 +13,6 @@ use crate::graphics::compositor::{Display, Window};
 use crate::graphics::{self, Error, Settings, Shell};
 
 use std::fmt;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 use std::thread;
@@ -27,17 +26,6 @@ const DRIVER_TIME: Duration = Duration::from_secs(3);
 /// time load libraries, and drivers bring dozens: the window's own thread
 /// could be stuck behind them for 70 ms before it drew anything.
 const DRIVER_LATER: Duration = Duration::from_millis(150);
-
-/// Whether a window that will want the GPU is about to open.
-static EXPECTED: AtomicBool = AtomicBool::new(false);
-
-pub fn expect(expected: bool) {
-    EXPECTED.store(expected, Ordering::Relaxed);
-}
-
-pub fn is_expected() -> bool {
-    EXPECTED.load(Ordering::Relaxed)
-}
 
 /// The window a surface was made for, to make another one.
 pub type SharedWindow = Arc<dyn Window>;

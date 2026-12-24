@@ -12,6 +12,7 @@ use apochromatic::markdown::{self, MarkdownWindow};
 use apochromatic::pdf::window::{self as pdf_window, Effect, PdfWindow};
 use apochromatic::sheet::{self, SheetWindow};
 use apochromatic::shortcuts::{self, Action};
+use apochromatic::ui::smooth::Gpu;
 use apochromatic::ui::{Icon, component, style};
 use apochromatic::{dialog, omarchy, portal, ui};
 use apochromatic_store::settings::{self, Appearance, SYSTEM_LANGUAGE, Settings};
@@ -254,15 +255,24 @@ const DROPS_AFTER: std::time::Duration = std::time::Duration::from_millis(300);
 impl Content {
     /// Whether the window scrolls or zooms something. The start window and
     /// one that says a file cannot be opened do not.
-    fn wants_gpu(&self) -> bool {
-        match self {
-            Content::Start => false,
-            Content::Document(document) => {
-                document.pdf.is_some()
-                    || document.images.is_some()
-                    || document.markdown.is_some()
-                    || document.sheet.is_some()
-            }
+    fn gpu(&self) -> Gpu {
+        let Content::Document(document) = self else {
+            return Gpu::Never;
+        };
+        let measured = document.pdf.as_ref().is_some_and(|pdf| pdf.is_measured())
+            || document
+                .sheet
+                .as_ref()
+                .is_some_and(|sheet| sheet.is_measured());
+        let shown = document.pdf.is_some()
+            || document.images.is_some()
+            || document.markdown.is_some()
+            || document.sheet.is_some();
+        match shown {
+            // Nobody turns the wheel in a benchmark.
+            true if measured => Gpu::AtOnce,
+            true => Gpu::OnceMoved,
+            false => Gpu::Never,
         }
     }
 }
@@ -779,9 +789,6 @@ impl Apochromatic {
             Content::Start => Size::new(1024.0, 592.0),
             Content::Document(_) => Size::new(1060.0, 760.0),
         };
-        if content.wants_gpu() {
-            iced::Renderer::expect_primary();
-        }
         if matches!(content, Content::Document(_)) {
             apochromatic::rest::end();
         }
@@ -2017,10 +2024,7 @@ impl Apochromatic {
         } else {
             body
         };
-        ui::smooth::smooth(
-            stack![body, notice, drop, settings],
-            window.content.wants_gpu(),
-        )
+        ui::smooth::smooth(stack![body, notice, drop, settings], window.content.gpu())
     }
 
     /// Motion is on only when both the settings and the system allow it.

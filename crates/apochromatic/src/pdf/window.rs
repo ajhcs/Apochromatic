@@ -601,6 +601,11 @@ impl PdfWindow {
         self.slideshow.is_some()
     }
 
+    /// Whether this window was opened for a benchmark.
+    pub fn is_measured(&self) -> bool {
+        self.bench.is_some()
+    }
+
     /// Whether a benchmark wants a message on every frame.
     pub fn wants_frames(&self) -> bool {
         self.bench.as_ref().is_some_and(Bench::is_driving)

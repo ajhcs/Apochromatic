@@ -10,7 +10,9 @@ use iced::advanced::renderer;
 use iced::advanced::widget::{Operation, Tree, Widget, tree};
 use iced::advanced::{Clipboard, Shell, overlay};
 use iced::mouse::{self, Cursor, ScrollDelta};
-use iced::{Element, Event, Length, Point, Rectangle, Size, Theme, Vector, keyboard, window};
+use iced::{
+    Element, Event, Length, Point, Rectangle, Size, Theme, Vector, keyboard, touch, window,
+};
 
 use super::motion;
 
@@ -21,22 +23,34 @@ const LINE: f32 = 60.0;
 const TAU: f32 = 0.06;
 /// Frames longer than this (a stall) are cut short.
 const LONGEST_FRAME: f32 = 0.1;
+/// Pixels the pointer goes with a button held before that is a drag.
+const DRAG: f32 = 8.0;
+
+/// When a window goes over to the graphics card. Its driver takes far more
+/// memory than drawing a window that hardly changes without it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Gpu {
+    Never,
+    /// Once something in it is scrolled, zoomed or dragged.
+    OnceMoved,
+    /// As soon as the driver is there.
+    AtOnce,
+}
 
 pub struct Smooth<'a, Message> {
     content: Element<'a, Message>,
-    on_gpu: bool,
+    gpu: Gpu,
 }
 
-/// `content`, with mouse wheel scrolling inside it made smooth. `on_gpu` has
-/// its window drawn by the graphics card as soon as that is ready, which
-/// takes far more memory than drawing a window that hardly changes without.
+/// `content`, with mouse wheel scrolling inside it made smooth, in a window
+/// drawn by the graphics card when `gpu` says so.
 pub fn smooth<'a, Message: 'a>(
     content: impl Into<Element<'a, Message>>,
-    on_gpu: bool,
+    gpu: Gpu,
 ) -> Element<'a, Message> {
     Element::new(Smooth {
         content: content.into(),
-        on_gpu,
+        gpu,
     })
 }
 
@@ -48,6 +62,54 @@ struct State {
     at: Point,
     last: Option<Instant>,
     modifiers: keyboard::Modifiers,
+    moves: Moves,
+}
+
+/// Tells what makes a window draw frame after frame from a click or a key.
+#[derive(Debug, Default)]
+struct Moves {
+    /// Where a mouse button went down that is still held.
+    pressed: Option<Point>,
+    /// Whether anything moved so far.
+    seen: bool,
+}
+
+impl Moves {
+    fn hear(&mut self, event: &Event, pointer: Option<Point>) {
+        match event {
+            Event::Mouse(mouse::Event::ButtonPressed(_)) => self.pressed = pointer,
+            Event::Mouse(mouse::Event::ButtonReleased(_)) => self.pressed = None,
+            Event::Mouse(mouse::Event::CursorMoved { position }) => {
+                self.seen |= self
+                    .pressed
+                    .is_some_and(|pressed| pressed.distance(*position) > DRAG);
+            }
+            Event::Mouse(mouse::Event::WheelScrolled { .. })
+            | Event::Touch(touch::Event::FingerMoved { .. }) => self.seen = true,
+            Event::Keyboard(keyboard::Event::KeyPressed {
+                key, repeat: true, ..
+            }) => self.seen |= scrolls(key),
+            _ => {}
+        }
+    }
+}
+
+/// Whether holding `key` can scroll or zoom, also with vim's letters.
+fn scrolls(key: &keyboard::Key) -> bool {
+    use keyboard::key::Named;
+    matches!(
+        key,
+        keyboard::Key::Character(_)
+            | keyboard::Key::Named(
+                Named::ArrowUp
+                    | Named::ArrowDown
+                    | Named::ArrowLeft
+                    | Named::ArrowRight
+                    | Named::PageUp
+                    | Named::PageDown
+                    | Named::Space
+            )
+    )
 }
 
 /// Adds `add` to a remaining distance on one axis, starting over when the
@@ -122,6 +184,9 @@ impl<'a, Message: 'a> Widget<Message, Theme, iced::Renderer> for Smooth<'a, Mess
         viewport: &Rectangle,
     ) {
         let state = tree.state.downcast_mut::<State>();
+        if self.gpu == Gpu::OnceMoved {
+            state.moves.hear(event, cursor.position());
+        }
         match event {
             Event::Keyboard(keyboard::Event::ModifiersChanged(modifiers)) => {
                 state.modifiers = *modifiers;
@@ -215,7 +280,12 @@ impl<'a, Message: 'a> Widget<Message, Theme, iced::Renderer> for Smooth<'a, Mess
         cursor: Cursor,
         viewport: &Rectangle,
     ) {
-        if self.on_gpu {
+        let wanted = match self.gpu {
+            Gpu::Never => false,
+            Gpu::OnceMoved => tree.state.downcast_ref::<State>().moves.seen,
+            Gpu::AtOnce => true,
+        };
+        if wanted {
             renderer.want_primary();
         }
         self.content.as_widget().draw(
@@ -266,7 +336,77 @@ impl<'a, Message: 'a> Widget<Message, Theme, iced::Renderer> for Smooth<'a, Mess
 
 #[cfg(test)]
 mod tests {
-    use super::gather;
+    use super::*;
+
+    fn moved(events: &[(Event, Point)]) -> bool {
+        let mut moves = Moves::default();
+        for (event, pointer) in events {
+            moves.hear(event, Some(*pointer));
+        }
+        moves.seen
+    }
+
+    fn at(x: f32) -> (Event, Point) {
+        let position = Point::new(x, 0.0);
+        (
+            Event::Mouse(mouse::Event::CursorMoved { position }),
+            position,
+        )
+    }
+
+    fn button(down: bool, x: f32) -> (Event, Point) {
+        let button = mouse::Button::Left;
+        let event = if down {
+            mouse::Event::ButtonPressed(button)
+        } else {
+            mouse::Event::ButtonReleased(button)
+        };
+        (Event::Mouse(event), Point::new(x, 0.0))
+    }
+
+    fn key(key: keyboard::Key, repeat: bool) -> (Event, Point) {
+        let event = Event::Keyboard(keyboard::Event::KeyPressed {
+            modified_key: key.clone(),
+            key,
+            physical_key: keyboard::key::Physical::Unidentified(
+                keyboard::key::NativeCode::Unidentified,
+            ),
+            location: keyboard::Location::Standard,
+            modifiers: keyboard::Modifiers::empty(),
+            text: None,
+            repeat,
+        });
+        (event, Point::ORIGIN)
+    }
+
+    #[test]
+    fn looking_around_and_clicking_moves_nothing() {
+        assert!(!moved(&[at(0.0), at(500.0)]));
+        assert!(!moved(&[
+            button(true, 5.0),
+            at(9.0),
+            button(false, 9.0),
+            at(300.0)
+        ]));
+        let page_down = keyboard::Key::Named(keyboard::key::Named::PageDown);
+        assert!(!moved(&[key(page_down, false)]));
+        // Held for a shortcut, a modifier repeats like any key.
+        let control = keyboard::Key::Named(keyboard::key::Named::Control);
+        assert!(!moved(&[key(control, true)]));
+    }
+
+    #[test]
+    fn a_wheel_a_drag_and_a_held_key_move() {
+        let delta = ScrollDelta::Pixels { x: 0.0, y: -2.0 };
+        let wheel = Event::Mouse(mouse::Event::WheelScrolled { delta });
+        assert!(moved(&[(wheel, Point::ORIGIN)]));
+        assert!(moved(&[button(true, 5.0), at(9.0), at(40.0)]));
+        assert!(moved(&[key(
+            keyboard::Key::Named(keyboard::key::Named::PageDown),
+            true
+        )]));
+        assert!(moved(&[key(keyboard::Key::Character("j".into()), true)]));
+    }
 
     #[test]
     fn notches_add_up_and_a_turn_back_starts_over() {
