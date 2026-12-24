@@ -8341,26 +8341,14 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/scramble-ui-aee5b74/vendor/iced_graphics\" \"cargo/vendor/iced_graphics\""
-        ]
-    },
-    {
-        "type": "shell",
-        "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/scramble-ui-aee5b74/vendor/iced_wgpu\" \"cargo/vendor/iced_wgpu\""
-        ]
-    },
-    {
-        "type": "shell",
-        "commands": [
             "cp -r --reflink=auto \"flatpak-cargo/git/scramble-ui-aee5b74/vendor/iced_widget\" \"cargo/vendor/iced_widget\""
         ]
     },
     {
-        "type": "shell",
-        "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/scramble-ui-aee5b74/.\" \"cargo/vendor/scramble-ui\""
-        ]
+        "type": "inline",
+        "contents": "{\"package\": null, \"files\": {}}",
+        "dest": "cargo/vendor/iced_widget",
+        "dest-filename": ".cargo-checksum.json"
     },
     {
         "type": "inline",

@@ -63,7 +63,7 @@ Time until the file is sharp on screen, in milliseconds, on a Windows 11 laptop.
 
 - **Large files.** A 45-megapixel JPEG has its first picture after 41 ms of decoding. The first rows of a 1.6 GB CSV come from its first 64 KB, and all 26 million rows can be scrolled after 0.7 s.
 - **Camera RAW.** The camera's own picture shows first: 31 ms for a Canon CR2, 33 ms for a Nikon NEF.
-- **Memory.** On Windows the start window takes 3 to 5 MB, as Task Manager counts it, whatever its size, and the app in the tray 2 to 5. With a small document open it is 75 to 90 MB, most of it the graphics driver.
+- **Memory.** On Windows the start window takes 3 to 5 MB, as Task Manager counts it, whatever its size, and the app in the tray 2 to 5. A start window that stays open after documents were closed keeps 10 to 16 MB. With a small document open it is 75 to 90 MB, most of it the graphics driver.
 
 The laptop has an i9-14900HX and an RTX 4070, so other computers will differ. [How we measure, and what is still slow](docs/PREVIEW-PERFORMANCE.md#launch-to-first-picture).
 
@@ -75,9 +75,20 @@ The laptop has an i9-14900HX and an RTX 4070, so other computers will differ. [H
 - **Light on your computer.** An idle window draws nothing. On Windows, the start window does not use the graphics card at all.
 - **Yours to read in.** Light and dark themes, right-to-left layouts, keyboard shortcuts and 38 languages.
 
-## Try it
+## Install
 
-[Build Apochromatic](docs/BUILDING.md) for your platform. Drop a file into the window or choose **Try markup** to experiment on a sample PDF. You can annotate and sign PDFs, crop and convert images, and edit Markdown and text.
+Get the file for your computer from the [latest release](https://github.com/ajhcs/Apochromatic/releases/latest).
+
+| System | File |
+| --- | --- |
+| **Windows** 10 and 11 | `x64.msi`, or `arm64.msi` for ARM. The `windows.zip` files run without installing |
+| **Linux** | `.deb`, `.rpm`, `.AppImage`, `.flatpak` or `.tar.gz`, for x86_64 and ARM64. RISC-V has no AppImage or Flatpak |
+
+The files are not signed yet, so Windows warns about an unknown publisher the first time: choose **More info**, then **Run anyway**. `SHA256SUMS` in the release has the checksums.
+
+There is no download for **macOS** yet. [Build it yourself](docs/BUILDING.md#macos) there, or on any system.
+
+Drop a file into the window or choose **Try markup** to experiment on a sample PDF. You can annotate and sign PDFs, crop and convert images, and edit Markdown and text.
 
 PDF, image, and text edits save in place, a moment after you stop. The original is kept in the version folder before the first change. Keep your own copy of important files.
 

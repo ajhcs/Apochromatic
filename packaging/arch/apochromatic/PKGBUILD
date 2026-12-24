@@ -1,6 +1,6 @@
 # Maintainer: ajhcs <https://github.com/ajhcs>
 pkgname=apochromatic
-pkgver=2.5.0
+pkgver=2.7.0
 pkgrel=1
 pkgdesc='Universal file viewer for documents, slides, spreadsheets, books and images'
 arch=('x86_64' 'aarch64' 'riscv64')

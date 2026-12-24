@@ -37,6 +37,7 @@ Portions of this software are copyright The FreeType Project
 | [scramble-ui](https://github.com/scrambletools/scramble-ui) | MIT OR Apache-2.0 | local copy of the controls and desktop integration shared by Scramble Tools apps, drawn flat |
 | [iced_widget](https://github.com/iced-rs/iced) | MIT | with right to left text input patches, from scramble-ui's vendor/ |
 | [iced_graphics](https://github.com/iced-rs/iced) | MIT | local copy with Scramble UI changes, and long texts shaped only near the view |
+| [cosmic-text](https://github.com/pop-os/cosmic-text) | MIT OR Apache-2.0 | local copy that lists the installed fonts once text needs one, see vendor/PATCHES.md |
 | [iced_renderer](https://github.com/iced-rs/iced) | MIT | local copy that draws on the CPU until the graphics driver has loaded |
 | [iced_tiny_skia](https://github.com/iced-rs/iced) | MIT | local copy with faster pictures and shadows kept to the part being drawn |
 | [iced_wgpu](https://github.com/iced-rs/iced) | MIT | local copy with Scramble UI changes that uses less memory after pictures are uploaded |

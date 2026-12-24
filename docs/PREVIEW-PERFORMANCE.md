@@ -391,8 +391,9 @@ After a document closed, 12 s later, with the start window open:
 
 One process opened these in turn, a single run, and "before" had others in between.
 
-* **NVIDIA's Vulkan driver never leaves a process.** In a program that only makes a device and drops everything again, 13 to 32 MB stay. Its Direct3D 12 driver does leave, so Direct3D is now tried first. It frees its memory 6 to 8 s after the last document; a reading before that is far too high.
+* **NVIDIA's Vulkan driver never leaves a process.** In a program that only makes a device and drops everything again, 13 to 32 MB stay. Its Direct3D 12 driver does leave, so Direct3D is now tried first. It frees its memory 6 to 8 s after the last document; a reading before that is far too high. Sometimes it takes longer: 3 of 31 readings after 12 s were some 20 MB higher, and none of 16 after 30 s.
+* **Direct3D scrolls as fast and zooms slower.** In a PDF of 1,243 pages, three runs each, a scrolled frame took 6 ms with both, as fast as the screen goes. A zoomed one took 9.4 to 11.2 ms with Direct3D and 5.8 to 8.3 with Vulkan.
 * **Threads and fonts shared between documents** are let go 2 s after the last one closes.
 * **What is left lies scattered over the heap**, and no process can clean that up from within. So an app that has only its icon in the tray left, 10 s after a document closed, starts a fresh process and ends. That one takes 2.5 MB. `crates/apochromatic/src/successor.rs` tells how no file gets lost on the way.
 
-`scripts/idle-memory.py` measures all this without showing a window; give it `--idle 12` or more with `--steps`. Not measured: AMD and Intel graphics, and the shipped profile.
+`scripts/idle-memory.py` measures all this without showing a window; give it `--idle 12` or more with `--steps`, whose last line is the fresh process in the tray. Not measured: AMD and Intel graphics, and the shipped profile.

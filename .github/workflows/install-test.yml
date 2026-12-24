@@ -24,7 +24,7 @@ jobs:
   windows:
     # A clean Windows Server 2025 container on the Windows Server 2025
     # runner: the same build, so it runs without a virtual machine.
-    if: ${{ inputs.release || inputs.only == 'all' || inputs.only == 'windows' }}
+    if: ${{ inputs.release || inputs.only == 'all' || inputs.only == 'release' || inputs.only == 'windows' }}
     runs-on: windows-2025
     steps:
       - uses: actions/checkout@v4
@@ -68,7 +68,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "The install test failed" }
 
   linux:
-    if: ${{ inputs.release || inputs.only == 'all' || inputs.only == 'linux' || inputs.only == 'flatpak' }}
+    if: ${{ inputs.release || inputs.only == 'all' || inputs.only == 'release' || inputs.only == 'linux' || inputs.only == 'flatpak' }}
     strategy:
       fail-fast: false
       matrix:
@@ -99,7 +99,7 @@ jobs:
           skip=false
           if [ -z "${{ inputs.release }}" ]; then
             case "${{ inputs.only }}:${{ matrix.kind }}" in
-              all:*|linux:deb|linux:rpm|linux:appimage|linux:tarball|flatpak:flatpak) ;;
+              all:*|release:*|linux:deb|linux:rpm|linux:appimage|linux:tarball|flatpak:flatpak) ;;
               *) skip=true ;;
             esac
           fi
@@ -128,7 +128,7 @@ jobs:
     # GitHub's macOS runners come with Homebrew, so the check is that Apochromatic
     # links nothing outside the app and the system, rather than a clean
     # Mac. The Intel app starts under Rosetta.
-    if: ${{ inputs.release || inputs.only == 'all' || inputs.only == 'macos' }}
+    if: ${{ inputs.only == 'all' || inputs.only == 'macos' }}
     strategy:
       fail-fast: false
       matrix:

@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Checks that packaging/flatpak/cargo-sources.json lists every crate in
-Cargo.lock at the same version, so the Flatpak's offline build finds them.
+Cargo.lock at the same version, so the Flatpak's offline build finds them,
+and that crates from Git get the checksum file Cargo wants beside each.
 
 Regenerate the list with flatpak-builder-tools' flatpak-cargo-generator.py
 when this fails (see docs/RELEASING.md)."""
 import json
+import re
 import sys
 import tomllib
 from pathlib import Path
@@ -25,5 +27,29 @@ if missing:
     for crate in missing:
         print(f"  {crate}", file=sys.stderr)
     print("Regenerate it with flatpak-cargo-generator.py (docs/RELEASING.md).", file=sys.stderr)
+    sys.exit(1)
+
+copied = {
+    match.group(1)
+    for entry in sources
+    for command in entry.get("commands", [])
+    if (match := re.search(r'"cargo/vendor/([^"/]+)"$', command))
+}
+from_git = {
+    package["name"]
+    for package in lock["package"]
+    if package.get("source", "").startswith("git+")
+}
+summed = {
+    entry["dest"].rsplit("/", 1)[-1]
+    for entry in sources
+    if entry.get("dest-filename") == ".cargo-checksum.json"
+}
+if copied != from_git or from_git - summed:
+    print(
+        f"cargo-sources.json copies {sorted(copied)} from Git and has checksum files for"
+        f" {sorted(copied & summed)}, but Cargo.lock takes {sorted(from_git)} from there.",
+        file=sys.stderr,
+    )
     sys.exit(1)
 print(f"cargo-sources.json lists all {len(listed)} crates the Flatpak build needs")
