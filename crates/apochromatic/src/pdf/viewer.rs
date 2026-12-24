@@ -1662,6 +1662,36 @@ mod tests {
         let _ = viewer.update(PdfMessage::PreviewReady(page, Some(picture())));
     }
 
+    #[test]
+    fn a_long_copy_parses_each_page_once() {
+        let mut viewer = viewer(60);
+        (viewer.scale_known, viewer.view_known) = (true, true);
+        viewer.selection = Some(across(0, 59));
+        let _ = viewer.copy_selection();
+        assert!(viewer.pending_copy && viewer.displays_requested.contains(&40));
+        let page = Some(SharedDisplay(Arc::new(Blank)));
+        let _ = viewer.update(PdfMessage::DisplayReady(40, page));
+        assert!(!viewer.displays.contains_key(&40), "far from the view");
+        assert!(viewer.texts_requested.contains(&40));
+        let text = PageText::new(&Default::default(), PAGE);
+        let _ = viewer.update(PdfMessage::TextReady(5, Some(Arc::new(text))));
+        assert!(!viewer.displays_requested.contains(&40), "asked for again");
+    }
+
+    fn across(first: usize, last: usize) -> TextSelection {
+        TextSelection {
+            anchor: selection::End {
+                page: first,
+                place: selection::Place::Start,
+            },
+            focus: selection::End {
+                page: last,
+                place: selection::Place::End,
+            },
+            granularity: Granularity::Character,
+        }
+    }
+
     /// A tile of `page`, drawn at `scale`.
     fn draw(viewer: &mut PdfViewer, page: usize, scale: u32) -> TileKey {
         let key = TileKey {
