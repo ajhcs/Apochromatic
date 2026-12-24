@@ -541,6 +541,28 @@ impl PdfWindow {
             );
         }
 
+        if !self.image_mode && self.mark_count() > 0 {
+            let label = crate::fl!("markup-copy-marks");
+            let named = ui::font::measure(&label, Type::LabelLarge).ceil() + 32.;
+            // With its name while there is room, as what marks are for.
+            if width >= 760. + named {
+                bar.push(
+                    ui::button(ButtonKind::Plain, label)
+                        .width(named)
+                        .on_press(Message::CopyMarks)
+                        .into(),
+                    named,
+                    Priority::Page,
+                );
+            } else {
+                bar.tool(
+                    Command::new(Icon::ContentCopy, label, Some(Message::CopyMarks))
+                        .untold(self.menu.is_some()),
+                    Priority::Page,
+                );
+            }
+        }
+
         bar.actions();
         let selected = viewer
             .selected_annotation()

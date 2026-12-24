@@ -18,6 +18,7 @@ use crate::dialog;
 use crate::i18n::Describe;
 use crate::image::editor::spawn;
 use crate::pdf::layout;
+use crate::pdf::marks;
 use crate::pdf::markup::{Shape, Tool};
 use crate::pdf::notation::Notation;
 use crate::pdf::signature;
@@ -640,6 +641,27 @@ impl PdfWindow {
         })
     }
 
+    /// How many marks there are to copy, from the notes list.
+    fn mark_count(&self) -> usize {
+        (self.notes.iter())
+            .flat_map(|(_, annotations)| annotations)
+            .filter(|annotation| marks::is_mark(annotation))
+            .count()
+    }
+
+    /// Puts every mark into one message on the clipboard, with the note
+    /// being typed.
+    pub(super) fn copy_marks(&mut self) -> Task<Message> {
+        // Sent to the document first, so what is read back has it.
+        let commit = self.viewer_update(PdfMessage::Editing(EditMessage::CommitText));
+        let State::Ready(viewer) = &self.state else {
+            return commit;
+        };
+        let file = self.path.file_name().unwrap_or_default();
+        let gathered = viewer.gather_marks(file.to_string_lossy().into_owned());
+        Task::batch([commit, Task::perform(gathered, Message::MarksCopied)])
+    }
+
     pub(super) fn markup_toolbar<'a>(&'a self, viewer: &'a PdfViewer) -> Element<'a, Message> {
         component::secondary_toolbar(
             iced::widget::responsive(move |size| self.markup_bar_at(viewer, size.width)),
@@ -785,12 +807,26 @@ impl PdfWindow {
                 return Some(stack![placed(field.into(), at), placed(text_run_bar(), bar)].into());
             }
             return Some(placed(
-                note_card(editor, edit.page, annotation),
-                notes::card_position(
-                    viewer,
-                    origin,
-                    crate::pdf::markup::frame(annotation).width() * scale,
-                ),
+                note_card(editor, &edit.about, annotation),
+                if crate::pdf::marks::takes_note(annotation) {
+                    let page = viewer.info.page_sizes.get(edit.page)?;
+                    let left = to_view(edit.page, apochromatic_pdf::geometry::Point::default())?.0;
+                    notes::card_beside(
+                        (viewer.view.width, viewer.view.height),
+                        iced::Rectangle::new(
+                            origin.into(),
+                            iced::Size::new(annotation.rect.width(), annotation.rect.height())
+                                * scale,
+                        ),
+                        (left, left + page.width * scale),
+                    )
+                } else {
+                    notes::card_position(
+                        viewer,
+                        origin,
+                        crate::pdf::markup::frame(annotation).width() * scale,
+                    )
+                },
             ));
         }
         if let Some(edit) = &viewer.edit.field {

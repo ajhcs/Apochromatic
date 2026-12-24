@@ -69,6 +69,15 @@ markup-tool-redact = Redact
 # A short button next to the Redact tool; its tooltip is markup-apply-redactions.
 markup-apply = Apply
 markup-apply-redactions = Apply redactions
+# A button that copies every mark and note, with the words each is about, as
+# instructions to paste to an AI model.
+markup-copy-marks = Copy marks
+markup-marks-copied = { $count ->
+    [one] Copied { $count } mark
+   *[other] Copied { $count } marks
+}
+markup-no-marks = There are no marks to copy
+markup-marks-failed = The marks could not be read
 markup-shape-style = Shape style
 markup-border-color = Border color
 markup-fill-color = Fill color

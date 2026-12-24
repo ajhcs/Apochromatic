@@ -108,6 +108,26 @@ fn gpu_previews() {
     }
     shots.both(pdf, "note", None);
 
+    // A mark opens its note, which goes along with the words when copied.
+    tell(&mut shots, Edit(EditMessage::Deselect));
+    for action in [
+        Edit(EditMessage::SetTool(Tool::Notation(
+            apochromatic::pdf::notation::Notation::Circle,
+        ))),
+        Viewer(PdfMessage::Press {
+            x: 560.,
+            y: 250.,
+            clicks: 1,
+        }),
+        Viewer(PdfMessage::Drag { x: 640., y: 275. }),
+        Viewer(PdfMessage::Release { x: 640., y: 275. }),
+    ] {
+        tell(&mut shots, action);
+    }
+    shots.both(pdf, "mark", None);
+    tell(&mut shots, pdf_window::Message::CopyMarks);
+    shots.both(pdf, "marks-copied", None);
+
     let table = samples.path().join("Planets.csv");
     let mut rows = String::from("Planet,Moons,Day (h),Distance (AU),Seen on\n");
     for index in 0..60 {

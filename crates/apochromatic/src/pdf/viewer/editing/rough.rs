@@ -71,12 +71,13 @@ impl PdfViewer {
         if let Some((page, rect)) = self.edit.area.take() {
             self.selection = None;
             let mark = kind.annotation(rect, self.edit.style, next_seed());
-            return self.add(page, mark, None, false);
+            return self.add(page, mark, None, true);
         }
         let Some(selection) = self.selection else {
             return Task::none();
         };
         let mut tasks = Vec::new();
+        let last = *selection.pages().end();
         for page in selection.pages() {
             let (Some(range), Some(text)) = (self.page_selection(page), self.texts.get(&page))
             else {
@@ -84,7 +85,7 @@ impl PdfViewer {
             };
             let lines = text.rects(range).into_iter();
             if let Some(mark) = for_lines(kind, lines, self.edit.style, next_seed()) {
-                tasks.push(self.add(page, mark, None, false));
+                tasks.push(self.add(page, mark, None, page == last));
             }
         }
         self.selection = None;

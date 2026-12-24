@@ -9,6 +9,7 @@ Open a file with **Ctrl+O** (**⌘O** on Mac) or drop it into the window. The sh
 - **PDFs.** Use the sidebar for thumbnails, bookmarks, and the table of contents. Search a document, fill out a form, sign it, or drag thumbnails to rearrange pages. Select several pages to copy, rotate, or export them together. Applying a redaction permanently removes the selected content.
 - **Selecting text.** Drag over text to select it, across pages if you like. The selection stays in its column, takes fractions and other math as a whole, and leaves out watermarks and page stamps. Two clicks select a word, three a line and four a paragraph, and a drag after them goes on by as much. Hold Shift and click to extend a selection, or move its end with the arrow keys. Copied text comes out in paragraphs, with the words that were divided at the end of a line whole again. Equations come out on one line, in the linear notation that Word uses for typing equations: `(a + b)/c`, `√(x² + 1)`, `∑_(k=1)^n`. The rows of a matrix are apart by semicolons: `(0 1; 1 0)`.
 - **Markup.** Choose **Markup** and open **Mark** to underline, circle, box, highlight, strike through, cross out, or bracket a passage. Drag over the page or start with a text selection. Hand-drawn marks are editable PDF ink. Image markup is drawn into the exported pixels.
+- **Marks as instructions.** In a PDF, a note opens as soon as you mark something, with the words it understood at the top. Say what should change, or carry on and leave it empty. Escape closes it, and a double click or Enter on a mark opens it again. **Copy marks** puts every mark and note into one numbered message to paste to an AI model: the page, the words marked, the words before and after them, and your note. Part of an equation comes with the whole of it. A mark on a picture or a scan without text gives its place on the page. Nothing is sent anywhere.
 - **Images.** Open several photos together to browse them in the sidebar. Crop, resize, adjust color, and export to another format. HEIC and AVIF need libheif. Camera RAW support depends on the camera models supported by [rawler](https://github.com/dnglab/dnglab).
 - **Text and Markdown.** Find text, edit source files, or work in a formatted Markdown view. reStructuredText and AsciiDoc files open laid out, with their source to edit a step away; TeX files open as source, with their headings as contents. Choose the editor font and enable Vim motions in Settings.
 - **Web pages.** An HTML file opens as pages. **Edit source** turns the window to its text, to edit it as before, and back to the pages.
@@ -60,6 +61,7 @@ lists each shortcut too.
 | Bookmark page | Ctrl+D |
 | Sidebar controls for hide, thumbnails, contents, highlights and notes, bookmarks | Ctrl+Alt+1, 2, 3, 4, 5 |
 | Show markup toolbar (PDFs and images) | Ctrl+Shift+A |
+| Copy marks and notes as instructions (PDFs) | Ctrl+Shift+M |
 | Delete the selected annotation or pages | Delete |
 | Paste an image or text from the clipboard | Ctrl+V |
 | Copy, paste pages (after clicking a thumbnail) | Ctrl+C, Ctrl+V |
@@ -109,7 +111,7 @@ character or one of `Esc`, `Enter`, `Tab`, `Space`, `Backspace`,
 open, close-window, quit, settings, print, full-screen, slideshow,
 copy, paste, select-all, find, find-next, find-previous, zoom-in,
 zoom-out, actual-size, zoom-to-fit, hide-sidebar, thumbnails, contents,
-notes, bookmarks, markup, bookmark, go-to-page, rotate-left,
+notes, bookmarks, markup, copy-marks, bookmark, go-to-page, rotate-left,
 rotate-right, crop, undo, redo, adjust-color, inspector, export,
 next-page, previous-page, first-page, last-page.
 
