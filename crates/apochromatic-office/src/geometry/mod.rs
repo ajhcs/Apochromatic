@@ -248,7 +248,7 @@ impl<'a> Env<'a> {
         }
         let divide = |prefix: &str, base: f64| -> Option<f64> {
             let count: f64 = name.strip_prefix(prefix)?.parse().ok()?;
-            (count > 0.0).then(|| base / count)
+            (count > 0.0).then_some(base / count)
         };
         if let Some(value) = divide("wd", w)
             .or_else(|| divide("hd", h))
@@ -264,7 +264,7 @@ impl<'a> Env<'a> {
             name[..at].parse().ok()?
         };
         let parts: f64 = name[at + 2..].parse().ok()?;
-        (parts > 0.0).then(|| times * 21_600_000.0 / parts)
+        (parts > 0.0).then_some(times * 21_600_000.0 / parts)
     }
 
     fn run(&self, op: Op, args: [&str; 3]) -> f64 {

@@ -419,7 +419,7 @@ fn distance(a: Point, b: Point) -> f32 {
 fn unit(from: Point, to: Point) -> Option<(f32, f32)> {
     let (dx, dy) = (to.x - from.x, to.y - from.y);
     let length = dx.hypot(dy);
-    (length > 1e-5).then(|| (dx / length, dy / length))
+    (length > 1e-5).then_some((dx / length, dy / length))
 }
 
 /// The path with each end that has a filled head pulled back.
