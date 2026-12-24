@@ -20,6 +20,7 @@ mod psd;
 #[cfg(feature = "raw")]
 mod raw;
 pub mod svg;
+pub mod threads;
 mod tiff_meta;
 pub mod tone;
 pub mod xmp;

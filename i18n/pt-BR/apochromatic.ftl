@@ -1022,3 +1022,6 @@ menu-zoom = Zoom
 menu-bring-all-to-front = Trazer Todas para a Frente
 
 settings-tab-general = Geral
+settings-tray = Continuar na área de notificação após fechar a última janela
+settings-tray-note = O ícone ao lado do relógio da barra de tarefas abre uma janela ou encerra o aplicativo. Ele só aparece quando não há janelas abertas.
+tray-open = Abrir Apochromatic

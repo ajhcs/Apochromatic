@@ -22,7 +22,7 @@ use windows_sys::Win32::Foundation::{
 };
 use windows_sys::Win32::Graphics::Gdi::{
     GetMonitorInfoW, MonitorFromRect, MonitorFromWindow, RedrawWindow, ScreenToClient,
-    ValidateRect, MONITORINFO, MONITOR_DEFAULTTONULL, RDW_INTERNALPAINT, SC_SCREENSAVE,
+    ValidateRect, MONITORINFO, MONITOR_DEFAULTTONULL, RDW_INTERNALPAINT, RDW_INVALIDATE, SC_SCREENSAVE,
 };
 use windows_sys::Win32::System::Ole::RevokeDragDrop;
 use windows_sys::Win32::System::Threading::{
@@ -380,7 +380,11 @@ impl<T: 'static> EventLoop<T> {
         // `MsgWaitForMultipleObjectsEx`.
         //
         runner.prepare_wait();
-        wait_for_messages_impl(&mut self.high_resolution_timer, runner.control_flow(), timeout);
+        // Apochromatic: the app can have decided to exit just now, and without a window there may be
+        // no further message to end the wait.
+        if self.window_target.p.exit_code().is_none() {
+            wait_for_messages_impl(&mut self.high_resolution_timer, runner.control_flow(), timeout);
+        }
         // Before we potentially exit, make sure to consistently emit an event for the wake up
         runner.wakeup();
     }
@@ -1300,7 +1304,10 @@ unsafe fn public_window_callback_inner(
                     hidden::post_redraw(window);
                 }
             } else if std::mem::take(&mut userdata.window_state_lock().redraw_requested) {
-                unsafe { RedrawWindow(window, ptr::null(), 0, RDW_INTERNALPAINT) };
+                // Apochromatic: `DefWindowProcW` just forgot which part had to be painted. The
+                // renderer asks for that part, so a paint put off names all of the window.
+                let all = if buffered { RDW_INVALIDATE } else { 0 };
+                unsafe { RedrawWindow(window, ptr::null(), 0, RDW_INTERNALPAINT | all) };
             }
         },
         WM_WINDOWPOSCHANGING => {
@@ -2538,6 +2545,10 @@ unsafe extern "system" fn thread_event_target_callback(
 
             unsafe { DefWindowProcW(window, msg, wparam, lparam) }
         },
+
+        // Apochromatic: an installer and `taskkill` close every window of an app, and without this
+        // one the loop would go on deaf to its own events.
+        WM_CLOSE => 0,
 
         _ if msg == USER_EVENT_MSG_ID.get() => {
             // synthesis a placeholder UserEvent, so that if the callback is

@@ -9,11 +9,11 @@
 
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard, OnceLock, PoisonError};
 
 use iced::Font;
 use iced::advanced::graphics::text::cosmic_text::fontdb;
-use iced::advanced::graphics::text::font_system;
+use iced::advanced::graphics::text::{font_system, read_installed};
 use iced::font::{Family, Stretch, Style as Slant, Weight};
 
 use super::text::{self, Advances};
@@ -23,6 +23,19 @@ use crate::ui::font::TEXT;
 const KEPT: usize = 256;
 /// A line of the usual text of a workbook, 11 points, is 20 pixels.
 const MOST_LINE: f32 = 20.0 * 72.0 / (11.0 * 96.0);
+
+/// The faces found for a name, bold and italic, with the font book's number.
+type Known = HashMap<(Arc<str>, bool, bool), (u64, Arc<Typeface>)>;
+
+fn known() -> MutexGuard<'static, Known> {
+    static KNOWN: LazyLock<Mutex<Known>> = LazyLock::new(Mutex::default);
+    KNOWN.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Forgets the faces found so far, for when no workbook is open.
+pub fn release() {
+    *known() = Known::new();
+}
 
 /// The advances of a face: the interface's are there once for the program.
 enum Measured {
@@ -75,14 +88,6 @@ impl Typeface {
     /// The installed face for a font named in a file, or the closest to it.
     /// It may read font files, so it is not for the thread that draws.
     pub fn named(name: &Arc<str>, bold: bool, italic: bool) -> Arc<Self> {
-        type Known = HashMap<(Arc<str>, bool, bool), (u64, Arc<Typeface>)>;
-        static KNOWN: OnceLock<Mutex<Known>> = OnceLock::new();
-        let known = || {
-            KNOWN
-                .get_or_init(Mutex::default)
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-        };
         let key = (Arc::clone(name), bold, italic);
         if let Some((_, face)) = known().get(&key) {
             return Arc::clone(face);
@@ -167,17 +172,19 @@ fn slant(italic: bool) -> Slant {
 /// face lacks where it cannot be the same. The last is whether it is the very
 /// face, and not one of nearly the same weight.
 fn listed(face: &apochromatic_fonts::Face, bold: bool) -> Option<(Font, Option<Font>, bool)> {
+    // Read first, so that the window can draw meanwhile.
+    read_installed();
     let mut fonts = font_system()
         .write()
         .unwrap_or_else(PoisonError::into_inner);
     let named = |info: &&fontdb::FaceInfo| {
         !face.postscript.is_empty() && info.post_script_name == face.postscript
     };
-    if !fonts.raw().db().faces().any(|info| named(&info)) {
+    if !fonts.installed().faces().any(|info| named(&info)) {
         // Fonts Office fetched for itself are not in the system's folders.
         fonts.load_font(Cow::Borrowed(face.installed_data()?));
     }
-    let db = fonts.raw().db();
+    let db = fonts.installed();
     let found = db.faces().find(named)?;
     let family = &found.families.first()?.0;
     let siblings = || {

@@ -44,6 +44,7 @@ The readers for Word, PowerPoint, Excel, Pages, Keynote, Numbers and data files 
 | [pulldown-cmark](https://github.com/pulldown-cmark/pulldown-cmark), [syntect](https://github.com/trishume/syntect) | Markdown, and the colors of code | Raph Levien, Marcus Klaas de Vries · MIT; Tristan Hume · MIT |
 | [bat](https://github.com/sharkdp/bat), [two-face](https://github.com/CosmicHorrorDev/two-face) | The languages and themes that code is colored with | David Peter and the bat contributors · MIT or Apache-2.0; Cosmic · MIT or Apache-2.0. Each syntax and theme has a license of its own |
 | [Rough Notation](https://roughnotation.com) | The hand-drawn marks, adapted to Rust | Preet Shihn · MIT |
+| [textglide](https://github.com/exezbcz/textglide) | Selecting text in documents, adapted to Rust | Ondřej Pulc · MIT |
 
 ## Inside MuPDF
 

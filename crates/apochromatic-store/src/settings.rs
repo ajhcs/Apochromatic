@@ -48,6 +48,9 @@ pub struct Settings {
     pub editor_font: Option<String>,
     /// Family name of the font Markdown documents are shown in; Apochromatic's own font when unset or not installed.
     pub document_font: Option<String>,
+    /// Stay in the notification area after the last window closes, on
+    /// Windows; other systems have no such place and end the app.
+    pub keep_in_tray: bool,
     /// Edit text with vim's keys.
     pub vim_mode: bool,
     /// The share of a Markdown window's width the source takes beside the document, where the line between them was
@@ -88,6 +91,7 @@ impl Default for Settings {
             animations: false,
             editor_font: None,
             document_font: None,
+            keep_in_tray: true,
             vim_mode: false,
             source_share: 0.5,
             signatures: locations.signatures,
@@ -256,6 +260,21 @@ mod tests {
         assert!(text.contains("versions = "), "{text}");
         assert!(text.contains("bookmarks = "), "{text}");
         assert_eq!(Settings::load_from(&path).unwrap(), settings);
+    }
+
+    #[test]
+    fn staying_in_the_tray_is_on_until_turned_off() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Apochromatic.toml");
+        // A file from before the setting gets it.
+        std::fs::write(&path, "vim-mode = true\n").unwrap();
+        let mut settings = Settings::load_or_create(&path, None).unwrap();
+        assert!(settings.keep_in_tray && settings.vim_mode);
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("keep-in-tray = true"), "{text}");
+        settings.keep_in_tray = false;
+        settings.save_to(&path).unwrap();
+        assert!(!Settings::load_or_create(&path, None).unwrap().keep_in_tray);
     }
 
     #[test]

@@ -906,3 +906,4 @@ menu-zoom = Zvětšit/zmenšit
 menu-bring-all-to-front = Přenést vše do popředí
 
 settings-tab-general = Obecné
+tray-open = Otevřít Apochromatic

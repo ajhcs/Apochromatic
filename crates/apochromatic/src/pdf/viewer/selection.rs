@@ -1,0 +1,788 @@
+//! Selecting text with the pointer and the keyboard, within a page and
+//! across several.
+//!
+//! Where a selection starts and ends is kept as a place in a page's text,
+//! found when the pointer was there, so that zooming, scrolling and pages
+//! that load later never move it.
+
+use iced::Task;
+
+use super::{PdfMessage, PdfViewer, layout::ViewMode};
+use apochromatic_pdf::geometry::Point;
+use apochromatic_pdf::reading::{Caret, Hold, PageText, Selection, Step, join_pages};
+
+/// Logical pixels kept between a moved end of the selection and the edge
+/// of the view.
+const REVEAL_MARGIN: f32 = 24.0;
+
+/// What a selection grows by: letter by letter, or by whole words, lines
+/// or paragraphs after two, three or four clicks.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Granularity {
+    Character,
+    Word,
+    Line,
+    Paragraph,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Place {
+    /// The start and the end of the page's text.
+    Start,
+    End,
+    /// Near a point; the caret is known once the page's text is.
+    At(Point, Option<Caret>),
+}
+
+impl Place {
+    fn caret(&self, text: &PageText) -> Option<Caret> {
+        match self {
+            Place::Start => text.all().map(|all| all.start),
+            Place::End => text.all().map(|all| all.end),
+            Place::At(_, Some(caret)) => Some(*caret),
+            Place::At(point, None) => text.caret_at(*point),
+        }
+    }
+}
+
+/// One end of a selection.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct End {
+    pub page: usize,
+    pub place: Place,
+}
+
+impl End {
+    fn at(page: usize, text: &PageText, caret: Caret) -> Self {
+        let point = text.caret_rect(caret).center();
+        Self {
+            page,
+            place: Place::At(point, Some(caret)),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TextSelection {
+    /// Where it began, which stays while the other end moves.
+    pub anchor: End,
+    pub focus: End,
+    pub granularity: Granularity,
+}
+
+impl TextSelection {
+    pub fn pages(&self) -> std::ops::RangeInclusive<usize> {
+        self.anchor.page.min(self.focus.page)..=self.anchor.page.max(self.focus.page)
+    }
+}
+
+/// How a key moves the end of the selection.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Extend {
+    By(Step),
+    /// To the start or the end of the document.
+    Document {
+        end: bool,
+    },
+}
+
+/// What selecting has to remember between one event and the next.
+#[derive(Debug, Default)]
+pub(super) struct Selecting {
+    /// Where the pointer last clicked, from which Shift selects.
+    clicked: Option<End>,
+    /// The line a drag is on, and its page.
+    hold: Option<(usize, Hold)>,
+    /// How far along the lines a selection goes up or down with the keys,
+    /// though some lines on the way are shorter.
+    along: Option<f32>,
+    /// A key pressed before the text it needs was there.
+    waiting: Option<Extend>,
+}
+
+impl Selecting {
+    pub fn is_waiting(&self) -> bool {
+        self.waiting.is_some()
+    }
+
+    /// Forgets places in the text of `page`, which is no longer the same.
+    pub fn outdate(&mut self, page: usize) {
+        self.hold = None;
+        if let Some(clicked) = &mut self.clicked {
+            clicked.outdate(page);
+        }
+    }
+}
+
+impl End {
+    fn outdate(&mut self, page: usize) {
+        if let Place::At(_, caret) = &mut self.place
+            && self.page == page
+        {
+            *caret = None;
+        }
+    }
+}
+
+impl PdfViewer {
+    /// The text of `page` looks different now.
+    pub(super) fn outdate_selection(&mut self, page: usize) {
+        self.selecting.outdate(page);
+        if let Some(selection) = &mut self.selection {
+            selection.anchor.outdate(page);
+            selection.focus.outdate(page);
+        }
+    }
+
+    /// The end of a selection under the pointer, in document space.
+    fn end_at(&mut self, x: f32, y: f32) -> Option<End> {
+        let (page, point) = self.layout.hit_nearest(x, y)?;
+        let hold = self.selecting.hold.take();
+        let hold = hold.and_then(|(at, hold)| (at == page).then_some(hold));
+        let found = (self.texts.get(&page)).and_then(|text| text.follow(point, hold));
+        self.selecting.hold = found.map(|(_, hold)| (page, hold));
+        Some(End {
+            page,
+            place: Place::At(point, found.map(|(caret, _)| caret)),
+        })
+    }
+
+    /// Remembers a click at `x`, `y`, from which Shift selects.
+    pub(super) fn click_at(&mut self, x: f32, y: f32) {
+        self.selecting = Selecting::default();
+        self.selecting.clicked = self.end_at(x, y);
+        self.selecting.hold = None;
+    }
+
+    /// Whether a press would extend the selection rather than
+    /// begin one.
+    pub(super) fn press_extends(&self) -> bool {
+        self.shift && (self.selection.is_some() || self.selecting.clicked.is_some())
+    }
+
+    pub(super) fn text_press(&mut self, x: f32, y: f32, clicks: u8) -> Task<PdfMessage> {
+        self.press = Some((x, y));
+        self.dragged = false;
+        self.selecting = Selecting {
+            clicked: self.selecting.clicked,
+            ..Selecting::default()
+        };
+        let Some(end) = self.end_at(x, y) else {
+            return Task::none();
+        };
+        if clicks == 1
+            && self.press_extends()
+            && let Some(anchor) =
+                (self.selection.map(|selection| selection.anchor)).or(self.selecting.clicked)
+        {
+            let granularity = self
+                .selection
+                .map_or(Granularity::Character, |selection| selection.granularity);
+            self.selection = Some(TextSelection {
+                anchor,
+                focus: end,
+                granularity,
+            });
+            // The release keeps it, as after a drag.
+            self.dragged = true;
+            return Task::none();
+        }
+        self.selecting.clicked = Some(end);
+        // In blank space there is no word to take.
+        let near = match (end.place, self.texts.get(&end.page)) {
+            (Place::At(point, _), Some(text)) => text.is_near_text(point),
+            _ => true,
+        };
+        let granularity = match clicks {
+            2 if near => Granularity::Word,
+            3 if near => Granularity::Line,
+            4.. if near => Granularity::Paragraph,
+            _ => Granularity::Character,
+        };
+        self.selection = Some(TextSelection {
+            anchor: end,
+            focus: end,
+            granularity,
+        });
+        Task::none()
+    }
+
+    /// Whether the pointer is dragging out a text selection, which scrolls
+    /// the view at its edge.
+    pub(super) fn drags_text(&self) -> bool {
+        self.press.is_some() && self.dragged && self.selection.is_some()
+    }
+
+    pub(super) fn text_drag(&mut self, x: f32, y: f32) {
+        if let Some((press_x, press_y)) = self.press
+            && (x - press_x).abs() + (y - press_y).abs() > 3.0
+        {
+            self.dragged = true;
+        }
+        // Only a press that began a selection extends it; one that went
+        // on to drag the selection out does not. Nor does a pointer that
+        // trembles during a click.
+        if self.press.is_none() || !self.dragged || self.selection.is_none() {
+            return;
+        }
+        if let Some(end) = self.end_at(x, y)
+            && let Some(selection) = &mut self.selection
+        {
+            selection.focus = end;
+        }
+    }
+
+    pub(super) fn text_release(&mut self) {
+        self.press = None;
+        self.selecting.hold = None;
+        if let Some(selection) = self.selection
+            && selection.granularity == Granularity::Character
+            && !self.dragged
+        {
+            self.selection = None;
+        }
+    }
+
+    pub fn is_over_text(&self, x: f32, y: f32) -> bool {
+        self.layout.hit(x, y).is_some_and(|(page, point)| {
+            self.texts
+                .get(&page)
+                .is_some_and(|text| text.is_over_text(point))
+        })
+    }
+
+    /// What one end of the selection takes in: nothing yet, or the word,
+    /// line or paragraph around it.
+    fn unit(&self, end: &End, granularity: Granularity) -> Option<Selection> {
+        let text = self.texts.get(&end.page)?;
+        let caret = end.place.caret(text)?;
+        Some(match granularity {
+            Granularity::Character => Selection::new(caret, caret),
+            Granularity::Word => text.word(caret),
+            Granularity::Line => text.line(caret),
+            Granularity::Paragraph => text.paragraph(caret),
+        })
+    }
+
+    /// The selected range on `page`, if the selection covers it.
+    pub fn page_selection(&self, page: usize) -> Option<Selection> {
+        let selection = self.selection?;
+        if !selection.pages().contains(&page) {
+            return None;
+        }
+        let all = self.texts.get(&page)?.all()?;
+        let on_page = |end: &End| -> Option<Option<Selection>> {
+            (end.page == page).then(|| self.unit(end, selection.granularity))
+        };
+        let range = match (on_page(&selection.anchor), on_page(&selection.focus)) {
+            (Some(anchor), Some(focus)) => anchor?.union(&focus?),
+            (Some(end), None) | (None, Some(end)) => {
+                let end = end?;
+                if page == *selection.pages().start() {
+                    Selection {
+                        end: all.end,
+                        ..end
+                    }
+                } else {
+                    Selection {
+                        start: all.start,
+                        ..end
+                    }
+                }
+            }
+            (None, None) => all,
+        };
+        (!range.is_empty()).then_some(range)
+    }
+
+    pub fn select_all(&mut self) {
+        self.selection = self.everything();
+        self.selecting = Selecting::default();
+    }
+
+    pub(super) fn everything(&self) -> Option<TextSelection> {
+        Some(TextSelection {
+            anchor: End {
+                page: 0,
+                place: Place::Start,
+            },
+            focus: End {
+                page: self.page_count().saturating_sub(1),
+                place: Place::End,
+            },
+            granularity: Granularity::Character,
+        })
+    }
+
+    /// Asks for the text of `page`, by way of the page if need be.
+    fn load_text(&mut self, page: usize) -> Task<PdfMessage> {
+        match self.displays.get(&page).cloned() {
+            Some(display) => self.request_text(page, &display),
+            // Its text is requested when it arrives, see `DisplayReady`.
+            None => self.ensure_display(page),
+        }
+    }
+
+    /// Copies the selection, loading text for pages not yet seen.
+    pub fn copy_selection(&mut self) -> Task<PdfMessage> {
+        let Some(selection) = self.selection else {
+            return Task::none();
+        };
+        let missing: Vec<usize> = selection
+            .pages()
+            .filter(|page| !self.texts.contains_key(page))
+            .collect();
+        if !missing.is_empty() {
+            self.pending_copy = true;
+            return Task::batch(missing.into_iter().map(|page| self.load_text(page)));
+        }
+        self.pending_copy = false;
+        match self.selected_text() {
+            Some(text) => iced::clipboard::write(text),
+            None => Task::none(),
+        }
+    }
+
+    /// The selected text, from the pages whose text is loaded.
+    pub fn selected_text(&self) -> Option<String> {
+        let text = join_pages(
+            self.selection?
+                .pages()
+                .filter_map(|page| Some(self.texts.get(&page)?.text(self.page_selection(page)?))),
+        );
+        (!text.is_empty()).then_some(text)
+    }
+
+    /// Whether keys with Shift have a selection, or a place to begin one.
+    pub fn can_extend(&self) -> bool {
+        self.edit.text.is_none()
+            && self.edit.selected.is_none()
+            && (self.selection.is_some() || self.selecting.clicked.is_some())
+    }
+
+    /// The key pressed while its text was missing, now that some arrived.
+    pub(super) fn extend_waiting(&mut self) -> Task<PdfMessage> {
+        match self.selecting.waiting.take() {
+            Some(how) => self.extend(how),
+            None => Task::none(),
+        }
+    }
+
+    /// Moves the end of the selection as a key asks for.
+    pub(super) fn extend(&mut self, how: Extend) -> Task<PdfMessage> {
+        self.selecting.waiting = None;
+        let selection = self
+            .selection
+            .or(self.selecting.clicked.map(|end| TextSelection {
+                anchor: end,
+                focus: end,
+                granularity: Granularity::Character,
+            }));
+        let Some(selection) = selection else {
+            return Task::none();
+        };
+        let units = (
+            self.unit(&selection.anchor, selection.granularity),
+            self.unit(&selection.focus, selection.granularity),
+        );
+        let (Some(anchor), Some(focus)) = units else {
+            let mut pages = [selection.anchor.page, selection.focus.page].into_iter();
+            return match pages.find(|page| !self.texts.contains_key(page)) {
+                Some(page) => self.wait_for_text(page, how),
+                None => Task::none(),
+            };
+        };
+        // From here on by letters: a word taken with two clicks grows at
+        // its end, and its start stays.
+        let backward = (selection.focus.page, focus.start) < (selection.anchor.page, anchor.start);
+        let (anchor, focus) = if backward {
+            (anchor.end, focus.start)
+        } else {
+            (anchor.start, focus.end)
+        };
+        let anchor = End::at(
+            selection.anchor.page,
+            &self.texts[&selection.anchor.page],
+            anchor,
+        );
+
+        let end = match how {
+            Extend::Document { end } => {
+                self.selecting.along = None;
+                if end {
+                    End {
+                        page: self.page_count().saturating_sub(1),
+                        place: Place::End,
+                    }
+                } else {
+                    End {
+                        page: 0,
+                        place: Place::Start,
+                    }
+                }
+            }
+            Extend::By(step) => match self.step(selection.focus.page, focus, step) {
+                Ok(end) => end,
+                Err(page) => return self.wait_for_text(page, how),
+            },
+        };
+        self.selection = Some(TextSelection {
+            anchor,
+            focus: end,
+            granularity: Granularity::Character,
+        });
+        self.selecting.clicked = Some(anchor);
+        self.reveal(&end)
+    }
+
+    fn wait_for_text(&mut self, page: usize, how: Extend) -> Task<PdfMessage> {
+        self.selecting.waiting = Some(how);
+        self.load_text(page)
+    }
+
+    /// Where `step` takes `caret` of `page`, or the page whose text is
+    /// missing to know.
+    fn step(&mut self, page: usize, caret: Caret, step: Step) -> Result<End, usize> {
+        let text = self.texts.get(&page).ok_or(page)?;
+        let forward = match step {
+            Step::Letter { forward } | Step::Word { forward } | Step::LineEnd { forward } => {
+                forward
+            }
+            Step::Line { down } => down,
+        };
+        let vertical = matches!(step, Step::Line { .. });
+        let along = (self.selecting.along)
+            .filter(|_| vertical)
+            .unwrap_or_else(|| text.along(caret));
+        self.selecting.along = vertical.then_some(along);
+        if let Some(caret) = text.step(caret, step, along) {
+            return Ok(End::at(page, text, caret));
+        }
+        // On to the next page with text.
+        let mut next = page;
+        loop {
+            next = match forward {
+                true if next + 1 < self.page_count() => next + 1,
+                false if next > 0 => next - 1,
+                // The edge of the document: up and down go to the end of
+                // the line there.
+                _ => {
+                    let all = text.all().filter(|_| vertical);
+                    let edge = all.map_or(caret, |all| if forward { all.end } else { all.start });
+                    return Ok(End::at(page, text, edge));
+                }
+            };
+            let text = self.texts.get(&next).ok_or(next)?;
+            let Some(all) = text.all() else {
+                continue;
+            };
+            let edge = if forward { all.start } else { all.end };
+            let caret = match step {
+                Step::Line { .. } => text.enter(forward, along).unwrap_or(edge),
+                Step::Word { .. } => text.step(edge, step, along).unwrap_or(edge),
+                Step::Letter { .. } | Step::LineEnd { .. } => edge,
+            };
+            return Ok(End::at(next, text, caret));
+        }
+    }
+
+    /// Scrolls as little as it takes to show an end of the selection.
+    fn reveal(&mut self, end: &End) -> Task<PdfMessage> {
+        if self.mode != ViewMode::Continuous
+            && self
+                .layout
+                .to_document(end.page, Point::default())
+                .is_none()
+        {
+            self.current = end.page;
+            self.relayout();
+        }
+        let caret = (self.texts.get(&end.page))
+            .and_then(|text| Some(text.caret_rect(end.place.caret(text)?)));
+        let Some(rect) = caret else {
+            // Not loaded: the page will do.
+            let bottom = self.info.page_sizes.get(end.page).map(|size| size.height);
+            let point = match end.place {
+                Place::End => bottom.map(|bottom| Point::new(0.0, bottom)),
+                _ => None,
+            };
+            return self.go_to(end.page, point);
+        };
+        let corners = (
+            (self.layout).to_document(end.page, Point::new(rect.x0, rect.y0)),
+            (self.layout).to_document(end.page, Point::new(rect.x1, rect.y1)),
+        );
+        let (Some((x0, y0)), Some((x1, y1))) = corners else {
+            return Task::none();
+        };
+        let dx = reveal_by((x0, x1), self.view.x, self.view.width);
+        let dy = reveal_by((y0, y1), self.view.y, self.view.height);
+        if (dx, dy) == (0.0, 0.0) {
+            return Task::none();
+        }
+        self.scroll_to(self.view.x + dx, self.view.y + dy);
+        self.schedule()
+    }
+}
+
+/// How far a view of `length` from `start` has to move to show `span` with
+/// some room around it.
+fn reveal_by(span: (f32, f32), start: f32, length: f32) -> f32 {
+    let room = REVEAL_MARGIN
+        .min((length - (span.1 - span.0)) / 2.0)
+        .max(0.0);
+    let (before, after) = (span.0 - room - start, span.1 + room - (start + length));
+    if before < 0.0 { before } else { after.max(0.0) }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use super::super::tests::{PAGE, viewer};
+    use super::*;
+    use apochromatic_pdf::geometry::Rect;
+    use apochromatic_pdf::text::{TextChar, TextLayout, TextLine};
+
+    /// A page of lines 14 points apart, each letter 6 points wide, that
+    /// start at 50, 50.
+    fn text(lines: &[&str]) -> Arc<PageText> {
+        let lines = lines.iter().enumerate().map(|(row, line)| {
+            let top = 50.0 + row as f32 * 14.0;
+            let chars: Vec<TextChar> = (line.chars().enumerate())
+                .map(|(at, character)| {
+                    let left = 50.0 + at as f32 * 6.0;
+                    TextChar {
+                        character,
+                        quad: Rect::new(left, top, left + 6.0, top + 10.0).into(),
+                        origin: Point::new(left, top + 8.0),
+                        size: 10.0,
+                        tall: false,
+                    }
+                })
+                .collect();
+            TextLine {
+                bounds: Rect::new(50.0, top, 50.0 + 6.0 * chars.len() as f32, top + 10.0),
+                chars,
+            }
+        });
+        let layout = TextLayout {
+            lines: lines.collect(),
+            rules: Vec::new(),
+            scanned: false,
+        };
+        Arc::new(PageText::new(&layout, PAGE))
+    }
+
+    fn reader(pages: &[&[&str]]) -> PdfViewer {
+        let mut viewer = viewer(pages.len());
+        for (page, lines) in pages.iter().enumerate() {
+            viewer.texts.insert(page, text(lines));
+        }
+        viewer
+    }
+
+    /// Letter `column` of line `row`, in document space.
+    fn spot(viewer: &PdfViewer, page: usize, row: usize, column: f32) -> (f32, f32) {
+        let point = Point::new(50.0 + column * 6.0, 55.0 + row as f32 * 14.0);
+        viewer.layout.to_document(page, point).unwrap()
+    }
+
+    fn click(viewer: &mut PdfViewer, at: (f32, f32), clicks: u8) {
+        for clicks in 1..=clicks {
+            let _ = viewer.update(PdfMessage::Press {
+                x: at.0,
+                y: at.1,
+                clicks,
+            });
+            let _ = viewer.update(PdfMessage::Release { x: at.0, y: at.1 });
+        }
+    }
+
+    fn drag(viewer: &mut PdfViewer, from: (f32, f32), to: (f32, f32), clicks: u8) {
+        click(viewer, from, clicks - 1);
+        let _ = viewer.update(PdfMessage::Press {
+            x: from.0,
+            y: from.1,
+            clicks,
+        });
+        let _ = viewer.update(PdfMessage::Drag { x: to.0, y: to.1 });
+        let _ = viewer.update(PdfMessage::Release { x: to.0, y: to.1 });
+    }
+
+    fn extend(viewer: &mut PdfViewer, step: Step) -> String {
+        let _ = viewer.update(PdfMessage::Extend(Extend::By(step)));
+        selected(viewer)
+    }
+
+    fn selected(viewer: &PdfViewer) -> String {
+        viewer.selected_text().unwrap_or_default()
+    }
+
+    const PROSE: &[&str] = &[
+        "the first line is one of three and",
+        "the second, about as long as it is",
+        "ends here.",
+    ];
+
+    #[test]
+    fn clicks_take_words_lines_and_paragraphs() {
+        let mut viewer = reader(&[PROSE]);
+        let at = spot(&viewer, 0, 1, 6.0);
+        click(&mut viewer, at, 1);
+        assert_eq!(viewer.selection, None);
+        click(&mut viewer, at, 2);
+        assert_eq!(selected(&viewer), "second");
+        click(&mut viewer, at, 3);
+        assert_eq!(selected(&viewer), PROSE[1]);
+        click(&mut viewer, at, 4);
+        assert_eq!(selected(&viewer), PROSE.join(" "));
+        // Far from any text there is nothing to take.
+        let blank = viewer.layout.to_document(0, Point::new(200.0, 500.0));
+        click(&mut viewer, blank.unwrap(), 2);
+        assert_eq!(viewer.selection, None);
+    }
+
+    #[test]
+    fn a_drag_after_two_clicks_goes_on_by_words() {
+        let mut viewer = reader(&[PROSE]);
+        let (from, to) = (spot(&viewer, 0, 1, 6.0), spot(&viewer, 0, 1, 15.0));
+        drag(&mut viewer, from, to, 2);
+        assert_eq!(selected(&viewer), "second, about");
+        // Backwards, the word it began with stays whole.
+        let to = spot(&viewer, 0, 0, 30.2);
+        drag(&mut viewer, from, to, 2);
+        assert_eq!(selected(&viewer), "three and the second");
+    }
+
+    #[test]
+    fn shift_and_a_click_extend() {
+        let mut viewer = reader(&[PROSE]);
+        let at = spot(&viewer, 0, 0, 4.0);
+        click(&mut viewer, at, 1);
+        let _ = viewer.update(PdfMessage::Shift(true));
+        let at = spot(&viewer, 0, 0, 9.0);
+        click(&mut viewer, at, 1);
+        assert_eq!(selected(&viewer), "first");
+        // Also from inside the selection, which a plain press would drag
+        // out of the document.
+        let at = spot(&viewer, 0, 0, 14.0);
+        click(&mut viewer, at, 1);
+        assert_eq!(selected(&viewer), "first line");
+        let at = spot(&viewer, 0, 0, 7.0);
+        click(&mut viewer, at, 1);
+        assert_eq!(selected(&viewer), "fir");
+    }
+
+    #[test]
+    fn selections_run_across_pages() {
+        let mut viewer = reader(&[&["a sentence that is cut"], &[], &["in two by a page."]]);
+        let _ = viewer.update(PdfMessage::ViewChanged(viewer.view, (0.0, 0.0)));
+        let (from, to) = (spot(&viewer, 0, 0, 2.0), spot(&viewer, 2, 0, 6.0));
+        drag(&mut viewer, from, to, 1);
+        assert_eq!(selected(&viewer), "sentence that is cut in two");
+        viewer.select_all();
+        assert_eq!(
+            selected(&viewer),
+            "a sentence that is cut in two by a page."
+        );
+    }
+
+    #[test]
+    fn keys_move_the_end() {
+        let mut viewer = reader(&[&["one two", "a", "three four"], &["five six"]]);
+        let at = spot(&viewer, 0, 0, 4.0);
+        click(&mut viewer, at, 1);
+        let letter = |forward| Step::Letter { forward };
+        let word = |forward| Step::Word { forward };
+        let line = |down| Step::Line { down };
+        assert_eq!(extend(&mut viewer, letter(true)), "t");
+        assert_eq!(extend(&mut viewer, word(true)), "two");
+        assert_eq!(extend(&mut viewer, Step::LineEnd { forward: false }), "one");
+        assert_eq!(extend(&mut viewer, word(true)), "");
+        // Past a short line to the same place below it, and back.
+        let _ = extend(&mut viewer, letter(true));
+        assert_eq!(extend(&mut viewer, line(true)), "two\na");
+        assert_eq!(extend(&mut viewer, line(true)), "two\na\nthre");
+        assert_eq!(extend(&mut viewer, line(true)), "two\na\nthree four five");
+        for _ in 0..3 {
+            let _ = extend(&mut viewer, line(false));
+        }
+        assert_eq!(selected(&viewer), "");
+        // At the end of the document nothing more happens.
+        for _ in 0..9 {
+            let _ = extend(&mut viewer, word(true));
+        }
+        assert!(selected(&viewer).ends_with("five six"));
+        let _ = viewer.update(PdfMessage::Extend(Extend::Document { end: false }));
+        assert_eq!(selected(&viewer), "one");
+    }
+
+    #[test]
+    fn keys_keep_the_word_two_clicks_took() {
+        let mut viewer = reader(&[PROSE]);
+        let at = spot(&viewer, 0, 0, 6.0);
+        click(&mut viewer, at, 2);
+        assert_eq!(selected(&viewer), "first");
+        assert_eq!(
+            extend(&mut viewer, Step::Word { forward: true }),
+            "first line"
+        );
+    }
+
+    #[test]
+    fn keys_wait_for_text_and_scroll_to_the_end() {
+        let mut viewer = reader(&[PROSE, PROSE, PROSE]);
+        let missing = viewer.texts.remove(&1).unwrap();
+        let at = spot(&viewer, 0, 2, 9.0);
+        click(&mut viewer, at, 1);
+        assert_eq!(extend(&mut viewer, Step::Line { down: true }), "");
+        assert!(viewer.selecting.is_waiting());
+        viewer.take_requests();
+        let _ = viewer.update(PdfMessage::TextReady(1, Some(missing)));
+        assert!(!viewer.selecting.is_waiting());
+        assert_eq!(viewer.selection.unwrap().focus.page, 1);
+        let (_, y) = spot(&viewer, 1, 0, 0.0);
+        assert!(viewer.view.y < y && y < viewer.view.y + viewer.view.height);
+    }
+
+    #[test]
+    fn a_changed_page_finds_its_places_again() {
+        let mut viewer = reader(&[&["one two three"]]);
+        let (from, to) = (spot(&viewer, 0, 0, 4.0), spot(&viewer, 0, 0, 7.0));
+        drag(&mut viewer, from, to, 1);
+        assert_eq!(selected(&viewer), "two");
+        viewer.outdate(0);
+        assert_eq!(viewer.page_selection(0), None);
+        viewer.texts.insert(0, text(&["one two three"]));
+        assert_eq!(selected(&viewer), "two");
+    }
+
+    #[test]
+    fn a_text_drag_scrolls_at_the_edge() {
+        let mut viewer = reader(&[PROSE, PROSE, PROSE]);
+        let at = spot(&viewer, 0, 0, 3.0);
+        let _ = viewer.update(PdfMessage::Press {
+            x: at.0,
+            y: at.1,
+            clicks: 1,
+        });
+        assert!(!viewer.edge_scrolls());
+        let below = viewer.view.y + viewer.view.height + 20.0;
+        let _ = viewer.update(PdfMessage::Drag { x: at.0, y: below });
+        assert!(viewer.edge_ticking);
+        let before = viewer.view.y;
+        let _ = viewer.update(PdfMessage::EdgeScroll);
+        assert!(viewer.view.y > before);
+        let _ = viewer.update(PdfMessage::Release { x: at.0, y: below });
+        assert!(!viewer.edge_scrolls());
+    }
+
+    #[test]
+    fn revealing_moves_as_little_as_it_can() {
+        assert_eq!(reveal_by((40.0, 50.0), 0.0, 100.0), 0.0);
+        assert_eq!(reveal_by((95.0, 105.0), 0.0, 100.0), 29.0);
+        assert_eq!(reveal_by((-20.0, -10.0), 0.0, 100.0), -44.0);
+        assert_eq!(reveal_by((0.0, 100.0), 0.0, 100.0), 0.0);
+    }
+}

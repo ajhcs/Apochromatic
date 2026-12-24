@@ -1,27 +1,42 @@
 use crate::core::{Color, Rectangle, Size};
+use crate::engine::ClipMask;
 use crate::graphics::compositor::{self, Information};
 use crate::graphics::damage;
 use crate::graphics::error::{self, Error};
 use crate::graphics::{self, Shell, Viewport};
+#[cfg(windows)]
+use crate::window::screen::Screen;
 use crate::{Layer, Renderer, Settings};
 
+#[cfg(not(windows))]
 use std::collections::VecDeque;
+#[cfg(not(windows))]
 use std::num::NonZeroU32;
 
 pub struct Compositor {
+    #[cfg(not(windows))]
     context: softbuffer::Context<Box<dyn compositor::Display>>,
     settings: Settings,
 }
 
+#[cfg(not(windows))]
 pub struct Surface {
     window: softbuffer::Surface<
         Box<dyn compositor::Display>,
         Box<dyn compositor::Window>,
     >,
-    clip_mask: tiny_skia::Mask,
+    clip_mask: ClipMask,
     layer_stack: VecDeque<Vec<Layer>>,
     background_color: Color,
     max_age: u8,
+}
+
+/// Apochromatic: holds no pixels, see [`Screen`].
+#[cfg(windows)]
+pub struct Surface {
+    screen: Screen,
+    /// What the window shows, if it shows what was last drawn.
+    shown: Option<(Vec<Layer>, Color)>,
 }
 
 impl crate::graphics::Compositor for Compositor {
@@ -61,15 +76,23 @@ impl crate::graphics::Compositor for Compositor {
         width: u32,
         height: u32,
     ) -> Self::Surface {
+        #[cfg(windows)]
+        let mut surface = Surface {
+            screen: Screen::new(window),
+            shown: None,
+        };
+
+        #[cfg(not(windows))]
         let window = softbuffer::Surface::new(
             &self.context,
             Box::new(window.clone()) as _,
         )
         .expect("Create softbuffer surface for window");
 
+        #[cfg(not(windows))]
         let mut surface = Surface {
             window,
-            clip_mask: tiny_skia::Mask::new(1, 1).expect("Create clip mask"),
+            clip_mask: ClipMask::new(1, 1).expect("Create clip mask"),
             layer_stack: VecDeque::new(),
             background_color: Color::BLACK,
             max_age: 0,
@@ -82,6 +105,17 @@ impl crate::graphics::Compositor for Compositor {
         surface
     }
 
+    #[cfg(windows)]
+    fn configure_surface(
+        &mut self,
+        surface: &mut Self::Surface,
+        _width: u32,
+        _height: u32,
+    ) {
+        surface.shown = None;
+    }
+
+    #[cfg(not(windows))]
     fn configure_surface(
         &mut self,
         surface: &mut Self::Surface,
@@ -97,7 +131,7 @@ impl crate::graphics::Compositor for Compositor {
             .expect("Resize surface");
 
         surface.clip_mask =
-            tiny_skia::Mask::new(width, height).expect("Create clip mask");
+            ClipMask::new(width, height).expect("Create clip mask");
         surface.layer_stack.clear();
     }
 
@@ -135,6 +169,16 @@ impl crate::graphics::Compositor for Compositor {
     }
 }
 
+#[cfg(windows)]
+pub fn new(
+    settings: Settings,
+    _display: impl compositor::Display,
+) -> Compositor {
+    log::info!(target: "startup", "software compositor");
+    Compositor { settings }
+}
+
+#[cfg(not(windows))]
 pub fn new(
     settings: Settings,
     display: impl compositor::Display,
@@ -146,6 +190,102 @@ pub fn new(
     Compositor { context, settings }
 }
 
+/// The parts of a window that changed since it showed `last`, all of it if it
+/// shows nothing yet, in whole pixels.
+fn changed(
+    last: Option<(&[Layer], Color)>,
+    layers: &[Layer],
+    viewport: &Viewport,
+    background_color: Color,
+) -> Vec<Rectangle<u32>> {
+    let window = Rectangle::with_size(viewport.logical_size());
+    let damage = match last {
+        Some((last, color)) if color == background_color => damage::diff(
+            last,
+            layers,
+            |layer| vec![layer.bounds],
+            Layer::damage,
+        ),
+        _ => return vec![Rectangle::with_size(viewport.physical_size())],
+    };
+
+    let size = viewport.physical_size();
+    let scale = viewport.scale_factor();
+    damage::group(damage, window)
+        .into_iter()
+        .filter_map(|part| {
+            let part = part * scale;
+            // Saturates, and so stays inside the window.
+            let x = (part.x.floor() as u32).min(size.width);
+            let y = (part.y.floor() as u32).min(size.height);
+            let right = ((part.x + part.width).ceil() as u32).min(size.width);
+            let bottom = ((part.y + part.height).ceil() as u32).min(size.height);
+            (right > x && bottom > y).then(|| Rectangle {
+                x,
+                y,
+                width: right - x,
+                height: bottom - y,
+            })
+        })
+        .collect()
+}
+
+#[cfg(windows)]
+pub fn present(
+    renderer: &mut Renderer,
+    surface: &mut Surface,
+    viewport: &Viewport,
+    background_color: Color,
+    on_pre_present: impl FnOnce(),
+) -> Result<(), compositor::SurfaceError> {
+    let size = viewport.physical_size();
+    log::info!(target: "startup", "software draws {size:?}");
+
+    let last = surface.shown.take();
+    let mut parts = changed(
+        last.as_ref().map(|(layers, color)| (layers.as_slice(), *color)),
+        renderer.layers(),
+        viewport,
+        background_color,
+    );
+
+    if last.is_some() {
+        parts.extend(surface.screen.exposed(size));
+    }
+
+    // Zeroed memory of this size comes from the system, which provides only
+    // the pages that are written.
+    let mut pixels = Vec::new();
+    if !parts.is_empty() {
+        pixels = vec![0u32; size.width as usize * size.height as usize];
+        renderer.draw(
+            &mut tiny_skia::PixmapMut::from_bytes(
+                bytemuck::cast_slice_mut(&mut pixels),
+                size.width,
+                size.height,
+            )
+            .expect("Create pixel map"),
+            &mut ClipMask::new(size.width, size.height)
+                .expect("Create clip mask"),
+            viewport,
+            &parts,
+            background_color,
+        );
+    }
+
+    log::info!(target: "startup", "software drawn");
+    on_pre_present();
+    if parts.is_empty() {
+        surface.shown = last;
+    } else if surface.screen.show(&pixels, size.width, &parts) {
+        surface.shown = Some((renderer.layers().to_vec(), background_color));
+    }
+    // Where it failed, the next frame is drawn as a whole.
+    log::info!(target: "startup", "presented");
+    Ok(())
+}
+
+#[cfg(not(windows))]
 pub fn present(
     renderer: &mut Renderer,
     surface: &mut Surface,
@@ -174,31 +314,20 @@ pub fn present(
         }
     };
 
-    let damage = last_layers
-        .and_then(|last_layers| {
-            (surface.background_color == background_color).then(|| {
-                damage::diff(
-                    last_layers,
-                    renderer.layers(),
-                    |layer| vec![layer.bounds],
-                    Layer::damage,
-                )
-            })
-        })
-        .unwrap_or_else(|| vec![Rectangle::with_size(viewport.logical_size())]);
+    let parts = changed(
+        last_layers.map(|last| (last.as_slice(), surface.background_color)),
+        renderer.layers(),
+        viewport,
+        background_color,
+    );
 
-    if damage.is_empty() {
-        if let Some(last_layers) = last_layers {
-            surface.layer_stack.push_front(last_layers.clone());
-        }
+    if parts.is_empty()
+        && let Some(last_layers) = last_layers
+    {
+        surface.layer_stack.push_front(last_layers.clone());
     } else {
         surface.layer_stack.push_front(renderer.layers().to_vec());
         surface.background_color = background_color;
-
-        let damage = damage::group(
-            damage,
-            Rectangle::with_size(viewport.logical_size()),
-        );
 
         let mut pixels = tiny_skia::PixmapMut::from_bytes(
             bytemuck::cast_slice_mut(&mut buffer),
@@ -211,7 +340,7 @@ pub fn present(
             &mut pixels,
             &mut surface.clip_mask,
             viewport,
-            &damage,
+            &parts,
             background_color,
         );
     }
@@ -233,7 +362,7 @@ pub fn screenshot(
     let mut offscreen_buffer: Vec<u32> =
         vec![0; size.width as usize * size.height as usize];
 
-    let mut clip_mask = tiny_skia::Mask::new(size.width, size.height)
+    let mut clip_mask = ClipMask::new(size.width, size.height)
         .expect("Create clip mask");
 
     renderer.draw(
@@ -245,10 +374,7 @@ pub fn screenshot(
         .expect("Create offscreen pixel map"),
         &mut clip_mask,
         viewport,
-        &[Rectangle::with_size(Size::new(
-            size.width as f32,
-            size.height as f32,
-        ))],
+        &[Rectangle::with_size(Size::new(size.width, size.height))],
         background_color,
     );
 
@@ -269,4 +395,121 @@ pub fn screenshot(
             acc
         },
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::core::renderer::{Quad, Renderer as _};
+    use crate::core::{Background, Border, Font, Pixels, Point, Shadow, Vector};
+
+    const SIZE: Size<u32> = Size::new(420, 300);
+
+    fn frame(renderer: &mut Renderer, viewport: &Viewport, turn: u32) {
+        let window = Rectangle::with_size(viewport.logical_size());
+        renderer.reset(window);
+        let quad = |x: f32, y: f32, size: f32, radius: f32, blur: f32| Quad {
+            bounds: Rectangle::new(Point::new(x, y), Size::new(size, size * 0.6)),
+            border: Border {
+                color: Color::from_rgb8(20, 90, 60),
+                width: radius / 4.0,
+                radius: radius.into(),
+            },
+            shadow: Shadow {
+                color: Color::BLACK,
+                offset: Vector::new(0.0, 2.0),
+                blur_radius: blur,
+            },
+            snap: false,
+        };
+        let step = turn as f32;
+        // One that stays, one that moves over it, and one that lights up.
+        renderer.fill_quad(
+            quad(20.3, 14.7, 120.0, 8.0, 6.0),
+            Background::Color(Color::WHITE),
+        );
+        renderer.fill_quad(
+            quad(5.0 + step * 13.7, 40.0 + step * 3.3, 44.0, 6.0, 0.0),
+            Background::Color(Color::from_rgba8(200, 60, 40, 0.5)),
+        );
+        renderer.with_layer(
+            Rectangle::new(Point::new(150.5, 90.25), Size::new(60.0, 41.5)),
+            |renderer| {
+                let on = if turn.is_multiple_of(3) { 230 } else { 120 };
+                renderer.fill_quad(
+                    quad(140.0, 95.0, 90.0, 12.0, 0.0),
+                    Background::Color(Color::from_rgb8(on, on, 250)),
+                );
+            },
+        );
+    }
+
+    fn draw(
+        renderer: &mut Renderer,
+        viewport: &Viewport,
+        parts: &[Rectangle<u32>],
+    ) -> Vec<u32> {
+        let mut pixels = vec![0; (SIZE.width * SIZE.height) as usize];
+        renderer.draw(
+            &mut tiny_skia::PixmapMut::from_bytes(
+                bytemuck::cast_slice_mut(&mut pixels),
+                SIZE.width,
+                SIZE.height,
+            )
+            .unwrap(),
+            &mut ClipMask::new(SIZE.width, SIZE.height).unwrap(),
+            viewport,
+            parts,
+            Color::from_rgb8(240, 240, 236),
+        );
+        pixels
+    }
+
+    /// A window keeps what it is given, and here is given only what changed,
+    /// from memory that holds nothing of the frames before.
+    #[test]
+    fn changed_parts_alone_make_up_the_whole_frame() {
+        let background = Color::from_rgb8(240, 240, 236);
+        for scale in [1.0, 1.25, 1.5, 1.75] {
+            let viewport = Viewport::with_physical_size(SIZE, scale);
+            let mut renderer = Renderer::new(Font::DEFAULT, Pixels(14.0));
+            let mut window = vec![0u32; (SIZE.width * SIZE.height) as usize];
+            let mut last: Option<Vec<Layer>> = None;
+            let mut smallest = u32::MAX;
+            for turn in 0..14 {
+                frame(&mut renderer, &viewport, turn);
+                let parts = changed(
+                    last.as_deref().map(|last| (last, background)),
+                    renderer.layers(),
+                    &viewport,
+                    background,
+                );
+                let pixels = draw(&mut renderer, &viewport, &parts);
+                for part in &parts {
+                    for y in part.y..part.y + part.height {
+                        let row = (y * SIZE.width + part.x) as usize
+                            ..(y * SIZE.width + part.x + part.width) as usize;
+                        window[row.clone()].copy_from_slice(&pixels[row]);
+                    }
+                }
+                let area = parts.iter().map(|part| part.width * part.height).sum();
+                smallest = smallest.min(area);
+                last = Some(renderer.layers().to_vec());
+
+                let whole = draw(&mut renderer, &viewport, &[Rectangle::with_size(SIZE)]);
+                // A clipped shape is rounded by another path of tiny-skia, up
+                // to two shades apart.
+                let wrong = window.iter().zip(&whole).position(|(a, b)| {
+                    let (a, b) = (a.to_ne_bytes(), b.to_ne_bytes());
+                    a.iter().zip(b).any(|(a, b)| a.abs_diff(b) > 2)
+                });
+                assert_eq!(
+                    wrong.map(|at| (at as u32 % SIZE.width, at as u32 / SIZE.width)),
+                    None,
+                    "frame {turn} at {scale}"
+                );
+            }
+            assert!(smallest < SIZE.width * SIZE.height / 3, "drew too much");
+        }
+    }
 }

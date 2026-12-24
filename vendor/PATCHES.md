@@ -105,10 +105,52 @@ Also for starting quickly, see docs/PREVIEW-PERFORMANCE.md:
   where it is, not from a copy in memory.
 - `iced_graphics/src/viewport.rs`: `latest_scale` tells the scale of a window
   that has just opened without a round through the event loop.
-- `iced_wgpu/src/window/compositor.rs`: Windows tries Vulkan alone before
-  all backends, and lists adapters only for a logger that wants them.
+- `iced_wgpu/src/window/compositor.rs`: Windows tries Direct3D 12 alone, then
+  Vulkan alone, before all backends, and lists adapters only for a logger that
+  wants them. Direct3D gives its memory back when the last document closes;
+  NVIDIA's Vulkan driver stays in the process with 20 MB and more.
 - `iced_wgpu/src/image/cache.rs`: the upload thread frees its buffers when
   it has nothing left to upload.
+
+For holding less memory, with the copy of cosmic-text below:
+
+- `iced_graphics/src/text.rs`: on Windows the installed fonts are listed once
+  text needs one. `read_installed` reads them ahead without holding the font
+  system, and `FontSystem::installed` is the list with all of them; code that
+  looks a font up uses it instead of `raw().db()`. Which families need their
+  italics slanted is noted as fonts are added, and asking about a family that
+  is not known yet reads the installed fonts first.
+
+## cosmic-text 0.15.0
+
+Copied from crates.io and wired in with `[patch.crates-io]` in the root
+`Cargo.toml`. License: MIT or Apache-2.0 (see both in `cosmic-text/`).
+
+**Why:** it lists every installed font before the first text is shaped, which
+took a third of the time to the first frame, though the start window needs
+none of them.
+
+**Change**, marked `Apochromatic:` in the source:
+
+- `src/font/system.rs`: `FontSystem::new_listing_later` starts with the given
+  fonts alone. The installed ones are added when text asks for a family, or a
+  weight of one, that is not among them. Fonts keep their IDs, so text laid
+  out before stays right. `new` and `new_with_fonts` are as before.
+- `src/shape.rs`: they are also added when a character is missing from the
+  font of a run, which is then shaped again.
+- `src/font/system.rs`, `src/font/fallback/mod.rs`: the installed fonts still
+  come first where several fonts would do, as when they were listed first.
+- Medium weight of a bundled family counts as there on Windows, as no common
+  fallback of Windows has it. A new fallback list has to be checked for that.
+- The tests, benchmarks and sample fonts are left out.
+
+One thing differs: where a font of the same family as a bundled one is also
+installed, the bundled one is used.
+
+`crates/apochromatic/tests/installed_fonts.rs` compares both ways of listing.
+
+**Updating:** copy the crate again and make the changes marked
+`Apochromatic:`. Drop the copy if cosmic-text comes to list fonts late.
 
 ## iced_renderer 0.14.0
 
@@ -147,6 +189,16 @@ The crates.io release with these changes, marked `Apochromatic:` in the source:
   They were looked up again each time they were drawn, which in the hinted
   fonts of a spreadsheet took most of a frame.
 - `src/window/compositor.rs`: log lines with the target `startup`.
+- `src/window/screen.rs` (new), `src/window/compositor.rs`: on Windows no
+  pixels are kept between frames, as Windows holds what a window shows. Each
+  frame draws the changed parts, and those Windows says it lost, into fresh
+  memory and hands over only them. That was 5 bytes for each pixel of every
+  window. Other systems still use softbuffer, which Windows no longer needs.
+- `src/engine.rs`: the clip mask (`ClipMask`) clears only the part it had set,
+  not all of it for every layer.
+- `src/lib.rs`: the parts to draw are given in whole pixels.
+- `src/engine.rs`, `src/layer.rs`: the shadow of something that moved is drawn
+  again, and one next to a part being drawn is no longer wiped out of it.
 
 ## winit 0.30.13
 
@@ -238,6 +290,16 @@ keeps to itself:
   no window is shown or focused, so that the app can be measured without
   disturbing whoever uses the computer. Redraws are posted as messages, as
   Windows paints no hidden window.
+- `src/platform_impl/windows/event_loop.rs`: a paint put off for later names
+  the whole window, as Windows forgets which part it was for and the CPU
+  renderer asks for that part.
+- `src/platform_impl/windows/event_loop.rs`: the window that carries the
+  event loop's own messages no longer closes when it is asked to. An
+  installer and `taskkill` ask every window of an app, and an app that goes
+  on without a window, or asks about unsaved work first, was then deaf to
+  its own events. And the loop no longer waits for one more message once the
+  app has decided to exit: with no window open none may come, and quitting
+  from the tray hung.
 
 The full diff is `winit.patch` (`diff -ruN` of `src/` and `Cargo.toml`
 against the crates.io release).

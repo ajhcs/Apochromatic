@@ -18,11 +18,13 @@ use crate::engine::{
     OutlineItem, PageDisplay, RemovedPage, Result,
 };
 use crate::geometry::{PixelRect, Quad, Rect, Size};
-use crate::text::TextLayout;
+use crate::reading::PageText;
 
 const DISPLAY_CACHE_PAGES: usize = 48;
 /// How long a slow request waits for a page request to overtake it.
 const SLOW_GRACE: Duration = Duration::from_millis(2);
+/// How long nothing is drawn before what helps drawing again is let go.
+const REST: Duration = Duration::from_secs(5);
 /// How often the window hears of pages laid out after opening.
 const GROWN_EVERY: Duration = Duration::from_millis(250);
 
@@ -77,28 +79,98 @@ impl Ord for QueuedJob {
     }
 }
 
-/// Worker threads shared by all documents.
+/// Worker threads shared by all documents. They end when the last document
+/// lets go of the pool; what still waits is then not done.
 pub struct RenderPool {
-    queue: Mutex<BinaryHeap<QueuedJob>>,
-    available: Condvar,
+    jobs: Arc<Jobs>,
     sequence: AtomicU64,
+}
+
+struct Jobs {
+    /// `None` once the pool is gone.
+    queue: Mutex<Option<BinaryHeap<QueuedJob>>>,
+    available: Condvar,
+    work: Mutex<Work>,
+}
+
+/// What the threads have been doing.
+#[derive(Default)]
+struct Work {
+    running: usize,
+    /// When the last job ended, until the pool has rested after it.
+    ended: Option<Instant>,
+}
+
+impl Work {
+    /// How long until the pool may rest, if it is to.
+    fn rests_in(&self) -> Option<Duration> {
+        let ended = self.ended.filter(|_| self.running == 0)?;
+        Some(REST.saturating_sub(ended.elapsed()))
+    }
+}
+
+impl Jobs {
+    fn run(&self) {
+        loop {
+            let queued = {
+                let mut queue = self.queue.lock().unwrap();
+                loop {
+                    let Some(jobs) = queue.as_mut() else { return };
+                    match jobs.pop() {
+                        Some(queued) if queued.ticket.is_cancelled() => continue,
+                        Some(queued) => {
+                            self.work.lock().unwrap().running += 1;
+                            break queued;
+                        }
+                        None => {}
+                    }
+                    let rests_in = self.work.lock().unwrap().rests_in();
+                    queue = match rests_in {
+                        None => self.available.wait(queue).unwrap(),
+                        Some(Duration::ZERO) => {
+                            self.work.lock().unwrap().ended = None;
+                            drop(queue);
+                            crate::mupdf_store::shrink();
+                            self.queue.lock().unwrap()
+                        }
+                        Some(left) => self.available.wait_timeout(queue, left).unwrap().0,
+                    };
+                }
+            };
+            (queued.job)();
+            let mut work = self.work.lock().unwrap();
+            work.running -= 1;
+            work.ended = Some(Instant::now());
+        }
+    }
+}
+
+impl Drop for RenderPool {
+    fn drop(&mut self) {
+        // The jobs are dropped after the lock.
+        let _waiting = self.jobs.queue.lock().unwrap().take();
+        self.jobs.available.notify_all();
+    }
 }
 
 impl RenderPool {
     pub fn new(threads: usize) -> Arc<Self> {
-        let pool = Arc::new(Self {
-            queue: Mutex::new(BinaryHeap::new()),
+        let jobs = Arc::new(Jobs {
+            queue: Mutex::new(Some(BinaryHeap::new())),
             available: Condvar::new(),
-            sequence: AtomicU64::new(0),
+            work: Mutex::default(),
         });
         for index in 0..threads.max(1) {
-            let pool = Arc::clone(&pool);
+            let jobs = Arc::clone(&jobs);
             std::thread::Builder::new()
                 .name(format!("render-{index}"))
-                .spawn(move || pool.run())
+                .spawn(move || jobs.run())
                 .expect("spawn render thread");
         }
-        pool
+        Arc::new(Self {
+            jobs,
+            sequence: AtomicU64::new(0),
+        })
     }
 
     /// One thread fewer than the machine has, at most six.
@@ -110,23 +182,8 @@ impl RenderPool {
 
     /// Whether no job is waiting for a worker.
     pub fn is_idle_queue(&self) -> bool {
-        self.queue.lock().unwrap().is_empty()
-    }
-
-    fn run(&self) {
-        loop {
-            let queued = {
-                let mut queue = self.queue.lock().unwrap();
-                loop {
-                    match queue.pop() {
-                        Some(queued) if queued.ticket.is_cancelled() => continue,
-                        Some(queued) => break queued,
-                        None => queue = self.available.wait(queue).unwrap(),
-                    }
-                }
-            };
-            (queued.job)();
-        }
+        let queue = self.jobs.queue.lock().unwrap();
+        queue.as_ref().is_none_or(BinaryHeap::is_empty)
     }
 
     fn submit<T: Send + 'static>(
@@ -143,13 +200,15 @@ impl RenderPool {
             }
         });
         let sequence = self.sequence.fetch_add(1, Ordering::Relaxed);
-        self.queue.lock().unwrap().push(QueuedJob {
-            priority,
-            sequence,
-            ticket,
-            job,
-        });
-        self.available.notify_one();
+        if let Some(queue) = self.jobs.queue.lock().unwrap().as_mut() {
+            queue.push(QueuedJob {
+                priority,
+                sequence,
+                ticket,
+                job,
+            });
+        }
+        self.jobs.available.notify_one();
         receiver
     }
 
@@ -165,13 +224,16 @@ impl RenderPool {
         self.submit(priority, ticket, move || display.render(scale, area))
     }
 
+    /// The text of a page in reading order.
     pub fn text(
         &self,
         display: Arc<dyn PageDisplay>,
         priority: u32,
         ticket: Ticket,
-    ) -> oneshot::Receiver<Result<TextLayout>> {
-        self.submit(priority, ticket, move || display.text())
+    ) -> oneshot::Receiver<Result<PageText>> {
+        self.submit(priority, ticket, move || {
+            Ok(PageText::new(&display.text()?, display.size()))
+        })
     }
 }
 
@@ -1049,4 +1111,22 @@ impl Request {
 /// Maps a failed or cancelled future result into the engine error type.
 pub fn flatten<T>(result: std::result::Result<Result<T>, Canceled>) -> Result<T> {
     result.unwrap_or_else(|_| Err(Error::Closed))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_pool_rests_once_after_its_last_job() {
+        let mut work = Work::default();
+        assert_eq!(work.rests_in(), None, "nothing was drawn yet");
+        work.ended = Some(Instant::now());
+        assert!(work.rests_in().is_some_and(|left| left > Duration::ZERO));
+        work.running = 1;
+        assert_eq!(work.rests_in(), None, "another job goes on");
+        work.running = 0;
+        work.ended = Instant::now().checked_sub(REST);
+        assert!(work.ended.is_none() || work.rests_in() == Some(Duration::ZERO));
+    }
 }

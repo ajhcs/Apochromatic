@@ -8,7 +8,7 @@ use rayon::prelude::*;
 use crate::ImageFormat;
 use crate::decode::{Decoded, Frame, decode_with};
 use crate::jpeg::Info;
-use crate::jpeg_reduced;
+use crate::{jpeg_reduced, threads};
 
 /// JPEG files of fewer pixels are read whole at about the same speed.
 const LEAST_PIXELS: u64 = 6_000_000;
@@ -94,10 +94,11 @@ pub fn average(rgba: &[u8], width: u32, height: u32, times: u32) -> Option<Frame
     let across = wide.div_ceil(times);
     let down = (height as usize).div_ceil(times);
     let mut pixels = vec![0u8; across * down * 4];
-    pixels
+    let squares = pixels
         .par_chunks_exact_mut(across * 4)
-        .zip(rgba.par_chunks(wide * times * 4))
-        .for_each_init(
+        .zip(rgba.par_chunks(wide * times * 4));
+    threads::run(|| {
+        squares.for_each_init(
             || vec![[0u32; 4]; across],
             |sums, (out, rows)| {
                 sums.fill([0; 4]);
@@ -119,7 +120,8 @@ pub fn average(rgba: &[u8], width: u32, height: u32, times: u32) -> Option<Frame
                     *out = sum.map(|sum| ((sum + count / 2) / count) as u8);
                 }
             },
-        );
+        )
+    });
     Some(Frame {
         width: across as u32,
         height: down as u32,
@@ -134,7 +136,7 @@ pub(crate) fn reduced(bytes: &[u8], info: &Info, target: u32) -> Option<Frame> {
     let reduce = [8, 4, 2]
         .into_iter()
         .find(|reduce| long / reduce >= target)?;
-    let small = jpeg_reduced::decode(bytes, reduce as usize)?;
+    let small = threads::run(|| jpeg_reduced::decode(bytes, reduce as usize))?;
     info.finish(small.width, small.height, small.rgba).ok()
 }
 

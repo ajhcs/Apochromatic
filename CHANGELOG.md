@@ -11,8 +11,8 @@ The first version of Apochromatic that sets out to open everything.
 ### Added
 
 - **PowerPoint** (`.pptx`, `.pptm`, `.ppsx`, `.ppsm`, `.potx`, `.potm`)
-  with charts, SmartArt, tables, patterns, 3-D bevels, pictures in old
-  Windows formats, and the fonts a deck carries. Each slide is drawn when
+  with charts, SmartArt, tables, equations, patterns, 3-D bevels, pictures
+  in old Windows formats, and the fonts a deck carries. Each slide is drawn when
   it is first shown, so a large deck opens as fast as a small one.
 - **Word** (`.docx`, `.docm`, `.dotx`, `.dotm`), laid out into pages with
   styles, numbering, sections, columns, notes, equations, floating tables
@@ -26,7 +26,20 @@ The first version of Apochromatic that sets out to open everything.
 - **PostScript, EPS, DjVu and TeX output** (`.dvi`).
 - **reStructuredText and AsciiDoc**, formatted and with their source, and
   TeX source with its headings as contents.
+- **The tray.** On Windows, closing the last window leaves Apochromatic
+  running beside the taskbar clock, with no window and little memory. Click
+  its icon for the start window, or right-click to quit. A switch in
+  Settings, General turns this off.
 - Photoshop, JPEG XL, Farbfeld, comics, Mermaid and DICOM previews.
+- **Text selection that follows how a page reads**, in PDFs and in every
+  other document laid out into pages. A drag stays in its column, fractions
+  and matrices are taken whole, and watermarks are left out. Four clicks
+  take a paragraph, a drag goes on by words or lines after two or three
+  clicks, and Shift extends a selection with a click or the arrow keys.
+  The selection is one shape, and copied text comes out in paragraphs.
+  Equations are copied on one line in Word's linear notation, with their
+  fractions, roots, exponents, sums and matrices: `(a + b)/c`, `x²`,
+  `∑_(k=1)^n`.
 - Fonts a file asks for but does not carry are matched from the installed
   ones through an index kept between runs.
 
@@ -41,6 +54,15 @@ The first version of Apochromatic that sets out to open everything.
   hiding the toolbar and Settings are in the More menu, with their names.
 - The start window is plain, shows sooner and, on Windows, does not use
   the graphics card. The card is let go when the last document closes.
+- **An idle app takes a third of the memory or less on Windows**: 3 to 5 MB
+  for the start window instead of 14. A window keeps no second copy of its
+  picture, the installed fonts are listed when text needs one, and an app
+  left in the tray after documents were open starts itself anew, unseen.
+- **Pictures of pages that were read are let go** five seconds after the
+  last drawing: a book of photos rests at 70 MB instead of 217 MB after 40
+  pages. Pages also take less memory of the graphics card.
+- Documents are drawn with Direct3D 12 on Windows, and with Vulkan where
+  that does not start.
 - On Windows a window draws its first frames on the CPU while the graphics
   driver loads, so it shows without waiting for it.
 - Large photos show a first picture at once and sharpen when they are
@@ -59,6 +81,7 @@ The first version of Apochromatic that sets out to open everything.
 - No light lines between the filled cells of tables in Word, PowerPoint,
   Pages, Keynote and Numbers files.
 - Color profiles of JPEG, PNG, WebP, TIFF and HEIC files are applied.
+- Quitting while a PDF is still being saved waits for the save.
 - A launch no longer waits without end for a copy of the app that was
   stopped a moment ago.
 - Vim's visual line mode highlights the last line of the selection, and

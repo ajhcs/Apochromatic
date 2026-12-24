@@ -144,7 +144,7 @@ pub fn display_png(width: u32, height: u32, rgba: &[u8]) -> Result<Vec<u8>, Enco
     if !gray {
         return color_png(width, height, rgba);
     }
-    if let Some(out) = png::encode(width, height, rgba, Channels::Gray) {
+    if let Some(out) = crate::threads::run(|| png::encode(width, height, rgba, Channels::Gray)) {
         return Ok(out);
     }
     let gray: Vec<_> = pixels.iter().map(|p| p[0]).collect();
@@ -161,7 +161,7 @@ fn color_png(width: u32, height: u32, rgba: &[u8]) -> Result<Vec<u8>, EncodeErro
     } else {
         Channels::Rgba
     };
-    if let Some(out) = png::encode(width, height, rgba, channels) {
+    if let Some(out) = crate::threads::run(|| png::encode(width, height, rgba, channels)) {
         return Ok(out);
     }
     let mut out = Vec::new();

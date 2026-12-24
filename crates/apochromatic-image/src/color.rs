@@ -9,6 +9,8 @@ use moxcms::{
 };
 use rayon::prelude::*;
 
+use crate::threads;
+
 /// Pixels converted at a time.
 const BLOCK: usize = 1 << 14;
 
@@ -92,13 +94,13 @@ fn keeps_colors(transform: &Transform8BitExecutor) -> Option<bool> {
 /// Runs `transform` over four byte pixels in place. A transform fails only
 /// for mismatched lengths, so none is left half done.
 fn apply(transform: &Transform8BitExecutor, pixels: &mut [u8]) {
-    pixels
-        .par_chunks_mut(BLOCK * 4)
-        .for_each_init(Vec::new, |before: &mut Vec<u8>, block| {
-            before.clear();
-            before.extend_from_slice(block);
-            let _ = transform.transform(before, block);
-        });
+    let one = |before: &mut Vec<u8>, block: &mut [u8]| {
+        before.clear();
+        before.extend_from_slice(block);
+        let _ = transform.transform(before, block);
+    };
+    let blocks = pixels.par_chunks_mut(BLOCK * 4);
+    threads::run(|| blocks.for_each_init(Vec::new, one));
 }
 
 /// Brings RGBA pixels described by `profile` to sRGB. `gray` tells whether
@@ -107,12 +109,13 @@ pub(crate) fn to_srgb(rgba: &mut [u8], profile: &[u8], gray: bool) {
     match Profile::read(profile) {
         Profile::Rgb(transform) if !gray => apply(&*transform, rgba),
         Profile::Gray(levels) if gray => {
-            rgba.par_chunks_mut(BLOCK * 4).for_each(|block| {
+            let one = |block: &mut [u8]| {
                 for pixel in block.as_chunks_mut::<4>().0 {
                     let level = levels[usize::from(pixel[0])];
                     *pixel = [level, level, level, pixel[3]];
                 }
-            });
+            };
+            threads::run(|| rgba.par_chunks_mut(BLOCK * 4).for_each(one));
         }
         _ => {}
     }

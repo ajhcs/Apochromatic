@@ -3,7 +3,8 @@
 
 use apochromatic_pdf::annotation::{Annotation, Kind, LineEnd, REDACTION_SHADE, Rgb, TextMarkup};
 use apochromatic_pdf::geometry::{Point, Rect};
-use iced::widget::canvas::{Frame, LineCap, LineDash, LineJoin, Path, Stroke};
+use apochromatic_pdf::reading::Outline;
+use iced::widget::canvas::{Fill, Frame, LineCap, LineDash, LineJoin, Path, Stroke, fill};
 use iced::{Color, Size};
 
 use super::markup::{self, handle_positions};
@@ -49,6 +50,31 @@ fn polyline(points: &[Point], mapping: &Mapping, closed: bool) -> Path {
             }
         }
     })
+}
+
+/// The shape around selected text.
+pub fn text_selection(frame: &mut Frame, outline: &Outline, mapping: &Mapping, color: Color) {
+    let path = Path::new(|builder| {
+        for contour in &outline.contours {
+            for (at, corner) in contour.iter().enumerate() {
+                let from = mapping.point(corner.from);
+                if at == 0 {
+                    builder.move_to(from);
+                } else {
+                    builder.line_to(from);
+                }
+                builder.quadratic_curve_to(mapping.point(corner.corner), mapping.point(corner.to));
+            }
+            builder.close();
+        }
+    });
+    frame.fill(
+        &path,
+        Fill {
+            style: color.into(),
+            rule: fill::Rule::EvenOdd,
+        },
+    );
 }
 
 fn ellipse_points(rect: Rect) -> Vec<Point> {

@@ -16,7 +16,8 @@ use crate::core::{Color, Pixels, Point, Rectangle, Size, Transformation};
 
 use std::borrow::Cow;
 use std::collections::{BTreeSet, HashSet};
-use std::sync::{Arc, OnceLock, PoisonError, RwLock, Weak};
+use std::mem;
+use std::sync::{Arc, Mutex, OnceLock, PoisonError, RwLock, Weak};
 
 /// A text primitive.
 #[derive(Debug, Clone, PartialEq)]
@@ -112,12 +113,20 @@ impl Text {
 pub const FIRA_SANS_REGULAR: &[u8] =
     include_bytes!("../fonts/FiraSans-Regular.ttf").as_slice();
 
+/// Apochromatic: whether the installed fonts are listed only once text needs
+/// one. Elsewhere the names of the generic families, and the fonts that stand
+/// in for a weight a family lacks, depend on what is installed.
+const LISTED_LATER: bool = cfg!(target_os = "windows");
+
 /// Returns the global [`FontSystem`].
+///
+/// Apochromatic: on Windows it does not hold the installed fonts until text
+/// needs one; [`FontSystem::installed`] has them all.
 pub fn font_system() -> &'static RwLock<FontSystem> {
     static FONT_SYSTEM: OnceLock<RwLock<FontSystem>> = OnceLock::new();
 
     FONT_SYSTEM.get_or_init(|| {
-        let raw = cosmic_text::FontSystem::new_with_fonts([
+        let fonts = [
             cosmic_text::fontdb::Source::Binary(Arc::new(
                 include_bytes!("../fonts/Iced-Icons.ttf").as_slice(),
             )),
@@ -125,15 +134,63 @@ pub fn font_system() -> &'static RwLock<FontSystem> {
             cosmic_text::fontdb::Source::Binary(Arc::new(
                 include_bytes!("../fonts/FiraSans-Regular.ttf").as_slice(),
             )),
-        ]);
-        note_upright(raw.db());
-        log::info!(target: "startup", "system fonts listed");
+        ];
+        let raw = if LISTED_LATER {
+            cosmic_text::FontSystem::new_listing_later(fonts, take_installed)
+        } else {
+            let raw = cosmic_text::FontSystem::new_with_fonts(fonts);
+            log::info!(target: "startup", "system fonts listed");
+            raw
+        };
+        note_slants(raw.db().faces());
+        note_generics(raw.db());
         RwLock::new(FontSystem {
             raw,
             loaded_fonts: HashSet::new(),
             version: Version::default(),
         })
     })
+}
+
+/// The installed fonts, on their way to the font system.
+enum Installed {
+    Unread,
+    Read(Vec<cosmic_text::fontdb::FaceInfo>),
+    Taken,
+}
+
+/// Locked after the font system where both are.
+static INSTALLED: Mutex<Installed> = Mutex::new(Installed::Unread);
+
+/// Apochromatic: reads the names of the installed fonts, so that text that
+/// needs one need not wait for it. For a thread that draws nothing: it takes a
+/// while the first time, but does not hold the font system.
+pub fn read_installed() {
+    if LISTED_LATER {
+        read(&mut INSTALLED.lock().unwrap_or_else(PoisonError::into_inner));
+    }
+}
+
+fn read(installed: &mut Installed) {
+    if !matches!(installed, Installed::Unread) {
+        return;
+    }
+    let mut db = cosmic_text::fontdb::Database::new();
+    db.load_system_fonts();
+    note_slants(db.faces());
+    log::info!(target: "startup", "system fonts listed");
+    // Copies take only the room their names need.
+    *installed = Installed::Read(db.faces().cloned().collect());
+}
+
+fn take_installed() -> Vec<cosmic_text::fontdb::FaceInfo> {
+    let mut installed =
+        INSTALLED.lock().unwrap_or_else(PoisonError::into_inner);
+    read(&mut installed);
+    match mem::replace(&mut *installed, Installed::Taken) {
+        Installed::Read(faces) => faces,
+        Installed::Unread | Installed::Taken => Vec::new(),
+    }
 }
 
 /// A set of system fonts.
@@ -149,6 +206,13 @@ impl FontSystem {
         &mut self.raw
     }
 
+    /// Apochromatic: the database with all installed fonts in it, for looking
+    /// one up. That of [`Self::raw`] may not have them yet.
+    pub fn installed(&mut self) -> &cosmic_text::fontdb::Database {
+        self.raw.list_installed();
+        self.raw.db()
+    }
+
     /// Loads a font from its bytes.
     pub fn load_font(&mut self, bytes: Cow<'static, [u8]>) {
         if let Cow::Borrowed(bytes) = bytes {
@@ -159,11 +223,11 @@ impl FontSystem {
             }
         }
 
-        let _ = self.raw.db_mut().load_font_source(
+        let ids = self.raw.db_mut().load_font_source(
             // Apochromatic: a font in the program itself is not copied out of it.
             cosmic_text::fontdb::Source::Binary(Arc::new(bytes)),
         );
-        note_upright(self.raw.db());
+        note_slants(ids.iter().filter_map(|id| self.raw.db().face(*id)));
 
         self.version = Version(self.version.0 + 1);
     }
@@ -276,54 +340,87 @@ pub fn to_attributes(font: Font) -> cosmic_text::Attrs<'static> {
     }
 }
 
-/// Families with no italic or oblique face, by name, and the generic
-/// families that resolve to one, after a NUL so no name can match them.
-static UPRIGHT: RwLock<BTreeSet<String>> = RwLock::new(BTreeSet::new());
+/// Which families have a face that is not slanted, but none that is.
+#[derive(Default)]
+struct Slants {
+    upright: BTreeSet<String>,
+    slanted: BTreeSet<String>,
+    /// The names of the generic families: serif, sans serif, cursive, fantasy
+    /// and monospace.
+    generics: Vec<String>,
+}
+
+impl Slants {
+    fn knows(&self, family: &str) -> bool {
+        self.upright.contains(family) || self.slanted.contains(family)
+    }
+}
+
+static SLANTS: RwLock<Slants> = RwLock::new(Slants {
+    upright: BTreeSet::new(),
+    slanted: BTreeSet::new(),
+    generics: Vec::new(),
+});
 
 /// Notes the families whose italic text has to be slanted from their
 /// upright faces, as the font database has no slanted face for them.
-fn note_upright(db: &cosmic_text::fontdb::Database) {
-    use cosmic_text::fontdb;
+fn note_slants<'a>(
+    faces: impl Iterator<Item = &'a cosmic_text::fontdb::FaceInfo>,
+) {
+    let mut slants = SLANTS.write().unwrap_or_else(PoisonError::into_inner);
+    for face in faces {
+        for (name, _) in &face.families {
+            if face.style != cosmic_text::fontdb::Style::Normal {
+                let _ = slants.upright.remove(name);
+                if !slants.slanted.contains(name) {
+                    let _ = slants.slanted.insert(name.clone());
+                }
+            } else if !slants.knows(name) {
+                let _ = slants.upright.insert(name.clone());
+            }
+        }
+    }
+}
 
-    let mut upright = BTreeSet::new();
-    let mut slanted = BTreeSet::new();
-    for face in db.faces() {
-        let names = face.families.iter().map(|(name, _)| name.clone());
-        if face.style == fontdb::Style::Normal {
-            upright.extend(names);
-        } else {
-            slanted.extend(names);
-        }
-    }
-    let mut families: BTreeSet<String> =
-        upright.difference(&slanted).cloned().collect();
-    for generic in [
-        fontdb::Family::Serif,
-        fontdb::Family::SansSerif,
-        fontdb::Family::Cursive,
-        fontdb::Family::Fantasy,
-        fontdb::Family::Monospace,
-    ] {
-        if families.contains(db.family_name(&generic)) {
-            let _ = families.insert(format!("\0{generic:?}"));
-        }
-    }
-    *UPRIGHT.write().unwrap_or_else(PoisonError::into_inner) = families;
+fn note_generics(db: &cosmic_text::fontdb::Database) {
+    use cosmic_text::fontdb::Family;
+
+    let generics = [
+        Family::Serif,
+        Family::SansSerif,
+        Family::Cursive,
+        Family::Fantasy,
+        Family::Monospace,
+    ];
+    SLANTS
+        .write()
+        .unwrap_or_else(PoisonError::into_inner)
+        .generics = generics
+        .iter()
+        .map(|family| db.family_name(family).to_owned())
+        .collect();
 }
 
 fn upright_only(family: font::Family) -> bool {
-    let generic = match family {
-        font::Family::Name(name) => name,
-        font::Family::Serif => "\0Serif",
-        font::Family::SansSerif => "\0SansSerif",
-        font::Family::Cursive => "\0Cursive",
-        font::Family::Fantasy => "\0Fantasy",
-        font::Family::Monospace => "\0Monospace",
+    let known = |slants: &Slants| {
+        let name = match family {
+            font::Family::Name(name) => name,
+            font::Family::Serif => slants.generics.first()?,
+            font::Family::SansSerif => slants.generics.get(1)?,
+            font::Family::Cursive => slants.generics.get(2)?,
+            font::Family::Fantasy => slants.generics.get(3)?,
+            font::Family::Monospace => slants.generics.get(4)?,
+        };
+        slants.knows(name).then(|| slants.upright.contains(name))
     };
-    UPRIGHT
-        .read()
-        .unwrap_or_else(PoisonError::into_inner)
-        .contains(generic)
+    let look = || known(&SLANTS.read().unwrap_or_else(PoisonError::into_inner));
+    look()
+        .or_else(|| {
+            // It may be an installed one, which text is about to need.
+            read_installed();
+            look()
+        })
+        .unwrap_or(false)
 }
 
 fn to_family(family: font::Family) -> cosmic_text::Family<'static> {

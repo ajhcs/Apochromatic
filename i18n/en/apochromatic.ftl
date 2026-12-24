@@ -1064,3 +1064,11 @@ menu-zoom = Zoom
 menu-bring-all-to-front = Bring All to Front
 
 settings-tab-general = General
+# A switch on Windows only. The tray is the notification area of the taskbar.
+settings-tray = Keep running in the tray after the last window closes
+settings-tray-note = Its icon by the taskbar clock opens a window or quits the app, and shows only while no window is open.
+
+## The icon in the taskbar's notification area, on Windows
+
+# The first entry of its menu; the last is menu-quit.
+tray-open = Open Apochromatic

@@ -19,6 +19,7 @@ use rayon::prelude::*;
 use crate::decode::{DecodeError, Decoded, Frame, to_frame};
 use crate::jpeg::Info;
 use crate::preview::{self, Preview};
+use crate::threads;
 use crate::tone::{ToneCurve, srgb_encode};
 
 /// Pixels sampled from each image to build the histograms.
@@ -50,9 +51,9 @@ pub fn decode(bytes: Vec<u8>) -> Result<Decoded, DecodeError> {
     let params = RawDecodeParams { image_index: 0 };
     // The sensor data and the camera's JPEG each unpack on one core.
     let (raw, camera) = std::thread::scope(|scope| {
-        let camera = scope.spawn(|| camera_preview(&source, &params));
+        let camera = scope.spawn(|| threads::run(|| camera_preview(&source, &params)));
         (
-            rawler::decode(&source, &params).map_err(invalid),
+            threads::run(|| rawler::decode(&source, &params)).map_err(invalid),
             camera.join().unwrap_or_default(),
         )
     });
@@ -60,10 +61,10 @@ pub fn decode(bytes: Vec<u8>) -> Result<Decoded, DecodeError> {
     let orientation = orientation(raw.orientation);
     let linear = develop(raw)?;
     let curves = camera
-        .and_then(|camera| matched_curves(&linear.sample, &camera))
+        .and_then(|camera| threads::run(|| matched_curves(&linear.sample, &camera)))
         .unwrap_or_else(|| std::array::from_fn(|_| ToneCurve::standard()));
     let (width, height) = (linear.width as u32, linear.height as u32);
-    let image = RgbaImage::from_raw(width, height, linear.encode(&curves))
+    let image = RgbaImage::from_raw(width, height, threads::run(|| linear.encode(&curves)))
         .ok_or_else(|| DecodeError::Invalid("developed image has an unexpected size".into()))?;
     let mut image = DynamicImage::ImageRgba8(image);
     image.apply_orientation(orientation);
@@ -154,14 +155,12 @@ fn develop(raw: RawImage) -> Result<Linear, DecodeError> {
         width,
         height,
         sample: sample(&pixels),
-        pixels: pixels.par_iter().map(to_u16).collect(),
+        pixels: threads::run(|| pixels.par_iter().map(to_u16).collect()),
     })
 }
 
 fn develop_whole(raw: &RawImage) -> Result<Intermediate, DecodeError> {
-    RawDevelop::new_with(&STEPS)
-        .develop_intermediate(raw)
-        .map_err(invalid)
+    threads::run(|| RawDevelop::new_with(&STEPS).develop_intermediate(raw)).map_err(invalid)
 }
 
 /// The usable and the shown part of the sensor, when the picture can be
@@ -216,7 +215,7 @@ fn develop_bands(mut raw: RawImage, active: Rect, crop: Rect) -> Result<Linear, 
         .enumerate()
         .map(|(index, out)| (index * BAND_ROWS, out))
         .collect();
-    let workers = rayon::current_num_threads().clamp(1, BANDS_AT_ONCE);
+    let workers = threads::run(rayon::current_num_threads).clamp(1, BANDS_AT_ONCE);
     let count = bands.len();
     let queue = std::sync::Mutex::new(bands.into_iter());
     let next = || queue.lock().ok()?.next();

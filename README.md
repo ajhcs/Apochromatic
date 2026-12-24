@@ -63,7 +63,7 @@ Time until the file is sharp on screen, in milliseconds, on a Windows 11 laptop.
 
 - **Large files.** A 45-megapixel JPEG has its first picture after 41 ms of decoding. The first rows of a 1.6 GB CSV come from its first 64 KB, and all 26 million rows can be scrolled after 0.7 s.
 - **Camera RAW.** The camera's own picture shows first: 31 ms for a Canon CR2, 33 ms for a Nikon NEF.
-- **Memory.** The start window takes 33 MB. With a document open it is about 220 MB, most of it the graphics driver.
+- **Memory.** On Windows the start window takes 3 to 5 MB, as Task Manager counts it, whatever its size, and the app in the tray 2 to 5. With a small document open it is 75 to 90 MB, most of it the graphics driver.
 
 The laptop has an i9-14900HX and an RTX 4070, so other computers will differ. [How we measure, and what is still slow](docs/PREVIEW-PERFORMANCE.md#launch-to-first-picture).
 
@@ -100,6 +100,7 @@ Apochromatic stands on the work of many open source projects. These are the main
 | [resvg](https://github.com/linebender/resvg), [mermaid-rs-renderer](https://github.com/1jehuang/mermaid-rs-renderer) | SVG, and Mermaid diagrams |
 | [pulldown-cmark](https://github.com/pulldown-cmark/pulldown-cmark), [syntect](https://github.com/trishume/syntect) | Markdown, and the colors of code |
 | [Rough Notation](https://github.com/rough-stuff/rough-notation) | The hand-drawn marks, adapted to Rust |
+| [textglide](https://github.com/exezbcz/textglide) | Text selection in documents, adapted to Rust |
 | [Fluent](https://projectfluent.org) | Translations |
 | [Roboto Flex](https://github.com/googlefonts/roboto-flex) | The typeface of the interface |
 

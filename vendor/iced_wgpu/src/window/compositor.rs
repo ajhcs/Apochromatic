@@ -368,19 +368,25 @@ impl graphics::Compositor for Compositor {
                 if let Some(backends) = wgpu::Backends::from_env() {
                     settings.backends = backends;
                 } else if cfg!(windows) {
-                    // Apochromatic: wgpu takes Vulkan when all are offered. Asking
-                    // for the others too loads three drivers for one, which
-                    // takes 200 ms and 25 MB.
-                    let vulkan = Settings {
-                        backends: wgpu::Backends::VULKAN,
-                        ..settings
-                    };
-                    let window = compatible_window.clone();
-                    match new(vulkan, window, shell.clone()).await {
-                        Ok(compositor) if !compositor.is_software() => {
-                            return Ok(compositor);
+                    // Apochromatic: one at a time, as offering wgpu all of
+                    // them loads three drivers for one, which takes 200 ms
+                    // and 25 MB. Direct3D first: NVIDIA's Vulkan driver
+                    // never leaves a process, and keeps 20 MB and more once
+                    // the last document has closed.
+                    for backends in
+                        [wgpu::Backends::DX12, wgpu::Backends::VULKAN]
+                    {
+                        let alone = Settings {
+                            backends,
+                            ..settings
+                        };
+                        let window = compatible_window.clone();
+                        match new(alone, window, shell.clone()).await {
+                            Ok(compositor) if !compositor.is_software() => {
+                                return Ok(compositor);
+                            }
+                            _ => {}
                         }
-                        _ => {}
                     }
                 }
 

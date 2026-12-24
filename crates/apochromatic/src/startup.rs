@@ -67,16 +67,42 @@ pub fn mark(step: &str) {
     log::info!(target: TARGET, "{step}");
 }
 
-/// Has the installed fonts listed by a thread of its own, while the window
-/// is made. The first text waits for it to finish.
-pub fn load_fonts() {
+/// Has the fonts made ready by a thread of its own, while the window is made.
+/// The first text waits for it to finish. On Windows the installed ones are
+/// listed ahead only if a file is `opening`, which may need them; the start
+/// window seldom does, and lists them itself then.
+pub fn load_fonts(opening: bool) {
+    use iced::advanced::graphics::text::{font_system, read_installed};
     let started = std::thread::Builder::new()
         .name("ui-fonts".into())
-        .spawn(|| {
-            let _ = iced::advanced::graphics::text::font_system();
+        .spawn(move || {
+            let _ = font_system();
+            if opening {
+                read_installed();
+            }
         });
     // Without the thread the first text lists them.
     drop(started);
+}
+
+/// Has the installed fonts listed ahead, as above, if the interface is in a
+/// language the bundled fonts have no letters for. Called once the language is
+/// known.
+pub fn load_fonts_of_language() {
+    if in_bundled_fonts(&crate::fl!("language-name")) {
+        return;
+    }
+    let started = std::thread::Builder::new()
+        .name("ui-fonts".into())
+        .spawn(iced::advanced::graphics::text::read_installed);
+    drop(started);
+}
+
+/// Whether a language is written in Latin, Greek or Cyrillic letters, going by
+/// its own name for itself. A wrong answer costs time or memory, not looks.
+fn in_bundled_fonts(name: &str) -> bool {
+    name.chars()
+        .all(|letter| matches!(letter, '\0'..='\u{52f}' | '\u{1e00}'..='\u{20ff}'))
 }
 
 /// Threads for iced's futures. They only pass on what other threads work
@@ -102,5 +128,28 @@ impl iced::Executor for Executor {
 
     fn block_on<T>(&self, future: impl Future<Output = T>) -> T {
         iced::futures::executor::block_on(future)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::in_bundled_fonts;
+
+    #[test]
+    fn languages_with_letters_of_their_own_want_installed_fonts() {
+        for name in [
+            "English",
+            "Ti\u{1ebf}ng Vi\u{1ec7}t",
+            "\u{420}\u{443}\u{441}",
+        ] {
+            assert!(in_bundled_fonts(name), "{name}");
+        }
+        for name in [
+            "\u{d55c}\u{ad6d}\u{c5b4}",
+            "\u{5e2}\u{5d1}\u{5e8}",
+            "\u{4e2d}",
+        ] {
+            assert!(!in_bundled_fonts(name), "{name}");
+        }
     }
 }

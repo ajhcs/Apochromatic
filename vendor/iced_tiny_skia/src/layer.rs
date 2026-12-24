@@ -218,7 +218,8 @@ impl Layer {
             &previous.quads,
             &current.quads,
             |(quad, _)| {
-                quad.bounds
+                // Apochromatic: a shadow changes with what casts it.
+                crate::engine::with_shadow(quad)
                     .expand(1.0)
                     .intersection(&current.bounds)
                     .into_iter()

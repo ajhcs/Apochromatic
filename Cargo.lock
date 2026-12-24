@@ -256,6 +256,7 @@ dependencies = [
  "image",
  "memory-stats",
  "mupdf",
+ "mupdf-sys",
  "png 0.18.0",
  "roxmltree 0.20.0",
  "stet-core",
@@ -265,6 +266,7 @@ dependencies = [
  "stet-ops",
  "stet-pdf",
  "tempfile",
+ "unicode-segmentation",
  "zip",
 ]
 
@@ -977,8 +979,6 @@ dependencies = [
 [[package]]
 name = "cosmic-text"
 version = "0.15.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "173852283a9a57a3cbe365d86e74dc428a09c50421477d5ad6fe9d9509e37737"
 dependencies = [
  "bitflags 2.13.2",
  "fontdb",
@@ -2413,9 +2413,11 @@ dependencies = [
  "iced_graphics",
  "kurbo 0.10.4",
  "log",
+ "raw-window-handle",
  "rustc-hash 2.1.3",
  "softbuffer",
  "tiny-skia",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

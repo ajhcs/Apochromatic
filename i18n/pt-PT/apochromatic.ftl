@@ -877,3 +877,6 @@ menu-zoom = Redimensionar
 menu-bring-all-to-front = Passar tudo para a frente
 
 settings-tab-general = Geral
+settings-tray = Continuar na área de notificação depois de fechar a última janela
+settings-tray-note = O ícone junto ao relógio da barra de tarefas abre uma janela ou sai da aplicação. Só aparece quando não há janelas abertas.
+tray-open = Abrir o Apochromatic

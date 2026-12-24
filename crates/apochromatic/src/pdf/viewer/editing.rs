@@ -966,13 +966,14 @@ impl PdfViewer {
         ) && self.moving()
     }
 
-    /// Whether a drag that draws, makes or moves an annotation is under
-    /// way, which scrolls the view at its edge.
+    /// Whether a drag that selects text, or draws, makes or moves an
+    /// annotation is under way, which scrolls the view at its edge.
     pub(super) fn edge_scrolls(&self) -> bool {
         match &self.edit.drag {
             Some(Drag::Stroke { .. } | Drag::Create { .. } | Drag::Area { .. }) => true,
             Some(Drag::Move { .. }) => self.moving(),
-            Some(Drag::Out { .. }) | None => false,
+            Some(Drag::Out { .. }) => false,
+            None => self.drags_text(),
         }
     }
 
@@ -1302,10 +1303,11 @@ impl PdfViewer {
             // A click on the selection: it goes, as any click clears it.
             Drag::Out {
                 out: Outgoing::Text(_),
-                ..
+                start,
             } => {
                 self.press = None;
                 self.selection = None;
+                self.click_at(start.0, start.1);
                 Task::none()
             }
             Drag::Out { .. } | Drag::Area { .. } => Task::none(),
@@ -1476,15 +1478,13 @@ impl PdfViewer {
         let Some(selection) = self.selection else {
             return Task::none();
         };
-        let first = selection.anchor.0.min(selection.focus.0);
-        let last = selection.anchor.0.max(selection.focus.0);
         let mut tasks = Vec::new();
-        for page in first..=last {
+        for page in selection.pages() {
             let (Some(range), Some(text)) = (self.page_selection(page), self.texts.get(&page))
             else {
                 continue;
             };
-            for rect in text.highlight(range) {
+            for rect in text.rects(range) {
                 tasks.push(self.add(page, redaction(rect), None, false));
             }
         }
@@ -1498,15 +1498,13 @@ impl PdfViewer {
         let Some(selection) = self.selection else {
             return Task::none();
         };
-        let first = selection.anchor.0.min(selection.focus.0);
-        let last = selection.anchor.0.max(selection.focus.0);
         let mut tasks = Vec::new();
-        for page in first..=last {
+        for page in selection.pages() {
             let (Some(range), Some(text)) = (self.page_selection(page), self.texts.get(&page))
             else {
                 continue;
             };
-            let quads: Vec<Quad> = text.highlight(range).into_iter().map(Quad::from).collect();
+            let quads: Vec<Quad> = text.rects(range).into_iter().map(Quad::from).collect();
             if quads.is_empty() {
                 continue;
             }
@@ -1872,7 +1870,7 @@ impl PdfViewer {
         }
         let selection = self.page_selection(page)?;
         let text = self.texts.get(&page)?;
-        text.highlight(selection)
+        text.rects(selection)
             .iter()
             .any(|rect| rect.contains(point))
             .then(|| self.selected_text())

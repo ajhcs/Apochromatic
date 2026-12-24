@@ -4,7 +4,7 @@ mod common;
 
 use std::sync::Arc;
 
-use apochromatic_pdf::engine::{Bitmap, Engine, LinkTarget, PageDisplay};
+use apochromatic_pdf::engine::{Bitmap, Engine, Error, LinkTarget, PageDisplay};
 use apochromatic_pdf::geometry::{PixelRect, Quad, Size};
 use apochromatic_pdf::mupdf_engine::MupdfEngine;
 use apochromatic_pdf::text::TextLayout;
@@ -77,7 +77,68 @@ fn renders_on_the_pool() {
     .unwrap();
     assert_eq!((bitmap.width, bitmap.height), (306, 396));
     let text = flatten(block_on(pool.text(display, 0, Ticket::new()))).unwrap();
-    assert_eq!(text.lines.len(), 2);
+    let all = text.all().unwrap();
+    assert!(text.text(all).starts_with("Hello world"));
+}
+
+/// A page whose drawing says when it starts and then waits for a word.
+struct Held(
+    std::sync::mpsc::Sender<()>,
+    std::sync::Mutex<std::sync::mpsc::Receiver<()>>,
+);
+
+impl PageDisplay for Held {
+    fn size(&self) -> Size {
+        Size {
+            width: 1.0,
+            height: 1.0,
+        }
+    }
+
+    fn search(&self, _: &str) -> Result<Vec<Quad>, Error> {
+        Ok(Vec::new())
+    }
+
+    fn render(&self, _: f32, _: PixelRect) -> Result<Bitmap, Error> {
+        self.0.send(()).unwrap();
+        self.1.lock().unwrap().recv().unwrap();
+        Err(Error::Engine("held".into()))
+    }
+
+    fn text(&self) -> Result<TextLayout, Error> {
+        Err(Error::Engine("held".into()))
+    }
+}
+
+#[test]
+fn a_pool_let_go_ends_its_threads_and_drops_what_waits() {
+    let (begun, begins) = std::sync::mpsc::channel();
+    let (go_on, held) = std::sync::mpsc::channel();
+    let page: Arc<dyn PageDisplay> = Arc::new(Held(begun, std::sync::Mutex::new(held)));
+    let freed = Arc::downgrade(&page);
+    let pool = RenderPool::new(1);
+    let area = PixelRect {
+        x: 0,
+        y: 0,
+        width: 1,
+        height: 1,
+    };
+    let running = pool.render(Arc::clone(&page), 1.0, area, 0, Ticket::new());
+    begins.recv().unwrap();
+    let waiting = pool.render(Arc::clone(&page), 1.0, area, 0, Ticket::new());
+    drop(page);
+    drop(pool);
+    assert!(block_on(waiting).is_err(), "it was done or still waits");
+    go_on.send(()).unwrap();
+    assert!(block_on(running).unwrap().is_err());
+    // The thread lets go of the page, and ends, right after it answered.
+    for _ in 0..500 {
+        if freed.upgrade().is_none() {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    panic!("a thread still holds the page");
 }
 
 #[test]

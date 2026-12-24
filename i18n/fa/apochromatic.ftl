@@ -1021,3 +1021,4 @@ menu-zoom = بزرگ/کوچک کردن
 menu-bring-all-to-front = آوردن همه به جلو
 
 settings-tab-general = عمومی
+tray-open = باز کردن Apochromatic

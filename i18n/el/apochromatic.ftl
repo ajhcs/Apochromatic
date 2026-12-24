@@ -869,3 +869,4 @@ menu-zoom = Ζουμ
 menu-bring-all-to-front = Μεταφορά όλων μπροστά
 
 settings-tab-general = Γενικά
+tray-open = Άνοιγμα Apochromatic

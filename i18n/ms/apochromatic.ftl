@@ -858,3 +858,4 @@ menu-zoom = Zum
 menu-bring-all-to-front = Bawa Semua ke Hadapan
 
 settings-tab-general = Umum
+tray-open = Buka Apochromatic

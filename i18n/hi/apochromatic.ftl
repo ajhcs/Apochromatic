@@ -1035,3 +1035,4 @@ menu-zoom = ज़ूम करें
 menu-bring-all-to-front = सभी को सामने लाएँ
 
 settings-tab-general = सामान्य
+tray-open = Apochromatic खोलें

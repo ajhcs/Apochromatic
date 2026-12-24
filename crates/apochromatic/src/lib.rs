@@ -31,11 +31,17 @@ pub mod print;
 mod print_macos;
 #[cfg(windows)]
 mod print_windows;
+pub mod rest;
 pub mod sheet;
 pub mod shortcuts;
 pub mod startup;
+#[cfg(windows)]
+pub mod successor;
 #[cfg(target_os = "macos")]
 pub mod title_bar_macos;
+#[cfg(windows)]
+#[path = "tray_windows.rs"]
+pub mod tray;
 pub mod ui;
 // scramble-ui's layout macros, which follow the interface's direction,
 // where Apochromatic's own were.

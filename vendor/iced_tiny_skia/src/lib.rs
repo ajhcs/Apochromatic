@@ -70,9 +70,9 @@ impl Renderer {
     pub fn draw(
         &mut self,
         pixels: &mut tiny_skia::PixmapMut<'_>,
-        clip_mask: &mut tiny_skia::Mask,
+        clip_mask: &mut engine::ClipMask,
         viewport: &Viewport,
-        damage: &[Rectangle],
+        damage: &[Rectangle<u32>],
         background_color: Color,
     ) {
         let scale_factor = viewport.scale_factor();
@@ -80,7 +80,13 @@ impl Renderer {
         self.layers.flush();
 
         for &damage_bounds in damage {
-            let damage_bounds = damage_bounds * scale_factor;
+            // Apochromatic: whole pixels, as only these reach the window.
+            let damage_bounds = Rectangle {
+                x: damage_bounds.x as f32,
+                y: damage_bounds.y as f32,
+                width: damage_bounds.width as f32,
+                height: damage_bounds.height as f32,
+            };
 
             let path = tiny_skia::PathBuilder::from_rect(
                 tiny_skia::Rect::from_xywh(
@@ -114,7 +120,7 @@ impl Renderer {
                     continue;
                 };
 
-                engine::adjust_clip_mask(clip_mask, layer_bounds);
+                clip_mask.adjust(layer_bounds);
 
                 if !layer.quads.is_empty() {
                     let render_span = debug::render(debug::Primitive::Quad);
@@ -142,7 +148,7 @@ impl Renderer {
                             continue;
                         };
 
-                        engine::adjust_clip_mask(clip_mask, group_bounds);
+                        clip_mask.adjust(group_bounds);
 
                         for primitive in group.as_slice() {
                             self.engine.draw_primitive(
@@ -155,7 +161,7 @@ impl Renderer {
                             );
                         }
 
-                        engine::adjust_clip_mask(clip_mask, layer_bounds);
+                        clip_mask.adjust(layer_bounds);
                     }
 
                     render_span.finish();

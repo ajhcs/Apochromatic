@@ -1,10 +1,11 @@
 //! `Engine` implementation backed by MuPDF.
 
+use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
 
 use mupdf::pdf::{PdfDocument, PdfObject};
-use mupdf::text_page::{TextBlockType, TextPageFlags};
+use mupdf::text_page::{TextBlockType, TextCharFlags, TextPageFlags};
 use mupdf::{
     Colorspace, DestinationKind, Device, DisplayList, IRect, Matrix, MetadataName, Pixmap,
 };
@@ -16,7 +17,7 @@ use crate::engine::{
 };
 use crate::geometry::{PixelRect, Point, Quad, Rect, Size};
 use crate::text::{TextChar, TextLayout, TextLine};
-use crate::{mupdf_annotations, mupdf_pages};
+use crate::{mupdf_annotations, mupdf_pages, tex_fonts};
 
 const MAX_SEARCH_HITS: u32 = 10_000;
 
@@ -451,6 +452,215 @@ fn offset_quad(quad: mupdf::Quad, origin: &mupdf::Rect) -> Quad {
     }
 }
 
+/// Marks that fonts draw in sizes of their own, up to many times the
+/// height of a line.
+const STRETCHED: &str = "∑∏∐∫∬∭∮⋂⋃⋀⋁⨄⨆⨀⨁⨂√⎛⎜⎝⎞⎟⎠⎡⎢⎣⎤⎥⎦⎧⎨⎩⎫⎬⎭⎪⎮";
+
+const BRACKETS: &str = "()[]{}⟨⟩|‖∥";
+
+/// How far a character's box reaches above and below its baseline.
+fn reach(char: &TextChar) -> (f32, f32) {
+    let quad = &char.quad;
+    let (x, y) = (quad.ul.x - quad.ll.x, quad.ul.y - quad.ll.y);
+    let height = x.hypot(y);
+    if height <= 0.0 {
+        return (0.0, 0.0);
+    }
+    let up =
+        |point: Point| ((point.x - char.origin.x) * x + (point.y - char.origin.y) * y) / height;
+    (up(quad.ul), -up(quad.ll))
+}
+
+/// A letter of a font made of parts for equations, such as TeX's cmex10,
+/// which hang from the baseline and often go by the names of letters.
+fn hangs(char: &TextChar) -> bool {
+    let (above, below) = reach(char);
+    above < char.size * 0.3 && below > char.size * 0.45
+}
+
+fn may_be_tall(char: &TextChar) -> bool {
+    let (above, below) = reach(char);
+    hangs(char)
+        || STRETCHED.contains(char.character)
+        || above + below > char.size * 1.6
+            && !char.character.is_alphanumeric()
+            && !char.character.is_whitespace()
+}
+
+/// Whether a page has brackets in several shapes, as fonts for mathematics
+/// have them: the box such a font states is the same for the tall ones, but
+/// they are wider.
+fn grows_brackets(text: &TextLayout) -> bool {
+    let (mut least, mut most) = (f32::MAX, 0.0f32);
+    for char in text.lines.iter().flat_map(|line| &line.chars) {
+        if matches!(char.character, '(' | '{' | '[') && char.size > 0.0 {
+            let quad = &char.quad;
+            let width = (quad.ur.x - quad.ul.x).hypot(quad.ur.y - quad.ul.y) / char.size;
+            (least, most) = (least.min(width), most.max(width));
+        }
+    }
+    most > least * 1.12
+}
+
+/// Gives the letters taller than a line the boxes of their ink, which are
+/// in `ink`, and those without a name the one found there: the same
+/// letters, though perhaps on other lines.
+fn mark_tall(text: &mut TextLayout, ink: &TextLayout) {
+    let place = |char: &TextChar| (char.origin.x.to_bits(), char.origin.y.to_bits());
+    let all = || ink.lines.iter().flat_map(|line| &line.chars);
+    let inked: HashMap<(u32, u32), &TextChar> = (all().filter(|char| char.character != ' '))
+        .map(|char| (place(char), char))
+        .collect();
+    let nameless = (text.lines.iter_mut().flat_map(|line| &mut line.chars))
+        .filter(|char| char.character == char::REPLACEMENT_CHARACTER);
+    for char in nameless {
+        if let Some(ink) = inked.get(&place(char)) {
+            char.character = ink.character;
+        }
+    }
+    let mut tall = Vec::new();
+    for (at, line) in text.lines.iter().enumerate() {
+        for (index, char) in line.chars.iter().enumerate() {
+            if (may_be_tall(char) || BRACKETS.contains(char.character))
+                && let Some(ink) = inked.get(&place(char))
+            {
+                let (above, below) = reach(ink);
+                let part = matches!(char.character, '⎛'..='⎮');
+                if part || above + below > char.size * 1.2 || below > char.size * 0.45 {
+                    tall.push((at, index, ink.quad));
+                }
+            }
+        }
+    }
+    // When most letters are, it is the font that states its size wrongly.
+    let count = all().count();
+    if tall.len() * 2 >= count && count >= 8 {
+        return;
+    }
+    for (at, index, quad) in tall {
+        let char = &mut text.lines[at].chars[index];
+        if hangs(char)
+            && let Some(sign) = tex_fonts::hanging(char.character)
+        {
+            char.character = sign;
+        }
+        (char.quad, char.tall) = (quad, true);
+    }
+}
+
+/// The character a font names, or the one a math font of TeX is known to
+/// have in that place.
+fn character(char: &mupdf::text_page::TextChar) -> Option<char> {
+    let flags = char.flags();
+    // A space that MuPDF adds takes the flags of the letter after it.
+    let plain = char.char()?;
+    if let Some(sign) = tex_fonts::private(plain) {
+        return Some(sign);
+    }
+    if !flags.contains(TextCharFlags::UNICODE_IS_CID) || flags.contains(TextCharFlags::SYNTHETIC) {
+        return Some(plain);
+    }
+    let known = (char.font()).and_then(|font| tex_fonts::character(font.name(), plain.into()));
+    Some(known.unwrap_or(char::REPLACEMENT_CHARACTER))
+}
+
+/// The sign of a root that KaTeX draws on a web page as a picture, with a
+/// line far longer than the page that is cut off where the root ends.
+fn root_sign(bar: &Rect, lines: &[TextLine]) -> Option<TextLine> {
+    let letters = lines.iter().flat_map(|line| &line.chars);
+    let covered = letters
+        .filter(|char| {
+            let rect = char.quad.bounds();
+            let (right, down) = (rect.x0 - bar.x0, char.origin.y - bar.y1);
+            right.abs() < char.size * 0.5 && down > 0.0 && down < char.size * 1.6
+        })
+        .min_by(|a, b| a.origin.y.total_cmp(&b.origin.y))?;
+    let (size, origin) = (covered.size, covered.origin);
+    let bounds = Rect::new(bar.x0 - size * 0.8, bar.y0, bar.x0, origin.y + size * 0.2);
+    let point = Point::new;
+    Some(TextLine {
+        bounds,
+        chars: vec![TextChar {
+            character: '√',
+            quad: Quad {
+                ul: point(bounds.x0, bounds.y0),
+                ur: point(bounds.x1, bounds.y0),
+                ll: point(bounds.x0, bounds.y1),
+                lr: point(bounds.x1, bounds.y1),
+            },
+            origin: point(bounds.x0, origin.y),
+            size,
+            tall: false,
+        }],
+    })
+}
+
+/// What sets letters on the page apart from hidden ones.
+const DRAWN: TextCharFlags = TextCharFlags::FILLED
+    .union(TextCharFlags::STROKED)
+    .union(TextCharFlags::CLIPPED);
+
+/// The thickest line that may be the bar of a fraction, and the shortest.
+const RULE: (f32, f32) = (2.5, 2.0);
+
+impl MupdfPage {
+    fn text_layout(&self, flags: TextPageFlags) -> Result<TextLayout> {
+        let page = self.list.to_text_page(flags).map_err(engine_error)?;
+        let mut lines = Vec::new();
+        let mut rules = Vec::new();
+        let mut endless = Vec::new();
+        let (mut drawn, mut hidden) = (0, 0);
+        for block in page.blocks() {
+            if block.r#type() == TextBlockType::Vector {
+                let rect = offset_rect(block.bounds(), self.bounds);
+                let (width, height) = (rect.width(), rect.height());
+                if width > self.bounds.width() * 2.0 && height <= RULE.0 {
+                    endless.push(rect);
+                } else if width.min(height) <= RULE.0 && width.max(height) >= RULE.1 {
+                    rules.push(rect);
+                }
+            }
+            for line in block.lines() {
+                let chars: Vec<TextChar> = line
+                    .chars()
+                    .filter_map(|char| {
+                        let origin = char.origin();
+                        if char.flags().intersects(DRAWN) {
+                            drawn += 1;
+                        } else {
+                            hidden += 1;
+                        }
+                        Some(TextChar {
+                            character: character(&char)?,
+                            quad: offset_quad(char.quad(), &self.bounds),
+                            origin: Point::new(
+                                origin.x - self.bounds.x0,
+                                origin.y - self.bounds.y0,
+                            ),
+                            size: char.size(),
+                            tall: false,
+                        })
+                    })
+                    .collect();
+                if !chars.is_empty() {
+                    lines.push(TextLine {
+                        bounds: offset_rect(line.bounds(), self.bounds),
+                        chars,
+                    });
+                }
+            }
+        }
+        for bar in endless {
+            lines.extend(root_sign(&bar, &lines));
+        }
+        Ok(TextLayout {
+            lines,
+            rules,
+            scanned: hidden > drawn,
+        })
+    }
+}
+
 impl PageDisplay for MupdfPage {
     fn size(&self) -> Size {
         Size::new(self.bounds.width(), self.bounds.height())
@@ -489,34 +699,15 @@ impl PageDisplay for MupdfPage {
     }
 
     fn text(&self) -> Result<TextLayout> {
-        let page = self
-            .list
-            .to_text_page(TextPageFlags::empty())
-            .map_err(engine_error)?;
-        let mut lines = Vec::new();
-        for block in page
-            .blocks()
-            .filter(|block| block.r#type() == TextBlockType::Text)
-        {
-            for line in block.lines() {
-                let chars: Vec<TextChar> = line
-                    .chars()
-                    .filter_map(|char| {
-                        Some(TextChar {
-                            character: char.char()?,
-                            quad: offset_quad(char.quad(), &self.bounds),
-                        })
-                    })
-                    .collect();
-                if !chars.is_empty() {
-                    lines.push(TextLine {
-                        bounds: offset_rect(line.bounds(), self.bounds),
-                        chars,
-                    });
-                }
-            }
+        let mut text = self.text_layout(TextPageFlags::COLLECT_VECTORS)?;
+        let mut chars = text.lines.iter().flat_map(|line| &line.chars);
+        let unnamed = |char: &TextChar| char.character == char::REPLACEMENT_CHARACTER;
+        if chars.any(|char| unnamed(char) || may_be_tall(char)) || grows_brackets(&text) {
+            let flags = TextPageFlags::ACCURATE_BBOXES | TextPageFlags::USE_CID_FOR_UNKNOWN_UNICODE;
+            let ink = self.text_layout(flags)?;
+            mark_tall(&mut text, &ink);
         }
-        Ok(TextLayout { lines })
+        Ok(text)
     }
 
     fn search(&self, needle: &str) -> Result<Vec<Quad>> {
@@ -618,19 +809,54 @@ fn premultiplied_to_rgba(pixmap: &Pixmap, width: u32, height: u32) -> Bitmap {
 }
 
 fn rgb_to_rgba(pixmap: &Pixmap, width: u32, height: u32) -> Bitmap {
-    let stride = pixmap.stride() as usize;
-    let samples = pixmap.samples();
-    let mut pixels = Vec::with_capacity(width as usize * height as usize * 4);
-    for row in 0..height as usize {
-        let start = row * stride;
-        let (row_pixels, _) = samples[start..start + width as usize * 3].as_chunks::<3>();
-        for [red, green, blue] in row_pixels {
-            pixels.extend_from_slice(&[*red, *green, *blue, 0xff]);
-        }
+    let (from, to) = (width as usize * 3, width as usize * 4);
+    let mut pixels = vec![0xff; to * height as usize];
+    let rows = pixmap.samples().chunks(pixmap.stride().max(1) as usize);
+    for (row, out) in rows.zip(pixels.chunks_exact_mut(to.max(1))) {
+        opaque(&row[..from], out);
     }
     Bitmap {
         width,
         height,
         pixels,
+    }
+}
+
+/// Copies a row of RGB pixels to one of RGBA pixels, four at a time, which
+/// takes a fraction of the time that one by one does.
+fn opaque(row: &[u8], out: &mut [u8]) {
+    const OPAQUE: u32 = 0xff00_0000;
+    let (fours, rest) = row.as_chunks::<12>();
+    let (out, last) = out.split_at_mut(fours.len() * 16);
+    for (four, out) in fours.iter().zip(out.as_chunks_mut::<16>().0) {
+        let [a, b, c] = [0, 4, 8]
+            .map(|at| u32::from_le_bytes([four[at], four[at + 1], four[at + 2], four[at + 3]]));
+        let pixels = [a, a >> 24 | b << 8, b >> 16 | c << 16, c >> 8];
+        for (pixel, out) in pixels.iter().zip(out.as_chunks_mut::<4>().0) {
+            *out = (pixel | OPAQUE).to_le_bytes();
+        }
+    }
+    let rest = rest.as_chunks::<3>().0.iter();
+    for (pixel, out) in rest.zip(last.as_chunks_mut::<4>().0) {
+        out[..3].copy_from_slice(pixel);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rows_of_any_width_turn_opaque() {
+        for width in 0..14u8 {
+            let row: Vec<u8> = (0..width * 3).map(|value| value * 6).collect();
+            let mut out = vec![0xff; usize::from(width) * 4];
+            opaque(&row, &mut out);
+            let (pixels, _) = row.as_chunks::<3>();
+            let expected: Vec<u8> = (pixels.iter())
+                .flat_map(|[red, green, blue]| [*red, *green, *blue, 0xff])
+                .collect();
+            assert_eq!(out, expected);
+        }
     }
 }

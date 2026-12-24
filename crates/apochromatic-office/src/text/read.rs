@@ -5,8 +5,10 @@ use super::layout::ParaIn;
 use super::style::{
     Align, Base, Colors, ParaProps, RunProps, RunStyle, level_props, paragraph_props,
 };
+use crate::document::math;
 use crate::package::{Node, child, children, number};
-use crate::slide::Render;
+use crate::slide::{Fonts, Render};
+use crate::types::Color;
 
 /// Autofit and layout choices that change how paragraphs read.
 pub struct Settings {
@@ -16,13 +18,18 @@ pub struct Settings {
     pub reduction: f32,
     /// Text stacked one character to a line is centered.
     pub stacked: bool,
+    /// How wide a column is.
+    pub width: f32,
 }
 
 const MAX_PARAGRAPHS: usize = 4000;
 const MAX_TEXT: usize = 1 << 20;
 
-/// The text of every `t` below `node`: what math and alternate content
-/// leave as plain text.
+/// Stands in the text where an equation is.
+const OBJECT: &str = "\u{fffc}";
+
+/// The text of every `t` below `node`: what alternate content leaves as
+/// plain text.
 fn plain_text(node: Node<'_>) -> String {
     let fallback = child(node, "Fallback")
         .or_else(|| child(node, "Choice"))
@@ -36,10 +43,18 @@ fn plain_text(node: Node<'_>) -> String {
 
 struct Builder<'a> {
     colors: &'a dyn Colors,
+    fonts: &'a Fonts,
     scale: f32,
+    /// The room for a line.
+    width: f32,
     text: String,
     spans: Vec<(usize, usize, usize)>,
     styles: Vec<RunStyle>,
+    equations: Vec<(usize, math::Set)>,
+    /// Where equations that stand on their own go.
+    side: Option<Align>,
+    /// Whether there is anything but those.
+    words: bool,
 }
 
 impl Builder<'_> {
@@ -79,8 +94,87 @@ impl Builder<'_> {
         self.push(&text_of(element), &props);
     }
 
+    /// The equations of an `a14:m`, each cut where a line may end.
+    fn equations(&mut self, element: Node<'_>, base: &RunProps) {
+        let Some(root) = element
+            .children()
+            .find(|node| matches!(node.tag_name().name(), "oMath" | "oMathPara"))
+        else {
+            return;
+        };
+        let display = root.tag_name().name() == "oMathPara";
+        if display {
+            self.side = Some(match math::side(root) {
+                Some("left") => Align::Left,
+                Some("right") => Align::Right,
+                _ => Align::Center,
+            });
+        } else {
+            self.words = true;
+        }
+        // The size and color are those of its first letters.
+        let mut props = base.clone();
+        let written = root.descendants().find(|node| {
+            let name = node.tag_name();
+            name.name() == "rPr"
+                && name
+                    .namespace()
+                    .is_some_and(|space| space.contains("drawingml"))
+        });
+        if let Some(written) = written {
+            props.apply(written, self.colors);
+        }
+        for (n, whole) in math::read(root).into_iter().enumerate() {
+            if n > 0 {
+                self.push("\n", &props);
+            }
+            for piece in math::pieces(whole) {
+                let set = self.set(&piece, &props, display);
+                if set.width <= self.width {
+                    self.equation(set, &props);
+                    continue;
+                }
+                for piece in math::smaller(piece) {
+                    let set = self.set(&piece, &props, display);
+                    self.equation(set, &props);
+                }
+            }
+        }
+    }
+
+    fn set(&mut self, piece: &math::Node, props: &RunProps, display: bool) -> math::Set {
+        let index = self.style(props);
+        let style = &self.styles[index];
+        let alpha = if style.visible {
+            style.color.alpha
+        } else {
+            0.0
+        };
+        let setter = math::Setter {
+            fonts: self.fonts,
+            size: style.size,
+            color: Color {
+                alpha,
+                ..style.color
+            },
+            display,
+            level: 0,
+        };
+        setter.set(piece)
+    }
+
+    fn equation(&mut self, set: math::Set, props: &RunProps) {
+        let at = self.text.len();
+        self.push(OBJECT, props);
+        if self.text.len() > at {
+            self.equations.push((at, set));
+        }
+    }
+
     fn element(&mut self, element: Node<'_>, base: &RunProps, number: usize) {
-        match element.tag_name().name() {
+        let kind = element.tag_name().name();
+        self.words |= matches!(kind, "r" | "fld" | "br");
+        match kind {
             "r" => self.run(element, base),
             "br" => {
                 let mut props = base.clone();
@@ -101,7 +195,28 @@ impl Builder<'_> {
                 let text = number_text.unwrap_or_else(|| text_of(element));
                 self.push(&text, &props);
             }
-            "m" | "AlternateContent" => self.push(&plain_text(element), base),
+            "m" => self.equations(element, base),
+            "AlternateContent" => {
+                let math = children(element, "Choice").find(|choice| math::is_in(*choice));
+                match math {
+                    Some(choice) => {
+                        for inner in choice.children().filter(Node::is_element) {
+                            match inner.tag_name().name() {
+                                "m" => self.equations(inner, base),
+                                "r" => {
+                                    self.words = true;
+                                    self.run(inner, base);
+                                }
+                                _ => {}
+                            }
+                        }
+                    }
+                    None => {
+                        self.words = true;
+                        self.push(&plain_text(element), base);
+                    }
+                }
+            }
             _ => {}
         }
     }
@@ -141,13 +256,21 @@ pub fn paragraphs(render: &Render<'_>, body: &Body<'_>, settings: &Settings) -> 
         }
         let mut builder = Builder {
             colors,
+            fonts: render.fonts,
             scale: settings.scale,
+            width: settings.width - style.mar_l - style.mar_r,
             text: String::new(),
             spans: Vec::new(),
             styles: Vec::new(),
+            equations: Vec::new(),
+            side: None,
+            words: false,
         };
         for element in paragraph.children().filter(Node::is_element) {
             builder.element(element, &run_base, render.number);
+        }
+        if let Some(side) = builder.side.filter(|_| !builder.words) {
+            style.align = side;
         }
         let mut end = run_base.clone();
         if let Some(properties) = child(paragraph, "endParaRPr") {
@@ -163,6 +286,7 @@ pub fn paragraphs(render: &Render<'_>, body: &Body<'_>, settings: &Settings) -> 
             level,
             end_style,
             objects: Vec::new(),
+            equations: builder.equations,
             exact: false,
         });
         if total > MAX_TEXT {

@@ -96,3 +96,22 @@ Apochromatic now also runs on Windows and macOS, so the reason above that a Linu
 only scope removed PDFium's cross-platform advantage no longer holds.
 MuPDF built with MSVC and with Apple's clang through `mupdf-sys` without
 changes, and the decision stands.
+
+## Measured again (2026-12)
+
+29 PDFs, 169 pages, one thread, Windows release builds, the best of six
+rounds. hayro has caught up since the decision, so it was measured too.
+
+| | MuPDF 1.27.2 | PDFium 161 | hayro 0.10.0 |
+|---|---|---|---|
+| Open and draw page 1 at 2x, median / max | 10.5 / 181 ms | 9.2 / 1001 ms | 8.8 / 1399 ms |
+| Page at 200 dpi, median / max | 8.9 / 278 ms | 6.3 / 992 ms | 9.3 / 1420 ms |
+| Text with letter boxes, median / sum | 0.23 / 45 ms | 0.40 / 145 ms | 0.68 / 146 ms |
+| Memory over an empty process, mean at rest | 12 MB | 6.5 MB | 6 MB |
+| Added to the program | 7.5 MB | 8.1 MB | 6.6 MB, no editing |
+
+The others win simple pages by 1 to 3 ms and lose the heaviest by a second
+or more, though PDFium draws a photo book in CMYK in less than half the
+time. Text, which selecting and searching need, takes both about three
+times as long. The decision stands. Of MuPDF's median page at 200 dpi,
+2 ms were our own copy from RGB to RGBA, since made faster.

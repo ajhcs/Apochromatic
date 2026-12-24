@@ -66,6 +66,11 @@ pub struct Apochromatic {
     theme: Theme,
     /// Documents still being written after their windows closed.
     pending_saves: usize,
+    /// The app ends once those are written, windows open or not.
+    quitting: bool,
+    /// Whether a document was open, which leaves memory behind.
+    #[cfg(windows)]
+    used: bool,
     /// Whether the system allows animations (its reduced motion setting).
     system_animations: bool,
     /// Whether the keyboard layout in use types right to left, if the
@@ -213,6 +218,10 @@ struct Window {
 }
 
 impl Window {
+    fn is_document(&self) -> bool {
+        matches!(self.content, Content::Document(_))
+    }
+
     /// Notes whether the window is full screen, for its toolbar's button.
     fn show_fullscreen(&mut self, fullscreen: bool) {
         self.fullscreen = fullscreen;
@@ -345,6 +354,11 @@ pub enum Message {
     /// The Markdown font's family, or empty for Apochromatic's own.
     DocumentFontSelected(String),
     VimModeToggled(bool),
+    /// The files taken last have had time to open.
+    #[cfg(windows)]
+    GiveWay,
+    /// Only Windows has the switch.
+    KeepInTrayToggled(bool),
     OpenReleases,
     /// The keyboard layout changed direction.
     KeyboardDirection(Option<bool>),
@@ -366,7 +380,13 @@ pub enum Message {
 }
 
 impl Apochromatic {
-    pub fn boot(paths: Vec<PathBuf>, omarchy_dir: Option<PathBuf>) -> (Self, Task<Message>) {
+    /// Opens the files, or the start window without any; `in_tray` opens
+    /// neither.
+    pub fn boot(
+        paths: Vec<PathBuf>,
+        in_tray: bool,
+        omarchy_dir: Option<PathBuf>,
+    ) -> (Self, Task<Message>) {
         apochromatic::startup::mark("event loop made");
         let settings_path = settings::default_path();
         let legacy = settings::legacy_path();
@@ -391,6 +411,7 @@ impl Apochromatic {
         // Signatures, versions and bookmarks live where the settings say.
         apochromatic_store::paths::set_locations(settings.locations());
         apochromatic::i18n::set_language(settings.chosen_language());
+        apochromatic::startup::load_fonts_of_language();
         let mut prev = Self {
             drag_origin: None,
             control: false,
@@ -404,6 +425,9 @@ impl Apochromatic {
             system_mode: iced::theme::Mode::None,
             theme: Theme::Light,
             pending_saves: 0,
+            quitting: false,
+            #[cfg(windows)]
+            used: false,
             storage_drafts: Default::default(),
             storage_errors: Default::default(),
             default_app: None,
@@ -422,9 +446,15 @@ impl Apochromatic {
         prev.apply_input_direction();
         #[cfg(target_os = "macos")]
         apochromatic::menu_macos::install();
+        #[cfg(windows)]
+        apochromatic::tray::install();
         prev.reload_omarchy();
         apochromatic::startup::mark("settings read");
-        let task = prev.open_paths(paths);
+        let task = if in_tray {
+            prev.settle()
+        } else {
+            prev.open_paths(paths)
+        };
         apochromatic::startup::mark("windows asked for");
         let system = iced::system::theme().map(Message::SystemTheme);
         // The portal's own answer, in case it came after iced stopped
@@ -752,6 +782,9 @@ impl Apochromatic {
         if content.wants_gpu() {
             iced::Renderer::expect_primary();
         }
+        if matches!(content, Content::Document(_)) {
+            apochromatic::rest::end();
+        }
         let (id, opened) = window::open(window::Settings {
             size,
             min_size: matches!(content, Content::Start).then_some(Size::new(420., 410.)),
@@ -774,6 +807,14 @@ impl Apochromatic {
                 title_bar: 0.0,
             },
         );
+        // Out of the notification area, where no window of the app had the
+        // focus to pass on.
+        #[cfg(windows)]
+        if apochromatic::tray::show(false) {
+            let opened = opened
+                .then(|id| Task::batch([Task::done(Message::WindowOpened(id)), bring_forward(id)]));
+            return (id, opened);
+        }
         (id, opened.map(Message::WindowOpened))
     }
 
@@ -785,19 +826,41 @@ impl Apochromatic {
         Task::batch([task, self.time_notices()])
     }
 
-    /// Writes the text edits not saved yet and lets Apochromatic go.
+    /// Ends the app, unless a window has markup that would be lost: that one
+    /// asks first.
+    fn ask_to_quit(&mut self) -> Task<Message> {
+        let ids: Vec<window::Id> = self.windows.keys().copied().collect();
+        let asking: Vec<window::Id> = ids
+            .into_iter()
+            .filter(|id| {
+                self.images_mut(*id)
+                    .is_some_and(|images| !images.request_close())
+            })
+            .collect();
+        match asking.first() {
+            Some(first) => window::gain_focus(*first),
+            None => self.quit_now(),
+        }
+    }
+
+    /// Writes the edits not saved yet and lets Apochromatic go.
     fn quit_now(&mut self) -> Task<Message> {
+        let mut saves = Vec::new();
         for window in self.windows.values_mut() {
-            if let Content::Document(Document {
-                markdown: Some(document),
-                ..
-            }) = &mut window.content
-            {
-                document.flush_now();
+            let Content::Document(document) = &mut window.content else {
+                continue;
+            };
+            if let Some(text) = &mut document.markdown {
+                text.flush_now();
+            }
+            if let Some(save) = document.pdf.as_mut().and_then(|pdf| pdf.flush()) {
+                saves.push(save.map(|_| Message::FinalSaveDone));
             }
         }
-        apochromatic::drag::clean_up();
-        quit()
+        self.pending_saves += saves.len();
+        self.quitting = true;
+        saves.push(self.settle());
+        Task::batch(saves)
     }
 
     /// Every window's notices, as they show now.
@@ -929,8 +992,28 @@ impl Apochromatic {
                 Task::none()
             }
             Message::External(External::Drag(event)) => self.handle_drag(event),
+            #[cfg(windows)]
+            Message::External(External::Tray(event)) => self.tray_event(event),
+            #[cfg(windows)]
+            Message::External(External::Rested) => {
+                if !self.may_start_anew() {
+                    return Task::none();
+                }
+                apochromatic::successor::set_leaving(true);
+                Task::perform(
+                    apochromatic::image::editor::spawn(|| {
+                        std::thread::sleep(apochromatic::successor::LAST_FILES)
+                    }),
+                    |_| Message::GiveWay,
+                )
+            }
+            #[cfg(windows)]
+            Message::GiveWay => self.give_way(),
             Message::WindowOpened(id) => {
-                apochromatic::font_index::warm();
+                match self.windows.get(&id).map(|window| &window.content) {
+                    Some(Content::Document(_)) => apochromatic::font_index::warm(),
+                    _ => apochromatic::font_index::renew(),
+                }
                 // The answer to the question below comes after the frames
                 // that wait already, and pages are not made before it.
                 let likely = iced::advanced::graphics::latest_scale()
@@ -1102,25 +1185,32 @@ impl Apochromatic {
                 Task::none()
             }
             Message::WindowClosed(id) => {
-                let flush = self
-                    .windows
-                    .remove(&id)
-                    .and_then(|window| match window.content {
-                        Content::Document(Document {
-                            pdf: Some(mut pdf), ..
-                        }) => pdf.flush().map(|task| task.map(|_| ())),
-                        Content::Document(Document {
-                            markdown: Some(mut document),
-                            ..
-                        }) => document.flush().map(|task| task.map(|_| ())),
-                        _ => None,
-                    });
+                let closed = self.windows.remove(&id);
+                if matches!(&closed, Some(window) if window.is_document())
+                    && !self.windows.values().any(Window::is_document)
+                {
+                    apochromatic::rest::begin();
+                    #[cfg(windows)]
+                    {
+                        self.used = true;
+                    }
+                }
+                let flush = closed.and_then(|window| match window.content {
+                    Content::Document(Document {
+                        pdf: Some(mut pdf), ..
+                    }) => pdf.flush().map(|task| task.map(|_| ())),
+                    Content::Document(Document {
+                        markdown: Some(mut document),
+                        ..
+                    }) => document.flush().map(|task| task.map(|_| ())),
+                    _ => None,
+                });
                 if let Some(flush) = flush {
                     // Finish writing edits before the last window's exit.
                     self.pending_saves += 1;
                     return flush.map(|_| Message::FinalSaveDone);
                 }
-                self.exit_if_done()
+                self.settle()
             }
             Message::TitleBarDoubleClicked(id) => {
                 #[cfg(target_os = "macos")]
@@ -1195,7 +1285,7 @@ impl Apochromatic {
             }
             Message::FinalSaveDone => {
                 self.pending_saves = self.pending_saves.saturating_sub(1);
-                self.exit_if_done()
+                self.settle()
             }
             Message::Key(_, Key::Named(keyboard::key::Named::Tab), modifiers)
                 if !modifiers.command() && !modifiers.alt() =>
@@ -1424,6 +1514,11 @@ impl Apochromatic {
                 self.save_settings();
                 Task::none()
             }
+            Message::KeepInTrayToggled(on) => {
+                self.settings.keep_in_tray = on;
+                self.save_settings();
+                self.settle()
+            }
             Message::OpenReleases => Task::perform(
                 portal::open_uri("https://github.com/ajhcs/Apochromatic/releases".to_owned()),
                 |_| Message::Nothing,
@@ -1472,12 +1567,65 @@ impl Apochromatic {
         }
     }
 
-    fn exit_if_done(&self) -> Task<Message> {
-        if self.windows.is_empty() && self.pending_saves == 0 {
-            apochromatic::drag::clean_up();
-            quit()
-        } else {
-            Task::none()
+    /// After a window closed or a save ended: ends the app, or leaves it in
+    /// the notification area, once nothing keeps it.
+    fn settle(&mut self) -> Task<Message> {
+        let next = Next::after(
+            !self.windows.is_empty(),
+            self.pending_saves > 0,
+            self.quitting,
+            cfg!(windows) && self.settings.keep_in_tray,
+        );
+        if next == Next::Wait {
+            return Task::none();
+        }
+        apochromatic::drag::clean_up();
+        #[cfg(windows)]
+        if next == Next::Tray {
+            apochromatic::tray::show(true);
+            if self.used {
+                apochromatic::rest::begin();
+            }
+            return Task::none();
+        }
+        quit()
+    }
+
+    /// Whether nothing but the icon in the notification area is left of the
+    /// app, after documents were open.
+    #[cfg(windows)]
+    fn may_start_anew(&self) -> bool {
+        self.used && self.windows.is_empty() && self.pending_saves == 0 && !self.quitting
+    }
+
+    /// Gives way to a fresh process, which takes less memory; see
+    /// `successor`.
+    #[cfg(windows)]
+    fn give_way(&self) -> Task<Message> {
+        use apochromatic::successor;
+        if self.may_start_anew() {
+            match successor::start() {
+                Ok(()) => return quit(),
+                Err(error) => log::warn!("cannot start anew: {error}"),
+            }
+        }
+        successor::set_leaving(false);
+        Task::none()
+    }
+
+    #[cfg(windows)]
+    fn tray_event(&mut self, event: apochromatic::tray::Event) -> Task<Message> {
+        use apochromatic::tray::Event;
+        match event {
+            // A double click or Enter can send it twice.
+            Event::Open => match self.windows.keys().next() {
+                Some(id) => bring_forward(*id),
+                None => self.open_window(Content::Start),
+            },
+            Event::Quit => self.ask_to_quit(),
+            Event::End => self.quit_now(),
+            Event::NoTaskbar if self.windows.is_empty() => self.quit_now(),
+            Event::NoTaskbar => Task::none(),
         }
     }
 
@@ -1663,21 +1811,7 @@ impl Apochromatic {
                 Message::DialogFinished(id, result)
             }),
             Action::CloseWindow => self.update(Message::CloseRequested(id)),
-            Action::Quit => {
-                // Windows with markup that would be lost ask first.
-                let ids: Vec<window::Id> = self.windows.keys().copied().collect();
-                let asking: Vec<window::Id> = ids
-                    .into_iter()
-                    .filter(|id| {
-                        self.images_mut(*id)
-                            .is_some_and(|images| !images.request_close())
-                    })
-                    .collect();
-                match asking.first() {
-                    Some(first) => window::gain_focus(*first),
-                    None => self.quit_now(),
-                }
-            }
+            Action::Quit => self.ask_to_quit(),
             Action::Settings => {
                 self.reset_storage_drafts();
                 self.editor_fonts = ui::source_editor::fonts::families();
@@ -1760,13 +1894,18 @@ impl Apochromatic {
         } else {
             Subscription::none()
         };
+        // Looks at the keyboard layout four times a second.
+        let keyboard = if self.windows.is_empty() {
+            Subscription::none()
+        } else {
+            Subscription::run(apochromatic::input::keyboard_changes).map(Message::KeyboardDirection)
+        };
         Subscription::batch([
             frames,
             iced::system::theme_changes().map(Message::SystemTheme),
             Subscription::run(portal::accent_changes).map(Message::SystemAccent),
             Subscription::run(crate::external_events).map(Message::External),
-            Subscription::run(apochromatic::input::keyboard_changes)
-                .map(Message::KeyboardDirection),
+            keyboard,
             window::close_events().map(Message::WindowClosed),
             window::close_requests().map(Message::CloseRequested),
             event::listen_with(|event, status, id| match (event, status) {
@@ -2138,8 +2277,33 @@ fn bring_forward(id: window::Id) -> Task<Message> {
     }
 }
 
+/// What the app does when a window has closed or a save has ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Next {
+    /// Go on: a window is open, or a save has to end first.
+    Wait,
+    /// Go on without a window, with an icon in the notification area.
+    Tray,
+    End,
+}
+
+impl Next {
+    fn after(windows: bool, saving: bool, quitting: bool, keep: bool) -> Self {
+        match (quitting, saving) {
+            (true, false) => Self::End,
+            (true, true) => Self::Wait,
+            (false, _) if windows => Self::Wait,
+            (false, _) if keep => Self::Tray,
+            (false, true) => Self::Wait,
+            (false, false) => Self::End,
+        }
+    }
+}
+
 /// Ends the app, stopping the clipboard worker first.
 fn quit<T>() -> Task<T> {
+    #[cfg(windows)]
+    apochromatic::tray::show(false);
     apochromatic::dnd::shutdown_clipboard();
     iced::exit()
 }
@@ -2329,6 +2493,28 @@ mod tests {
             None,
             system_dark,
         )
+    }
+
+    #[test]
+    fn the_last_window_leaves_the_app_in_the_tray_or_ends_it() {
+        for saving in [false, true] {
+            assert_eq!(Next::after(true, saving, false, true), Next::Wait);
+            assert_eq!(Next::after(true, saving, false, false), Next::Wait);
+            // The icon does not wait for a save.
+            assert_eq!(Next::after(false, saving, false, true), Next::Tray);
+        }
+        assert_eq!(Next::after(false, false, false, false), Next::End);
+        assert_eq!(Next::after(false, true, false, false), Next::Wait);
+    }
+
+    #[test]
+    fn quitting_ends_the_app_whatever_is_open_once_saves_are_written() {
+        for windows in [false, true] {
+            for keep in [false, true] {
+                assert_eq!(Next::after(windows, false, true, keep), Next::End);
+                assert_eq!(Next::after(windows, true, true, keep), Next::Wait);
+            }
+        }
     }
 
     #[test]

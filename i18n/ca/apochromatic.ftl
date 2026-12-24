@@ -876,3 +876,4 @@ menu-zoom = Redimensiona
 menu-bring-all-to-front = Porta-ho tot al davant
 
 settings-tab-general = General
+tray-open = Obre l'Apochromatic

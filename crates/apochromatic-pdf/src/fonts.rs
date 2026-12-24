@@ -5,13 +5,13 @@
 //! then looked in by name, not from a scan of every font for each question.
 
 use std::path::PathBuf;
-use std::sync::{Arc, Once, OnceLock};
+use std::sync::{Arc, Mutex, Once, OnceLock, PoisonError};
 
 use apochromatic_fonts::{Face, FontBook, Script, Style};
 use mupdf::{CjkFontOrdering, FontHints, FontLoader};
 
 static INDEX_FILE: OnceLock<PathBuf> = OnceLock::new();
-static BOOK: OnceLock<Arc<FontBook>> = OnceLock::new();
+static BOOK: Mutex<Option<Arc<FontBook>>> = Mutex::new(None);
 
 /// Keeps the index of installed fonts in this file between runs. Call it
 /// before the first font is looked up; later calls do nothing.
@@ -21,8 +21,16 @@ pub fn keep_index_at(path: PathBuf) {
 
 /// The installed fonts, shared by everything in the program.
 pub fn book() -> Arc<FontBook> {
-    BOOK.get_or_init(|| FontBook::system(INDEX_FILE.get().map(PathBuf::as_path)))
+    let mut book = BOOK.lock().unwrap_or_else(PoisonError::into_inner);
+    book.get_or_insert_with(|| FontBook::system(INDEX_FILE.get().map(PathBuf::as_path)))
         .clone()
+}
+
+/// Lets go of the index and the faces loaded from it, for when no document
+/// is open. The next lookup reads the index file again.
+pub fn release() {
+    // Dropped after the lock.
+    let _book = BOOK.lock().unwrap_or_else(PoisonError::into_inner).take();
 }
 
 /// Makes MuPDF ask for fonts here. Safe to call again.

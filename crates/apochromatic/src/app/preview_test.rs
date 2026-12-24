@@ -634,7 +634,7 @@ impl Shots {
         .expect("WGPU adapter unavailable");
         assert_eq!(renderer.name(), "wgpu");
         // Dropping the bootstrap tasks keeps window creation and OS probes inert.
-        let (mut app, _) = Apochromatic::boot(Vec::new(), None);
+        let (mut app, _) = Apochromatic::boot(Vec::new(), false, None);
         apochromatic::i18n::set_language(Some("en"));
         ui::motion::set_reduced(true);
         app.settings_tab = settings_view::SettingsTab::Appearance;

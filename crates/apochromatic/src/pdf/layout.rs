@@ -7,8 +7,12 @@ pub const PAGE_GAP: f32 = 12.0;
 pub const MARGIN: f32 = 16.0;
 /// What a fitted zoom leaves spare, in pixels.
 const FIT_SLACK: f32 = 0.5;
-/// Tile edge in device pixels.
-pub const TILE: u32 = 512;
+/// Tile edge in device pixels. With the pixel that the renderer adds on each
+/// side, 16 tiles fill a texture of 2048 by 2048; at 512 only 9 would fit.
+/// Tiles twice as large draw a page of photos with less work, but there are
+/// then too few of them to share among the threads that draw, and what shows
+/// first comes later.
+pub const TILE: u32 = 510;
 
 pub const MIN_ZOOM: f32 = 0.1;
 pub const MAX_ZOOM: f32 = 16.0;
@@ -500,6 +504,12 @@ mod tests {
     }
 
     #[test]
+    fn tiles_fill_a_texture_of_the_renderer() {
+        // It adds a pixel on each side, see iced_wgpu's `Allocator`.
+        assert_eq!(2048 % (TILE + 2), 0);
+    }
+
+    #[test]
     fn tiles_cover_the_visible_part_of_a_page() {
         let page = Area {
             x: 16.0,
@@ -517,7 +527,7 @@ mod tests {
         // 1632 x 1056 device pixels of the page are visible: 4 x 3 tiles.
         assert_eq!(tiles.len(), 12);
         let last_column = tiles.iter().map(|tile| tile.x).max().unwrap();
-        assert_eq!(last_column, 1536);
+        assert_eq!(last_column, 3 * TILE as i32);
         assert!(tiles.iter().all(|tile| tile.x as u32 + tile.width <= 1632));
         assert!(
             visible_tiles(

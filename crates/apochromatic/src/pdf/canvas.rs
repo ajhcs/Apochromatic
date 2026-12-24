@@ -58,6 +58,9 @@ struct State {
     /// scroll position. Whether a pan is under way is the viewer's.
     pan_from: Option<iced::Point>,
     last_click: Option<Click>,
+    /// How many presses in a row the last click makes, up to 4: a click by
+    /// itself starts over after 3.
+    clicks: u8,
     modifiers: Modifiers,
     reported_view: Option<(Area, (f32, f32))>,
 }
@@ -260,11 +263,11 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
                 let click = Click::new(position, mouse::Button::Left, state.last_click);
                 state.last_click = Some(click);
                 state.pressed = true;
-                let clicks = match click.kind() {
+                state.clicks = match click.kind() {
                     click::Kind::Single => 1,
-                    click::Kind::Double => 2,
-                    click::Kind::Triple => 3,
+                    click::Kind::Double | click::Kind::Triple => (state.clicks + 1).min(4),
                 };
+                let clicks = state.clicks;
                 let (x, y) = to_document(position);
                 shell.publish((self.on_message)(PdfMessage::Press { x, y, clicks }));
                 shell.capture_event();
@@ -563,28 +566,45 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
                         );
                     }
                 }
-                if let (Some(selection), Some(text)) =
-                    (viewer.page_selection(page), viewer.texts.get(&page))
-                {
-                    for rect in text.highlight(selection) {
-                        renderer.fill_quad(
-                            Quad {
-                                bounds: to_screen(rect),
-                                ..Quad::default()
-                            },
-                            Background::Color(selection_color),
-                        );
-                    }
-                }
             }
         });
+
+        // The selected text, as one shape per page.
+        use iced::advanced::graphics::geometry::Renderer as _;
+        let mut frame = iced::widget::canvas::Frame::new(renderer, viewport.size());
+        let mut selects = false;
+        for &(page, page_rect) in &pages {
+            let (Some(selection), Some(text)) =
+                (viewer.page_selection(page), viewer.texts.get(&page))
+            else {
+                continue;
+            };
+            let mapping = Mapping {
+                origin: iced::Point::new(page_rect.x - viewport.x, page_rect.y - viewport.y),
+                scale: points_to_pixels,
+            };
+            selects = true;
+            overlay::text_selection(
+                &mut frame,
+                &text.outline(selection),
+                &mapping,
+                selection_color,
+            );
+        }
+        if selects {
+            let geometry = frame.into_geometry();
+            renderer.with_layer(*viewport, |renderer| {
+                renderer.with_translation(iced::Vector::new(viewport.x, viewport.y), |renderer| {
+                    renderer.draw_geometry(geometry);
+                });
+            });
+        }
 
         if self.backdrop.is_some() {
             return;
         }
         // Annotations being made or moved, and the selection, as vector
         // geometry above everything else.
-        use iced::advanced::graphics::geometry::Renderer as _;
         let accent = crate::ui::Scheme::of(theme).primary;
         let mut frame = iced::widget::canvas::Frame::new(renderer, viewport.size());
         let mapping_for = |page: usize| {
