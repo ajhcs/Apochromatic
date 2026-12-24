@@ -42,13 +42,6 @@ pub struct Software<A, B> {
 }
 
 impl<A, B> Renderer<A, B> {
-    /// Apochromatic: says that a window that will want the primary renderer is about
-    /// to open, so that it is made as soon as there is a window to make it
-    /// for, rather than when the new one draws.
-    pub fn expect_primary() {
-        warming::expect(true);
-    }
-
     /// Apochromatic: has the window this draws move over to the primary renderer.
     /// Called while drawing. A window that never does stays on the
     /// secondary one, and costs no graphics device.
@@ -396,14 +389,10 @@ where
             return None;
         }
         let start = Start::new(settings, display.clone(), shell.clone());
-        let mut gpu = Gpu::Asleep(None);
-        if warming::is_expected() {
-            gpu.wake(&start, Arc::new(window.clone()));
-        }
         let secondary =
             B::with_backend(settings, display, window, shell, None).await;
         let pair = Pair {
-            gpu,
+            gpu: Gpu::Asleep(None),
             start,
             held: Vec::new(),
             in_use: Arc::new(()),
@@ -547,8 +536,8 @@ where
                 compositor.create_renderer(),
                 false,
             )),
-            // Also when the GPU is ready: what the window will draw is not
-            // known yet, and moving over happens before its first frame.
+            // Also when the GPU is ready: whether the window will want it is
+            // not known yet.
             Self::Paired(compositor, pair) => Renderer::Secondary(
                 Software::new(
                     compositor.create_renderer(),
@@ -640,9 +629,7 @@ where
                 Renderer::Primary(_) => true,
                 Renderer::Secondary(software) => {
                     if software.wants_primary && software.waiting.is_none() {
-                        // The expected window is here, and counts itself.
                         software.waiting = Some(pair.in_use.clone());
-                        warming::expect(false);
                     }
                     software.wants_primary
                 }
@@ -669,10 +656,7 @@ where
                         return Err(compositor::SurfaceError::Outdated);
                     }
                 }
-            } else if !pair.has_windows()
-                && pair.held.is_empty()
-                && !warming::is_expected()
-            {
+            } else if !pair.has_windows() && pair.held.is_empty() {
                 // The one that wanted it may have closed meanwhile.
                 let _ = pair.gpu.look();
                 pair.gpu.sleep();

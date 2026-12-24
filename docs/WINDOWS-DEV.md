@@ -28,6 +28,8 @@ $env:APOCHROMATIC_PREVIEWS = "$PWD\.local\previews"
 cargo test --locked -p apochromatic --bin Apochromatic gpu_previews -- --ignored --nocapture
 ```
 
+Set `APOCHROMATIC_PREVIEW_RENDERER` to `tiny-skia` to have the same pictures drawn on the CPU, as a document is on Windows until something in it moves.
+
 ## Working on the fork
 
 Check `git remote -v` before pushing. The fork is `origin` and the original `prev` repository, by Scramble Tools, is `upstream`. Start a change with `git switch -c my-change`, run the tests, review `git diff`, commit the intended files, then run `git push -u origin HEAD`.

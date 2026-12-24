@@ -263,6 +263,11 @@ impl SheetWindow {
         (window, Task::run(events, Message::Worker))
     }
 
+    /// Whether this window was opened for a benchmark.
+    pub fn is_measured(&self) -> bool {
+        self.bench.is_some()
+    }
+
     pub fn path(&self) -> &Path {
         &self.path
     }
