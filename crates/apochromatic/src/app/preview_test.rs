@@ -2,6 +2,8 @@
 //! destination folder and run cargo test --bin Apochromatic gpu_previews -- --ignored.
 //! `sample_previews` takes the README's pictures the same way, of the files in
 //! the folder APOCHROMATIC_SAMPLES, which scripts/make-samples.py makes.
+//! With APOCHROMATIC_PREVIEW_RENDERER set to tiny-skia they are drawn without the
+//! graphics card, as a document is on Windows until something in it moves.
 use super::*;
 use apochromatic::pdf::{
     layout::ViewMode,
@@ -626,13 +628,14 @@ impl Shots {
                 fonts.load_font(std::borrow::Cow::Borrowed(bytes));
             }
         }
+        let wanted = env::var("APOCHROMATIC_PREVIEW_RENDERER").unwrap_or("wgpu".into());
         let renderer = block_on(iced::Renderer::new(
             ui::font::TEXT,
             ui::font::DEFAULT_SIZE.into(),
-            Some("wgpu"),
+            Some(&wanted),
         ))
-        .expect("WGPU adapter unavailable");
-        assert_eq!(renderer.name(), "wgpu");
+        .expect("the renderer is unavailable");
+        assert_eq!(renderer.name(), wanted);
         // Dropping the bootstrap tasks keeps window creation and OS probes inert.
         let (mut app, _) = Apochromatic::boot(Vec::new(), false, None);
         apochromatic::i18n::set_language(Some("en"));
