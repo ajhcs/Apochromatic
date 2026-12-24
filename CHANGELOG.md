@@ -6,7 +6,10 @@ up to 2.5.0. Versions follow
 
 ## [Unreleased]
 
-The first version of Apochromatic that sets out to open everything.
+## [2.7.0] - 2026-12-24
+
+The first release of Apochromatic, and the first version that sets out to
+open everything.
 
 ### Added
 
@@ -684,6 +687,7 @@ The first release.
 - Material 3 design, light and dark, with colors from the desktop theme,
   an optional floating toolbar, and reduced motion.
 
+[2.7.0]: https://github.com/ajhcs/Apochromatic/releases/tag/v2.7.0
 [2.5.0]: https://github.com/scrambletools/prev/releases/tag/v2.5.0
 [2.4.3]: https://github.com/scrambletools/prev/releases/tag/v2.4.3
 [2.4.2]: https://github.com/scrambletools/prev/releases/tag/v2.4.2
