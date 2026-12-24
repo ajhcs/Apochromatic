@@ -6,6 +6,17 @@ up to 2.5.0. Versions follow
 
 ## [Unreleased]
 
+### Changed
+
+- **A document you only look at does without the graphics card on Windows**:
+  a Markdown file takes 8 MB instead of 101, a workbook 6 instead of 90, and
+  a PDF of 1,243 pages 61 instead of 137, and none of them loads the graphics
+  driver. The card takes over about a second after the first scroll, zoom,
+  drag or held key.
+- **A long read keeps only the pages near the view.** After 600 presses of
+  Page Down that PDF rests at 141 MB instead of 543. Parts of pages that are
+  out of view are let go five seconds after the last move.
+
 ## [2.7.0] - 2026-12-24
 
 The first release of Apochromatic, and the first version that sets out to

@@ -366,7 +366,35 @@ Memory with a document open did not change: a working set of 202 to 269 MB, of w
 
 Scrolling and zooming the 1,243-page PDF, 4 alternating runs: the median frame takes 6.0 to 6.2 ms in both, and 95 in 100 take less than 7.3 to 11.8 ms after and 7.0 to 10.1 ms before. The slowest single frame of a run was 35 to 59 ms after and 18 to 64 ms before.
 
-Not measured: a first launch after a restart, and the shipped profile. The runs keep their windows hidden: set `APOCHROMATIC_HIDDEN` to an empty folder, and `APOCHROMATIC_STARTUP` to the time in microseconds, to see the steps of a launch. `scripts/startup-time.py` measures launches turn by turn. It opens windows, so run it when nobody is using the computer.
+### Without the graphics card until something moves
+
+Loading the driver is most of what a small document costs, and most documents are opened, looked at and closed. So a window now stays on the CPU until something in it is scrolled, zoomed, dragged or moved with a held key. Two release builds in the shipped profile, hidden, private working set 10 s after opening, median of 2 runs:
+
+| File | Before | After | Memory of the card, before | After |
+|---|---:|---:|---:|---:|
+| Markdown | 101 MB, 1.46 s of CPU | **8 MB, 0.24 s** | 141 MB | 0 |
+| Excel workbook | 90 MB, 1.16 s | **6 MB, 0.33 s** | 141 MB | 0 |
+| PowerPoint deck | 103 MB, 1.37 s | **37 MB, 0.51 s** | 149 MB | 0 |
+| PDF with 1,243 pages | 137 MB, 1.22 s | **61 MB, 0.31 s** | 149 MB | 0 |
+| 45 MP JPEG | 98 MB, 1.27 s | **36 MB, 0.51 s** | 165 MB | 0 |
+
+The price is paid when the first motion starts. The driver is there after 0.9 to 1 s, and the window then moves over in one step of 94 to 130 ms, about 35 of them for the surface and most of the rest for the first frame. The very first run of a new build took 1.8 s, and 0.7 s for the step. Until then the CPU draws: 14 to 24 ms a frame for scrolling, 50 to 67 ms for zooming a PDF. After the step a window draws and takes as much as before.
+
+The low-power graphics chip was tried as well (`WGPU_POWER_PREF=low`). It takes no memory of its own, but 50 MB more of the app's, and twice as long for a frame.
+
+### Pages that were read
+
+The viewer kept the preview and the parsed page of every page it had shown, so the worker's limit of 48 parsed pages freed nothing. It now keeps those near the view, and drops tiles out of view after five seconds of rest. The 1,243-page PDF, 14 s after so many presses of Page Down:
+
+| Presses | Before | After |
+|---:|---:|---:|
+| 20 | 281 MB | **78 MB** |
+| 300 | 416 MB | **105 to 114 MB** |
+| 600 | 543 MB | **141 MB** |
+
+About 90 MB of each "before" is the driver, which single presses no longer load. What still grows is the text of the pages, about 0.1 MB each. It stays, because highlighting and redacting a selection skip a page whose text is not loaded.
+
+Not measured: a first launch after a restart, and the shipped profile for the tables of launches above. The runs keep their windows hidden: set `APOCHROMATIC_HIDDEN` to an empty folder, and `APOCHROMATIC_STARTUP` to the time in microseconds, to see the steps of a launch. `scripts/startup-time.py` measures launches turn by turn. It opens windows, so run it when nobody is using the computer.
 
 ### Memory while idle
 

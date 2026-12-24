@@ -158,9 +158,10 @@ The crates.io release with one change, marked `Apochromatic:` in the source. On
 Windows, when no renderer is asked for with `ICED_BACKEND`, the secondary
 renderer (tiny-skia) draws every window from its first frame. The primary
 compositor (wgpu) takes far more memory, so it is made, on a thread of its
-own, only when a window wants it: `Renderer::expect_primary` says that one is
-about to open, and `Renderer::want_primary` is called while drawing it. That
-window moves over once the GPU holds the pictures it shows; others never do.
+own, only when a window wants it: `Renderer::want_primary` is called while
+drawing it, which `scramble-ui`'s `smooth` does once something in the window
+was scrolled, zoomed or dragged. That window moves over once the GPU holds the
+pictures it shows; others never do.
 When the last of them has closed, the primary compositor is let go. If the
 GPU fails, the secondary renderer stays. Other systems start as before.
 
