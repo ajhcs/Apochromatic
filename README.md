@@ -82,10 +82,11 @@ Get the file for your computer from the [latest release](https://github.com/ajhc
 | System | File |
 | --- | --- |
 | **Windows** 10 and 11 | `x64.msi`, or `arm64.msi` for ARM. The `windows.zip` files run without installing |
-| **macOS** | `arm64.dmg` for Apple silicon, `x86_64.dmg` for Intel |
 | **Linux** | `.deb`, `.rpm`, `.AppImage`, `.flatpak` or `.tar.gz`, for x86_64 and ARM64. RISC-V has no AppImage or Flatpak |
 
-The files are not signed yet, so Windows and macOS warn about an unknown developer the first time. On Windows choose **More info**, then **Run anyway**. On macOS try to open the app once, then choose **Open Anyway** in System Settings, Privacy & Security. `SHA256SUMS` in the release has the checksums. You can also [build it yourself](docs/BUILDING.md).
+The files are not signed yet, so Windows warns about an unknown publisher the first time: choose **More info**, then **Run anyway**. `SHA256SUMS` in the release has the checksums.
+
+There is no download for **macOS** yet. [Build it yourself](docs/BUILDING.md#macos) there, or on any system.
 
 Drop a file into the window or choose **Try markup** to experiment on a sample PDF. You can annotate and sign PDFs, crop and convert images, and edit Markdown and text.
 

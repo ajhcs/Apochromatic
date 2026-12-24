@@ -22,14 +22,18 @@ The build recipes below come from `prev`, by Scramble Tools. The previous publis
 | `packaging/macos/bundle.sh` | Apochromatic.app and its disk image, with an Info.plist for the file types it opens, for Apple Silicon or, with `--arch x86_64`, Intel Macs |
 | `packaging/macos/build-libheif.sh` | The decode-only libheif Apochromatic.app carries, from pinned, checksummed sources, for either kind of Mac (the Intel one needs nasm); update its versions and checksums for new libheif, libde265 and aom releases |
 | `scripts/cross-setup.sh` | Prepares Ubuntu to cross-compile for RISC-V |
-| `.github/workflows/release.yml` | Builds all of them for a tag and drafts the GitHub release |
+| `.github/workflows/release.yml` | Builds all of them but the macOS ones for a tag and drafts the GitHub release |
 | `.github/workflows/install-test.yml`, `scripts/install-test.sh` | Installs each package on a clean system and starts Apochromatic: the MSI and zip in a Windows Server container without the Visual C++ Redistributable, the .deb, .rpm, AppImage, tarball and Flatpak in containers of the distributions they are for (RISC-V emulated), the disk images on macOS, the Intel one under Rosetta, checking that they link nothing outside the app and the system |
 
 Each package is built for x86_64 and ARM64 on GitHub's runners of that
 architecture; the Linux .deb, .rpm and tarball are also cross-compiled
-for RISC-V, which has no runners. Both macOS disk images are built on
-Apple Silicon: `Apochromatic-X.Y.Z-arm64.dmg`, and `Apochromatic-X.Y.Z-x86_64.dmg` for
-Intel Macs, cross-compiled and started under Rosetta.
+for RISC-V, which has no runners.
+
+Releases have no macOS packages for now, as GitHub's Macs are often not
+to be had. Run the release workflow by hand to build them. Both disk
+images are built on Apple Silicon: `Apochromatic-X.Y.Z-arm64.dmg`, and
+`Apochromatic-X.Y.Z-x86_64.dmg` for Intel Macs, cross-compiled and
+started under Rosetta.
 
 Packages are built with `APOCHROMATIC_PRODUCTION=1`, which makes the installed
 copy: settings in `Apochromatic.toml` (`~/.config` on Linux, `%APPDATA%\Apochromatic` on

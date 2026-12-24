@@ -11,6 +11,10 @@ up to 2.5.0. Versions follow
 The first release of Apochromatic, and the first version that sets out to
 open everything.
 
+There are packages for Windows and Linux. On macOS, build it from source for
+now. The files are not signed, so Windows warns about an unknown publisher
+the first time: choose More info, then Run anyway.
+
 ### Added
 
 - **PowerPoint** (`.pptx`, `.pptm`, `.ppsx`, `.ppsm`, `.potx`, `.potm`)

@@ -293,7 +293,11 @@ jobs:
     # docs/RELEASING.md), the app and the disk image carry that Developer
     # ID signature and are notarized; until then the app is signed ad hoc. The certificate and the App Store Connect API key are
     # secrets of the environment "release".
-    if: ${{ !inputs.only || inputs.only == 'all' || inputs.only == 'macos' }}
+    #
+    # Releases leave macOS out for now: GitHub's Macs are often not to be
+    # had, and a release would wait for them. Running the workflow by hand
+    # still builds these.
+    if: ${{ inputs.only == 'all' || inputs.only == 'macos' }}
     environment: release
     strategy:
       fail-fast: false
@@ -434,11 +438,17 @@ jobs:
     if: ${{ !cancelled() && !contains(needs.*.result, 'failure') }}
     uses: ./.github/workflows/install-test.yml
     with:
-      only: ${{ inputs.only || 'all' }}
+      only: ${{ inputs.only || 'release' }}
 
   release:
-    if: github.ref_type == 'tag'
-    needs: [packages, flatpak, aur, windows, macos, install-test]
+    # Said for each, as a job that was left out (macOS) would leave this one
+    # out too.
+    if: >-
+      ${{ !cancelled() && github.ref_type == 'tag'
+      && needs.packages.result == 'success' && needs.flatpak.result == 'success'
+      && needs.aur.result == 'success' && needs.windows.result == 'success'
+      && needs.install-test.result == 'success' }}
+    needs: [packages, flatpak, aur, windows, install-test]
     # For UPDATE_SIGNING_KEY, which signs the update manifest.
     environment: release
     runs-on: ubuntu-24.04
@@ -452,7 +462,7 @@ jobs:
       - name: Collect files and notes
         run: |
           mkdir -p upload
-          cp artifacts/packages-*/* artifacts/flatpak-*/* artifacts/windows-*/* artifacts/macos-*/* upload/
+          cp artifacts/packages-*/* artifacts/flatpak-*/* artifacts/windows-*/* upload/
           # The PKGBUILD and its install file, to build the Arch package.
           cp artifacts/aur/* upload/
           (cd upload && sha256sum * >SHA256SUMS)
