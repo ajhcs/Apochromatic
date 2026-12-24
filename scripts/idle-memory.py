@@ -60,6 +60,8 @@ kernel32.VirtualQueryEx.argtypes = [
     wintypes.HANDLE, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
 ]
 kernel32.VirtualQueryEx.restype = ctypes.c_size_t
+kernel32.OpenProcess.restype = wintypes.HANDLE
+kernel32.TerminateProcess.argtypes = [wintypes.HANDLE, wintypes.UINT]
 psapi.QueryWorkingSetEx.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD]
 psapi.GetMappedFileNameW.argtypes = [
     wintypes.HANDLE, ctypes.c_size_t, wintypes.LPWSTR, wintypes.DWORD,
@@ -127,6 +129,38 @@ def threads(pid):
         more = kernel32.Thread32Next(snapshot, ctypes.byref(entry))
     kernel32.CloseHandle(snapshot)
     return count
+
+
+def started_by(pid):
+    """The processes that this one started and that still run."""
+
+    class Entry(ctypes.Structure):
+        _fields_ = [
+            ("size", wintypes.DWORD), ("usage", wintypes.DWORD), ("process", wintypes.DWORD),
+            ("heap", ctypes.c_size_t), ("module", wintypes.DWORD), ("threads", wintypes.DWORD),
+            ("parent", wintypes.DWORD), ("priority", wintypes.LONG), ("flags", wintypes.DWORD),
+            ("name", wintypes.WCHAR * 260),
+        ]
+
+    kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    snapshot = wintypes.HANDLE(kernel32.CreateToolhelp32Snapshot(2, 0))
+    entry, found = Entry(size=ctypes.sizeof(Entry)), []
+    more = kernel32.Process32FirstW(snapshot, ctypes.byref(entry))
+    while more:
+        if entry.parent == pid:
+            found.append(entry.process)
+        more = kernel32.Process32NextW(snapshot, ctypes.byref(entry))
+    kernel32.CloseHandle(snapshot)
+    return found
+
+
+def opened(pid):
+    """A handle to measure the process with, and to end it."""
+    # PROCESS_QUERY_INFORMATION, PROCESS_VM_READ and PROCESS_TERMINATE
+    handle = kernel32.OpenProcess(0x400 | 0x10 | 0x1, False, pid)
+    if not handle:
+        raise ctypes.WinError(ctypes.get_last_error())
+    return handle
 
 
 def kind(handle, allocation, guarded):
@@ -225,16 +259,19 @@ def steps(exe, home, files, idle, want_map):
     env = dict(os.environ, APOCHROMATIC_HIDDEN=home)
     quiet = dict(env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+    def line(handle, pid, what):
+        found = counters(handle)
+        print(
+            f"  {found.private_working / MB:8.1f} {found.commit / MB:8.1f}"
+            f" {found.peak / MB:8.1f} {threads(pid):8}  {what}",
+            flush=True,
+        )
+
     def report(what):
         time.sleep(idle)
         if app.poll() is not None:
             raise SystemExit(f"{exe} ended with {app.returncode}")
-        found = counters(int(app._handle))
-        print(
-            f"  {found.private_working / MB:8.1f} {found.commit / MB:8.1f}"
-            f" {found.peak / MB:8.1f} {threads(app.pid):8}  {what}",
-            flush=True,
-        )
+        line(int(app._handle), app.pid, what)
 
     def hand_over(*paths):
         """Opens the files, or a start window, and gives the new window."""
@@ -257,15 +294,24 @@ def steps(exe, home, files, idle, want_map):
             report("closed, start window")
         for window in app_windows(app.pid):
             user32.PostMessageW(wintypes.HWND(window), 0x10, 0, 0)
-        time.sleep(1)
+        time.sleep(idle)
+        handle = int(app._handle)
         if app.poll() is None:
-            report("no window")
-        if want_map:
-            show(pieces(int(app._handle)), 12)
+            line(handle, app.pid, "no window")
+        else:
+            # It gave way to a fresh process in the tray, or simply ended.
+            for fresh in started_by(app.pid):
+                handle = opened(fresh)
+                line(handle, fresh, "no window, started anew")
+        if want_map and (app.poll() is None or handle != int(app._handle)):
+            show(pieces(handle), 12)
     finally:
-        # Only the process started here.
+        # Only the process started here, and the one it gave way to. Its
+        # number stays its own for as long as `app` is held.
         app.kill()
         app.wait()
+        for fresh in started_by(app.pid):
+            kernel32.TerminateProcess(opened(fresh), 1)
 
 
 def main():
