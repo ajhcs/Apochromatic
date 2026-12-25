@@ -825,8 +825,6 @@ impl PdfWindow {
         })
     }
 
-    /// Writes the document with its edits in place, keeping the original
-    /// as a version the first time.
     /// Waits for the time to save the changes made so far.
     fn autosave_later(&self, due: Instant) -> Task<Message> {
         let generation = self.save_generation;
@@ -836,6 +834,8 @@ impl PdfWindow {
         })
     }
 
+    /// Writes the document with its edits in place, keeping the original
+    /// as a version the first time.
     fn autosave(&mut self, generation: u64) -> Task<Message> {
         if !self.may_write() || generation != self.save_generation {
             return Task::none();
