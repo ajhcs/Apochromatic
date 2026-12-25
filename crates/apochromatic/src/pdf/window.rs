@@ -4,6 +4,7 @@
 use std::cell::Cell;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError, Weak};
+use std::time::Instant;
 
 use crate::ui::dir::column;
 use crate::{column, row};
@@ -284,6 +285,8 @@ pub struct PdfWindow {
     effects: Vec<Effect>,
     save_generation: u64,
     saved_generation: u64,
+    /// When to save, while a timer runs for it.
+    autosave_due: Option<Instant>,
     original_kept: bool,
     markup_bar: bool,
     menu: Option<Menu>,
@@ -294,6 +297,7 @@ pub struct PdfWindow {
     signatures: Vec<LoadedSignature>,
     signature_dialog: Option<markup_ui::SignatureDialog>,
     notes: Vec<(usize, Vec<apochromatic_pdf::annotation::Annotation>)>,
+    notes_loading: markup_ui::NotesLoading,
     text_editor_id: Id,
     field_input_id: Id,
     modifiers: Modifiers,
@@ -388,6 +392,7 @@ impl PdfWindow {
             effects: Vec::new(),
             save_generation: 0,
             saved_generation: 0,
+            autosave_due: None,
             original_kept: false,
             markup_bar: false,
             menu: None,
@@ -396,6 +401,7 @@ impl PdfWindow {
             signatures: Vec::new(),
             signature_dialog: None,
             notes: Vec::new(),
+            notes_loading: Default::default(),
             text_editor_id: Id::unique(),
             field_input_id: Id::unique(),
             modifiers: Modifiers::default(),
@@ -507,10 +513,7 @@ impl PdfWindow {
     /// Whether an edit can be undone, and redone.
     pub fn can_undo(&self) -> (bool, bool) {
         match &self.state {
-            State::Ready(viewer) => (
-                viewer.edit.history.can_undo(),
-                viewer.edit.history.can_redo(),
-            ),
+            State::Ready(viewer) => (viewer.edit.can_undo(), viewer.edit.history.can_redo()),
             _ => (false, false),
         }
     }
@@ -764,14 +767,13 @@ impl PdfWindow {
             Request::Changed => {
                 let notes = self.load_notes();
                 self.save_generation += 1;
-                let generation = self.save_generation;
-                Task::batch([
-                    notes,
-                    Task::perform(
-                        spawn(move || std::thread::sleep(AUTOSAVE_DELAY)),
-                        move |_| Message::AutosaveDue(generation),
-                    ),
-                ])
+                // Marking a long document makes thousands of changes, so
+                // they share one timer.
+                let due = Instant::now() + AUTOSAVE_DELAY;
+                if self.autosave_due.replace(due).is_some() {
+                    return notes;
+                }
+                Task::batch([notes, self.autosave_later(due)])
             }
             Request::Notice(notice) => {
                 self.notice = Some(notice);
@@ -820,6 +822,15 @@ impl PdfWindow {
         (self.may_write() && self.save_generation > self.saved_generation).then(|| {
             let generation = self.save_generation;
             self.autosave(generation)
+        })
+    }
+
+    /// Waits for the time to save the changes made so far.
+    fn autosave_later(&self, due: Instant) -> Task<Message> {
+        let generation = self.save_generation;
+        let wait = due.saturating_duration_since(Instant::now());
+        Task::perform(spawn(move || std::thread::sleep(wait)), move |_| {
+            Message::AutosaveDue(generation)
         })
     }
 
@@ -995,7 +1006,14 @@ impl PdfWindow {
                     None => print,
                 }
             }
-            Message::AutosaveDue(generation) => self.autosave(generation),
+            Message::AutosaveDue(generation) => match self.autosave_due.take() {
+                // More was changed since, which starts the wait again.
+                Some(due) if generation != self.save_generation => {
+                    self.autosave_due = Some(due);
+                    self.autosave_later(due)
+                }
+                _ => self.autosave(generation),
+            },
             Message::Pasted(result) => self.pasted(result),
             Message::AreaDragReady(result) => self.area_drag_ready(result),
             Message::PagesDragReady(pages, result) => self.pages_drag_ready(pages, result),
@@ -1090,7 +1108,11 @@ impl PdfWindow {
             Message::ThumbnailsReleased => self.thumbnails_released(),
             Message::Export(message) => self.export_update(message),
             Message::ConfirmRedactions(show) => {
-                self.redact_confirm = show;
+                if show {
+                    self.confirm_redactions();
+                } else {
+                    self.redact_confirm = false;
+                }
                 Task::none()
             }
             Message::ApplyRedactions => self.apply_redactions(),
@@ -1357,7 +1379,7 @@ impl PdfWindow {
             Action::BookmarksSidebar => self.update(Message::ShowSidebar(Some(Sidebar::Bookmarks))),
             Action::NotesSidebar => self.update(Message::ShowSidebar(Some(Sidebar::Notes))),
             Action::ShowMarkup => self.update(Message::ToggleMarkupBar),
-            Action::Undo if viewer.edit.history.can_undo() && viewer.edit.text.is_none() => {
+            Action::Undo if viewer.edit.can_undo() && viewer.edit.text.is_none() => {
                 self.update(Message::Edit(EditMessage::Undo))
             }
             Action::Redo if viewer.edit.history.can_redo() && viewer.edit.text.is_none() => {
@@ -1399,7 +1421,10 @@ impl PdfWindow {
                 self.update(Message::Edit(EditMessage::Deselect))
             }
             Action::Escape => {
-                viewer.selection.take()?;
+                let cancelled = viewer.cancel_marks() | viewer.cancel_copy();
+                if viewer.selection.take().is_none() && !cancelled {
+                    return None;
+                }
                 Task::none()
             }
             _ => return None,
@@ -1927,7 +1952,10 @@ impl PdfWindow {
                 self.markup_bar,
                 (
                     crate::fl!("pdf-undo"),
-                    history.can_undo().then(|| Message::Edit(EditMessage::Undo)),
+                    viewer
+                        .edit
+                        .can_undo()
+                        .then(|| Message::Edit(EditMessage::Undo)),
                 ),
                 (
                     crate::fl!("pdf-redo"),
@@ -2390,6 +2418,8 @@ fn resolve_page(input: &str, viewer: &PdfViewer) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::pdf::markup::Tool;
+    use crate::pdf::viewer::selection::tests::{PROSE, reader};
 
     fn deck_window() -> PdfWindow {
         let (mut window, _opening) = PdfWindow::open(PathBuf::from("missing.pptx"));
@@ -2477,5 +2507,65 @@ mod tests {
             assert!(window.shortcut(action).is_none(), "{action:?}");
         }
         assert!(window.insert_files(vec![PathBuf::from("a.pdf")]).units() == 0);
+    }
+
+    /// A window for pages of text, with the text of page 1 not there yet.
+    fn text_window() -> PdfWindow {
+        let mut window = PdfWindow::open(PathBuf::from("missing.pdf")).0;
+        let mut viewer = reader(&[PROSE, PROSE, PROSE]);
+        viewer.texts.remove(&1);
+        window.state = State::Ready(Box::new(viewer));
+        window
+    }
+
+    #[test]
+    fn redactions_are_not_applied_while_text_is_being_marked() {
+        let mut window = text_window();
+        for ask in [
+            Message::ConfirmRedactions(true),
+            Message::PageAction(PageAction::Redact),
+        ] {
+            window.notice = None;
+            let _ = window.shortcut(Action::SelectAll);
+            let _ = window.update(Message::Edit(EditMessage::SetTool(Tool::Redact)));
+            let _ = window.update(ask.clone());
+            assert!(!window.redact_confirm && window.notice.is_some());
+            assert!(window.can_undo().0);
+            // Escape takes the marks back.
+            assert!(window.shortcut(Action::Escape).is_some());
+            assert!(!window.can_undo().0);
+            assert!(window.shortcut(Action::Escape).is_none());
+            let _ = window.update(ask);
+            assert!(std::mem::take(&mut window.redact_confirm));
+        }
+    }
+
+    #[test]
+    fn escape_takes_back_a_copy_that_waits() {
+        let mut window = text_window();
+        let _ = window.shortcut(Action::SelectAll);
+        let _ = window.shortcut(Action::Copy);
+        window.viewer_mut().unwrap().selection = None;
+        assert!(window.shortcut(Action::Escape).is_some());
+        assert!(window.shortcut(Action::Escape).is_none());
+    }
+
+    #[test]
+    fn many_changes_wait_for_one_list_and_one_timer() {
+        let mut window = text_window();
+        window.markup_bar = true;
+        assert_eq!(window.perform_request(Request::Changed).units(), 2);
+        for _ in 0..3 {
+            assert_eq!(window.perform_request(Request::Changed).units(), 0);
+        }
+        // What was listed is out of date, and what was timed not the last.
+        assert_eq!(window.update(Message::NotesLoaded(Vec::new())).units(), 1);
+        assert_eq!(window.update(Message::NotesLoaded(Vec::new())).units(), 0);
+        assert_eq!(window.save_generation, 4);
+        let _ = window.update(Message::AutosaveDue(1));
+        assert!(window.autosave_due.is_some());
+        let _ = window.update(Message::AutosaveDue(4));
+        assert!(window.autosave_due.is_none());
+        assert_eq!(window.perform_request(Request::Changed).units(), 2);
     }
 }

@@ -238,6 +238,10 @@ impl PdfViewer {
         stack: Option<Stack>,
         select: Option<Vec<usize>>,
     ) -> Task<PdfMessage> {
+        // Marks made from here on would come after this edit, on pages that
+        // may have other numbers by then.
+        self.drop_marks();
+        self.selection = None;
         let receiver = self.handle.pages(edit.clone());
         let sent = PagesSent {
             edit,
@@ -340,6 +344,14 @@ impl PdfViewer {
         Task::batch([follow, search, self.schedule()])
     }
 
+    /// Takes back the marks that still wait for text, and says so.
+    fn drop_marks(&mut self) {
+        if self.cancel_marks() {
+            self.requests
+                .push(Request::Notice(crate::fl!("markup-pages-changed")));
+        }
+    }
+
     fn keep_in_view(&mut self, page: usize, point: apochromatic_pdf::geometry::Point) {
         if self.mode != super::ViewMode::Continuous {
             self.scroll_to(0.0, 0.0);
@@ -412,7 +424,8 @@ impl PdfViewer {
         self.texts_requested.clear();
         self.links_requested.clear();
         self.markup_requested.clear();
-        self.pending_copy = false;
+        self.copying = None;
+        self.drop_marks();
         self.selection = None;
         self.selecting = Default::default();
         self.edit.selected = None;
@@ -437,7 +450,10 @@ impl PdfViewer {
 
 #[cfg(test)]
 mod tests {
+    use super::super::selection::tests::{PROSE, reader};
     use super::*;
+    use crate::pdf::markup::Tool;
+    use crate::pdf::viewer::editing::EditMessage;
 
     #[test]
     fn slots_follow_each_edit() {
@@ -455,5 +471,33 @@ mod tests {
         let order = pages::moved_order(3, &[2], 0);
         let reordered = slots(&PageEdit::Reorder(order), &PageOutcome::Done, 3);
         assert_eq!(reordered, [Some(2), Some(0), Some(1)]);
+    }
+
+    #[test]
+    fn marks_that_wait_do_not_land_on_other_pages() {
+        let mut viewer = reader(&[PROSE, PROSE, PROSE]);
+        let missing = viewer.texts.remove(&2);
+        let redact = || PdfMessage::Editing(EditMessage::SetTool(Tool::Redact));
+        let notices = |viewer: &mut PdfViewer| {
+            let requests = viewer.take_requests();
+            let notice = |request: &&Request| matches!(request, Request::Notice(_));
+            requests.iter().filter(notice).count()
+        };
+        // Asked for before the edit was sent, and before it was made.
+        for sent in [false, true] {
+            viewer.select_all();
+            let _ = viewer.update(redact());
+            assert!(viewer.is_marking());
+            if sent {
+                let _ = viewer.remap(&[Some(1), Some(2)], &HashSet::new());
+            } else {
+                let _ = viewer.send_pages(PageEdit::Remove(vec![0]), None, None);
+            }
+            assert_eq!(notices(&mut viewer), 1);
+            assert_eq!(viewer.selection, None);
+            let _ = viewer.update(PdfMessage::TextReady(2, missing.clone()));
+            assert!(!viewer.edit.history.can_undo());
+            viewer.texts.remove(&2);
+        }
     }
 }

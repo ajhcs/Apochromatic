@@ -131,6 +131,21 @@ markup-notes-page = Page { $page }
 # $error is one of the lowercase reasons below, or a technical message.
 markup-change-failed = Could not change the document: { $error }
 markup-copy-area-failed = Could not copy the area: { $error }
+# The next two appear once the selected text was marked, but not on every
+# page. $pages lists the pages left out, such as 3 or 2–4, 9; $count is how
+# many they are.
+markup-text-unread = { $count ->
+    [one] Nothing was marked on page { $pages }, because its text could not be read.
+   *[other] Nothing was marked on pages { $pages }, because their text could not be read.
+}
+# Redact is the tool of that name, markup-tool-redact.
+markup-redact-unread = { $count ->
+    [one] The text on page { $pages } could not be read, so it is not marked for redaction. Drag over it with the Redact tool instead.
+   *[other] The text on pages { $pages } could not be read, so it is not marked for redaction. Drag over it with the Redact tool instead.
+}
+# Shown when pages were moved, removed or changed while text was still
+# being marked.
+markup-pages-changed = The pages changed before the selected text was marked. Select it and mark it again.
 # Reasons placed in the messages above and in drag-area-failed.
 markup-document-closed = the document closed
 markup-render-area-failed = could not render the area
@@ -182,6 +197,8 @@ drag-image-unsupported = Apochromatic can't open this image.
 drag-area-failed = Could not drag the area: { $error }
 drag-pages-failed = Could not drag the pages: { $error }
 drag-start-failed = Could not start dragging.
+# The text was let go before all of it was there.
+drag-text-unread = The selected text is still being read. Drag it again in a moment.
 # File names for pages dragged out to a file manager; ".pdf" is added
 # after them. $name is the document's file name without its extension;
 # $page, $first and $last are page labels, such as 3 or iv.
@@ -209,6 +226,13 @@ pdf-document-closed = the document closed
 pdf-keep-original-failed = could not keep the original version: { $error }
 pdf-save-failed = Could not save: { $error }
 pdf-nothing-to-paste = There is nothing to paste.
+# Appears when selected text was copied or dragged to another window.
+# $pages lists the pages left out, such as 3 or 2–4, 9; $count is how many
+# they are.
+pdf-text-left-out = { $count ->
+    [one] The text on page { $pages } could not be read, so it was left out.
+   *[other] The text on pages { $pages } could not be read, so it was left out.
+}
 # Shown after an error prefix when pasting was interrupted.
 pdf-pasting-stopped = pasting stopped
 pdf-file-dialog-failed = Could not show the file dialog: { $error }
@@ -342,6 +366,8 @@ pages-redactions-applied = { $count ->
    *[other] Applied { $count } redactions.
 }
 pages-forget-versions-failed = Could not delete earlier versions: { $error }
+# Shown instead of the question below.
+pages-redact-marking = The selected text is still being marked. Try again in a moment.
 pages-redact-title = Apply redactions?
 pages-redact-body = { $count ->
     [one] Text, images and drawings under the mark are removed from the document for good, and the marks become black boxes. This can't be undone, and the earlier versions of this file that Apochromatic keeps are deleted.

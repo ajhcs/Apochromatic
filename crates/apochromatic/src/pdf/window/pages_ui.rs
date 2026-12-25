@@ -198,7 +198,7 @@ impl PdfWindow {
                 return Task::none();
             }
             PageAction::Redact => {
-                self.redact_confirm = true;
+                self.confirm_redactions();
                 return Task::none();
             }
         };
@@ -556,6 +556,16 @@ impl PdfWindow {
             .flat_map(|(_, annotations)| annotations)
             .filter(|annotation| annotation.kind == Kind::Redact)
             .count()
+    }
+
+    /// Asks before applying redactions. Not while marks are still on their
+    /// way: what those are for would stay in the file.
+    pub(super) fn confirm_redactions(&mut self) {
+        let marking = matches!(&self.state, State::Ready(viewer) if viewer.is_marking());
+        if marking {
+            self.notice = Some(crate::fl!("pages-redact-marking"));
+        }
+        self.redact_confirm = !marking;
     }
 
     pub(super) fn apply_redactions(&mut self) -> Task<Message> {

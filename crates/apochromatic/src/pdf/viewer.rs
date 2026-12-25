@@ -236,7 +236,7 @@ pub struct PdfViewer {
     selecting: selection::Selecting,
     press: Option<(f32, f32)>,
     dragged: bool,
-    pending_copy: bool,
+    copying: Option<selection::Copying>,
     /// A zoom and a point of the first page, as fractions of its size, to
     /// centre once the view's real size is known.
     pub pending_view: Option<(f32, (f32, f32))>,
@@ -325,7 +325,7 @@ impl PdfViewer {
             selecting: selection::Selecting::default(),
             press: None,
             dragged: false,
-            pending_copy: false,
+            copying: None,
             pending_view: None,
             edge: None,
             edge_ticking: false,
@@ -558,14 +558,15 @@ impl PdfViewer {
             PdfMessage::DisplayReady(page, display) => {
                 let Some(SharedDisplay(display)) = display else {
                     self.displays_requested.remove(&page);
-                    return Task::none();
+                    // Without the page its text will not come either.
+                    return self.text_settled(page);
                 };
                 if self.displays_late.remove(&page) {
                     self.displays_requested.remove(&page);
                     return self.ensure_display(page);
                 }
                 self.displays.insert(page, Arc::clone(&display));
-                let text = if self.pending_copy || self.selecting.is_waiting() {
+                let text = if self.text_is_wanted(page) {
                     self.request_text(page, &display)
                 } else {
                     Task::none()
@@ -622,11 +623,7 @@ impl PdfViewer {
                         self.texts_requested.remove(&page);
                     }
                 }
-                let extended = self.extend_waiting();
-                if self.pending_copy {
-                    return Task::batch([extended, self.copy_selection()]);
-                }
-                extended
+                self.text_settled(page)
             }
             PdfMessage::LinksReady(page, links) => {
                 self.links.insert(page, links);
@@ -656,7 +653,11 @@ impl PdfViewer {
             PdfMessage::Drag { x, y } => {
                 self.drag(x, y);
                 self.edge = self.edge_scrolls().then_some((x, y));
-                Task::batch([self.request_draft(), self.start_edge_scroll()])
+                Task::batch([
+                    self.request_draft(),
+                    self.start_edge_scroll(),
+                    self.drag_out_when_read(),
+                ])
             }
             PdfMessage::EdgeScroll => {
                 self.edge_ticking = false;
@@ -737,11 +738,17 @@ impl PdfViewer {
             let all_text = self
                 .selection
                 .is_some_and(|selection| Some(selection) == everything);
+            let all_copied = (self.copying.as_ref())
+                .is_some_and(|copying| Some(copying.selection) == everything);
             let all_pages = before > 1 && self.selected_pages.len() == before;
             self.info.page_sizes.extend(grown.page_sizes);
             self.info.page_labels.extend(grown.page_labels);
+            let everything = self.everything();
             if all_text {
-                self.selection = self.everything();
+                self.selection = everything;
+            }
+            if all_copied && let (Some(copying), Some(all)) = (&mut self.copying, everything) {
+                copying.selection = all;
             }
             if all_pages {
                 self.select_all_pages();
@@ -1229,9 +1236,9 @@ impl PdfViewer {
             )
             && self.edit.text.is_none()
             && !self.press_extends()
-            && let Some(out) = self.drag_out_at(x, y)
+            && let Some(drag) = self.drag_out_at(x, y)
         {
-            self.edit.drag = Some(editing::Drag::Out { start: (x, y), out });
+            self.edit.drag = Some(drag);
             return Task::none();
         }
         if let Some(task) = self.editing_press(x, y, clicks) {
@@ -1508,8 +1515,10 @@ mod tests {
         let mut viewer = viewer(3);
         viewer.select_all();
         viewer.select_all_pages();
+        let _ = viewer.copy_selection();
         grow(&mut viewer, vec![PAGE; 4], true);
         assert_eq!(viewer.selection.unwrap().focus.page, 6);
+        assert_eq!(viewer.copying.unwrap().selection.focus.page, 6);
         assert_eq!(viewer.selected_pages.len(), 7);
     }
 }
