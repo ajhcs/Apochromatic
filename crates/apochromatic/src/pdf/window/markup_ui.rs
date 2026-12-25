@@ -46,6 +46,16 @@ pub enum Menu {
     TextStyle,
 }
 
+/// Whether every page's annotations are being listed.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum NotesLoading {
+    #[default]
+    No,
+    Yes,
+    /// They are, and changed since.
+    Stale,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SignatureTab {
     Draw,
@@ -379,6 +389,9 @@ impl PdfWindow {
             }
             Message::NotesLoaded(notes) => {
                 self.notes = notes;
+                if std::mem::take(&mut self.notes_loading) == NotesLoading::Stale {
+                    return self.load_notes();
+                }
                 Task::none()
             }
             Message::ShowAnnotation(page, id) => {
@@ -624,7 +637,7 @@ impl PdfWindow {
     }
 
     /// Reloads the notes sidebar when it shows.
-    pub(super) fn load_notes(&self) -> Task<Message> {
+    pub(super) fn load_notes(&mut self) -> Task<Message> {
         let State::Ready(viewer) = &self.state else {
             return Task::none();
         };
@@ -634,6 +647,13 @@ impl PdfWindow {
         if self.sidebar != Some(Sidebar::Notes) && !self.markup_bar {
             return Task::none();
         }
+        // Nor more than once at a time. Marking a long document makes
+        // thousands of changes, and saving would wait for as many lists.
+        if self.notes_loading != NotesLoading::No {
+            self.notes_loading = NotesLoading::Stale;
+            return Task::none();
+        }
+        self.notes_loading = NotesLoading::Yes;
         let receiver = viewer.handle.all_annotations();
         Task::perform(receiver, |result| {
             Message::NotesLoaded(result.ok().and_then(Result::ok).unwrap_or_default())

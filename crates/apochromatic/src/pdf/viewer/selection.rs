@@ -5,6 +5,8 @@
 //! found when the pointer was there, so that zooming, scrolling and pages
 //! that load later never move it.
 
+use std::collections::BTreeSet;
+
 use iced::Task;
 
 use super::{PdfMessage, PdfViewer, layout::ViewMode};
@@ -71,6 +73,11 @@ pub struct TextSelection {
 }
 
 impl TextSelection {
+    /// Whether this is only a place, as after a click.
+    pub fn is_empty(&self) -> bool {
+        self.granularity == Granularity::Character && self.anchor == self.focus
+    }
+
     pub fn pages(&self) -> std::ops::RangeInclusive<usize> {
         self.anchor.page.min(self.focus.page)..=self.anchor.page.max(self.focus.page)
     }
@@ -266,7 +273,12 @@ impl PdfViewer {
 
     /// The selected range on `page`, if the selection covers it.
     pub fn page_selection(&self, page: usize) -> Option<Selection> {
-        let selection = self.selection?;
+        self.selected_on(&self.selection?, page)
+    }
+
+    /// The range of `selection` on `page`, if it covers it and the page's
+    /// text is there.
+    pub(super) fn selected_on(&self, selection: &TextSelection, page: usize) -> Option<Selection> {
         if !selection.pages().contains(&page) {
             return None;
         }
@@ -341,6 +353,11 @@ impl PdfViewer {
             Some(text) => iced::clipboard::write(text),
             None => Task::none(),
         }
+    }
+
+    /// Asks for the text of every one of `pages`.
+    pub(super) fn load_texts(&mut self, pages: &BTreeSet<usize>) -> Task<PdfMessage> {
+        Task::batch(pages.iter().map(|page| self.load_text(*page)))
     }
 
     /// The selected text, from the pages whose text is loaded.
@@ -536,7 +553,7 @@ fn reveal_by(span: (f32, f32), start: f32, length: f32) -> f32 {
 }
 
 #[cfg(test)]
-mod tests {
+pub(in crate::pdf) mod tests {
     use std::sync::Arc;
 
     use super::super::tests::{PAGE, viewer};
@@ -546,7 +563,7 @@ mod tests {
 
     /// A page of lines 14 points apart, each letter 6 points wide, that
     /// start at 50, 50.
-    fn text(lines: &[&str]) -> Arc<PageText> {
+    pub(in crate::pdf::viewer) fn text(lines: &[&str]) -> Arc<PageText> {
         let lines = lines.iter().enumerate().map(|(row, line)| {
             let top = 50.0 + row as f32 * 14.0;
             let chars: Vec<TextChar> = (line.chars().enumerate())
@@ -574,7 +591,7 @@ mod tests {
         Arc::new(PageText::new(&layout, PAGE))
     }
 
-    fn reader(pages: &[&[&str]]) -> PdfViewer {
+    pub(in crate::pdf) fn reader(pages: &[&[&str]]) -> PdfViewer {
         let mut viewer = viewer(pages.len());
         for (page, lines) in pages.iter().enumerate() {
             viewer.texts.insert(page, text(lines));
@@ -583,12 +600,17 @@ mod tests {
     }
 
     /// Letter `column` of line `row`, in document space.
-    fn spot(viewer: &PdfViewer, page: usize, row: usize, column: f32) -> (f32, f32) {
+    pub(in crate::pdf::viewer) fn spot(
+        viewer: &PdfViewer,
+        page: usize,
+        row: usize,
+        column: f32,
+    ) -> (f32, f32) {
         let point = Point::new(50.0 + column * 6.0, 55.0 + row as f32 * 14.0);
         viewer.layout.to_document(page, point).unwrap()
     }
 
-    fn click(viewer: &mut PdfViewer, at: (f32, f32), clicks: u8) {
+    pub(in crate::pdf::viewer) fn click(viewer: &mut PdfViewer, at: (f32, f32), clicks: u8) {
         for clicks in 1..=clicks {
             let _ = viewer.update(PdfMessage::Press {
                 x: at.0,
@@ -599,7 +621,12 @@ mod tests {
         }
     }
 
-    fn drag(viewer: &mut PdfViewer, from: (f32, f32), to: (f32, f32), clicks: u8) {
+    pub(in crate::pdf::viewer) fn drag(
+        viewer: &mut PdfViewer,
+        from: (f32, f32),
+        to: (f32, f32),
+        clicks: u8,
+    ) {
         click(viewer, from, clicks - 1);
         let _ = viewer.update(PdfMessage::Press {
             x: from.0,
@@ -615,11 +642,11 @@ mod tests {
         selected(viewer)
     }
 
-    fn selected(viewer: &PdfViewer) -> String {
+    pub(in crate::pdf::viewer) fn selected(viewer: &PdfViewer) -> String {
         viewer.selected_text().unwrap_or_default()
     }
 
-    const PROSE: &[&str] = &[
+    pub(in crate::pdf) const PROSE: &[&str] = &[
         "the first line is one of three and",
         "the second, about as long as it is",
         "ends here.",

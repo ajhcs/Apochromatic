@@ -6,6 +6,14 @@ up to 2.5.0. Versions follow
 
 ## [Unreleased]
 
+### Fixed
+
+- **Redacting, highlighting or drawing over selected text marks every page
+  of it.** Pages of a PDF that had not been on screen were left out without
+  a word, so what was meant to be redacted could stay in the file. The marks
+  now wait until those pages are read, and a page that cannot be read is
+  named.
+
 ## [2.7.0] - 2026-12-24
 
 The first release of Apochromatic, and the first version that sets out to

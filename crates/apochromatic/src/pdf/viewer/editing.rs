@@ -2,6 +2,7 @@
 //! annotations, the select tool moves and resizes them, and every change
 //! goes to the document thread and into the undo history.
 
+mod marking;
 mod rough;
 
 use std::sync::Arc;
@@ -24,6 +25,7 @@ use crate::pdf::history::{Change, History, Stack, Step};
 use crate::pdf::layout;
 use crate::pdf::markup::{self, Handle, Shape, Tool};
 use crate::pdf::notation::Notation;
+use marking::Marker;
 
 /// Page colors stay the same in both themes, including in exported images.
 /// Four neutrals followed by the seven inks in the quick palette.
@@ -159,6 +161,8 @@ pub struct Editing {
     /// The images of the annotation last clicked without moving it, kept
     /// so dragging it next starts with them ready.
     lift_kept: Option<Lift>,
+    /// Marks asked for while the text of some selected pages was missing.
+    waiting: Vec<marking::Waiting>,
 }
 
 /// Images for moving one annotation: the page without it over where it
@@ -328,6 +332,7 @@ impl Default for Editing {
             area: None,
             lift: None,
             lift_kept: None,
+            waiting: Vec::new(),
         }
     }
 }
@@ -1475,60 +1480,13 @@ impl PdfViewer {
 
     /// Marks the selected text for redaction, one mark per line.
     pub fn redact_selection(&mut self) -> Task<PdfMessage> {
-        let Some(selection) = self.selection else {
-            return Task::none();
-        };
-        let mut tasks = Vec::new();
-        for page in selection.pages() {
-            let (Some(range), Some(text)) = (self.page_selection(page), self.texts.get(&page))
-            else {
-                continue;
-            };
-            for rect in text.rects(range) {
-                tasks.push(self.add(page, redaction(rect), None, false));
-            }
-        }
-        self.selection = None;
-        Task::batch(tasks)
+        self.mark_selection(Marker::Redact)
     }
 
     /// Turns the text selection into highlight, underline or strikethrough
     /// annotations, one per page.
     pub fn highlight_selection(&mut self, style: TextMarkup) -> Task<PdfMessage> {
-        let Some(selection) = self.selection else {
-            return Task::none();
-        };
-        let mut tasks = Vec::new();
-        for page in selection.pages() {
-            let (Some(range), Some(text)) = (self.page_selection(page), self.texts.get(&page))
-            else {
-                continue;
-            };
-            let quads: Vec<Quad> = text.rects(range).into_iter().map(Quad::from).collect();
-            if quads.is_empty() {
-                continue;
-            }
-            let rect = quads
-                .iter()
-                .map(Quad::bounds)
-                .reduce(|a, b| a.union(&b))
-                .unwrap_or_default();
-            let mut annotation = Annotation::new(new_id(), Kind::Markup { style, quads }, rect);
-            annotation.style.color = Some(self.edit.markup_ink(style));
-            annotation.contents = text.text(range);
-            annotation.subject = Some(
-                match style {
-                    TextMarkup::Highlight => "Highlight",
-                    TextMarkup::Underline => "Underline",
-                    TextMarkup::StrikeOut => "Strikethrough",
-                    TextMarkup::Squiggly => "Squiggly",
-                }
-                .into(),
-            );
-            tasks.push(self.add(page, annotation, None, false));
-        }
-        self.selection = None;
-        Task::batch(tasks)
+        self.mark_selection(Marker::Highlight(style, self.edit.markup_ink(style)))
     }
 
     fn press_field(&mut self, page: usize, field: Field) -> Task<PdfMessage> {
@@ -2111,6 +2069,10 @@ impl PdfViewer {
                 self.edit.drag = None;
                 self.edit.tool = Tool::Select;
                 Task::batch([commit, field])
+            }
+            EditMessage::Undo if self.edit.marks_came_last() => {
+                self.edit.waiting.pop();
+                Task::none()
             }
             EditMessage::Undo => {
                 self.edit.text = None;

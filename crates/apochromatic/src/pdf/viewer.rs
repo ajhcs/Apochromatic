@@ -558,14 +558,18 @@ impl PdfViewer {
             PdfMessage::DisplayReady(page, display) => {
                 let Some(SharedDisplay(display)) = display else {
                     self.displays_requested.remove(&page);
-                    return Task::none();
+                    // Without the page its text will not come either.
+                    return self.text_settled(page);
                 };
                 if self.displays_late.remove(&page) {
                     self.displays_requested.remove(&page);
                     return self.ensure_display(page);
                 }
                 self.displays.insert(page, Arc::clone(&display));
-                let text = if self.pending_copy || self.selecting.is_waiting() {
+                let text = if self.pending_copy
+                    || self.selecting.is_waiting()
+                    || self.marks_wait_for(page)
+                {
                     self.request_text(page, &display)
                 } else {
                     Task::none()
@@ -623,10 +627,13 @@ impl PdfViewer {
                     }
                 }
                 let extended = self.extend_waiting();
-                if self.pending_copy {
-                    return Task::batch([extended, self.copy_selection()]);
-                }
-                extended
+                let copied = if self.pending_copy {
+                    self.copy_selection()
+                } else {
+                    Task::none()
+                };
+                // Last, as marking the selection clears it.
+                Task::batch([extended, copied, self.text_settled(page)])
             }
             PdfMessage::LinksReady(page, links) => {
                 self.links.insert(page, links);
