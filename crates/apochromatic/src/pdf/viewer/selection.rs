@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 
 use iced::Task;
 
-use super::{PdfMessage, PdfViewer, layout::ViewMode};
+use super::{PdfMessage, PdfViewer, Request, layout::ViewMode};
 use apochromatic_pdf::geometry::Point;
 use apochromatic_pdf::reading::{Caret, Hold, PageText, Selection, Step, join_pages};
 
@@ -104,14 +104,28 @@ pub(super) struct Selecting {
     /// though some lines on the way are shorter.
     along: Option<f32>,
     /// A key pressed before the text it needs was there.
-    waiting: Option<Extend>,
+    waiting: Option<WaitingKey>,
+}
+
+#[derive(Debug)]
+struct WaitingKey {
+    how: Extend,
+    /// The page whose text is needed.
+    page: usize,
+    /// Pages found on the way whose text cannot be read.
+    unreadable: BTreeSet<usize>,
+}
+
+/// A copy that waits for the text of pages not seen yet.
+#[derive(Debug)]
+pub(super) struct Copying {
+    /// What was selected then, which is copied whatever is selected since.
+    pub selection: TextSelection,
+    /// Pages whose text cannot be read.
+    unreadable: BTreeSet<usize>,
 }
 
 impl Selecting {
-    pub fn is_waiting(&self) -> bool {
-        self.waiting.is_some()
-    }
-
     /// Forgets places in the text of `page`, which is no longer the same.
     pub fn outdate(&mut self, page: usize) {
         self.hold = None;
@@ -135,7 +149,8 @@ impl PdfViewer {
     /// The text of `page` looks different now.
     pub(super) fn outdate_selection(&mut self, page: usize) {
         self.selecting.outdate(page);
-        if let Some(selection) = &mut self.selection {
+        let copied = self.copying.as_mut().map(|copying| &mut copying.selection);
+        for selection in self.selection.iter_mut().chain(copied) {
             selection.anchor.outdate(page);
             selection.focus.outdate(page);
         }
@@ -335,38 +350,110 @@ impl PdfViewer {
         }
     }
 
-    /// Copies the selection, loading text for pages not yet seen.
-    pub fn copy_selection(&mut self) -> Task<PdfMessage> {
-        let Some(selection) = self.selection else {
-            return Task::none();
-        };
-        let missing: Vec<usize> = selection
-            .pages()
-            .filter(|page| !self.texts.contains_key(page))
-            .collect();
-        if !missing.is_empty() {
-            self.pending_copy = true;
-            return Task::batch(missing.into_iter().map(|page| self.load_text(page)));
-        }
-        self.pending_copy = false;
-        match self.selected_text() {
-            Some(text) => iced::clipboard::write(text),
-            None => Task::none(),
-        }
-    }
-
     /// Asks for the text of every one of `pages`.
     pub(super) fn load_texts(&mut self, pages: &BTreeSet<usize>) -> Task<PdfMessage> {
         Task::batch(pages.iter().map(|page| self.load_text(*page)))
     }
 
+    /// Whether something waits for the text of `page`.
+    pub(super) fn text_is_wanted(&self, page: usize) -> bool {
+        let copied = self.copying.as_ref().is_some_and(|copying| {
+            copying.selection.pages().contains(&page) && !copying.unreadable.contains(&page)
+        });
+        let key = self.selecting.waiting.as_ref();
+        copied
+            || key.is_some_and(|key| key.page == page)
+            || self.drag_waits_for(page)
+            || self.marks_wait_for(page)
+    }
+
+    /// The text of `page` came, or never will. Goes on with what waited
+    /// for it.
+    pub(super) fn text_settled(&mut self, page: usize) -> Task<PdfMessage> {
+        if !self.texts.contains_key(&page) {
+            // Asking again would go on for ever.
+            if let Some(copying) = &mut self.copying {
+                copying.unreadable.insert(page);
+            }
+            self.drag_goes_without(page);
+        }
+        Task::batch([
+            self.extend_waiting(page),
+            self.copy_when_read(),
+            self.drag_out_when_read(),
+            // Last, as marking the selection clears it.
+            self.mark_when_read(page),
+        ])
+    }
+
+    /// The pages of `selection` whose text is not there.
+    pub(super) fn unread(&self, selection: &TextSelection) -> BTreeSet<usize> {
+        if selection.is_empty() {
+            return BTreeSet::new();
+        }
+        let unread = |page: &usize| !self.texts.contains_key(page);
+        selection.pages().filter(unread).collect()
+    }
+
+    /// Copies the selection, loading text for pages not yet seen.
+    pub fn copy_selection(&mut self) -> Task<PdfMessage> {
+        let Some(selection) = self.selection else {
+            return Task::none();
+        };
+        self.copying = Some(Copying {
+            selection,
+            unreadable: BTreeSet::new(),
+        });
+        self.copy_when_read()
+    }
+
+    /// Takes back a copy that still waits. Returns whether there was one.
+    pub fn cancel_copy(&mut self) -> bool {
+        self.copying.take().is_some()
+    }
+
+    fn copy_when_read(&mut self) -> Task<PdfMessage> {
+        let Some(copying) = &self.copying else {
+            return Task::none();
+        };
+        let selection = copying.selection;
+        let missing = &self.unread(&selection) - &copying.unreadable;
+        if !missing.is_empty() {
+            return self.load_texts(&missing);
+        }
+        self.copying = None;
+        match self.take_text(&selection) {
+            Some(text) => iced::clipboard::write(text),
+            None => Task::none(),
+        }
+    }
+
+    /// The text of `selection`, to go elsewhere. Names the pages that it
+    /// has to leave out.
+    pub(super) fn take_text(&mut self, selection: &TextSelection) -> Option<String> {
+        let unread = self.unread(selection);
+        if !unread.is_empty() {
+            let (count, pages) = (unread.len(), self.page_names(&unread));
+            self.requests.push(Request::Notice(crate::fl!(
+                "pdf-text-left-out",
+                count = count,
+                pages = pages
+            )));
+        }
+        self.text_of(selection)
+    }
+
     /// The selected text, from the pages whose text is loaded.
     pub fn selected_text(&self) -> Option<String> {
-        let text = join_pages(
-            self.selection?
-                .pages()
-                .filter_map(|page| Some(self.texts.get(&page)?.text(self.page_selection(page)?))),
-        );
+        self.text_of(&self.selection?)
+    }
+
+    fn text_of(&self, selection: &TextSelection) -> Option<String> {
+        let of_page = |page| {
+            let range = self.selected_on(selection, page)?;
+            Some(self.texts.get(&page)?.text(range))
+        };
+        let text = join_pages(selection.pages().filter_map(of_page));
         (!text.is_empty()).then_some(text)
     }
 
@@ -377,16 +464,24 @@ impl PdfViewer {
             && (self.selection.is_some() || self.selecting.clicked.is_some())
     }
 
-    /// The key pressed while its text was missing, now that some arrived.
-    pub(super) fn extend_waiting(&mut self) -> Task<PdfMessage> {
-        match self.selecting.waiting.take() {
-            Some(how) => self.extend(how),
-            None => Task::none(),
+    /// Goes on with a key pressed while the text of `page` was missing.
+    fn extend_waiting(&mut self, page: usize) -> Task<PdfMessage> {
+        let Some(mut key) = self.selecting.waiting.take_if(|key| key.page == page) else {
+            return Task::none();
+        };
+        if !self.texts.contains_key(&page) {
+            key.unreadable.insert(page);
         }
+        self.extend_past(key.how, key.unreadable)
     }
 
     /// Moves the end of the selection as a key asks for.
     pub(super) fn extend(&mut self, how: Extend) -> Task<PdfMessage> {
+        self.extend_past(how, BTreeSet::new())
+    }
+
+    /// The same, passing over the pages known to be `unreadable`.
+    fn extend_past(&mut self, how: Extend, unreadable: BTreeSet<usize>) -> Task<PdfMessage> {
         self.selecting.waiting = None;
         let selection = self
             .selection
@@ -405,7 +500,7 @@ impl PdfViewer {
         let (Some(anchor), Some(focus)) = units else {
             let mut pages = [selection.anchor.page, selection.focus.page].into_iter();
             return match pages.find(|page| !self.texts.contains_key(page)) {
-                Some(page) => self.wait_for_text(page, how),
+                Some(page) => self.wait_for_text(page, how, unreadable),
                 None => Task::none(),
             };
         };
@@ -438,9 +533,9 @@ impl PdfViewer {
                     }
                 }
             }
-            Extend::By(step) => match self.step(selection.focus.page, focus, step) {
+            Extend::By(step) => match self.step(selection.focus.page, focus, step, &unreadable) {
                 Ok(end) => end,
-                Err(page) => return self.wait_for_text(page, how),
+                Err(page) => return self.wait_for_text(page, how, unreadable),
             },
         };
         self.selection = Some(TextSelection {
@@ -452,14 +547,32 @@ impl PdfViewer {
         self.reveal(&end)
     }
 
-    fn wait_for_text(&mut self, page: usize, how: Extend) -> Task<PdfMessage> {
-        self.selecting.waiting = Some(how);
+    fn wait_for_text(
+        &mut self,
+        page: usize,
+        how: Extend,
+        unreadable: BTreeSet<usize>,
+    ) -> Task<PdfMessage> {
+        if unreadable.contains(&page) {
+            return Task::none();
+        }
+        self.selecting.waiting = Some(WaitingKey {
+            how,
+            page,
+            unreadable,
+        });
         self.load_text(page)
     }
 
     /// Where `step` takes `caret` of `page`, or the page whose text is
     /// missing to know.
-    fn step(&mut self, page: usize, caret: Caret, step: Step) -> Result<End, usize> {
+    fn step(
+        &mut self,
+        page: usize,
+        caret: Caret,
+        step: Step,
+        unreadable: &BTreeSet<usize>,
+    ) -> Result<End, usize> {
         let text = self.texts.get(&page).ok_or(page)?;
         let forward = match step {
             Step::Letter { forward } | Step::Word { forward } | Step::LineEnd { forward } => {
@@ -489,7 +602,11 @@ impl PdfViewer {
                     return Ok(End::at(page, text, edge));
                 }
             };
-            let text = self.texts.get(&next).ok_or(next)?;
+            let text = match self.texts.get(&next) {
+                Some(text) => text,
+                None if unreadable.contains(&next) => continue,
+                None => return Err(next),
+            };
             let Some(all) = text.all() else {
                 continue;
             };
@@ -555,10 +672,19 @@ fn reveal_by(span: (f32, f32), start: f32, length: f32) -> f32 {
 #[cfg(test)]
 pub(in crate::pdf) mod tests {
     use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::task::{Context, Poll, Waker};
+    use std::time::{Duration, Instant};
 
+    use apochromatic_pdf::engine::{Bitmap, Error, PageDisplay};
+    use apochromatic_pdf::geometry::{PixelRect, Quad, Rect, Size};
+    use iced::futures::StreamExt;
+    use iced::futures::stream::BoxStream;
+    use iced_runtime::{Action, clipboard};
+
+    use super::super::editing::Outgoing;
     use super::super::tests::{PAGE, viewer};
     use super::*;
-    use apochromatic_pdf::geometry::Rect;
     use apochromatic_pdf::text::{TextChar, TextLayout, TextLine};
 
     /// A page of lines 14 points apart, each letter 6 points wide, that
@@ -644,6 +770,90 @@ pub(in crate::pdf) mod tests {
 
     pub(in crate::pdf::viewer) fn selected(viewer: &PdfViewer) -> String {
         viewer.selected_text().unwrap_or_default()
+    }
+
+    pub(in crate::pdf::viewer) fn notices(viewer: &mut PdfViewer) -> Vec<String> {
+        let notice = |request| match request {
+            Request::Notice(notice) => Some(notice),
+            _ => None,
+        };
+        viewer
+            .take_requests()
+            .into_iter()
+            .filter_map(notice)
+            .collect()
+    }
+
+    /// A viewer with its tasks done as the app would do them.
+    pub(in crate::pdf::viewer) struct Running {
+        pub viewer: PdfViewer,
+        tasks: Vec<BoxStream<'static, iced_runtime::Action<PdfMessage>>>,
+        /// What went to the clipboard.
+        copied: Vec<String>,
+    }
+
+    impl Running {
+        pub fn new(viewer: PdfViewer) -> Self {
+            Self {
+                viewer,
+                tasks: Vec::new(),
+                copied: Vec::new(),
+            }
+        }
+
+        pub fn start(&mut self, task: Task<PdfMessage>) {
+            self.tasks.extend(iced_runtime::task::into_stream(task));
+        }
+
+        pub fn update(&mut self, message: PdfMessage) {
+            let task = self.viewer.update(message);
+            self.start(task);
+        }
+
+        pub fn until(&mut self, done: impl Fn(&mut PdfViewer) -> bool) {
+            let started = Instant::now();
+            while !done(&mut self.viewer) {
+                assert!(started.elapsed() < Duration::from_secs(60), "it hangs");
+                if self.step() == 0 {
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+            }
+        }
+
+        /// Until nothing is left to do.
+        fn finish(&mut self) {
+            let mut messages = 0;
+            while !self.tasks.is_empty() {
+                messages += self.step();
+                assert!(messages < 100, "it goes on and on");
+            }
+        }
+
+        /// Takes the messages that are there, and returns how many.
+        fn step(&mut self) -> usize {
+            let mut context = Context::from_waker(Waker::noop());
+            let mut messages = Vec::new();
+            let copied = &mut self.copied;
+            self.tasks.retain_mut(|stream| {
+                loop {
+                    match stream.poll_next_unpin(&mut context) {
+                        Poll::Ready(Some(Action::Output(message))) => messages.push(message),
+                        Poll::Ready(Some(Action::Clipboard(clipboard::Action::Write {
+                            contents,
+                            ..
+                        }))) => copied.push(contents),
+                        Poll::Ready(Some(_)) => {}
+                        Poll::Ready(None) => return false,
+                        Poll::Pending => return true,
+                    }
+                }
+            });
+            let count = messages.len();
+            for message in messages {
+                self.update(message);
+            }
+            count
+        }
     }
 
     pub(in crate::pdf) const PROSE: &[&str] = &[
@@ -764,13 +974,194 @@ pub(in crate::pdf) mod tests {
         let at = spot(&viewer, 0, 2, 9.0);
         click(&mut viewer, at, 1);
         assert_eq!(extend(&mut viewer, Step::Line { down: true }), "");
-        assert!(viewer.selecting.is_waiting());
+        assert!(viewer.selecting.waiting.is_some());
         viewer.take_requests();
         let _ = viewer.update(PdfMessage::TextReady(1, Some(missing)));
-        assert!(!viewer.selecting.is_waiting());
+        assert!(!viewer.selecting.waiting.is_some());
         assert_eq!(viewer.selection.unwrap().focus.page, 1);
         let (_, y) = spot(&viewer, 1, 0, 0.0);
         assert!(viewer.view.y < y && y < viewer.view.y + viewer.view.height);
+    }
+
+    /// A page that was read, but whose text cannot be.
+    #[derive(Default)]
+    struct Torn(AtomicUsize);
+
+    impl PageDisplay for Torn {
+        fn size(&self) -> Size {
+            PAGE
+        }
+        fn render(&self, _: f32, _: PixelRect) -> Result<Bitmap, Error> {
+            Err(Error::NoPages)
+        }
+        fn text(&self) -> Result<TextLayout, Error> {
+            self.0.fetch_add(1, Ordering::Relaxed);
+            Err(Error::NoPages)
+        }
+        fn search(&self, _: &str) -> Result<Vec<Quad>, Error> {
+            Ok(Vec::new())
+        }
+    }
+
+    /// Three pages of `PROSE`, the middle one torn.
+    fn torn() -> (Running, Arc<Torn>) {
+        let mut viewer = reader(&[PROSE, PROSE, PROSE]);
+        viewer.texts.remove(&1);
+        let page = Arc::new(Torn::default());
+        viewer.displays.insert(1, Arc::clone(&page) as _);
+        (Running::new(viewer), page)
+    }
+
+    /// The answers that leave page 1 without text for good.
+    const UNREAD: [PdfMessage; 2] = [
+        PdfMessage::TextReady(1, None),
+        PdfMessage::DisplayReady(1, None),
+    ];
+
+    #[test]
+    fn a_copy_leaves_out_a_page_that_cannot_be_read() {
+        let (mut running, page) = torn();
+        running.viewer.select_all();
+        let task = running.viewer.copy_selection();
+        running.start(task);
+        running.finish();
+        assert_eq!(page.0.load(Ordering::Relaxed), 1);
+        let prose = PROSE.join(" ");
+        assert_eq!(running.copied.len(), 1);
+        assert_eq!(running.copied[0].matches(&prose).count(), 2);
+        let notices = notices(&mut running.viewer);
+        assert!(notices.len() == 1 && notices[0].contains("page 2"));
+    }
+
+    #[test]
+    fn a_copy_ends_when_the_page_itself_cannot_be_read() {
+        for answer in UNREAD {
+            let mut running = Running::new(reader(&[PROSE, &[], PROSE]));
+            let _ = running.viewer.texts.remove(&1);
+            running.viewer.select_all();
+            let _ = running.viewer.copy_selection();
+            running.update(answer.clone());
+            running.finish();
+            assert_eq!(running.copied.len(), 1, "{answer:?}");
+            assert_eq!(notices(&mut running.viewer).len(), 1, "{answer:?}");
+            // What is read later is not copied after all.
+            running.viewer.select_all();
+            running.update(PdfMessage::TextReady(1, Some(text(PROSE))));
+            running.finish();
+            assert_eq!(running.copied.len(), 1, "{answer:?}");
+        }
+    }
+
+    #[test]
+    fn a_copy_takes_what_was_selected_when_it_was_asked_for() {
+        let mut running = Running::new(reader(&[PROSE, PROSE, PROSE]));
+        let missing = running.viewer.texts.remove(&1);
+        running.viewer.select_all();
+        let _ = running.viewer.copy_selection();
+        let (from, to) = (
+            spot(&running.viewer, 0, 0, 4.0),
+            spot(&running.viewer, 0, 0, 9.0),
+        );
+        click(&mut running.viewer, from, 1);
+        drag(&mut running.viewer, from, to, 1);
+        assert_eq!(selected(&running.viewer), "first");
+        running.update(PdfMessage::TextReady(1, missing));
+        running.finish();
+        assert_eq!(running.copied.len(), 1);
+        assert_eq!(running.copied[0].matches(PROSE[0]).count(), 3);
+        assert_eq!(notices(&mut running.viewer), [""; 0]);
+    }
+
+    #[test]
+    fn keys_pass_over_a_page_that_cannot_be_read() {
+        let (mut running, page) = torn();
+        let at = spot(&running.viewer, 0, 2, 9.0);
+        click(&mut running.viewer, at, 1);
+        let down = PdfMessage::Extend(Extend::By(Step::Line { down: true }));
+        running.update(down.clone());
+        running.finish();
+        assert_eq!(page.0.load(Ordering::Relaxed), 1);
+        assert!(!running.viewer.selecting.waiting.is_some());
+        assert_eq!(running.viewer.selection.unwrap().focus.page, 2);
+        for answer in UNREAD {
+            // The last page: the end of the line before is as far as it goes.
+            let mut viewer = reader(&[PROSE, PROSE]);
+            viewer.texts.remove(&1);
+            click(&mut viewer, at, 1);
+            let _ = viewer.update(down.clone());
+            assert!(viewer.selecting.waiting.is_some());
+            let _ = viewer.update(answer.clone());
+            assert!(!viewer.selecting.waiting.is_some(), "{answer:?}");
+            assert_eq!(viewer.selection.unwrap().focus.page, 0, "{answer:?}");
+        }
+    }
+
+    /// Presses on selected text and moves the pointer, the button held.
+    fn pull(viewer: &mut PdfViewer) -> (f32, f32) {
+        let (x, y) = spot(viewer, 0, 0, 2.0);
+        let _ = viewer.update(PdfMessage::Press { x, y, clicks: 1 });
+        for step in [1.0, 6.0, 12.0] {
+            let _ = viewer.update(PdfMessage::Drag { x: x + step, y });
+        }
+        (x + 12.0, y)
+    }
+
+    /// The text of each drag that left the document.
+    fn dragged_out(requests: &[Request]) -> Vec<&str> {
+        let text = |request| match request {
+            &Request::DragOut(Outgoing::Text(ref text)) => Some(text.as_str()),
+            _ => None,
+        };
+        requests.iter().filter_map(text).collect()
+    }
+
+    #[test]
+    fn text_dragged_out_waits_for_pages_never_seen() {
+        let answers = [Some(text(PROSE)), None];
+        for (answer, pages) in answers.into_iter().zip([3, 2]) {
+            let mut viewer = reader(&[PROSE, PROSE, PROSE]);
+            viewer.texts.remove(&1);
+            viewer.select_all();
+            viewer.take_requests();
+            let (x, y) = pull(&mut viewer);
+            assert_eq!(dragged_out(&viewer.take_requests()), [""; 0]);
+            let _ = viewer.update(PdfMessage::TextReady(1, answer));
+            let _ = viewer.update(PdfMessage::Drag { x: x + 9.0, y });
+            let requests = viewer.take_requests();
+            let out = dragged_out(&requests);
+            assert_eq!(out.len(), 1);
+            assert_eq!(out[0].matches(PROSE[0]).count(), pages);
+            let notice = |request: &&Request| matches!(request, Request::Notice(_));
+            assert_eq!(requests.iter().filter(notice).count(), 3 - pages);
+        }
+    }
+
+    #[test]
+    fn text_let_go_before_it_was_read_goes_nowhere() {
+        let mut viewer = reader(&[PROSE, PROSE]);
+        let missing = viewer.texts.remove(&1);
+        viewer.select_all();
+        viewer.take_requests();
+        let (x, y) = pull(&mut viewer);
+        let _ = viewer.update(PdfMessage::Release { x, y });
+        assert_eq!(notices(&mut viewer).len(), 1);
+        // It is still selected, for another try.
+        assert!(viewer.selection.is_some());
+        let _ = viewer.update(PdfMessage::TextReady(1, missing));
+        assert_eq!(dragged_out(&viewer.take_requests()), [""; 0]);
+        pull(&mut viewer);
+        assert_eq!(dragged_out(&viewer.take_requests()).len(), 1);
+    }
+
+    #[test]
+    fn a_click_on_selected_text_reads_nothing() {
+        let mut viewer = reader(&[PROSE, PROSE]);
+        viewer.texts.remove(&1);
+        viewer.select_all();
+        let at = spot(&viewer, 0, 0, 2.0);
+        click(&mut viewer, at, 1);
+        assert_eq!(viewer.selection, None);
+        assert!(!viewer.displays_requested.contains(&1));
     }
 
     #[test]

@@ -13,6 +13,12 @@ up to 2.5.0. Versions follow
   a word, so what was meant to be redacted could stay in the file. The marks
   now wait until those pages are read, and a page that cannot be read is
   named.
+- **Selected text dragged to another window has every page of it**, also
+  those not on screen yet.
+- Copying text, or selecting it with Shift and the arrow keys, no longer goes
+  on for ever at a PDF page whose text cannot be read. Such a page is passed
+  over, and named when something is copied without it. A copy that waits for
+  pages takes what was selected when it was asked for.
 
 ## [2.7.0] - 2026-12-24
 

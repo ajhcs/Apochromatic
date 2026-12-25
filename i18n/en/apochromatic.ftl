@@ -197,6 +197,8 @@ drag-image-unsupported = Apochromatic can't open this image.
 drag-area-failed = Could not drag the area: { $error }
 drag-pages-failed = Could not drag the pages: { $error }
 drag-start-failed = Could not start dragging.
+# The text was let go before all of it was there.
+drag-text-unread = The selected text is still being read. Drag it again in a moment.
 # File names for pages dragged out to a file manager; ".pdf" is added
 # after them. $name is the document's file name without its extension;
 # $page, $first and $last are page labels, such as 3 or iv.
@@ -224,6 +226,13 @@ pdf-document-closed = the document closed
 pdf-keep-original-failed = could not keep the original version: { $error }
 pdf-save-failed = Could not save: { $error }
 pdf-nothing-to-paste = There is nothing to paste.
+# Appears when selected text was copied or dragged to another window.
+# $pages lists the pages left out, such as 3 or 2–4, 9; $count is how many
+# they are.
+pdf-text-left-out = { $count ->
+    [one] The text on page { $pages } could not be read, so it was left out.
+   *[other] The text on pages { $pages } could not be read, so it was left out.
+}
 # Shown after an error prefix when pasting was interrupted.
 pdf-pasting-stopped = pasting stopped
 pdf-file-dialog-failed = Could not show the file dialog: { $error }

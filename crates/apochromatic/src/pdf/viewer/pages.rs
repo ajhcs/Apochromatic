@@ -424,7 +424,7 @@ impl PdfViewer {
         self.texts_requested.clear();
         self.links_requested.clear();
         self.markup_requested.clear();
-        self.pending_copy = false;
+        self.copying = None;
         self.drop_marks();
         self.selection = None;
         self.selecting = Default::default();

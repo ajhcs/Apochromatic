@@ -1421,7 +1421,7 @@ impl PdfWindow {
                 self.update(Message::Edit(EditMessage::Deselect))
             }
             Action::Escape => {
-                let cancelled = viewer.cancel_marks();
+                let cancelled = viewer.cancel_marks() | viewer.cancel_copy();
                 if viewer.selection.take().is_none() && !cancelled {
                     return None;
                 }
@@ -2538,6 +2538,16 @@ mod tests {
             let _ = window.update(ask);
             assert!(std::mem::take(&mut window.redact_confirm));
         }
+    }
+
+    #[test]
+    fn escape_takes_back_a_copy_that_waits() {
+        let mut window = text_window();
+        let _ = window.shortcut(Action::SelectAll);
+        let _ = window.shortcut(Action::Copy);
+        window.viewer_mut().unwrap().selection = None;
+        assert!(window.shortcut(Action::Escape).is_some());
+        assert!(window.shortcut(Action::Escape).is_none());
     }
 
     #[test]

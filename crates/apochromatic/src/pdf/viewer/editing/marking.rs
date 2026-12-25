@@ -111,7 +111,7 @@ impl PdfViewer {
 
     /// The text of `page` came, or never will. Makes the marks that waited
     /// for nothing else.
-    pub(in crate::pdf::viewer) fn text_settled(&mut self, page: usize) -> Task<PdfMessage> {
+    pub(in crate::pdf::viewer) fn mark_when_read(&mut self, page: usize) -> Task<PdfMessage> {
         let ready = self.edit.waiting.extract_if(.., |marks| {
             marks.missing.remove(&page);
             marks.missing.is_empty()
@@ -137,15 +137,6 @@ impl PdfViewer {
     /// were any.
     pub fn cancel_marks(&mut self) -> bool {
         !std::mem::take(&mut self.edit.waiting).is_empty()
-    }
-
-    /// The pages of `selection` whose text is not there.
-    fn unread(&self, selection: &TextSelection) -> BTreeSet<usize> {
-        if selection.is_empty() {
-            return BTreeSet::new();
-        }
-        let unread = |page: &usize| !self.texts.contains_key(page);
-        selection.pages().filter(unread).collect()
     }
 
     /// Marks `selection` on every page whose text is there, and says which
@@ -189,7 +180,7 @@ impl PdfViewer {
     }
 
     /// The labels of `pages`, a run of them as its first and last.
-    fn page_names(&self, pages: &BTreeSet<usize>) -> String {
+    pub(in crate::pdf::viewer) fn page_names(&self, pages: &BTreeSet<usize>) -> String {
         let mut runs: Vec<(usize, usize)> = Vec::new();
         for &page in pages {
             match runs.last_mut() {
@@ -211,22 +202,20 @@ impl PdfViewer {
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;
-    use std::task::{Context, Poll, Waker};
-    use std::time::{Duration, Instant};
 
     use apochromatic_pdf::engine::Engine;
     use apochromatic_pdf::mupdf_engine::MupdfEngine;
     use apochromatic_pdf::text::TextLayout;
     use apochromatic_pdf::worker::{DocumentHandle, Edit, Opened, RenderPool};
-    use iced::futures::StreamExt;
     use iced::futures::executor::block_on;
-    use iced::futures::stream::BoxStream;
 
     use super::super::EditMessage;
     use super::*;
     use crate::pdf::history::Step;
     use crate::pdf::viewer::Extend;
-    use crate::pdf::viewer::selection::tests::{PROSE, click, drag, reader, selected, spot};
+    use crate::pdf::viewer::selection::tests::{
+        PROSE, Running, click, drag, notices, reader, selected, spot,
+    };
     use crate::pdf::viewer::tests::PAGE;
 
     /// The tools that mark selected text, and how many marks each makes of
@@ -266,18 +255,6 @@ mod tests {
         }
         pages.reverse();
         pages
-    }
-
-    fn notices(viewer: &mut PdfViewer) -> Vec<String> {
-        let notice = |request| match request {
-            Request::Notice(notice) => Some(notice),
-            _ => None,
-        };
-        viewer
-            .take_requests()
-            .into_iter()
-            .filter_map(notice)
-            .collect()
     }
 
     #[test]
@@ -393,7 +370,7 @@ mod tests {
         let _ = viewer.copy_selection();
         let _ = choose(&mut viewer, Tool::Redact);
         let _ = viewer.update(PdfMessage::TextReady(1, Some(missing)));
-        assert!(!viewer.pending_copy);
+        assert!(!viewer.cancel_copy());
         assert_eq!(marks(&mut viewer).len(), 9);
     }
 
@@ -464,46 +441,6 @@ mod tests {
         pdf.into_bytes()
     }
 
-    /// A viewer with its tasks done as the app would do them.
-    struct Running {
-        viewer: PdfViewer,
-        tasks: Vec<BoxStream<'static, iced_runtime::Action<PdfMessage>>>,
-    }
-
-    impl Running {
-        fn start(&mut self, task: Task<PdfMessage>) {
-            self.tasks.extend(iced_runtime::task::into_stream(task));
-        }
-
-        fn until(&mut self, done: impl Fn(&mut PdfViewer) -> bool) {
-            let started = Instant::now();
-            let mut context = Context::from_waker(Waker::noop());
-            while !done(&mut self.viewer) {
-                assert!(started.elapsed() < Duration::from_secs(60), "it hangs");
-                let mut messages = Vec::new();
-                self.tasks.retain_mut(|stream| {
-                    loop {
-                        match stream.poll_next_unpin(&mut context) {
-                            Poll::Ready(Some(iced_runtime::Action::Output(message))) => {
-                                messages.push(message);
-                            }
-                            Poll::Ready(Some(_)) => {}
-                            Poll::Ready(None) => return false,
-                            Poll::Pending => return true,
-                        }
-                    }
-                });
-                if messages.is_empty() {
-                    std::thread::sleep(Duration::from_millis(1));
-                }
-                for message in messages {
-                    let task = self.viewer.update(message);
-                    self.start(task);
-                }
-            }
-        }
-    }
-
     /// All the way with a real document: nothing of what was selected is
     /// left in the file, on pages that were never on screen neither.
     #[test]
@@ -517,11 +454,7 @@ mod tests {
         let Ok(Ok(Opened::Ready(info))) = block_on(opened) else {
             panic!("the document does not open");
         };
-        let viewer = PdfViewer::new(handle, info, RenderPool::new(2));
-        let mut running = Running {
-            viewer,
-            tasks: Vec::new(),
-        };
+        let mut running = Running::new(PdfViewer::new(handle, info, RenderPool::new(2)));
         running.viewer.select_all();
         let task = choose(&mut running.viewer, Tool::Redact);
         running.start(task);
