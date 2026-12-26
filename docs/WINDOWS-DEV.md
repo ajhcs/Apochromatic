@@ -11,6 +11,8 @@ From PowerShell at the repository root, run the app with `.\scripts\windows-dev.
 
 Both profiles use `%APPDATA%\Apochromatic-dev`. PDF and image edits can still save in place. Use copies of documents for testing.
 
+For a side-by-side release comparison, follow the [Windows performance test](WINDOWS-PERFORMANCE.md).
+
 ## Setting up a fresh checkout
 
 Install stable Rust for the x64 MSVC target, Visual Studio C++ Build Tools with the Windows SDK, and LLVM with Clang. If LLVM is outside its standard installation directory, set `LIBCLANG_PATH` to its `bin` folder. The script asks Clang for the headers required by MuPDF.
