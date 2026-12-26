@@ -40,7 +40,7 @@ use crate::core::{
     Background, Color, Font, Pixels, Point, Rectangle, Size, Transformation,
 };
 use crate::engine::Engine;
-use crate::flat::{Area, Flat};
+use crate::flat::Area;
 use crate::graphics::Viewport;
 use crate::graphics::compositor;
 use crate::graphics::text::{Editor, Paragraph};
@@ -93,21 +93,28 @@ impl Renderer {
                 height: damage_bounds.height as f32,
             };
 
-            let ground = Area::clip(damage_bounds, Area::of(pixels));
-            Flat::ground(ground, engine::into_color(background_color))
-                .draw(pixels);
+            let layers: Vec<_> = self
+                .layers
+                .iter()
+                .filter_map(|layer| {
+                    let bounds = layer.bounds * scale_factor;
+                    Some((damage_bounds.intersection(&bounds)?, layer))
+                })
+                .collect();
+            let window = Area::of(pixels);
+            let ground = Area::clip(damage_bounds, window);
+            self.engine.look_ahead(&layers, scale_factor, window);
+            self.engine.clear(ground, background_color, pixels);
+            // Counts what is drawn, as `look_ahead` does.
+            let mut place = 0;
 
-            for layer in self.layers.iter() {
-                let Some(layer_bounds) =
-                    damage_bounds.intersection(&(layer.bounds * scale_factor))
-                else {
-                    continue;
-                };
-
+            for (layer_bounds, layer) in layers {
                 if !layer.quads.is_empty() {
                     let render_span = debug::render(debug::Primitive::Quad);
                     for (quad, background) in &layer.quads {
+                        place += 1;
                         self.engine.draw_quad(
+                            place,
                             quad,
                             background,
                             Transformation::scale(scale_factor),
@@ -147,6 +154,7 @@ impl Renderer {
 
                 if !layer.images.is_empty() {
                     let render_span = debug::render(debug::Primitive::Image);
+                    place += layer.images.len();
 
                     for image in &layer.images {
                         self.engine.draw_image(

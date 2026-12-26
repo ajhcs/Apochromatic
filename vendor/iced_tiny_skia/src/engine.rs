@@ -1,16 +1,18 @@
-use crate::Primitive;
 use crate::core::renderer::Quad;
 use crate::core::{
     Background, Color, Gradient, Point, Rectangle, Size, Transformation, Vector,
 };
-use crate::flat::{Area, Flat};
+use crate::flat::{Area, Flat, Hidden};
 use crate::graphics::{Image, Text};
 use crate::reference;
 use crate::text;
+use crate::{Layer, Primitive};
 
 #[derive(Debug)]
 pub struct Engine {
     text_pipeline: text::Pipeline,
+    /// Apochromatic: what of the part being drawn is covered later.
+    hidden: Hidden,
 
     #[cfg(feature = "image")]
     pub(crate) raster_pipeline: crate::raster::Pipeline,
@@ -22,6 +24,7 @@ impl Engine {
     pub fn new() -> Self {
         Self {
             text_pipeline: text::Pipeline::new(),
+            hidden: Hidden::default(),
             #[cfg(feature = "image")]
             raster_pipeline: crate::raster::Pipeline::new(),
             #[cfg(feature = "svg")]
@@ -29,8 +32,87 @@ impl Engine {
         }
     }
 
+    /// Apochromatic: finds out what is covered by something opaque that comes
+    /// later, such as a window's ground under the pages of a document. It
+    /// is not drawn then. Counts quads and pictures from 1 on, by layer.
+    pub fn look_ahead(
+        &mut self,
+        layers: &[(Rectangle, &Layer)],
+        scale_factor: f32,
+        window: Area,
+    ) {
+        self.hidden.clear();
+        let transformation = Transformation::scale(scale_factor);
+        let mut place = 0;
+        for &(clip_bounds, layer) in layers {
+            for (quad, background) in &layer.quads {
+                place += 1;
+                let bounds = quad.bounds * transformation;
+                if clip_bounds.intersects(&bounds)
+                    && let Some(flat) = as_flat(
+                        quad,
+                        background,
+                        transformation,
+                        window,
+                        clip_bounds,
+                    )
+                {
+                    self.hidden.push(place, flat.hides());
+                }
+            }
+            for image in &layer.images {
+                place += 1;
+                self.hidden.push(
+                    place,
+                    self.hidden_by(image, transformation, window, clip_bounds),
+                );
+            }
+        }
+    }
+
+    /// What an opaque, upright picture covers.
+    fn hidden_by(
+        &self,
+        _image: &Image,
+        _transformation: Transformation,
+        _window: Area,
+        _clip_bounds: Rectangle,
+    ) -> Option<Area> {
+        #[cfg(feature = "image")]
+        if let Image::Raster {
+            image,
+            bounds,
+            clip_bounds,
+        } = _image
+            && is_plain(image)
+        {
+            let bounds = *bounds * _transformation;
+            let clip = _clip_bounds
+                .intersection(&(*clip_bounds * _transformation))
+                .filter(|clip| clip.intersects(&bounds))?;
+            return self
+                .raster_pipeline
+                .is_opaque(&image.handle)
+                .then(|| crate::blit::area(bounds, clip, _window))?;
+        }
+        None
+    }
+
+    /// Apochromatic: fills an area, whatever it holds.
+    pub fn clear(
+        &mut self,
+        area: Area,
+        color: Color,
+        pixels: &mut tiny_skia::PixmapMut<'_>,
+    ) {
+        let ground = Flat::ground(area, into_color(color));
+        self.hidden.draw(ground, 0, pixels);
+    }
+
+    /// Apochromatic: `place` is where it comes in the order of drawing.
     pub fn draw_quad(
         &mut self,
+        place: usize,
         quad: &Quad,
         background: &Background,
         transformation: Transformation,
@@ -96,7 +178,7 @@ impl Engine {
         if let Some(flat) =
             as_flat(quad, background, transformation, window, clip_bounds)
         {
-            flat.draw(pixels);
+            self.hidden.draw(flat, place, pixels);
         } else {
             pixels.fill_path(
                 &rounded_rectangle(quad.bounds, fill_border_radius),
@@ -515,10 +597,7 @@ impl Engine {
                 // Apochromatic: nearly every picture. Whether it asks for whole
                 // pixels or not, as blending between them takes this
                 // renderer 3 ms for each tile of a page.
-                if image.rotation.0 == 0.0
-                    && image.opacity >= 1.0
-                    && image.border_radius == Default::default()
-                {
+                if is_plain(image) {
                     let Some(clip) = _clip_bounds
                         .intersection(&(*clip_bounds * _transformation))
                     else {
@@ -638,6 +717,14 @@ fn around(
     ]
     .into_iter()
     .filter(|part| part.width > 0 && part.height > 0)
+}
+
+/// Apochromatic: a picture that is neither turned nor faded.
+#[cfg(feature = "image")]
+fn is_plain(image: &crate::core::Image) -> bool {
+    image.rotation.0 == 0.0
+        && image.opacity >= 1.0
+        && image.border_radius == Default::default()
 }
 
 /// Apochromatic: a quad as a plain rectangle, if its inside is one. The
@@ -1045,6 +1132,7 @@ mod tests {
                 ..Quad::default()
             };
             Engine::new().draw_quad(
+                1,
                 &quad,
                 &Background::Color(color),
                 Transformation::scale(scale),
@@ -1254,6 +1342,7 @@ mod tests {
         map.fill(tiny_skia::Color::WHITE);
         let mut mask = ClipMask::new(SIZE, SIZE).unwrap();
         Engine::new().draw_quad(
+            1,
             &quad,
             &Background::Color(Color::WHITE),
             Transformation::scale(1.0),

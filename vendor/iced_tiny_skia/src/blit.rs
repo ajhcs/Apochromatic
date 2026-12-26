@@ -4,6 +4,7 @@
 //! 150 ms for one that fills a window, and moves it by up to a pixel of the
 //! picture. This takes a few nanoseconds, shared by some threads.
 use crate::core::Rectangle;
+use crate::flat::Area;
 
 use std::ops::Range;
 use std::thread;
@@ -19,6 +20,8 @@ const MAX_THREADS: usize = 8;
 pub struct Picture<'a> {
     pub pixels: &'a [u32],
     pub width: usize,
+    /// No pixel lets anything through.
+    pub opaque: bool,
 }
 
 /// Where a pixel along one axis comes from: two pixels of the picture and
@@ -111,7 +114,7 @@ fn draw_rows(
         let out = &mut out[columns.across.clone()];
         if columns.copies
             && let Some(row) = in_a_row(first, columns.samples)
-            && row.iter().all(|color| color >> 24 == 255)
+            && (picture.opaque || row.iter().all(|color| color >> 24 == 255))
         {
             out.copy_from_slice(row);
             continue;
@@ -137,21 +140,47 @@ fn in_a_row<'a>(line: &'a [u32], samples: &[Sample]) -> Option<&'a [u32]> {
     (last + 1 - first == samples.len()).then(|| &line[first..=last])
 }
 
-/// The first pixel drawn along one axis, and what each one is made of.
-fn samples(
+/// The pixels a picture over `bounds` is drawn to.
+pub fn area(bounds: Rectangle, clip: Rectangle, window: Area) -> Option<Area> {
+    let across = ((bounds.x, bounds.width), (clip.x, clip.width));
+    let down = ((bounds.y, bounds.height), (clip.y, clip.height));
+    let (left, right) = reach(across.0, across.1, window.right)?;
+    let (top, bottom) = reach(down.0, down.1, window.bottom)?;
+    Some(Area {
+        left,
+        top,
+        right,
+        bottom,
+    })
+}
+
+/// The same along one axis.
+fn reach(
     (start, length): (f32, f32),
     (clip_start, clip_length): (f32, f32),
-    picture: usize,
     target: usize,
-    smooth: bool,
-) -> Option<(usize, Vec<Sample>)> {
+) -> Option<(usize, usize)> {
     let (from, to) = (start.round(), (start + length).round());
     let first = from.max(clip_start.round()).max(0.0) as usize;
     let end = to.min((clip_start + clip_length).round()).max(0.0) as usize;
     let end = end.min(target);
-    if picture == 0 || first >= end || to <= from {
+    (first < end && from < to).then_some((first, end))
+}
+
+/// The first pixel drawn along one axis, and what each one is made of.
+fn samples(
+    (start, length): (f32, f32),
+    clip: (f32, f32),
+    picture: usize,
+    target: usize,
+    smooth: bool,
+) -> Option<(usize, Vec<Sample>)> {
+    let (first, end) = reach((start, length), clip, target)?;
+    if picture == 0 {
         return None;
     }
+    let (from, to) = (start.round(), (start + length).round());
+
     let step = picture as f64 / f64::from(to - from);
     let last = picture - 1;
     let samples = (first..end)
@@ -209,7 +238,12 @@ mod tests {
     fn drawn(picture: &[u32], width: usize, bounds: Rectangle, clip: Rectangle) -> Vec<u32> {
         let mut target = vec![0xff00_0000; 16];
         let pixels = picture;
-        draw(Picture { pixels, width }, bounds, clip, true, &mut target, 4);
+        let picture = Picture {
+            pixels,
+            width,
+            opaque: false,
+        };
+        draw(picture, bounds, clip, true, &mut target, 4);
         target
     }
 
@@ -276,6 +310,7 @@ mod tests {
         let picture = Picture {
             pixels: &picture,
             width: 10,
+            opaque: true,
         };
         draw(picture, bounds, bounds, true, &mut target, width);
         assert!(target.iter().all(|&pixel| pixel == 0xffff_ffff));

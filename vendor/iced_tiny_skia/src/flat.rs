@@ -6,11 +6,14 @@
 //! done here for a rectangle, as all rows but the first and the last are the
 //! same.
 use crate::core::Rectangle;
-#[cfg(test)]
 use crate::reference;
 
 /// Sizes tiny-skia draws in one piece. Larger ones it cuts up.
 const LARGEST: u32 = 8191;
+
+/// Pixels under which looking for what is hidden is not worth it. The frames
+/// of tests are small.
+const LARGE: usize = if cfg!(test) { 1 << 10 } else { 1 << 16 };
 
 /// Whole pixels, up to but without `right` and `bottom`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -78,6 +81,43 @@ impl Area {
             bottom: self.bottom.min(other.bottom).max(top),
         }
     }
+
+    pub fn len(self) -> usize {
+        (self.right - self.left) * (self.bottom - self.top)
+    }
+
+    /// What is left of it without `hole`, in up to four parts.
+    fn without(self, hole: Self) -> impl Iterator<Item = Self> {
+        let hole = self.and(hole);
+        let parts = if hole.len() == 0 {
+            [self, Self::default(), Self::default(), Self::default()]
+        } else {
+            let beside = Self {
+                top: hole.top,
+                bottom: hole.bottom,
+                ..self
+            };
+            [
+                Self {
+                    bottom: hole.top,
+                    ..self
+                },
+                Self {
+                    right: hole.left,
+                    ..beside
+                },
+                Self {
+                    left: hole.right,
+                    ..beside
+                },
+                Self {
+                    top: hole.bottom,
+                    ..self
+                },
+            ]
+        };
+        parts.into_iter().filter(|part| part.len() > 0)
+    }
 }
 
 /// Whether tiny-skia draws a rectangle, which it does not if it is all but
@@ -99,6 +139,8 @@ pub struct Flat {
     clip: Area,
     /// Premultiplied, in the order the pixels have.
     color: [u8; 4],
+    /// Hides what is under it.
+    opaque: bool,
     /// Opaque and not clipped, for which tiny-skia mixes soft edges in
     /// another way, a shade apart.
     replaces: bool,
@@ -132,6 +174,7 @@ impl Flat {
             bottom: quarter(bottom, window.bottom),
             clip: if drawn { clip } else { Area::default() },
             color: bytemuck::cast(color_u8),
+            opaque: color.is_opaque(),
             replaces: color.is_opaque() && !clipped,
         })
     }
@@ -145,8 +188,23 @@ impl Flat {
             bottom: area.bottom * 4,
             clip: area,
             color: bytemuck::cast(color.premultiply().to_color_u8()),
+            opaque: true,
             replaces: true,
         }
+    }
+
+    /// The pixels under it that nobody sees.
+    pub fn hides(&self) -> Option<Area> {
+        let inside = Area {
+            left: self.left.div_ceil(4),
+            top: self.top.div_ceil(4),
+            right: self.right / 4,
+            bottom: self.bottom / 4,
+        };
+        let ordered = inside.left < inside.right && inside.top < inside.bottom;
+        (self.opaque && ordered)
+            .then(|| inside.and(self.clip))
+            .filter(|area| area.len() > 0)
     }
 
     /// Draws all of it that `clip` lets through.
@@ -261,6 +319,51 @@ impl Mix {
         }
         for pixel in fours.into_remainder() {
             mix(bytemuck::bytes_of_mut(pixel));
+        }
+    }
+}
+
+/// Areas that something opaque covers later, each with its place in the
+/// order of drawing.
+#[derive(Debug, Default)]
+pub struct Hidden(Vec<(usize, Area)>);
+
+impl Hidden {
+    pub fn clear(&mut self) {
+        self.0.clear();
+    }
+
+    pub fn push(&mut self, place: usize, area: Option<Area>) {
+        if let Some(area) = area.filter(|area| area.len() >= LARGE)
+            && !reference::on()
+        {
+            self.0.push((place, area));
+        }
+    }
+
+    /// Draws what can be seen of a rectangle at `place` in the order of
+    /// drawing.
+    pub fn draw(
+        &self,
+        flat: Flat,
+        place: usize,
+        pixels: &mut tiny_skia::PixmapMut<'_>,
+    ) {
+        if flat.clip.len() < LARGE {
+            flat.draw(pixels);
+            return;
+        }
+        let mut seen = vec![flat.clip];
+        for &(other, hole) in &self.0 {
+            if other > place {
+                seen = seen
+                    .into_iter()
+                    .flat_map(|area| area.without(hole))
+                    .collect();
+            }
+        }
+        for clip in seen {
+            Flat { clip, ..flat }.draw(pixels);
         }
     }
 }

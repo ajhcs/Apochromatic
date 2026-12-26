@@ -233,6 +233,10 @@ The crates.io release with these changes, marked `Apochromatic:` in the source:
   worked out once for each of its at most three kinds of columns and rows.
 - `src/engine.rs` (`Shade`): rows and pixels of a shadow that are alike are
   worked out once.
+- `src/engine.rs` (`look_ahead`), `src/flat.rs` (`Hidden`), `src/raster.rs`,
+  `src/blit.rs`: of a large rectangle only what no later opaque rectangle or
+  picture covers is drawn, such as the ground around the pages of a
+  document. Pictures know whether they are opaque.
 
 ## winit 0.30.13
 
