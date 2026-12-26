@@ -6,8 +6,12 @@ pub mod window;
 mod blit;
 
 mod engine;
+mod flat;
 mod layer;
 mod primitive;
+mod reference;
+#[cfg(all(test, feature = "geometry", feature = "image"))]
+mod scenes;
 mod settings;
 mod text;
 
@@ -120,8 +124,6 @@ impl Renderer {
                     continue;
                 };
 
-                clip_mask.adjust(layer_bounds);
-
                 if !layer.quads.is_empty() {
                     let render_span = debug::render(debug::Primitive::Quad);
                     for (quad, background) in &layer.quads {
@@ -148,8 +150,6 @@ impl Renderer {
                             continue;
                         };
 
-                        clip_mask.adjust(group_bounds);
-
                         for primitive in group.as_slice() {
                             self.engine.draw_primitive(
                                 primitive,
@@ -160,8 +160,6 @@ impl Renderer {
                                 group_bounds,
                             );
                         }
-
-                        clip_mask.adjust(layer_bounds);
                     }
 
                     render_span.finish();
@@ -193,7 +191,6 @@ impl Renderer {
                                 Transformation::scale(scale_factor)
                                     * group.transformation(),
                                 pixels,
-                                clip_mask,
                                 layer_bounds,
                             );
                         }

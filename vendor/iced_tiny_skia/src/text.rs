@@ -1,7 +1,7 @@
 use crate::core::alignment;
 use crate::core::text::{Alignment, Shaping};
 use crate::core::{Color, Font, Pixels, Point, Rectangle, Transformation};
-use crate::engine::ClipMask;
+use crate::flat::Area;
 use crate::graphics::text::cache::{self, Cache};
 use crate::graphics::text::editor;
 use crate::graphics::text::font_system;
@@ -43,7 +43,7 @@ impl Pipeline {
         position: Point,
         color: Color,
         pixels: &mut tiny_skia::PixmapMut<'_>,
-        clip_mask: Option<&tiny_skia::Mask>,
+        clip: Option<Rectangle>,
         transformation: Transformation,
     ) {
         let Some(paragraph) = paragraph.upgrade() else {
@@ -59,7 +59,7 @@ impl Pipeline {
             position,
             color,
             pixels,
-            clip_mask,
+            clip,
             transformation,
         );
     }
@@ -70,7 +70,7 @@ impl Pipeline {
         position: Point,
         color: Color,
         pixels: &mut tiny_skia::PixmapMut<'_>,
-        clip_mask: Option<&tiny_skia::Mask>,
+        clip: Option<Rectangle>,
         transformation: Transformation,
     ) {
         let Some(editor) = editor.upgrade() else {
@@ -86,7 +86,7 @@ impl Pipeline {
             position,
             color,
             pixels,
-            clip_mask,
+            clip,
             transformation,
         );
     }
@@ -103,7 +103,6 @@ impl Pipeline {
         align_y: alignment::Vertical,
         shaping: Shaping,
         pixels: &mut tiny_skia::PixmapMut<'_>,
-        clip_mask: &mut ClipMask,
         clip_bounds: Rectangle,
         transformation: Transformation,
     ) {
@@ -149,12 +148,8 @@ impl Pipeline {
             return;
         }
 
-        let clip_mask = if physical_bounds.is_within(&clip_bounds) {
-            None
-        } else {
-            clip_mask.adjust(clip_bounds);
-            Some(clip_mask.get())
-        };
+        let clip = (!physical_bounds.is_within(&clip_bounds))
+            .then_some(clip_bounds);
 
         draw(
             font_system,
@@ -163,7 +158,7 @@ impl Pipeline {
             Point::new(x, y),
             color,
             pixels,
-            clip_mask,
+            clip,
             transformation,
         );
     }
@@ -174,7 +169,7 @@ impl Pipeline {
         position: Point,
         color: Color,
         pixels: &mut tiny_skia::PixmapMut<'_>,
-        clip_mask: Option<&tiny_skia::Mask>,
+        clip: Option<Rectangle>,
         transformation: Transformation,
     ) {
         let mut font_system = font_system().write().expect("Write font system");
@@ -186,7 +181,7 @@ impl Pipeline {
             position,
             color,
             pixels,
-            clip_mask,
+            clip,
             transformation,
         );
     }
@@ -204,10 +199,12 @@ fn draw(
     position: Point,
     color: Color,
     pixels: &mut tiny_skia::PixmapMut<'_>,
-    clip_mask: Option<&tiny_skia::Mask>,
+    clip: Option<Rectangle>,
     transformation: Transformation,
 ) {
     let position = position * transformation;
+    let window = Area::of(pixels);
+    let clip = clip.map_or(window, |clip| Area::clip(clip, window));
 
     let mut swash = cosmic_text::SwashCache::new();
 
@@ -224,31 +221,22 @@ fn draw(
                 font_system,
                 &mut swash,
             ) {
-                let pixmap = tiny_skia::PixmapRef::from_bytes(
-                    buffer,
-                    placement.width,
-                    placement.height,
-                )
-                .expect("Create glyph pixel map");
-
                 let opacity = color.a
                     * glyph
                         .color_opt
                         .map(|c| c.a() as f32 / 255.0)
                         .unwrap_or(1.0);
 
-                pixels.draw_pixmap(
+                crate::flat::stamp(
+                    buffer,
+                    placement.width as usize,
                     physical_glyph.x + placement.left,
                     physical_glyph.y - placement.top
                         + (run.line_y * transformation.scale_factor()).round()
                             as i32,
-                    pixmap,
-                    &tiny_skia::PixmapPaint {
-                        opacity,
-                        ..tiny_skia::PixmapPaint::default()
-                    },
-                    tiny_skia::Transform::identity(),
-                    clip_mask,
+                    opacity,
+                    clip,
+                    pixels,
                 );
             }
         }
@@ -285,7 +273,7 @@ impl GlyphCache {
         color: Color,
         font_system: &mut cosmic_text::FontSystem,
         swash: &mut cosmic_text::SwashCache,
-    ) -> Option<(&[u8], cosmic_text::Placement)> {
+    ) -> Option<(&[u32], cosmic_text::Placement)> {
         let [r, g, b, _a] = color.into_rgba8();
         let key = (cache_key, [r, g, b]);
 
@@ -358,9 +346,7 @@ impl GlyphCache {
         self.entries
             .get(&key)
             .filter(|(buffer, _)| !buffer.is_empty())
-            .map(|(buffer, placement)| {
-                (bytemuck::cast_slice(buffer.as_slice()), *placement)
-            })
+            .map(|(buffer, placement)| (buffer.as_slice(), *placement))
     }
 
     pub fn trim(&mut self) {

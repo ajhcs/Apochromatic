@@ -221,6 +221,13 @@ The crates.io release with these changes, marked `Apochromatic:` in the source:
 - `src/lib.rs`: the parts to draw are given in whole pixels.
 - `src/engine.rs`, `src/layer.rs`: the shadow of something that moved is drawn
   again, and one next to a part being drawn is no longer wiped out of it.
+- `src/engine.rs`, `src/flat.rs` (new), `src/text.rs`: a clip is a rectangle of
+  whole pixels. Glyphs are cut to it and mixed directly, and `ClipMask` is
+  written only where a shape that crosses the clip is drawn. Each layer used
+  to fill and wipe the mask as far as it reached.
+- `src/reference.rs`, `src/scenes.rs` (new): a test compares random frames,
+  drawn with the shortcuts of this copy and by tiny-skia alone. They have to
+  be the same to the last bit.
 
 ## winit 0.30.13
 

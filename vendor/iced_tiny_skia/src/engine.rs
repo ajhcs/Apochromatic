@@ -3,7 +3,9 @@ use crate::core::renderer::Quad;
 use crate::core::{
     Background, Color, Gradient, Rectangle, Size, Transformation, Vector,
 };
+use crate::flat::Area;
 use crate::graphics::{Image, Text};
+use crate::reference;
 use crate::text;
 
 #[derive(Debug)]
@@ -43,9 +45,7 @@ impl Engine {
             return;
         }
 
-        let clip_mask = (!physical_bounds.is_within(&clip_bounds))
-            .then_some(clip_mask.get());
-
+        let clipped = !physical_bounds.is_within(&clip_bounds);
         let transform = into_transform(transformation);
 
         // Make sure the border radius is not larger than the bounds
@@ -62,8 +62,6 @@ impl Engine {
                 .min(quad.bounds.width / 2.0)
                 .min(quad.bounds.height / 2.0);
         }
-
-        let path = rounded_rectangle(quad.bounds, fill_border_radius);
 
         let shadow = quad.shadow;
 
@@ -161,18 +159,19 @@ impl Engine {
         if let Background::Color(color) = background
             && color.a >= 1.0
             && fill_border_radius == [0.0; 4]
+            && !reference::on()
             && fill_plain(
                 physical_bounds,
                 into_color(*color),
                 pixels,
-                clip_mask,
+                clipped.then(|| clip_mask.get(clip_bounds, physical_bounds)),
                 clip_bounds,
             )
         {
             // Filled.
         } else {
             pixels.fill_path(
-                &path,
+                &rounded_rectangle(quad.bounds, fill_border_radius),
                 &tiny_skia::Paint {
                     shader: match background {
                         Background::Color(color) => {
@@ -225,7 +224,7 @@ impl Engine {
                 },
                 tiny_skia::FillRule::EvenOdd,
                 transform,
-                clip_mask,
+                clipped.then(|| clip_mask.get(clip_bounds, physical_bounds)),
             );
         }
 
@@ -275,7 +274,8 @@ impl Engine {
                         ..tiny_skia::Stroke::default()
                     },
                     transform,
-                    clip_mask,
+                    clipped
+                        .then(|| clip_mask.get(clip_bounds, physical_bounds)),
                 );
             } else {
                 // Draw corners that have too small border radii as having no border radius,
@@ -339,7 +339,8 @@ impl Engine {
                     temp_pixmap.as_ref(),
                     &tiny_skia::PixmapPaint::default(),
                     transform,
-                    clip_mask,
+                    // Apochromatic: whole pixels, which may be outside of the quad.
+                    clipped.then(|| clip_mask.get(clip_bounds, clip_bounds)),
                 );
             }
         }
@@ -350,7 +351,6 @@ impl Engine {
         text: &Text,
         transformation: Transformation,
         pixels: &mut tiny_skia::PixmapMut<'_>,
-        clip_mask: &mut ClipMask,
         clip_bounds: Rectangle,
     ) {
         match text {
@@ -376,20 +376,15 @@ impl Engine {
                     return;
                 }
 
-                let clip_mask = match physical_bounds.is_within(&clip_bounds) {
-                    true => None,
-                    false => {
-                        clip_mask.adjust(clip_bounds);
-                        Some(clip_mask.get())
-                    }
-                };
+                let clip = (!physical_bounds.is_within(&clip_bounds))
+                    .then_some(clip_bounds);
 
                 self.text_pipeline.draw_paragraph(
                     paragraph,
                     *position,
                     *color,
                     pixels,
-                    clip_mask,
+                    clip,
                     transformation,
                 );
             }
@@ -414,20 +409,15 @@ impl Engine {
                     return;
                 }
 
-                let clip_mask = match physical_bounds.is_within(&clip_bounds) {
-                    true => None,
-                    false => {
-                        clip_mask.adjust(clip_bounds);
-                        Some(clip_mask.get())
-                    }
-                };
+                let clip = (!physical_bounds.is_within(&clip_bounds))
+                    .then_some(clip_bounds);
 
                 self.text_pipeline.draw_editor(
                     editor,
                     *position,
                     *color,
                     pixels,
-                    clip_mask,
+                    clip,
                     transformation,
                 );
             }
@@ -460,7 +450,6 @@ impl Engine {
                     *align_y,
                     *shaping,
                     pixels,
-                    clip_mask,
                     clip_bounds,
                     transformation,
                 );
@@ -488,20 +477,15 @@ impl Engine {
                     return;
                 }
 
-                // Apochromatic: a text before may have narrowed the mask.
-                let clip_mask = if physical_bounds.is_within(&clip_bounds) {
-                    None
-                } else {
-                    clip_mask.adjust(clip_bounds);
-                    Some(clip_mask.get())
-                };
+                let clip = (!physical_bounds.is_within(&clip_bounds))
+                    .then_some(clip_bounds);
 
                 self.text_pipeline.draw_raw(
                     &buffer,
                     raw.position,
                     raw.color,
                     pixels,
-                    clip_mask,
+                    clip,
                     transformation,
                 );
             }
@@ -534,7 +518,7 @@ impl Engine {
                 }
 
                 let clip_mask = (!physical_bounds.is_within(&clip_bounds))
-                    .then_some(clip_mask.get());
+                    .then(|| clip_mask.get(clip_bounds, physical_bounds));
 
                 pixels.fill_path(
                     path,
@@ -564,8 +548,9 @@ impl Engine {
                     return;
                 }
 
+                // Apochromatic: a corner may reach further than the bounds.
                 let clip_mask = (!physical_bounds.is_within(&clip_bounds))
-                    .then_some(clip_mask.get());
+                    .then(|| clip_mask.get(clip_bounds, clip_bounds));
 
                 pixels.stroke_path(
                     path,
@@ -622,7 +607,7 @@ impl Engine {
                 }
 
                 let clip_mask = (!physical_bounds.is_within(&_clip_bounds))
-                    .then_some(_clip_mask.get());
+                    .then(|| _clip_mask.get(_clip_bounds, _clip_bounds));
 
                 let center = physical_bounds.center();
                 let radians = f32::from(image.rotation);
@@ -652,7 +637,7 @@ impl Engine {
                 }
 
                 let clip_mask = (!physical_bounds.is_within(&_clip_bounds))
-                    .then_some(_clip_mask.get());
+                    .then(|| _clip_mask.get(_clip_bounds, _clip_bounds));
 
                 let center = physical_bounds.center();
                 let radians = f32::from(svg.rotation);
@@ -1022,65 +1007,50 @@ pub fn with_shadow(quad: &Quad) -> Rectangle {
     }
 }
 
-/// Apochromatic: a mask as large as the window of which only the part in use
-/// is ever written, so that a small frame takes little memory.
+/// Apochromatic: a mask as large as the window, as tiny-skia wants it, of which
+/// only what something about to be drawn may touch is ever written. Most
+/// things need none.
 pub struct ClipMask {
     mask: tiny_skia::Mask,
-    bounds: Option<Rectangle>,
+    /// Lets drawing through here and nowhere else.
+    open: Area,
 }
 
 impl ClipMask {
     pub fn new(width: u32, height: u32) -> Option<Self> {
         Some(Self {
             mask: tiny_skia::Mask::new(width, height)?,
-            bounds: None,
+            open: Area::default(),
         })
     }
 
-    pub fn get(&self) -> &tiny_skia::Mask {
+    /// A mask that keeps what is drawn within `bounds` inside of `clip`.
+    pub fn get(
+        &mut self,
+        clip: Rectangle,
+        bounds: Rectangle,
+    ) -> &tiny_skia::Mask {
+        let window = Area::with_size(self.mask.width(), self.mask.height());
+        let touched = if reference::on() {
+            window
+        } else {
+            Area::around(bounds, window)
+        };
+        let open = Area::clip(clip, window).and(touched);
+        if self.open.and(touched) != open {
+            self.fill(self.open, 0);
+            self.fill(open, 255);
+            self.open = open;
+        }
         &self.mask
     }
 
-    /// Lets drawing through in `bounds` only.
-    pub fn adjust(&mut self, bounds: Rectangle) {
-        if self.bounds == Some(bounds) {
-            return;
+    fn fill(&mut self, area: Area, value: u8) {
+        let width = self.mask.width() as usize;
+        let rows = self.mask.data_mut().chunks_exact_mut(width);
+        for row in rows.take(area.bottom).skip(area.top) {
+            row[area.left..area.right].fill(value);
         }
-        if let Some(old) = self.bounds.replace(bounds) {
-            let width = self.mask.width() as usize;
-            let height = self.mask.height() as usize;
-            // Saturates, and so stays inside the window.
-            let left = (old.x.floor() as usize).min(width);
-            let right = ((old.x + old.width).ceil() as usize).min(width);
-            let top = (old.y.floor() as usize).min(height);
-            let bottom = ((old.y + old.height).ceil() as usize).min(height);
-            for row in self
-                .mask
-                .data_mut()
-                .chunks_exact_mut(width)
-                .take(bottom)
-                .skip(top)
-            {
-                row[left..right].fill(0);
-            }
-        }
-
-        let path = tiny_skia::PathBuilder::from_rect(
-            tiny_skia::Rect::from_xywh(
-                bounds.x,
-                bounds.y,
-                bounds.width,
-                bounds.height,
-            )
-            .unwrap(),
-        );
-
-        self.mask.fill_path(
-            &path,
-            tiny_skia::FillRule::EvenOdd,
-            false,
-            tiny_skia::Transform::default(),
-        );
     }
 }
 
@@ -1096,7 +1066,6 @@ mod tests {
         let mut map = tiny_skia::Pixmap::new(SIZE, SIZE).unwrap();
         map.fill(tiny_skia::Color::from_rgba8(90, 90, 90, 255));
         let mut mask = ClipMask::new(SIZE, SIZE).unwrap();
-        mask.adjust(clip);
         let color = Color::from_rgb8(200, 120, 40);
         if plain {
             let quad = Quad {
@@ -1121,7 +1090,7 @@ mod tests {
                 },
                 tiny_skia::FillRule::EvenOdd,
                 into_transform(Transformation::scale(scale)),
-                Some(mask.get()),
+                Some(mask.get(clip, clip)),
             );
         }
         map.take()
@@ -1143,10 +1112,17 @@ mod tests {
             rect(-20.0, -5.5, 30.25, 60.5),
             rect(80.0, 80.0, 1.0, 1.0),
         ] {
-            moved.adjust(bounds);
-            let mut fresh = ClipMask::new(SIZE, SIZE).unwrap();
-            fresh.adjust(bounds);
-            assert!(moved.get().data() == fresh.get().data(), "{bounds:?}");
+            let mut fresh = tiny_skia::Mask::new(SIZE, SIZE).unwrap();
+            fresh.fill_path(
+                &rounded_rectangle(bounds, [0.0; 4]),
+                tiny_skia::FillRule::EvenOdd,
+                false,
+                tiny_skia::Transform::default(),
+            );
+            assert!(
+                moved.get(bounds, bounds).data() == fresh.data(),
+                "{bounds:?}"
+            );
         }
     }
 
@@ -1241,8 +1217,6 @@ mod tests {
         let drawn = |clip_bounds| {
             let mut map = tiny_skia::Pixmap::new(SIZE, SIZE).unwrap();
             map.fill(tiny_skia::Color::WHITE);
-            let mut mask = ClipMask::new(SIZE, SIZE).unwrap();
-            mask.adjust(window);
             Engine::new().draw_text(
                 &Text::Cached {
                     content: "MMMMMMMM".to_owned(),
@@ -1263,7 +1237,6 @@ mod tests {
                 },
                 Transformation::IDENTITY,
                 &mut map.as_mut(),
-                &mut mask,
                 window,
             );
             map
