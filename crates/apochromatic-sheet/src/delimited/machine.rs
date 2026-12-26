@@ -18,6 +18,7 @@
 //!   turn the rest of a big file into a single field.
 
 use memchr::{memchr, memchr3};
+use wide::u8x32;
 
 pub(super) const QUOTE: u8 = b'"';
 pub(super) const LF: u8 = b'\n';
@@ -216,7 +217,7 @@ impl Marker {
 
 /// What the scan of one stretch of data finds, for one state it may have
 /// begun in.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(super) struct Lane {
     /// Rows that ended.
     pub rows: u64,
@@ -242,6 +243,19 @@ pub(super) fn scan_lane(
     let mut lane = Lane::default();
     let mut marker = Marker::new(rules.gaps, base);
     let mut machine = Machine::new(start, base, prev);
+    // No opening quote within this part can exceed the cap. The joiner
+    // checks a quote carried in from an earlier part, just as for advance.
+    // Short inputs and parts that may require rewinding use the scalar path.
+    if limit >= 256 && rules.cap >= limit as u64 {
+        scan_blocks(
+            &mut machine,
+            &mut lane,
+            &mut marker,
+            data,
+            limit,
+            rules.separator,
+        );
+    }
     while let Step::Row { mut next, cr } =
         advance(&mut machine, data, base, limit, rules.separator, rules.cap)
     {
@@ -256,6 +270,91 @@ pub(super) fn scan_lane(
     lane.open = machine.open;
     lane.exit = machine.exit;
     lane
+}
+
+/// Bit i is set if byte i is inside a quoted field after processing it.
+/// A literal quote in unquoted text cannot open a field. Remove the first
+/// such quote, correct the rest of the mask and check again. Two adjacent
+/// real quotes cancel, even when the pair straddles two blocks.
+#[inline]
+fn quote_mask(mut quotes: u32, boundaries: u32, state: State) -> (u32, u32) {
+    let mut starts = ((boundaries | quotes) << 1) | u32::from(state == State::Start);
+    let mut inside = quotes;
+    inside ^= inside << 1;
+    inside ^= inside << 2;
+    inside ^= inside << 4;
+    inside ^= inside << 8;
+    inside ^= inside << 16;
+    if state == State::Quoted {
+        inside = !inside;
+    }
+    loop {
+        let literal = quotes & inside & !starts;
+        if literal == 0 {
+            return (quotes, inside);
+        }
+        let bit = 1 << literal.trailing_zeros();
+        quotes &= !bit;
+        starts &= !(bit << 1);
+        inside ^= bit.wrapping_neg();
+    }
+}
+
+/// Leave a partial block for advance. Rows, checkpoints and quote tracking
+/// use the same coordinates for single-byte and projected UTF-16 input.
+fn scan_blocks(
+    machine: &mut Machine,
+    lane: &mut Lane,
+    marker: &mut Marker,
+    data: &[u8],
+    limit: usize,
+    separator: u8,
+) {
+    for (i, block) in data[..limit].as_chunks::<32>().0.iter().enumerate() {
+        let bytes = u8x32::from_array(*block);
+        let mask = |c| bytes.simd_eq(u8x32::splat(c)).to_bitmask();
+        let (cr, lf, quotes) = (mask(CR), mask(LF), mask(QUOTE));
+        let base = machine.pos;
+        let carried_cr = machine.prev == CR && machine.state == State::Start;
+        let mut ends = cr | (lf & !((cr << 1) | u32::from(carried_cr)));
+        if quotes != 0 {
+            let separators = mask(separator);
+            let (toggles, inside) = quote_mask(quotes, separators | cr | lf, machine.state);
+            ends &= !inside;
+            if toggles != 0 {
+                if machine.state == State::Quoted && machine.open.is_none() {
+                    machine.exit = Some(base + u64::from(toggles.trailing_zeros()));
+                }
+                machine.open =
+                    (inside >> 31 != 0).then(|| base + u64::from(31 - toggles.leading_zeros()));
+            }
+            machine.state = if inside >> 31 != 0 {
+                State::Quoted
+            } else if (separators | cr | lf | toggles) >> 31 != 0 {
+                State::Start
+            } else {
+                State::Text
+            };
+        } else if machine.state == State::Quoted {
+            ends = 0;
+        } else {
+            machine.state = if block[31] == separator || (cr | lf) >> 31 != 0 {
+                State::Start
+            } else {
+                State::Text
+            };
+        }
+        while ends != 0 {
+            let bit = ends.trailing_zeros();
+            let next = bit as usize + 1;
+            let pair = cr & (1 << bit) != 0 && data.get(i * 32 + next) == Some(&LF);
+            lane.rows += 1;
+            marker.row(lane, base + next as u64 + u64::from(pair));
+            ends &= ends - 1;
+        }
+        machine.prev = block[31];
+        machine.pos += 32;
+    }
 }
 
 /// A stretch without quotes: both outside states give the same answer, and a
@@ -290,4 +389,58 @@ pub(super) fn scan_plain(data: &[u8], base: u64, limit: usize, prev: u8, rules: 
         _ => State::Start,
     };
     lane
+}
+
+#[cfg(test)]
+mod vector_tests {
+    use super::*;
+
+    #[test]
+    fn vector_blocks_agree_with_individual_machine_steps() {
+        // The final byte is lookahead for a CR at the end of a part.
+        let mut seed = 0x6170_6f63_6872_6f6d_u64;
+        for n in 0..1024 {
+            let limit = 256 + n % 129;
+            let mut data = vec![0; limit + 1];
+            let separator = b",;\t"[n % 3];
+            let choices = [QUOTE, separator, CR, LF, QUOTE, b'c', 0xff, 0];
+            for b in &mut data {
+                seed ^= seed << 13;
+                seed ^= seed >> 7;
+                seed ^= seed << 17;
+                *b = choices[seed as usize % choices.len()];
+            }
+            if n % 2 == 0 {
+                data[limit - 1..].copy_from_slice(b"\r\n");
+                data[31..33].copy_from_slice(b"\"\"");
+            }
+            let rules = Rules {
+                separator,
+                cap: limit as u64,
+                gaps: Gaps { rows: 3, units: 47 },
+            };
+            let prev = choices[n % choices.len()];
+            for start in [State::Start, State::Quoted, State::Text] {
+                let base = 983;
+                let mut expected = Lane::default();
+                let mut machine = Machine::new(start, base, prev);
+                let mut marker = Marker::new(rules.gaps, base);
+                while let Step::Row { next, cr } =
+                    advance(&mut machine, &data, base, limit, separator, rules.cap)
+                {
+                    let pair = cr && data[(next - base) as usize] == LF;
+                    expected.rows += 1;
+                    marker.row(&mut expected, next + u64::from(pair));
+                }
+                expected.end = machine.state;
+                expected.open = machine.open;
+                expected.exit = machine.exit;
+                assert_eq!(
+                    scan_lane(&data, base, limit, start, prev, rules),
+                    expected,
+                    "case {n}, state {start:?}"
+                );
+            }
+        }
+    }
 }

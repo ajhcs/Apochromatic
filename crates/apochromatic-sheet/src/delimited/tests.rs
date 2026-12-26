@@ -294,6 +294,45 @@ fn random_input_gives_the_same_rows_whatever_the_parts() {
 }
 
 #[test]
+fn vector_sized_parts_preserve_marks_and_quote_recovery() {
+    let mut rng = Rng(718);
+    for part in [256, 257, 288, 511, 512, 513] {
+        let mut data = b"a,\"one\ntwo\",\"one\"\"two\"\r\nx,\"\",123\n".repeat(100);
+        data.extend_from_slice(b"a,\"unterminated\n");
+        data.extend_from_slice(&b"next,row\r\n".repeat(150));
+        check_one(&data, tuning(4, part, 600, 7), &mut rng);
+    }
+}
+
+#[test]
+fn automatic_parts_preserve_wide_rows_and_explicit_tuning() {
+    // Include a non-ASCII unit whose low byte is a quote, plus an actual
+    // quoted newline. The map and the cursor must agree across parts.
+    let row = "漢,\"a\nb\",™\r\n";
+    let text = row.repeat(105_000);
+    let wide: Vec<_> = text.encode_utf16().flat_map(u16::to_le_bytes).collect();
+    let options = DelimitedOptions {
+        encoding: Some(Encoding::Utf16Le),
+        ..comma()
+    };
+    for threads in [0, 3] {
+        let settings = tuning(threads, 1 << 20, 1 << 20, 1024);
+        let (sheet, _file) = open_with(&wide, settings, &options);
+        if threads == 0 {
+            assert_eq!(sheet.tuning.part, 256 << 10);
+        } else {
+            assert_eq!(sheet.tuning.part, settings.part);
+            assert_eq!(sheet.tuning.threads, threads);
+        }
+        sheet.map(&Cancel::default(), &mut |_| {}).unwrap();
+        assert_eq!(sheet.shape().rows, Count::Exact(105_000));
+        let (_, got) = cells(&sheet, 104_999..105_000, 0..3);
+        assert_eq!(got[&(104_999, 1)], "a\nb");
+        assert_eq!(got[&(104_999, 2)], "™");
+    }
+}
+
+#[test]
 fn every_part_size_and_thread_count_agrees_on_one_input() {
     let mut rng = Rng(7);
     const ALPHABET: &[u8] = b"\"a,\n\r\"b ,\"\n";

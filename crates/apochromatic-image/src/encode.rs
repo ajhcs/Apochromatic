@@ -144,7 +144,7 @@ pub fn display_png(width: u32, height: u32, rgba: &[u8]) -> Result<Vec<u8>, Enco
     if !gray {
         return color_png(width, height, rgba);
     }
-    if let Some(out) = crate::threads::run(|| png::encode(width, height, rgba, Channels::Gray)) {
+    if let Some(out) = png::encode(width, height, rgba, Channels::Gray) {
         return Ok(out);
     }
     let gray: Vec<_> = pixels.iter().map(|p| p[0]).collect();
@@ -153,15 +153,25 @@ pub fn display_png(width: u32, height: u32, rgba: &[u8]) -> Result<Vec<u8>, Enco
     Ok(out)
 }
 
+fn opaque(rgba: &[u8]) -> bool {
+    // Only the fourth byte of each pixel matters. Avoid unpacking RGB.
+    let (blocks, tail) = rgba.as_chunks::<32>();
+    let white = wide::u8x32::splat(255);
+    const ALPHAS: u32 = 0x8888_8888;
+    blocks
+        .iter()
+        .all(|bytes| wide::u8x32::from_array(*bytes).simd_eq(white).to_bitmask() & ALPHAS == ALPHAS)
+        && tail.as_chunks::<4>().0.iter().all(|pixel| pixel[3] == 255)
+}
+
 /// A PNG in color, without an alpha channel when every pixel is opaque.
 fn color_png(width: u32, height: u32, rgba: &[u8]) -> Result<Vec<u8>, EncodeError> {
-    let opaque = rgba.as_chunks::<4>().0.iter().all(|pixel| pixel[3] == 255);
-    let channels = if opaque {
+    let channels = if opaque(rgba) {
         Channels::Rgb
     } else {
         Channels::Rgba
     };
-    if let Some(out) = crate::threads::run(|| png::encode(width, height, rgba, channels)) {
+    if let Some(out) = png::encode(width, height, rgba, channels) {
         return Ok(out);
     }
     let mut out = Vec::new();
@@ -289,6 +299,19 @@ mod tests {
     use crate::decode::decode;
     use image::RgbaImage;
     use std::time::Duration;
+
+    #[test]
+    fn opacity_checks_each_alpha_lane_and_partial_block() {
+        for n in 1..=25 {
+            let mut pixels = [0, 1, 254, 255].repeat(n);
+            assert!(opaque(&pixels));
+            for i in 0..n {
+                pixels[i * 4 + 3] = 254;
+                assert!(!opaque(&pixels));
+                pixels[i * 4 + 3] = 255;
+            }
+        }
+    }
 
     fn frame() -> Frame {
         let image = RgbaImage::from_fn(8, 6, |x, y| {

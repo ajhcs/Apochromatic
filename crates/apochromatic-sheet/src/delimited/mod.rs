@@ -102,6 +102,7 @@ impl DelimitedSheet {
             separator: found.separator,
             cap: tuning.cap,
         };
+        let tuning = tuning.for_input(f, &sample);
         let mut columns = found.columns.max(1);
         if found.sample_rows == 0 && len > dialect::SAMPLE as u64 {
             // The first row is longer than the sample, so its width is not

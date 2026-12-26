@@ -49,12 +49,11 @@ pub(crate) struct Tuning {
 
 impl Tuning {
     pub(crate) fn standard() -> Self {
-        let cores = std::thread::available_parallelism().map_or(1, usize::from);
         // For measuring: `APOCHROMATIC_SHEET_THREADS=1` reads with one thread.
         let threads = std::env::var("APOCHROMATIC_SHEET_THREADS")
             .ok()
-            .and_then(|n| n.parse().ok())
-            .unwrap_or_else(|| worker_count(cores));
+            .and_then(|n| n.parse::<usize>().ok())
+            .map_or(0, |n| n.max(1));
         Self {
             threads,
             part: 1 << 20,
@@ -64,9 +63,24 @@ impl Tuning {
             job: 4 << 20,
         }
     }
-}
 
-impl Tuning {
+    /// Decide once, using the sample already read for dialect detection.
+    /// Zero asks for automatic settings. Explicit thread and test settings
+    /// keep their part sizes and worker counts.
+    pub(super) fn for_input(mut self, format: Format, sample: &[u8]) -> Self {
+        if self.threads == 0 {
+            let cores = std::thread::available_parallelism().map_or(1, usize::from);
+            let bytes = format.data_end - format.data_start;
+            self.threads = worker_count(cores, bytes, memchr(QUOTE, sample).is_some());
+            // Keep the synchronous one-part path for small files. Bound
+            // each worker's input buffer, including for two-byte units.
+            if format.units() > self.part {
+                self.part = (512 << 10) / format.unit;
+            }
+        }
+        self
+    }
+
     fn rules(&self, separator: u8) -> Rules {
         Rules {
             separator,
@@ -79,9 +93,27 @@ impl Tuning {
     }
 }
 
-/// Half the cores, at most eight, and one if there are only two.
-pub(super) fn worker_count(cores: usize) -> usize {
-    if cores <= 2 { 1 } else { (cores / 2).min(8) }
+/// Aim for at least two 512 KiB parts per worker. Quoted input can use
+/// more cores, leaving capacity for the visible grid.
+fn worker_count(cores: usize, bytes: u64, quoted: bool) -> usize {
+    let work = (bytes >> 20).clamp(1, 12) as usize;
+    let budget = if quoted {
+        cores - cores.div_ceil(4)
+    } else {
+        (cores / 2).min(8)
+    };
+    budget.clamp(1, work)
+}
+
+#[test]
+fn map_budget_respects_file_size_and_leaves_room_for_the_grid() {
+    assert_eq!(worker_count(24, 200_000, true), 1);
+    assert_eq!(worker_count(24, 2 << 20, false), 2);
+    assert_eq!(worker_count(24, 8 << 20, true), 8);
+    assert_eq!(worker_count(24, 1 << 30, false), 8);
+    assert_eq!(worker_count(24, 1 << 30, true), 12);
+    assert_eq!(worker_count(4, 1 << 30, true), 3);
+    assert_eq!(worker_count(1, 1 << 30, true), 1);
 }
 
 /// What readers may look at while the map is made.
@@ -219,23 +251,27 @@ fn scan_part(ctx: &Context<'_>, scratch: &mut Scratch, index: usize) -> Result<P
     let (prev, data, limit) = load(ctx, scratch, start, end)?;
     let rules = ctx.tuning.rules(ctx.f.separator);
     let states = possible_states(index, prev, rules.separator);
-    let plain = memchr(QUOTE, &data[..limit])
-        .is_none()
-        .then(|| scan_plain(data, start, limit, prev, rules));
-    let lanes = states
-        .iter()
-        .map(|&state| {
-            let lane = match &plain {
-                Some(_) if state == State::Quoted => Lane {
+    let mut lanes = Vec::with_capacity(states.len());
+    if memchr(QUOTE, &data[..limit]).is_none() {
+        let plain = scan_plain(data, start, limit, prev, rules);
+        if states.len() == 3 {
+            lanes.push((State::Text, plain.clone()));
+        }
+        lanes.push((states[0], plain));
+        if index != 0 {
+            lanes.push((
+                State::Quoted,
+                Lane {
                     end: State::Quoted,
                     ..Lane::default()
                 },
-                Some(plain) => plain.clone(),
-                None => scan_lane(data, start, limit, state, prev, rules),
-            };
-            (state, lane)
-        })
-        .collect();
+            ));
+        }
+    } else {
+        for &state in states {
+            lanes.push((state, scan_lane(data, start, limit, state, prev, rules)));
+        }
+    }
     Ok(Part { end, lanes })
 }
 
@@ -358,7 +394,16 @@ impl Joiner {
             (State::Quoted, Some(_)) => self.open_part + 1,
             _ => self.next,
         };
-        self.pending = self.pending.split_off(&keep.min(self.next));
+        // Usually only one part is retired. Keep the tree's storage for
+        // subsequent parts instead of splitting it at each step.
+        let keep = keep.min(self.next);
+        while self
+            .pending
+            .first_key_value()
+            .is_some_and(|(&i, _)| i < keep)
+        {
+            self.pending.pop_first();
+        }
     }
 
     fn publish(&mut self, ctx: &Context<'_>) {

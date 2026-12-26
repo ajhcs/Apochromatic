@@ -22,6 +22,8 @@ fdeflate = "0.3.7"
 img-parts = "0.4"
 libloading = "0.9"
 kamadak-exif = "0.6"
+memchr = "2"
+wide = "1.8"
 rayon = "1"
 rawler = { version = "0.8", optional = true }
 resvg = "0.46"
