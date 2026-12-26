@@ -145,9 +145,12 @@ fn samples(
     target: usize,
     smooth: bool,
 ) -> Option<(usize, Vec<Sample>)> {
-    let (from, to) = (start.round(), (start + length).round());
-    let first = from.max(clip_start.round()).max(0.0) as usize;
-    let end = to.min((clip_start + clip_length).round()).max(0.0) as usize;
+    // Halves go up on either side of zero, so that a picture moved by whole
+    // pixels looks the same.
+    let round = |value: f32| (value + 0.5).floor();
+    let (from, to) = (round(start), round(start + length));
+    let first = from.max(round(clip_start)).max(0.0) as usize;
+    let end = to.min(round(clip_start + clip_length)).max(0.0) as usize;
     let end = end.min(target);
     if picture == 0 || first >= end || to <= from {
         return None;

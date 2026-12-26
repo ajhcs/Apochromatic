@@ -79,6 +79,13 @@ pub fn snap(offset: f32) -> f32 {
     (offset * scale).round() / scale
 }
 
+/// The least length of whole physical pixels that has room for `length`, but
+/// for what comes of rounding.
+pub fn snap_up(length: f32) -> f32 {
+    let scale = f32::from_bits(SCALE.load(Ordering::Relaxed));
+    (length * scale - 0.01).ceil() / scale
+}
+
 /// Frames longer than this (a stall or a hidden window) are cut short.
 const LONGEST_FRAME: f32 = 0.1;
 

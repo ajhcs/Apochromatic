@@ -6,8 +6,10 @@ pub mod window;
 mod blit;
 
 mod engine;
+mod grid;
 mod layer;
 mod primitive;
+mod scroll;
 mod settings;
 mod text;
 
@@ -81,12 +83,8 @@ impl Renderer {
 
         for &damage_bounds in damage {
             // Apochromatic: whole pixels, as only these reach the window.
-            let damage_bounds = Rectangle {
-                x: damage_bounds.x as f32,
-                y: damage_bounds.y as f32,
-                width: damage_bounds.width as f32,
-                height: damage_bounds.height as f32,
-            };
+            let text_part = open_ended(damage_bounds, pixels);
+            let damage_bounds = grid::whole(damage_bounds);
 
             let path = tiny_skia::PathBuilder::from_rect(
                 tiny_skia::Rect::from_xywh(
@@ -114,8 +112,9 @@ impl Renderer {
             );
 
             for layer in self.layers.iter() {
-                let Some(layer_bounds) =
-                    damage_bounds.intersection(&(layer.bounds * scale_factor))
+                let own_bounds =
+                    grid::settle_clip(layer.bounds * scale_factor);
+                let Some(layer_bounds) = damage_bounds.intersection(&own_bounds)
                 else {
                     continue;
                 };
@@ -141,9 +140,10 @@ impl Renderer {
                     let render_span = debug::render(debug::Primitive::Triangle);
 
                     for group in &layer.primitives {
-                        let Some(group_bounds) = (group.clip_bounds()
-                            * scale_factor)
-                            .intersection(&layer_bounds)
+                        let Some(group_bounds) = grid::settle_clip(
+                            group.clip_bounds() * scale_factor,
+                        )
+                        .intersection(&layer_bounds)
                         else {
                             continue;
                         };
@@ -194,7 +194,8 @@ impl Renderer {
                                     * group.transformation(),
                                 pixels,
                                 clip_mask,
-                                layer_bounds,
+                                own_bounds,
+                                text_part,
                             );
                         }
                     }
@@ -205,6 +206,32 @@ impl Renderer {
         }
 
         self.engine.trim();
+    }
+}
+
+/// Apochromatic: `part` without an end where the window ends, as nothing is
+/// drawn there that would have to be cut off.
+fn open_ended(
+    part: Rectangle<u32>,
+    pixels: &tiny_skia::PixmapMut<'_>,
+) -> Rectangle {
+    const OUTSIDE: f32 = 100_000.0;
+    let axis = |start: u32, length: u32, all: u32| {
+        let end = if start + length >= all {
+            OUTSIDE
+        } else {
+            (start + length) as f32
+        };
+        let start = if start == 0 { -OUTSIDE } else { start as f32 };
+        (start, end - start)
+    };
+    let (x, width) = axis(part.x, part.width, pixels.width());
+    let (y, height) = axis(part.y, part.height, pixels.height());
+    Rectangle {
+        x,
+        y,
+        width,
+        height,
     }
 }
 

@@ -1,11 +1,10 @@
 use crate::core::alignment;
-use crate::core::text::{Alignment, Shaping};
-use crate::core::{Color, Font, Pixels, Point, Rectangle, Transformation};
-use crate::engine::ClipMask;
+use crate::core::text::Alignment;
+use crate::core::{Color, Point, Rectangle, Size, Transformation};
+use crate::graphics::Text;
 use crate::graphics::text::cache::{self, Cache};
-use crate::graphics::text::editor;
 use crate::graphics::text::font_system;
-use crate::graphics::text::paragraph;
+use crate::grid;
 
 use rustc_hash::{FxHashMap, FxHashSet};
 use std::borrow::Cow;
@@ -37,164 +36,261 @@ impl Pipeline {
         self.cache = RefCell::new(Cache::new());
     }
 
-    pub fn draw_paragraph(
+    /// Apochromatic: the box of a text in physical pixels, on the grid of
+    /// `grid`. None if the text is gone.
+    pub fn bounds(
         &mut self,
-        paragraph: &paragraph::Weak,
+        text: &Text,
+        transformation: Transformation,
+    ) -> Option<Rectangle> {
+        let (position, size) = match text {
+            Text::Paragraph {
+                paragraph,
+                position,
+                transformation: local,
+                ..
+            } => {
+                let transformation = transformation * *local;
+                (
+                    *position * transformation,
+                    paragraph.min_bounds * transformation,
+                )
+            }
+            Text::Editor {
+                editor,
+                position,
+                transformation: local,
+                ..
+            } => {
+                let transformation = transformation * *local;
+                (
+                    *position * transformation,
+                    editor.bounds * transformation,
+                )
+            }
+            Text::Cached {
+                bounds,
+                align_x,
+                align_y,
+                ..
+            } => {
+                let mut font_system =
+                    font_system().write().expect("Write font system");
+                let (_, entry) = self
+                    .cache
+                    .get_mut()
+                    .allocate(font_system.raw(), key(text)?);
+                let size = entry.min_bounds * transformation;
+                let anchor =
+                    grid::settle_point(bounds.position() * transformation);
+                // The distance is rounded by itself: it stays the same
+                // wherever the text goes.
+                let x = match align_x {
+                    Alignment::Default
+                    | Alignment::Left
+                    | Alignment::Justified => 0.0,
+                    Alignment::Center => grid::settle(size.width / 2.0),
+                    Alignment::Right => grid::settle(size.width),
+                };
+                let y = match align_y {
+                    alignment::Vertical::Top => 0.0,
+                    alignment::Vertical::Center => {
+                        grid::settle(size.height / 2.0)
+                    }
+                    alignment::Vertical::Bottom => grid::settle(size.height),
+                };
+                (Point::new(anchor.x - x, anchor.y - y), size)
+            }
+            Text::Raw {
+                raw,
+                transformation: local,
+            } => {
+                let (width, height) = raw.buffer.upgrade()?.size();
+                let transformation = transformation * *local;
+                (
+                    raw.position * transformation,
+                    Size::new(
+                        width.unwrap_or(f32::INFINITY),
+                        height.unwrap_or(f32::INFINITY),
+                    ) * transformation.scale_factor(),
+                )
+            }
+        };
+        let position = grid::settle_point(position);
+        Some(grid::settle_rectangle(Rectangle::new(position, size)))
+    }
+
+    /// Apochromatic: draws a text at `position`, which `bounds` gave.
+    pub fn draw(
+        &mut self,
+        text: &Text,
         position: Point,
-        color: Color,
         pixels: &mut tiny_skia::PixmapMut<'_>,
         clip_mask: Option<&tiny_skia::Mask>,
         transformation: Transformation,
     ) {
-        let Some(paragraph) = paragraph.upgrade() else {
-            return;
-        };
-
-        let mut font_system = font_system().write().expect("Write font system");
-
-        draw(
-            font_system.raw(),
-            &mut self.glyph_cache,
-            paragraph.buffer(),
-            position,
-            color,
-            pixels,
-            clip_mask,
-            transformation,
-        );
-    }
-
-    pub fn draw_editor(
-        &mut self,
-        editor: &editor::Weak,
-        position: Point,
-        color: Color,
-        pixels: &mut tiny_skia::PixmapMut<'_>,
-        clip_mask: Option<&tiny_skia::Mask>,
-        transformation: Transformation,
-    ) {
-        let Some(editor) = editor.upgrade() else {
-            return;
-        };
-
-        let mut font_system = font_system().write().expect("Write font system");
-
-        draw(
-            font_system.raw(),
-            &mut self.glyph_cache,
-            editor.buffer(),
-            position,
-            color,
-            pixels,
-            clip_mask,
-            transformation,
-        );
-    }
-
-    pub fn draw_cached(
-        &mut self,
-        content: &str,
-        bounds: Rectangle,
-        color: Color,
-        size: Pixels,
-        line_height: Pixels,
-        font: Font,
-        align_x: Alignment,
-        align_y: alignment::Vertical,
-        shaping: Shaping,
-        pixels: &mut tiny_skia::PixmapMut<'_>,
-        clip_mask: &mut ClipMask,
-        clip_bounds: Rectangle,
-        transformation: Transformation,
-    ) {
-        let line_height = f32::from(line_height);
-
         let mut font_system = font_system().write().expect("Write font system");
         let font_system = font_system.raw();
-
-        let key = cache::Key {
-            bounds: bounds.size(),
-            content,
-            font,
-            size: size.into(),
-            line_height,
-            shaping,
-            align_x,
+        let glyph_cache = &mut self.glyph_cache;
+        let mut draw = |font_system: &mut _, buffer: &_, color, scale| {
+            draw(
+                font_system,
+                glyph_cache,
+                buffer,
+                position,
+                color,
+                pixels,
+                clip_mask,
+                scale,
+            );
         };
+        let scale = transformation.scale_factor();
 
-        let (_, entry) = self.cache.get_mut().allocate(font_system, key);
-
-        let width = entry.min_bounds.width;
-        let height = entry.min_bounds.height;
-
-        let x = match align_x {
-            Alignment::Default | Alignment::Left | Alignment::Justified => {
-                bounds.x
+        match text {
+            Text::Paragraph {
+                paragraph,
+                color,
+                transformation: local,
+                ..
+            } => {
+                if let Some(paragraph) = paragraph.upgrade() {
+                    draw(
+                        font_system,
+                        paragraph.buffer(),
+                        *color,
+                        scale * local.scale_factor(),
+                    );
+                }
             }
-            Alignment::Center => bounds.x - width / 2.0,
-            Alignment::Right => bounds.x - width,
-        };
-
-        let y = match align_y {
-            alignment::Vertical::Top => bounds.y,
-            alignment::Vertical::Center => bounds.y - height / 2.0,
-            alignment::Vertical::Bottom => bounds.y - height,
-        };
-
-        // Apochromatic: how far the text reaches is known only here.
-        let physical_bounds =
-            Rectangle::new(Point::new(x, y), entry.min_bounds) * transformation;
-
-        if !clip_bounds.intersects(&physical_bounds) {
-            return;
+            Text::Editor {
+                editor,
+                color,
+                transformation: local,
+                ..
+            } => {
+                if let Some(editor) = editor.upgrade() {
+                    draw(
+                        font_system,
+                        editor.buffer(),
+                        *color,
+                        scale * local.scale_factor(),
+                    );
+                }
+            }
+            Text::Cached { color, .. } => {
+                if let Some(key) = key(text) {
+                    let (_, entry) =
+                        self.cache.get_mut().allocate(font_system, key);
+                    draw(font_system, &entry.buffer, *color, scale);
+                }
+            }
+            Text::Raw {
+                raw,
+                transformation: local,
+            } => {
+                if let Some(buffer) = raw.buffer.upgrade() {
+                    draw(
+                        font_system,
+                        &buffer,
+                        raw.color,
+                        scale * local.scale_factor(),
+                    );
+                }
+            }
         }
-
-        let clip_mask = if physical_bounds.is_within(&clip_bounds) {
-            None
-        } else {
-            clip_mask.adjust(clip_bounds);
-            Some(clip_mask.get())
-        };
-
-        draw(
-            font_system,
-            &mut self.glyph_cache,
-            &entry.buffer,
-            Point::new(x, y),
-            color,
-            pixels,
-            clip_mask,
-            transformation,
-        );
-    }
-
-    pub fn draw_raw(
-        &mut self,
-        buffer: &cosmic_text::Buffer,
-        position: Point,
-        color: Color,
-        pixels: &mut tiny_skia::PixmapMut<'_>,
-        clip_mask: Option<&tiny_skia::Mask>,
-        transformation: Transformation,
-    ) {
-        let mut font_system = font_system().write().expect("Write font system");
-
-        draw(
-            font_system.raw(),
-            &mut self.glyph_cache,
-            buffer,
-            position,
-            color,
-            pixels,
-            clip_mask,
-            transformation,
-        );
     }
 
     pub fn trim_cache(&mut self) {
         self.cache.get_mut().trim();
         self.glyph_cache.trim();
     }
+}
+
+/// How far glyphs may reach out of the box of their text, such as an accent
+/// above a line set tight or a slanted last letter.
+fn overhang(bounds: Rectangle) -> f32 {
+    2.0 + bounds.height.min(64.0) / 2.0
+}
+
+pub const MOST_OVERHANG: f32 = 34.0;
+
+/// Everything a text may draw on. Only one that does not fit into its clip,
+/// `own`, is cut off there.
+pub fn reach(own: Rectangle, bounds: Rectangle) -> Option<Rectangle> {
+    let reach = bounds.expand(overhang(bounds));
+    if !own.intersects(&bounds) {
+        None
+    } else if bounds.is_within(&own) {
+        Some(reach)
+    } else {
+        reach.intersection(&own)
+    }
+}
+
+pub enum Cut {
+    Nothing,
+    To(Rectangle),
+}
+
+/// How to cut a text off, so that `part` comes out as if all of the window had
+/// been drawn and the rest of it is left alone. None if nothing of it shows.
+pub fn cut(own: Rectangle, part: Rectangle, bounds: Rectangle) -> Option<Cut> {
+    let reach = reach(own, bounds)?;
+    let shown = reach.intersection(&part)?;
+    Some(if bounds.is_within(&own) && reach.is_within(&part) {
+        Cut::Nothing
+    } else {
+        Cut::To(shown)
+    })
+}
+
+/// Where a text of a layer that shows in `layer` is let through, in physical
+/// pixels. None if nowhere.
+pub fn own_clip(
+    text: &Text,
+    transformation: Transformation,
+    layer: Rectangle,
+) -> Option<Rectangle> {
+    let clip = match text {
+        Text::Paragraph {
+            clip_bounds,
+            transformation: local,
+            ..
+        }
+        | Text::Editor {
+            clip_bounds,
+            transformation: local,
+            ..
+        } => *clip_bounds * (transformation * *local),
+        Text::Cached { clip_bounds, .. } => *clip_bounds * transformation,
+        Text::Raw { .. } => return Some(layer),
+    };
+    layer.intersection(&grid::settle_clip(clip))
+}
+
+fn key(text: &Text) -> Option<cache::Key<'_>> {
+    let Text::Cached {
+        content,
+        bounds,
+        size,
+        line_height,
+        font,
+        align_x,
+        shaping,
+        ..
+    } = text
+    else {
+        return None;
+    };
+    Some(cache::Key {
+        bounds: grid::settle_room(bounds.size()),
+        content,
+        font: *font,
+        size: f32::from(*size),
+        line_height: f32::from(*line_height),
+        shaping: *shaping,
+        align_x: *align_x,
+    })
 }
 
 fn draw(
@@ -205,18 +301,25 @@ fn draw(
     color: Color,
     pixels: &mut tiny_skia::PixmapMut<'_>,
     clip_mask: Option<&tiny_skia::Mask>,
-    transformation: Transformation,
+    scale: f32,
 ) {
-    let position = position * transformation;
+    // Apochromatic: whole pixels are added at the end, and so move a text
+    // without changing it. The rest stays above zero, where cutting it down
+    // to a pixel goes the same way.
+    const ABOVE: f32 = 1024.0;
+    let whole = Point::new(position.x.floor(), position.y.floor());
+    let offset = (
+        position.x - whole.x + ABOVE,
+        position.y - whole.y + ABOVE,
+    );
+    let left = (whole.x - ABOVE) as i32;
+    let top = (whole.y - ABOVE) as i32;
 
     let mut swash = cosmic_text::SwashCache::new();
 
     for run in buffer.layout_runs() {
         for glyph in run.glyphs {
-            let physical_glyph = glyph.physical(
-                (position.x, position.y),
-                transformation.scale_factor(),
-            );
+            let physical_glyph = glyph.physical(offset, scale);
 
             if let Some((buffer, placement)) = glyph_cache.allocate(
                 physical_glyph.cache_key,
@@ -238,10 +341,9 @@ fn draw(
                         .unwrap_or(1.0);
 
                 pixels.draw_pixmap(
-                    physical_glyph.x + placement.left,
-                    physical_glyph.y - placement.top
-                        + (run.line_y * transformation.scale_factor()).round()
-                            as i32,
+                    left + physical_glyph.x + placement.left,
+                    top + physical_glyph.y - placement.top
+                        + (run.line_y * scale).round() as i32,
                     pixmap,
                     &tiny_skia::PixmapPaint {
                         opacity,

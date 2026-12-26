@@ -2,7 +2,7 @@
 
 ## scramble-ui 0.1.0
 
-A copy of [scramble-ui](https://github.com/scrambletools/scramble-ui) with this app's flat look: neutral greys, one fill for each state of a control, and no motion in the controls. The colors are in `src/scheme.rs` and the fills in `src/style.rs`. `src/motion.rs` keeps the spring that documents glide on. A drop-down's menu keeps 8 px from the window's edge (`src/dropdown.rs`). The contrast test is `crates/apochromatic/src/app/bar_contrast_test.rs`.
+A copy of [scramble-ui](https://github.com/scrambletools/scramble-ui) with this app's flat look: neutral greys, one fill for each state of a control, and no motion in the controls. The colors are in `src/scheme.rs` and the fills in `src/style.rs`. `src/motion.rs` keeps the spring that documents glide on, and rounds lengths to whole pixels of the screen (`snap`, `snap_up`). A drop-down's menu keeps 8 px from the window's edge (`src/dropdown.rs`). The contrast test is `crates/apochromatic/src/app/bar_contrast_test.rs`.
 
 The icons are this app's own drawings instead of Material Symbols, so the two icon fonts are gone. `src/icon.rs` holds the drawings as path data and `src/symbol.rs` reads and paints them. `cargo test --bin Apochromatic icon_sheet -- --ignored` draws them all on a sheet.
 
@@ -109,6 +109,9 @@ Also for starting quickly, see docs/PREVIEW-PERFORMANCE.md:
   lines with the target `startup`.
 - `iced_graphics/src/text.rs`: a font that is part of the program is read
   where it is, not from a copy in memory.
+- `iced_graphics/src/text.rs`: `visible_bounds` of a `fill_text` that is
+  centered or ends at its place lies about that place. The CPU renderer left
+  part of such a text as it was when it changed.
 - `iced_graphics/src/viewport.rs`: `latest_scale` tells the scale of a window
   that has just opened without a round through the event loop.
 - `iced_wgpu/src/window/compositor.rs`: Windows tries Direct3D 12 alone, then
@@ -221,6 +224,24 @@ The crates.io release with these changes, marked `Apochromatic:` in the source:
 - `src/lib.rs`: the parts to draw are given in whole pixels.
 - `src/engine.rs`, `src/layer.rs`: the shadow of something that moved is drawn
   again, and one next to a part being drawn is no longer wiped out of it.
+- `src/scroll.rs` (new), `src/window/`: a scrolled frame moves the pixels that
+  are there and paints the rest. What is drawn in an area is compared with the
+  last frame's moved by whole pixels; all that is not the same is painted where
+  it was and where it is, so a wrong guess at the distance costs time only. On
+  Windows the pixels move inside the window (`BitBlt`, in strips that do not lie
+  over where they come from: otherwise frames at times waited 50 ms for the
+  graphics card), if they can be read back from it, and no copy is kept;
+  elsewhere in softbuffer's buffer, from whichever frame it holds. When little
+  is saved, `changed` decides as before.
+- `src/grid.rs` (new), `src/engine.rs`, `src/text.rs`, `src/blit.rs`: shapes and
+  texts are placed on 64ths of a physical pixel, clips on whole ones as on the
+  GPU, and curves become lines beside the corner of their shape. So something
+  moved by whole pixels comes out the same to the last bit, wherever it is.
+- `src/engine.rs`: a path of which a mask lets little through, such as the frame
+  around a window, is drawn on a copy of the pixels there. tiny-skia went over
+  all of it for each part, about 4 ms of a 4K window.
+- `src/engine.rs`, `src/text.rs`: letters reaching out of the box of their text
+  are cut off at the part being drawn and not drawn twice beside it.
 
 ## winit 0.30.13
 

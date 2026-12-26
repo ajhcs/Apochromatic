@@ -6,6 +6,10 @@ use crate::graphics::error::{self, Error};
 use crate::graphics::{self, Shell, Viewport};
 #[cfg(windows)]
 use crate::window::screen::Screen;
+use crate::grid;
+#[cfg(any(not(windows), test))]
+use crate::scroll::Move;
+use crate::scroll::Plan;
 use crate::{Layer, Renderer, Settings};
 
 #[cfg(not(windows))]
@@ -230,21 +234,61 @@ fn changed(
     let scale = viewport.scale_factor();
     damage::group(damage, window)
         .into_iter()
-        .filter_map(|part| {
-            let part = part * scale;
-            // Saturates, and so stays inside the window.
-            let x = (part.x.floor() as u32).min(size.width);
-            let y = (part.y.floor() as u32).min(size.height);
-            let right = ((part.x + part.width).ceil() as u32).min(size.width);
-            let bottom = ((part.y + part.height).ceil() as u32).min(size.height);
-            (right > x && bottom > y).then(|| Rectangle {
-                x,
-                y,
-                width: right - x,
-                height: bottom - y,
-            })
-        })
+        .filter_map(|part| grid::pixels(part * scale, size))
         .collect()
+}
+
+/// Apochromatic: how to get what is drawn now from a window that shows
+/// `last`. Pixels of `within`, if there is any, can be moved.
+fn plan(
+    renderer: &mut Renderer,
+    last: Option<(&[Layer], Color)>,
+    viewport: &Viewport,
+    background_color: Color,
+    within: Option<Rectangle<u32>>,
+) -> Plan {
+    let size = viewport.physical_size();
+    let whole = u64::from(size.width) * u64::from(size.height);
+    let mut plan = Plan {
+        moves: Vec::new(),
+        parts: changed(last, renderer.layers(), viewport, background_color),
+    };
+    // Parts that lie over each other can come to several windows.
+    if plan.painted() > whole {
+        plan.parts = vec![Rectangle::with_size(size)];
+    }
+    if let (Some((last, color)), Some(within)) = (last, within)
+        && color == background_color
+        // Less is painted sooner than it is compared.
+        && plan.painted() * 4 > whole
+        && let Some(scrolled) = renderer.scrolled(last, viewport, within)
+        && scrolled.painted() * 5 < plan.painted() * 4
+    {
+        return scrolled;
+    }
+    plan
+}
+
+/// Apochromatic: moves pixels of a picture `width` pixels wide, in the order
+/// that reads each row before it is written over.
+#[cfg(any(not(windows), test))]
+fn move_pixels(pixels: &mut [u32], width: u32, moves: &[Move]) {
+    let width = width as usize;
+    for step in moves {
+        let (from, to) = (step.from(), step.to);
+        let mut row = |row: u32| {
+            let start = (from.y + row) as usize * width + from.x as usize;
+            pixels.copy_within(
+                start..start + from.width as usize,
+                (to.y + row) as usize * width + to.x as usize,
+            );
+        };
+        if step.by.1 > 0 {
+            (0..to.height).rev().for_each(&mut row);
+        } else {
+            (0..to.height).for_each(&mut row);
+        }
+    }
 }
 
 #[cfg(windows)]
@@ -259,25 +303,29 @@ pub fn present(
     log::info!(target: "startup", "software draws {size:?}");
 
     let last = surface.shown.take();
-    let mut parts = changed(
+    let exposed = last.as_ref().and_then(|_| surface.screen.exposed(size));
+    let Plan { moves, mut parts } = plan(
+        renderer,
         last.as_ref().map(|(layers, color)| (layers.as_slice(), *color)),
-        renderer.layers(),
         viewport,
         background_color,
+        // What Windows lost cannot be moved elsewhere.
+        if exposed.is_none() {
+            surface.screen.readable(size)
+        } else {
+            None
+        },
     );
-
-    if last.is_some() {
-        parts.extend(surface.screen.exposed(size));
-    }
+    parts.extend(exposed);
 
     // Zeroed memory of this size comes from the system, which provides only
     // the pages that are written.
     let mut pixels = Vec::new();
-    if !parts.is_empty() {
-        pixels = vec![0u32; size.width as usize * size.height as usize];
+    let mut draw = |pixels: &mut Vec<u32>, parts: &[Rectangle<u32>]| {
+        *pixels = vec![0u32; size.width as usize * size.height as usize];
         renderer.draw(
             &mut tiny_skia::PixmapMut::from_bytes(
-                bytemuck::cast_slice_mut(&mut pixels),
+                bytemuck::cast_slice_mut(pixels),
                 size.width,
                 size.height,
             )
@@ -285,17 +333,31 @@ pub fn present(
             &mut ClipMask::new(size.width, size.height)
                 .expect("Create clip mask"),
             viewport,
-            &parts,
+            parts,
             background_color,
         );
+    };
+    if !parts.is_empty() {
+        draw(&mut pixels, &parts);
     }
 
     log::info!(target: "startup", "software drawn");
     on_pre_present();
-    if parts.is_empty() {
+    if parts.is_empty() && moves.is_empty() {
         surface.shown = last;
-    } else if surface.screen.show(&pixels, size.width, &parts) {
-        surface.shown = Some((renderer.layers().to_vec(), background_color));
+    } else {
+        let mut shown =
+            surface.screen.show(&pixels, size.width, &moves, &parts);
+        if !shown && !moves.is_empty() {
+            // The window changed meanwhile, and what is in it is not known.
+            let whole = [Rectangle::with_size(size)];
+            draw(&mut pixels, &whole);
+            shown = surface.screen.show(&pixels, size.width, &[], &whole);
+        }
+        if shown {
+            surface.shown =
+                Some((renderer.layers().to_vec(), background_color));
+        }
     }
     // Where it failed, the next frame is drawn as a whole.
     log::info!(target: "startup", "presented");
@@ -331,20 +393,23 @@ pub fn present(
         }
     };
 
-    let parts = changed(
+    let Plan { moves, parts } = plan(
+        renderer,
         last_layers.map(|last| (last.as_slice(), surface.background_color)),
-        renderer.layers(),
         viewport,
         background_color,
+        Some(Rectangle::with_size(physical_size)),
     );
 
     if parts.is_empty()
+        && moves.is_empty()
         && let Some(last_layers) = last_layers
     {
         surface.layer_stack.push_front(last_layers.clone());
     } else {
         surface.layer_stack.push_front(renderer.layers().to_vec());
         surface.background_color = background_color;
+        move_pixels(&mut buffer, physical_size.width, &moves);
 
         let mut pixels = tiny_skia::PixmapMut::from_bytes(
             bytemuck::cast_slice_mut(&mut buffer),
@@ -527,6 +592,495 @@ mod tests {
                 );
             }
             assert!(smallest < SIZE.width * SIZE.height / 3, "drew too much");
+        }
+    }
+
+    const WIDE: Size<u32> = Size::new(900, 640);
+    const GROUND: Color = Color::from_rgb8(240, 240, 236);
+
+    struct Random(u64);
+
+    impl Random {
+        fn below(&mut self, end: u32) -> u32 {
+            self.0 ^= self.0 << 13;
+            self.0 ^= self.0 >> 7;
+            self.0 ^= self.0 << 17;
+            (self.0 >> 33) as u32 % end
+        }
+    }
+
+    /// Something to scroll, as a sheet or a document is drawn: `x` and `y` are
+    /// how far, in logical pixels.
+    #[derive(Debug, Clone, Copy, Default)]
+    struct View {
+        x: f32,
+        y: f32,
+        /// The row that is lit up.
+        lit: i32,
+        /// Something that comes and goes over everything.
+        menu: bool,
+        pages: bool,
+    }
+
+    fn plain(x: f32, y: f32, width: f32, height: f32) -> Quad {
+        Quad {
+            bounds: Rectangle::new(Point::new(x, y), Size::new(width, height)),
+            ..Quad::default()
+        }
+    }
+
+    fn write(
+        renderer: &mut Renderer,
+        content: String,
+        (x, y): (f32, f32),
+        align_x: crate::core::text::Alignment,
+        clip: Rectangle,
+    ) {
+        use crate::core::text::{LineHeight, Renderer as _, Shaping, Wrapping};
+        renderer.fill_text(
+            crate::core::Text {
+                content,
+                bounds: Size::new(400.0, 20.0),
+                size: Pixels(12.5),
+                line_height: LineHeight::Absolute(Pixels(15.0)),
+                font: Font::DEFAULT,
+                align_x,
+                align_y: crate::core::alignment::Vertical::Center,
+                shaping: Shaping::Basic,
+                wrapping: Wrapping::None,
+            },
+            Point::new(x, y),
+            Color::from_rgb8(30, 30, 40),
+            clip,
+        );
+    }
+
+    fn scene(renderer: &mut Renderer, viewport: &Viewport, view: View) {
+        let window = Rectangle::with_size(viewport.logical_size());
+        renderer.reset(window);
+        // A card with round corners that holds it all.
+        renderer.fill_quad(
+            Quad {
+                border: Border {
+                    color: Color::from_rgb8(180, 180, 190),
+                    width: 1.0,
+                    radius: 9.0.into(),
+                },
+                ..plain(4.0, 4.0, window.width - 8.0, window.height - 8.0)
+            },
+            Background::Color(Color::from_rgb8(252, 252, 250)),
+        );
+        let (left, top) = (48.0, 40.0);
+        let body = Rectangle::new(
+            Point::new(left, top),
+            Size::new(window.width - left - 20.0, window.height - top - 30.0),
+        );
+        if view.pages {
+            renderer.with_layer(body, |renderer| pages(renderer, body, view));
+        } else {
+            sheet(renderer, body, view);
+        }
+        renderer.with_layer(window, |renderer| {
+            // A bar over what moves, with a shadow, and a scrollbar.
+            renderer.fill_quad(
+                Quad {
+                    border: Border::default().rounded(8.0),
+                    shadow: Shadow {
+                        color: Color::from_rgba8(0, 0, 0, 0.4),
+                        offset: Vector::new(0.0, 2.0),
+                        blur_radius: 7.0,
+                    },
+                    ..plain(90.3, 60.7, 150.0, 26.0)
+                },
+                Background::Color(Color::from_rgba8(250, 250, 255, 0.9)),
+            );
+            write(
+                renderer,
+                "Stays".to_owned(),
+                (165.3, 73.7),
+                crate::core::text::Alignment::Center,
+                window,
+            );
+            renderer.fill_quad(
+                Quad {
+                    border: Border::default().rounded(3.0),
+                    ..plain(
+                        body.x + body.width - 9.0,
+                        body.y + (view.y / 40.0).rem_euclid(body.height - 60.0),
+                        6.0,
+                        60.0,
+                    )
+                },
+                Background::Color(Color::from_rgba8(90, 90, 90, 0.5)),
+            );
+        });
+        if view.menu {
+            renderer.with_layer(window, |renderer| {
+                renderer.fill_quad(
+                    Quad {
+                        border: Border::default().rounded(6.0),
+                        shadow: Shadow {
+                            color: Color::BLACK,
+                            offset: Vector::new(1.0, 3.0),
+                            blur_radius: 9.0,
+                        },
+                        ..plain(200.0, 150.0, 90.0, 120.0)
+                    },
+                    Background::Color(Color::WHITE),
+                );
+            });
+        }
+    }
+
+    fn sheet(renderer: &mut Renderer, body: Rectangle, view: View) {
+        use crate::core::text::Alignment;
+        const ROW: f32 = 24.0;
+        const COLUMN: f32 = 88.0;
+        let line = Background::Color(Color::from_rgb8(214, 214, 220));
+        let first = |offset: f32, size: f32| (offset / size).floor() as i32;
+        let rows = first(view.y, ROW)..=first(view.y + body.height, ROW);
+        let columns = first(view.x, COLUMN)..=first(view.x + body.width, COLUMN);
+        let at_y = |row: i32| body.y + row as f32 * ROW - view.y;
+        let at_x = |column: i32| body.x + column as f32 * COLUMN - view.x;
+        renderer.with_layer(body, |renderer| {
+            for column in columns.clone() {
+                renderer.fill_quad(
+                    plain(at_x(column) + COLUMN - 0.8, body.y, 0.8, body.height),
+                    line,
+                );
+            }
+            for row in rows.clone() {
+                renderer.fill_quad(
+                    plain(body.x, at_y(row) + ROW - 0.8, body.width, 0.8),
+                    line,
+                );
+                for column in columns.clone() {
+                    let (x, y) = (at_x(column), at_y(row));
+                    let kind = (row * 7 + column * 13).rem_euclid(11);
+                    match kind {
+                        0 => renderer.fill_quad(
+                            plain(x, y, COLUMN, ROW),
+                            Background::Color(Color::from_rgb8(255, 236, 190)),
+                        ),
+                        1 => renderer.fill_quad(
+                            Quad {
+                                border: Border {
+                                    color: Color::from_rgb8(200, 20, 60),
+                                    width: 1.3,
+                                    radius: 5.0.into(),
+                                },
+                                ..plain(x + 6.0, y + 5.0, 50.0, 13.0)
+                            },
+                            Background::Color(Color::from_rgb8(220, 230, 250)),
+                        ),
+                        2 => continue,
+                        _ => {}
+                    }
+                    let cell = Rectangle::new(
+                        Point::new(x, y),
+                        Size::new(COLUMN, ROW),
+                    );
+                    let Some(clip) = cell.intersection(&body) else {
+                        continue;
+                    };
+                    if kind % 2 == 0 {
+                        write(
+                            renderer,
+                            format!("{row}\u{c5}g{column} long enough to cut"),
+                            (x + 4.0, y + ROW / 2.0),
+                            Alignment::Left,
+                            clip,
+                        );
+                    } else {
+                        write(
+                            renderer,
+                            format!("{}", row * 31 + column),
+                            (x + COLUMN - 4.0, y + ROW / 2.0),
+                            Alignment::Right,
+                            clip,
+                        );
+                    }
+                }
+                if row == view.lit {
+                    renderer.fill_quad(
+                        plain(body.x, at_y(row), body.width, ROW),
+                        Background::Color(Color::from_rgba8(60, 90, 220, 0.2)),
+                    );
+                }
+            }
+        });
+        // Row numbers go up and down only, column names sideways only.
+        let numbers = Rectangle::new(
+            Point::new(8.0, body.y),
+            Size::new(body.x - 8.0, body.height),
+        );
+        renderer.with_layer(numbers, |renderer| {
+            renderer.fill_quad(
+                plain(numbers.x, numbers.y, numbers.width, numbers.height),
+                Background::Color(Color::from_rgb8(233, 233, 240)),
+            );
+            for row in rows {
+                write(
+                    renderer,
+                    row.to_string(),
+                    (body.x - 4.0, at_y(row) + ROW / 2.0),
+                    Alignment::Right,
+                    numbers,
+                );
+            }
+        });
+        let names = Rectangle::new(
+            Point::new(body.x, 14.0),
+            Size::new(body.width, body.y - 14.0),
+        );
+        renderer.with_layer(names, |renderer| {
+            renderer.fill_quad(
+                plain(names.x, names.y, names.width, names.height),
+                Background::Color(Color::from_rgb8(233, 233, 240)),
+            );
+            for column in columns {
+                write(
+                    renderer,
+                    format!("Column {column}"),
+                    (at_x(column) + COLUMN / 2.0, 27.0),
+                    Alignment::Center,
+                    names,
+                );
+            }
+        });
+    }
+
+    fn pages(renderer: &mut Renderer, body: Rectangle, view: View) {
+        use crate::core::text::Alignment;
+        const PAGE: Size = Size::new(520.0, 380.0);
+        const EACH: f32 = PAGE.height + 16.0;
+        let first = (view.y / EACH).floor() as i32 - 1;
+        for page in first..=first + (body.height / EACH) as i32 + 3 {
+            let (x, y) = (
+                body.x + 40.0 - view.x,
+                body.y + page as f32 * EACH - view.y,
+            );
+            renderer.fill_quad(
+                Quad {
+                    shadow: Shadow {
+                        color: Color::from_rgba8(0, 0, 0, 0.5),
+                        offset: Vector::new(0.0, 2.0),
+                        blur_radius: 8.0,
+                    },
+                    ..plain(x, y, PAGE.width, PAGE.height)
+                },
+                Background::Color(Color::WHITE),
+            );
+            #[cfg(feature = "image")]
+            crate::core::image::Renderer::draw_image(
+                renderer,
+                crate::core::Image::new(picture(page)),
+                Rectangle::new(Point::new(x + 30.0, y + 120.0), Size::new(200.0, 160.0)),
+                body,
+            );
+            for row in 0..5 {
+                write(
+                    renderer,
+                    format!("Page {page}, line {row}: what it says"),
+                    (x + 24.0, y + 30.0 + row as f32 * 15.0),
+                    Alignment::Left,
+                    body,
+                );
+            }
+        }
+    }
+
+    /// The same picture each time a page is asked for.
+    #[cfg(feature = "image")]
+    fn picture(page: i32) -> crate::core::image::Handle {
+        use crate::core::image::Handle;
+        use std::cell::RefCell;
+        use std::collections::HashMap;
+        thread_local! {
+            static MADE: RefCell<HashMap<i32, Handle>> = RefCell::default();
+        }
+        MADE.with_borrow_mut(|made| {
+            made.entry(page)
+                .or_insert_with(|| {
+                    let pixels: Vec<u8> = (0..50 * 40i32)
+                        .flat_map(|at| {
+                            let shade = |by: i32| (at * by + page * 37) as u8;
+                            [shade(3), shade(7), shade(11), 255]
+                        })
+                        .collect();
+                    Handle::from_rgba(50, 40, pixels)
+                })
+                .clone()
+        })
+    }
+
+    fn paint(
+        renderer: &mut Renderer,
+        viewport: &Viewport,
+        parts: &[Rectangle<u32>],
+        pixels: &mut [u32],
+    ) {
+        renderer.draw(
+            &mut tiny_skia::PixmapMut::from_bytes(
+                bytemuck::cast_slice_mut(pixels),
+                WIDE.width,
+                WIDE.height,
+            )
+            .unwrap(),
+            &mut ClipMask::new(WIDE.width, WIDE.height).unwrap(),
+            viewport,
+            parts,
+            GROUND,
+        );
+    }
+
+    /// Goes through `views` as a window would, and says for each how many
+    /// pixels were painted and whether any were moved.
+    fn follow(scale: f32, views: &[View], within: Rectangle<u32>) -> Vec<(u64, bool)> {
+        let viewport = Viewport::with_physical_size(WIDE, scale);
+        let mut renderer = Renderer::new(Font::DEFAULT, Pixels(14.0));
+        let blank = || vec![0u32; (WIDE.width * WIDE.height) as usize];
+        // Windows takes the painted parts out of memory that holds nothing
+        // else. Elsewhere they are painted over the last frame.
+        let (mut window, mut kept) = (blank(), blank());
+        let mut last: Option<Vec<Layer>> = None;
+        let mut told = Vec::new();
+        for (turn, view) in views.iter().enumerate() {
+            scene(&mut renderer, &viewport, *view);
+            let plan = plan(
+                &mut renderer,
+                last.as_deref().map(|last| (last, GROUND)),
+                &viewport,
+                GROUND,
+                Some(within),
+            );
+            move_pixels(&mut window, WIDE.width, &plan.moves);
+            move_pixels(&mut kept, WIDE.width, &plan.moves);
+            let mut fresh = blank();
+            paint(&mut renderer, &viewport, &plan.parts, &mut fresh);
+            paint(&mut renderer, &viewport, &plan.parts, &mut kept);
+            for part in &plan.parts {
+                for y in part.y..part.y + part.height {
+                    let row = (y * WIDE.width + part.x) as usize
+                        ..(y * WIDE.width + part.x + part.width) as usize;
+                    window[row.clone()].copy_from_slice(&fresh[row]);
+                }
+            }
+            last = Some(renderer.layers().to_vec());
+
+            let mut whole = blank();
+            paint(
+                &mut renderer,
+                &viewport,
+                &[Rectangle::with_size(WIDE)],
+                &mut whole,
+            );
+            for (name, shown) in [("window", &window), ("kept", &kept)] {
+                let wrong: Vec<_> = shown
+                    .iter()
+                    .zip(&whole)
+                    .enumerate()
+                    .filter(|(_, (a, b))| {
+                        let (a, b) = (a.to_ne_bytes(), b.to_ne_bytes());
+                        a.iter().zip(b).any(|(a, b)| a.abs_diff(b) > 2)
+                    })
+                    .map(|(at, (a, b))| {
+                        let at = at as u32;
+                        (at % WIDE.width, at / WIDE.width, *a, *b)
+                    })
+                    .collect();
+                assert!(
+                    wrong.is_empty(),
+                    "{name}, frame {turn} at {scale}: {} pixels, {:x?}\n{:?}\n{view:?}\n{plan:?}",
+                    wrong.len(),
+                    &wrong[..wrong.len().min(8)],
+                    turn.checked_sub(1).map(|before| views[before]),
+                );
+            }
+            told.push((plan.painted(), !plan.moves.is_empty()));
+        }
+        told
+    }
+
+    const SCALES: [f32; 6] = [1.0, 1.25, 1.5, 1.75, 2.0, 1.1];
+
+    #[test]
+    fn a_scrolled_frame_is_the_last_one_moved_and_what_is_new() {
+        let mut random = Random(0x9e37_79b9_7f4a_7c15);
+        let mut moves = 0;
+        for scale in SCALES {
+            for pages in [false, true] {
+                let mut view = View {
+                    pages,
+                    ..View::default()
+                };
+                let mut views = vec![view];
+                for _ in 0..12 {
+                    // Mostly whole pixels of the screen, as widgets scroll.
+                    let far = [3, 40, 90, 700][random.below(4) as usize];
+                    let by =
+                        |random: &mut Random| random.below(2 * far + 1) as f32 - far as f32;
+                    let across = random.below(3);
+                    let (mut x, mut y) = (0.0, by(&mut random));
+                    if across == 1 {
+                        (x, y) = (y, 0.0);
+                    } else if across == 2 {
+                        x = by(&mut random);
+                    }
+                    let part = if random.below(8) == 0 { 0.37 } else { 0.0 };
+                    view.x = ((view.x * scale).round() + x + part) / scale;
+                    view.y = ((view.y * scale).round() + y + part) / scale;
+                    if random.below(6) == 0 {
+                        view.lit = (view.y / 24.0) as i32 + random.below(12) as i32;
+                    }
+                    if random.below(9) == 0 {
+                        view.menu = !view.menu;
+                    }
+                    views.push(view);
+                }
+                let within = if random.below(2) == 0 {
+                    Rectangle::with_size(WIDE)
+                } else {
+                    Rectangle {
+                        x: 0,
+                        y: 0,
+                        width: 640,
+                        height: 480,
+                    }
+                };
+                moves += follow(scale, &views, within)
+                    .iter()
+                    .filter(|(_, moved)| *moved)
+                    .count();
+            }
+        }
+        assert!(moves > 70, "only {moves} frames were moved");
+    }
+
+    #[test]
+    fn a_small_scroll_paints_a_small_share() {
+        let whole = u64::from(WIDE.width * WIDE.height);
+        for scale in SCALES {
+            for pages in [false, true] {
+                for (x, y) in [(0.0, 7.0), (0.0, -7.0), (7.0, 0.0), (-7.0, 0.0)] {
+                    let views: Vec<_> = (0..5)
+                        .map(|turn| View {
+                            x: (900.0 + x * turn as f32) / scale * f32::from(!pages)
+                                + x * turn as f32 / scale * f32::from(pages),
+                            y: (3000.0 + y * turn as f32) / scale,
+                            pages,
+                            ..View::default()
+                        })
+                        .collect();
+                    let told = follow(scale, &views, Rectangle::with_size(WIDE));
+                    for (painted, moved) in &told[1..] {
+                        assert!(
+                            *moved && painted * 100 < whole * 30,
+                            "{scale} {pages} {x} {y}: {told:?} of {whole}"
+                        );
+                    }
+                }
+            }
         }
     }
 }

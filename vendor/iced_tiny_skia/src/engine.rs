@@ -4,6 +4,7 @@ use crate::core::{
     Background, Color, Gradient, Rectangle, Size, Transformation, Vector,
 };
 use crate::graphics::{Image, Text};
+use crate::grid;
 use crate::text;
 
 #[derive(Debug)]
@@ -36,10 +37,13 @@ impl Engine {
         clip_mask: &mut ClipMask,
         clip_bounds: Rectangle,
     ) {
-        let physical_bounds = quad.bounds * transformation;
+        // Apochromatic: drawn in physical pixels, see `grid`.
+        let quad = &grid::quad(quad, transformation);
+        let transformation = Transformation::IDENTITY;
+        let physical_bounds = quad.bounds;
 
         // Apochromatic: a part that only the shadow reaches needs it as well.
-        if !clip_bounds.intersects(&(with_shadow(quad) * transformation)) {
+        if !clip_bounds.intersects(&with_shadow(quad)) {
             return;
         }
 
@@ -63,7 +67,14 @@ impl Engine {
                 .min(quad.bounds.height / 2.0);
         }
 
-        let path = rounded_rectangle(quad.bounds, fill_border_radius);
+        // Apochromatic: shaped beside the corner of the picture, so that it
+        // comes out the same wherever it goes.
+        let whole =
+            Vector::new(quad.bounds.x.floor(), quad.bounds.y.floor());
+        let path = placed(
+            &rounded_rectangle(quad.bounds - whole, fill_border_radius),
+            whole,
+        );
 
         let shadow = quad.shadow;
 
@@ -171,7 +182,8 @@ impl Engine {
         {
             // Filled.
         } else {
-            pixels.fill_path(
+            fill_path(
+                pixels,
                 &path,
                 &tiny_skia::Paint {
                     shader: match background {
@@ -224,8 +236,8 @@ impl Engine {
                     ..tiny_skia::Paint::default()
                 },
                 tiny_skia::FillRule::EvenOdd,
-                transform,
                 clip_mask,
+                clip_bounds,
             );
         }
 
@@ -259,24 +271,32 @@ impl Engine {
             // Stroking a path works well in this case
             if is_simple_border {
                 let border_path =
-                    rounded_rectangle(border_bounds, border_radius);
+                    rounded_rectangle(border_bounds - whole, border_radius)
+                        .stroke(
+                            &tiny_skia::Stroke {
+                                width: border_width,
+                                ..tiny_skia::Stroke::default()
+                            },
+                            1.0,
+                        )
+                        .map(|path| placed(&path, whole));
 
-                pixels.stroke_path(
-                    &border_path,
-                    &tiny_skia::Paint {
-                        shader: tiny_skia::Shader::SolidColor(into_color(
-                            quad.border.color,
-                        )),
-                        anti_alias: true,
-                        ..tiny_skia::Paint::default()
-                    },
-                    &tiny_skia::Stroke {
-                        width: border_width,
-                        ..tiny_skia::Stroke::default()
-                    },
-                    transform,
-                    clip_mask,
-                );
+                if let Some(border_path) = border_path {
+                    fill_path(
+                        pixels,
+                        &border_path,
+                        &tiny_skia::Paint {
+                            shader: tiny_skia::Shader::SolidColor(into_color(
+                                quad.border.color,
+                            )),
+                            anti_alias: true,
+                            ..tiny_skia::Paint::default()
+                        },
+                        tiny_skia::FillRule::Winding,
+                        clip_mask,
+                        clip_bounds,
+                    );
+                }
             } else {
                 // Draw corners that have too small border radii as having no border radius,
                 // but mask them with the rounded rectangle with the correct border radius.
@@ -345,167 +365,62 @@ impl Engine {
         }
     }
 
+    /// Apochromatic: `layer` is where the text's layer shows, and `part` the
+    /// pixels being drawn.
     pub fn draw_text(
         &mut self,
         text: &Text,
         transformation: Transformation,
         pixels: &mut tiny_skia::PixmapMut<'_>,
         clip_mask: &mut ClipMask,
-        clip_bounds: Rectangle,
+        layer: Rectangle,
+        part: Rectangle,
     ) {
-        match text {
-            Text::Paragraph {
-                paragraph,
-                position,
-                color,
-                clip_bounds: local_clip_bounds,
-                transformation: local_transformation,
-            } => {
-                let transformation = transformation * *local_transformation;
-                let Some(clip_bounds) = clip_bounds
-                    .intersection(&(*local_clip_bounds * transformation))
-                else {
-                    return;
-                };
-
-                let physical_bounds =
-                    Rectangle::new(*position, paragraph.min_bounds)
-                        * transformation;
-
-                if !clip_bounds.intersects(&physical_bounds) {
-                    return;
-                }
-
-                let clip_mask = match physical_bounds.is_within(&clip_bounds) {
-                    true => None,
-                    false => {
-                        clip_mask.adjust(clip_bounds);
-                        Some(clip_mask.get())
-                    }
-                };
-
-                self.text_pipeline.draw_paragraph(
-                    paragraph,
-                    *position,
-                    *color,
-                    pixels,
-                    clip_mask,
-                    transformation,
-                );
-            }
-            Text::Editor {
-                editor,
-                position,
-                color,
-                clip_bounds: local_clip_bounds,
-                transformation: local_transformation,
-            } => {
-                let transformation = transformation * *local_transformation;
-                let Some(clip_bounds) = clip_bounds
-                    .intersection(&(*local_clip_bounds * transformation))
-                else {
-                    return;
-                };
-
-                let physical_bounds =
-                    Rectangle::new(*position, editor.bounds) * transformation;
-
-                if !clip_bounds.intersects(&physical_bounds) {
-                    return;
-                }
-
-                let clip_mask = match physical_bounds.is_within(&clip_bounds) {
-                    true => None,
-                    false => {
-                        clip_mask.adjust(clip_bounds);
-                        Some(clip_mask.get())
-                    }
-                };
-
-                self.text_pipeline.draw_editor(
-                    editor,
-                    *position,
-                    *color,
-                    pixels,
-                    clip_mask,
-                    transformation,
-                );
-            }
-            Text::Cached {
-                content,
-                bounds,
-                color,
-                size,
-                line_height,
-                font,
-                align_x,
-                align_y,
-                shaping,
-                clip_bounds: local_clip_bounds,
-            } => {
-                let Some(clip_bounds) = clip_bounds
-                    .intersection(&(*local_clip_bounds * transformation))
-                else {
-                    return;
-                };
-
-                self.text_pipeline.draw_cached(
-                    content,
-                    *bounds,
-                    *color,
-                    *size,
-                    *line_height,
-                    *font,
-                    *align_x,
-                    *align_y,
-                    *shaping,
-                    pixels,
-                    clip_mask,
-                    clip_bounds,
-                    transformation,
-                );
-            }
-            Text::Raw {
-                raw,
-                transformation: local_transformation,
-            } => {
-                let Some(buffer) = raw.buffer.upgrade() else {
-                    return;
-                };
-
-                let transformation = transformation * *local_transformation;
-                let (width, height) = buffer.size();
-
-                let physical_bounds = Rectangle::new(
-                    raw.position,
-                    Size::new(
-                        width.unwrap_or(clip_bounds.width),
-                        height.unwrap_or(clip_bounds.height),
-                    ),
-                ) * transformation;
-
-                if !clip_bounds.intersects(&physical_bounds) {
-                    return;
-                }
-
-                // Apochromatic: a text before may have narrowed the mask.
-                let clip_mask = if physical_bounds.is_within(&clip_bounds) {
-                    None
-                } else {
-                    clip_mask.adjust(clip_bounds);
-                    Some(clip_mask.get())
-                };
-
-                self.text_pipeline.draw_raw(
-                    &buffer,
-                    raw.position,
-                    raw.color,
-                    pixels,
-                    clip_mask,
-                    transformation,
-                );
-            }
+        let Some(own) = text::own_clip(text, transformation, layer) else {
+            return;
+        };
+        // Known before the lines of a text are worked out.
+        if !own.expand(text::MOST_OVERHANG).intersects(&part) {
+            return;
         }
+        let Some(bounds) = self.text_bounds(text, transformation) else {
+            return;
+        };
+        let Some(cut) = text::cut(own, part, bounds) else {
+            return;
+        };
+        let clip_mask = match cut {
+            text::Cut::Nothing => None,
+            text::Cut::To(shown) => {
+                let window = Rectangle::with_size(Size::new(
+                    pixels.width() as f32,
+                    pixels.height() as f32,
+                ));
+                let Some(shown) = shown.intersection(&window) else {
+                    return;
+                };
+                clip_mask.adjust(shown);
+                Some(clip_mask.get())
+            }
+        };
+
+        self.text_pipeline.draw(
+            text,
+            bounds.position(),
+            pixels,
+            clip_mask,
+            transformation,
+        );
+    }
+
+    /// Apochromatic: the box of a text in physical pixels, if there is
+    /// anything of it to draw.
+    pub fn text_bounds(
+        &mut self,
+        text: &Text,
+        transformation: Transformation,
+    ) -> Option<Rectangle> {
+        self.text_pipeline.bounds(text, transformation)
     }
 
     pub fn draw_primitive(
@@ -593,7 +508,8 @@ impl Engine {
                 bounds,
                 clip_bounds,
             } => {
-                let physical_bounds = *bounds * _transformation;
+                let physical_bounds =
+                    grid::settle_rectangle(*bounds * _transformation);
 
                 if !_clip_bounds.intersects(&physical_bounds) {
                     return;
@@ -607,7 +523,9 @@ impl Engine {
                     && image.border_radius == Default::default()
                 {
                     let Some(clip) = _clip_bounds
-                        .intersection(&(*clip_bounds * _transformation))
+                        .intersection(&grid::settle_clip(
+                            *clip_bounds * _transformation,
+                        ))
                     else {
                         return;
                     };
@@ -700,7 +618,7 @@ impl Engine {
 }
 
 /// Apochromatic: `whole` without the pixels of `covered`, in up to four parts.
-fn around(
+pub fn around(
     whole: Rectangle<u32>,
     covered: Option<Rectangle>,
 ) -> impl Iterator<Item = Rectangle<u32>> {
@@ -725,6 +643,86 @@ fn around(
     ]
     .into_iter()
     .filter(|part| part.width > 0 && part.height > 0)
+}
+
+/// Apochromatic: fills a path that `clip_mask` lets through in `clip` only.
+/// tiny-skia goes over all of a path to leave out what the mask covers: for a
+/// frame around the window, all of the window. When far less than that shows,
+/// this draws on a copy of the pixels there.
+/// And of a few around them, as a curve comes out a little different next to
+/// where it is cut off.
+fn fill_path(
+    pixels: &mut tiny_skia::PixmapMut<'_>,
+    path: &tiny_skia::Path,
+    paint: &tiny_skia::Paint<'_>,
+    rule: tiny_skia::FillRule,
+    clip_mask: Option<&tiny_skia::Mask>,
+    clip: Rectangle,
+) {
+    const AROUND: f32 = 16.0;
+
+    let identity = tiny_skia::Transform::identity();
+    let mut within = || {
+        if clip_mask.is_none()
+            || !matches!(paint.shader, tiny_skia::Shader::SolidColor(_))
+        {
+            return None;
+        }
+        let size = Size::new(pixels.width(), pixels.height());
+        let bounds = path.bounds();
+        let bounds = Rectangle {
+            x: bounds.x(),
+            y: bounds.y(),
+            width: bounds.width(),
+            height: bounds.height(),
+        };
+        let area = |part: Rectangle<u32>| {
+            u64::from(part.width) * u64::from(part.height)
+        };
+        let all = area(grid::pixels(bounds, size)?);
+        // The clip is on whole pixels.
+        let shown = grid::pixels(bounds.intersection(&clip)?, size)?;
+        let part = grid::pixels(
+            bounds.intersection(&clip.expand(AROUND))?,
+            size,
+        )?;
+        if area(part) * 4 > all {
+            return None;
+        }
+        let path = path.clone().transform(
+            tiny_skia::Transform::from_translate(
+                -(part.x as f32),
+                -(part.y as f32),
+            ),
+        )?;
+        let mut copy = tiny_skia::Pixmap::new(part.width, part.height)?;
+        let stride = size.width as usize * 4;
+        let length = part.width as usize * 4;
+        let start = part.y as usize * stride + part.x as usize * 4;
+        for (to, from) in copy
+            .data_mut()
+            .chunks_exact_mut(length)
+            .zip(pixels.data_mut()[start..].chunks(stride))
+        {
+            to.copy_from_slice(&from[..length]);
+        }
+        copy.fill_path(&path, paint, rule, identity, None);
+        let left = (shown.x - part.x) as usize * 4;
+        let columns = left..left + shown.width as usize * 4;
+        for (from, to) in copy
+            .data()
+            .chunks_exact(length)
+            .zip(pixels.data_mut()[start..].chunks_mut(stride))
+            .skip((shown.y - part.y) as usize)
+            .take(shown.height as usize)
+        {
+            to[columns.clone()].copy_from_slice(&from[columns.clone()]);
+        }
+        Some(())
+    };
+    if within().is_none() {
+        pixels.fill_path(path, paint, rule, identity, clip_mask);
+    }
 }
 
 /// Apochromatic: fills an upright, opaque rectangle by writing its pixels. Only its
@@ -943,6 +941,79 @@ fn rounded_rectangle(
     }
 
     builder.finish().expect("Build rounded rectangle path")
+}
+
+/// Apochromatic: `path` moved by whole pixels. Its curves become short lines
+/// between points that tiny-skia takes as they are; what it rounds itself
+/// depends on how far from the corner it is.
+fn placed(path: &tiny_skia::Path, by: Vector) -> tiny_skia::Path {
+    use tiny_skia::{PathSegment, Point};
+
+    let settle = |point: Point| Point {
+        x: (point.x * 256.0).round() / 256.0 + by.x,
+        y: (point.y * 256.0).round() / 256.0 + by.y,
+    };
+    // Enough that the lines stay within a hundredth of a pixel or so.
+    let steps = |points: &[Point]| {
+        let length: f32 = points
+            .windows(2)
+            .map(|pair| pair[0].distance(pair[1]))
+            .sum();
+        (length.sqrt() * 2.0).ceil().clamp(2.0, 64.0) as u32
+    };
+    let mut builder = tiny_skia::PathBuilder::new();
+    let mut last = Point::zero();
+    for segment in path.segments() {
+        match segment {
+            PathSegment::MoveTo(to) => {
+                let to_there = settle(to);
+                builder.move_to(to_there.x, to_there.y);
+                last = to;
+            }
+            PathSegment::LineTo(to) => {
+                let to_there = settle(to);
+                builder.line_to(to_there.x, to_there.y);
+                last = to;
+            }
+            PathSegment::QuadTo(a, to) => {
+                let steps = steps(&[last, a, to]);
+                for step in 1..=steps {
+                    let t = step as f32 / steps as f32;
+                    let mix = |p: f32, a: f32, q: f32| {
+                        let s = 1.0 - t;
+                        s * s * p + 2.0 * s * t * a + t * t * q
+                    };
+                    let point = settle(Point {
+                        x: mix(last.x, a.x, to.x),
+                        y: mix(last.y, a.y, to.y),
+                    });
+                    builder.line_to(point.x, point.y);
+                }
+                last = to;
+            }
+            PathSegment::CubicTo(a, b, to) => {
+                let steps = steps(&[last, a, b, to]);
+                for step in 1..=steps {
+                    let t = step as f32 / steps as f32;
+                    let mix = |p: f32, a: f32, b: f32, q: f32| {
+                        let s = 1.0 - t;
+                        s * s * s * p
+                            + 3.0 * s * s * t * a
+                            + 3.0 * s * t * t * b
+                            + t * t * t * q
+                    };
+                    let point = settle(Point {
+                        x: mix(last.x, a.x, b.x, to.x),
+                        y: mix(last.y, a.y, b.y, to.y),
+                    });
+                    builder.line_to(point.x, point.y);
+                }
+                last = to;
+            }
+            PathSegment::Close => builder.close(),
+        }
+    }
+    builder.finish().unwrap_or_else(|| path.clone())
 }
 
 fn maybe_line_to(path: &mut tiny_skia::PathBuilder, x: f32, y: f32) {
@@ -1264,6 +1335,7 @@ mod tests {
                 Transformation::IDENTITY,
                 &mut map.as_mut(),
                 &mut mask,
+                window,
                 window,
             );
             map
