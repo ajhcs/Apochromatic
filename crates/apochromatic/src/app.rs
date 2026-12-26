@@ -254,7 +254,7 @@ const DROPS_AFTER: std::time::Duration = std::time::Duration::from_millis(300);
 impl Content {
     /// Whether the window scrolls or zooms something. The start window and
     /// one that says a file cannot be opened do not.
-    fn wants_gpu(&self) -> bool {
+    fn can_use_gpu(&self) -> bool {
         match self {
             Content::Start => false,
             Content::Document(document) => {
@@ -779,9 +779,6 @@ impl Apochromatic {
             Content::Start => Size::new(1024.0, 592.0),
             Content::Document(_) => Size::new(1060.0, 760.0),
         };
-        if content.wants_gpu() {
-            iced::Renderer::expect_primary();
-        }
         if matches!(content, Content::Document(_)) {
             apochromatic::rest::end();
         }
@@ -2019,7 +2016,7 @@ impl Apochromatic {
         };
         ui::smooth::smooth(
             stack![body, notice, drop, settings],
-            window.content.wants_gpu(),
+            window.content.can_use_gpu(),
         )
     }
 

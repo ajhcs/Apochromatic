@@ -6,14 +6,12 @@
 //! made, on a thread of its own, and that window moves over once the GPU
 //! holds the pictures it shows, so that none is missing for a frame.
 //!
-//! Only on Windows, where a window can go from one to the other: GDI draws
-//! until the first frame of a swapchain is presented.
+//! Supported on Windows and on Linux X11 and Wayland windows.
 use crate::core::image::{self, Allocation, Handle, Memory};
 use crate::graphics::compositor::{Display, Window};
 use crate::graphics::{self, Error, Settings, Shell};
 
 use std::fmt;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 use std::thread;
@@ -27,17 +25,6 @@ const DRIVER_TIME: Duration = Duration::from_secs(3);
 /// time load libraries, and drivers bring dozens: the window's own thread
 /// could be stuck behind them for 70 ms before it drew anything.
 const DRIVER_LATER: Duration = Duration::from_millis(150);
-
-/// Whether a window that will want the GPU is about to open.
-static EXPECTED: AtomicBool = AtomicBool::new(false);
-
-pub fn expect(expected: bool) {
-    EXPECTED.store(expected, Ordering::Relaxed);
-}
-
-pub fn is_expected() -> bool {
-    EXPECTED.load(Ordering::Relaxed)
-}
 
 /// The window a surface was made for, to make another one.
 pub type SharedWindow = Arc<dyn Window>;
@@ -154,8 +141,13 @@ impl<A: graphics::Compositor + Send + 'static> Warming<A> {
         let (sender, receiver) = mpsc::channel();
         let make = move || {
             drop(leaving);
-            thread::sleep(DRIVER_LATER);
-            let compositor = A::with_backend(settings, display, window, shell.clone(), None);
+            if cfg!(windows) {
+                thread::sleep(DRIVER_LATER);
+            }
+            log::info!(target: "startup", "requesting hardware acceleration");
+            let compositor = A::with_backend(
+                settings, display, window, shell.clone(), Some("wgpu-hardware"),
+            );
             let _ = sender.send(graphics::futures::futures::executor::block_on(compositor));
             // The next frame picks it up.
             shell.request_redraw();
@@ -228,8 +220,21 @@ mod any_thread {
         DisplayHandle, HandleError, HasDisplayHandle, HasWindowHandle, WindowHandle,
     };
 
-    impl<W> AnyThread<W> {
-        pub fn new(_window: W) -> Option<Self> {
+    impl<W: HasWindowHandle> AnyThread<W> {
+        pub fn new(window: W) -> Option<Self> {
+            #[cfg(target_os = "linux")]
+            {
+                use raw_window_handle::RawWindowHandle;
+                if matches!(
+                    window.window_handle().ok()?.as_raw(),
+                    RawWindowHandle::Xlib(_)
+                        | RawWindowHandle::Xcb(_)
+                        | RawWindowHandle::Wayland(_)
+                ) {
+                    return Some(Self { window });
+                }
+            }
+            let _ = window;
             None
         }
     }

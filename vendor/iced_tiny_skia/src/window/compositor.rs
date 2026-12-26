@@ -23,8 +23,9 @@ pub struct Compositor {
 pub struct Surface {
     window: softbuffer::Surface<
         Box<dyn compositor::Display>,
-        Box<dyn compositor::Window>,
+        std::sync::Arc<dyn compositor::Window>,
     >,
+    capacity: u64,
     clip_mask: ClipMask,
     layer_stack: VecDeque<Vec<Layer>>,
     background_color: Color,
@@ -85,13 +86,14 @@ impl crate::graphics::Compositor for Compositor {
         #[cfg(not(windows))]
         let window = softbuffer::Surface::new(
             &self.context,
-            Box::new(window.clone()) as _,
+            std::sync::Arc::new(window) as _,
         )
         .expect("Create softbuffer surface for window");
 
         #[cfg(not(windows))]
         let mut surface = Surface {
             window,
+            capacity: 0,
             clip_mask: ClipMask::new(1, 1).expect("Create clip mask"),
             layer_stack: VecDeque::new(),
             background_color: Color::BLACK,
@@ -122,13 +124,28 @@ impl crate::graphics::Compositor for Compositor {
         width: u32,
         height: u32,
     ) {
-        surface
-            .window
-            .resize(
-                NonZeroU32::new(width).expect("Non-zero width"),
-                NonZeroU32::new(height).expect("Non-zero height"),
+        let w = NonZeroU32::new(width).expect("Non-zero width");
+        let h = NonZeroU32::new(height).expect("Non-zero height");
+        let area = u64::from(width) * u64::from(height);
+
+        // Apochromatic: softbuffer can keep its largest X11 shared memory
+        // segment across resizes. Replace it only after a substantial shrink.
+        // Keep the existing surface usable if the new allocation fails.
+        if cfg!(target_os = "linux")
+            && graphics::render_budget::should_shrink(surface.capacity, area)
+            && let Ok(mut smaller) = softbuffer::Surface::new(
+                &self.context,
+                surface.window.window().clone(),
             )
-            .expect("Resize surface");
+            && smaller.resize(w, h).is_ok()
+        {
+            surface.window = smaller;
+            surface.capacity = area;
+            surface.max_age = 0;
+        } else {
+            surface.window.resize(w, h).expect("Resize surface");
+            surface.capacity = surface.capacity.max(area);
+        }
 
         surface.clip_mask =
             ClipMask::new(width, height).expect("Create clip mask");

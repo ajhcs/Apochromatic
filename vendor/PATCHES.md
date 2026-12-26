@@ -97,6 +97,12 @@ the changes marked `Apochromatic:`.
 
 Also for starting quickly, see docs/PREVIEW-PERFORMANCE.md:
 
+- `iced_graphics/src/render_budget.rs` contains the frame and resize policies.
+  The latter reclaims at least 262,144 pixels after a drop of at least a
+  third. `iced_wgpu/src/triangle/msaa.rs` tracks live viewports so smaller
+  windows can share an existing attachment. The sample count stays the same.
+- `iced_wgpu/src/window/compositor.rs` rejects CPU adapters before device
+  creation on the automatic hardware path. Explicit `wgpu` still permits them.
 - `iced_graphics/src/geometry/cache.rs`: `forget_all` has every geometry
   cache drawn again, for a window that changes its renderer.
 - `iced_graphics/src/text.rs` and `iced_wgpu/src/window/compositor.rs`: log
@@ -154,19 +160,15 @@ installed, the bundled one is used.
 
 ## iced_renderer 0.14.0
 
-The crates.io release with one change, marked `Apochromatic:` in the source. On
-Windows, when no renderer is asked for with `ICED_BACKEND`, the secondary
-renderer (tiny-skia) draws every window from its first frame. The primary
-compositor (wgpu) takes far more memory, so it is made, on a thread of its
-own, only when a window wants it: `Renderer::expect_primary` says that one is
-about to open, and `Renderer::want_primary` is called while drawing it. That
-window moves over once the GPU holds the pictures it shows; others never do.
-When the last of them has closed, the primary compositor is let go. If the
-GPU fails, the secondary renderer stays. Other systems start as before.
-
-- `src/warming.rs` (new): the threads, and the pictures a window needs. The
-  driver starts a moment late, as loading it can block the window's thread.
-- `src/fallback.rs`: the `Paired` compositor and the move in `present`.
+Windows and Linux (X11 and Wayland) start each window with Tiny Skia
+when the user leaves `ICED_BACKEND` unset. Document widgets mark a frame
+eligible for acceleration with `Renderer::want_primary`. The paired
+compositor in `src/fallback.rs` measures software presentation per window.
+Four consecutive paints of at least 8 ms with gaps of at most 80 ms allow
+the next active frame to start the graphics thread in `src/warming.rs`.
+A static document can remain on the CPU indefinitely. The window switches
+once the new renderer holds its pictures. The last user releases the
+compositor. Failed hardware requests leave the software renderer active.
 
 **Updating:** drop the copy if iced comes to do this itself.
 
@@ -174,6 +176,8 @@ GPU fails, the secondary renderer stays. Other systems start as before.
 
 The crates.io release with these changes, marked `Apochromatic:` in the source:
 
+- `src/window/compositor.rs` replaces oversized Linux softbuffer surfaces
+  after a substantial shrink, keeping the old surface until resize succeeds.
 - `src/engine.rs`: a shadow is worked out only for the part being drawn and
   not under an opaque quad. It used to be drawn over the whole window for
   each damaged part, which left dark rectangles over PDF pages.
