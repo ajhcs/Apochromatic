@@ -4,7 +4,7 @@ Compare the full viewer with the previous main build on the same Windows machine
 
 ## Build the comparison
 
-Start in the root of the candidate checkout. Use a fresh PowerShell session, the [Windows build prerequisites](WINDOWS-DEV.md), 64-bit Python 3.10 or newer and `psutil` for the startup timer. Use the same Rust toolchain, Clang, DLLs and power mode for both builds. If using checkout-local Clang, set `LIBCLANG_PATH` and the header path as described in the setup guide so the baseline can find them too.
+Start in the root of the candidate checkout. Use a fresh PowerShell session, the [Windows build prerequisites](WINDOWS-DEV.md). Use the same Rust toolchain, Clang, DLLs and power mode for both builds. If using checkout-local Clang, set `LIBCLANG_PATH` and the header path as described in the setup guide so the baseline can find them too.
 
 | Revision | Purpose |
 |---|---|
@@ -43,41 +43,40 @@ Run in the same PowerShell session. The generator writes UTF-8 with LF line endi
 
 ```powershell
 $sheet = Join-Path $out 'short.csv'
-@'
-import hashlib, pathlib, sys
-rows = [
-    f"{i},Station {i%71},section-{i%27},{1234567*i%100000},mV,\u0394{i%21},{'Y' if i%5 else ''},{'log'*(i%7)}"
-    for i in range(4097)
-]
-data = "\n".join(rows).encode()
-assert hashlib.sha256(data).hexdigest() == "689017d1be6d1b7a8bedcf87b3b8050706fa76c15c468b7e2ad4ba9911a8c75b"
-pathlib.Path(sys.argv[1]).write_bytes(data)
-'@ | python - $sheet
-if ($LASTEXITCODE) { throw 'CSV verification failed' }
+$rows = 0..4096 | ForEach-Object {
+    "$_,Station $($_ % 71),section-$($_ % 27),$(1234567 * $_ % 100000),mV,$([char]0x394)$($_ % 21),$(if ($_ % 5) { 'Y' }),$('log' * ($_ % 7))"
+}
+[IO.File]::WriteAllText($sheet, $rows -join "`n")
+$hash = '689017d1be6d1b7a8bedcf87b3b8050706fa76c15c468b7e2ad4ba9911a8c75b'
+if ((Get-FileHash $sheet).Hash -ne $hash) { throw 'CSV verification failed' }
 ```
+## Measure painting, launches and memory
 
-## Measure launches and idle memory
-
-The startup script uses commas to separate environment settings, so use paths without commas. Keep the desktop clear for visible launches. Close only development viewers you started. The idle script uses hidden windows and separate profiles. Save the output, including any slow or incomplete launches. Run the startup script a second time with the builds in the opposite order, because it always launches them in the order given.
+`tools/bench` measures all three on a desktop of its own that is never shown, so nobody has to leave the computer alone. It does not touch the mouse, the keyboard or any viewer it did not start. Every run has settings, caches and an instance name of its own. Its workspace is separate from the app's.
 
 ```powershell
-$env:ICED_BACKEND = $null
-$env:WGPU_BACKEND = $null
-$env:APOCHROMATIC_HIDDEN = $null
-$env:APOCHROMATIC_STARTUP = $null
+cargo build --release --locked --manifest-path tools\bench\Cargo.toml --target-dir (Join-Path $out 'bench')
+$bench = Join-Path $out 'bench\release\apo-bench.exe'
 $pdf = Join-Path $root 'crates\apochromatic\assets\Markup playground.pdf'
 $png = Join-Path $root 'docs\screenshots\book-dark.png'
-python scripts/startup-time.py --runs 8 $before $after
-python scripts/idle-memory.py --runs 6 --idle 8 $before $after
-foreach ($file in $sheet, $pdf, $png) {
-    python scripts/startup-time.py --runs 8 --file $file $before $after
-    python scripts/idle-memory.py --runs 6 --idle 8 --file $file $before $after
-}
-python scripts/idle-memory.py --idle 12 --steps $sheet $pdf $png -- $before $after
+$builds = '--build', "before=$before", '--build', "after=$after"
+$files = '--file', $sheet, '--file', $pdf, '--file', $png
+& $bench paint @builds @files --out "$out\paint"
+& $bench launch @builds --file none @files --out "$out\launch"
+& $bench steps @builds @files --out "$out\steps"
 ```
 
-Record first picture, CPU milliseconds to first picture, private working set, total and peak working sets, commit and memory after closing each document. Report private working set separately from total working set. The launch CPU interval ends at first picture on Windows. The earlier Linux launch benchmark used a full second.
+| Command | What it gives |
+| --- | --- |
+| `paint` | Milliseconds for each frame while a document scrolls, drawn on the CPU, by default at 3840 × 2160 on processors 16 to 19 |
+| `launch` | Time and CPU time to the first picture, then private working set, total and peak working set and commit, all from the same launch |
+| `steps` | What one process holds after each document is opened and closed, and in the tray |
 
+By default the runs are for checking a change. The builds take turns, and a case ends after three to six rounds, once the 95 % interval of the ratio between the builds is within 3 % either way. A `~` marks a difference that may be none. Waits end when the viewer is idle or its memory is flat. Before a release, add `--full` for eight rounds and fixed waits. A run that shared the computer with a compiler is reported as disturbed; `--when-quiet` holds runs back instead.
+
+A flat stretch of memory does not mean that all of it is back. A closed document is freed in steps, and stays flat for up to 4 s at several times what is left in the end. `steps` therefore looks no earlier than 16 s after a close, and waits 20 s with `--full`. After a launch, 2 s and then 1 s of flat memory agreed with a wait of 30 s. Every run is recorded in `histories.csv`; to check another rule, record with `--wait 30` and replay it with `apo-bench settle`.
+
+Record the numbers above for each document. Report private working set separately from total working set. The launch CPU interval ends at first picture on Windows. The earlier Linux launch benchmark used a full second.
 ## Check the GPU under load
 
 Use a visible development viewer with a fresh profile for each run. The example launches one candidate. Use a unique label each time. Exit the test process, including its tray icon if present, before measuring the next configuration. Use copies of documents for editing tests.

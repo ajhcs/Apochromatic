@@ -366,7 +366,7 @@ Memory with a document open did not change: a working set of 202 to 269 MB, of w
 
 Scrolling and zooming the 1,243-page PDF, 4 alternating runs: the median frame takes 6.0 to 6.2 ms in both, and 95 in 100 take less than 7.3 to 11.8 ms after and 7.0 to 10.1 ms before. The slowest single frame of a run was 35 to 59 ms after and 18 to 64 ms before.
 
-Not measured: a first launch after a restart, and the shipped profile. The runs keep their windows hidden: set `APOCHROMATIC_HIDDEN` to an empty folder, and `APOCHROMATIC_STARTUP` to the time in microseconds, to see the steps of a launch. `scripts/startup-time.py` measures launches turn by turn. It opens windows, so run it when nobody is using the computer.
+Not measured: a first launch after a restart, and the shipped profile. The runs keep their windows hidden: set `APOCHROMATIC_HIDDEN` to an empty folder, and `APOCHROMATIC_STARTUP` to the time in microseconds, to see the steps of a launch. `apo-bench launch` in `tools/bench` measures launches turn by turn, on a desktop that is not shown.
 
 ### Memory while idle
 
@@ -396,4 +396,4 @@ One process opened these in turn, a single run, and "before" had others in betwe
 * **Threads and fonts shared between documents** are let go 2 s after the last one closes.
 * **What is left lies scattered over the heap**, and no process can clean that up from within. So an app that has only its icon in the tray left, 10 s after a document closed, starts a fresh process and ends. That one takes 2.5 MB. `crates/apochromatic/src/successor.rs` tells how no file gets lost on the way.
 
-`scripts/idle-memory.py` measures all this without showing a window; give it `--idle 12` or more with `--steps`, whose last line is the fresh process in the tray. Not measured: AMD and Intel graphics, and the shipped profile.
+`apo-bench launch` and `apo-bench steps` in `tools/bench` measure all this without showing a window; the last line of `steps` is the fresh process in the tray. Not measured: AMD and Intel graphics, and the shipped profile.

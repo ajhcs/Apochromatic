@@ -3,7 +3,7 @@
 //! Set `APOCHROMATIC_STARTUP` to the time of the launch, in microseconds
 //! since 1970, and each step is written to standard error with the
 //! milliseconds since then. Without it nothing is logged, and a step costs
-//! one check of a number. `scripts/startup-time.py` launches the app this
+//! one check of a number. `apo-bench` in `tools/bench` launches the app this
 //! way and sums many launches up.
 //!
 //! To measure without disturbing whoever uses the computer, set
