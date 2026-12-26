@@ -46,3 +46,63 @@ fn reclaim_large_allocations_without_churn_on_small_resizes() {
     assert!(!should_shrink(large, 0));
     assert!(should_shrink(u64::MAX, normal));
 }
+
+#[cfg(target_os = "linux")]
+mod linux {
+    use iced::advanced::graphics::render_budget::hardware_possible;
+    use std::fs::{self, Permissions};
+    use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn no_device_or_unrelated_nodes_do_not_start_the_driver() {
+        let dev = tempfile::tempdir().unwrap();
+        assert!(!hardware_possible(dev.path()));
+        let dri = dev.path().join("dri");
+        fs::create_dir(&dri).unwrap();
+        for name in [
+            "renderD",
+            "renderD1.bak",
+            "card",
+            "card0-HDMI-A-1",
+            "controlD64",
+        ] {
+            fs::write(dri.join(name), []).unwrap();
+        }
+        fs::write(dev.path().join("nvidiactl"), []).unwrap();
+        assert!(!hardware_possible(dev.path()));
+    }
+
+    #[test]
+    fn read_only_device_does_not_hide_an_accessible_second_gpu() {
+        let dev = tempfile::tempdir().unwrap();
+        let dri = dev.path().join("dri");
+        fs::create_dir(&dri).unwrap();
+        let first = dri.join("renderD128");
+        fs::write(&first, []).unwrap();
+        fs::set_permissions(&first, Permissions::from_mode(0o400)).unwrap();
+        // A privileged test runner may have DAC override.
+        if fs::OpenOptions::new().write(true).open(&first).is_err() {
+            assert!(!hardware_possible(dev.path()));
+        }
+        fs::write(dri.join("renderD130"), []).unwrap();
+        assert!(hardware_possible(dev.path()));
+    }
+
+    #[test]
+    fn primary_and_non_drm_device_paths_allow_normal_validation() {
+        for name in ["dri/card0", "nvidia1", "dxg", "mali0", "kgsl-3d0"] {
+            let dev = tempfile::tempdir().unwrap();
+            fs::create_dir(dev.path().join("dri")).unwrap();
+            fs::write(dev.path().join(name), []).unwrap();
+            assert!(hardware_possible(dev.path()), "{name}");
+        }
+    }
+
+    #[test]
+    fn inconclusive_enumeration_defers_to_the_driver() {
+        let dev = tempfile::tempdir().unwrap();
+        // ENOTDIR is a scan error distinct from an absent directory.
+        fs::write(dev.path().join("dri"), []).unwrap();
+        assert!(hardware_possible(dev.path()));
+    }
+}

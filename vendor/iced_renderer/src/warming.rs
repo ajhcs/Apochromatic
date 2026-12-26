@@ -141,6 +141,18 @@ impl<A: graphics::Compositor + Send + 'static> Warming<A> {
         let (sender, receiver) = mpsc::channel();
         let make = move || {
             drop(leaving);
+            // Apochromatic: even enumerating CPU adapters can load LLVM.
+            // Only automatic handoffs use this worker. An explicit wgpu
+            // selection still goes straight to the requested backend.
+            #[cfg(target_os = "linux")]
+            if !graphics::render_budget::hardware_possible(std::path::Path::new("/dev")) {
+                log::info!(target: "startup", "no accessible GPU device; skipping driver");
+                let _ = sender.send(Err(Error::BackendError(
+                    "no accessible GPU device".into(),
+                )));
+                shell.request_redraw();
+                return;
+            }
             if cfg!(windows) {
                 thread::sleep(DRIVER_LATER);
             }

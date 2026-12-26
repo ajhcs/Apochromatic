@@ -170,6 +170,13 @@ A static document can remain on the CPU indefinitely. The window switches
 once the new renderer holds its pictures. The last user releases the
 compositor. Failed hardware requests leave the software renderer active.
 
+On Linux the graphics worker checks for a device the current process can
+read and write before loading the graphics libraries. The check in
+`iced_graphics/src/render_budget.rs` uses rustix to account for effective
+credentials and ACLs. An inconclusive scan still allows driver validation.
+This check applies only to automatic acceleration. Explicit wgpu selection
+continues to support software adapters and unusual device layouts.
+
 **Updating:** drop the copy if iced comes to do this itself.
 
 ## iced_tiny_skia 0.14.1
