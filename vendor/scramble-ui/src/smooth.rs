@@ -3,7 +3,7 @@
 //! into a short eased glide of pixel scrolls, as a touchpad sends, so every
 //! scrollable under it moves smoothly.
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
@@ -21,6 +21,9 @@ const LINE: f32 = 60.0;
 const TAU: f32 = 0.06;
 /// Frames longer than this (a stall) are cut short.
 const LONGEST_FRAME: f32 = 0.1;
+/// How long after the last wheel turn or key a frame still counts as part of
+/// scrolling or zooming.
+const SCROLLS: Duration = Duration::from_millis(500);
 
 pub struct Smooth<'a, Message> {
     content: Element<'a, Message>,
@@ -28,8 +31,9 @@ pub struct Smooth<'a, Message> {
 }
 
 /// `content`, with mouse wheel scrolling inside it made smooth. `on_gpu` has
-/// its window drawn by the graphics card as soon as that is ready, which
-/// takes far more memory than drawing a window that hardly changes without.
+/// its window drawn by the graphics card once scrolling or zooming is slow
+/// without. That takes far more memory, so a window that hardly changes, or
+/// is quick to draw, never asks for it.
 pub fn smooth<'a, Message: 'a>(
     content: impl Into<Element<'a, Message>>,
     on_gpu: bool,
@@ -48,6 +52,28 @@ struct State {
     at: Point,
     last: Option<Instant>,
     modifiers: keyboard::Modifiers,
+    /// When the user last scrolled or zoomed.
+    scrolled: Option<Instant>,
+}
+
+/// Whether a key scrolls or zooms a document.
+fn scrolls(key: &keyboard::Key, modifiers: keyboard::Modifiers) -> bool {
+    use keyboard::key::Named;
+    match key.as_ref() {
+        keyboard::Key::Named(
+            Named::ArrowUp
+            | Named::ArrowDown
+            | Named::ArrowLeft
+            | Named::ArrowRight
+            | Named::PageUp
+            | Named::PageDown
+            | Named::Home
+            | Named::End
+            | Named::Space,
+        ) => true,
+        keyboard::Key::Character("+" | "=" | "-" | "0") => modifiers.command(),
+        _ => false,
+    }
 }
 
 /// Adds `add` to a remaining distance on one axis, starting over when the
@@ -122,6 +148,15 @@ impl<'a, Message: 'a> Widget<Message, Theme, iced::Renderer> for Smooth<'a, Mess
         viewport: &Rectangle,
     ) {
         let state = tree.state.downcast_mut::<State>();
+        if match event {
+            Event::Mouse(mouse::Event::WheelScrolled { .. }) => true,
+            Event::Keyboard(keyboard::Event::KeyPressed { key, modifiers, .. }) => {
+                scrolls(key, *modifiers)
+            }
+            _ => false,
+        } {
+            state.scrolled = Some(Instant::now());
+        }
         match event {
             Event::Keyboard(keyboard::Event::ModifiersChanged(modifiers)) => {
                 state.modifiers = *modifiers;
@@ -216,7 +251,8 @@ impl<'a, Message: 'a> Widget<Message, Theme, iced::Renderer> for Smooth<'a, Mess
         viewport: &Rectangle,
     ) {
         if self.on_gpu {
-            renderer.want_primary();
+            let scrolled = tree.state.downcast_ref::<State>().scrolled;
+            renderer.want_primary(scrolled.is_some_and(|at| at.elapsed() < SCROLLS));
         }
         self.content.as_widget().draw(
             &tree.children[0],
@@ -266,7 +302,17 @@ impl<'a, Message: 'a> Widget<Message, Theme, iced::Renderer> for Smooth<'a, Mess
 
 #[cfg(test)]
 mod tests {
-    use super::gather;
+    use super::{gather, scrolls};
+    use iced::keyboard::{Key, Modifiers, key::Named};
+
+    #[test]
+    fn typing_is_not_scrolling_and_zooming_needs_ctrl() {
+        let plus = Key::Character("+".into());
+        assert!(scrolls(&plus, Modifiers::COMMAND));
+        assert!(!scrolls(&plus, Modifiers::empty()));
+        assert!(scrolls(&Key::Named(Named::PageDown), Modifiers::empty()));
+        assert!(!scrolls(&Key::Character("a".into()), Modifiers::COMMAND));
+    }
 
     #[test]
     fn notches_add_up_and_a_turn_back_starts_over() {

@@ -15,19 +15,73 @@ use std::fmt;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// How long closing the app waits for a driver that is still loading: to
 /// end the process in the middle of that can hang it.
 const DRIVER_TIME: Duration = Duration::from_secs(3);
 
-/// How long the driver waits before it loads. Windows lets one thread at a
-/// time load libraries, and drivers bring dozens: the window's own thread
-/// could be stuck behind them for 70 ms before it drew anything.
-const DRIVER_LATER: Duration = Duration::from_millis(150);
-
 /// The window a surface was made for, to make another one.
 pub type SharedWindow = Arc<dyn Window>;
+
+/// The time between two pictures of the display a window is on. It is asked
+/// for again now and then, as the window can move to another one.
+#[derive(Debug, Default)]
+pub struct Refresh(Option<(Instant, Option<Duration>)>);
+
+impl Refresh {
+    const KEPT: Duration = Duration::from_secs(1);
+
+    /// `None` where it is not known, or where the system paces frames.
+    pub fn of(&mut self, window: &SharedWindow, now: Instant) -> Option<Duration> {
+        match self.0 {
+            Some((asked, refresh)) if now.duration_since(asked) < Self::KEPT => refresh,
+            _ => {
+                let refresh = refresh(window);
+                self.0 = Some((now, refresh));
+                refresh
+            }
+        }
+    }
+}
+
+#[cfg(windows)]
+#[allow(unsafe_code)]
+fn refresh(window: &SharedWindow) -> Option<Duration> {
+    use raw_window_handle::RawWindowHandle;
+    use windows_sys::Win32::Graphics::Gdi::{
+        DEVMODEW, ENUM_CURRENT_SETTINGS, EnumDisplaySettingsW, GetMonitorInfoW,
+        MONITOR_DEFAULTTONEAREST, MONITORINFOEXW, MonitorFromWindow,
+    };
+
+    let RawWindowHandle::Win32(handle) = window.window_handle().ok()?.as_raw() else {
+        return None;
+    };
+    // SAFETY: plain data that is valid when zeroed, with the sizes Windows
+    // asks for, passed to calls that write no more than that.
+    let hertz = unsafe {
+        let monitor = MonitorFromWindow(handle.hwnd.get() as _, MONITOR_DEFAULTTONEAREST);
+        let mut info: MONITORINFOEXW = std::mem::zeroed();
+        info.monitorInfo.cbSize = size_of::<MONITORINFOEXW>() as u32;
+        let mut mode: DEVMODEW = std::mem::zeroed();
+        mode.dmSize = size_of::<DEVMODEW>() as u16;
+        let known = GetMonitorInfoW(monitor, (&raw mut info).cast()) != 0
+            && EnumDisplaySettingsW(info.szDevice.as_ptr(), ENUM_CURRENT_SETTINGS, &mut mode) != 0;
+        if known { mode.dmDisplayFrequency } else { 0 }
+    };
+    Some(interval(hertz))
+}
+
+#[cfg(not(windows))]
+fn refresh(_window: &SharedWindow) -> Option<Duration> {
+    None
+}
+
+/// Windows gives 0 or 1 for a display that does not say its rate.
+#[cfg(any(windows, test))]
+fn interval(hertz: u32) -> Duration {
+    Duration::from_secs(1) / if hertz > 1 { hertz } else { 60 }
+}
 
 /// The primary compositor, as far as it got.
 #[derive(Debug)]
@@ -152,9 +206,6 @@ impl<A: graphics::Compositor + Send + 'static> Warming<A> {
                 )));
                 shell.request_redraw();
                 return;
-            }
-            if cfg!(windows) {
-                thread::sleep(DRIVER_LATER);
             }
             log::info!(target: "startup", "requesting hardware acceleration");
             let compositor = A::with_backend(
@@ -388,6 +439,13 @@ mod tests {
         assert!(!*locked(&gone), "the window waited for the driver");
         drop(gpu);
         assert!(*locked(&gone));
+    }
+
+    #[test]
+    fn a_display_without_a_rate_counts_as_60_hz() {
+        assert_eq!(interval(165), Duration::from_secs(1) / 165);
+        assert_eq!(interval(0), interval(60));
+        assert_eq!(interval(1), interval(60));
     }
 
     #[test]

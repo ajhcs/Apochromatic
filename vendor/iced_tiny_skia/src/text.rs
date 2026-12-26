@@ -1,6 +1,7 @@
 use crate::core::alignment;
 use crate::core::text::{Alignment, Shaping};
 use crate::core::{Color, Font, Pixels, Point, Rectangle, Transformation};
+use crate::engine::ClipMask;
 use crate::graphics::text::cache::{self, Cache};
 use crate::graphics::text::editor;
 use crate::graphics::text::font_system;
@@ -102,7 +103,8 @@ impl Pipeline {
         align_y: alignment::Vertical,
         shaping: Shaping,
         pixels: &mut tiny_skia::PixmapMut<'_>,
-        clip_mask: Option<&tiny_skia::Mask>,
+        clip_mask: &mut ClipMask,
+        clip_bounds: Rectangle,
         transformation: Transformation,
     ) {
         let line_height = f32::from(line_height);
@@ -137,6 +139,21 @@ impl Pipeline {
             alignment::Vertical::Top => bounds.y,
             alignment::Vertical::Center => bounds.y - height / 2.0,
             alignment::Vertical::Bottom => bounds.y - height,
+        };
+
+        // Apochromatic: how far the text reaches is known only here.
+        let physical_bounds =
+            Rectangle::new(Point::new(x, y), entry.min_bounds) * transformation;
+
+        if !clip_bounds.intersects(&physical_bounds) {
+            return;
+        }
+
+        let clip_mask = if physical_bounds.is_within(&clip_bounds) {
+            None
+        } else {
+            clip_mask.adjust(clip_bounds);
+            Some(clip_mask.get())
         };
 
         draw(

@@ -8,7 +8,7 @@ use crate::core::{
 };
 use crate::graphics::compositor;
 use crate::graphics::mesh;
-use crate::graphics::render_budget::Demand;
+use crate::graphics::render_budget::{Demand, Pace};
 use crate::graphics::text;
 use crate::graphics::{self, Shell};
 use crate::warming::{self, Gpu, Held, Moving, Pictures, SharedWindow, Start};
@@ -39,17 +39,22 @@ pub struct Software<A, B> {
     pictures: Option<Pictures>,
     moving: Option<Box<Moving<A>>>,
     wants_primary: bool,
+    scrolls: bool,
     demand: Demand,
+    pace: Pace,
+    refresh: warming::Refresh,
     /// Counts this window as a user of the primary compositor.
     waiting: Option<Arc<()>>,
 }
 
 impl<A, B> Renderer<A, B> {
     /// Apochromatic: this frame is eligible for hardware acceleration.
-    /// Only sustained software painting costs trigger a handoff.
-    pub fn want_primary(&mut self) {
+    /// Only sustained software painting costs trigger a handoff, or a single
+    /// slow frame while the user `scrolls` or zooms.
+    pub fn want_primary(&mut self, scrolls: bool) {
         if let Self::Secondary(software) = self {
             software.wants_primary = true;
+            software.scrolls = scrolls;
         }
     }
 }
@@ -61,7 +66,10 @@ impl<A, B> Software<A, B> {
             pictures: may_move.then(Pictures::default),
             moving: None,
             wants_primary: false,
+            scrolls: false,
             demand: Demand::default(),
+            pace: Pace::default(),
+            refresh: warming::Refresh::default(),
             waiting: None,
         }
     }
@@ -108,6 +116,7 @@ where
             && let Some(pictures) = &mut software.pictures
         {
             software.wants_primary = false;
+            software.scrolls = false;
             pictures.reset();
         }
         delegate!(self, renderer, renderer.reset(new_bounds));
@@ -688,10 +697,15 @@ where
                 on_pre_present,
             ),
             (
-                Self::Secondary(compositor) | Self::Paired(compositor, ..),
+                this,
                 Renderer::Secondary(software),
-                Surface::Secondary(surface, _),
+                Surface::Secondary(surface, window),
             ) => {
+                let (compositor, pair) = match this {
+                    Self::Secondary(compositor) => (compositor, None),
+                    Self::Paired(compositor, pair) => (compositor, Some(pair)),
+                    Self::Primary(_) => unreachable!(),
+                };
                 let start = (software.wants_primary && software.pictures.is_some())
                     .then(Instant::now);
                 let result = compositor.present(
@@ -701,10 +715,28 @@ where
                     background_color,
                     on_pre_present,
                 );
+                let now = Instant::now();
                 if let Some(start) = start.filter(|_| result.is_ok()) {
-                    software.demand.record(start, Instant::now());
+                    // The next frame may be long in coming, so the driver
+                    // starts here and not when that is drawn.
+                    if software.demand.record(start, now)
+                        && software.scrolls
+                        && software.waiting.is_none()
+                        && let Some(pair) = pair
+                    {
+                        software.waiting = Some(pair.in_use.clone());
+                        pair.gpu.wake(&pair.start, window.clone());
+                    }
                 } else {
                     software.demand = Demand::default();
+                }
+                if result.is_ok()
+                    && let Some(refresh) = software.refresh.of(window, now)
+                {
+                    let wait = software.pace.after(now, refresh);
+                    if !wait.is_zero() {
+                        std::thread::sleep(wait);
+                    }
                 }
                 result
             }

@@ -1,5 +1,5 @@
 //! Behavior shared by the vendored renderers used in the desktop build.
-use iced::advanced::graphics::render_budget::{Demand, should_shrink};
+use iced::advanced::graphics::render_budget::{Demand, Pace, should_shrink};
 use std::time::{Duration, Instant};
 
 fn frame(demand: &mut Demand, start: Instant, cost_ms: u64) -> Instant {
@@ -31,6 +31,42 @@ fn one_off_paints_and_fast_redraws_do_not_load_the_driver() {
     for cost in [80, 7, 9, 9, 9, 1, 7, 7, 7, 7] {
         now = frame(&mut demand, now, cost);
         assert!(!demand.ready(now));
+    }
+}
+
+#[test]
+fn a_frame_that_changes_nothing_does_not_reset_the_count() {
+    let mut demand = Demand::default();
+    let mut now = Instant::now();
+    for cost in [9, 0, 9, 0, 0, 9, 0, 9] {
+        assert!(!demand.ready(now));
+        let start = now;
+        now = start + Duration::from_millis(cost);
+        assert_eq!(demand.record(start, now), cost == 9);
+    }
+    assert!(demand.ready(now));
+}
+
+#[test]
+fn software_animations_keep_to_the_display() {
+    let refresh = Duration::from_millis(6);
+    let start = Instant::now();
+    let (mut pace, mut now, mut frames) = (Pace::default(), start, 0);
+    // The few frames of a document that opens are not held up.
+    for _ in 0..6 {
+        now += Duration::from_micros(200);
+        assert_eq!(pace.after(now, refresh), Duration::ZERO);
+    }
+    while now < start + Duration::from_millis(600) {
+        now += Duration::from_micros(200);
+        now += pace.after(now, refresh);
+        frames += 1;
+    }
+    assert!((99..=101).contains(&frames), "{frames} frames");
+    // One on its own, and frames slower than the display, wait for nothing.
+    for _ in 0..3 {
+        now += Duration::from_millis(20);
+        assert_eq!(pace.after(now, refresh), Duration::ZERO);
     }
 }
 

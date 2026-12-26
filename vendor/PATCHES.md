@@ -164,11 +164,19 @@ Windows and Linux (X11 and Wayland) start each window with Tiny Skia
 when the user leaves `ICED_BACKEND` unset. Document widgets mark a frame
 eligible for acceleration with `Renderer::want_primary`. The paired
 compositor in `src/fallback.rs` measures software presentation per window.
-Four consecutive paints of at least 8 ms with gaps of at most 80 ms allow
-the next active frame to start the graphics thread in `src/warming.rs`.
-A static document can remain on the CPU indefinitely. The window switches
+One paint of at least 8 ms starts the graphics thread in `src/warming.rs` at
+once while the user scrolls or zooms, which `scramble-ui/src/smooth.rs`
+reports. Without that it takes four consecutive ones with gaps of at most
+80 ms. Frames that change nothing are not counted. A static document, or one
+that is quick to paint, can remain on the CPU indefinitely. The window switches
 once the new renderer holds its pictures. The last user releases the
 compositor. Failed hardware requests leave the software renderer active.
+
+On Windows, software frames that follow each other are kept to the refresh
+rate of the window's display (`Pace` in `iced_graphics/src/render_budget.rs`).
+Presenting on the CPU does not wait for the display, so a glide drew
+thousands of frames a second and kept a core busy. The first six in a row
+go unpaced, as waiting while a document opens held up its pages.
 
 On Linux the graphics worker checks for a device the current process can
 read and write before loading the graphics libraries. The check in
@@ -188,6 +196,9 @@ The crates.io release with these changes, marked `Apochromatic:` in the source:
 - `src/engine.rs`: a shadow is worked out only for the part being drawn and
   not under an opaque quad. It used to be drawn over the whole window for
   each damaged part, which left dark rectangles over PDF pages.
+- `src/engine.rs`, `src/text.rs`: text drawn with `fill_text` is cut off at
+  its clip bounds, as on the GPU. The last row of a sheet reached over the
+  bar below. Raw text sets the clip mask it uses.
 - `src/blit.rs` (new), `src/raster.rs`: upright, opaque pictures go to whole
   pixels as on the GPU, on several threads.
 - `src/engine.rs`: that shadow is worked out only around what the quad covers,

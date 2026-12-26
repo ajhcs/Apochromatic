@@ -443,18 +443,10 @@ impl Engine {
                 shaping,
                 clip_bounds: local_clip_bounds,
             } => {
-                let physical_bounds = *local_clip_bounds * transformation;
-
-                if !clip_bounds.intersects(&physical_bounds) {
+                let Some(clip_bounds) = clip_bounds
+                    .intersection(&(*local_clip_bounds * transformation))
+                else {
                     return;
-                }
-
-                let clip_mask = match physical_bounds.is_within(&clip_bounds) {
-                    true => None,
-                    false => {
-                        clip_mask.adjust(clip_bounds);
-                        Some(clip_mask.get())
-                    }
                 };
 
                 self.text_pipeline.draw_cached(
@@ -469,6 +461,7 @@ impl Engine {
                     *shaping,
                     pixels,
                     clip_mask,
+                    clip_bounds,
                     transformation,
                 );
             }
@@ -495,8 +488,13 @@ impl Engine {
                     return;
                 }
 
-                let clip_mask = (!physical_bounds.is_within(&clip_bounds))
-                    .then_some(clip_mask.get());
+                // Apochromatic: a text before may have narrowed the mask.
+                let clip_mask = if physical_bounds.is_within(&clip_bounds) {
+                    None
+                } else {
+                    clip_mask.adjust(clip_bounds);
+                    Some(clip_mask.get())
+                };
 
                 self.text_pipeline.draw_raw(
                     &buffer,
@@ -1089,7 +1087,7 @@ impl ClipMask {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::core::{Border, Shadow};
+    use crate::core::{Border, Point, Shadow};
 
     const SIZE: u32 = 160;
 
@@ -1228,6 +1226,65 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_text_stays_inside_its_clip_bounds() {
+        let window = Rectangle::with_size(Size::new(SIZE as f32, SIZE as f32));
+        // As a row of a sheet cut off by the bar below.
+        let clip = Rectangle {
+            x: 20.0,
+            y: 20.0,
+            width: 60.0,
+            height: 12.0,
+        };
+        let drawn = |clip_bounds| {
+            let mut map = tiny_skia::Pixmap::new(SIZE, SIZE).unwrap();
+            map.fill(tiny_skia::Color::WHITE);
+            let mut mask = ClipMask::new(SIZE, SIZE).unwrap();
+            mask.adjust(window);
+            Engine::new().draw_text(
+                &Text::Cached {
+                    content: "MMMMMMMM".to_owned(),
+                    bounds: Rectangle {
+                        x: 20.0,
+                        y: 20.0,
+                        width: 400.0,
+                        height: 30.0,
+                    },
+                    color: Color::BLACK,
+                    size: 24.0.into(),
+                    line_height: 30.0.into(),
+                    font: crate::core::Font::DEFAULT,
+                    align_x: crate::core::text::Alignment::Left,
+                    align_y: crate::core::alignment::Vertical::Top,
+                    shaping: crate::core::text::Shaping::Advanced,
+                    clip_bounds,
+                },
+                Transformation::IDENTITY,
+                &mut map.as_mut(),
+                &mut mask,
+                window,
+            );
+            map
+        };
+        let whole = drawn(window);
+        let cut = drawn(clip);
+        let (mut inside, mut outside) = (0, 0);
+        for (at, (a, b)) in whole.pixels().iter().zip(cut.pixels()).enumerate() {
+            let point = Point::new(
+                (at % SIZE as usize) as f32 + 0.5,
+                (at / SIZE as usize) as f32 + 0.5,
+            );
+            if clip.contains(point) {
+                assert_eq!(a, b, "{point:?}");
+                inside += u32::from(a.red() < 255);
+            } else {
+                assert_eq!(b.red(), 255, "{point:?}");
+                outside += u32::from(a.red() < 255);
+            }
+        }
+        assert!(inside > 0 && outside > 0, "{inside} {outside}");
     }
 
     #[test]
