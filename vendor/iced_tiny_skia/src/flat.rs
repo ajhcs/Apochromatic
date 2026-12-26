@@ -1,8 +1,16 @@
-//! Apochromatic: drawing pictures of whole pixels, such as glyphs, without
-//! tiny-skia's own way, which is made for much more than that.
+//! Apochromatic: plain upright rectangles, which is most of what fills a
+//! window, without a path for each.
+//!
+//! Every pixel gets the very color tiny-skia gives it. That looks at each
+//! pixel in 4 by 4 places and mixes with whole numbers, which is as easily
+//! done here for a rectangle, as all rows but the first and the last are the
+//! same.
 use crate::core::Rectangle;
 #[cfg(test)]
 use crate::reference;
+
+/// Sizes tiny-skia draws in one piece. Larger ones it cuts up.
+const LARGEST: u32 = 8191;
 
 /// Whole pixels, up to but without `right` and `bottom`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -77,6 +85,184 @@ impl Area {
 fn seen(left: f32, top: f32, right: f32, bottom: f32) -> bool {
     const NEARLY_ZERO: f32 = 1.0 / 4096.0;
     right - left > NEARLY_ZERO && bottom - top > NEARLY_ZERO
+}
+
+/// A rectangle of one color.
+#[derive(Debug, Clone, Copy)]
+pub struct Flat {
+    /// The edges, in quarters of a pixel.
+    left: usize,
+    top: usize,
+    right: usize,
+    bottom: usize,
+    /// Nothing is drawn outside.
+    clip: Area,
+    /// Premultiplied, in the order the pixels have.
+    color: [u8; 4],
+    /// Opaque and not clipped, for which tiny-skia mixes soft edges in
+    /// another way, a shade apart.
+    replaces: bool,
+}
+
+impl Flat {
+    /// `edges` are the left, top, right and bottom ones. With a `clip` only
+    /// what it lets through is drawn. None if tiny-skia has to draw it.
+    pub fn new(
+        [left, top, right, bottom]: [f32; 4],
+        color: tiny_skia::Color,
+        clip: Option<Rectangle>,
+        window: Area,
+    ) -> Option<Self> {
+        let whole = left <= right && top <= bottom;
+        let largest = window.right.max(window.bottom);
+        if !whole || largest > LARGEST as usize {
+            return None;
+        }
+        let quarter = |edge: f32, end: usize| {
+            ((edge.clamp(0.0, end as f32) * 256.0) as usize + 32) >> 6
+        };
+        let clipped = clip.is_some();
+        let clip = clip.map_or(window, |clip| Area::clip(clip, window));
+        let color_u8 = color.premultiply().to_color_u8();
+        let drawn = seen(left, top, right, bottom) && color_u8.alpha() > 0;
+        Some(Self {
+            left: quarter(left, window.right),
+            top: quarter(top, window.bottom),
+            right: quarter(right, window.right),
+            bottom: quarter(bottom, window.bottom),
+            clip: if drawn { clip } else { Area::default() },
+            color: bytemuck::cast(color_u8),
+            replaces: color.is_opaque() && !clipped,
+        })
+    }
+
+    /// Sets all pixels of `area`, whatever the color.
+    pub fn ground(area: Area, color: tiny_skia::Color) -> Self {
+        Self {
+            left: area.left * 4,
+            top: area.top * 4,
+            right: area.right * 4,
+            bottom: area.bottom * 4,
+            clip: area,
+            color: bytemuck::cast(color.premultiply().to_color_u8()),
+            replaces: true,
+        }
+    }
+
+    /// Draws all of it that `clip` lets through.
+    pub fn draw(&self, pixels: &mut tiny_skia::PixmapMut<'_>) {
+        let width = pixels.width() as usize;
+        let words: &mut [u32] = bytemuck::cast_slice_mut(pixels.data_mut());
+        let from = self.clip.top.max(self.top / 4);
+        let to = self.clip.bottom.min(self.bottom.div_ceil(4));
+        let mut row = from;
+        while row < to {
+            // How many of the four lines of places in this row it covers,
+            // of which the last counts one less.
+            let (first, end) =
+                (self.top.max(row * 4), self.bottom.min(row * 4 + 4));
+            let lines = end.saturating_sub(first);
+            let last = usize::from(end == row * 4 + 4);
+            let next = if lines == 4 {
+                to.min((self.bottom / 4).max(row + 1))
+            } else {
+                row + 1
+            };
+            if lines > 0 {
+                let rows = &mut words[row * width..next * width];
+                self.draw_alike(rows, width, lines, last);
+            }
+            row = next;
+        }
+    }
+
+    /// Draws rows that are covered alike.
+    fn draw_alike(
+        &self,
+        rows: &mut [u32],
+        width: usize,
+        lines: usize,
+        last: usize,
+    ) {
+        let (first, end) = (self.left.div_ceil(4), self.right / 4);
+        let edge = |covered| lines * covered * 16;
+        let full = lines * 64 - last;
+        let spans = if first > end {
+            // Inside one pixel.
+            [
+                (end, first, edge(self.right - self.left)),
+                (0, 0, 0),
+                (0, 0, 0),
+            ]
+        } else {
+            [
+                (self.left / 4, first, edge(first * 4 - self.left)),
+                (first, end, full),
+                (end, self.right.div_ceil(4), edge(self.right - end * 4)),
+            ]
+        };
+        for (left, right, share) in spans {
+            let left = left.max(self.clip.left);
+            let right = right.min(self.clip.right);
+            if left >= right || share == 0 {
+                continue;
+            }
+            let mix = self.mix(share as u16);
+            for row in rows.chunks_exact_mut(width) {
+                mix.draw(&mut row[left..right]);
+            }
+        }
+    }
+
+    /// How a pixel of which `share` of 255 is covered changes.
+    fn mix(&self, share: u16) -> Mix {
+        let color = self.color.map(u16::from);
+        if self.replaces && share < 255 {
+            return Mix {
+                add: color.map(|part| part * share + 255),
+                keep: 255 - share,
+            };
+        }
+        let color = color.map(|part| (part * share + 255) >> 8);
+        Mix {
+            add: color.map(|part| part * 256 + 255),
+            keep: 255 - color[3],
+        }
+    }
+}
+
+/// Each part of a pixel times `keep` plus its own of `add`, of 256. That
+/// never exceeds 16 bits, as no part of a color is above its opacity.
+struct Mix {
+    add: [u16; 4],
+    keep: u16,
+}
+
+impl Mix {
+    #[inline]
+    fn draw(&self, row: &mut [u32]) {
+        if self.keep == 0 {
+            row.fill(bytemuck::cast(self.add.map(|part| (part >> 8) as u8)));
+            return;
+        }
+        let mix = |pixel: &mut [u8]| {
+            for (part, add) in pixel.iter_mut().zip(self.add) {
+                *part = ((u16::from(*part) * self.keep + add) >> 8) as u8;
+            }
+        };
+        let [a, b, c, d] = self.add;
+        let adds = [a, b, c, d, a, b, c, d, a, b, c, d, a, b, c, d];
+        let mut fours = row.chunks_exact_mut(4);
+        for four in &mut fours {
+            let four: &mut [u8] = bytemuck::cast_slice_mut(four);
+            for (part, add) in four.iter_mut().zip(adds) {
+                *part = ((u16::from(*part) * self.keep + add) >> 8) as u8;
+            }
+        }
+        for pixel in fours.into_remainder() {
+            mix(bytemuck::bytes_of_mut(pixel));
+        }
+    }
 }
 
 /// Draws premultiplied pixels, such as those of a glyph, with their corner

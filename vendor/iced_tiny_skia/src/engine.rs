@@ -3,7 +3,7 @@ use crate::core::renderer::Quad;
 use crate::core::{
     Background, Color, Gradient, Rectangle, Size, Transformation, Vector,
 };
-use crate::flat::Area;
+use crate::flat::{Area, Flat};
 use crate::graphics::{Image, Text};
 use crate::reference;
 use crate::text;
@@ -155,20 +155,12 @@ impl Engine {
             }
         }
 
-        // Apochromatic: a plain rectangle, such as the ground of a window.
-        if let Background::Color(color) = background
-            && color.a >= 1.0
-            && fill_border_radius == [0.0; 4]
-            && !reference::on()
-            && fill_plain(
-                physical_bounds,
-                into_color(*color),
-                pixels,
-                clipped.then(|| clip_mask.get(clip_bounds, physical_bounds)),
-                clip_bounds,
-            )
+        // Apochromatic: nearly every quad is a plain rectangle.
+        let window = Area::of(pixels);
+        if let Some(flat) =
+            as_flat(quad, background, transformation, window, clip_bounds)
         {
-            // Filled.
+            flat.draw(pixels);
         } else {
             pixels.fill_path(
                 &rounded_rectangle(quad.bounds, fill_border_radius),
@@ -712,75 +704,36 @@ fn around(
     .filter(|part| part.width > 0 && part.height > 0)
 }
 
-/// Apochromatic: fills an upright, opaque rectangle by writing its pixels. Only its
-/// edges, which may share a pixel with what is under it, go the way of a
-/// path. Says whether it did; a small one is not worth it.
-fn fill_plain(
-    bounds: Rectangle,
-    color: tiny_skia::Color,
-    pixels: &mut tiny_skia::PixmapMut<'_>,
-    clip_mask: Option<&tiny_skia::Mask>,
+/// Apochromatic: a quad as a plain rectangle, if its inside is one. The
+/// transformation only scales, as for all quads.
+fn as_flat(
+    quad: &Quad,
+    background: &Background,
+    transformation: Transformation,
+    window: Area,
     clip_bounds: Rectangle,
-) -> bool {
-    const SMALL: usize = 4096;
-
-    let target = Rectangle {
-        x: 0.0,
-        y: 0.0,
-        width: pixels.width() as f32,
-        height: pixels.height() as f32,
+) -> Option<Flat> {
+    let Background::Color(color) = background else {
+        return None;
     };
-    let Some(drawn) = bounds
-        .intersection(&clip_bounds)
-        .and_then(|drawn| drawn.intersection(&target))
-    else {
-        return false;
-    };
-    // A pixel further in than need be, as the clip rounds its own way.
-    let x0 = drawn.x.ceil() as usize + 1;
-    let y0 = drawn.y.ceil() as usize + 1;
-    let x1 = ((drawn.x + drawn.width).floor() as usize).saturating_sub(1);
-    let y1 = ((drawn.y + drawn.height).floor() as usize).saturating_sub(1);
-    if x1 <= x0 || y1 <= y0 || (x1 - x0) * (y1 - y0) < SMALL {
-        return false;
+    let bounds = quad.bounds;
+    let sharp = <[f32; 4]>::from(quad.border.radius) == [0.0; 4];
+    if !sharp || reference::on() {
+        return None;
     }
-
-    let stride = pixels.width() as usize;
-    let solid: u32 = bytemuck::cast(color.premultiply().to_color_u8());
-    let words: &mut [u32] = bytemuck::cast_slice_mut(pixels.data_mut());
-    for row in words[y0 * stride..y1 * stride].chunks_exact_mut(stride) {
-        row[x0..x1].fill(solid);
-    }
-
-    // Past the clip, for the mask to cut off.
-    let Some(outer) = bounds.intersection(&clip_bounds.expand(2.0)) else {
-        return true;
-    };
-    let (left, top) = (outer.x, outer.y);
-    let (right, bottom) = (left + outer.width, top + outer.height);
-    let (x0, y0, x1, y1) = (x0 as f32, y0 as f32, x1 as f32, y1 as f32);
-    for (x0, y0, x1, y1) in [
-        (left, top, right, y0),
-        (left, y0, x0, y1),
-        (x1, y0, right, y1),
-        (left, y1, right, bottom),
-    ] {
-        let Some(edge) = tiny_skia::Rect::from_ltrb(x0, y0, x1, y1) else {
-            continue;
-        };
-        pixels.fill_path(
-            &tiny_skia::PathBuilder::from_rect(edge),
-            &tiny_skia::Paint {
-                shader: tiny_skia::Shader::SolidColor(color),
-                anti_alias: true,
-                ..tiny_skia::Paint::default()
-            },
-            tiny_skia::FillRule::EvenOdd,
-            tiny_skia::Transform::identity(),
-            clip_mask,
-        );
-    }
-    true
+    let edges = [
+        bounds.x,
+        bounds.y,
+        bounds.width + bounds.x,
+        bounds.height + bounds.y,
+    ];
+    let clipped = !(bounds * transformation).is_within(&clip_bounds);
+    Flat::new(
+        edges.map(|edge| edge * transformation.scale_factor()),
+        into_color(*color),
+        clipped.then_some(clip_bounds),
+        window,
+    )
 }
 
 /// Apochromatic: the part of a quad that surely hides what is under it: its inside,

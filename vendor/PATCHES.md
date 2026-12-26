@@ -228,6 +228,9 @@ The crates.io release with these changes, marked `Apochromatic:` in the source:
 - `src/reference.rs`, `src/scenes.rs` (new): a test compares random frames,
   drawn with the shortcuts of this copy and by tiny-skia alone. They have to
   be the same to the last bit.
+- `src/flat.rs`, `src/engine.rs`, `src/lib.rs`: a quad without round corners
+  is filled a row at a time, with the coverage and the mixing of tiny-skia
+  worked out once for each of its at most three kinds of columns and rows.
 
 ## winit 0.30.13
 
