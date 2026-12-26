@@ -231,6 +231,8 @@ The crates.io release with these changes, marked `Apochromatic:` in the source:
 - `src/flat.rs`, `src/engine.rs`, `src/lib.rs`: a quad without round corners
   is filled a row at a time, with the coverage and the mixing of tiny-skia
   worked out once for each of its at most three kinds of columns and rows.
+- `src/engine.rs` (`Shade`): rows and pixels of a shadow that are alike are
+  worked out once.
 
 ## winit 0.30.13
 

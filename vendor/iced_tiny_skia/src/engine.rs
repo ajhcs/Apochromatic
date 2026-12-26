@@ -1,7 +1,7 @@
 use crate::Primitive;
 use crate::core::renderer::Quad;
 use crate::core::{
-    Background, Color, Gradient, Rectangle, Size, Transformation, Vector,
+    Background, Color, Gradient, Point, Rectangle, Size, Transformation, Vector,
 };
 use crate::flat::{Area, Flat};
 use crate::graphics::{Image, Text};
@@ -74,9 +74,7 @@ impl Engine {
             } * transformation;
 
             let radii = fill_border_radius
-                .into_iter()
-                .map(|radius| radius * transformation.scale_factor())
-                .collect::<Vec<_>>();
+                .map(|radius| radius * transformation.scale_factor());
             // Apochromatic: only the part being drawn. The rest was drawn before,
             // and a shadow over it once more made it darker each time.
             let shadow_bounds = shadow_bounds
@@ -87,71 +85,9 @@ impl Engine {
             // is nearly all of it for a page of a document.
             let covered = covered_by(quad, background, &fill_border_radius)
                 .map(|covered| covered * transformation);
-            let half_width = physical_bounds.width / 2.0;
-            let half_height = physical_bounds.height / 2.0;
-
+            let cast = Shade::new(quad, physical_bounds, radii, transformation);
             for part in around(shadow_bounds, covered) {
-                let (x, y, width, height) =
-                    (part.x, part.y, part.width, part.height);
-                let colors = (y..y + height)
-                    .flat_map(|y| {
-                        (x..x + width).map(move |x| (x as f32, y as f32))
-                    })
-                    .filter_map(|(x, y)| {
-                        tiny_skia::Size::from_wh(half_width, half_height).map(
-                            |size| {
-                                let shadow_distance = rounded_box_sdf(
-                                    Vector::new(
-                                        x - physical_bounds.position().x
-                                            - (shadow.offset.x
-                                                * transformation
-                                                    .scale_factor())
-                                            - half_width,
-                                        y - physical_bounds.position().y
-                                            - (shadow.offset.y
-                                                * transformation
-                                                    .scale_factor())
-                                            - half_height,
-                                    ),
-                                    size,
-                                    &radii,
-                                )
-                                .max(0.0);
-                                let shadow_alpha = 1.0
-                                    - smoothstep(
-                                        -shadow.blur_radius
-                                            * transformation.scale_factor(),
-                                        shadow.blur_radius
-                                            * transformation.scale_factor(),
-                                        shadow_distance,
-                                    );
-
-                                let mut color = into_color(shadow.color);
-                                color.apply_opacity(shadow_alpha);
-
-                                color.to_color_u8().premultiply()
-                            },
-                        )
-                    })
-                    .collect();
-
-                if let Some(pixmap) = tiny_skia::IntSize::from_wh(width, height)
-                    .and_then(|size| {
-                        tiny_skia::Pixmap::from_vec(
-                            bytemuck::cast_vec(colors),
-                            size,
-                        )
-                    })
-                {
-                    pixels.draw_pixmap(
-                        x as i32,
-                        y as i32,
-                        pixmap.as_ref(),
-                        &tiny_skia::PixmapPaint::default(),
-                        tiny_skia::Transform::default(),
-                        None,
-                    );
-                }
+                cast.draw(part, pixels);
             }
         }
 
@@ -925,28 +861,111 @@ fn arc_to(
     }
 }
 
+/// Apochromatic: the shadow of a quad. Along a side all of its rows, or all
+/// pixels of one, are the same, and worked out once.
+struct Shade {
+    color: Color,
+    corner: Point,
+    offset: Vector,
+    /// Half of its size.
+    half: Vector,
+    radii: [f32; 4],
+    blur: f32,
+}
+
+impl Shade {
+    fn new(
+        quad: &Quad,
+        bounds: Rectangle,
+        radii: [f32; 4],
+        transformation: Transformation,
+    ) -> Self {
+        let scale = transformation.scale_factor();
+        Self {
+            color: quad.shadow.color,
+            corner: bounds.position(),
+            offset: quad.shadow.offset * scale,
+            half: Vector::new(bounds.width / 2.0, bounds.height / 2.0),
+            radii,
+            blur: quad.shadow.blur_radius * scale,
+        }
+    }
+
+    fn draw(
+        &self,
+        part: Rectangle<u32>,
+        pixels: &mut tiny_skia::PixmapMut<'_>,
+    ) {
+        let window = Area::of(pixels);
+        let mut row = vec![0; part.width as usize];
+        let mut last = None;
+        for y in part.y..part.y + part.height {
+            let down = y as f32 - self.corner.y - self.offset.y - self.half.y;
+            // How far it is above or below, for the left and right corners.
+            let [_, _, right, left] = self.radii;
+            let [top_left, top_right, _, _] = self.radii;
+            let radii = if down > 0.0 {
+                [left, right]
+            } else {
+                [top_left, top_right]
+            };
+            let sides = radii.map(|radius| {
+                (radius, beyond(down, self.half.y, radius))
+            });
+            if last != Some(sides) || reference::on() {
+                last = Some(sides);
+                self.shade(part.x, sides, &mut row);
+            }
+            crate::flat::stamp(
+                &row,
+                row.len(),
+                part.x as i32,
+                y as i32,
+                1.0,
+                window,
+                pixels,
+            );
+        }
+    }
+
+    /// One row, given the radius and the distance down on either side.
+    fn shade(&self, x: u32, sides: [(f32, f32); 2], row: &mut [u32]) {
+        let mut last = None;
+        for (x, out) in (x..).zip(row) {
+            let across =
+                x as f32 - self.corner.x - self.offset.x - self.half.x;
+            let (radius, y) = sides[usize::from(across > 0.0)];
+            let x = beyond(across, self.half.x, radius);
+            let color = match last {
+                Some((same, color))
+                    if same == (x, y, radius) && !reference::on() =>
+                {
+                    color
+                }
+                _ => self.color_at((x * x + y * y).sqrt() - radius),
+            };
+            last = Some(((x, y, radius), color));
+            *out = color;
+        }
+    }
+
+    fn color_at(&self, distance: f32) -> u32 {
+        let shade = smoothstep(-self.blur, self.blur, distance.max(0.0));
+        let mut color = into_color(self.color);
+        color.apply_opacity(1.0 - shade);
+        bytemuck::cast(color.to_color_u8().premultiply())
+    }
+}
+
+/// How far a place is past where the corners begin.
+fn beyond(from_center: f32, half: f32, radius: f32) -> f32 {
+    (from_center.abs() - half + radius).max(0.0)
+}
+
 fn smoothstep(a: f32, b: f32, x: f32) -> f32 {
     let x = ((x - a) / (b - a)).clamp(0.0, 1.0);
 
     x * x * (3.0 - 2.0 * x)
-}
-
-fn rounded_box_sdf(
-    to_center: Vector,
-    size: tiny_skia::Size,
-    radii: &[f32],
-) -> f32 {
-    let radius = match (to_center.x > 0.0, to_center.y > 0.0) {
-        (true, true) => radii[2],
-        (true, false) => radii[1],
-        (false, true) => radii[3],
-        (false, false) => radii[0],
-    };
-
-    let x = (to_center.x.abs() - size.width() + radius).max(0.0);
-    let y = (to_center.y.abs() - size.height() + radius).max(0.0);
-
-    (x.powf(2.0) + y.powf(2.0)).sqrt() - radius
 }
 
 /// Apochromatic: where a quad and its shadow draw.
