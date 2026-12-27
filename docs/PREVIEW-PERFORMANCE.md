@@ -368,7 +368,7 @@ Scrolling and zooming the 1,243-page PDF, 4 alternating runs: the median frame t
 
 ### Without the graphics card until it is needed
 
-Loading the driver is most of what a small document costs, and most documents are opened, looked at and closed. So a window now stays on the CPU until painting it there proves slow; `vendor/PATCHES.md` has the rule. These numbers are of a first version, which took the card at the first motion. A document that is only looked at is the same in both. Two release builds in the shipped profile, hidden, private working set 10 s after opening, median of 2 runs:
+Loading the driver is most of what a small document costs, and most documents are opened, looked at and closed. So a window now stays on the CPU until painting it there proves slow; `vendor/PATCHES.md` has the rule. These numbers are of a first version, which took the card at the first motion. In the joined code, opened hidden on 2026-12-26, a Markdown file (8 MB), a workbook, a PDF and a JPEG that were only looked at still loaded no driver. Two release builds in the shipped profile, hidden, private working set 10 s after opening, median of 2 runs:
 
 | File | Before | After | Memory of the card, before | After |
 |---|---:|---:|---:|---:|

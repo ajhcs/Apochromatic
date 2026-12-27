@@ -111,8 +111,8 @@ without touching the interface if MuPDF's license ever became a problem.
   Tiles live in a 128 MB cache and are drawn as GPU textures; requests
   that scrolling or zooming made stale are cancelled, and tiles out of
   view go once the view was left alone for five seconds. Previews and
-  display lists are kept for the pages near the view. Page text is kept for
-  every page seen, as marking a selection needs it.
+  display lists are kept for the pages near the view. Page text stays for
+  every page seen; marking a selection waits for the rest.
 - Selections and annotations being edited are drawn by iced over the
   tiles, so they never cause a re-render.
 

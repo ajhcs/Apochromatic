@@ -1675,7 +1675,7 @@ mod tests {
         (viewer.scale_known, viewer.view_known) = (true, true);
         viewer.selection = Some(across(0, 59));
         let _ = viewer.copy_selection();
-        assert!(viewer.pending_copy && viewer.displays_requested.contains(&40));
+        assert!(viewer.copying.is_some() && viewer.displays_requested.contains(&40));
         let page = Some(SharedDisplay(Arc::new(Blank)));
         let _ = viewer.update(PdfMessage::DisplayReady(40, page));
         assert!(!viewer.displays.contains_key(&40), "far from the view");

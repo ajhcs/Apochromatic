@@ -191,3 +191,17 @@ fn accents_go_onto_their_letters() {
     line.chars.insert(0, accent);
     assert_eq!(reads(vec![line], vec![]), "x\u{307}y");
 }
+
+#[test]
+fn a_mark_on_part_of_a_fraction_gives_the_whole_of_it() {
+    let mut lines = fraction();
+    lines.insert(0, prose());
+    let text = ruled(lines, vec![rule(119.0, 136.0, 117.0)]);
+    let above = Rect::new(119.0, 105.0, 136.0, 115.0);
+    let marked = text.marked(&crate::reading::Reach::Over(vec![above]));
+    assert_eq!(text.quote(&marked), "a+b");
+    assert_eq!(
+        text.context(marked[0]).within.as_deref(),
+        Some("y = (a+b)/c")
+    );
+}

@@ -6,6 +6,14 @@ up to 2.5.0. Versions follow
 
 ## [Unreleased]
 
+### Added
+
+- **Marks that know their words.** Circle, underline, cross out or highlight
+  something in a PDF and a note opens for what should change, headed by the
+  words the mark is about. **Copy marks** (Ctrl+Shift+M) puts them all in one
+  numbered message for an AI model, each with its page, its words and what
+  stands around them.
+
 ### Changed
 
 - Scrolling without a graphics card is two to five times as fast in large

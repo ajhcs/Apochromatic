@@ -21,8 +21,9 @@ use iced::{Center, Color, Element, Fill, Length, Task};
 use super::bench::{self, Bench, Step};
 use super::canvas::PageCanvas;
 use super::layout::{Fit, ViewMode};
+use super::marks;
 use super::viewer::editing::EditMessage;
-use super::viewer::{Extend, PdfMessage, PdfViewer, Request, Zoom};
+use super::viewer::{Extend, PdfMessage, PdfViewer, Request, TextEdit, Zoom};
 
 mod drag_ui;
 mod markup_ui;
@@ -161,6 +162,10 @@ pub enum Message {
     ThumbnailsReleased,
     Export(ExportMessage),
     ConfirmRedactions(bool),
+    /// Copies every mark, as instructions for a model.
+    CopyMarks,
+    /// Their message and how many there are.
+    MarksCopied(Result<(String, usize), String>),
     DroppedPdfs(drag_ui::PdfDropChoice),
     /// An image annotation let go over the sidebar, rendered: where among
     /// the pages it goes, its page and id, and whether it moves there.
@@ -1107,6 +1112,19 @@ impl PdfWindow {
             }
             Message::ThumbnailsReleased => self.thumbnails_released(),
             Message::Export(message) => self.export_update(message),
+            Message::CopyMarks => self.copy_marks(),
+            Message::MarksCopied(copied) => {
+                let (task, notice) = match copied {
+                    Ok((_, 0)) => (Task::none(), crate::fl!("markup-no-marks")),
+                    Ok((message, count)) => (
+                        iced::clipboard::write(message),
+                        crate::fl!("markup-marks-copied", count = count),
+                    ),
+                    Err(error) => (Task::none(), error),
+                };
+                self.notice = Some(notice);
+                task
+            }
             Message::ConfirmRedactions(show) => {
                 if show {
                     self.confirm_redactions();
@@ -1193,7 +1211,9 @@ impl PdfWindow {
         } else {
             Task::none()
         };
-        self.state = State::Ready(Box::new(PdfViewer::new(handle, info, render_pool())));
+        let mut viewer = PdfViewer::new(handle, info, render_pool());
+        viewer.edit.flat = self.image_mode;
+        self.state = State::Ready(Box::new(viewer));
         let scale = self.device_scale;
         let bench = match &mut self.bench {
             Some(bench) => {
@@ -1379,7 +1399,11 @@ impl PdfWindow {
             Action::BookmarksSidebar => self.update(Message::ShowSidebar(Some(Sidebar::Bookmarks))),
             Action::NotesSidebar => self.update(Message::ShowSidebar(Some(Sidebar::Notes))),
             Action::ShowMarkup => self.update(Message::ToggleMarkupBar),
-            Action::Undo if viewer.edit.can_undo() && viewer.edit.text.is_none() => {
+            Action::CopyMarks => self.copy_marks(),
+            Action::Undo
+                if viewer.edit.can_undo()
+                    && (viewer.edit.text.as_ref()).is_none_or(TextEdit::is_untouched) =>
+            {
                 self.update(Message::Edit(EditMessage::Undo))
             }
             Action::Redo if viewer.edit.history.can_redo() && viewer.edit.text.is_none() => {
@@ -1537,6 +1561,13 @@ impl PdfWindow {
         let deletes = matches!(key.as_ref(), Key::Named(Named::Delete | Named::Backspace));
         if deletes && viewer.edit.selected.is_some() && viewer.edit.text.is_none() {
             return Some(self.update(Message::Edit(EditMessage::Delete)));
+        }
+        let selected = viewer.selected_annotation();
+        if matches!(key.as_ref(), Key::Named(Named::Enter))
+            && viewer.edit.text.is_none()
+            && selected.is_some_and(|(_, annotation)| marks::takes_note(annotation))
+        {
+            return Some(self.update(Message::Edit(EditMessage::OpenNote)));
         }
         if self.read_only && deletes {
             return None;
@@ -2538,6 +2569,19 @@ mod tests {
             let _ = window.update(ask);
             assert!(std::mem::take(&mut window.redact_confirm));
         }
+    }
+
+    #[test]
+    fn marks_are_not_copied_while_text_is_being_marked() {
+        let mut window = text_window();
+        let _ = window.shortcut(Action::SelectAll);
+        let tool = Tool::Notation(crate::pdf::notation::Notation::Underline);
+        let _ = window.update(Message::Edit(EditMessage::SetTool(tool)));
+        assert_eq!(window.update(Message::CopyMarks).units(), 0);
+        assert!(window.notice.take().is_some());
+        let _ = window.shortcut(Action::Escape);
+        assert_ne!(window.update(Message::CopyMarks).units(), 0);
+        assert!(window.notice.is_none());
     }
 
     #[test]

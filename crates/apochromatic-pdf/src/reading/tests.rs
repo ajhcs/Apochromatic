@@ -5,6 +5,7 @@ use super::*;
 use crate::text::{TextChar, TextLine};
 
 mod equations;
+mod marked;
 
 const PAGE: Size = Size::new(612.0, 792.0);
 

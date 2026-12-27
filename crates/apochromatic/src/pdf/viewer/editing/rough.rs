@@ -71,7 +71,7 @@ impl PdfViewer {
         if let Some((page, rect)) = self.edit.area.take() {
             self.selection = None;
             let mark = kind.annotation(rect, self.edit.style, next_seed());
-            return self.add(page, mark, None, false);
+            return self.add(page, mark, None, true);
         }
         self.mark_selection(Marker::Notation(kind, self.edit.style))
     }

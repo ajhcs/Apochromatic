@@ -15,6 +15,7 @@ mod build;
 mod caret;
 mod copy;
 mod linear;
+mod marked;
 mod math;
 mod order;
 mod outline;
@@ -30,6 +31,7 @@ use crate::text::TextLayout;
 
 pub use caret::{Hold, Step};
 pub use copy::join_pages;
+pub use marked::{Context, Reach};
 pub use outline::{Corner, Outline};
 
 /// A position between letters: before letter `offset` of run `run`.

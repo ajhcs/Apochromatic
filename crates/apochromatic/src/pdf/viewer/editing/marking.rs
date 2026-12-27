@@ -142,7 +142,7 @@ impl PdfViewer {
     /// Marks `selection` on every page whose text is there, and says which
     /// pages that leaves out.
     fn mark(&mut self, marker: Marker, selection: TextSelection) -> Task<PdfMessage> {
-        let mut tasks = Vec::new();
+        let mut marks = Vec::new();
         for page in selection.pages() {
             // A page without text, such as a scan, has no range.
             let Some((text, range)) = (self.texts.get(&page).cloned())
@@ -150,10 +150,15 @@ impl PdfViewer {
             else {
                 continue;
             };
-            for mark in marker.marks(&text, range) {
-                tasks.push(self.add(page, mark, None, false));
-            }
+            marks.extend((marker.marks(&text, range).into_iter()).map(|mark| (page, mark)));
         }
+        // The last one asks for its note, unless something else was selected
+        // while the marks waited.
+        let noted = marker != Marker::Redact && self.selection == Some(selection);
+        let last = marks.len();
+        let tasks: Vec<_> = (marks.into_iter().zip(1..))
+            .map(|((page, mark), nth)| self.add(page, mark, None, noted && nth == last))
+            .collect();
         let unread = self.unread(&selection);
         if !unread.is_empty() {
             let (count, pages) = (unread.len(), self.page_names(&unread));
@@ -481,5 +486,56 @@ mod tests {
             let text = saved.display(page).unwrap().text().unwrap();
             assert!(text.lines.is_empty(), "page {page} still has text");
         }
+    }
+
+    /// A new viewer of a real document with `pages` pages of text.
+    fn opened(folder: &tempfile::TempDir, pages: usize, lines: usize) -> Running {
+        let path = folder.path().join("secrets.pdf");
+        std::fs::write(&path, secrets(pages, lines)).unwrap();
+        let (handle, opened) = DocumentHandle::open(Arc::new(MupdfEngine), path);
+        let Ok(Ok(Opened::Ready(info))) = block_on(opened) else {
+            panic!("the document does not open");
+        };
+        Running::new(PdfViewer::new(handle, info, RenderPool::new(2)))
+    }
+
+    /// The last mark is the one whose note opens, also when it had to wait
+    /// for pages that were never on screen.
+    #[test]
+    fn the_note_of_the_last_mark_opens_once_the_pages_were_read() {
+        let folder = tempfile::tempdir().unwrap();
+        for (tool, _) in TOOLS {
+            let mut running = opened(&folder, 3, 2);
+            running.viewer.select_all();
+            let task = choose(&mut running.viewer, tool);
+            assert!(running.viewer.is_marking());
+            running.start(task);
+            let made = if tool == Tool::Redact { 2 } else { 1 };
+            running.until(|viewer| {
+                (0..3).all(|page| {
+                    let markup = viewer.markup.get(&page);
+                    markup.is_some_and(|markup| markup.annotations.len() == made)
+                })
+            });
+            let note = running.viewer.edit.text.as_ref();
+            assert_eq!(
+                note.map(|note| (note.page, note.is_untouched())),
+                (tool != Tool::Redact).then_some((2, true)),
+                "{tool:?}"
+            );
+        }
+    }
+
+    /// Somebody who went on to something else is not interrupted.
+    #[test]
+    fn no_note_opens_for_marks_that_came_after_another_selection() {
+        let folder = tempfile::tempdir().unwrap();
+        let mut running = opened(&folder, 3, 2);
+        running.viewer.select_all();
+        let task = choose(&mut running.viewer, Tool::Highlight(TextMarkup::Highlight));
+        running.viewer.selection = None;
+        running.start(task);
+        running.until(|viewer| (0..3).all(|page| viewer.markup.contains_key(&page)));
+        assert!(running.viewer.edit.text.is_none());
     }
 }

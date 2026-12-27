@@ -24,6 +24,7 @@ use super::{PdfMessage, PdfViewer, Request};
 use crate::i18n::Describe;
 use crate::pdf::history::{Change, History, Stack, Step};
 use crate::pdf::layout;
+use crate::pdf::marks;
 use crate::pdf::markup::{self, Handle, Shape, Tool};
 use crate::pdf::notation::Notation;
 use marking::Marker;
@@ -80,6 +81,21 @@ pub struct TextEdit {
     pub runs: Vec<apochromatic_pdf::annotation::TextRun>,
     /// Created just now, so an empty result removes it.
     pub fresh: bool,
+    /// The text as it was when the editor opened.
+    shown: String,
+    /// The words on the page that the mark is about, so it can be seen
+    /// that they are the ones meant; empty if there are none.
+    pub about: String,
+}
+
+impl TextEdit {
+    /// Whether this is a new note nobody has typed in, which gives way to
+    /// undoing the mark.
+    pub fn is_untouched(&self) -> bool {
+        self.fresh
+            && self.annotation.kind != Kind::FreeText
+            && self.content.text().trim().is_empty()
+    }
 }
 
 /// A text form field being filled in.
@@ -175,6 +191,8 @@ pub struct Editing {
     lift_kept: Option<Lift>,
     /// Marks asked for while the text of some selected pages was missing.
     waiting: Vec<marking::Waiting>,
+    /// The marks end up in a picture, which has no place for their notes.
+    pub flat: bool,
 }
 
 /// Images for moving one annotation: the page without it over where it
@@ -345,6 +363,7 @@ impl Default for Editing {
             lift: None,
             lift_kept: None,
             waiting: Vec::new(),
+            flat: false,
         }
     }
 }
@@ -402,6 +421,8 @@ pub enum EditMessage {
     /// typed in.
     TextRun(apochromatic_pdf::rich::RunChange),
     CommitText,
+    /// Opens the note of the selected mark.
+    OpenNote,
     FieldInput(String),
     CommitField,
     Choose(String),
@@ -792,7 +813,8 @@ impl PdfViewer {
                 self.edit.selected = Some((page, annotation.id.clone()));
                 // A note moves when dragged, and opens when clicked, once
                 // it is let go without moving.
-                let opens = clicks >= 2 && annotation.kind == Kind::FreeText;
+                let opens = clicks >= 2
+                    && (annotation.kind == Kind::FreeText || marks::takes_note(&annotation));
                 if opens {
                     self.open_text(page, &annotation);
                 } else {
@@ -1436,7 +1458,7 @@ impl PdfViewer {
             Creation::Notation(kind, seed, _) => {
                 // Always commit the entire mark, even during the draw-on preview.
                 let mark = kind.annotation(rough::drag_rect(start, current), self.edit.style, seed);
-                self.add(page, mark, None, false)
+                self.add(page, mark, None, true)
             }
             Creation::Shape(shape) => {
                 let (start, end) = if dragged {
@@ -1572,19 +1594,32 @@ impl PdfViewer {
         self.set_field(edit.page, &edit.field, edit.value)
     }
 
-    /// Opens the text of a note or text box for typing. Returns whether
-    /// the annotation has text to edit.
+    /// Opens the text of a note or text box, or the note of a mark, for
+    /// typing. Returns whether the annotation has text to edit.
     fn open_text(&mut self, page: usize, annotation: &Annotation) -> bool {
-        if !matches!(annotation.kind, Kind::FreeText | Kind::Note) {
+        let mark = marks::takes_note(annotation) && !self.edit.flat;
+        if !mark && !matches!(annotation.kind, Kind::FreeText | Kind::Note) {
             return false;
         }
+        let text = self.texts.get(&page).map(Arc::as_ref);
+        let shown = if mark {
+            marks::note(annotation, text).to_owned()
+        } else {
+            annotation.contents.clone()
+        };
+        let about = match text {
+            Some(text) if annotation.kind != Kind::FreeText => marks::words(annotation, text),
+            _ => String::new(),
+        };
         self.edit.selected = Some((page, annotation.id.clone()));
         self.edit.text = Some(TextEdit {
             page,
             annotation: annotation.clone(),
-            content: text_editor::Content::with_text(&annotation.contents),
+            content: text_editor::Content::with_text(&shown),
             runs: annotation.runs.clone(),
             fresh: false,
+            shown,
+            about,
         });
         true
     }
@@ -1595,7 +1630,13 @@ impl PdfViewer {
         };
         let text = edit.content.text().trim_end_matches('\n').to_owned();
         let before = edit.annotation;
-        if text.trim().is_empty() && (edit.fresh || before.kind == Kind::FreeText) {
+        let removes = match before.kind {
+            Kind::FreeText => true,
+            Kind::Note => edit.fresh,
+            // A mark says something without a note as well.
+            _ => false,
+        };
+        if text.trim().is_empty() && removes {
             // Empty text boxes and new empty notes go away, as in Preview.
             self.edit.selected = None;
             return self.remove(edit.page, before);
@@ -1608,12 +1649,16 @@ impl PdfViewer {
         } else {
             Vec::new()
         };
-        if text == before.contents && runs == before.runs {
+        if text == edit.shown && runs == before.runs {
             return Task::none();
         }
         let mut after = before.clone();
         after.runs = runs;
         after.contents = text;
+        if after.contents.trim().is_empty() && matches!(after.kind, Kind::Markup { .. }) {
+            // Without a note, it has the words it is on again.
+            after.contents = edit.about;
+        }
         if after.kind == Kind::FreeText {
             after.rect = fit_text(&after);
         }
@@ -1772,7 +1817,10 @@ impl PdfViewer {
         }
         if let Some(id) = sent.select {
             self.edit.selected = Some((page, id.clone()));
+            // The next mark may already be under way.
             if sent.open_text
+                && self.edit.drag.is_none()
+                && self.edit.text.is_none()
                 && let Some(annotation) = self.annotation(page, &id).cloned()
                 && self.open_text(page, &annotation)
                 && let Some(edit) = self.edit.text.as_mut()
@@ -2014,6 +2062,20 @@ impl PdfViewer {
         })
     }
 
+    /// Every mark in the document as a message for a model, and how many
+    /// there are, read back from the document with the text around them.
+    pub fn gather_marks(
+        &self,
+        file: String,
+    ) -> impl std::future::Future<Output = Result<(String, usize), String>> + use<> {
+        marks::gather(
+            self.handle.clone(),
+            Arc::clone(&self.pool),
+            self.info.page_labels.clone(),
+            file,
+        )
+    }
+
     pub fn copy_area(&mut self) -> Option<Task<PdfMessage>> {
         let (page, rect) = self.edit.area?;
         let display = self.displays.get(&page).cloned()?;
@@ -2192,6 +2254,15 @@ impl PdfViewer {
                 Task::none()
             }
             EditMessage::CommitText => self.commit_text(),
+            EditMessage::OpenNote => {
+                if let Some((page, annotation)) = self
+                    .selected_annotation()
+                    .map(|(page, annotation)| (page, annotation.clone()))
+                {
+                    self.open_text(page, &annotation);
+                }
+                Task::none()
+            }
             EditMessage::FieldInput(value) => {
                 if let Some(edit) = self.edit.field.as_mut() {
                     edit.value = value;
