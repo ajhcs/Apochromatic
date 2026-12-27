@@ -275,6 +275,7 @@ pub fn random_part(random: &mut Random, size: Size<u32>) -> Rectangle<u32> {
 mod tests {
     use super::*;
     use crate::core::image::Renderer as _;
+    use crate::core::text::Renderer as _;
     use crate::engine::ClipMask;
     use crate::graphics::Viewport;
     use crate::reference;
@@ -386,6 +387,52 @@ mod tests {
             }
             (some, whole)
         });
+    }
+
+    /// Even between two of the places letters are drawn for, and with the error
+    /// places have far down a long document.
+    #[test]
+    fn a_text_moved_by_whole_pixels_looks_the_same() {
+        let size = Size::new(120, 90);
+        let viewport = Viewport::with_physical_size(size, 1.5);
+        let all = Rectangle::with_size(viewport.logical_size());
+        let mut renderer = Renderer::new(Font::DEFAULT, Pixels(14.0));
+        let mut first: Option<Vec<u32>> = None;
+        for moved in 0..40 {
+            let error = if moved % 2 == 0 { 0.001 } else { -0.001 };
+            let at = |edge: f32| (edge + error + moved as f32) / 1.5;
+            renderer.reset(all);
+            renderer.with_layer(all, |renderer| {
+                let text = Text {
+                    content: "12.5".to_owned(),
+                    bounds: Size::new(60.0, 30.0),
+                    size: Pixels(14.0),
+                    line_height: LineHeight::default(),
+                    font: Font::DEFAULT,
+                    align_x: Alignment::Left,
+                    align_y: alignment::Vertical::Top,
+                    shaping: Shaping::Advanced,
+                    wrapping: Wrapping::None,
+                };
+                renderer.fill_text(
+                    text,
+                    Point::new(at(5.125), at(3.625)),
+                    Color::BLACK,
+                    all,
+                );
+            });
+            let pixels =
+                drawn(&mut renderer, &viewport, &[Rectangle::with_size(size)]);
+            let own: Vec<u32> = (0..40)
+                .flat_map(|y| {
+                    let start = (y + moved) * size.width as usize + moved;
+                    pixels[start..][..75].to_vec()
+                })
+                .collect();
+            assert!(own.iter().any(|&pixel| pixel != own[0]));
+            let first = first.get_or_insert_with(|| own.clone());
+            assert!(own == *first, "moved by {moved}");
+        }
     }
 
     /// Only a picture that nothing shows through hides what is under it.
