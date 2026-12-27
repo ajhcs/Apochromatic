@@ -29,7 +29,7 @@ jobs:
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace --no-fail-fast
       - name: The libraries kept in vendor/
-        run: cargo test -p rustybuzz -p encoding
+        run: cargo test -p rustybuzz -p encoding -p iced_tiny_skia -p iced_renderer
       - name: Render regression
         run: |
           scripts/fetch-render-corpus.sh "$RUNNER_TEMP/corpus"
@@ -68,6 +68,8 @@ jobs:
       - if: matrix.arch == 'arm64'
         run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace --no-fail-fast ${{ matrix.arch == 'x86_64' && '--target x86_64-apple-darwin' || '' }}
+      # What the CPU draws has to look the same however it gets there.
+      - run: cargo test -p iced_tiny_skia -p iced_renderer ${{ matrix.arch == 'x86_64' && '--target x86_64-apple-darwin' || '' }}
       - name: App and disk image
         run: packaging/macos/bundle.sh --arch ${{ matrix.arch }} --dmg
       - name: Check that it runs
@@ -98,6 +100,7 @@ jobs:
         run: packaging\windows\bindgen-headers.ps1
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace --no-fail-fast
+      - run: cargo test -p iced_tiny_skia -p iced_renderer
       # The measuring tool, a workspace of its own that is for Windows only.
       - run: cargo clippy --locked --manifest-path tools/bench/Cargo.toml --all-targets -- -D warnings
       - run: cargo test --locked --manifest-path tools/bench/Cargo.toml

@@ -6,6 +6,17 @@ up to 2.5.0. Versions follow
 
 ## [Unreleased]
 
+### Changed
+
+- Scrolling without a graphics card is two to five times as fast in large
+  windows and takes less memory. The pixels already on the screen move, and
+  only what comes into view is painted.
+
+### Fixed
+
+- On Windows a strip of a window could stay black when another program moved
+  the window while it was being painted.
+
 ## [2.7.0] - 2026-12-24
 
 The first release of Apochromatic, and the first version that sets out to

@@ -50,6 +50,7 @@ $rows = 0..4096 | ForEach-Object {
 $hash = '689017d1be6d1b7a8bedcf87b3b8050706fa76c15c468b7e2ad4ba9911a8c75b'
 if ((Get-FileHash $sheet).Hash -ne $hash) { throw 'CSV verification failed' }
 ```
+
 ## Measure painting, launches and memory
 
 `tools/bench` measures all three on a desktop of its own that is never shown, so nobody has to leave the computer alone. It does not touch the mouse, the keyboard or any viewer it did not start. Every run has settings, caches and an instance name of its own. Its workspace is separate from the app's.
@@ -77,6 +78,7 @@ By default the runs are for checking a change. The builds take turns, and a case
 A flat stretch of memory does not mean that all of it is back. A closed document is freed in steps, and stays flat for up to 4 s at several times what is left in the end. `steps` therefore looks no earlier than 16 s after a close, and waits 20 s with `--full`. After a launch, at least 2 s and 1 s of flat memory agreed with a wait of 30 s in 46 of 48 recordings; the other two were 4 % and 7 % too high, as with a wait of 8 s. Every run is recorded in `histories.csv`; to check another rule, record with `--wait 30` and replay it with `apo-bench settle`.
 
 Record the numbers above for each document. Report private working set separately from total working set. The launch CPU interval ends at first picture on Windows. The earlier Linux launch benchmark used a full second.
+
 ## Check the GPU under load
 
 Use a visible development viewer with a fresh profile for each run. The example launches one candidate. Use a unique label each time. Exit the test process, including its tray icon if present, before measuring the next configuration. Use copies of documents for editing tests.
