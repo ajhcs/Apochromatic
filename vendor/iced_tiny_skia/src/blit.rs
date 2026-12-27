@@ -303,6 +303,34 @@ mod tests {
         assert_eq!(drawn(&picture, 2, away, WHOLE), vec![0xff00_0000; 16]);
     }
 
+    /// On a half as well, where rounding goes another way below zero.
+    #[test]
+    fn a_picture_past_the_edge_looks_as_it_does_inside() {
+        let picture: Vec<u32> = (1..=9).map(|n| 0xff00_0000 | n * 20).collect();
+        for at in [0.0, 0.25, 0.5, 0.75] {
+            let inside = Rectangle {
+                x: at,
+                y: at,
+                width: 3.5,
+                height: 3.5,
+            };
+            let past = Rectangle {
+                x: at - 1.0,
+                y: at - 1.0,
+                ..inside
+            };
+            let inside = drawn(&picture, 3, inside, WHOLE);
+            let past = drawn(&picture, 3, past, WHOLE);
+            for y in 0..3 {
+                assert_eq!(
+                    past[y * 4..][..3],
+                    inside[(y + 1) * 4 + 1..][..3],
+                    "{at}, row {y}"
+                );
+            }
+        }
+    }
+
     #[test]
     fn clear_pixels_show_what_is_under_them() {
         assert_eq!(over(0, 0xff12_3456), 0xff12_3456);
