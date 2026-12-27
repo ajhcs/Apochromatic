@@ -20,8 +20,8 @@ pub struct Rule {
 }
 
 /// After a launch or a document that opened. Within 0.4 % of what a 30 s wait
-/// gives, but for a driver that gave 7 % back after 17 s once in 38 times,
-/// which a fixed wait of 8 s misses as well.
+/// gives in 46 of 48 recordings. In the other two 4 % and 7 % went later, which
+/// a fixed wait of 8 s misses as well.
 pub const OPENED: Rule = Rule {
     not_before: 2.0,
     flat: 1.0,
