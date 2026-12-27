@@ -1,0 +1,12 @@
+{
+  "topic": "blood",
+  "kind": "prior",
+  "text": "Blood sped up full JPEG decode but slowed reduced previews. Investigate quoted CSV indexing.",
+  "at": "2026-12-27T02:14:33.434951+00:00",
+  "rev": "40ee6b9 Rust adapter vs Blood 0.0.23",
+  "speed": "4K JPEG to 1920px plus thumbnail, median 7.72 to 43.19 ms",
+  "formats": "JPEG, CSV, PNG components only. No added format verified.",
+  "resources": "Same task, CPU 52.95 to 43.86 ms, peak RSS 29.22 to 17.25 MiB",
+  "tests": "Linux Ryzen 9 9900X. 20 pairs for this task. Thumbnail checks passed, decoder pixels differed. Separate replay confirmed direction.",
+  "evidence": "local experiments/blood/README.md (sha256 ea1185f99cf586951ffe7fea5aef13feed489c87d6c81ccedd3e37912e8bdae9), experiments/blood/results/summary.csv"
+}

@@ -1,0 +1,1 @@
+For experiments, use `python3 experiments/lab.py`. Check `find TOPIC`, propose with `idea`, log every test and `result` including failures. Compare opening time, verified formats and resource use. Include your ledger files with your change. See [examples](experiments/README.md).

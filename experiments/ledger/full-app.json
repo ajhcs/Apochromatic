@@ -1,0 +1,13 @@
+{
+  "topic": "full-app",
+  "kind": "prior",
+  "text": "Rust CSV, image and full LTO changes saved CPU and memory. Startup gain uncertain.",
+  "at": "2026-12-27T02:14:33.436278+00:00",
+  "rev": "binary sha256 905021c6ad20 vs e3741a100a3b",
+  "speed": "Warm first content 131.53 to 130.51 ms, mean of 12 case medians",
+  "formats": "PDF, DOCX, XLSX, EPUB, PNG, JPEG and CSV. No new format verified.",
+  "resources": "First-second CPU 298.06 to 291.69 ms, peak RSS 196.54 to 194.14 MiB",
+  "tests": "Linux Ryzen 9 9900X. 432 launches across three builds with software rendering. All 12 warmup scenes matched pixel for pixel.",
+  "evidence": "local experiments/full-app/README.md (sha256 081a9c022105e23cc18641e1ac47735f0de7c47cc075531964ed66bdcc7ab714), experiments/full-app/results/summary.json",
+  "parent": "rust"
+}

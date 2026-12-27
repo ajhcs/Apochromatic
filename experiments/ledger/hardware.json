@@ -1,0 +1,13 @@
+{
+  "topic": "hardware",
+  "kind": "prior",
+  "text": "Skipping the GPU probe on a host without device access saved RAM during 5K scrolling.",
+  "at": "2026-12-27T02:14:33.437158+00:00",
+  "rev": "binary sha256 c4ee72710254 vs 2b55c630e492",
+  "speed": "Median first scroll response 14.48 to 14.18 ms. Launch time inconclusive.",
+  "formats": "CSV stress test. PDF, DOCX, XLSX, EPUB, PNG, JPEG and CSV. No new format verified.",
+  "resources": "5K post-scroll RSS 179.37 to 103.50 MiB. No clear CPU improvement.",
+  "tests": "Linux Ryzen 9 9900X. Six rounds, identical final frame hashes in all 18 trials. 192 desktop launches. No hardware GPU.",
+  "evidence": "local experiments/hardware/README.md (sha256 e79d073cbbc78e469c2e63dca99cca154b59010c1dd12177bdbb36d521e1c3eb), experiments/hardware/results/stress-summary.json",
+  "parent": "rendering"
+}

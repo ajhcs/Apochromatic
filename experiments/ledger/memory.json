@@ -1,0 +1,13 @@
+{
+  "topic": "memory",
+  "kind": "prior",
+  "text": "Switching from llvmpipe to Tiny Skia reduced RSS in 48/48 pairs.",
+  "at": "2026-12-27T02:14:33.436504+00:00",
+  "rev": "binary sha256 e3741a100a3b with two renderers",
+  "speed": "unmeasured",
+  "formats": "PDF, DOCX, XLSX, EPUB, PNG, JPEG and CSV. No new format verified.",
+  "resources": "Mean RSS at 1 s 193.39 to 45.80 MiB",
+  "tests": "Linux Ryzen 9 9900X. Xvfb, four pairs per scene. Content visible, minor raster differences. No hardware GPU.",
+  "evidence": "local experiments/memory/README.md (sha256 0562d5c3b7f0e7e8d9503a3741bbb442fbf0406b5e680183284b0601e3299a93), experiments/memory/results/summary.json",
+  "parent": "full-app"
+}

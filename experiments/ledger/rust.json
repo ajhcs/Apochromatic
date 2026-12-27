@@ -1,0 +1,13 @@
+{
+  "topic": "rust",
+  "kind": "prior",
+  "text": "A new Rust indexer cut CPU use. Test in the viewer with the real CSV dialect.",
+  "at": "2026-12-27T02:14:33.435555+00:00",
+  "rev": "40ee6b9 Rust adapter vs experimental Rust CSV",
+  "speed": "Sum of 10 held-out component medians 104.29 to 92.76 ms",
+  "formats": "JPEG, CSV, PNG components only. No new format verified.",
+  "resources": "Total CPU 474.67 to 375.89 ms, highest median peak RSS 67.86 to 67.86 MiB",
+  "tests": "Linux Ryzen 9 9900X. 20 warm trials per variant. Existing image times plus isolated CSV measurements, with sampled output checks.",
+  "evidence": "local experiments/rust/README.md (sha256 4634ef00281268714a70baa752e891cc6a1980f8325459e3ae35dd3113f0953d), experiments/rust/results/totals.json",
+  "parent": "routing"
+}
