@@ -1,0 +1,7 @@
+{
+  "topic": "ods-grid",
+  "kind": "idea",
+  "text": "Try a values-only ODS grid. Check valid and damaged files, first rows, peak RAM and XLSX regressions.",
+  "at": "2026-12-27T02:14:33.609231+00:00",
+  "rev": "f0a517a3e6a6"
+}

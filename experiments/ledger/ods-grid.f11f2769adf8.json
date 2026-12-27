@@ -1,0 +1,9 @@
+{
+  "topic": "ods-grid",
+  "kind": "test",
+  "text": "Host memory budget deferred Cargo (exit 75). Cached apochromatic-sheet sha256 da54b8fcba29ba53, excel::tests::files_that_are_not_read_say_so (expect ODS rejection)",
+  "at": "2026-12-27T02:17:56.070169+00:00",
+  "rev": "f0a517a3e6a6-dirty",
+  "exit": 0,
+  "elapsed_ms": 2
+}

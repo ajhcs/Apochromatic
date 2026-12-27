@@ -1,0 +1,13 @@
+{
+  "topic": "rendering",
+  "kind": "prior",
+  "text": "Deferring driver startup sped up first content on software graphics. XLSX grid lines softened.",
+  "at": "2026-12-27T02:14:33.436806+00:00",
+  "rev": "binary sha256 e3741a100a3b vs c4ee72710254",
+  "speed": "Warm first content 129.39 to 48.73 ms, mean of 12 case medians",
+  "formats": "PDF, DOCX, XLSX, EPUB, PNG, JPEG and CSV. No new format verified.",
+  "resources": "First-second CPU 290.03 to 90.40 ms, peak RSS 194.60 to 47.82 MiB",
+  "tests": "Linux Ryzen 9 9900X. Xvfb, 192 launches. Tiny Skia control matched. Intermittent PNG zoom drift in both builds. Hardware handoff untested.",
+  "evidence": "local experiments/rendering/README.md (sha256 70b4279be39218e67340af75c717e6a2ac93668938d89944a6718d41c27637a9), experiments/rendering/results/summary.json",
+  "parent": "memory"
+}
