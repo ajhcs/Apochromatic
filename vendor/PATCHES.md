@@ -237,6 +237,8 @@ The crates.io release with these changes, marked `Apochromatic:` in the source:
   `src/blit.rs`: of a large rectangle only what no later opaque rectangle or
   picture covers is drawn, such as the ground around the pages of a
   document. Pictures know whether they are opaque.
+- `src/lib.rs`, `src/engine.rs`: where damaged parts overlap, rectangles and
+  pictures of the earlier part are not drawn, as the later one wipes them.
 
 ## winit 0.30.13
 

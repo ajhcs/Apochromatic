@@ -84,14 +84,17 @@ impl Renderer {
 
         self.layers.flush();
 
-        for &damage_bounds in damage {
-            // Apochromatic: whole pixels, as only these reach the window.
-            let damage_bounds = Rectangle {
-                x: damage_bounds.x as f32,
-                y: damage_bounds.y as f32,
-                width: damage_bounds.width as f32,
-                height: damage_bounds.height as f32,
-            };
+        // Apochromatic: whole pixels, as only these reach the window.
+        let whole = |part: &Rectangle<u32>| Rectangle {
+            x: part.x as f32,
+            y: part.y as f32,
+            width: part.width as f32,
+            height: part.height as f32,
+        };
+        let window = Area::of(pixels);
+
+        for (at, part) in damage.iter().enumerate() {
+            let damage_bounds = whole(part);
 
             let layers: Vec<_> = self
                 .layers
@@ -101,9 +104,11 @@ impl Renderer {
                     Some((damage_bounds.intersection(&bounds)?, layer))
                 })
                 .collect();
-            let window = Area::of(pixels);
+            let later = damage[at + 1..]
+                .iter()
+                .map(|part| Area::clip(whole(part), window));
             let ground = Area::clip(damage_bounds, window);
-            self.engine.look_ahead(&layers, scale_factor, window);
+            self.engine.look_ahead(&layers, later, scale_factor, window);
             self.engine.clear(ground, background_color, pixels);
             // Counts what is drawn, as `look_ahead` does.
             let mut place = 0;
@@ -154,10 +159,11 @@ impl Renderer {
 
                 if !layer.images.is_empty() {
                     let render_span = debug::render(debug::Primitive::Image);
-                    place += layer.images.len();
 
                     for image in &layer.images {
+                        place += 1;
                         self.engine.draw_image(
+                            place,
                             image,
                             Transformation::scale(scale_factor),
                             pixels,

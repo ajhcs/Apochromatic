@@ -35,13 +35,18 @@ impl Engine {
     /// Apochromatic: finds out what is covered by something opaque that comes
     /// later, such as a window's ground under the pages of a document. It
     /// is not drawn then. Counts quads and pictures from 1 on, by layer.
+    /// `later` are the parts drawn after this one, which wipe what is there.
     pub fn look_ahead(
         &mut self,
         layers: &[(Rectangle, &Layer)],
+        later: impl Iterator<Item = Area>,
         scale_factor: f32,
         window: Area,
     ) {
         self.hidden.clear();
+        for area in later {
+            self.hidden.push(usize::MAX, Some(area));
+        }
         let transformation = Transformation::scale(scale_factor);
         let mut place = 0;
         for &(clip_bounds, layer) in layers {
@@ -573,8 +578,10 @@ impl Engine {
         }
     }
 
+    /// Apochromatic: `_place` is where it comes in the order of drawing.
     pub fn draw_image(
         &mut self,
+        _place: usize,
         image: &Image,
         _transformation: Transformation,
         _pixels: &mut tiny_skia::PixmapMut<'_>,
@@ -603,13 +610,20 @@ impl Engine {
                     else {
                         return;
                     };
-                    self.raster_pipeline.draw_upright(
-                        &image.handle,
-                        image.filter_method,
-                        physical_bounds,
-                        clip,
-                        _pixels,
-                    );
+                    let window = Area::of(_pixels);
+                    let area = crate::blit::area(physical_bounds, clip, window);
+                    let Some(area) = area else {
+                        return;
+                    };
+                    for part in self.hidden.seen(area, _place) {
+                        self.raster_pipeline.draw_upright(
+                            &image.handle,
+                            image.filter_method,
+                            physical_bounds,
+                            part.bounds(),
+                            _pixels,
+                        );
+                    }
                     return;
                 }
 

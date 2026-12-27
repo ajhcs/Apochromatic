@@ -86,6 +86,16 @@ impl Area {
         (self.right - self.left) * (self.bottom - self.top)
     }
 
+    /// The bounds that let through just these pixels.
+    pub fn bounds(self) -> Rectangle {
+        Rectangle {
+            x: self.left as f32,
+            y: self.top as f32,
+            width: (self.right - self.left) as f32,
+            height: (self.bottom - self.top) as f32,
+        }
+    }
+
     /// What is left of it without `hole`, in up to four parts.
     fn without(self, hole: Self) -> impl Iterator<Item = Self> {
         let hole = self.and(hole);
@@ -349,11 +359,17 @@ impl Hidden {
         place: usize,
         pixels: &mut tiny_skia::PixmapMut<'_>,
     ) {
-        if flat.clip.len() < LARGE {
-            flat.draw(pixels);
-            return;
+        for clip in self.seen(flat.clip, place) {
+            Flat { clip, ..flat }.draw(pixels);
         }
-        let mut seen = vec![flat.clip];
+    }
+
+    /// The parts of an area drawn at `place` that nothing covers later.
+    pub fn seen(&self, area: Area, place: usize) -> Vec<Area> {
+        let mut seen = vec![area];
+        if area.len() < LARGE {
+            return seen;
+        }
         for &(other, hole) in &self.0 {
             if other > place {
                 seen = seen
@@ -362,9 +378,7 @@ impl Hidden {
                     .collect();
             }
         }
-        for clip in seen {
-            Flat { clip, ..flat }.draw(pixels);
-        }
+        seen
     }
 }
 
