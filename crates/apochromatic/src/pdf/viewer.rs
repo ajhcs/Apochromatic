@@ -28,6 +28,10 @@ pub use selection::{Extend, Granularity, TextSelection};
 /// for sidebar thumbnails.
 const PREVIEW_WIDTH: f32 = 320.0;
 const TILE_BUDGET_BYTES: usize = 128 * 1024 * 1024;
+/// How long the view must be left alone before tiles out of it are let go.
+const TILES_REST: Duration = Duration::from_secs(5);
+/// Pages on either side of those shown that stay read, with their preview.
+const PAGES_AROUND: usize = 8;
 const ZOOM_STEP: f32 = 1.25;
 /// Logical pixels inside the view's edge where a drag starts scrolling.
 const EDGE_ZONE: f32 = 6.0;
@@ -149,6 +153,8 @@ pub enum PdfMessage {
     EdgeScroll,
     /// Time to see whether the view's size has come to rest.
     SizeSettled,
+    /// Time to see whether the view was left alone.
+    Rested,
     Restructured(pages::PagesSent, Result<Restructured, String>),
 }
 
@@ -222,8 +228,14 @@ pub struct PdfViewer {
     previews_requested: HashSet<usize>,
     /// Sidebar thumbnails waiting for their page to load.
     thumbnails_waiting: HashSet<usize>,
+    /// The first and last page the sidebar last showed.
+    thumbnails_shown: Option<(usize, usize)>,
     tiles: HashMap<TileKey, (Handle, usize, u64)>,
     tile_bytes: usize,
+    /// When the view last needed something.
+    active_at: Instant,
+    /// Whether a `Rested` check is already on its way.
+    rest_pending: bool,
     tiles_in_flight: HashMap<TileKey, (Ticket, Instant)>,
     /// Request to arrival time of recent tiles, for benchmarks.
     pub tile_latencies: VecDeque<Duration>,
@@ -312,8 +324,11 @@ impl PdfViewer {
             previews: HashMap::new(),
             previews_requested: HashSet::new(),
             thumbnails_waiting: HashSet::new(),
+            thumbnails_shown: None,
             tiles: HashMap::new(),
             tile_bytes: 0,
+            active_at: Instant::now(),
+            rest_pending: false,
             tiles_in_flight: HashMap::new(),
             tile_latencies: VecDeque::new(),
             use_clock: 0,
@@ -550,6 +565,15 @@ impl PdfViewer {
                 self.resized_at = None;
                 self.schedule()
             }
+            PdfMessage::Rested => {
+                self.rest_pending = false;
+                if self.rests_in().is_zero() {
+                    // The next thing the view needs starts the clock again.
+                    self.let_go_of_tiles();
+                    return Task::none();
+                }
+                self.rest_later()
+            }
             PdfMessage::DeviceScale(scale) => {
                 self.device_scale = scale;
                 self.scale_known = true;
@@ -583,6 +607,7 @@ impl PdfViewer {
             PdfMessage::PreviewReady(page, handle) => {
                 if let Some(handle) = handle {
                     self.previews.insert(page, handle);
+                    self.let_go_of_pages();
                 } else {
                     self.previews_requested.remove(&page);
                 }
@@ -1076,6 +1101,9 @@ impl PdfViewer {
             }
             keep
         });
+        self.let_go_of_pages();
+        self.active_at = Instant::now();
+        tasks.push(self.rest_later());
         Task::batch(tasks)
     }
 
@@ -1173,8 +1201,11 @@ impl PdfViewer {
         pages: impl IntoIterator<Item = usize>,
     ) -> Task<PdfMessage> {
         let count = self.page_count();
+        let pages: Vec<usize> = pages.into_iter().filter(|page| *page < count).collect();
+        self.thumbnails_shown = pages.iter().min().copied().zip(pages.iter().max().copied());
+        self.let_go_of_pages();
         let mut tasks = Vec::new();
-        for page in pages.into_iter().filter(|page| *page < count) {
+        for page in pages {
             match self.displays.get(&page).cloned() {
                 Some(display) => tasks.push(self.request_preview(page, &display, 12)),
                 None => {
@@ -1215,6 +1246,98 @@ impl PdfViewer {
             self.tiles.remove(&key);
             self.tile_bytes -= bytes;
         }
+    }
+
+    /// Lets go of the pages far from those shown, and of their previews,
+    /// half a megabyte each. They are read again when they come near.
+    fn let_go_of_pages(&mut self) {
+        let mut shown = self.layout.visible_pages(&self.painted_area());
+        shown.push(self.current);
+        let shown = shown.iter().min().copied().zip(shown.iter().max().copied());
+        let ranges = [shown, self.thumbnails_shown];
+        // Copying an area or changing an annotation takes its page, however
+        // far away that is by then.
+        let edited = [
+            self.edit.area.map(|(page, _)| page),
+            self.edit.selected.as_ref().map(|(page, _)| *page),
+        ];
+        let keep = |page: usize| {
+            edited.contains(&Some(page))
+                || ranges.iter().flatten().any(|&(first, last)| {
+                    (first.saturating_sub(PAGES_AROUND)..=last + PAGES_AROUND).contains(&page)
+                })
+        };
+        let requested = &mut self.displays_requested;
+        self.displays.retain(|&page, _| {
+            let keep = keep(page);
+            if !keep {
+                requested.remove(&page);
+            }
+            keep
+        });
+        let (requested, outdated) = (&mut self.previews_requested, &mut self.previews_outdated);
+        self.previews.retain(|&page, _| {
+            let keep = keep(page);
+            if !keep {
+                requested.remove(&page);
+                outdated.remove(&page);
+            }
+            keep
+        });
+    }
+
+    /// The tiles the view shows now, whether they are drawn yet or not.
+    fn shown_tiles(&self) -> HashSet<TileKey> {
+        let painted = self.painted_area();
+        let mut shown = HashSet::new();
+        for page in self.layout.visible_pages(&painted) {
+            if let Some(area) = self.layout.page_area(page) {
+                let tiles = layout::visible_tiles(&area, &painted, self.device_scale);
+                shown.extend(tiles.iter().map(|tile| self.tile_key(page, tile)));
+            }
+        }
+        shown
+    }
+
+    /// Lets go of every tile out of view. On a page that is not sharp yet
+    /// others stand in for the missing ones, so those stay.
+    fn let_go_of_tiles(&mut self) {
+        let shown = self.shown_tiles();
+        let unfinished: HashSet<usize> = shown
+            .iter()
+            .filter(|key| !self.tiles.contains_key(key))
+            .map(|key| key.page)
+            .collect();
+        self.tiles
+            .retain(|key, _| shown.contains(key) || unfinished.contains(&key.page));
+        self.tile_bytes = self.tiles.values().map(|(_, bytes, _)| bytes).sum();
+    }
+
+    /// How long until the view counts as left alone.
+    fn rests_in(&self) -> Duration {
+        if self.tiles_in_flight.is_empty() {
+            TILES_REST.saturating_sub(self.active_at.elapsed())
+        } else {
+            TILES_REST
+        }
+    }
+
+    /// Checks once the view may have been left alone, if there are tiles to
+    /// let go of then.
+    fn rest_later(&mut self) -> Task<PdfMessage> {
+        if self.rest_pending || self.tiles.is_empty() {
+            return Task::none();
+        }
+        let shown = self.shown_tiles();
+        if self.tiles.keys().all(|key| shown.contains(key)) {
+            return Task::none();
+        }
+        self.rest_pending = true;
+        let left = self.rests_in();
+        Task::perform(
+            crate::image::editor::spawn(move || std::thread::sleep(left)),
+            |_| PdfMessage::Rested,
+        )
     }
 
     // Selection and links.
@@ -1501,6 +1624,168 @@ mod tests {
         let current = viewer.current;
         grow(&mut viewer, vec![PAGE; 5], true);
         assert_eq!(viewer.current, current);
+    }
+
+    struct Blank;
+    impl PageDisplay for Blank {
+        fn size(&self) -> Size {
+            PAGE
+        }
+        fn render(&self, _: f32, area: PixelRect) -> apochromatic_pdf::engine::Result<Bitmap> {
+            Ok(Bitmap {
+                width: area.width,
+                height: area.height,
+                pixels: vec![255; (area.width * area.height * 4) as usize],
+            })
+        }
+        fn text(&self) -> apochromatic_pdf::engine::Result<apochromatic_pdf::text::TextLayout> {
+            Err(apochromatic_pdf::engine::Error::NoPages)
+        }
+        fn search(&self, _: &str) -> apochromatic_pdf::engine::Result<Vec<Quad>> {
+            Ok(Vec::new())
+        }
+    }
+
+    fn picture() -> Handle {
+        Handle::from_rgba(1, 1, vec![255; 4])
+    }
+
+    /// Reads `page` and draws its preview, as a visit does.
+    fn visit(viewer: &mut PdfViewer, page: usize) {
+        let _ = viewer.go_to(page, None);
+        viewer.displays_requested.insert(page);
+        let _ = viewer.update(PdfMessage::DisplayReady(
+            page,
+            Some(SharedDisplay(Arc::new(Blank))),
+        ));
+        viewer.previews_requested.insert(page);
+        let _ = viewer.update(PdfMessage::PreviewReady(page, Some(picture())));
+    }
+
+    #[test]
+    fn a_long_copy_parses_each_page_once() {
+        let mut viewer = viewer(60);
+        (viewer.scale_known, viewer.view_known) = (true, true);
+        viewer.selection = Some(across(0, 59));
+        let _ = viewer.copy_selection();
+        assert!(viewer.pending_copy && viewer.displays_requested.contains(&40));
+        let page = Some(SharedDisplay(Arc::new(Blank)));
+        let _ = viewer.update(PdfMessage::DisplayReady(40, page));
+        assert!(!viewer.displays.contains_key(&40), "far from the view");
+        assert!(viewer.texts_requested.contains(&40));
+        let text = PageText::new(&Default::default(), PAGE);
+        let _ = viewer.update(PdfMessage::TextReady(5, Some(Arc::new(text))));
+        assert!(!viewer.displays_requested.contains(&40), "asked for again");
+    }
+
+    fn across(first: usize, last: usize) -> TextSelection {
+        TextSelection {
+            anchor: selection::End {
+                page: first,
+                place: selection::Place::Start,
+            },
+            focus: selection::End {
+                page: last,
+                place: selection::Place::End,
+            },
+            granularity: Granularity::Character,
+        }
+    }
+
+    /// A tile of `page`, drawn at `scale`.
+    fn draw(viewer: &mut PdfViewer, page: usize, scale: u32) -> TileKey {
+        let key = TileKey {
+            page,
+            generation: 0,
+            scale,
+            x: 0,
+            y: 0,
+        };
+        let _ = viewer.update(PdfMessage::TileReady(key, Some((picture(), 4))));
+        key
+    }
+
+    #[test]
+    fn a_long_read_keeps_only_the_pages_nearby() {
+        let mut viewer = viewer(300);
+        for page in 0..300 {
+            visit(&mut viewer, page);
+            assert!(viewer.previews.len() <= 2 * PAGES_AROUND + 4);
+            assert!(viewer.displays.len() <= 2 * PAGES_AROUND + 4);
+        }
+        assert!(viewer.previews.contains_key(&299));
+        assert!(!viewer.previews.contains_key(&0));
+        // They can be asked for again.
+        assert!(!viewer.displays_requested.contains(&0));
+        assert!(!viewer.previews_requested.contains(&0));
+    }
+
+    #[test]
+    fn pages_in_the_sidebar_and_with_a_selection_stay() {
+        let mut viewer = viewer(300);
+        visit(&mut viewer, 0);
+        visit(&mut viewer, 100);
+        assert!(viewer.previews.contains_key(&100) && !viewer.previews.contains_key(&0));
+        viewer.edit.area = Some((100, Rect::new(0.0, 0.0, 10.0, 10.0)));
+        visit(&mut viewer, 200);
+        let _ = viewer.request_thumbnails(195..205);
+        visit(&mut viewer, 299);
+        assert!(viewer.displays.contains_key(&100));
+        assert!(viewer.previews.contains_key(&200));
+        let _ = viewer.request_thumbnails(0..5);
+        assert!(!viewer.previews.contains_key(&200));
+    }
+
+    #[test]
+    fn a_page_on_its_way_is_not_asked_for_twice() {
+        let mut viewer = viewer(300);
+        let _ = viewer.ensure_display(0);
+        let _ = viewer.go_to(200, None);
+        assert!(viewer.displays_requested.contains(&0));
+    }
+
+    #[test]
+    fn tiles_out_of_view_go_once_the_view_is_left_alone() {
+        let mut viewer = viewer(300);
+        let _ = viewer.update(PdfMessage::DeviceScale(1.0));
+        let (view, insets) = (viewer.view, viewer.bar_insets);
+        let _ = viewer.update(PdfMessage::ViewChanged(view, insets));
+        let scale = scale_key(viewer.render_scale());
+        let far = draw(&mut viewer, 40, scale);
+        let shown: Vec<TileKey> = viewer.shown_tiles().into_iter().collect();
+        for key in &shown {
+            let _ = viewer.update(PdfMessage::TileReady(*key, Some((picture(), 4))));
+        }
+        let old_zoom = draw(&mut viewer, 0, scale * 2);
+        let _ = viewer.schedule();
+        assert!(viewer.rest_pending);
+
+        // Still being read: nothing goes, and it is looked at again.
+        let _ = viewer.update(PdfMessage::Rested);
+        assert!(viewer.tiles.contains_key(&far) && viewer.rest_pending);
+
+        viewer.active_at = Instant::now().checked_sub(TILES_REST).unwrap();
+        let _ = viewer.update(PdfMessage::Rested);
+        assert!(!viewer.tiles.contains_key(&far) && !viewer.tiles.contains_key(&old_zoom));
+        assert!(shown.iter().all(|key| viewer.tiles.contains_key(key)));
+        assert_eq!(viewer.tile_bytes, 4 * shown.len());
+        assert!(!viewer.rest_pending);
+        // Nothing is left to let go of, so nothing waits.
+        let _ = viewer.schedule();
+        assert!(!viewer.rest_pending);
+    }
+
+    #[test]
+    fn what_stands_in_for_a_missing_tile_stays() {
+        let mut viewer = viewer(3);
+        let _ = viewer.update(PdfMessage::DeviceScale(1.0));
+        let scale = scale_key(viewer.render_scale());
+        let stand_in = draw(&mut viewer, 0, scale * 2);
+        viewer.active_at = Instant::now().checked_sub(TILES_REST).unwrap();
+        let _ = viewer.update(PdfMessage::Rested);
+        assert!(viewer.tiles.contains_key(&stand_in));
+        // A tile that never comes does not keep it looking.
+        assert!(!viewer.rest_pending);
     }
 
     #[test]

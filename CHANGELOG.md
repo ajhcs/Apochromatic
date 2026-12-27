@@ -11,6 +11,14 @@ up to 2.5.0. Versions follow
 - Scrolling without a graphics card is two to five times as fast in large
   windows and takes less memory. The pixels already on the screen move, and
   only what comes into view is painted.
+- **A document you only look at does without the graphics card on Windows**:
+  a Markdown file takes 8 MB instead of 101, a workbook 6 instead of 90, and
+  a PDF of 1,243 pages 61 instead of 137, and none of them loads the graphics
+  driver. The card is asked for only when drawing a window without it proves
+  slow.
+- **A long read keeps only the pages near the view.** After 600 presses of
+  Page Down that PDF rests at 141 MB instead of 543. Parts of pages that are
+  out of view are let go five seconds after the last move.
 
 ### Fixed
 

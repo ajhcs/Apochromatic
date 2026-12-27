@@ -316,6 +316,10 @@ impl PdfViewer {
 
     /// Asks for the text of `page`, by way of the page if need be.
     fn load_text(&mut self, page: usize) -> Task<PdfMessage> {
+        // The parsed page may be gone again before its text is here.
+        if self.texts_requested.contains(&page) {
+            return Task::none();
+        }
         match self.displays.get(&page).cloned() {
             Some(display) => self.request_text(page, &display),
             // Its text is requested when it arrives, see `DisplayReady`.
