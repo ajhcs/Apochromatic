@@ -1,0 +1,7 @@
+{
+  "topic": "jp2-preview",
+  "kind": "idea",
+  "text": "Try a reduced JPEG 2000 preview. Compare first picture, full-detail pixels, CPU and peak RAM.",
+  "at": "2026-12-27T02:14:33.689508+00:00",
+  "rev": "f0a517a3e6a6"
+}

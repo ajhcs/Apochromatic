@@ -1,0 +1,13 @@
+{
+  "topic": "routing",
+  "kind": "prior",
+  "text": "Routing won mostly on quoted CSV and full JPEG. Test the same scan in Rust.",
+  "at": "2026-12-27T02:14:33.435295+00:00",
+  "rev": "40ee6b9 Rust adapter vs speed policy",
+  "speed": "Sum of 10 held-out component medians 103.16 to 84.90 ms",
+  "formats": "JPEG, CSV, PNG components only. No new format verified.",
+  "resources": "Total CPU 478.44 to 362.71 ms, highest median peak RSS 67.91 to 67.60 MiB",
+  "tests": "Linux Ryzen 9 9900X. 24 logical CPUs. Checked sampled CSV fields, decoded PNG and JPEG outputs. Four-core policy measured separately.",
+  "evidence": "local experiments/routing/README.md (sha256 f48d1e4fc8e397a63de7d724d57555f416bd50ab3feff51f035fa2c3ab242339), experiments/routing/results/totals.json",
+  "parent": "blood"
+}
