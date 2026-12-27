@@ -1,0 +1,9 @@
+{
+  "topic": "linux-zbus-6",
+  "kind": "test",
+  "text": "Compile with zbus 6 and exercise Linux portals and file dialogs",
+  "at": "2026-12-27T16:45:15.335673+00:00",
+  "rev": "b7793548b00b",
+  "exit": 1,
+  "elapsed_ms": 2
+}

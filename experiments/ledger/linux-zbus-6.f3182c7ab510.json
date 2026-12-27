@@ -1,0 +1,9 @@
+{
+  "topic": "linux-zbus-6",
+  "kind": "test",
+  "text": "Lint all workspace targets with warnings as errors",
+  "at": "2026-12-27T16:47:47.333978+00:00",
+  "rev": "b7793548b00b",
+  "exit": 0,
+  "elapsed_ms": 10326
+}

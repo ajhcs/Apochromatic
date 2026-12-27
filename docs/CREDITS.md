@@ -121,25 +121,14 @@ Rust programs are built from packages called crates. These are all the ones in A
 | [alloc-no-stdlib](https://github.com/dropbox/rust-alloc-no-stdlib) | 2.0.4 | BSD-3-Clause | Daniel Reiter Horn |
 | [alloc-stdlib](https://github.com/dropbox/rust-alloc-no-stdlib) | 0.2.4 | BSD-3-Clause | Daniel Reiter Horn |
 | [allocator-api2](https://github.com/zakarumych/allocator-api2) | 0.2.21 | MIT OR Apache-2.0 | Zakarum |
-| [android-build](https://github.com/project-robius/android-build) | 0.1.4 | MIT | Kevin Boos, Robius Project Maintainers |
 | [anyhow](https://github.com/dtolnay/anyhow) | 1.0.105 | MIT OR Apache-2.0 | David Tolnay |
 | [arc-swap](https://github.com/vorner/arc-swap) | 1.9.2 | MIT OR Apache-2.0 | Michal 'vorner' Vaner |
 | [arrayref](https://github.com/droundy/arrayref) | 0.3.9 | BSD-2-Clause | David Roundy |
 | [arrayvec](https://github.com/bluss/arrayvec) | 0.7.8 | MIT OR Apache-2.0 | bluss |
 | [as-raw-xcb-connection](https://github.com/psychon/as-raw-xcb-connection) | 1.0.1 | MIT OR Apache-2.0 |  |
 | [ash](https://github.com/ash-rs/ash) | 0.38.0+1.3.281 | MIT OR Apache-2.0 | Maik Klein, Benjamin Saunders, Marijn Suijten |
-| [ashpd](https://github.com/bilelmoussaoui/ashpd) | 0.13.13 | MIT | Bilal Elmoussaoui |
-| [async-broadcast](https://github.com/smol-rs/async-broadcast) | 0.7.2 | MIT OR Apache-2.0 | Stjepan Glavina, Yoshua Wuyts, Zeeshan Ali Khan |
-| [async-channel](https://github.com/smol-rs/async-channel) | 2.5.0 | Apache-2.0 OR MIT | Stjepan Glavina |
-| [async-executor](https://github.com/smol-rs/async-executor) | 1.14.1 | Apache-2.0 OR MIT | Stjepan Glavina, John Nunley |
-| [async-io](https://github.com/smol-rs/async-io) | 2.6.0 | Apache-2.0 OR MIT | Stjepan Glavina |
-| [async-lock](https://github.com/smol-rs/async-lock) | 3.4.2 | Apache-2.0 OR MIT | Stjepan Glavina |
-| [async-process](https://github.com/smol-rs/async-process) | 2.5.0 | Apache-2.0 OR MIT | Stjepan Glavina |
-| [async-recursion](https://github.com/dcchut/async-recursion) | 1.1.1 | MIT OR Apache-2.0 | Robert Usher |
-| [async-signal](https://github.com/smol-rs/async-signal) | 0.2.14 | Apache-2.0 OR MIT | John Nunley |
-| [async-task](https://github.com/smol-rs/async-task) | 4.7.1 | Apache-2.0 OR MIT | Stjepan Glavina |
+| [ashpd](https://github.com/bilelmoussaoui/ashpd) | 0.14.3 | MIT | Bilal Elmoussaoui |
 | [async-trait](https://github.com/dtolnay/async-trait) | 0.1.92 | MIT OR Apache-2.0 | David Tolnay |
-| [atomic-waker](https://github.com/smol-rs/atomic-waker) | 1.1.2 | Apache-2.0 OR MIT | Stjepan Glavina, Contributors to futures-rs |
 | [autocfg](https://github.com/cuviper/autocfg) | 1.5.1 | Apache-2.0 OR MIT | Josh Stone |
 | [backtrace](https://github.com/rust-lang/backtrace-rs) | 0.3.76 | MIT OR Apache-2.0 | The Rust Project Developers |
 | [base64](https://github.com/marshallpierce/rust-base64) | 0.22.1, 0.23.1 | MIT OR Apache-2.0 | Marshall Pierce |
@@ -155,7 +144,6 @@ Rust programs are built from packages called crates. These are all the ones in A
 | [block](https://github.com/SSheldon/rust-block) | 0.1.6 | MIT | Steven Sheldon |
 | [block-buffer](https://github.com/RustCrypto/utils) | 0.10.4, 0.12.1 | MIT OR Apache-2.0 | RustCrypto Developers |
 | [block2](https://github.com/madsmtm/objc2) | 0.5.1, 0.6.2 | MIT | Steven Sheldon, Mads Marquart |
-| [blocking](https://github.com/smol-rs/blocking) | 1.7.0 | Apache-2.0 OR MIT |  |
 | [brotli-decompressor](https://github.com/dropbox/rust-brotli-decompressor) | 5.0.3 | BSD-3-Clause/MIT | Daniel Reiter Horn, The Brotli Authors |
 | [bytemuck](https://github.com/Lokathor/bytemuck) | 1.25.2 | Zlib OR Apache-2.0 OR MIT | Lokathor |
 | [bytemuck_derive](https://github.com/Lokathor/bytemuck) | 1.12.1 | Zlib OR Apache-2.0 OR MIT | Lokathor |
@@ -177,7 +165,6 @@ Rust programs are built from packages called crates. These are all the ones in A
 | [clipboard_x11](https://github.com/hecrj/window_clipboard) | 0.4.3 | MIT | Héctor Ramón Jiménez |
 | [codespan-reporting](https://github.com/brendanzab/codespan) | 0.12.0 | Apache-2.0 | Brendan Zabarauskas |
 | [color_quant](https://github.com/image-rs/color_quant) | 1.1.0 | MIT | nwin |
-| [concurrent-queue](https://github.com/smol-rs/concurrent-queue) | 2.5.0 | Apache-2.0 OR MIT | Stjepan Glavina, Taiki Endo, John Nunley |
 | [const-oid](https://github.com/RustCrypto/formats) | 0.10.2 | Apache-2.0 OR MIT | RustCrypto Developers |
 | [constant_time_eq](https://codeberg.org/cesarb/constant_time_eq) | 0.6.2 | CC0-1.0 OR MIT-0 OR Apache-2.0 | Cesar Eduardo Barros |
 | [core-foundation](https://github.com/servo/core-foundation-rs) | 0.10.1, 0.9.4 | MIT OR Apache-2.0 | The Servo Project Developers |
@@ -232,16 +219,12 @@ Rust programs are built from packages called crates. These are all the ones in A
 | [encoding-index-tradchinese](https://github.com/lifthrasiir/rust-encoding) | 1.20141219.5 | CC0-1.0 | Kang Seonghoon |
 | [encoding_index_tests](https://github.com/lifthrasiir/rust-encoding) | 0.1.4 | CC0-1.0 | Kang Seonghoon |
 | [endi](https://github.com/zeenix/endi) | 1.1.1 | MIT | Zeeshan Ali Khan |
-| [enumflags2](https://github.com/meithecatte/enumflags2) | 0.7.12 | MIT OR Apache-2.0 | maik klein, Maja Kądziołka |
-| [enumflags2_derive](https://github.com/meithecatte/enumflags2) | 0.7.12 | MIT OR Apache-2.0 | maik klein, Maja Kądziołka |
 | [enumn](https://github.com/dtolnay/enumn) | 0.1.14 | MIT OR Apache-2.0 | David Tolnay |
 | [equivalent](https://github.com/indexmap-rs/equivalent) | 1.0.2 | Apache-2.0 OR MIT |  |
 | [errno](https://github.com/lambda-fairy/rust-errno) | 0.3.14 | MIT OR Apache-2.0 | Chris Wong, Dan Gohman |
 | [error-code](https://github.com/DoumanAsh/error-code) | 3.4.0 | BSL-1.0 | Douman |
 | [etagere](https://github.com/nical/etagere) | 0.2.15 | MIT/Apache-2.0 | Nicolas Silva |
 | [euclid](https://github.com/servo/euclid) | 0.22.14 | MIT OR Apache-2.0 | The Servo Project Developers |
-| [event-listener](https://github.com/smol-rs/event-listener) | 5.4.2 | Apache-2.0 OR MIT | Stjepan Glavina, John Nunley |
-| [event-listener-strategy](https://github.com/smol-rs/event-listener-strategy) | 0.5.4 | Apache-2.0 OR MIT | John Nunley |
 | [exr](https://github.com/johannesvollmer/exrs) | 1.74.2 | BSD-3-Clause | johannesvollmer |
 | [fancy-regex](https://github.com/fancy-regex/fancy-regex) | 0.16.2 | MIT | Raph Levien, Robin Stocker, Keith Hall |
 | [fastrand](https://github.com/smol-rs/fastrand) | 2.5.0 | Apache-2.0 OR MIT | Stjepan Glavina |
@@ -270,7 +253,6 @@ Rust programs are built from packages called crates. These are all the ones in A
 | [futures-core](https://github.com/rust-lang/futures-rs) | 0.3.34 | MIT OR Apache-2.0 |  |
 | [futures-executor](https://github.com/rust-lang/futures-rs) | 0.3.34 | MIT OR Apache-2.0 |  |
 | [futures-io](https://github.com/rust-lang/futures-rs) | 0.3.34 | MIT OR Apache-2.0 |  |
-| [futures-lite](https://github.com/smol-rs/futures-lite) | 2.6.1 | Apache-2.0 OR MIT | Stjepan Glavina, Contributors to futures-rs |
 | [futures-macro](https://github.com/rust-lang/futures-rs) | 0.3.34 | MIT OR Apache-2.0 |  |
 | [futures-sink](https://github.com/rust-lang/futures-rs) | 0.3.34 | MIT OR Apache-2.0 |  |
 | [futures-task](https://github.com/rust-lang/futures-rs) | 0.3.34 | MIT OR Apache-2.0 |  |
@@ -354,7 +336,7 @@ Rust programs are built from packages called crates. These are all the ones in A
 | [kurbo](https://github.com/linebender/kurbo) | 0.13.1 | Apache-2.0 OR MIT |  |
 | [lazy_static](https://github.com/rust-lang-nursery/lazy-static.rs) | 1.5.0 | MIT OR Apache-2.0 | Marvin Löbel |
 | [lebe](https://github.com/johannesvollmer/lebe) | 0.5.3 | BSD-3-Clause | johannesvollmer |
-| [libc](https://github.com/rust-lang/libc) | 0.2.189 | MIT OR Apache-2.0 |  |
+| [libc](https://github.com/rust-lang/libc) | 0.2.192 | MIT OR Apache-2.0 |  |
 | [libflate](https://github.com/sile/libflate) | 2.3.2 | MIT |  |
 | [libflate_lz77](https://github.com/sile/libflate) | 2.3.0 | MIT |  |
 | [libloading](https://github.com/nagisa/rust_libloading/) | 0.8.9, 0.9.0 | ISC | Simonas Kazlauskas |
@@ -388,7 +370,6 @@ Rust programs are built from packages called crates. These are all the ones in A
 | [muda](https://github.com/tauri-apps/muda) | 0.20.0 | Apache-2.0 OR MIT |  |
 | [multiversion](https://github.com/calebzulawski/multiversion) | 0.8.0 | MIT OR Apache-2.0 | Caleb Zulawski |
 | [multiversion-macros](https://github.com/calebzulawski/multiversion) | 0.8.0 | MIT OR Apache-2.0 | Caleb Zulawski |
-| [mundy](https://github.com/tautropfli/mundy) | 0.2.3 | Apache-2.0 |  |
 | [mupdf](https://github.com/messense/mupdf-rs) | 0.8.0 | AGPL-3.0 |  |
 | [mupdf-sys](https://github.com/messense/mupdf-rs) | 0.8.0 | AGPL-3.0 |  |
 | [mutate_once](https://github.com/kamadak/mutate_once-rs) | 0.1.2 | BSD-2-Clause | KAMADA Ken'ichi |
@@ -421,14 +402,12 @@ Rust programs are built from packages called crates. These are all the ones in A
 | [ordered-float](https://github.com/reem/rust-ordered-float) | 5.4.0 | MIT | Jonathan Reem, Matt Brubeck |
 | [ordered-stream](https://github.com/danieldg/ordered-stream) | 0.2.0 | MIT OR Apache-2.0 | Daniel De Graaf, Zeeshan Ali Khan |
 | [owned_ttf_parser](https://github.com/alexheretic/owned-ttf-parser) | 0.25.3 | Apache-2.0 | Alex Butler |
-| [parking](https://github.com/smol-rs/parking) | 2.2.1 | Apache-2.0 OR MIT | Stjepan Glavina, The Rust Project Developers |
 | [parking_lot](https://github.com/Amanieu/parking_lot) | 0.12.5 | MIT OR Apache-2.0 | Amanieu d'Antras |
 | [parking_lot_core](https://github.com/Amanieu/parking_lot) | 0.9.12 | MIT OR Apache-2.0 | Amanieu d'Antras |
 | [paste](https://github.com/dtolnay/paste) | 1.0.15 | MIT OR Apache-2.0 | David Tolnay |
 | [percent-encoding](https://github.com/servo/rust-url/) | 2.3.2 | MIT OR Apache-2.0 | The rust-url developers |
 | [pico-args](https://github.com/RazrFalcon/pico-args) | 0.5.0 | MIT | Yevhenii Reizner |
 | [pin-project-lite](https://github.com/taiki-e/pin-project-lite) | 0.2.19 | Apache-2.0 OR MIT |  |
-| [piper](https://github.com/smol-rs/piper) | 0.2.5 | MIT OR Apache-2.0 | Stjepan Glavina, John Nunley |
 | [pkg-config](https://github.com/rust-lang/pkg-config-rs) | 0.3.34 | MIT OR Apache-2.0 | Alex Crichton |
 | [plist](https://github.com/ebarnard/rust-plist/) | 1.10.1 | MIT | Ed Barnard |
 | [png](https://github.com/image-rs/image-png) | 0.17.16, 0.18.0 | MIT OR Apache-2.0 | The image-rs Developers |
@@ -496,7 +475,6 @@ Rust programs are built from packages called crates. These are all the ones in A
 | [serde_spanned](https://github.com/toml-rs/toml) | 0.6.9, 1.1.1 | MIT OR Apache-2.0 |  |
 | [sha2](https://github.com/RustCrypto/hashes) | 0.10.9, 0.11.0 | MIT OR Apache-2.0 | RustCrypto Developers |
 | [shlex](https://github.com/comex/rust-shlex) | 1.3.0, 2.0.1 | MIT OR Apache-2.0 | comex, Fenhl, Adrian Taylor, Alex Touchet, Daniel Parks, Garrett Berg |
-| [signal-hook-registry](https://github.com/vorner/signal-hook) | 1.4.8 | MIT OR Apache-2.0 | Michal 'vorner' Vaner, Masaki Hara |
 | [simd-adler32](https://github.com/mcountryman/simd-adler32) | 0.3.10 | MIT | Marvin Countryman |
 | [simplecss](https://github.com/linebender/simplecss) | 0.2.2 | Apache-2.0 OR MIT |  |
 | [siphasher](https://github.com/jedisct1/rust-siphash) | 1.0.4 | MIT OR Apache-2.0 | Frank Denis |
@@ -622,10 +600,10 @@ Rust programs are built from packages called crates. These are all the ones in A
 | [xmlwriter](https://github.com/RazrFalcon/xmlwriter) | 0.1.0 | MIT | Evgeniy Reizner |
 | [yaml-rust](https://github.com/chyh1990/yaml-rust) | 0.4.5 | MIT/Apache-2.0 | Yuheng Chen |
 | [yazi](https://github.com/dfrg/yazi) | 0.2.1 | Apache-2.0 OR MIT | Chad Brokaw |
-| [zbus](https://github.com/z-galaxy/zbus/) | 5.19.0 | MIT | Zeeshan Ali Khan |
-| [zbus_macros](https://github.com/z-galaxy/zbus/) | 5.19.0 | MIT | Marc-André Lureau, Zeeshan Ali Khan |
-| [zbus_names](https://github.com/z-galaxy/zbus/) | 4.3.4 | MIT | Zeeshan Ali Khan |
-| [zcheapstr](https://github.com/z-galaxy/zcheapstr/) | 1.1.0 | MIT | Zeeshan Ali Khan |
+| [zbus](https://github.com/z-galaxy/zbus/) | 6.9.0 | MIT | Zeeshan Ali Khan |
+| [zbus_macros](https://github.com/z-galaxy/zbus/) | 6.9.0 | MIT | Marc-André Lureau, Zeeshan Ali Khan |
+| [zbus_utils](https://github.com/z-galaxy/zbus/) | 6.2.0 | MIT | Zeeshan Ali Khan, turbocooler |
+| [zcheapstr](https://github.com/z-galaxy/zcheapstr/) | 1.4.0 | MIT | Zeeshan Ali Khan |
 | [zeno](https://github.com/dfrg/zeno) | 0.3.3 | Apache-2.0 OR MIT | Chad Brokaw |
 | [zerocopy](https://github.com/google/zerocopy) | 0.8.59 | BSD-2-Clause OR Apache-2.0 OR MIT |  |
 | [zerocopy-derive](https://github.com/google/zerocopy) | 0.8.59 | BSD-2-Clause OR Apache-2.0 OR MIT |  |
@@ -634,12 +612,11 @@ Rust programs are built from packages called crates. These are all the ones in A
 | [zip](https://github.com/zip-rs/zip2) | 9.10.0 | MIT | Mathijs van de Nes, Marli Frost, Ryan Levick, Chris Hennick |
 | [zlib-rs](https://github.com/trifectatechfoundation/zlib-rs) | 0.6.8 | Zlib |  |
 | [zmij](https://github.com/dtolnay/zmij) | 1.0.23 | MIT | David Tolnay |
+| [zocket](https://github.com/z-galaxy/zocket) | 0.2.2 | MIT | Zeeshan Ali Khan |
+| [zruntime](https://github.com/z-galaxy/zruntime) | 0.2.5 | MIT | Zeeshan Ali Khan |
 | [zune-core](https://github.com/etemesi254/zune-image) | 0.5.0 | MIT OR Apache-2.0 OR Zlib |  |
 | [zune-inflate](https://github.com/etemesi254/zune-image/tree/main/zune-inflate) | 0.2.54 | MIT OR Apache-2.0 OR Zlib |  |
 | [zune-jpeg](https://github.com/etemesi254/zune-image/tree/dev/crates/zune-jpeg) | 0.5.8 | MIT OR Apache-2.0 OR Zlib | caleb |
-| [zvariant](https://github.com/z-galaxy/zbus/) | 5.15.0 | MIT | Zeeshan Ali Khan |
-| [zvariant_derive](https://github.com/z-galaxy/zbus/) | 5.15.0 | MIT | Zeeshan Ali Khan |
-| [zvariant_utils](https://github.com/z-galaxy/zbus/) | 4.2.0 | MIT | Zeeshan Ali Khan, turbocooler |
 
 Their copyright notices and licenses are in the [license texts](THIRD-PARTY-LICENSES.txt), which come with every download.
 

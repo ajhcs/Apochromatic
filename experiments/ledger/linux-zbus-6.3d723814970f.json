@@ -1,0 +1,9 @@
+{
+  "topic": "linux-zbus-6",
+  "kind": "test",
+  "text": "Before upgrade, test startup and live desktop themes plus Ctrl+O cancel and accept via private XDG portals",
+  "at": "2026-12-27T16:45:36.244812+00:00",
+  "rev": "b7793548b00b",
+  "exit": 0,
+  "elapsed_ms": 6938
+}

@@ -1,0 +1,9 @@
+{
+  "topic": "linux-zbus-6",
+  "kind": "test",
+  "text": "Check all Flatpak archives and inline SHA-256 checksums against Cargo.lock and fetched sources",
+  "at": "2026-12-27T16:43:16.253953+00:00",
+  "rev": "322ec705cfe1-dirty",
+  "exit": 0,
+  "elapsed_ms": 501
+}

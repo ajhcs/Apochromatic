@@ -6,6 +6,11 @@ A copy of [scramble-ui](https://github.com/scrambletools/scramble-ui) with this 
 
 The icons are this app's own drawings instead of Material Symbols, so the two icon fonts are gone. `src/icon.rs` holds the drawings as path data and `src/symbol.rs` reads and paints them. `cargo test --bin Apochromatic icon_sheet -- --ignored` draws them all on a sheet.
 
+Both the app and scramble-ui enable iced's defaults except
+`linux-theme-detection`, which pulls in zbus 5 through mundy. The app reads
+the initial color scheme and watches for changes in `crates/apochromatic/src/portal.rs` using
+the same ashpd and zbus 6 as the other desktop settings in `src/desktop.rs`.
+
 ## iced_wgpu 0.14.0
 
 The local copy preserves the Scramble UI patches to iced. What this app adds is listed under the iced sections below. See the two MIT licenses in the vendored directory.

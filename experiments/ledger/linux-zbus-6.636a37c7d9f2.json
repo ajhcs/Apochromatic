@@ -1,0 +1,9 @@
+{
+  "topic": "linux-zbus-6",
+  "kind": "test",
+  "text": "Verify unchanged generated notices, validate desktop files, experiment tooling and fingerprints after the rebuild",
+  "at": "2026-12-27T16:49:48.645252+00:00",
+  "rev": "b7793548b00b",
+  "exit": 0,
+  "elapsed_ms": 2477
+}

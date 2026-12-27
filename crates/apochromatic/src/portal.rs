@@ -1,10 +1,7 @@
 //! Opening links and printing, in Apochromatic's own words: through the XDG
-//! desktop portal on Linux, and through the system itself elsewhere. The
-//! desktop's settings, its accent color, light or dark and animations, are
-//! read by scramble-ui.
+//! desktop portal on Linux, and through the system itself elsewhere.
+//! On Linux the same portal tells us when the desktop switches themes.
 
-#[cfg(target_os = "linux")]
-pub use scramble_ui::desktop::color_scheme;
 pub use scramble_ui::desktop::{accent_changes, accent_color, animations_enabled};
 
 #[cfg(target_os = "linux")]
@@ -24,10 +21,48 @@ mod linux {
 
     use ashpd::desktop::ResponseError;
     use ashpd::desktop::print::{PrintOptions, PrintProxy};
-    use ashpd::zbus::zvariant::{OwnedObjectPath, OwnedValue, Value};
-    use ashpd::zbus::{self, Connection, Proxy};
-    use iced::futures::StreamExt;
+    use ashpd::desktop::settings::{ColorScheme, Settings};
     use iced::futures::future::{self, Either};
+    use iced::futures::{SinkExt, Stream, StreamExt};
+    use iced::theme::Mode;
+    use zbus::{Connection, OwnedObjectPath, OwnedVariant, Proxy, Variant};
+
+    /// Read the desktop preference at startup and follow it for the lifetime
+    /// of the app. A missing settings portal leaves the default theme alone.
+    pub fn color_scheme_changes() -> impl Stream<Item = Mode> {
+        color_schemes(Settings::new())
+    }
+
+    fn color_schemes(
+        settings: impl Future<Output = ashpd::Result<Settings>>,
+    ) -> impl Stream<Item = Mode> {
+        iced::stream::channel(1, async move |mut output| {
+            let Ok(settings) = settings.await else {
+                return;
+            };
+            // Subscribe before reading so a switch during startup isn't lost.
+            // A desktop without change notifications can still answer Read.
+            let changes = settings.receive_color_scheme_changed().await;
+            let mode = |scheme| match scheme {
+                ColorScheme::PreferDark => Mode::Dark,
+                ColorScheme::PreferLight => Mode::Light,
+                ColorScheme::NoPreference => Mode::None,
+            };
+            if let Ok(initial) = settings.color_scheme().await
+                && output.send(mode(initial)).await.is_err()
+            {
+                return;
+            }
+            if let Ok(changes) = changes {
+                let mut changes = std::pin::pin!(changes);
+                while let Some(scheme) = changes.next().await {
+                    if output.send(mode(scheme)).await.is_err() {
+                        break;
+                    }
+                }
+            }
+        })
+    }
 
     pub async fn open_uri(uri: String) -> Result<(), String> {
         let parsed = ashpd::Uri::parse(&uri).map_err(|error| {
@@ -156,22 +191,22 @@ mod linux {
             "org.freedesktop.portal.Print",
         )
         .await?;
-        let none: HashMap<&str, Value<'_>> = HashMap::new();
-        let options = HashMap::from([("handle_token", Value::from(handle.as_str()))]);
+        let none: HashMap<&str, Variant<'_>> = HashMap::new();
+        let options = HashMap::from([("handle_token", Variant::from(handle.as_str()))]);
         let _: OwnedObjectPath = print
             .call("PreparePrint", &("", title, &none, &none, &options))
             .await?;
         let Some(answer) = answers.next().await else {
             return Ok(None);
         };
-        let (response, results): (u32, HashMap<String, OwnedValue>) =
+        let (response, results): (u32, HashMap<String, OwnedVariant>) =
             answer.body().deserialize()?;
         token(response, &results)
     }
 
     /// The token in the print dialog's answer: none if it was cancelled
     /// or given up, which is any response but 0.
-    fn token(response: u32, results: &HashMap<String, OwnedValue>) -> zbus::Result<Option<u32>> {
+    fn token(response: u32, results: &HashMap<String, OwnedVariant>) -> zbus::Result<Option<u32>> {
         if response != 0 {
             return Ok(None);
         }
@@ -306,7 +341,7 @@ mod linux {
 
         #[test]
         fn the_dialogs_answer_needs_only_its_token() {
-            let answer = HashMap::from([("token".to_owned(), OwnedValue::from(7u32))]);
+            let answer = HashMap::from([("token".to_owned(), OwnedVariant::from(7u32))]);
             assert_eq!(token(0, &answer).unwrap(), Some(7));
             assert_eq!(token(1, &HashMap::new()).unwrap(), None);
             assert!(token(0, &HashMap::new()).is_err());
@@ -353,6 +388,65 @@ mod linux {
             });
         }
 
+        #[test]
+        fn reads_the_initial_theme_and_follows_desktop_changes() {
+            let Some(bus) = Bus::start() else {
+                return;
+            };
+            let portal = block_on(
+                zbus::connection::Builder::address(bus.address.as_str())
+                    .name("org.freedesktop.portal.Desktop")
+                    .serve_at("/org/freedesktop/portal/desktop", Appearance)
+                    .build(),
+            )
+            .unwrap();
+            let client = block_on(bus.connect());
+            let (send, modes) = std::sync::mpsc::channel();
+            let reader = std::thread::spawn(move || {
+                block_on(async {
+                    let changes = color_schemes(Settings::with_connection(client));
+                    let mut changes = std::pin::pin!(changes);
+                    for _ in 0..3 {
+                        send.send(changes.next().await.unwrap()).unwrap();
+                    }
+                });
+            });
+            let next = || modes.recv_timeout(Duration::from_secs(5)).unwrap();
+            assert_eq!(next(), Mode::Dark);
+            for (scheme, expected) in [(2u32, Mode::Light), (0, Mode::None)] {
+                block_on(portal.emit_signal(
+                    None::<()>,
+                    "/org/freedesktop/portal/desktop",
+                    "org.freedesktop.portal.Settings",
+                    "SettingChanged",
+                    &(
+                        "org.freedesktop.appearance",
+                        "color-scheme",
+                        Variant::from(scheme),
+                    ),
+                ))
+                .unwrap();
+                assert_eq!(next(), expected);
+            }
+            reader.join().unwrap();
+        }
+
+        struct Appearance;
+
+        #[zbus::interface(name = "org.freedesktop.portal.Settings")]
+        impl Appearance {
+            #[zbus(property)]
+            fn version(&self) -> u32 {
+                2
+            }
+
+            fn read(&self, namespace: &str, key: &str) -> OwnedVariant {
+                assert_eq!(namespace, "org.freedesktop.appearance");
+                assert_eq!(key, "color-scheme");
+                OwnedVariant::from(1u32)
+            }
+        }
+
         /// A session bus of the test's own, which starts no services.
         struct Bus {
             daemon: Child,
@@ -368,9 +462,9 @@ mod linux {
                 if started.is_none() {
                     assert!(
                         std::env::var_os("CI").is_none(),
-                        "dbus-daemon is needed for the print portal tests"
+                        "dbus-daemon is needed for the desktop portal tests"
                     );
-                    eprintln!("no dbus-daemon, so the print portal is not tested");
+                    eprintln!("no dbus-daemon, so the desktop portal is not tested");
                 }
                 started
             }
@@ -406,7 +500,6 @@ mod linux {
 
             async fn connect(&self) -> Connection {
                 zbus::connection::Builder::address(self.address.as_str())
-                    .unwrap()
                     .build()
                     .await
                     .unwrap()
@@ -417,9 +510,7 @@ mod linux {
             async fn portal(&self, cancels: Option<bool>) -> (Connection, Arc<Mutex<Vec<u32>>>) {
                 let printed = Arc::new(Mutex::new(Vec::new()));
                 let mut builder = zbus::connection::Builder::address(self.address.as_str())
-                    .unwrap()
-                    .name("org.freedesktop.portal.Desktop")
-                    .unwrap();
+                    .name("org.freedesktop.portal.Desktop");
                 builder = match cancels {
                     Some(cancels) => {
                         let dialog = Dialog {
@@ -429,8 +520,7 @@ mod linux {
                         builder.serve_at("/org/freedesktop/portal/desktop", dialog)
                     }
                     None => builder.serve_at("/org/freedesktop/portal/desktop", OpenUri),
-                }
-                .unwrap();
+                };
                 (builder.build().await.unwrap(), printed)
             }
         }
@@ -465,7 +555,7 @@ mod linux {
         /// handle token, is answered.
         fn request_path(
             header: &zbus::message::Header<'_>,
-            options: &HashMap<String, OwnedValue>,
+            options: &HashMap<String, OwnedVariant>,
         ) -> OwnedObjectPath {
             let sender = header
                 .sender()
@@ -490,17 +580,17 @@ mod linux {
                 #[zbus(connection)] connection: &Connection,
                 _parent: &str,
                 _title: &str,
-                _settings: HashMap<String, OwnedValue>,
-                _page_setup: HashMap<String, OwnedValue>,
-                options: HashMap<String, OwnedValue>,
+                _settings: HashMap<String, OwnedVariant>,
+                _page_setup: HashMap<String, OwnedVariant>,
+                options: HashMap<String, OwnedVariant>,
             ) -> zbus::fdo::Result<OwnedObjectPath> {
                 let path = request_path(&header, &options);
-                let mut results: HashMap<&str, Value<'_>> = HashMap::new();
+                let mut results: HashMap<&str, Variant<'_>> = HashMap::new();
                 if !self.cancels {
-                    let empty: HashMap<&str, Value<'_>> = HashMap::new();
-                    results.insert("settings", Value::from(empty.clone()));
-                    results.insert("page-setup", Value::from(empty));
-                    results.insert("token", Value::from(7u32));
+                    let empty: HashMap<&str, Variant<'_>> = HashMap::new();
+                    results.insert("settings", Variant::from(empty.clone()));
+                    results.insert("page-setup", Variant::from(empty));
+                    results.insert("token", Variant::from(7u32));
                 }
                 let response = u32::from(self.cancels);
                 connection
@@ -521,8 +611,8 @@ mod linux {
                 #[zbus(connection)] connection: &Connection,
                 _parent: &str,
                 _title: &str,
-                _file: zbus::zvariant::OwnedFd,
-                options: HashMap<String, OwnedValue>,
+                _file: zbus::OwnedFd,
+                options: HashMap<String, OwnedVariant>,
             ) -> zbus::fdo::Result<OwnedObjectPath> {
                 if let Some(token) = options
                     .get("token")
@@ -531,7 +621,7 @@ mod linux {
                     self.printed.lock().unwrap().push(token);
                 }
                 let path = request_path(&header, &options);
-                let results: HashMap<&str, Value<'_>> = HashMap::new();
+                let results: HashMap<&str, Variant<'_>> = HashMap::new();
                 connection
                     .emit_signal(
                         None::<()>,

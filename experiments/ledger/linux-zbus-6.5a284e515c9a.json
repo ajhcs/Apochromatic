@@ -1,0 +1,9 @@
+{
+  "topic": "linux-zbus-6",
+  "kind": "test",
+  "text": "WGPU llvmpipe. Verify no-preference reset, OpenURI for an inert PDF link and both file chooser responses on a private bus",
+  "at": "2026-12-27T16:49:11.472857+00:00",
+  "rev": "b7793548b00b",
+  "exit": 0,
+  "elapsed_ms": 8443
+}

@@ -1,0 +1,9 @@
+{
+  "topic": "linux-zbus-6",
+  "kind": "test",
+  "text": "Linux portal and file dialog tests with both test filters passed to libtest",
+  "at": "2026-12-27T16:45:57.467911+00:00",
+  "rev": "b7793548b00b",
+  "exit": 0,
+  "elapsed_ms": 27386
+}

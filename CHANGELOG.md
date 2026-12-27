@@ -36,6 +36,12 @@ Updating Apochromatic does not change files you already saved.
 - **Copy marks** appears as soon as you make the first mark, even when the
   CPU draws the window. You no longer have to hover to see the label.
 
+### Linux
+
+- Updated zbus to 6.9.0 to fix [RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724.html).
+  A local program could send a D-Bus message that cut Apochromatic off
+  from desktop services, including file dialogs and printing.
+
 ### Memory and scrolling
 
 - The viewer releases distant PDF pages and frees off-screen tiles after

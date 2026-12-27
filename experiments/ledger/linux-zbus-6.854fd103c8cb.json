@@ -1,0 +1,9 @@
+{
+  "topic": "linux-zbus-6",
+  "kind": "test",
+  "text": "Before update on 322ec70, open format samples in tiny-skia X11 windows and record first paint and RSS",
+  "at": "2026-12-27T16:39:18.448161+00:00",
+  "rev": "322ec705cfe1",
+  "exit": 0,
+  "elapsed_ms": 19108
+}
