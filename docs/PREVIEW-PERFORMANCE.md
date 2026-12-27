@@ -418,3 +418,19 @@ About 165 is as fast as this display goes. The processor time for each frame fel
 To move by whole pixels, the rows and columns of a sheet are now whole pixels high and wide: at a scale of 175 % a row takes 46 pixels instead of 45.5.
 
 A PDF in a large window on four small cores stays under 60, as its pages are rendered at the same time. Not measured: Linux and macOS.
+
+What each frame took in the same runs, before → after, medians:
+
+| Window and cores | File | Frame, ms | 95 in 100 under, ms | Processor time, ms | Peak memory, MB |
+|---|---|---|---|---|---|
+| 3840 × 2160, four small | Sheet full of text | 38.9 → 7.6 | 46.1 → 9.6 | 36.1 → 7.1 | 78 → 70 |
+| | Sheet with few cells filled | 32.6 → 6.4 | 35.2 → 8.3 | 31.0 → 6.0 | 77 → 69 |
+| | PDF of 40 pages | 56.8 → 23.0 | 157.9 → 31.6 | 75.6 → 24.6 | 269 → 243 |
+| 3840 × 2160, all | Sheet full of text | 24.4 → 5.8 | 26.7 → 7.2 | 23.5 → 4.6 | 79 → 70 |
+| | Sheet with few cells filled | 21.3 → 5.9 | 25.3 → 7.1 | 20.9 → 4.0 | 77 → 69 |
+| | PDF of 40 pages | 52.4 → 12.6 | 99.2 → 18.1 | 79.8 → 14.3 | 259 → 247 |
+| 1855 × 1330, four small | Sheet full of text | 14.1 → 5.8 | 16.0 → 7.2 | 13.5 → 3.1 | 50 → 43 |
+| | Sheet with few cells filled | 11.1 → 5.8 | 13.1 → 7.7 | 10.7 → 3.5 | 49 → 45 |
+| | PDF of 40 pages | 37.7 → 5.6 | 57.6 → 11.4 | 49.9 → 4.1 | 194 → 182 |
+
+The steps on the way, and what was tried and dropped, are in the [experiment ledger](../experiments/README.md) under `cpu-scroll`, `cpu-paint`, `paint-*` and `frame-buffer`. Opening was not measured again for this change. Flicker was not checked by eye.
