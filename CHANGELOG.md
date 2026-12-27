@@ -6,43 +6,52 @@ up to 2.5.0. Versions follow
 
 ## [Unreleased]
 
-### Added
+**If you used 2.7.0 to redact text across several PDF pages, recheck the
+saved files before sharing them.** Pages you hadn't scrolled to could be
+skipped silently, leaving the text in the file even after you chose **Apply**.
+Updating Apochromatic does not change files you already saved.
 
-- **Marks that know their words.** Circle, underline, cross out or highlight
-  something in a PDF and a note opens for what should change, headed by the
-  words the mark is about. **Copy marks** (Ctrl+Shift+M) puts them all in one
-  numbered message for an AI model, each with its page, its words and what
-  stands around them.
+### PDF redaction and selection
 
-### Changed
+- **Redact**, highlights and ink marks now cover the whole text selection,
+  including pages you haven't viewed. Apochromatic waits for those pages
+  to load. If it can't read a page, it names it. For redaction, use **Redact**
+  to drag over the area on that page before choosing **Apply**.
+- Copying or dragging selected text into another window includes pages you
+  haven't viewed. If you change the selection while a copy is in progress,
+  you get the text you originally asked for.
+- Copying and extending a selection with Shift and the arrow keys can now
+  get past a page that can't be read. Apochromatic tells you which pages
+  it skipped when copying.
 
-- Scrolling without a graphics card is two to five times as fast in large
-  windows and takes less memory. The pixels already on the screen move, and
-  only what comes into view is painted.
-- **A document you only look at does without the graphics card on Windows**:
-  a Markdown file takes 8 MB instead of 101, a workbook 6 instead of 90, and
-  a PDF of 1,243 pages 61 instead of 137, and none of them loads the graphics
-  driver. The card is asked for only when drawing a window without it proves
-  slow.
-- **A long read keeps only the pages near the view.** After 600 presses of
-  Page Down that PDF rests at 221 MB instead of 553. Parts of pages that are
-  out of view are let go five seconds after the last move.
+### Turn PDF marks into editing instructions
 
-### Fixed
+- Circle, underline, cross out or highlight text to open a note. Type what
+  should change and press Escape to finish. If the last mark is off screen,
+  the note opens in the corner with its page number so you keep your place.
+- **Copy marks** (Ctrl+Shift+M) puts all your marks in one numbered message
+  on the clipboard. Each entry includes the page, the marked words, nearby
+  text and your note. You choose where to paste it. If marks are still being
+  made, the app asks you to try again.
+- **Copy marks** appears as soon as you make the first mark, even when the
+  CPU draws the window. You no longer have to hover to see the label.
 
-- On Windows a strip of a window could stay black when another program moved
-  the window while it was being painted.
-- **Redacting, highlighting or drawing over selected text marks every page
-  of it.** Pages of a PDF that had not been on screen were left out without
-  a word, so what was meant to be redacted could stay in the file. The marks
-  now wait until those pages are read, and a page that cannot be read is
-  named.
-- **Selected text dragged to another window has every page of it**, also
-  those not on screen yet.
-- Copying text, or selecting it with Shift and the arrow keys, no longer goes
-  on for ever at a PDF page whose text cannot be read. Such a page is passed
-  over, and named when something is copied without it. A copy that waits for
-  pages takes what was selected when it was asked for.
+### Memory and scrolling
+
+- The viewer releases distant PDF pages and frees off-screen tiles after
+  five seconds at rest. In a Windows test with a 1,243-page PDF, memory
+  use after 600 presses of Page Down fell from 553 MB to 221 MB, measured
+  after 14 seconds at rest in one run per build.
+- On Windows, opening a document and leaving it in view can avoid loading
+  the graphics driver. Scrolling or zooming can still load it. On Linux,
+  the viewer skips the driver check when it knows it can't access the GPU.
+- CPU scrolling reuses the pixels already on screen. In a 4K window on
+  Windows, the test PDF scrolled at 80 frames per second, up from 19, and
+  a text-heavy sheet at 173, up from 41.
+- The CSV reader adjusts how many threads it uses to the size and contents
+  of the file. JPEG previews and PNG exports reuse temporary storage.
+- Fixed a black strip that could appear on Windows when another program
+  moved the window while Apochromatic was painting it.
 
 ## [2.7.0] - 2026-12-24
 
