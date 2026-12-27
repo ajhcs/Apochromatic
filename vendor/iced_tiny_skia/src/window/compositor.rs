@@ -370,7 +370,8 @@ pub fn present(
     log::info!(target: "startup", "software draws {size:?}");
 
     let last = surface.shown.take();
-    let exposed = last.as_ref().and_then(|_| surface.screen.exposed(size));
+    let mut seen = surface.screen.exposed(size);
+    let exposed = last.as_ref().and(seen);
     let Plan { moves, mut parts } = plan(
         renderer,
         last.as_ref().map(|(layers, color)| (layers.as_slice(), *color)),
@@ -420,6 +421,16 @@ pub fn present(
             let whole = [Rectangle::with_size(size)];
             draw(&mut pixels, &whole);
             shown = surface.screen.show(&pixels, size.width, &[], &whole);
+        }
+        // Another process can move the window during a frame. winit then tells
+        // Windows that all is painted, what came into view since included.
+        while shown
+            && let Some(lost) = surface.screen.exposed(size)
+            && seen != Some(lost)
+        {
+            draw(&mut pixels, &[lost]);
+            shown = surface.screen.show(&pixels, size.width, &[], &[lost]);
+            seen = Some(lost);
         }
         if shown {
             surface.shown =

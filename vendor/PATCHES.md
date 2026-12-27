@@ -219,6 +219,8 @@ The crates.io release with these changes, marked `Apochromatic:` in the source:
   frame draws the changed parts, and those Windows says it lost, into fresh
   memory and hands over only them. That was 5 bytes for each pixel of every
   window. Other systems still use softbuffer, which Windows no longer needs.
+  What Windows loses while a frame is drawn is painted right after it: winit
+  then marks the whole window as painted, and such a part stayed black or old.
 - `src/engine.rs`: the clip mask (`ClipMask`) clears only the part it had set,
   not all of it for every layer.
 - `src/lib.rs`: the parts to draw are given in whole pixels.
