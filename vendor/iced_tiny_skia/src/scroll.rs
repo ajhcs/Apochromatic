@@ -533,9 +533,12 @@ fn changes(
                    engine: &mut Engine,
                    found: &mut Vec<Rectangle>| {
         let reach = match piece.what {
+            // One that is gone may have been anywhere it was let through.
             What::Text(text, transformation) => engine
                 .text_bounds(text, transformation)
-                .and_then(|bounds| text::reach(piece.own, bounds)),
+                .map_or(Some(piece.own), |bounds| {
+                    text::reach(piece.own, bounds)
+                }),
             _ => piece.reach.intersection(&piece.own),
         };
         found.extend(
@@ -872,5 +875,57 @@ impl Renderer {
         parts.extend(inside);
         plan.parts = join(parts);
         Some(plan)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::core::{Color, Font, Pixels, Point, Renderer as _};
+    use crate::graphics::text::{Raw, Renderer as _, cosmic_text};
+
+    #[test]
+    fn a_raw_text_that_is_gone_is_painted_over() {
+        let size = Size::new(300, 200);
+        let viewport = Viewport::with_physical_size(size, 1.0);
+        let shows =
+            Rectangle::new(Point::new(20.0, 30.0), Size::new(150.0, 90.0));
+        let mut renderer = Renderer::new(Font::DEFAULT, Pixels(14.0));
+
+        let buffer = Arc::new(cosmic_text::Buffer::new_empty(
+            cosmic_text::Metrics::new(14.0, 18.0),
+        ));
+        let mut frames = [true, false].map(|there| {
+            renderer.reset(Rectangle::with_size(viewport.logical_size()));
+            renderer.with_layer(shows, |renderer| {
+                renderer.fill_quad(
+                    Quad {
+                        bounds: shows,
+                        ..Quad::default()
+                    },
+                    Color::WHITE,
+                );
+                if there {
+                    renderer.fill_raw(Raw {
+                        buffer: Arc::downgrade(&buffer),
+                        position: Point::new(40.0, 50.0),
+                        color: Color::BLACK,
+                        clip_bounds: shows,
+                    });
+                }
+            });
+            renderer.layers().to_vec()
+        });
+        drop(buffer);
+
+        let plan = renderer
+            .scrolled(
+                &std::mem::take(&mut frames[0]),
+                &viewport,
+                Rectangle::with_size(size),
+            )
+            .unwrap();
+        assert_eq!(plan.moves, []);
+        assert_eq!(plan.parts, [grid::pixels(shows, size).unwrap()]);
     }
 }
