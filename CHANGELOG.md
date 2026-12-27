@@ -6,10 +6,16 @@ up to 2.5.0. Versions follow
 
 ## [Unreleased]
 
+## [2.8.0] - 2026-12-27
+
 **If you used 2.7.0 to redact text across several PDF pages, recheck the
 saved files before sharing them.** Pages you hadn't scrolled to could be
 skipped silently, leaving the text in the file even after you chose **Apply**.
 Updating Apochromatic does not change files you already saved.
+
+This release includes Windows and Linux packages. On Windows, choose the
+MSI to install Apochromatic or the ZIP to run it from a folder. The Windows
+files are unsigned, so Windows may show an unknown publisher warning.
 
 ### PDF redaction and selection
 
@@ -744,6 +750,7 @@ The first release.
 - Material 3 design, light and dark, with colors from the desktop theme,
   an optional floating toolbar, and reduced motion.
 
+[2.8.0]: https://github.com/ajhcs/Apochromatic/releases/tag/v2.8.0
 [2.7.0]: https://github.com/ajhcs/Apochromatic/releases/tag/v2.7.0
 [2.5.0]: https://github.com/scrambletools/prev/releases/tag/v2.5.0
 [2.4.3]: https://github.com/scrambletools/prev/releases/tag/v2.4.3
