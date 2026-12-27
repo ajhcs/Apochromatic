@@ -6,3 +6,4 @@ BUILD
 
 # Machine-local Windows development dependencies
 /.local/
+/tools/bench/target

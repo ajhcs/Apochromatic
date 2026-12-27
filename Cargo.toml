@@ -32,6 +32,14 @@ lto = "fat"
 codegen-units = 1
 strip = true
 
+# For trying and measuring changes: a rebuild takes under a minute, not seven.
+# docs/WINDOWS-DEV.md says what it can be trusted with.
+[profile.quick]
+inherits = "release"
+lto = "off"
+codegen-units = 16
+incremental = true
+
 # Adds file drag and drop to the clipboard's data device; see vendor/PATCHES.md.
 [patch.crates-io]
 smithay-clipboard = { path = "vendor/smithay-clipboard" }
