@@ -1,0 +1,12 @@
+{
+  "topic": "quick-build",
+  "kind": "keep",
+  "text": "Rebuilds in under a minute. Only for trying: confirm under 10 % and published numbers in release.",
+  "at": "2026-12-27T03:07:09.875387+00:00",
+  "rev": "f8fa669b297d",
+  "tests": "Windows 11, i9-14900HX, 2560x1600 at 165 Hz, 32 threads, all builds shared the PC. Large gains agreed, a 0.5 % change showed as -6 %. Suites pass.",
+  "evidence": "docs/WINDOWS-DEV.md, Quick builds",
+  "speed": "Rebuild 416 to 27 s, clean 631 to 232 s. App frames 11 to 25 % slower than release",
+  "formats": "Same code, no format change",
+  "resources": "Build CPU of a rebuild 628 to 246 s. Exe 64.1 to 73.8 MB"
+}

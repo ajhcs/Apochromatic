@@ -1,0 +1,8 @@
+{
+  "topic": "ram-settle",
+  "kind": "idea",
+  "text": "Can RAM readings end once memory is flat instead of after a fixed wait?",
+  "at": "2026-12-27T03:07:10.155905+00:00",
+  "rev": "f8fa669b297d",
+  "parent": "memory"
+}

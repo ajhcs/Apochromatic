@@ -1,0 +1,12 @@
+{
+  "topic": "cpu-scroll",
+  "kind": "keep",
+  "text": "Scroll reuse with cpu-paint, and a kept copy on macOS. A 4K PDF on 4 E-cores still misses 60 fps.",
+  "at": "2026-12-27T03:07:08.741105+00:00",
+  "rev": "f8fa669b297d",
+  "tests": "Windows 11, i9-14900HX, 2560x1600 at 165 Hz. a017e1d vs 85505f5, 5 quiet rounds. Workspace 1130, painter 21 passed. Linux and macOS not timed.",
+  "evidence": "docs/PREVIEW-PERFORMANCE.md, Scrolling without a graphics card",
+  "speed": "4K on 4 E-cores: sheet 26 to 132, sparse 31 to 156, PDF 18 to 44 fps. All cores 173, 170, 80. Opening unmeasured",
+  "formats": "2 CSVs and a PDF: scrolled window bit-equal to a repaint. Rows now whole pixels high. No new format.",
+  "resources": "4K, 4 E-cores: CPU a frame sheet 36 to 7, PDF 76 to 25 ms. Peak RAM 78 to 70, 269 to 242 MB"
+}

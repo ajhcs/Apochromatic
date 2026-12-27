@@ -1,0 +1,12 @@
+{
+  "topic": "adaptive-gpu",
+  "kind": "keep",
+  "text": "a017e1d paces CPU frames, clips sheet text and asks for the GPU sooner. The RAM gain stayed.",
+  "at": "2026-12-27T03:07:04.550835+00:00",
+  "rev": "f8fa669b297d",
+  "tests": "Windows 11, i9-14900HX, 2560x1600 at 165 Hz. 40ee6b9, f0a517a and a017e1d, 3-6 runs a case, 18 launches a file.",
+  "evidence": "commit a017e1d",
+  "speed": "First picture up to 3 ms later. Input to first GPU frame at 5K 881 to 609 ms, still 2 ms in the old build",
+  "formats": "CSV, PDF, PNG. GPU zoom captures equal the old build. No new format.",
+  "resources": "Private RAM as f0a517a. PDF glide CPU 1125 to 109 ms, 5K scroll still 1016 against 164 ms"
+}

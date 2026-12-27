@@ -1,0 +1,12 @@
+{
+  "topic": "paint-threads",
+  "kind": "drop",
+  "text": "Less CPU but slower frames. Worth another look if CPU time matters more.",
+  "at": "2026-12-27T03:07:07.944981+00:00",
+  "rev": "f8fa669b297d",
+  "tests": "Windows 11, i9-14900HX, 2560x1600 at 165 Hz, 4 E-cores. Pixels unchanged.",
+  "evidence": "inline",
+  "speed": "PDF frame 17.6 to 18.35 ms",
+  "formats": "unmeasured",
+  "resources": "CPU a frame 21.9 to 19.4 ms, on all cores 13.8 to 9.4"
+}

@@ -1,0 +1,8 @@
+{
+  "topic": "cpu-only",
+  "kind": "idea",
+  "text": "With CPU frames near 7 ms, is moving to the GPU still worth its RAM, VRAM and 600 ms start? Compare zoom and battery too.",
+  "at": "2026-12-27T03:07:11.069209+00:00",
+  "rev": "f8fa669b297d",
+  "parent": "cpu-scroll"
+}

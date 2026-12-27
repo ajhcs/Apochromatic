@@ -1,0 +1,8 @@
+{
+  "topic": "pdf-scroll-4k",
+  "kind": "idea",
+  "text": "Can PDFs scroll at 60 fps in a 4K window on 4 E-cores if page rendering yields to painting? Now 44. Watch time to sharp.",
+  "at": "2026-12-27T03:07:10.721112+00:00",
+  "rev": "f8fa669b297d",
+  "parent": "cpu-scroll"
+}

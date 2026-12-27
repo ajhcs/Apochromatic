@@ -1,0 +1,12 @@
+{
+  "topic": "paint-bands",
+  "kind": "drop",
+  "text": "No gain.",
+  "at": "2026-12-27T03:07:06.831667+00:00",
+  "rev": "f8fa669b297d",
+  "tests": "Windows 11, i9-14900HX, 2560x1600 at 165 Hz, 4 E-cores. Pixels unchanged. Prototype not kept.",
+  "evidence": "inline",
+  "speed": "Sheet 11.01 to 11.14, PDF 19.74 to 19.82 ms a 4K frame",
+  "formats": "unmeasured",
+  "resources": "unmeasured"
+}

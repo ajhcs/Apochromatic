@@ -1,0 +1,8 @@
+{
+  "topic": "frame-buffer",
+  "kind": "idea",
+  "text": "Is it worth keeping the 4K frame buffer between frames?",
+  "at": "2026-12-27T03:07:08.212047+00:00",
+  "rev": "f8fa669b297d",
+  "parent": "cpu-paint"
+}

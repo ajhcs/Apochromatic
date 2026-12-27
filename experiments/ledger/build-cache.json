@@ -1,0 +1,8 @@
+{
+  "topic": "build-cache",
+  "kind": "idea",
+  "text": "Does sccache or rust-lld shorten clean builds in new worktrees? The last LTO step cannot be cached.",
+  "at": "2026-12-27T03:07:12.033757+00:00",
+  "rev": "f8fa669b297d",
+  "parent": "quick-build"
+}

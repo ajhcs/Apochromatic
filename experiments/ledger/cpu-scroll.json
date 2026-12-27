@@ -1,0 +1,8 @@
+{
+  "topic": "cpu-scroll",
+  "kind": "idea",
+  "text": "Can a scrolled frame move the pixels it has and paint only what is new, fast enough without a GPU?",
+  "at": "2026-12-27T03:07:04.834710+00:00",
+  "rev": "f8fa669b297d",
+  "parent": "adaptive-gpu"
+}

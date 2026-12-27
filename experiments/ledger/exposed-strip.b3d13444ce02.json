@@ -1,0 +1,12 @@
+{
+  "topic": "exposed-strip",
+  "kind": "keep",
+  "text": "Mostly parts outside the screen, which Windows never draws. Once a real bug: what came into view during a frame stayed black. Fixed.",
+  "at": "2026-12-27T03:07:09.297614+00:00",
+  "rev": "f8fa669b297d",
+  "tests": "Windows 11, i9-14900HX, 2560x1600 at 165 Hz. Dev builds slowed by 60 ms a frame, window moved by another process. No automated test.",
+  "evidence": "commit 85505f5",
+  "speed": "unmeasured",
+  "formats": "Moved PDF window: 10 of 20 rounds wrong before, 0 of 20 after",
+  "resources": "unmeasured"
+}
