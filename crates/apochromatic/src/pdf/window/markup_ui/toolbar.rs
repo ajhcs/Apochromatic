@@ -588,7 +588,7 @@ impl PdfWindow {
                 command(
                     Icon::Undo,
                     crate::fl!("markup-undo"),
-                    history.can_undo().then_some(EditMessage::Undo),
+                    viewer.edit.can_undo().then_some(EditMessage::Undo),
                 ),
                 command(
                     Icon::Redo,

@@ -4,8 +4,8 @@
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use super::{
-    Annotation, CLICK_DISTANCE, Creation, Drag, Editing, Kind, Notation, PdfMessage, PdfViewer,
-    Point, Rect, Style, Task, Tool, markup,
+    Annotation, CLICK_DISTANCE, Creation, Drag, Editing, Kind, Marker, Notation, PdfMessage,
+    PdfViewer, Point, Rect, Style, Task, markup,
 };
 
 pub(super) fn next_seed() -> u32 {
@@ -73,33 +73,13 @@ impl PdfViewer {
             let mark = kind.annotation(rect, self.edit.style, next_seed());
             return self.add(page, mark, None, false);
         }
-        let Some(selection) = self.selection else {
-            return Task::none();
-        };
-        let mut tasks = Vec::new();
-        for page in selection.pages() {
-            let (Some(range), Some(text)) = (self.page_selection(page), self.texts.get(&page))
-            else {
-                continue;
-            };
-            let lines = text.rects(range).into_iter();
-            if let Some(mark) = for_lines(kind, lines, self.edit.style, next_seed()) {
-                tasks.push(self.add(page, mark, None, false));
-            }
-        }
-        self.selection = None;
-        // A drag over a scan or image can leave an empty text selection.
-        // Keep the chosen tool armed if there was nothing to mark.
-        if tasks.is_empty() {
-            self.edit.tool = Tool::Notation(kind);
-        }
-        Task::batch(tasks)
+        self.mark_selection(Marker::Notation(kind, self.edit.style))
     }
 }
 
 /// Wrap a paragraph once, but run a pen over each line individually.
 /// Group those lines into one selectable and undoable mark on each page.
-fn for_lines(
+pub(super) fn for_lines(
     kind: Notation,
     mut lines: impl Iterator<Item = Rect>,
     style: Style,

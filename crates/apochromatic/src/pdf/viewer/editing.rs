@@ -2,8 +2,10 @@
 //! annotations, the select tool moves and resizes them, and every change
 //! goes to the document thread and into the undo history.
 
+mod marking;
 mod rough;
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -24,6 +26,7 @@ use crate::pdf::history::{Change, History, Stack, Step};
 use crate::pdf::layout;
 use crate::pdf::markup::{self, Handle, Shape, Tool};
 use crate::pdf::notation::Notation;
+use marking::Marker;
 
 /// Page colors stay the same in both themes, including in exported images.
 /// Four neutrals followed by the seven inks in the quick palette.
@@ -107,9 +110,20 @@ pub(super) enum Drag {
         from: Point,
         current: Point,
     },
-    /// A press on selected text or a chosen area, which becomes a drag to
-    /// other windows and apps once the pointer moves.
-    Out { start: (f32, f32), out: Outgoing },
+    /// A press on the chosen area, which becomes a drag to other windows
+    /// and apps once the pointer moves.
+    Out {
+        start: (f32, f32),
+        page: usize,
+        area: Rect,
+    },
+    /// The same for the selected text, once every page of it was read.
+    Text {
+        start: (f32, f32),
+        moved: bool,
+        /// Pages whose text cannot be read.
+        unreadable: BTreeSet<usize>,
+    },
     /// A handle of the chosen area, reshaping it as the pointer moves.
     Area {
         page: usize,
@@ -159,6 +173,8 @@ pub struct Editing {
     /// The images of the annotation last clicked without moving it, kept
     /// so dragging it next starts with them ready.
     lift_kept: Option<Lift>,
+    /// Marks asked for while the text of some selected pages was missing.
+    waiting: Vec<marking::Waiting>,
 }
 
 /// Images for moving one annotation: the page without it over where it
@@ -328,6 +344,7 @@ impl Default for Editing {
             area: None,
             lift: None,
             lift_kept: None,
+            waiting: Vec::new(),
         }
     }
 }
@@ -560,7 +577,7 @@ impl PdfViewer {
                 start,
                 current,
             } => Some((*page, redaction(markup::normalized(*start, *current)))),
-            Drag::Create { .. } | Drag::Out { .. } | Drag::Area { .. } => None,
+            Drag::Create { .. } | Drag::Out { .. } | Drag::Text { .. } | Drag::Area { .. } => None,
             Drag::Move {
                 page,
                 original,
@@ -972,7 +989,7 @@ impl PdfViewer {
         match &self.edit.drag {
             Some(Drag::Stroke { .. } | Drag::Create { .. } | Drag::Area { .. }) => true,
             Some(Drag::Move { .. }) => self.moving(),
-            Some(Drag::Out { .. }) => false,
+            Some(Drag::Out { .. } | Drag::Text { .. }) => false,
             None => self.drags_text(),
         }
     }
@@ -1271,14 +1288,18 @@ impl PdfViewer {
                 *page
             }
             Drag::Area { .. } => return true,
-            Drag::Out { start, out } => {
+            Drag::Out { start, page, area } => {
                 // Past a small move, the drag leaves for other windows.
                 if (x - start.0).abs() + (y - start.1).abs() > 4.0 {
-                    let out = out.clone();
+                    let out = Outgoing::Area(*page, *area);
                     self.edit.drag = None;
                     self.press = None;
                     self.requests.push(Request::DragOut(out));
                 }
+                return true;
+            }
+            Drag::Text { start, moved, .. } => {
+                *moved |= (x - start.0).abs() + (y - start.1).abs() > 4.0;
                 return true;
             }
         };
@@ -1286,7 +1307,7 @@ impl PdfViewer {
         match drag {
             Drag::Stroke { points, .. } => points.push(point),
             Drag::Create { current, .. } | Drag::Move { current, .. } => *current = point,
-            Drag::Out { .. } | Drag::Area { .. } => {}
+            Drag::Out { .. } | Drag::Text { .. } | Drag::Area { .. } => {}
         }
         true
     }
@@ -1301,13 +1322,23 @@ impl PdfViewer {
         };
         let task = match drag {
             // A click on the selection: it goes, as any click clears it.
-            Drag::Out {
-                out: Outgoing::Text(_),
+            Drag::Text {
                 start,
+                moved: false,
+                ..
             } => {
                 self.press = None;
                 self.selection = None;
                 self.click_at(start.0, start.1);
+                Task::none()
+            }
+            // Let go before its text was there. It is still selected.
+            Drag::Text { .. } => {
+                self.press = None;
+                if self.selection.is_some() {
+                    self.requests
+                        .push(Request::Notice(crate::fl!("drag-text-unread")));
+                }
                 Task::none()
             }
             Drag::Out { .. } | Drag::Area { .. } => Task::none(),
@@ -1475,60 +1506,13 @@ impl PdfViewer {
 
     /// Marks the selected text for redaction, one mark per line.
     pub fn redact_selection(&mut self) -> Task<PdfMessage> {
-        let Some(selection) = self.selection else {
-            return Task::none();
-        };
-        let mut tasks = Vec::new();
-        for page in selection.pages() {
-            let (Some(range), Some(text)) = (self.page_selection(page), self.texts.get(&page))
-            else {
-                continue;
-            };
-            for rect in text.rects(range) {
-                tasks.push(self.add(page, redaction(rect), None, false));
-            }
-        }
-        self.selection = None;
-        Task::batch(tasks)
+        self.mark_selection(Marker::Redact)
     }
 
     /// Turns the text selection into highlight, underline or strikethrough
     /// annotations, one per page.
     pub fn highlight_selection(&mut self, style: TextMarkup) -> Task<PdfMessage> {
-        let Some(selection) = self.selection else {
-            return Task::none();
-        };
-        let mut tasks = Vec::new();
-        for page in selection.pages() {
-            let (Some(range), Some(text)) = (self.page_selection(page), self.texts.get(&page))
-            else {
-                continue;
-            };
-            let quads: Vec<Quad> = text.rects(range).into_iter().map(Quad::from).collect();
-            if quads.is_empty() {
-                continue;
-            }
-            let rect = quads
-                .iter()
-                .map(Quad::bounds)
-                .reduce(|a, b| a.union(&b))
-                .unwrap_or_default();
-            let mut annotation = Annotation::new(new_id(), Kind::Markup { style, quads }, rect);
-            annotation.style.color = Some(self.edit.markup_ink(style));
-            annotation.contents = text.text(range);
-            annotation.subject = Some(
-                match style {
-                    TextMarkup::Highlight => "Highlight",
-                    TextMarkup::Underline => "Underline",
-                    TextMarkup::StrikeOut => "Strikethrough",
-                    TextMarkup::Squiggly => "Squiggly",
-                }
-                .into(),
-            );
-            tasks.push(self.add(page, annotation, None, false));
-        }
-        self.selection = None;
-        Task::batch(tasks)
+        self.mark_selection(Marker::Highlight(style, self.edit.markup_ink(style)))
     }
 
     fn press_field(&mut self, page: usize, field: Field) -> Task<PdfMessage> {
@@ -1858,24 +1842,73 @@ impl PdfViewer {
     /// window's clipboard only carries text.
     /// What a press at `x`, `y` in document space would drag out: the
     /// selected text or the chosen area under it.
-    pub(super) fn drag_out_at(&self, x: f32, y: f32) -> Option<Outgoing> {
+    pub(super) fn drag_out_at(&self, x: f32, y: f32) -> Option<Drag> {
+        let start = (x, y);
         let (page, point) = self.layout.hit(x, y)?;
         if self.edit.tool == Tool::Area {
             if self.area_handle_at(x, y).is_some() {
                 return None;
             }
-            let (area_page, rect) = self.edit.area?;
-            return (area_page == page && rect.contains(point))
-                .then_some(Outgoing::Area(page, rect));
+            let (area_page, area) = self.edit.area?;
+            let on_area = area_page == page && area.contains(point);
+            return on_area.then_some(Drag::Out { start, page, area });
         }
         let selection = self.page_selection(page)?;
         let text = self.texts.get(&page)?;
         text.rects(selection)
             .iter()
             .any(|rect| rect.contains(point))
-            .then(|| self.selected_text())
-            .flatten()
-            .map(Outgoing::Text)
+            .then_some(Drag::Text {
+                start,
+                moved: false,
+                unreadable: BTreeSet::new(),
+            })
+    }
+
+    /// Lets the selected text leave for other windows, once it was dragged
+    /// and every page of it was read.
+    pub(super) fn drag_out_when_read(&mut self) -> Task<PdfMessage> {
+        let Some(Drag::Text {
+            moved: true,
+            unreadable,
+            ..
+        }) = &self.edit.drag
+        else {
+            return Task::none();
+        };
+        if let Some(selection) = self.selection {
+            let missing = &self.unread(&selection) - unreadable;
+            if !missing.is_empty() {
+                return self.load_texts(&missing);
+            }
+            if let Some(text) = self.take_text(&selection) {
+                self.requests.push(Request::DragOut(Outgoing::Text(text)));
+            }
+        }
+        self.edit.drag = None;
+        self.press = None;
+        Task::none()
+    }
+
+    /// Whether selected text that is being dragged waits for `page`.
+    pub(super) fn drag_waits_for(&self, page: usize) -> bool {
+        let Some(Drag::Text {
+            moved: true,
+            unreadable,
+            ..
+        }) = &self.edit.drag
+        else {
+            return false;
+        };
+        let selected = (self.selection).is_some_and(|selection| selection.pages().contains(&page));
+        selected && !unreadable.contains(&page)
+    }
+
+    /// The text of `page` cannot be read, so a drag does not wait for it.
+    pub(super) fn drag_goes_without(&mut self, page: usize) {
+        if let Some(Drag::Text { unreadable, .. }) = &mut self.edit.drag {
+            unreadable.insert(page);
+        }
     }
 
     /// The image annotation being moved by its body, with its page, as it
@@ -2111,6 +2144,10 @@ impl PdfViewer {
                 self.edit.drag = None;
                 self.edit.tool = Tool::Select;
                 Task::batch([commit, field])
+            }
+            EditMessage::Undo if self.edit.marks_came_last() => {
+                self.edit.waiting.pop();
+                Task::none()
             }
             EditMessage::Undo => {
                 self.edit.text = None;
