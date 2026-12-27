@@ -1,0 +1,9 @@
+{
+  "topic": "linux-zbus-6",
+  "kind": "test",
+  "text": "Build the updated development viewer with the frozen lockfile",
+  "at": "2026-12-27T16:46:34.602681+00:00",
+  "rev": "b7793548b00b",
+  "exit": 0,
+  "elapsed_ms": 7955
+}

@@ -1,0 +1,9 @@
+{
+  "topic": "linux-zbus-6",
+  "kind": "test",
+  "text": "After upgrade, open EPUB, JPEG, DOCX, PDF, PPTX, Markdown and XLSX in Tiny Skia windows, measure first paint and RSS",
+  "at": "2026-12-27T16:48:31.700142+00:00",
+  "rev": "b7793548b00b",
+  "exit": 0,
+  "elapsed_ms": 18531
+}

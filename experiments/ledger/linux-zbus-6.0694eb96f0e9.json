@@ -1,0 +1,9 @@
+{
+  "topic": "linux-zbus-6",
+  "kind": "test",
+  "text": "zbus 6, WGPU Vulkan llvmpipe window on a private bus. Toggle themes, cancel Ctrl+O, then open a second file",
+  "at": "2026-12-27T16:47:13.924110+00:00",
+  "rev": "b7793548b00b",
+  "exit": 0,
+  "elapsed_ms": 6639
+}

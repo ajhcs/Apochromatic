@@ -1,0 +1,12 @@
+{
+  "topic": "linux-zbus-6",
+  "kind": "keep",
+  "text": "One zbus 6.9.0 across all targets and features fixes RUSTSEC-2026-0724. Private D-Bus tests passed for printing, links, opening and cancelling, and changing the desktop theme.",
+  "at": "2026-12-27T16:50:25.407340+00:00",
+  "rev": "b7793548b00b",
+  "tests": "Old lock failed the version check. Corrected a Cargo filter invocation. 7 portal and dialog tests passed, 1181 workspace and 331 vendor tests passed, 21 PDF fixtures, Clippy, 614 Flatpak archive hashes, cargo-deny passed.",
+  "evidence": "cargo tree --frozen --all-features --target all -i zbus and cargo test --frozen -p apochromatic --lib -- portal:: dialog:: with dbus-daemon installed. See crates/apochromatic/src/portal.rs and scripts/check-cargo-sources.py.",
+  "speed": "Linux x86_64 debug builds 322ec70 and b779354. One local Tiny Skia launch per sample. PDF first frame 60.7 to 59.3 ms, first picture 96.9 to 95.1 ms. No speed claim.",
+  "formats": "EPUB, JPEG, DOCX, PDF, PPTX, Markdown and XLSX opened on both renderers. Both passed 12-page note, copy, save, reopen and redaction checks in Xvfb. Poppler and MuPDF found all selected text gone.",
+  "resources": "Same PDF, sampled at 2 seconds. RSS 98.93 to 97.34 MiB, CPU 0.16 to 0.15 s. WGPU used Vulkan llvmpipe. Physical GPU untested."
+}

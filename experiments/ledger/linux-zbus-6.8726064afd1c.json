@@ -1,0 +1,9 @@
+{
+  "topic": "linux-zbus-6",
+  "kind": "test",
+  "text": "zbus 6, tiny-skia window on a private bus. Toggle dark to light to dark, cancel Ctrl+O, then open a second file",
+  "at": "2026-12-27T16:46:55.803967+00:00",
+  "rev": "b7793548b00b",
+  "exit": 0,
+  "elapsed_ms": 7515
+}
