@@ -233,6 +233,9 @@ The crates.io release with these changes, marked `Apochromatic:` in the source:
   graphics card), if they can be read back from it, and no copy is kept;
   elsewhere in softbuffer's buffer, from whichever frame it holds. When little
   is saved, `changed` decides as before.
+- `src/window/compositor.rs`: on macOS, where softbuffer's buffers are new each
+  time, a copy of the last frame is kept (`Kept`), 4 bytes for each pixel of the
+  window: 33 MB at 3840x2160. The frame is made there and copied over.
 - `src/grid.rs` (new), `src/engine.rs`, `src/text.rs`, `src/blit.rs`: shapes and
   texts are placed on 64ths of a physical pixel, clips on whole ones as on the
   GPU, and curves become lines beside the corner of their shape. So something

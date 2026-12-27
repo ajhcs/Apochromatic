@@ -34,6 +34,20 @@ pub struct Surface {
     layer_stack: VecDeque<Vec<Layer>>,
     background_color: Color,
     max_age: u8,
+    /// Apochromatic: on macOS only, see [`Kept`].
+    kept: Option<Kept>,
+}
+
+/// Apochromatic: a copy of the last frame, for where the pixels handed over
+/// are gone. On macOS softbuffer gives them away with each frame and starts
+/// the next with new ones, so without this all of it would be painted. Takes 4
+/// bytes for each pixel of the window.
+#[cfg(any(not(windows), test))]
+struct Kept {
+    pixels: Vec<u32>,
+    size: Size<u32>,
+    layers: Vec<Layer>,
+    background_color: Color,
 }
 
 /// Apochromatic: holds no pixels, see [`Screen`].
@@ -102,6 +116,7 @@ impl crate::graphics::Compositor for Compositor {
             layer_stack: VecDeque::new(),
             background_color: Color::BLACK,
             max_age: 0,
+            kept: None,
         };
 
         if width > 0 && height > 0 {
@@ -154,6 +169,7 @@ impl crate::graphics::Compositor for Compositor {
         surface.clip_mask =
             ClipMask::new(width, height).expect("Create clip mask");
         surface.layer_stack.clear();
+        surface.kept = None;
     }
 
     fn information(&self) -> Information {
@@ -291,6 +307,57 @@ fn move_pixels(pixels: &mut [u32], width: u32, moves: &[Move]) {
     }
 }
 
+/// Apochromatic: draws a frame into `target`, of which nothing is known, with
+/// the help of the last one kept.
+#[cfg(any(not(windows), test))]
+fn draw_kept(
+    kept: &mut Option<Kept>,
+    renderer: &mut Renderer,
+    clip_mask: &mut ClipMask,
+    viewport: &Viewport,
+    background_color: Color,
+    target: &mut [u32],
+) {
+    let size = viewport.physical_size();
+    let last = kept.take().filter(|last| {
+        last.size == size && last.background_color == background_color
+    });
+    let Plan { moves, parts } = plan(
+        renderer,
+        last.as_ref()
+            .map(|last| (last.layers.as_slice(), last.background_color)),
+        viewport,
+        background_color,
+        Some(Rectangle::with_size(size)),
+    );
+
+    let mut pixels = last.map_or_else(
+        || vec![0; size.width as usize * size.height as usize],
+        |last| last.pixels,
+    );
+    move_pixels(&mut pixels, size.width, &moves);
+    renderer.draw(
+        &mut tiny_skia::PixmapMut::from_bytes(
+            bytemuck::cast_slice_mut(&mut pixels),
+            size.width,
+            size.height,
+        )
+        .expect("Create pixel map"),
+        clip_mask,
+        viewport,
+        &parts,
+        background_color,
+    );
+    target.copy_from_slice(&pixels);
+
+    *kept = Some(Kept {
+        pixels,
+        size,
+        layers: renderer.layers().to_vec(),
+        background_color,
+    });
+}
+
 #[cfg(windows)]
 pub fn present(
     renderer: &mut Renderer,
@@ -379,6 +446,28 @@ pub fn present(
         .window
         .buffer_mut()
         .map_err(|_| compositor::SurfaceError::Lost)?;
+
+    // Apochromatic: X11 has no age either for its first frame, but later.
+    if cfg!(target_os = "macos") && buffer.age() == 0 {
+        surface.layer_stack.clear();
+        draw_kept(
+            &mut surface.kept,
+            renderer,
+            &mut surface.clip_mask,
+            viewport,
+            background_color,
+            &mut buffer,
+        );
+        log::info!(target: "startup", "software drawn");
+        on_pre_present();
+        let done =
+            buffer.present().map_err(|_| compositor::SurfaceError::Lost);
+        if done.is_err() {
+            surface.kept = None;
+        }
+        log::info!(target: "startup", "presented");
+        return done;
+    }
 
     let last_layers = {
         let age = buffer.age();
@@ -943,6 +1032,8 @@ mod tests {
         // Windows takes the painted parts out of memory that holds nothing
         // else. Elsewhere they are painted over the last frame.
         let (mut window, mut kept) = (blank(), blank());
+        // Or each time into pixels that hold anything, from a copy.
+        let mut copy: Option<Kept> = None;
         let mut last: Option<Vec<Layer>> = None;
         let mut told = Vec::new();
         for (turn, view) in views.iter().enumerate() {
@@ -967,6 +1058,15 @@ mod tests {
                 }
             }
             last = Some(renderer.layers().to_vec());
+            let mut handed = vec![0x5a5a_5a5a; kept.len()];
+            draw_kept(
+                &mut copy,
+                &mut renderer,
+                &mut ClipMask::new(WIDE.width, WIDE.height).unwrap(),
+                &viewport,
+                GROUND,
+                &mut handed,
+            );
 
             let mut whole = blank();
             paint(
@@ -975,7 +1075,7 @@ mod tests {
                 &[Rectangle::with_size(WIDE)],
                 &mut whole,
             );
-            for (name, shown) in [("window", &window), ("kept", &kept)] {
+            for (name, shown) in [("window", &window), ("kept", &kept), ("copy", &handed)] {
                 let wrong: Vec<_> = shown
                     .iter()
                     .zip(&whole)
@@ -1055,6 +1155,28 @@ mod tests {
             }
         }
         assert!(moves > 70, "only {moves} frames were moved");
+    }
+
+    #[test]
+    fn a_copy_is_no_use_for_another_size_or_background() {
+        let mut renderer = Renderer::new(Font::DEFAULT, Pixels(14.0));
+        let mut copy = None;
+        let smaller = Size::new(WIDE.width - 60, WIDE.height - 40);
+        let red = Color::from_rgb8(200, 0, 0);
+        for (size, ground) in [(WIDE, GROUND), (smaller, GROUND), (smaller, red), (WIDE, red)] {
+            let viewport = Viewport::with_physical_size(size, 1.25);
+            scene(&mut renderer, &viewport, View::default());
+            let mut draw = |copy: &mut Option<Kept>| {
+                let mut pixels = vec![1; (size.width * size.height) as usize];
+                let mut mask = ClipMask::new(size.width, size.height).unwrap();
+                draw_kept(copy, &mut renderer, &mut mask, &viewport, ground, &mut pixels);
+                pixels
+            };
+            let shown = draw(&mut copy);
+            assert!(shown == draw(&mut None), "{size:?} {ground:?}");
+            // Nothing changed, and the pixels are new all the same.
+            assert!(shown == draw(&mut copy), "{size:?} {ground:?} again");
+        }
     }
 
     #[test]
