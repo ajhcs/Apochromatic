@@ -456,20 +456,16 @@ impl Apochromatic {
             prev.open_paths(paths)
         };
         apochromatic::startup::mark("windows asked for");
-        let system = iced::system::theme().map(Message::SystemTheme);
-        // The portal's own answer, in case it came after iced stopped
-        // waiting for it.
-        #[cfg(target_os = "linux")]
-        let system = Task::batch([
-            system,
-            Task::perform(portal::color_scheme(), |mode| {
-                mode.map_or(Message::Nothing, Message::SystemTheme)
-            }),
-        ]);
         let motion = Task::perform(portal::animations_enabled(), Message::AnimationsEnabled);
         (
             prev,
-            Task::batch([task, system, motion, read_system_accent()]),
+            Task::batch([
+                task,
+                #[cfg(not(target_os = "linux"))]
+                iced::system::theme().map(Message::SystemTheme),
+                motion,
+                read_system_accent(),
+            ]),
         )
     }
 
@@ -1125,9 +1121,9 @@ impl Apochromatic {
                 Task::batch([task, Task::batch(follow)])
             }
             Message::SystemTheme(mode) => {
-                // iced reports no preference when the portal is slow to
-                // answer at startup, which can come after the portal's own
-                // light or dark: keep that.
+                // Keep a concrete choice if iced's initial query returns
+                // late. On Linux the portal itself can clear the preference.
+                #[cfg(not(target_os = "linux"))]
                 if mode == iced::theme::Mode::None && self.system_mode != iced::theme::Mode::None {
                     return Task::none();
                 }
@@ -1899,6 +1895,9 @@ impl Apochromatic {
         };
         Subscription::batch([
             frames,
+            #[cfg(target_os = "linux")]
+            Subscription::run(portal::color_scheme_changes).map(Message::SystemTheme),
+            #[cfg(not(target_os = "linux"))]
             iced::system::theme_changes().map(Message::SystemTheme),
             Subscription::run(portal::accent_changes).map(Message::SystemAccent),
             Subscription::run(crate::external_events).map(Message::External),
