@@ -1,0 +1,12 @@
+{
+  "topic": "rest-pages-tiles",
+  "kind": "keep",
+  "text": "Corrects the first result: a long read is lighter, though paging now loads the graphics card",
+  "at": "2026-12-27T04:57:48.909302+00:00",
+  "rev": "4b253c606aef-dirty",
+  "tests": "Windows, hidden, 1 run each, 100 ms apart; before is a release build of 85505f5, after a quick build, so CPU is not comparable",
+  "evidence": "docs/PREVIEW-PERFORMANCE.md",
+  "speed": "unmeasured",
+  "formats": "PDF of 1,243 pages; no format change",
+  "resources": "private memory 14 s after 600 Page Downs: 553 to 221 MB, both with the driver loaded; CPU 21.7 to 30.1 s"
+}

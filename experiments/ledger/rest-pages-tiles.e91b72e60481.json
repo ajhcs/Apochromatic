@@ -1,0 +1,12 @@
+{
+  "topic": "rest-pages-tiles",
+  "kind": "keep",
+  "text": "Joined with main's start rule; documents only looked at load no graphics driver",
+  "at": "2026-12-27T04:54:18.798366+00:00",
+  "rev": "4b253c606aef",
+  "tests": "Windows, hidden, quick build, 2 runs each; 1,523 tests passed; long read (543 to 141 MB) measured only on the old branch",
+  "evidence": "docs/PREVIEW-PERFORMANCE.md",
+  "speed": "unmeasured on the joined code",
+  "formats": "Opened Markdown, XLSX, PDF, JPEG; no format change",
+  "resources": "private memory 10 s after opening: 8, 14, 79, 34-36 MB; CPU 0.28-0.92 s"
+}

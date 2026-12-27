@@ -39,6 +39,48 @@ fn place_card((width, height): (f32, f32), origin: (f32, f32), marker_width: f32
     )
 }
 
+/// Beside the page if there is room, or else under the mark or over it, so
+/// that the card never covers the words it is about. All in view pixels;
+/// `page` is where the page begins and ends across.
+pub(super) fn card_beside(
+    (width, height): (f32, f32),
+    mark: Rectangle,
+    page: (f32, f32),
+) -> (f32, f32) {
+    let level = mark.y.clamp(0., (height - HEIGHT).max(0.));
+    if page.1 + GAP + WIDTH <= width {
+        return (page.1 + GAP, level);
+    }
+    if page.0 - GAP - WIDTH >= 0. {
+        return (page.0 - GAP - WIDTH, level);
+    }
+    let x = mark.x.clamp(0., (width - WIDTH).max(0.));
+    let under = mark.y + mark.height + GAP;
+    let over = mark.y - HEIGHT - GAP;
+    if under + HEIGHT <= height {
+        (x, under)
+    } else if over >= 0. {
+        (x, over)
+    } else {
+        // Too tall a mark for this view: beside it, as far as that goes.
+        place_card((width, height), (mark.x, mark.y), mark.width)
+    }
+}
+
+/// The words a mark is about, short enough for the card's heading: the
+/// beginning and the end, as those show how far it goes.
+fn heading(about: &str) -> String {
+    const LONGEST: usize = 18;
+    let characters: Vec<char> = about.chars().collect();
+    if characters.len() <= LONGEST {
+        return format!("“{about}”");
+    }
+    let part = |range: &[char]| range.iter().collect::<String>();
+    let start = part(&characters[..9]);
+    let end = part(&characters[characters.len() - 7..]);
+    format!("“{}…{}”", start.trim_end(), end.trim_start())
+}
+
 fn ink(theme: &Theme) -> Color {
     if Scheme::of(theme).dark {
         Color::from_rgb8(249, 248, 244)
@@ -142,7 +184,7 @@ fn note_button(glyph: Icon, message: Message, label: String) -> Element<'static,
 
 pub(super) fn note_card<'a>(
     editor: iced::widget::TextEditor<'a, iced::advanced::text::highlighter::PlainText, Message>,
-    _page: usize,
+    about: &str,
     annotation: &'a Annotation,
 ) -> Element<'a, Message> {
     let title = annotation
@@ -151,6 +193,7 @@ pub(super) fn note_card<'a>(
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .map(str::to_owned)
+        .or_else(|| (!about.is_empty()).then(|| heading(about)))
         .unwrap_or_else(|| crate::fl!("markup-kind-note"));
     let heading = container(
         text(title)
@@ -180,6 +223,19 @@ pub(super) fn note_card<'a>(
     .spacing(6)
     .align_y(Center);
     let body = editor
+        .key_binding(|press| {
+            use iced::keyboard::{Key, key::Named};
+            use text_editor::Binding;
+            // Escape, or Ctrl+Enter as where messages are sent, is done
+            // with the note; one press, not one to leave the text first.
+            match press.key.as_ref() {
+                Key::Named(Named::Escape) => Some(Binding::Custom(edit(EditMessage::CommitText))),
+                Key::Named(Named::Enter) if press.modifiers.command() => {
+                    Some(Binding::Custom(edit(EditMessage::CommitText)))
+                }
+                _ => Binding::from_key_press(press),
+            }
+        })
         .height(Fill)
         .font(iced::Font::with_name("Patrick Hand"))
         .size(18)
@@ -289,6 +345,32 @@ pub(super) fn note_entry<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_marks_card_leaves_its_words_in_view() {
+        let mark = Rectangle::new(Point::new(300., 200.), iced::Size::new(400., 20.));
+        let covers = |(x, y): (f32, f32)| {
+            Rectangle::new(Point::new(x, y), iced::Size::new(WIDTH, HEIGHT)).intersects(&mark)
+        };
+        // Room beside the page on the right, on the left, and on neither.
+        let at = |width, page| card_beside((width, 600.), mark, page);
+        assert_eq!(at(1400., (250., 1000.)), (1000. + GAP, 200.));
+        assert_eq!(at(1200., (300., 1190.)), (300. - GAP - WIDTH, 200.));
+        assert_eq!(at(1000., (10., 990.)), (300., 220. + GAP));
+        let low = Rectangle { y: 500., ..mark };
+        let over = card_beside((1000., 600.), low, (10., 990.));
+        assert_eq!(over, (300., 500. - HEIGHT - GAP));
+        assert!(!covers(at(1400., (250., 1000.))) && !covers(at(1000., (10., 990.))));
+    }
+
+    #[test]
+    fn a_heading_shows_where_the_words_begin_and_end() {
+        assert_eq!(heading("proves"), "“proves”");
+        assert_eq!(
+            heading("The coating proves that wear drops."),
+            "“The coati…drops.”"
+        );
+    }
 
     #[test]
     fn note_card_stays_beside_the_pin_and_inside_the_visible_page() {

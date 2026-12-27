@@ -2,6 +2,8 @@
 //! destination folder and run cargo test --bin Apochromatic gpu_previews -- --ignored.
 //! `sample_previews` takes the README's pictures the same way, of the files in
 //! the folder APOCHROMATIC_SAMPLES, which scripts/make-samples.py makes.
+//! With APOCHROMATIC_PREVIEW_RENDERER set to tiny-skia they are drawn without the
+//! graphics card, as a document is on Windows until drawing it there proves slow.
 use super::*;
 use apochromatic::pdf::{
     layout::ViewMode,
@@ -107,6 +109,26 @@ fn gpu_previews() {
         tell(&mut shots, action);
     }
     shots.both(pdf, "note", None);
+
+    // A mark opens its note, which goes along with the words when copied.
+    tell(&mut shots, Edit(EditMessage::Deselect));
+    for action in [
+        Edit(EditMessage::SetTool(Tool::Notation(
+            apochromatic::pdf::notation::Notation::Circle,
+        ))),
+        Viewer(PdfMessage::Press {
+            x: 560.,
+            y: 250.,
+            clicks: 1,
+        }),
+        Viewer(PdfMessage::Drag { x: 640., y: 275. }),
+        Viewer(PdfMessage::Release { x: 640., y: 275. }),
+    ] {
+        tell(&mut shots, action);
+    }
+    shots.both(pdf, "mark", None);
+    tell(&mut shots, pdf_window::Message::CopyMarks);
+    shots.both(pdf, "marks-copied", None);
 
     let table = samples.path().join("Planets.csv");
     let mut rows = String::from("Planet,Moons,Day (h),Distance (AU),Seen on\n");
@@ -626,13 +648,14 @@ impl Shots {
                 fonts.load_font(std::borrow::Cow::Borrowed(bytes));
             }
         }
+        let wanted = env::var("APOCHROMATIC_PREVIEW_RENDERER").unwrap_or("wgpu".into());
         let renderer = block_on(iced::Renderer::new(
             ui::font::TEXT,
             ui::font::DEFAULT_SIZE.into(),
-            Some("wgpu"),
+            Some(&wanted),
         ))
-        .expect("WGPU adapter unavailable");
-        assert_eq!(renderer.name(), "wgpu");
+        .expect("the renderer is unavailable");
+        assert_eq!(renderer.name(), wanted);
         // Dropping the bootstrap tasks keeps window creation and OS probes inert.
         let (mut app, _) = Apochromatic::boot(Vec::new(), false, None);
         apochromatic::i18n::set_language(Some("en"));

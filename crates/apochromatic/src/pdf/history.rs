@@ -263,6 +263,11 @@ impl History {
         self.undone.clear();
     }
 
+    /// How many changes can be undone.
+    pub fn changes(&self) -> usize {
+        self.done.len()
+    }
+
     pub fn can_undo(&self) -> bool {
         !self.done.is_empty()
     }

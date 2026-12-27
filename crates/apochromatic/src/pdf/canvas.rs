@@ -654,7 +654,8 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
                 Some((_, moved)) if moved.id == annotation.id => moved,
                 _ => annotation,
             };
-            if viewer.edit.text.is_none() {
+            // While the note of a mark is open, its frame says which it is.
+            if viewer.edit.text.is_none() || crate::pdf::marks::takes_note(annotation) {
                 overlay::selection(&mut frame, shown, &mapping, viewer.device_scale);
             }
         }

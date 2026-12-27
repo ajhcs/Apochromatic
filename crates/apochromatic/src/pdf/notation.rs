@@ -71,6 +71,23 @@ impl Notation {
         mark
     }
 
+    /// What a box, a circle or brackets with ink in `ink` were drawn around:
+    /// their strokes keep clear of it, and brackets reach to the lines
+    /// above and below.
+    pub fn enclosed(self, ink: Rect, line_width: f32) -> Rect {
+        let pads = if self == Self::Bracket { 2.0 } else { 1.0 };
+        let half = (ink.height() - line_width) * 0.5;
+        // The padding follows from the height within, which is what is
+        // left of the ink's without it.
+        let pad = [3.75, 1.5]
+            .into_iter()
+            .find(|pad| (padding(half - pads * pad) - pad).abs() < 1e-3)
+            .unwrap_or(half * 0.4 / (1.0 + pads * 0.4));
+        let by = pads * pad + line_width * 0.5;
+        let (x, y) = (by.min(ink.width() * 0.5), by.min(ink.height() * 0.5));
+        Rect::new(ink.x0 + x, ink.y0 + y, ink.x1 - x, ink.y1 - y)
+    }
+
     /// Use one seed throughout a drag to keep the pen motion steady.
     pub fn strokes(self, rect: Rect, seed: u32) -> Vec<Vec<Point>> {
         let mut pen = Pen(seed);
@@ -80,7 +97,7 @@ impl Notation {
         let (left, right) = (c.x - w, c.x + w);
         let (top, bottom) = (c.y - h, c.y + h);
         // Five CSS pixels at 96 dpi, reduced for small text and toolbar icons.
-        let pad = (h * 0.4).clamp(1.5, 3.75);
+        let pad = padding(h);
         let p = Point::new;
         match self {
             Self::Underline | Self::StrikeThrough | Self::Highlight => {
@@ -136,6 +153,11 @@ impl Notation {
             }
         }
     }
+}
+
+/// How far ink goes around a rect half as high as `h`.
+fn padding(h: f32) -> f32 {
+    (h * 0.4).clamp(1.5, 3.75)
 }
 
 fn highlight_width(rect: Rect) -> f32 {
@@ -237,6 +259,25 @@ mod tests {
             assert!(strokes.iter().all(|s| s.len() > 2));
             if tool == Notation::Circle {
                 assert!(strokes.iter().all(|s| s.first() == s.last()));
+            }
+        }
+    }
+
+    #[test]
+    fn what_was_enclosed_is_known_from_the_ink() {
+        for tool in [Notation::Circle, Notation::Box, Notation::Bracket] {
+            for height in [2.0, 6.0, 12.0, 18.0, 19.0, 80.0] {
+                let rect = Rect::new(25.0, 37.0, 112.0, 37.0 + height);
+                let mark = tool.annotation(rect, Style::default(), 3);
+                let found = tool.enclosed(mark.rect, mark.style.line_width);
+                // Within what the rough line wanders.
+                for (a, b) in [
+                    (found.x0, rect.x0),
+                    (found.y0, rect.y0),
+                    (found.y1, rect.y1),
+                ] {
+                    assert!((a - b).abs() < 2.5, "{tool:?} {height}: {found:?}");
+                }
             }
         }
     }

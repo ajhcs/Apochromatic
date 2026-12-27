@@ -37,7 +37,7 @@ fn boundaries(text: &str) -> Vec<usize> {
 }
 
 /// The words of a line, as ranges of characters.
-fn words(text: &str) -> Vec<(usize, usize, bool)> {
+pub(super) fn words(text: &str) -> Vec<(usize, usize, bool)> {
     let mut at = 0;
     text.split_word_bounds()
         .map(|part| {
@@ -48,7 +48,7 @@ fn words(text: &str) -> Vec<(usize, usize, bool)> {
         .collect()
 }
 
-fn is_word(character: char) -> bool {
+pub(super) fn is_word(character: char) -> bool {
     character.is_alphanumeric() || character == '_'
 }
 
@@ -61,7 +61,7 @@ impl PageText {
 
     /// The text of a line with the spaces between its runs, and where each
     /// run starts in it.
-    fn line_text(&self, line: usize) -> (String, Vec<usize>) {
+    pub(super) fn line_text(&self, line: usize) -> (String, Vec<usize>) {
         let mut text = String::new();
         let mut starts = Vec::new();
         let mut len = 0;
@@ -79,7 +79,13 @@ impl PageText {
 
     /// The caret at character `at` of a line's text; `end` prefers the end
     /// of a run to the start of the next.
-    fn caret_in_line(&self, line: usize, starts: &[usize], at: usize, end: bool) -> Caret {
+    pub(super) fn caret_in_line(
+        &self,
+        line: usize,
+        starts: &[usize],
+        at: usize,
+        end: bool,
+    ) -> Caret {
         let mut index = starts.partition_point(|start| *start <= at).max(1) - 1;
         if end && index > 0 && at <= starts[index] {
             index -= 1;
