@@ -1,0 +1,9 @@
+{
+  "topic": "linux-verify-a3e0d2e",
+  "kind": "test",
+  "text": "Linux workspace using the frozen lockfile and project helper",
+  "at": "2026-12-27T05:38:40.681898+00:00",
+  "rev": "a3e0d2e5ad6f",
+  "exit": 75,
+  "elapsed_ms": 30
+}

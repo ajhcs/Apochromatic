@@ -1,0 +1,9 @@
+{
+  "topic": "linux-verify-a3e0d2e",
+  "kind": "test",
+  "text": "Check number of redaction marks with selection across 12 pages in v2.7.0",
+  "at": "2026-12-27T05:35:40.539123+00:00",
+  "rev": "a3e0d2e5ad6f",
+  "exit": 0,
+  "elapsed_ms": 4989
+}

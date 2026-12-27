@@ -1,0 +1,12 @@
+{
+  "topic": "linux-page-600-a3e0d2e",
+  "kind": "keep",
+  "text": "Lower retained memory on this Linux host. Drivers and build profiles differ.",
+  "at": "2026-12-27T05:44:24.387042+00:00",
+  "rev": "a3e0d2e5ad6f",
+  "tests": "Linux Xvfb 1060x760, v2.7.0 release on llvmpipe then a3e0d2e debug on CPU. 600 Page Downs at 100 ms, one run each. Does not reproduce Windows driver behavior.",
+  "evidence": "Local verification archive .local/verify-a3e0d2e/paging.log",
+  "speed": "First presented picture 362.3 to 98.1 ms. One launch each, unequal profiles and concurrent checks.",
+  "formats": "Unicode 17.0 PDF, 1243 pages. Both reached page 338 and preserved file SHA-256.",
+  "resources": "After 14 s rest, private 608.75 to 306.59 MiB, RSS 654.14 to 312.92 MiB. CPU from launch 51.56 to 38.93 s."
+}

@@ -1,0 +1,9 @@
+{
+  "topic": "linux-verify-a3e0d2e",
+  "kind": "test",
+  "text": "Released v2.7.0 opens all seven sample copies in visible X11 windows",
+  "at": "2026-12-27T05:34:43.750289+00:00",
+  "rev": "a3e0d2e5ad6f",
+  "exit": 0,
+  "elapsed_ms": 18361
+}

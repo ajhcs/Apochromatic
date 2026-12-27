@@ -1,0 +1,9 @@
+{
+  "topic": "linux-verify-a3e0d2e",
+  "kind": "test",
+  "text": "Check automatic note and Ctrl Shift M with a single double-clicked word",
+  "at": "2026-12-27T05:37:11.431799+00:00",
+  "rev": "a3e0d2e5ad6f",
+  "exit": 1,
+  "elapsed_ms": 7154
+}

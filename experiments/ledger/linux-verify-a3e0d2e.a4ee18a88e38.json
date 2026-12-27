@@ -1,0 +1,9 @@
+{
+  "topic": "linux-verify-a3e0d2e",
+  "kind": "test",
+  "text": "Validate desktop metadata with the Ubuntu archive tool in temporary storage",
+  "at": "2026-12-27T05:41:16.936629+00:00",
+  "rev": "a3e0d2e5ad6f",
+  "exit": 0,
+  "elapsed_ms": 225
+}

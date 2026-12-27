@@ -1,0 +1,9 @@
+{
+  "topic": "linux-verify-a3e0d2e",
+  "kind": "test",
+  "text": "Recheck redaction after Cargo test relinked the dev binary and repeat off-screen note behavior under WGPU",
+  "at": "2026-12-27T05:45:31.876793+00:00",
+  "rev": "a3e0d2e5ad6f",
+  "exit": 0,
+  "elapsed_ms": 18913
+}

@@ -1,0 +1,12 @@
+{
+  "topic": "linux-verify-a3e0d2e",
+  "kind": "mixed",
+  "text": "Redaction fixed on 12/12 pages, notes survive reopening. Last-page notes can capture typing off screen. Tiny Skia Copy marks appeared only on hover.",
+  "at": "2026-12-27T05:48:07.958928+00:00",
+  "rev": "a3e0d2e5ad6f",
+  "tests": "1178 workspace, 329 vendor, 4 optional Rust, 6 Python passes. Six opt-ins skipped. Guard deferrals retried. Two rapid-key probes missed selection, mouse and spaced keys passed. Invisible notes also reproduced with WGPU.",
+  "evidence": "Local verification archive .local/verify-a3e0d2e/README.md",
+  "speed": "Sample PDF first presented picture 300.2 to 64.4 ms. JPEG 218.5 to 663.7 ms. One launch per build, v2.7.0 release vs a3e0d2e debug.",
+  "formats": "7/7 samples opened on both, 21 PDF fixtures checked. 2.7.0 left text on 11/12 pages, main on 0/12 twice. Ink and highlights on all 12. Clipboard matched after reopening.",
+  "resources": "Sample PDF RSS around 2 s 211.73 to 98.58 MiB, CPU 0.44 to 0.15 s. Vulkan llvmpipe vs software compositor, Xvfb."
+}

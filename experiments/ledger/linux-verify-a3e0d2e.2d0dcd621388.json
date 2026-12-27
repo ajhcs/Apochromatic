@@ -1,0 +1,9 @@
+{
+  "topic": "linux-verify-a3e0d2e",
+  "kind": "test",
+  "text": "Verify text selection before opening markup and check PDF highlighter placement",
+  "at": "2026-12-27T05:38:36.086747+00:00",
+  "rev": "a3e0d2e5ad6f",
+  "exit": 0,
+  "elapsed_ms": 4437
+}
