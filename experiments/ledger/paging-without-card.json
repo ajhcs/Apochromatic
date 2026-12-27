@@ -1,0 +1,8 @@
+{
+  "topic": "paging-without-card",
+  "kind": "idea",
+  "text": "Can single page turns stay off the graphics card? One slow paint now loads its driver, about 80 MB, though nothing glides.",
+  "at": "2026-12-27T04:57:49.220977+00:00",
+  "rev": "4b253c606aef-dirty",
+  "parent": "rest-pages-tiles"
+}

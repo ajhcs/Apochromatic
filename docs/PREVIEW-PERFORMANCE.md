@@ -392,7 +392,7 @@ The viewer kept the preview and the parsed page of every page it had shown, so t
 | 300 | 416 MB | **105 to 114 MB** |
 | 600 | 543 MB | **141 MB** |
 
-About 90 MB of each "before" is the driver, which single presses no longer load. What still grows is the text of the pages, about 0.1 MB each. It stays for now. Marking a selection now waits for the text it needs, so it could go too.
+These are of the first version too, in which single presses did not load the driver, about 90 MB of each "before". They do load it now. In the joined code, 600 presses 100 ms apart end at **221 MB** where the build before it takes 553 (one hidden run each, 2026-12-26). What still grows is the text of the pages, about 0.1 MB each. It stays for now. Marking a selection now waits for the text it needs, so it could go too.
 
 Not measured: a first launch after a restart, and the shipped profile. The runs keep their windows hidden: set `APOCHROMATIC_HIDDEN` to an empty folder, and `APOCHROMATIC_STARTUP` to the time in microseconds, to see the steps of a launch. `apo-bench launch` in `tools/bench` measures launches turn by turn, on a desktop that is not shown.
 

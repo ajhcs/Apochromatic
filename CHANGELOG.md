@@ -25,7 +25,7 @@ up to 2.5.0. Versions follow
   driver. The card is asked for only when drawing a window without it proves
   slow.
 - **A long read keeps only the pages near the view.** After 600 presses of
-  Page Down that PDF rests at 141 MB instead of 543. Parts of pages that are
+  Page Down that PDF rests at 221 MB instead of 553. Parts of pages that are
   out of view are let go five seconds after the last move.
 
 ### Fixed
