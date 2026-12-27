@@ -201,7 +201,7 @@ The crates.io release with these changes, marked `Apochromatic:` in the source:
   each damaged part, which left dark rectangles over PDF pages.
 - `src/engine.rs`, `src/text.rs`: text drawn with `fill_text` is cut off at
   its clip bounds, as on the GPU. The last row of a sheet reached over the
-  bar below. Raw text sets the clip mask it uses.
+  bar below.
 - `src/blit.rs` (new), `src/raster.rs`: upright, opaque pictures go to whole
   pixels as on the GPU, on several threads.
 - `src/engine.rs`: that shadow is worked out only around what the quad covers,
@@ -240,11 +240,38 @@ The crates.io release with these changes, marked `Apochromatic:` in the source:
   texts are placed on 64ths of a physical pixel, clips on whole ones as on the
   GPU, and curves become lines beside the corner of their shape. So something
   moved by whole pixels comes out the same to the last bit, wherever it is.
-- `src/engine.rs`: a path of which a mask lets little through, such as the frame
-  around a window, is drawn on a copy of the pixels there. tiny-skia went over
-  all of it for each part, about 4 ms of a 4K window.
+- `src/engine.rs` (`fill_path`): a quad that crosses its clip is drawn without a
+  mask, on a copy of the pixels there and a few around them. tiny-skia went over
+  all of it for each part, about 4 ms of a 4K window for the frame around it,
+  and rounds soft edges another way with a mask. What is drawn on a canvas does
+  use the mask, with a way of mixing (`alike`) that rounds as without one.
 - `src/engine.rs`, `src/text.rs`: letters reaching out of the box of their text
   are cut off at the part being drawn and not drawn twice beside it.
+- `src/engine.rs`, `src/flat.rs` (new), `src/text.rs`: a clip is a rectangle of
+  whole pixels. Glyphs are cut to it and mixed directly, and `ClipMask` is
+  written only where a canvas shape, an SVG or a turned or faded picture
+  crosses the clip. Each layer used to fill and wipe the mask as far as it
+  reached. A glyph that begins left of or above the window no longer has its
+  last column or row drawn twice, as tiny-skia does: that depended on where
+  the window is.
+- `src/raster.rs`: a faded or turned picture lies just where it belongs. Its
+  place was cut down to whole pixels of the picture, up to several of the window
+  for an enlarged one, and could reach out of the part being drawn.
+- `src/reference.rs`, `src/scenes.rs` (new): tests compare random frames drawn
+  with the shortcuts of this copy, by tiny-skia alone, and in parts. They have
+  to be the same to the last bit, and one level of a color with gradients, which
+  tiny-skia works out from rounded places.
+- `src/flat.rs`, `src/engine.rs`, `src/lib.rs`: a quad without round corners
+  is filled a row at a time, with the coverage and the mixing of tiny-skia
+  worked out once for each of its at most three kinds of columns and rows.
+- `src/engine.rs` (`Shade`): rows and pixels of a shadow that are alike are
+  worked out once.
+- `src/engine.rs` (`look_ahead`), `src/flat.rs` (`Hidden`), `src/raster.rs`,
+  `src/blit.rs`: of a large rectangle only what no later opaque rectangle or
+  picture covers is drawn, such as the ground around the pages of a
+  document. Pictures know whether they are opaque.
+- `src/lib.rs`, `src/engine.rs`: where damaged parts overlap, rectangles and
+  pictures of the earlier part are not drawn, as the later one wipes them.
 
 ## winit 0.30.13
 

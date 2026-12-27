@@ -6,9 +6,13 @@ pub mod window;
 mod blit;
 
 mod engine;
+mod flat;
 mod grid;
 mod layer;
 mod primitive;
+mod reference;
+#[cfg(all(test, feature = "geometry", feature = "image"))]
+mod scenes;
 mod scroll;
 mod settings;
 mod text;
@@ -38,6 +42,7 @@ use crate::core::{
     Background, Color, Font, Pixels, Point, Rectangle, Size, Transformation,
 };
 use crate::engine::Engine;
+use crate::flat::Area;
 use crate::graphics::Viewport;
 use crate::graphics::compositor;
 use crate::graphics::text::{Editor, Paragraph};
@@ -81,55 +86,39 @@ impl Renderer {
 
         self.layers.flush();
 
-        for &damage_bounds in damage {
+        let window = Area::of(pixels);
+
+        for (at, part) in damage.iter().enumerate() {
             // Apochromatic: whole pixels, as only these reach the window.
-            let text_part = open_ended(damage_bounds, pixels);
-            let damage_bounds = grid::whole(damage_bounds);
+            let damage_bounds = grid::whole(*part);
+            let layers: Vec<_> = self
+                .layers
+                .iter()
+                .filter_map(|layer| {
+                    let own = grid::settle_clip(layer.bounds * scale_factor);
+                    Some((damage_bounds.intersection(&own)?, layer))
+                })
+                .collect();
+            let later = damage[at + 1..]
+                .iter()
+                .map(|part| Area::clip(grid::whole(*part), window));
+            let ground = Area::clip(damage_bounds, window);
+            self.engine.look_ahead(&layers, later, scale_factor, window);
+            self.engine.clear(ground, background_color, pixels);
+            // Counts what is drawn, as `look_ahead` does.
+            let mut place = 0;
 
-            let path = tiny_skia::PathBuilder::from_rect(
-                tiny_skia::Rect::from_xywh(
-                    damage_bounds.x,
-                    damage_bounds.y,
-                    damage_bounds.width,
-                    damage_bounds.height,
-                )
-                .expect("Create damage rectangle"),
-            );
-
-            pixels.fill_path(
-                &path,
-                &tiny_skia::Paint {
-                    shader: tiny_skia::Shader::SolidColor(engine::into_color(
-                        background_color,
-                    )),
-                    anti_alias: false,
-                    blend_mode: tiny_skia::BlendMode::Source,
-                    ..Default::default()
-                },
-                tiny_skia::FillRule::default(),
-                tiny_skia::Transform::identity(),
-                None,
-            );
-
-            for layer in self.layers.iter() {
-                let own_bounds =
-                    grid::settle_clip(layer.bounds * scale_factor);
-                let Some(layer_bounds) = damage_bounds.intersection(&own_bounds)
-                else {
-                    continue;
-                };
-
-                clip_mask.adjust(layer_bounds);
-
+            for (layer_bounds, layer) in layers {
                 if !layer.quads.is_empty() {
                     let render_span = debug::render(debug::Primitive::Quad);
                     for (quad, background) in &layer.quads {
+                        place += 1;
                         self.engine.draw_quad(
+                            place,
                             quad,
                             background,
                             Transformation::scale(scale_factor),
                             pixels,
-                            clip_mask,
                             layer_bounds,
                         );
                     }
@@ -148,8 +137,6 @@ impl Renderer {
                             continue;
                         };
 
-                        clip_mask.adjust(group_bounds);
-
                         for primitive in group.as_slice() {
                             self.engine.draw_primitive(
                                 primitive,
@@ -160,8 +147,6 @@ impl Renderer {
                                 group_bounds,
                             );
                         }
-
-                        clip_mask.adjust(layer_bounds);
                     }
 
                     render_span.finish();
@@ -171,7 +156,9 @@ impl Renderer {
                     let render_span = debug::render(debug::Primitive::Image);
 
                     for image in &layer.images {
+                        place += 1;
                         self.engine.draw_image(
+                            place,
                             image,
                             Transformation::scale(scale_factor),
                             pixels,
@@ -184,6 +171,8 @@ impl Renderer {
                 }
 
                 if !layer.text.is_empty() {
+                    let own_bounds =
+                        grid::settle_clip(layer.bounds * scale_factor);
                     let render_span = debug::render(debug::Primitive::Image);
 
                     for group in &layer.text {
@@ -193,9 +182,8 @@ impl Renderer {
                                 Transformation::scale(scale_factor)
                                     * group.transformation(),
                                 pixels,
-                                clip_mask,
                                 own_bounds,
-                                text_part,
+                                damage_bounds,
                             );
                         }
                     }
@@ -206,32 +194,6 @@ impl Renderer {
         }
 
         self.engine.trim();
-    }
-}
-
-/// Apochromatic: `part` without an end where the window ends, as nothing is
-/// drawn there that would have to be cut off.
-fn open_ended(
-    part: Rectangle<u32>,
-    pixels: &tiny_skia::PixmapMut<'_>,
-) -> Rectangle {
-    const OUTSIDE: f32 = 100_000.0;
-    let axis = |start: u32, length: u32, all: u32| {
-        let end = if start + length >= all {
-            OUTSIDE
-        } else {
-            (start + length) as f32
-        };
-        let start = if start == 0 { -OUTSIDE } else { start as f32 };
-        (start, end - start)
-    };
-    let (x, width) = axis(part.x, part.width, pixels.width());
-    let (y, height) = axis(part.y, part.height, pixels.height());
-    Rectangle {
-        x,
-        y,
-        width,
-        height,
     }
 }
 

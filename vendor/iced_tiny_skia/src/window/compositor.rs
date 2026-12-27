@@ -668,12 +668,7 @@ mod tests {
                 last = Some(renderer.layers().to_vec());
 
                 let whole = draw(&mut renderer, &viewport, &[Rectangle::with_size(SIZE)]);
-                // A clipped shape is rounded by another path of tiny-skia, up
-                // to two shades apart.
-                let wrong = window.iter().zip(&whole).position(|(a, b)| {
-                    let (a, b) = (a.to_ne_bytes(), b.to_ne_bytes());
-                    a.iter().zip(b).any(|(a, b)| a.abs_diff(b) > 2)
-                });
+                let wrong = window.iter().zip(&whole).position(|(a, b)| a != b);
                 assert_eq!(
                     wrong.map(|at| (at as u32 % SIZE.width, at as u32 / SIZE.width)),
                     None,
@@ -1080,10 +1075,7 @@ mod tests {
                     .iter()
                     .zip(&whole)
                     .enumerate()
-                    .filter(|(_, (a, b))| {
-                        let (a, b) = (a.to_ne_bytes(), b.to_ne_bytes());
-                        a.iter().zip(b).any(|(a, b)| a.abs_diff(b) > 2)
-                    })
+                    .filter(|(_, (a, b))| a != b)
                     .map(|(at, (a, b))| {
                         let at = at as u32;
                         (at % WIDE.width, at / WIDE.width, *a, *b)

@@ -1,6 +1,7 @@
 use crate::core::alignment;
 use crate::core::text::Alignment;
 use crate::core::{Color, Point, Rectangle, Size, Transformation};
+use crate::flat::Area;
 use crate::graphics::Text;
 use crate::graphics::text::cache::{self, Cache};
 use crate::graphics::text::font_system;
@@ -63,10 +64,7 @@ impl Pipeline {
                 ..
             } => {
                 let transformation = transformation * *local;
-                (
-                    *position * transformation,
-                    editor.bounds * transformation,
-                )
+                (*position * transformation, editor.bounds * transformation)
             }
             Text::Cached {
                 bounds,
@@ -126,7 +124,7 @@ impl Pipeline {
         text: &Text,
         position: Point,
         pixels: &mut tiny_skia::PixmapMut<'_>,
-        clip_mask: Option<&tiny_skia::Mask>,
+        clip: Area,
         transformation: Transformation,
     ) {
         let mut font_system = font_system().write().expect("Write font system");
@@ -140,7 +138,7 @@ impl Pipeline {
                 position,
                 color,
                 pixels,
-                clip_mask,
+                clip,
                 scale,
             );
         };
@@ -214,8 +212,9 @@ fn overhang(bounds: Rectangle) -> f32 {
 
 pub const MOST_OVERHANG: f32 = 34.0;
 
-/// Everything a text may draw on. Only one that does not fit into its clip,
-/// `own`, is cut off there.
+/// Where a text is drawn. One that does not fit into its clip, `own`, is cut
+/// off there, and any where glyphs should not reach: a part of a window has to
+/// come out as if all of it had been drawn.
 pub fn reach(own: Rectangle, bounds: Rectangle) -> Option<Rectangle> {
     let reach = bounds.expand(overhang(bounds));
     if !own.intersects(&bounds) {
@@ -225,23 +224,6 @@ pub fn reach(own: Rectangle, bounds: Rectangle) -> Option<Rectangle> {
     } else {
         reach.intersection(&own)
     }
-}
-
-pub enum Cut {
-    Nothing,
-    To(Rectangle),
-}
-
-/// How to cut a text off, so that `part` comes out as if all of the window had
-/// been drawn and the rest of it is left alone. None if nothing of it shows.
-pub fn cut(own: Rectangle, part: Rectangle, bounds: Rectangle) -> Option<Cut> {
-    let reach = reach(own, bounds)?;
-    let shown = reach.intersection(&part)?;
-    Some(if bounds.is_within(&own) && reach.is_within(&part) {
-        Cut::Nothing
-    } else {
-        Cut::To(shown)
-    })
 }
 
 /// Where a text of a layer that shows in `layer` is let through, in physical
@@ -300,7 +282,7 @@ fn draw(
     position: Point,
     color: Color,
     pixels: &mut tiny_skia::PixmapMut<'_>,
-    clip_mask: Option<&tiny_skia::Mask>,
+    clip: Area,
     scale: f32,
 ) {
     // Apochromatic: whole pixels are added at the end, and so move a text
@@ -308,10 +290,7 @@ fn draw(
     // to a pixel goes the same way.
     const ABOVE: f32 = 1024.0;
     let whole = Point::new(position.x.floor(), position.y.floor());
-    let offset = (
-        position.x - whole.x + ABOVE,
-        position.y - whole.y + ABOVE,
-    );
+    let offset = (position.x - whole.x + ABOVE, position.y - whole.y + ABOVE);
     let left = (whole.x - ABOVE) as i32;
     let top = (whole.y - ABOVE) as i32;
 
@@ -327,30 +306,21 @@ fn draw(
                 font_system,
                 &mut swash,
             ) {
-                let pixmap = tiny_skia::PixmapRef::from_bytes(
-                    buffer,
-                    placement.width,
-                    placement.height,
-                )
-                .expect("Create glyph pixel map");
-
                 let opacity = color.a
                     * glyph
                         .color_opt
                         .map(|c| c.a() as f32 / 255.0)
                         .unwrap_or(1.0);
 
-                pixels.draw_pixmap(
+                crate::flat::stamp(
+                    buffer,
+                    placement.width as usize,
                     left + physical_glyph.x + placement.left,
                     top + physical_glyph.y - placement.top
                         + (run.line_y * scale).round() as i32,
-                    pixmap,
-                    &tiny_skia::PixmapPaint {
-                        opacity,
-                        ..tiny_skia::PixmapPaint::default()
-                    },
-                    tiny_skia::Transform::identity(),
-                    clip_mask,
+                    opacity,
+                    clip,
+                    pixels,
                 );
             }
         }
@@ -387,7 +357,7 @@ impl GlyphCache {
         color: Color,
         font_system: &mut cosmic_text::FontSystem,
         swash: &mut cosmic_text::SwashCache,
-    ) -> Option<(&[u8], cosmic_text::Placement)> {
+    ) -> Option<(&[u32], cosmic_text::Placement)> {
         let [r, g, b, _a] = color.into_rgba8();
         let key = (cache_key, [r, g, b]);
 
@@ -460,9 +430,7 @@ impl GlyphCache {
         self.entries
             .get(&key)
             .filter(|(buffer, _)| !buffer.is_empty())
-            .map(|(buffer, placement)| {
-                (bytemuck::cast_slice(buffer.as_slice()), *placement)
-            })
+            .map(|(buffer, placement)| (buffer.as_slice(), *placement))
     }
 
     pub fn trim(&mut self) {

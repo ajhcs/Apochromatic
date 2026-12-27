@@ -245,7 +245,7 @@ fn is_upright(image: &Raster) -> bool {
         && image.border_radius == crate::core::border::Radius::default()
 }
 
-fn drawn_by(primitive: &Primitive) -> Rectangle {
+pub fn drawn_by(primitive: &Primitive) -> Rectangle {
     let bounds = primitive.visible_bounds();
     match primitive {
         Primitive::Fill { .. } => bounds,

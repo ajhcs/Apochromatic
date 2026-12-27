@@ -57,7 +57,11 @@ impl Pipeline {
         let width_scale = bounds.width / image.width() as f32;
         let height_scale = bounds.height / image.height() as f32;
 
-        let transform = transform.pre_scale(width_scale, height_scale);
+        // Apochromatic: just where it belongs. Its place was cut down to whole
+        // pixels of the picture, which are many of the window for an enlarged one.
+        let transform = transform
+            .pre_translate(bounds.x, bounds.y)
+            .pre_scale(width_scale, height_scale);
 
         let quality = match filter_method {
             raster::FilterMethod::Linear => tiny_skia::FilterQuality::Bilinear,
@@ -65,8 +69,8 @@ impl Pipeline {
         };
 
         pixels.draw_pixmap(
-            (bounds.x / width_scale) as i32,
-            (bounds.y / height_scale) as i32,
+            0,
+            0,
             image,
             &tiny_skia::PixmapPaint {
                 quality,
@@ -76,6 +80,12 @@ impl Pipeline {
             transform,
             clip_mask,
         );
+    }
+
+    /// Apochromatic: whether nothing shows through a picture.
+    pub fn is_opaque(&self, handle: &raster::Handle) -> bool {
+        let mut cache = self.cache.borrow_mut();
+        cache.allocate(handle).is_ok() && cache.is_opaque(handle)
     }
 
     /// Apochromatic: draws an upright, opaque picture by way of `blit`. Bounds are
@@ -89,6 +99,7 @@ impl Pipeline {
         pixels: &mut tiny_skia::PixmapMut<'_>,
     ) {
         let mut cache = self.cache.borrow_mut();
+        let opaque = cache.allocate(handle).is_ok() && cache.is_opaque(handle);
         let Ok(image) = cache.allocate(handle) else {
             return;
         };
@@ -97,6 +108,7 @@ impl Pipeline {
             crate::blit::Picture {
                 pixels: bytemuck::cast_slice(image.data()),
                 width: image.width() as usize,
+                opaque,
             },
             bounds,
             clip_bounds,
@@ -152,7 +164,11 @@ impl Cache {
                 })
                 .collect();
 
+            let opaque =
+                image.as_raw().chunks_exact(4).all(|pixel| pixel[3] == 255);
+
             let _ = entry.insert(Some(Entry {
+                opaque,
                 width: image.width(),
                 height: image.height(),
                 pixels: buffer,
@@ -177,6 +193,10 @@ impl Cache {
             .expect("Image should be allocated"))
     }
 
+    fn is_opaque(&self, handle: &raster::Handle) -> bool {
+        matches!(self.entries.get(&handle.id()), Some(Some(entry)) if entry.opaque)
+    }
+
     fn trim(&mut self) {
         self.entries.retain(|key, _| self.hits.contains(key));
         self.hits.clear();
@@ -187,5 +207,7 @@ impl Cache {
 struct Entry {
     width: u32,
     height: u32,
+    /// Apochromatic: no pixel lets anything through.
+    opaque: bool,
     pixels: Vec<u32>,
 }
