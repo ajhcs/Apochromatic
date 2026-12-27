@@ -93,11 +93,37 @@ impl Text {
             } => Rectangle::new(*position, editor.bounds)
                 .intersection(clip_bounds)
                 .map(|bounds| bounds * *transformation),
+            // Apochromatic: a text lies about the point it is aligned to, not
+            // always to the right of it and below.
             Text::Cached {
                 bounds,
                 clip_bounds,
+                align_x,
+                align_y,
+                line_height,
                 ..
-            } => bounds.intersection(clip_bounds),
+            } => {
+                let height = bounds.height.max(f32::from(*line_height));
+                let x = match align_x {
+                    Alignment::Default
+                    | Alignment::Left
+                    | Alignment::Justified => 0.0,
+                    Alignment::Center => bounds.width / 2.0,
+                    Alignment::Right => bounds.width,
+                };
+                let y = match align_y {
+                    alignment::Vertical::Top => 0.0,
+                    alignment::Vertical::Center => height / 2.0,
+                    alignment::Vertical::Bottom => height,
+                };
+                Rectangle {
+                    x: bounds.x - x,
+                    y: bounds.y - y,
+                    width: bounds.width,
+                    height,
+                }
+                .intersection(clip_bounds)
+            }
             Text::Raw { raw, .. } => Some(raw.clip_bounds),
         }
     }

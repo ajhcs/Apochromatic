@@ -1,0 +1,8 @@
+{
+  "topic": "paint-threads",
+  "kind": "idea",
+  "text": "Is one thread enough for copying page pictures?",
+  "at": "2026-12-27T03:07:07.689834+00:00",
+  "rev": "f8fa669b297d",
+  "parent": "cpu-paint"
+}

@@ -48,9 +48,18 @@ impl Compositor {
     ///
     /// Returns `None` if no compatible graphics adapter could be found.
     pub async fn request<W: compositor::Window>(
+        settings: Settings,
+        compatible_window: Option<W>,
+        shell: Shell,
+    ) -> Result<Self, Error> {
+        Self::request_adapter(settings, compatible_window, shell, false).await
+    }
+
+    async fn request_adapter<W: compositor::Window>(
         mut settings: Settings,
         compatible_window: Option<W>,
         shell: Shell,
+        hardware_only: bool,
     ) -> Result<Self, Error> {
         use wgpu::rwh::RawWindowHandle;
 
@@ -106,6 +115,13 @@ impl Compositor {
 
         log::info!(target: "startup", "adapter found: {:?} {}", adapter.get_info().backend, adapter.get_info().name);
         log::info!("Selected: {:#?}", adapter.get_info());
+
+        // Apochromatic: don't pay for a second software renderer, its
+        // device, shaders and swapchain when Tiny Skia is already drawing.
+        if hardware_only && adapter.get_info().device_type == wgpu::DeviceType::Cpu {
+            log::info!(target: "startup", "software adapter skipped");
+            return Err(Error::NoAdapterFound("software adapter".into()));
+        }
 
         let (format, alpha_mode) = compatible_surface
             .as_ref()
@@ -265,13 +281,6 @@ impl Compositor {
     }
 }
 
-impl Compositor {
-    /// Apochromatic: whether a program draws rather than a graphics card.
-    fn is_software(&self) -> bool {
-        self.adapter.get_info().device_type == wgpu::DeviceType::Cpu
-    }
-}
-
 /// Creates a [`Compositor`] with the given [`Settings`] and window.
 pub async fn new<W: compositor::Window>(
     settings: Settings,
@@ -358,7 +367,7 @@ impl graphics::Compositor for Compositor {
         backend: Option<&str>,
     ) -> Result<Self, graphics::Error> {
         match backend {
-            None | Some("wgpu") => {
+            None | Some("wgpu" | "wgpu-hardware") => {
                 let mut settings = Settings::from(settings);
 
                 if let Some(present_mode) = settings::present_mode_from_env() {
@@ -381,16 +390,18 @@ impl graphics::Compositor for Compositor {
                             ..settings
                         };
                         let window = compatible_window.clone();
-                        match new(alone, window, shell.clone()).await {
-                            Ok(compositor) if !compositor.is_software() => {
-                                return Ok(compositor);
-                            }
-                            _ => {}
+                        if let Ok(compositor) = Self::request_adapter(
+                            alone, Some(window), shell.clone(), true,
+                        ).await {
+                            return Ok(compositor);
                         }
                     }
                 }
 
-                Ok(new(settings, compatible_window, shell).await?)
+                Ok(Self::request_adapter(
+                    settings, Some(compatible_window), shell,
+                    backend == Some("wgpu-hardware"),
+                ).await?)
             }
             Some(backend) => Err(graphics::Error::GraphicsAdapterNotFound {
                 backend: "wgpu",

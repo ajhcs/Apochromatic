@@ -2,7 +2,9 @@
 param(
     [ValidateSet('Run', 'Build', 'Test', 'Check')]
     [string] $Action = 'Run',
-    [switch] $Release
+    [switch] $Release,
+    # Built again in under a minute, but slower than a release; see docs/WINDOWS-DEV.md.
+    [switch] $Quick
 )
 
 $ErrorActionPreference = 'Stop'
@@ -41,7 +43,9 @@ try {
     }
 
     $flags = @('--locked')
+    if ($Release -and $Quick) { throw 'Either -Release or -Quick.' }
     if ($Release) { $flags += '--release' }
+    if ($Quick) { $flags += '--profile', 'quick' }
     if ($Action -in 'Test', 'Check') {
         & cargo $Action.ToLowerInvariant() --workspace @flags
     } else {

@@ -343,7 +343,7 @@ fn unstuffed(scan: &[u8]) -> Option<(Vec<u8>, Vec<Range<usize>>)> {
     let mut piece = 0;
     let mut rest = scan;
     loop {
-        let mark = rest.iter().position(|byte| *byte == 0xff)?;
+        let mark = memchr::memchr(0xff, rest)?;
         data.extend_from_slice(&rest[..mark]);
         let next = *rest.get(mark + 1)?;
         match next {
@@ -538,7 +538,12 @@ fn speculative(header: &Header, data: &[u8], end: usize, chunks: usize) -> Optio
                     return None;
                 }
                 // Not in step yet. Try from the next bit.
-                run = Run::at(start + 1);
+                // Speculative starts can miss repeatedly. Keep the storage
+                // but discard all coefficients, offsets and partial DC sums.
+                run.values.clear();
+                run.starts.clear();
+                run.sums = [0; 3];
+                run.end = start + 1;
             }
             Some(run)
         })

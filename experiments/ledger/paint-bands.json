@@ -1,0 +1,8 @@
+{
+  "topic": "paint-bands",
+  "kind": "idea",
+  "text": "Does painting in bands that fit the L2 cache help?",
+  "at": "2026-12-27T03:07:06.558244+00:00",
+  "rev": "f8fa669b297d",
+  "parent": "cpu-paint"
+}

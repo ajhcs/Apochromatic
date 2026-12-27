@@ -102,6 +102,10 @@ version = "2"
 [dependencies.unicode-segmentation]
 version = "1.0"
 
+[target.'cfg(target_os = "linux")'.dependencies.rustix]
+version = "1"
+features = ["fs"]
+
 [lints.clippy]
 default_trait_access = "deny"
 filter_map_next = "deny"

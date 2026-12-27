@@ -17,6 +17,8 @@ apochromatic-iwork.workspace = true
 # faster zlib-rs cannot.
 memchr = "2"
 miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
+# Safe byte comparisons for row indexing. Uses the target's SIMD backend.
+wide = "1.8"
 
 # For Parquet pages and compressed SPSS files. The first two are used by other
 # crates already; ruzstd is in Rust, small, and only decodes.

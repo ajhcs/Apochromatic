@@ -1,0 +1,8 @@
+{
+  "topic": "paint-stores",
+  "kind": "idea",
+  "text": "Do non-temporal stores speed up large fills?",
+  "at": "2026-12-27T03:07:07.128575+00:00",
+  "rev": "f8fa669b297d",
+  "parent": "cpu-paint"
+}

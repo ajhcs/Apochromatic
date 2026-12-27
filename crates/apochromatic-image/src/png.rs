@@ -48,23 +48,32 @@ pub(crate) fn encode(width: u32, height: u32, rgba: &[u8], channels: Channels) -
     }
     let rows = (BAND_BYTES / line).max(1);
     let count = (height as usize).div_ceil(rows);
-    let bands: Vec<Band> = (0..count)
-        .into_par_iter()
-        .map(|index| {
-            let start = index * rows;
-            let end = (start + rows).min(height as usize);
-            let previous = start
-                .checked_sub(1)
-                .map(|row| &rgba[row * stride..start * stride]);
-            let filtered = filter(
-                &rgba[start * stride..end * stride],
-                previous,
-                channels,
-                stride,
-            );
-            band(&filtered, index == 0, index + 1 == count, trailing)
-        })
-        .collect::<Option<_>>()?;
+    let encode_band = |scratch: &mut Filters, index: usize| {
+        let start = index * rows;
+        let end = (start + rows).min(height as usize);
+        let previous = start
+            .checked_sub(1)
+            .map(|row| &rgba[row * stride..start * stride]);
+        filter(
+            scratch,
+            &rgba[start * stride..end * stride],
+            previous,
+            channels,
+            stride,
+        );
+        band(&scratch.out, index == 0, index + 1 == count, trailing)
+    };
+    // One band has no independent work to schedule.
+    let bands: Vec<Band> = if count == 1 {
+        vec![encode_band(&mut Filters::default(), 0)?]
+    } else {
+        crate::threads::run(|| {
+            (0..count)
+                .into_par_iter()
+                .map_init(Filters::default, encode_band)
+                .collect::<Option<_>>()
+        })?
+    };
     let size: usize = bands.iter().map(|band| band.deflate.len() + 12).sum();
     if size > line * height as usize {
         return None;
@@ -116,7 +125,8 @@ fn last_one(bytes: &[u8]) -> Option<usize> {
 /// Compresses a band and makes its stream one that can be joined.
 fn band(data: &[u8], first: bool, last: bool, trailing: usize) -> Option<Band> {
     let mut deflate = compress(data)?;
-    let adler = u32::from_be_bytes(deflate.split_off(deflate.len() - 4).try_into().ok()?);
+    let adler = u32::from_be_bytes(*deflate.last_chunk::<4>()?);
+    deflate.truncate(deflate.len() - 4);
     if !last {
         // The block is no longer the final one, and an empty stored block
         // after it fills up the last byte.
@@ -200,23 +210,51 @@ fn paeth(left: u8, up: u8, corner: u8) -> u8 {
     (if pa <= pb && pa <= pc { a } else { other }) as u8
 }
 
+#[derive(Default)]
+struct Filters {
+    up: Vec<u8>,
+    row: Vec<u8>,
+    best: Vec<u8>,
+    candidate: Vec<u8>,
+    out: Vec<u8>,
+}
+
 /// Filters rows of RGBA, choosing for each row the filter whose output is
 /// smallest in absolute value, as the `png` crate's adaptive filter does.
-fn filter(rgba: &[u8], previous: Option<&[u8]>, channels: Channels, stride: usize) -> Vec<u8> {
+fn filter(
+    scratch: &mut Filters,
+    rgba: &[u8],
+    previous: Option<&[u8]>,
+    channels: Channels,
+    stride: usize,
+) {
+    let Filters {
+        up,
+        row,
+        best,
+        candidate,
+        out,
+    } = scratch;
     let lead = channels as usize;
     let length = stride / 4 * lead;
-    let mut up = vec![0u8; lead + length];
-    let mut row = vec![0u8; lead + length];
+    up.resize(lead + length, 0);
+    row.resize(lead + length, 0);
+    up[..lead].fill(0);
+    row[..lead].fill(0);
     if let Some(previous) = previous {
-        unpack(previous, channels, &mut up, lead);
+        unpack(previous, channels, up, lead);
+    } else {
+        up[lead..].fill(0);
     }
-    let mut tries: [Vec<u8>; 5] = std::array::from_fn(|_| vec![0u8; length]);
-    let mut out = Vec::with_capacity((length + 1) * (rgba.len() / stride));
+    best.resize(length, 0);
+    candidate.resize(length, 0);
+    out.clear();
+    out.reserve((length + 1) * (rgba.len() / stride));
     for pixels in rgba.chunks_exact(stride) {
-        unpack(pixels, channels, &mut row, lead);
-        let mut best = (u64::MAX, 0);
-        for (kind, output) in tries.iter_mut().enumerate() {
-            let output = &mut output[..length];
+        unpack(pixels, channels, row, lead);
+        let mut winner = (u64::MAX, 0);
+        for kind in 0..5 {
+            let output = &mut candidate[..length];
             // Slices of one length let the compiler drop the bounds checks.
             let (x, a) = (&row[lead..][..length], &row[..length]);
             let (b, c) = (&up[lead..][..length], &up[..length]);
@@ -242,15 +280,15 @@ fn filter(rgba: &[u8], previous: Option<&[u8]>, channels: Channels, stride: usiz
                     u64::from(sum)
                 })
                 .sum();
-            if cost < best.0 {
-                best = (cost, kind);
+            if cost < winner.0 {
+                winner = (cost, kind);
+                std::mem::swap(best, candidate);
             }
         }
-        out.push(best.1 as u8);
-        out.extend_from_slice(&tries[best.1]);
-        std::mem::swap(&mut up, &mut row);
+        out.push(winner.1);
+        out.extend_from_slice(best);
+        std::mem::swap(up, row);
     }
-    out
 }
 
 #[cfg(test)]
@@ -269,6 +307,26 @@ mod tests {
                 [shade.wrapping_add(noise), noise, shade, opacity]
             })
             .collect()
+    }
+
+    #[test]
+    fn reused_filter_storage_matches_fresh_storage() {
+        let mut shared = Filters::default();
+        for (width, channels) in [
+            (613, Channels::Rgba),
+            (221, Channels::Gray),
+            (989, Channels::Rgb),
+        ] {
+            let data = picture(width, 37, true);
+            let stride = width as usize * 4;
+            let (first, rest) = data.split_at(stride);
+            for previous in [Some(first), None] {
+                filter(&mut shared, rest, previous, channels, stride);
+                let mut fresh = Filters::default();
+                filter(&mut fresh, rest, previous, channels, stride);
+                assert_eq!(shared.out, fresh.out);
+            }
+        }
     }
 
     #[test]

@@ -1,0 +1,12 @@
+{
+  "topic": "paint-join",
+  "kind": "drop",
+  "text": "Faster, but it changes pixels.",
+  "at": "2026-12-27T03:07:06.270524+00:00",
+  "rev": "f8fa669b297d",
+  "tests": "Windows 11, i9-14900HX, 2560x1600 at 165 Hz, 4 E-cores. Random scenes against a whole repaint.",
+  "evidence": "local branch perf/paint-tricks-join-damage (1b99db5)",
+  "speed": "Overlap case: sheet 20.5 to 13.6, PDF 25.3 to 20.8 ms",
+  "formats": "931 of 95,894 random scenes differ, a few pixels by up to 180 levels",
+  "resources": "unmeasured"
+}

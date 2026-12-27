@@ -2,7 +2,7 @@ use crate::core::{Size, Transformation};
 use crate::graphics;
 
 use std::num::NonZeroU64;
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, RwLock, Weak};
 
 #[derive(Debug, Clone)]
 pub struct Pipeline {
@@ -13,6 +13,9 @@ pub struct Pipeline {
     texture_layout: wgpu::BindGroupLayout,
     sample_count: u32,
     targets: Arc<RwLock<Option<Targets>>>,
+    // Apochromatic: all renderers share these textures. Track live
+    // viewports so a small window cannot evict a large window's buffers.
+    viewports: Arc<RwLock<Vec<Weak<Size<u32>>>>>,
 }
 
 impl Pipeline {
@@ -128,6 +131,7 @@ impl Pipeline {
             texture_layout,
             sample_count: antialiasing.sample_count(),
             targets: Arc::new(RwLock::new(None)),
+            viewports: Arc::new(RwLock::new(Vec::new())),
         }
     }
 
@@ -135,13 +139,31 @@ impl Pipeline {
         &self,
         device: &wgpu::Device,
         region_size: Size<u32>,
+        viewport: &mut Option<Arc<Size<u32>>>,
     ) -> Targets {
+        let mut viewports = self.viewports.write().expect("Write MSAA viewports");
+        if viewport.as_deref() != Some(&region_size) {
+            let size = Arc::new(region_size);
+            viewports.push(Arc::downgrade(&size));
+            *viewport = Some(size);
+        }
+        let mut required = region_size;
+        viewports.retain(|weak| {
+            let Some(size) = weak.upgrade() else { return false };
+            required.width = required.width.max(size.width);
+            required.height = required.height.max(size.height);
+            true
+        });
+        let pixels = |size: Size<u32>| u64::from(size.width) * u64::from(size.height);
         let mut targets = self.targets.write().expect("Write MSAA targets");
 
         match targets.as_mut() {
             Some(targets)
                 if region_size.width <= targets.size.width
-                    && region_size.height <= targets.size.height => {}
+                    && region_size.height <= targets.size.height
+                    && !graphics::render_budget::should_shrink(
+                        pixels(targets.size), pixels(required),
+                    ) => {}
             _ => {
                 *targets = Some(Targets::new(
                     device,
@@ -264,6 +286,7 @@ pub struct State {
     ratio: wgpu::Buffer,
     constants: wgpu::BindGroup,
     last_ratio: Option<Ratio>,
+    viewport: Option<Arc<Size<u32>>>,
 }
 
 impl State {
@@ -294,6 +317,7 @@ impl State {
             ratio,
             constants,
             last_ratio: None,
+            viewport: None,
         }
     }
 
@@ -305,7 +329,7 @@ impl State {
         pipeline: &Pipeline,
         region_size: Size<u32>,
     ) -> Transformation {
-        let targets = pipeline.targets(device, region_size);
+        let targets = pipeline.targets(device, region_size, &mut self.viewport);
 
         let ratio = Ratio {
             u: region_size.width as f32 / targets.size.width as f32,

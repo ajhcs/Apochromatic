@@ -1,0 +1,12 @@
+{
+  "topic": "cpu-paint",
+  "kind": "keep",
+  "text": "Clip by rectangle, fill rows directly, reuse shadow rows, skip what is covered later.",
+  "at": "2026-12-27T03:07:05.746949+00:00",
+  "rev": "f8fa669b297d",
+  "tests": "Windows 11, i9-14900HX, 2560x1600 at 165 Hz. a017e1d vs 13d3df5, 3 rounds, one disturbed by other work.",
+  "evidence": "commits 72e2aa7, 33370d3, 0015c5e, c27fc5e, 13d3df5",
+  "speed": "Whole 4K repaint on 4 E-cores: sheet 40.4 to 13.1, PDF 58.6 to 40.0 ms. Opening unmeasured",
+  "formats": "Bit-equal in 60,000 random scenes. No new format.",
+  "resources": "CPU a frame: sheet 36.6 to 12.2, PDF 76.9 to 40.4 ms. Peak RAM 78 to 71, 269 to 247 MB"
+}

@@ -1,0 +1,8 @@
+{
+  "topic": "exposed-strip",
+  "kind": "idea",
+  "text": "Why do some 4K captures of a CPU-drawn window have black areas?",
+  "at": "2026-12-27T03:07:09.029958+00:00",
+  "rev": "f8fa669b297d",
+  "parent": "cpu-scroll"
+}

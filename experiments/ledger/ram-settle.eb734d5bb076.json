@@ -1,0 +1,12 @@
+{
+  "topic": "ram-settle",
+  "kind": "mixed",
+  "text": "Works after opening. After closing flat stretches of 4 s mislead, so the tool waits 16 s.",
+  "at": "2026-12-27T03:07:10.434502+00:00",
+  "rev": "f8fa669b297d",
+  "tests": "Windows 11, i9-14900HX, 2560x1600 at 165 Hz. Rules replayed on 30 s recordings of 48 opens and 22 closes.",
+  "evidence": "tools/bench/src/settle.rs",
+  "speed": "Wait after opening 8 to 2 s. After closing 12 to 16 s",
+  "formats": "unmeasured",
+  "resources": "Open: 46 of 48 within 0.4 % of a 30 s wait. Closed: eager rule up to 7 times too high, 12 s wrong in 2 of 22"
+}

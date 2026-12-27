@@ -1,0 +1,12 @@
+{
+  "topic": "cpu-scroll",
+  "kind": "keep",
+  "text": "Linux and Windows checks pass, first run of this code on Linux. Merged into main. macOS code is in but untested.",
+  "at": "2026-12-27T03:37:45.102618+00:00",
+  "rev": "f57db8469ac5",
+  "tests": "GitHub CI on b946dbe: check, windows, msrv and deny passed. macOS not waited for, by decision. Linux speed not measured.",
+  "evidence": "https://github.com/ajhcs/Apochromatic/actions/runs/52048070173",
+  "speed": "unmeasured",
+  "formats": "Drawing tests also pass on Linux. No new format.",
+  "resources": "unmeasured"
+}

@@ -685,6 +685,9 @@ impl<Message> Grid<'_, Message> {
     /// dozens of them. A layer whose bounds changed is one region, and one
     /// centered on the window's corner is the first it looks at, which takes
     /// in the others. The layer is empty and costs the GPU nothing.
+    ///
+    /// The renderer then looks for what only moved (`scroll.rs` in
+    /// iced_tiny_skia), and paints the whole window where it finds little.
     fn repaint_whole(&self, painter: &mut Painter<'_>, bounds: Rectangle) {
         let viewer = self.viewer;
         let anchor = viewer.anchor;

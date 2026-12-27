@@ -8,8 +8,17 @@ From PowerShell at the repository root, run the app with `.\scripts\windows-dev.
 | `.\scripts\windows-dev.ps1 Test` | Run the workspace tests |
 | `.\scripts\windows-dev.ps1 Build` | Build and print the executable path |
 | `.\scripts\windows-dev.ps1 Run -Release` | Run an optimized development build |
+| `.\scripts\windows-dev.ps1 Build -Quick` | Build with the `quick` profile, to try or measure a change |
 
-Both profiles use `%APPDATA%\Apochromatic-dev`. PDF and image edits can still save in place. Use copies of documents for testing.
+All profiles use `%APPDATA%\Apochromatic-dev`. PDF and image edits can still save in place. Use copies of documents for testing.
+
+## Quick builds
+
+The `quick` profile is the release profile without link-time optimization, built in parts and incrementally. After a change it took 25 to 51 s where a release took 7 minutes, on a computer with 32 threads. It uses about 5 GB of disk for each checkout.
+
+Scrolling at 4K on four small cores, it drew frames 11 % (a PDF) to 25 % (a sheet) slower than a release. Compare quick builds only with quick builds. A change that halved the time of a frame in release builds did so in quick builds as well. A change that made no difference in release builds showed as 6 % in quick builds, so confirm anything below about 10 %, and every number to be published, with `-Release`.
+
+For a side-by-side release comparison, follow the [Windows performance test](WINDOWS-PERFORMANCE.md).
 
 ## Setting up a fresh checkout
 

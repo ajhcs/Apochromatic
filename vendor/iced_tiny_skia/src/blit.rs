@@ -4,6 +4,7 @@
 //! 150 ms for one that fills a window, and moves it by up to a pixel of the
 //! picture. This takes a few nanoseconds, shared by some threads.
 use crate::core::Rectangle;
+use crate::flat::Area;
 
 use std::ops::Range;
 use std::thread;
@@ -19,6 +20,8 @@ const MAX_THREADS: usize = 8;
 pub struct Picture<'a> {
     pub pixels: &'a [u32],
     pub width: usize,
+    /// No pixel lets anything through.
+    pub opaque: bool,
 }
 
 /// Where a pixel along one axis comes from: two pixels of the picture and
@@ -103,7 +106,8 @@ fn draw_rows(
     lines: &mut [u32],
     target_width: usize,
 ) {
-    let line = |row: usize| &picture.pixels[row * picture.width..][..picture.width];
+    let line =
+        |row: usize| &picture.pixels[row * picture.width..][..picture.width];
     for (&(first, second, down), out) in
         rows.iter().zip(lines.chunks_mut(target_width))
     {
@@ -111,7 +115,7 @@ fn draw_rows(
         let out = &mut out[columns.across.clone()];
         if columns.copies
             && let Some(row) = in_a_row(first, columns.samples)
-            && row.iter().all(|color| color >> 24 == 255)
+            && (picture.opaque || row.iter().all(|color| color >> 24 == 255))
         {
             out.copy_from_slice(row);
             continue;
@@ -137,21 +141,53 @@ fn in_a_row<'a>(line: &'a [u32], samples: &[Sample]) -> Option<&'a [u32]> {
     (last + 1 - first == samples.len()).then(|| &line[first..=last])
 }
 
+/// The pixels a picture over `bounds` is drawn to.
+pub fn area(bounds: Rectangle, clip: Rectangle, window: Area) -> Option<Area> {
+    let across = ((bounds.x, bounds.width), (clip.x, clip.width));
+    let down = ((bounds.y, bounds.height), (clip.y, clip.height));
+    let (left, right) = reach(across.0, across.1, window.right)?;
+    let (top, bottom) = reach(down.0, down.1, window.bottom)?;
+    Some(Area {
+        left,
+        top,
+        right,
+        bottom,
+    })
+}
+
+/// Halves go up on either side of zero, so that a picture moved by whole pixels
+/// looks the same.
+fn round(value: f32) -> f32 {
+    (value + 0.5).floor()
+}
+
+/// The same along one axis.
+fn reach(
+    (start, length): (f32, f32),
+    (clip_start, clip_length): (f32, f32),
+    target: usize,
+) -> Option<(usize, usize)> {
+    let (from, to) = (round(start), round(start + length));
+    let first = from.max(round(clip_start)).max(0.0) as usize;
+    let end = to.min(round(clip_start + clip_length)).max(0.0) as usize;
+    let end = end.min(target);
+    (first < end && from < to).then_some((first, end))
+}
+
 /// The first pixel drawn along one axis, and what each one is made of.
 fn samples(
     (start, length): (f32, f32),
-    (clip_start, clip_length): (f32, f32),
+    clip: (f32, f32),
     picture: usize,
     target: usize,
     smooth: bool,
 ) -> Option<(usize, Vec<Sample>)> {
-    let (from, to) = (start.round(), (start + length).round());
-    let first = from.max(clip_start.round()).max(0.0) as usize;
-    let end = to.min((clip_start + clip_length).round()).max(0.0) as usize;
-    let end = end.min(target);
-    if picture == 0 || first >= end || to <= from {
+    let (first, end) = reach((start, length), clip, target)?;
+    if picture == 0 {
         return None;
     }
+    let (from, to) = (round(start), round(start + length));
+
     let step = picture as f64 / f64::from(to - from);
     let last = picture - 1;
     let samples = (first..end)
@@ -206,10 +242,20 @@ mod tests {
         height: 4.0,
     };
 
-    fn drawn(picture: &[u32], width: usize, bounds: Rectangle, clip: Rectangle) -> Vec<u32> {
+    fn drawn(
+        picture: &[u32],
+        width: usize,
+        bounds: Rectangle,
+        clip: Rectangle,
+    ) -> Vec<u32> {
         let mut target = vec![0xff00_0000; 16];
         let pixels = picture;
-        draw(Picture { pixels, width }, bounds, clip, true, &mut target, 4);
+        let picture = Picture {
+            pixels,
+            width,
+            opaque: false,
+        };
+        draw(picture, bounds, clip, true, &mut target, 4);
         target
     }
 
@@ -248,9 +294,41 @@ mod tests {
             width: 100.0,
             height: 100.0,
         };
-        assert!(drawn(&picture, 2, past, past).iter().any(|&pixel| pixel != 0xff00_0000));
+        assert!(
+            drawn(&picture, 2, past, past)
+                .iter()
+                .any(|&pixel| pixel != 0xff00_0000)
+        );
         let away = Rectangle { x: 9.0, ..WHOLE };
         assert_eq!(drawn(&picture, 2, away, WHOLE), vec![0xff00_0000; 16]);
+    }
+
+    /// On a half as well, where rounding goes another way below zero.
+    #[test]
+    fn a_picture_past_the_edge_looks_as_it_does_inside() {
+        let picture: Vec<u32> = (1..=9).map(|n| 0xff00_0000 | n * 20).collect();
+        for at in [0.0, 0.25, 0.5, 0.75] {
+            let inside = Rectangle {
+                x: at,
+                y: at,
+                width: 3.5,
+                height: 3.5,
+            };
+            let past = Rectangle {
+                x: at - 1.0,
+                y: at - 1.0,
+                ..inside
+            };
+            let inside = drawn(&picture, 3, inside, WHOLE);
+            let past = drawn(&picture, 3, past, WHOLE);
+            for y in 0..3 {
+                assert_eq!(
+                    past[y * 4..][..3],
+                    inside[(y + 1) * 4 + 1..][..3],
+                    "{at}, row {y}"
+                );
+            }
+        }
     }
 
     #[test]
@@ -276,6 +354,7 @@ mod tests {
         let picture = Picture {
             pixels: &picture,
             width: 10,
+            opaque: true,
         };
         draw(picture, bounds, bounds, true, &mut target, width);
         assert!(target.iter().all(|&pixel| pixel == 0xffff_ffff));

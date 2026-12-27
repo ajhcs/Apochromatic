@@ -1,0 +1,12 @@
+{
+  "topic": "cpu-scroll",
+  "kind": "mixed",
+  "text": "First version 43c602b sped up Windows, but macOS buffers have no age and gained nothing. A dropped raw text could stay.",
+  "at": "2026-12-27T03:07:05.148687+00:00",
+  "rev": "f8fa669b297d",
+  "tests": "Windows 11, i9-14900HX, 2560x1600 at 165 Hz. a017e1d vs 43c602b, 3 rounds, one at 15 fps on a busy PC. macOS found by reading the code.",
+  "evidence": "commits 43c602b, 6d3e754, 7ea70a0",
+  "speed": "Scroll at 4K on 4 E-cores: sheet 23 to 58, PDF 15 to 24 fps. Opening unmeasured",
+  "formats": "CSV and PDF scenes. No new format.",
+  "resources": "Private RAM 4K sheet 49 to 18, PDF 239 to 175 MB. CPU per second about equal"
+}

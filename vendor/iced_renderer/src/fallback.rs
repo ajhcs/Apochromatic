@@ -8,6 +8,7 @@ use crate::core::{
 };
 use crate::graphics::compositor;
 use crate::graphics::mesh;
+use crate::graphics::render_budget::{Demand, Pace};
 use crate::graphics::text;
 use crate::graphics::{self, Shell};
 use crate::warming::{self, Gpu, Held, Moving, Pictures, SharedWindow, Start};
@@ -16,6 +17,7 @@ use std::borrow::Cow;
 use std::fmt;
 use std::ops::{Deref, DerefMut};
 use std::sync::Arc;
+use std::time::Instant;
 
 /// A renderer `A` with a fallback strategy `B`.
 ///
@@ -37,24 +39,22 @@ pub struct Software<A, B> {
     pictures: Option<Pictures>,
     moving: Option<Box<Moving<A>>>,
     wants_primary: bool,
+    scrolls: bool,
+    demand: Demand,
+    pace: Pace,
+    refresh: warming::Refresh,
     /// Counts this window as a user of the primary compositor.
     waiting: Option<Arc<()>>,
 }
 
 impl<A, B> Renderer<A, B> {
-    /// Apochromatic: says that a window that will want the primary renderer is about
-    /// to open, so that it is made as soon as there is a window to make it
-    /// for, rather than when the new one draws.
-    pub fn expect_primary() {
-        warming::expect(true);
-    }
-
-    /// Apochromatic: has the window this draws move over to the primary renderer.
-    /// Called while drawing. A window that never does stays on the
-    /// secondary one, and costs no graphics device.
-    pub fn want_primary(&mut self) {
+    /// Apochromatic: this frame is eligible for hardware acceleration.
+    /// Only sustained software painting costs trigger a handoff, or a single
+    /// slow frame while the user `scrolls` or zooms.
+    pub fn want_primary(&mut self, scrolls: bool) {
         if let Self::Secondary(software) = self {
             software.wants_primary = true;
+            software.scrolls = scrolls;
         }
     }
 }
@@ -66,6 +66,10 @@ impl<A, B> Software<A, B> {
             pictures: may_move.then(Pictures::default),
             moving: None,
             wants_primary: false,
+            scrolls: false,
+            demand: Demand::default(),
+            pace: Pace::default(),
+            refresh: warming::Refresh::default(),
             waiting: None,
         }
     }
@@ -111,6 +115,8 @@ where
         if let Self::Secondary(software) = self
             && let Some(pictures) = &mut software.pictures
         {
+            software.wants_primary = false;
+            software.scrolls = false;
             pictures.reset();
         }
         delegate!(self, renderer, renderer.reset(new_bounds));
@@ -396,10 +402,7 @@ where
             return None;
         }
         let start = Start::new(settings, display.clone(), shell.clone());
-        let mut gpu = Gpu::Asleep(None);
-        if warming::is_expected() {
-            gpu.wake(&start, Arc::new(window.clone()));
-        }
+        let gpu = Gpu::Asleep(None);
         let secondary =
             B::with_backend(settings, display, window, shell, None).await;
         let pair = Pair {
@@ -548,7 +551,7 @@ where
                 false,
             )),
             // Also when the GPU is ready: what the window will draw is not
-            // known yet, and moving over happens before its first frame.
+            // known until it starts painting.
             Self::Paired(compositor, pair) => Renderer::Secondary(
                 Software::new(
                     compositor.create_renderer(),
@@ -639,12 +642,16 @@ where
             let wants_primary = match renderer {
                 Renderer::Primary(_) => true,
                 Renderer::Secondary(software) => {
-                    if software.wants_primary && software.waiting.is_none() {
-                        // The expected window is here, and counts itself.
+                    if matches!(pair.gpu, Gpu::Failed) {
+                        software.pictures = None;
+                        software.waiting = None;
+                    } else if software.wants_primary
+                        && software.waiting.is_none()
+                        && software.demand.ready(Instant::now())
+                    {
                         software.waiting = Some(pair.in_use.clone());
-                        warming::expect(false);
                     }
-                    software.wants_primary
+                    software.waiting.is_some()
                 }
             };
             if wants_primary {
@@ -665,14 +672,12 @@ where
                         return Err(compositor::SurfaceError::Outdated);
                     }
                     if move_over(primary, renderer, surface, held, in_use) {
+                        log::info!(target: "startup", "switched to hardware acceleration");
                         // Has the window drawn again, by its new renderer.
                         return Err(compositor::SurfaceError::Outdated);
                     }
                 }
-            } else if !pair.has_windows()
-                && pair.held.is_empty()
-                && !warming::is_expected()
-            {
+            } else if !pair.has_windows() && pair.held.is_empty() {
                 // The one that wanted it may have closed meanwhile.
                 let _ = pair.gpu.look();
                 pair.gpu.sleep();
@@ -692,16 +697,49 @@ where
                 on_pre_present,
             ),
             (
-                Self::Secondary(compositor) | Self::Paired(compositor, ..),
-                Renderer::Secondary(renderer),
-                Surface::Secondary(surface, _),
-            ) => compositor.present(
-                renderer,
-                surface,
-                viewport,
-                background_color,
-                on_pre_present,
-            ),
+                this,
+                Renderer::Secondary(software),
+                Surface::Secondary(surface, window),
+            ) => {
+                let (compositor, pair) = match this {
+                    Self::Secondary(compositor) => (compositor, None),
+                    Self::Paired(compositor, pair) => (compositor, Some(pair)),
+                    Self::Primary(_) => unreachable!(),
+                };
+                let start = (software.wants_primary && software.pictures.is_some())
+                    .then(Instant::now);
+                let result = compositor.present(
+                    software,
+                    surface,
+                    viewport,
+                    background_color,
+                    on_pre_present,
+                );
+                let now = Instant::now();
+                if let Some(start) = start.filter(|_| result.is_ok()) {
+                    // The next frame may be long in coming, so the driver
+                    // starts here and not when that is drawn.
+                    if software.demand.record(start, now)
+                        && software.scrolls
+                        && software.waiting.is_none()
+                        && let Some(pair) = pair
+                    {
+                        software.waiting = Some(pair.in_use.clone());
+                        pair.gpu.wake(&pair.start, window.clone());
+                    }
+                } else {
+                    software.demand = Demand::default();
+                }
+                if result.is_ok()
+                    && let Some(refresh) = software.refresh.of(window, now)
+                {
+                    let wait = software.pace.after(now, refresh);
+                    if !wait.is_zero() {
+                        std::thread::sleep(wait);
+                    }
+                }
+                result
+            }
             _ => unreachable!(),
         }
     }

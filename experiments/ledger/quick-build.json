@@ -1,0 +1,8 @@
+{
+  "topic": "quick-build",
+  "kind": "idea",
+  "text": "Can a build profile without LTO make trying a change fast and still rank changes rightly?",
+  "at": "2026-12-27T03:07:09.590602+00:00",
+  "rev": "f8fa669b297d",
+  "parent": "full-app"
+}

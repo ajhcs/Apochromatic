@@ -366,7 +366,7 @@ Memory with a document open did not change: a working set of 202 to 269 MB, of w
 
 Scrolling and zooming the 1,243-page PDF, 4 alternating runs: the median frame takes 6.0 to 6.2 ms in both, and 95 in 100 take less than 7.3 to 11.8 ms after and 7.0 to 10.1 ms before. The slowest single frame of a run was 35 to 59 ms after and 18 to 64 ms before.
 
-Not measured: a first launch after a restart, and the shipped profile. The runs keep their windows hidden: set `APOCHROMATIC_HIDDEN` to an empty folder, and `APOCHROMATIC_STARTUP` to the time in microseconds, to see the steps of a launch. `scripts/startup-time.py` measures launches turn by turn. It opens windows, so run it when nobody is using the computer.
+Not measured: a first launch after a restart, and the shipped profile. The runs keep their windows hidden: set `APOCHROMATIC_HIDDEN` to an empty folder, and `APOCHROMATIC_STARTUP` to the time in microseconds, to see the steps of a launch. `apo-bench launch` in `tools/bench` measures launches turn by turn, on a desktop that is not shown.
 
 ### Memory while idle
 
@@ -396,4 +396,41 @@ One process opened these in turn, a single run, and "before" had others in betwe
 * **Threads and fonts shared between documents** are let go 2 s after the last one closes.
 * **What is left lies scattered over the heap**, and no process can clean that up from within. So an app that has only its icon in the tray left, 10 s after a document closed, starts a fresh process and ends. That one takes 2.5 MB. `crates/apochromatic/src/successor.rs` tells how no file gets lost on the way.
 
-`scripts/idle-memory.py` measures all this without showing a window; give it `--idle 12` or more with `--steps`, whose last line is the fresh process in the tray. Not measured: AMD and Intel graphics, and the shipped profile.
+`apo-bench launch` and `apo-bench steps` in `tools/bench` measure all this without showing a window; the last line of `steps` is the fresh process in the tray. Not measured: AMD and Intel graphics, and the shipped profile.
+
+## Scrolling without a graphics card
+
+A scrolled frame used to be painted anew, all of it. Now the pixels of the last frame move and only what came into view is painted, and painting itself takes about a third of the time. `vendor/PATCHES.md` lists how, under iced_tiny_skia.
+
+Frames per second while a document scrolls on the CPU, before (`a017e1d`) and after. Medians of 5 alternating runs of two release builds with nothing else building, on Windows with 32 threads and a display of 165 Hz. "Four small cores" keeps the app to four efficiency cores.
+
+| Window | File | Four small cores | All cores |
+|---|---|---|---|
+| 3840 × 2160 | Sheet full of text | 26 → 132 | 41 → 173 |
+| | Sheet with few cells filled | 31 → 156 | 47 → 170 |
+| | PDF of 40 pages | 18 → 44 | 19 → 80 |
+| 1855 × 1330 | Sheet full of text | 71 → 173 | 103 → 165 |
+| | Sheet with few cells filled | 90 → 173 | 133 → 165 |
+| | PDF of 40 pages | 27 → 178 | 46 → 183 |
+
+About 165 is as fast as this display goes. The processor time for each frame fell by 67 to 92 %, and peak memory by 5 to 13 %. The display had 2560 × 1600 pixels, so part of the larger window lay outside of it. In all three files the scrolled window was the same to the last bit as one painted anew.
+
+To move by whole pixels, the rows and columns of a sheet are now whole pixels high and wide: at a scale of 175 % a row takes 46 pixels instead of 45.5.
+
+A PDF in a large window on four small cores stays under 60, as its pages are rendered at the same time. Not measured: Linux and macOS.
+
+What each frame took in the same runs, before → after, medians:
+
+| Window and cores | File | Frame, ms | 95 in 100 under, ms | Processor time, ms | Peak memory, MB |
+|---|---|---|---|---|---|
+| 3840 × 2160, four small | Sheet full of text | 38.9 → 7.6 | 46.1 → 9.6 | 36.1 → 7.1 | 78 → 70 |
+| | Sheet with few cells filled | 32.6 → 6.4 | 35.2 → 8.3 | 31.0 → 6.0 | 77 → 69 |
+| | PDF of 40 pages | 56.8 → 23.0 | 157.9 → 31.6 | 75.6 → 24.6 | 269 → 243 |
+| 3840 × 2160, all | Sheet full of text | 24.4 → 5.8 | 26.7 → 7.2 | 23.5 → 4.6 | 79 → 70 |
+| | Sheet with few cells filled | 21.3 → 5.9 | 25.3 → 7.1 | 20.9 → 4.0 | 77 → 69 |
+| | PDF of 40 pages | 52.4 → 12.6 | 99.2 → 18.1 | 79.8 → 14.3 | 259 → 247 |
+| 1855 × 1330, four small | Sheet full of text | 14.1 → 5.8 | 16.0 → 7.2 | 13.5 → 3.1 | 50 → 43 |
+| | Sheet with few cells filled | 11.1 → 5.8 | 13.1 → 7.7 | 10.7 → 3.5 | 49 → 45 |
+| | PDF of 40 pages | 37.7 → 5.6 | 57.6 → 11.4 | 49.9 → 4.1 | 194 → 182 |
+
+The steps on the way, and what was tried and dropped, are in the [experiment ledger](../experiments/README.md) under `cpu-scroll`, `cpu-paint`, `paint-*` and `frame-buffer`. Opening was not measured again for this change. Flicker was not checked by eye.

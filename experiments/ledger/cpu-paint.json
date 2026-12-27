@@ -1,0 +1,8 @@
+{
+  "topic": "cpu-paint",
+  "kind": "idea",
+  "text": "Can the CPU painter skip masks, paths and hidden pixels and still give the same picture?",
+  "at": "2026-12-27T03:07:05.435128+00:00",
+  "rev": "f8fa669b297d",
+  "parent": "cpu-scroll"
+}

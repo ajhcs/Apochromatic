@@ -700,6 +700,8 @@ pub fn handle_interaction(handle: Handle) -> mouse::Interaction {
 /// its tiles are drawn pixel for pixel, so no edge falls between pixels
 /// and lets the shadow behind the page show. The scrollable draws the
 /// content moved by `viewport - bounds`, which the snapping must include.
+/// Place and move are rounded each by itself: so all pages move alike, and the
+/// CPU renderer can move the pixels it has.
 fn snapped_page(
     bounds: Rectangle,
     viewport: &Rectangle,
@@ -709,7 +711,7 @@ fn snapped_page(
     let device_scale = device_scale.max(0.01);
     let (shift_x, shift_y) = (viewport.x - bounds.x, viewport.y - bounds.y);
     let snap = |content: f32, shift: f32| {
-        ((content - shift) * device_scale).round() / device_scale + shift
+        ((content * device_scale).round() - (shift * device_scale).round()) / device_scale + shift
     };
     let x = snap(bounds.x + area.x, shift_x);
     let y = snap(bounds.y + area.y, shift_y);
@@ -720,4 +722,42 @@ fn snapped_page(
         iced::Point::new(x, y),
         Size::new(width / device_scale, height / device_scale),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pages_scroll_by_the_same_whole_pixels() {
+        let bounds = Rectangle::new(iced::Point::new(0.0, 56.0), Size::new(900.0, 60_000.0));
+        for scale in [1.0, 1.25, 1.5, 1.75] {
+            // Where two pages are on screen, in pixels of it.
+            let shown = |offset: f32| {
+                let viewport = Rectangle::new(
+                    iced::Point::new(0.0, 56.0 + offset),
+                    Size::new(900.0, 700.0),
+                );
+                [130.4, 1003.77].map(|y| {
+                    let area = Area {
+                        x: 33.3,
+                        y,
+                        width: 612.7,
+                        height: 860.1,
+                    };
+                    let page = snapped_page(bounds, &viewport, &area, scale);
+                    let at = (page.y - offset) * scale;
+                    assert!((at - at.round()).abs() < 0.01, "{at}");
+                    assert!((at - (56.0 + y - offset) * scale).abs() < 1.01);
+                    at.round()
+                })
+            };
+            let mut last = shown(0.0);
+            for step in 1..400 {
+                let next = shown(step as f32 * 3.37);
+                assert_eq!(next[0] - last[0], next[1] - last[1], "{step} at {scale}");
+                last = next;
+            }
+        }
+    }
 }

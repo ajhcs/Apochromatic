@@ -142,7 +142,7 @@ fn read_more(
     } else {
         match preview::first(path, format, long / level).map_err(|error| error.describe())? {
             First::Preview(preview) => Some(preview),
-            First::Whole(_) => None,
+            First::Whole(decoded) => return Ok(Refined::Full(Box::new(loaded_frames(decoded)))),
         }
     };
     match sharper {

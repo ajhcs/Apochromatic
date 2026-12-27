@@ -6,8 +6,14 @@ pub mod window;
 mod blit;
 
 mod engine;
+mod flat;
+mod grid;
 mod layer;
 mod primitive;
+mod reference;
+#[cfg(all(test, feature = "geometry", feature = "image"))]
+mod scenes;
+mod scroll;
 mod settings;
 mod text;
 
@@ -36,6 +42,7 @@ use crate::core::{
     Background, Color, Font, Pixels, Point, Rectangle, Size, Transformation,
 };
 use crate::engine::Engine;
+use crate::flat::Area;
 use crate::graphics::Viewport;
 use crate::graphics::compositor;
 use crate::graphics::text::{Editor, Paragraph};
@@ -79,58 +86,39 @@ impl Renderer {
 
         self.layers.flush();
 
-        for &damage_bounds in damage {
+        let window = Area::of(pixels);
+
+        for (at, part) in damage.iter().enumerate() {
             // Apochromatic: whole pixels, as only these reach the window.
-            let damage_bounds = Rectangle {
-                x: damage_bounds.x as f32,
-                y: damage_bounds.y as f32,
-                width: damage_bounds.width as f32,
-                height: damage_bounds.height as f32,
-            };
+            let damage_bounds = grid::whole(*part);
+            let layers: Vec<_> = self
+                .layers
+                .iter()
+                .filter_map(|layer| {
+                    let own = grid::settle_clip(layer.bounds * scale_factor);
+                    Some((damage_bounds.intersection(&own)?, layer))
+                })
+                .collect();
+            let later = damage[at + 1..]
+                .iter()
+                .map(|part| Area::clip(grid::whole(*part), window));
+            let ground = Area::clip(damage_bounds, window);
+            self.engine.look_ahead(&layers, later, scale_factor, window);
+            self.engine.clear(ground, background_color, pixels);
+            // Counts what is drawn, as `look_ahead` does.
+            let mut place = 0;
 
-            let path = tiny_skia::PathBuilder::from_rect(
-                tiny_skia::Rect::from_xywh(
-                    damage_bounds.x,
-                    damage_bounds.y,
-                    damage_bounds.width,
-                    damage_bounds.height,
-                )
-                .expect("Create damage rectangle"),
-            );
-
-            pixels.fill_path(
-                &path,
-                &tiny_skia::Paint {
-                    shader: tiny_skia::Shader::SolidColor(engine::into_color(
-                        background_color,
-                    )),
-                    anti_alias: false,
-                    blend_mode: tiny_skia::BlendMode::Source,
-                    ..Default::default()
-                },
-                tiny_skia::FillRule::default(),
-                tiny_skia::Transform::identity(),
-                None,
-            );
-
-            for layer in self.layers.iter() {
-                let Some(layer_bounds) =
-                    damage_bounds.intersection(&(layer.bounds * scale_factor))
-                else {
-                    continue;
-                };
-
-                clip_mask.adjust(layer_bounds);
-
+            for (layer_bounds, layer) in layers {
                 if !layer.quads.is_empty() {
                     let render_span = debug::render(debug::Primitive::Quad);
                     for (quad, background) in &layer.quads {
+                        place += 1;
                         self.engine.draw_quad(
+                            place,
                             quad,
                             background,
                             Transformation::scale(scale_factor),
                             pixels,
-                            clip_mask,
                             layer_bounds,
                         );
                     }
@@ -141,14 +129,13 @@ impl Renderer {
                     let render_span = debug::render(debug::Primitive::Triangle);
 
                     for group in &layer.primitives {
-                        let Some(group_bounds) = (group.clip_bounds()
-                            * scale_factor)
-                            .intersection(&layer_bounds)
+                        let Some(group_bounds) = grid::settle_clip(
+                            group.clip_bounds() * scale_factor,
+                        )
+                        .intersection(&layer_bounds)
                         else {
                             continue;
                         };
-
-                        clip_mask.adjust(group_bounds);
 
                         for primitive in group.as_slice() {
                             self.engine.draw_primitive(
@@ -160,8 +147,6 @@ impl Renderer {
                                 group_bounds,
                             );
                         }
-
-                        clip_mask.adjust(layer_bounds);
                     }
 
                     render_span.finish();
@@ -171,7 +156,9 @@ impl Renderer {
                     let render_span = debug::render(debug::Primitive::Image);
 
                     for image in &layer.images {
+                        place += 1;
                         self.engine.draw_image(
+                            place,
                             image,
                             Transformation::scale(scale_factor),
                             pixels,
@@ -184,6 +171,8 @@ impl Renderer {
                 }
 
                 if !layer.text.is_empty() {
+                    let own_bounds =
+                        grid::settle_clip(layer.bounds * scale_factor);
                     let render_span = debug::render(debug::Primitive::Image);
 
                     for group in &layer.text {
@@ -193,8 +182,8 @@ impl Renderer {
                                 Transformation::scale(scale_factor)
                                     * group.transformation(),
                                 pixels,
-                                clip_mask,
-                                layer_bounds,
+                                own_bounds,
+                                damage_bounds,
                             );
                         }
                     }

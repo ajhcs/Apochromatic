@@ -12,6 +12,8 @@ use std::sync::Arc;
 use apochromatic_sheet::{Column, Count, Layout, Merged, Row, Shape, Style, StyleId, UsualText};
 use iced::Size;
 
+use crate::ui::motion::{snap, snap_up};
+
 use super::cache::Cache;
 use super::faces::Typeface;
 use super::text;
@@ -627,7 +629,7 @@ impl Viewer {
     /// The width of the row numbers.
     pub fn gutter(&self) -> f32 {
         let digits = self.rows().max(1000).ilog10() as f32 + 1.0;
-        (digits * 8.2 + 22.0).max(46.0) * self.scale()
+        snap((digits * 8.2 + 22.0).max(46.0) * self.scale())
     }
 
     pub fn header_height(&self) -> f32 {
@@ -642,7 +644,7 @@ impl Viewer {
         } else {
             1.0
         };
-        HEADER_HEIGHT * lines * self.scale()
+        snap(HEADER_HEIGHT * lines * self.scale())
     }
 
     /// The height of a row that states none, at 100%.
@@ -653,19 +655,28 @@ impl Viewer {
             .map_or(ROW_HEIGHT, |height| height.clamp(4.0, 400.0))
     }
 
+    /// The height of a row on screen, in whole pixels of it: rows then all
+    /// move by the same when the sheet scrolls, and nothing of them needs to
+    /// be drawn again.
     pub fn row_height(&self, row: Row) -> f32 {
         if row == 0 && self.named() {
             return 0.0;
         }
-        self.cache
+        let height = self
+            .cache
             .row_height(row)
             .unwrap_or(self.usual_row_height())
             .max(0.0)
-            * self.scale()
+            * self.scale();
+        let whole = snap(height);
+        // Not hidden, however low.
+        if whole > 0.0 { whole } else { snap_up(height) }
     }
 
+    /// The width of a column on screen, in whole pixels as rows are. Never
+    /// less than asked for, which has room for the numbers in it.
     pub fn column_width(&self, column: Column) -> f32 {
-        self.widths.get(column) * self.scale()
+        snap_up(self.widths.get(column) * self.scale())
     }
 
     /// The rows and columns on screen.
@@ -699,7 +710,8 @@ impl Viewer {
         }
         frame.frozen_rows = frame.rows.len();
         frame.scroll_top = y;
-        let mut y = y - self.anchor.dy;
+        // The place itself keeps its fraction, so that small steps add up.
+        let mut y = y - snap(self.anchor.dy);
         let mut row = self.anchor.row.max(frozen_rows);
         let mut hidden = 0;
         while y < size.height && row < self.rows() && frame.rows.len() < MOST_SLOTS {
@@ -734,7 +746,7 @@ impl Viewer {
         }
         frame.frozen_columns = frame.columns.len();
         frame.scroll_left = x;
-        let mut x = x - self.anchor.dx;
+        let mut x = x - snap(self.anchor.dx);
         let mut column = self.anchor.column.max(frozen_columns);
         let mut hidden = 0;
         while x < size.width && column < self.columns() && frame.columns.len() < MOST_SLOTS {
@@ -1206,6 +1218,28 @@ mod tests {
         assert!((viewer.anchor.dy - 16.0).abs() < 1e-3);
         viewer.scroll_by(0.0, -1.0e6);
         assert_eq!((viewer.anchor.row, viewer.anchor.dy), (0, 0.0));
+    }
+
+    #[test]
+    fn small_steps_scroll_by_whole_pixels_and_add_up() {
+        let mut viewer = viewer(1000, 60);
+        viewer.zoom = ZOOMS.iter().position(|zoom| *zoom > 1.0).unwrap_or(0);
+        let start = |viewer: &Viewer| {
+            let frame = viewer.frame();
+            let row = frame.row(8).map_or(f32::NAN, |slot| slot.start);
+            let column = frame.column(3).map_or(f32::NAN, |slot| slot.start);
+            (row, column)
+        };
+        let from = start(&viewer);
+        for step in 1..=300 {
+            viewer.scroll_by(0.3, 0.3);
+            let (row, column) = start(&viewer);
+            let gone = step as f32 * 0.3;
+            for moved in [from.0 - row, from.1 - column] {
+                assert_eq!(moved.fract(), 0.0, "{step}");
+                assert!((moved - gone).abs() < 0.51, "{moved} for {gone}");
+            }
+        }
     }
 
     #[test]

@@ -1,0 +1,8 @@
+{
+  "topic": "thin-lto",
+  "kind": "idea",
+  "text": "Does thin LTO keep fat LTO's app speed? Compare opening, frames, exe size and build time with release settings.",
+  "at": "2026-12-27T03:07:11.723860+00:00",
+  "rev": "f8fa669b297d",
+  "parent": "quick-build"
+}

@@ -3,6 +3,7 @@
 Use Python 3.10+ and [lab.py](lab.py) from a Git checkout. No packages or server.
 The checkout must support hard links for concurrent writes.
 `python3 experiments/lab.py` shows five open ideas. Search before repeating a trial.
+On Windows write `python`, as `python3` may only open the Microsoft Store.
 
 ```sh
 python3 experiments/lab.py find jp2
