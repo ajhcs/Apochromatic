@@ -23,7 +23,7 @@ The build recipes below come from `prev`, by Scramble Tools. The previous publis
 | `packaging/macos/build-libheif.sh` | The decode-only libheif Apochromatic.app carries, from pinned, checksummed sources, for either kind of Mac (the Intel one needs nasm); update its versions and checksums for new libheif, libde265 and aom releases |
 | `scripts/cross-setup.sh` | Prepares Ubuntu to cross-compile for RISC-V |
 | `.github/workflows/release.yml` | Builds all of them but the macOS ones for a tag and drafts the GitHub release |
-| `.github/workflows/install-test.yml`, `scripts/install-test.sh` | Installs each package on a clean system and starts Apochromatic: the MSI and zip in a Windows Server container without the Visual C++ Redistributable, the .deb, .rpm, AppImage, tarball and Flatpak in containers of the distributions they are for (RISC-V emulated), the disk images on macOS, the Intel one under Rosetta, checking that they link nothing outside the app and the system |
+| `.github/workflows/install-test.yml`, `scripts/install-test.sh`, `packaging/windows/install-test.ps1` | Tests the MSI and ZIP in a Windows x64 container without the Visual C++ Redistributable and on Windows 11 ARM64. Linux containers test the .deb, .rpm, AppImage, tarball and Flatpak on x86_64 and ARM64. The RISC-V .deb and tarball run under emulation. |
 
 Each package is built for x86_64 and ARM64 on GitHub's runners of that
 architecture; the Linux .deb, .rpm and tarball are also cross-compiled

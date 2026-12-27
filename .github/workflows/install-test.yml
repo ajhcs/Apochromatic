@@ -1,8 +1,8 @@
 name: Install test
 
 # Installs Apochromatic's packages on clean systems and checks that Apochromatic starts:
-# the Windows installer and zip in a Windows container without the Visual
-# C++ Redistributable, each Linux package in containers of the
+# the Windows installer and zip in an x64 Windows container without the Visual
+# C++ Redistributable and on a Windows ARM64 runner, Linux packages in containers of the
 # distributions it is for, and the macOS disk images. The release workflow
 # runs it on the packages it has just built, before drafting the release;
 # run it by hand to test the files of a published release.
@@ -67,6 +67,27 @@ jobs:
               -Packages C:\packages -SystemDlls C:\packages\system-dlls.txt
           if ($LASTEXITCODE -ne 0) { throw "The install test failed" }
 
+  windows-arm64:
+    # The ARM64 build runs on Windows 11. Only the x64 container above
+    # checks that Windows has no Visual C++ Redistributable installed.
+    if: ${{ inputs.release || inputs.only == 'all' || inputs.only == 'release' || inputs.only == 'windows' }}
+    runs-on: windows-11-arm
+    steps:
+      - uses: actions/checkout@v4
+      - if: ${{ !inputs.release }}
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-arm64
+          path: packages
+      - if: ${{ inputs.release }}
+        run: gh release download "$env:RELEASE_TAG" -p "Apochromatic-*-arm64.msi" -p "Apochromatic-*-arm64-windows.zip" -D packages
+        env:
+          RELEASE_TAG: ${{ inputs.release }}
+          GH_TOKEN: ${{ github.token }}
+      - name: Install and start on Windows ARM64
+        shell: pwsh
+        run: .\packaging\windows\install-test.ps1 -Packages packages -Arch arm64
+
   linux:
     if: ${{ inputs.release || inputs.only == 'all' || inputs.only == 'release' || inputs.only == 'linux' || inputs.only == 'flatpak' }}
     strategy:
@@ -84,6 +105,7 @@ jobs:
           - { arch: aarch64, runner: ubuntu-24.04-arm, kind: deb, image: 'debian:12' }
           - { arch: aarch64, runner: ubuntu-24.04-arm, kind: rpm, image: 'fedora:latest' }
           - { arch: aarch64, runner: ubuntu-24.04-arm, kind: appimage, image: 'ubuntu:24.04' }
+          - { arch: aarch64, runner: ubuntu-24.04-arm, kind: tarball, image: 'debian:12' }
           - { arch: aarch64, runner: ubuntu-24.04-arm, kind: flatpak, image: 'ubuntu:24.04' }
           # No RISC-V runners: emulated, as the cross-compiled packages
           # were only started under emulation before.

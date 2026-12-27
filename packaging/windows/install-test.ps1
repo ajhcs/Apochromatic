@@ -1,6 +1,6 @@
-# Installs Apochromatic on the clean Windows it runs on, a Windows container
-# without the Visual C++ Redistributable or anything else, and checks that
-# it starts: the MSI, silently, as winget installs it, then the zip. Run by
+# Installs Apochromatic from the MSI, checks that it starts, uninstalls
+# it and starts the portable zip. Run in an x64 Windows container without
+# the Visual C++ Redistributable and on a Windows ARM64 runner by
 # .github/workflows/install-test.yml:
 #
 #   install-test.ps1 -Packages C:\packages [-SystemDlls C:\packages\system-dlls.txt]
@@ -9,7 +9,8 @@
 # --system-list), to name the one missing should Apochromatic not start.
 param(
     [Parameter(Mandatory)] [string] $Packages,
-    [string] $SystemDlls
+    [string] $SystemDlls,
+    [ValidateSet('x64', 'arm64')] [string] $Arch = 'x64'
 )
 $ErrorActionPreference = 'Stop'
 
@@ -32,16 +33,18 @@ function Test-Starts([string] $exe) {
     Write-Host "$exe starts: $($version.Trim())"
 }
 
-# The test means something only if this Windows has no runtime to lend.
-foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll') {
-    if (Test-Path (Join-Path $env:windir "System32\$dll")) {
-        throw "$dll is already in System32: this Windows is not clean"
+# The x64 container checks that the bundled runtime is sufficient.
+if ($Arch -eq 'x64') {
+    foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll') {
+        if (Test-Path (Join-Path $env:windir "System32\$dll")) {
+            throw "$dll is already in System32: this Windows is not clean"
+        }
     }
+    Write-Host "Windows $([Environment]::OSVersion.Version), without the Visual C++ runtime"
 }
-Write-Host "Windows $([Environment]::OSVersion.Version), without the Visual C++ runtime"
 
-$msi = Get-ChildItem $Packages -Filter 'Apochromatic-*-x64.msi' | Select-Object -First 1
-if (-not $msi) { throw "No x64 MSI in $Packages" }
+$msi = Get-ChildItem $Packages -Filter "Apochromatic-*-$Arch.msi" | Select-Object -First 1
+if (-not $msi) { throw "No $Arch MSI in $Packages" }
 $log = Join-Path $env:TEMP 'install.log'
 $install = Start-Process msiexec.exe -ArgumentList '/i', "`"$($msi.FullName)`"", '/qn', '/norestart', '/l*v', "`"$log`"" -Wait -PassThru
 if ($install.ExitCode -ne 0) {
@@ -80,8 +83,8 @@ if ($uninstall.ExitCode -ne 0) { throw "Uninstalling exited with $($uninstall.Ex
 if (Test-Path (Split-Path $exe)) { throw "Uninstalling left $(Split-Path $exe) behind" }
 Write-Host "$($msi.Name) installs, starts and uninstalls"
 
-$zip = Get-ChildItem $Packages -Filter 'Apochromatic-*-x64-windows.zip' | Select-Object -First 1
-if (-not $zip) { throw "No x64 zip in $Packages" }
+$zip = Get-ChildItem $Packages -Filter "Apochromatic-*-$Arch-windows.zip" | Select-Object -First 1
+if (-not $zip) { throw "No $Arch zip in $Packages" }
 $portable = Join-Path $env:TEMP 'Apochromatic-portable'
 Expand-Archive $zip.FullName -DestinationPath $portable -Force
 Test-Starts (Join-Path $portable 'Apochromatic.exe')
