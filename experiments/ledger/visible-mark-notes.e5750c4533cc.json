@@ -1,0 +1,9 @@
+{
+  "topic": "visible-mark-notes",
+  "kind": "test",
+  "text": "Reproduce missing label on the first highlight and record invalidated regions",
+  "at": "2026-12-27T06:07:00.196990+00:00",
+  "rev": "a3e0d2e5ad6f-dirty",
+  "exit": 0,
+  "elapsed_ms": 13862
+}

@@ -1,0 +1,9 @@
+{
+  "topic": "visible-mark-notes",
+  "kind": "test",
+  "text": "Run the vendored Tiny Skia, renderer, rustybuzz and encoding tests",
+  "at": "2026-12-27T06:14:05.018379+00:00",
+  "rev": "a3e0d2e5ad6f-dirty",
+  "exit": 0,
+  "elapsed_ms": 16894
+}

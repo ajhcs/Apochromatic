@@ -1,0 +1,9 @@
+{
+  "topic": "visible-mark-notes",
+  "kind": "test",
+  "text": "Check old and new text item transformations when the first button appears",
+  "at": "2026-12-27T06:07:38.380434+00:00",
+  "rev": "a3e0d2e5ad6f-dirty",
+  "exit": 0,
+  "elapsed_ms": 8816
+}

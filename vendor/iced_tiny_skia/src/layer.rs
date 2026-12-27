@@ -230,17 +230,26 @@ impl Layer {
             },
         );
 
+        let text_bounds = |item: &Item<Text>| {
+            item.as_slice()
+                .iter()
+                .filter_map(Text::visible_bounds)
+                .map(|bounds| bounds * item.transformation())
+                .collect::<Vec<_>>()
+        };
         let text = damage::diff(
             &previous.text,
             &current.text,
-            |item| {
-                item.as_slice()
-                    .iter()
-                    .filter_map(Text::visible_bounds)
-                    .map(|bounds| bounds * item.transformation())
-                    .collect()
-            },
+            text_bounds,
             |text_a, text_b| {
+                // Apochromatic: inserting a label can pair it with a group
+                // from another position. Each needs its own transform.
+                if text_a.transformation() != text_b.transformation() {
+                    let mut changed = text_bounds(text_a);
+                    changed.extend(text_bounds(text_b));
+                    return changed;
+                }
+
                 damage::list(
                     text_a.as_slice(),
                     text_b.as_slice(),
@@ -417,5 +426,57 @@ impl<T> Item<T> {
             Item::Group(group, _, _) => group.as_slice(),
             Item::Cached(cache, _, _) => cache,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::core::text::{Alignment, Shaping};
+    use crate::core::{Font, Pixels, Size, alignment};
+
+    fn label() -> Text {
+        Text::Cached {
+            content: "Copy marks".into(),
+            bounds: Rectangle::new(Point::new(482., 54.), Size::new(74., 20.)),
+            color: Color::BLACK,
+            size: Pixels(14.),
+            line_height: Pixels(20.),
+            font: Font::DEFAULT,
+            align_x: Alignment::Left,
+            align_y: alignment::Vertical::Top,
+            shaping: Shaping::Basic,
+            clip_bounds: Rectangle::INFINITE,
+        }
+    }
+
+    #[test]
+    fn inserting_copy_marks_before_a_translated_icon_repaints_the_label() {
+        let mut before = Layer::default();
+        before.draw_text_group(
+            vec![],
+            before.bounds,
+            Transformation::translate(924., 54.),
+        );
+        let mut after = before.clone();
+        let bounds = label().visible_bounds().unwrap();
+        after.text.insert(0, Item::Live(label()));
+        assert_eq!(Layer::damage(&before, &after), [bounds]);
+        assert_eq!(Layer::damage(&after, &before), [bounds]);
+    }
+
+    #[test]
+    fn moving_unchanged_text_marks_both_positions_for_repainting() {
+        let group = |transform| {
+            let mut layer = Layer::default();
+            layer.draw_text_group(vec![label()], layer.bounds, transform);
+            layer
+        };
+        let from = Transformation::translate(10., 0.);
+        let to = Transformation::translate(40., 0.);
+        let bounds = label().visible_bounds().unwrap();
+        let damage = Layer::damage(&group(from), &group(to));
+        assert!(damage.contains(&(bounds * from)));
+        assert!(damage.contains(&(bounds * to)));
     }
 }

@@ -1,0 +1,9 @@
+{
+  "topic": "visible-mark-notes",
+  "kind": "test",
+  "text": "Run the full Rust workspace with all 21 verified PDF fixtures",
+  "at": "2026-12-27T06:13:21.273112+00:00",
+  "rev": "a3e0d2e5ad6f-dirty",
+  "exit": 0,
+  "elapsed_ms": 43694
+}

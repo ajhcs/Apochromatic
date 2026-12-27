@@ -1,0 +1,8 @@
+{
+  "topic": "visible-mark-notes",
+  "kind": "idea",
+  "text": "Can we keep a note visible when its mark is off screen and show the Copy marks button as soon as it becomes available in both PDF rendering paths?",
+  "at": "2026-12-27T06:05:50.462413+00:00",
+  "rev": "a3e0d2e5ad6f",
+  "parent": "linux-verify-a3e0d2e"
+}

@@ -1,0 +1,9 @@
+{
+  "topic": "visible-mark-notes",
+  "kind": "test",
+  "text": "Repeat final development build after the earlier post-test relink stopped with exit 143",
+  "at": "2026-12-27T06:17:41.317227+00:00",
+  "rev": "a3e0d2e5ad6f-dirty",
+  "exit": 0,
+  "elapsed_ms": 7046
+}
