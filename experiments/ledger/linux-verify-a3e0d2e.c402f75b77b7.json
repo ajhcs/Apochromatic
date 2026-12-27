@@ -1,0 +1,9 @@
+{
+  "topic": "linux-verify-a3e0d2e",
+  "kind": "test",
+  "text": "Compare selection and toolbar visibility in Tiny Skia and WGPU with both keyboard and mouse opening Markup",
+  "at": "2026-12-27T05:44:28.806963+00:00",
+  "rev": "a3e0d2e5ad6f",
+  "exit": 0,
+  "elapsed_ms": 41346
+}

@@ -1,0 +1,9 @@
+{
+  "topic": "linux-verify-a3e0d2e",
+  "kind": "test",
+  "text": "Release selection test for off-screen page coverage with a hand-drawn underline",
+  "at": "2026-12-27T05:35:33.657192+00:00",
+  "rev": "a3e0d2e5ad6f",
+  "exit": 0,
+  "elapsed_ms": 4749
+}

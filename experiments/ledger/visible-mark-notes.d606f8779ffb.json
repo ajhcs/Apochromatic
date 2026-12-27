@@ -1,0 +1,12 @@
+{
+  "topic": "visible-mark-notes",
+  "kind": "keep",
+  "text": "Show the offscreen mark's note with its page label and repaint Copy marks at its own position on Tiny Skia. Verified both renderers in Linux X11 windows. WGPU used software Vulkan. No physical GPU access.",
+  "at": "2026-12-27T06:21:25.228550+00:00",
+  "rev": "a3e0d2e5ad6f-dirty",
+  "tests": "Four regressions. Rust passed 1180 workspace, 331 vendor, 4 opt-in. Six Python, fmt and Clippy passed. Relink and CPU samples stopped with exit 143, retries passed. 22 windows per backend per build on Xvfb.",
+  "evidence": "Local .local/marks-fixes/README.md and verify.py. Run cargo test -p apochromatic -p iced_tiny_skia --lib mark. See markup_ui/notes.rs and vendor/iced_tiny_skia/src/layer.rs.",
+  "speed": "First PDF picture on one 12-page launch per debug build and renderer, a3e0d2e to local edits. Tiny Skia 52.2 to 49.3 ms, WGPU llvmpipe 321.9 to 304.5 ms. No speed inference. Sharpness untimed.",
+  "formats": "All seven samples opened on both. PDF, EPUB, JPEG, DOCX, PPTX, Markdown, XLSX. Twelve-page selection, ink, highlights, note save and reopen, first label paint, undo, redo and redaction passed. No format change.",
+  "resources": "At 2 s Tiny Skia RSS 99.33 to 99.28 MiB, CPU 0.15 s both. WGPU llvmpipe 267.28 to 266.17 MiB, CPU 0.49 s both. Same synthetic PDF, separate profiles."
+}

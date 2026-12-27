@@ -1,0 +1,9 @@
+{
+  "topic": "linux-verify-a3e0d2e",
+  "kind": "test",
+  "text": "Verify toolbar Copy marks by clicking before and after reopening Markup on a newly highlighted PDF",
+  "at": "2026-12-27T05:42:26.993669+00:00",
+  "rev": "a3e0d2e5ad6f",
+  "exit": 0,
+  "elapsed_ms": 13874
+}

@@ -1,0 +1,9 @@
+{
+  "topic": "linux-verify-a3e0d2e",
+  "kind": "test",
+  "text": "Compare all GitHub refs and release digests to the checkout and local files",
+  "at": "2026-12-27T05:33:29.617187+00:00",
+  "rev": "a3e0d2e5ad6f",
+  "exit": 0,
+  "elapsed_ms": 830
+}

@@ -1,0 +1,9 @@
+{
+  "topic": "linux-verify-a3e0d2e",
+  "kind": "test",
+  "text": "Repeat keyboard selection check with deliberate 90 ms modifier spacing before double-clicking a word",
+  "at": "2026-12-27T05:45:07.449151+00:00",
+  "rev": "a3e0d2e5ad6f",
+  "exit": 0,
+  "elapsed_ms": 7516
+}

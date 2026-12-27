@@ -1,0 +1,9 @@
+{
+  "topic": "linux-verify-a3e0d2e",
+  "kind": "test",
+  "text": "Select text across 12 pages from the first, highlight and verify every page after reopening",
+  "at": "2026-12-27T05:39:19.240248+00:00",
+  "rev": "a3e0d2e5ad6f",
+  "exit": 0,
+  "elapsed_ms": 11842
+}

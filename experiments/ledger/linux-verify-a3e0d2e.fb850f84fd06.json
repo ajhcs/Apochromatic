@@ -1,0 +1,9 @@
+{
+  "topic": "linux-verify-a3e0d2e",
+  "kind": "test",
+  "text": "Reproduce 2.7.0 applied redaction omission on a synthetic PDF and read back all pages with Poppler and MuPDF",
+  "at": "2026-12-27T05:36:13.418606+00:00",
+  "rev": "a3e0d2e5ad6f",
+  "exit": 0,
+  "elapsed_ms": 7200
+}

@@ -1,0 +1,9 @@
+{
+  "topic": "visible-mark-notes",
+  "kind": "test",
+  "text": "Check workspace and benchmark formatting, ledger, Flatpak sources and AppStream",
+  "at": "2026-12-27T06:13:38.899376+00:00",
+  "rev": "a3e0d2e5ad6f-dirty",
+  "exit": 0,
+  "elapsed_ms": 1604
+}

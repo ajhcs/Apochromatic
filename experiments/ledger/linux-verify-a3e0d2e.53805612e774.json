@@ -1,0 +1,9 @@
+{
+  "topic": "linux-verify-a3e0d2e",
+  "kind": "test",
+  "text": "Validate release binary identity, original samples, report links, captures, readback and Rust totals",
+  "at": "2026-12-27T05:47:50.280708+00:00",
+  "rev": "a3e0d2e5ad6f",
+  "exit": 0,
+  "elapsed_ms": 603
+}

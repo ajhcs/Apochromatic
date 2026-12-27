@@ -1,0 +1,9 @@
+{
+  "topic": "visible-mark-notes",
+  "kind": "test",
+  "text": "Inspect fixed page label, first paint and available layout controls",
+  "at": "2026-12-27T06:13:32.424684+00:00",
+  "rev": "a3e0d2e5ad6f-dirty",
+  "exit": 0,
+  "elapsed_ms": 8865
+}

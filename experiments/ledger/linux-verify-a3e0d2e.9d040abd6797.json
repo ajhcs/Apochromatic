@@ -1,0 +1,9 @@
+{
+  "topic": "linux-verify-a3e0d2e",
+  "kind": "test",
+  "text": "Drag over a word and check a circled note, clipboard and context",
+  "at": "2026-12-27T05:37:52.081729+00:00",
+  "rev": "a3e0d2e5ad6f",
+  "exit": 1,
+  "elapsed_ms": 8097
+}

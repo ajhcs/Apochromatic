@@ -741,13 +741,24 @@ impl PdfWindow {
         };
         if let Some(edit) = &viewer.edit.text {
             let annotation = &edit.annotation;
+            let editor = text_editor(&edit.content)
+                .id(self.text_editor_id.clone())
+                .on_action(|action| Message::Edit(EditMessage::TextAction(action)));
+            if marks::takes_note(annotation) {
+                let card =
+                    notes::mark_position(&viewer.layout, viewer.view, edit.page, annotation.rect);
+                let page = card
+                    .offscreen
+                    .then(|| crate::fl!("markup-notes-page", page = viewer.page_label(edit.page)));
+                return Some(placed(
+                    note_card(editor, &edit.about, annotation, page),
+                    card.at,
+                ));
+            }
             let origin = to_view(
                 edit.page,
                 apochromatic_pdf::geometry::Point::new(annotation.rect.x0, annotation.rect.y0),
             )?;
-            let editor = text_editor(&edit.content)
-                .id(self.text_editor_id.clone())
-                .on_action(|action| Message::Edit(EditMessage::TextAction(action)));
             if annotation.kind == Kind::FreeText {
                 let face = page_face(annotation.style.font);
                 let font = face.font;
@@ -832,26 +843,12 @@ impl PdfWindow {
                 return Some(stack![placed(field.into(), at), placed(text_run_bar(), bar)].into());
             }
             return Some(placed(
-                note_card(editor, &edit.about, annotation),
-                if crate::pdf::marks::takes_note(annotation) {
-                    let page = viewer.info.page_sizes.get(edit.page)?;
-                    let left = to_view(edit.page, apochromatic_pdf::geometry::Point::default())?.0;
-                    notes::card_beside(
-                        (viewer.view.width, viewer.view.height),
-                        iced::Rectangle::new(
-                            origin.into(),
-                            iced::Size::new(annotation.rect.width(), annotation.rect.height())
-                                * scale,
-                        ),
-                        (left, left + page.width * scale),
-                    )
-                } else {
-                    notes::card_position(
-                        viewer,
-                        origin,
-                        crate::pdf::markup::frame(annotation).width() * scale,
-                    )
-                },
+                note_card(editor, &edit.about, annotation, None),
+                notes::card_position(
+                    viewer,
+                    origin,
+                    crate::pdf::markup::frame(annotation).width() * scale,
+                ),
             ));
         }
         if let Some(edit) = &viewer.edit.field {

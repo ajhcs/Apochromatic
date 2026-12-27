@@ -1,0 +1,9 @@
+{
+  "topic": "linux-verify-a3e0d2e",
+  "kind": "test",
+  "text": "Open the seven sample formats on main with new profiles and capture content, startup timings and RSS",
+  "at": "2026-12-27T05:39:39.121597+00:00",
+  "rev": "a3e0d2e5ad6f",
+  "exit": 0,
+  "elapsed_ms": 18174
+}

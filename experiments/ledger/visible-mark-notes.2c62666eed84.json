@@ -1,0 +1,9 @@
+{
+  "topic": "visible-mark-notes",
+  "kind": "test",
+  "text": "Trace the CPU renderer damage for the Copy marks label",
+  "at": "2026-12-27T06:06:40.082009+00:00",
+  "rev": "a3e0d2e5ad6f-dirty",
+  "exit": 0,
+  "elapsed_ms": 9604
+}

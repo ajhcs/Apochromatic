@@ -1,0 +1,9 @@
+{
+  "topic": "linux-page-600-a3e0d2e",
+  "kind": "test",
+  "text": "Release and dev on Unicode 17.0, Xvfb, 600 Page Downs 100 ms apart, 14 seconds at rest",
+  "at": "2026-12-27T05:40:43.369190+00:00",
+  "rev": "a3e0d2e5ad6f",
+  "exit": 0,
+  "elapsed_ms": 193265
+}

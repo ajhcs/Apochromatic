@@ -194,6 +194,9 @@ continues to support software adapters and unusual device layouts.
 
 The crates.io release with these changes, marked `Apochromatic:` in the source:
 
+- `src/layer.rs` repaints text at both its previous and current positions
+  when the group transform changes. Inserting **Copy marks** before a toolbar
+  icon used to put the label's repaint area outside the window.
 - `src/window/compositor.rs` replaces oversized Linux softbuffer surfaces
   after a substantial shrink, keeping the old surface until resize succeeds.
 - `src/engine.rs`: a shadow is worked out only for the part being drawn and

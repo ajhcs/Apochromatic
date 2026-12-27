@@ -3,6 +3,7 @@
 use super::*;
 use crate::column;
 use apochromatic_pdf::annotation::Annotation;
+use apochromatic_pdf::geometry::Rect;
 use iced::widget::{canvas, opaque};
 use iced::{Point, Rectangle};
 
@@ -39,14 +40,51 @@ fn place_card((width, height): (f32, f32), origin: (f32, f32), marker_width: f32
     )
 }
 
+pub(super) struct MarkPosition {
+    pub at: (f32, f32),
+    pub offscreen: bool,
+}
+
+/// A selection can end far from the reader, even on a page outside the
+/// current spread. Keep its note in view and identify the page in the heading.
+pub(super) fn mark_position(
+    layout: &layout::Layout,
+    view: layout::Area,
+    page: usize,
+    rect: Rect,
+) -> MarkPosition {
+    let corner = MarkPosition {
+        at: (
+            (view.width - WIDTH - GAP).max(0.),
+            GAP.min((view.height - HEIGHT).max(0.)),
+        ),
+        offscreen: true,
+    };
+    let Some(area) = layout.page_area(page) else {
+        return corner;
+    };
+    let scale = layout::points_to_pixels(layout.zoom);
+    let left = area.x - view.x;
+    let mark = Rectangle::new(
+        Point::new(left + rect.x0 * scale, area.y - view.y + rect.y0 * scale),
+        iced::Size::new(rect.width(), rect.height()) * scale,
+    );
+    if !mark.intersects(&Rectangle::with_size(iced::Size::new(
+        view.width,
+        view.height,
+    ))) {
+        return corner;
+    }
+    MarkPosition {
+        at: card_beside((view.width, view.height), mark, (left, left + area.width)),
+        offscreen: false,
+    }
+}
+
 /// Beside the page if there is room, or else under the mark or over it, so
 /// that the card never covers the words it is about. All in view pixels;
 /// `page` is where the page begins and ends across.
-pub(super) fn card_beside(
-    (width, height): (f32, f32),
-    mark: Rectangle,
-    page: (f32, f32),
-) -> (f32, f32) {
+fn card_beside((width, height): (f32, f32), mark: Rectangle, page: (f32, f32)) -> (f32, f32) {
     let level = mark.y.clamp(0., (height - HEIGHT).max(0.));
     if page.1 + GAP + WIDTH <= width {
         return (page.1 + GAP, level);
@@ -186,6 +224,7 @@ pub(super) fn note_card<'a>(
     editor: iced::widget::TextEditor<'a, iced::advanced::text::highlighter::PlainText, Message>,
     about: &str,
     annotation: &'a Annotation,
+    page: Option<String>,
 ) -> Element<'a, Message> {
     let title = annotation
         .author
@@ -195,12 +234,17 @@ pub(super) fn note_card<'a>(
         .map(str::to_owned)
         .or_else(|| (!about.is_empty()).then(|| heading(about)))
         .unwrap_or_else(|| crate::fl!("markup-kind-note"));
+    let title = match page {
+        Some(page) => text(format!("{page}\n{title}"))
+            .size(13)
+            .line_height(text::LineHeight::Absolute(iced::Pixels(15.))),
+        None => text(title).size(15),
+    };
     let heading = container(
-        text(title)
+        title
             .font(ui::font::TEXT)
             .shaping(text::Shaping::Advanced)
-            .wrapping(text::Wrapping::None)
-            .size(15),
+            .wrapping(text::Wrapping::None),
     )
     .width(Fill)
     .align_x(ui::dir::horizontal_start())
@@ -345,6 +389,61 @@ pub(super) fn note_entry<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use apochromatic_pdf::geometry::Size;
+    use layout::{Area, ViewMode};
+
+    #[test]
+    fn a_mark_on_another_page_keeps_the_whole_editor_visible() {
+        let view = Area {
+            width: 1000.,
+            height: 600.,
+            ..Area::default()
+        };
+        let pages = [Size::new(612., 792.); 12];
+        let rect = Rect::new(72., 120., 450., 135.);
+        for mode in [
+            ViewMode::Continuous,
+            ViewMode::SinglePage,
+            ViewMode::TwoPages,
+        ] {
+            let layout = layout::layout(mode, &pages, 0, 1., Size::new(view.width, view.height));
+            let card = mark_position(&layout, view, 11, rect);
+            assert!(card.offscreen);
+            let (x, y) = card.at;
+            assert!(x >= 0. && x + WIDTH <= view.width);
+            assert!(y >= 0. && y + HEIGHT <= view.height);
+            assert!(!mark_position(&layout, view, 0, rect).offscreen);
+        }
+    }
+
+    #[test]
+    fn a_marks_card_follows_its_words_only_while_they_are_in_view() {
+        let layout = layout::layout(
+            ViewMode::Continuous,
+            &[Size::new(612., 792.)],
+            0,
+            1.,
+            Size::new(500., 400.),
+        );
+        let rect = Rect::new(72., 120., 180., 135.);
+        let at = |x, y| {
+            mark_position(
+                &layout,
+                Area {
+                    x,
+                    y,
+                    width: 500.,
+                    height: 400.,
+                },
+                0,
+                rect,
+            )
+        };
+        let above = at(0., 450.);
+        assert!(above.offscreen && above.at.1 >= 0. && above.at.1 + HEIGHT <= 400.);
+        assert!(at(300., 0.).offscreen);
+        assert!(!at(150., 0.).offscreen);
+    }
 
     #[test]
     fn a_marks_card_leaves_its_words_in_view() {
