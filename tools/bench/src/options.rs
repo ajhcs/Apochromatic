@@ -22,7 +22,8 @@ for the first three
     --full          8 rounds and fixed waits, for before a release
     --rounds N      that many, whatever the spread
     --wait SECONDS  fixed waits of that length instead
-    --when-quiet    holds each run back while a compiler or linker runs
+    --when-quiet    holds each run back while a compiler or linker runs, and repeats
+                    it if one started meanwhile
     --wait-while F  holds each run back while the file F exists
 Builds take turns. The first one is what the others are compared with. DIR gets
 runs.csv, histories.csv and the log of each run.";

@@ -18,6 +18,7 @@ const FULL: usize = 8;
 const QUICK: std::ops::RangeInclusive<usize> = 3..=6;
 /// Marks a run that had to share the machine with a compiler.
 const DISTURBED: &str = "compiling";
+const TRIES: usize = 4;
 
 pub struct Case {
     pub name: String,
@@ -167,15 +168,7 @@ pub fn measure(
             for turn in 0..o.builds.len() {
                 let which = (turn + round) % o.builds.len();
                 let name = format!("{},{},{round}", case.name, o.builds[which].name);
-                wait_for_quiet(o);
-                let busy = win::compiling();
-                let mut row = run(book, which, case, &name);
-                if let Ok(row) = &mut row
-                    && (busy || win::compiling())
-                {
-                    row.insert(DISTURBED.into(), 1.0);
-                }
-                book.write(&name, &row)?;
+                let row = undisturbed(o, book, &name, |book| run(book, which, case, &name))?;
                 match row {
                     Ok(row) => {
                         let value = row.get(deciding[0]).copied().unwrap_or(f64::NAN);
@@ -193,6 +186,32 @@ pub fn measure(
         println!("{}", sum_up(&o.builds, &case.name, rounds, deciding));
     }
     Ok(())
+}
+
+/// Does a run, again for a few times if a compiler came in between and the
+/// options ask for quiet. Each try is written down.
+fn undisturbed(
+    o: &Options,
+    book: &mut Book,
+    name: &str,
+    mut run: impl FnMut(&mut Book) -> Result<Row>,
+) -> Result<Result<Row>> {
+    for tries_left in (0..TRIES).rev() {
+        wait_for_quiet(o);
+        let busy = win::compiling();
+        let mut row = run(book);
+        let disturbed = busy || win::compiling();
+        if let Ok(row) = &mut row
+            && disturbed
+        {
+            row.insert(DISTURBED.into(), 1.0);
+        }
+        book.write(name, &row)?;
+        if !(disturbed && o.when_quiet && tries_left > 0) {
+            return Ok(row);
+        }
+    }
+    unreachable!("the last try returns")
 }
 
 fn sum_up(builds: &[Build], case: &str, rounds: &Rounds, deciding: &[&str]) -> String {
