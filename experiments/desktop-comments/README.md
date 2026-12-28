@@ -17,7 +17,7 @@ Record the outcome with `python3 -B experiments/lab.py result` and verify it wit
 `python3 -B experiments/lab.py check`. Keep raw evidence local.
 
 Results and evidence go to a new `runs/<time>/` folder, or to `--out NEW_DIR`. The full suite takes
-about 15 minutes. `--renderers cpu` halves it. `--only area-outline,redaction` runs named cases, and
+about 25 minutes. `--renderers cpu` halves it. `--only area-outline,redaction` runs named cases, and
 `--only geometry`, `editing`, `formats`, `embedded`, `saving`, `conflict` or `find` runs a group.
 
 ## Reading the result
@@ -48,9 +48,15 @@ The `saving` cases hold or fail `fsync` through a small preloaded library, `apoc
 what the app does while a save is slow or fails. The delay is simulated and says nothing about real disks.
 
 The `conflict` cases save the PDF from a second program while the app has edits for it: before a retry, during
-`fsync`, with the same length and time, in place, deleted and with a password. The outside version must stay byte
-for byte, and the edits must reach a copy that takes no name in use. MuPDF and pypdf have to agree on both. If the open file itself is written over,
-no copy can hold the edits. The app must say so and keep them in the window.
+`fsync`, with the same length and time, deleted and with a password. They also write into the open file itself: a
+note or page text with length and time kept, an appended edit, and a whole other document with as many pages. The
+outside version must stay byte for byte. The copy must have the original pages and every edit, saved earlier or
+not, and nothing from outside. MuPDF and pypdf have to agree on both. Comments, a drawing, a form entry and a
+moved page each get a case as the last edit. `conflict-undisturbed` makes the same edits with no second program, to
+test the checks. A write before the first edit begins means that edit is refused and stays in its card. A write while
+the comment is typed must still end in a complete copy. The `no-room` cases
+simulate a lack of space with a file size limit, not with a full disk. `KEPT` in `conflict.py` lists the
+files the app may leave in its profile. Any other file left behind fails `conflict-reading` or `conflict-leftovers`.
 
 With annotations hidden, embedded pages must match the original exactly. Only the highlighted page of `pdf-append` may
 differ, by one level in 255, as it does with a highlight made by PyMuPDF.

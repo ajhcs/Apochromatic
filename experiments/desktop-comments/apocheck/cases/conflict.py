@@ -3,6 +3,11 @@
 Both versions have to survive: theirs byte for byte under the old name, ours in a copy that takes no
 name in use. The faults are simulated by slowdisk.c, the other program is PyMuPDF or a plain write.
 """
+import re
+import resource
+import shlex
+import signal
+
 import pypdf
 
 from . import editing as ed
@@ -11,7 +16,11 @@ from . import saving as sv
 from ..core import *
 
 SECOND, THIRD = sv.SECOND, (420, 560)
+LATER = (560, 160)
 PASSWORD = 'secret'
+# Files the app may leave in its profile. A snapshot of a PDF being edited is not one of them.
+KEPT = re.compile(r'p/Apochromatic-dev(\.toml|/(fonts\.index|instance\.sock|versions/\w+/(index\.toml|[\d-]+\.pdf)'
+                  r'|reviews/[^/]+\.(toml|lock)))|p/(\.cache/)?mesa_shader_cache.*')
 
 
 def notes(path, password=''):
@@ -25,17 +34,40 @@ def notes(path, password=''):
     if reader.is_encrypted:
         check(reader.decrypt(password), f'pypdf cannot decrypt {path.name}')
     found = (a.get_object() for a in reader.pages[0].get('/Annots', []))
-    two = sorted(str(a.get('/Contents', '')) for a in found if a['/Subtype'] != '/Popup')
+    two = sorted(str(a.get('/Contents', '')) for a in found if a['/Subtype'] not in ('/Popup', '/Widget'))
     check(one == two, f'MuPDF reads {one} in {path.name} and pypdf {two}')
     return one
 
 
+def rich_pdf(path, pages=6, title='Chapter', note=None):
+    """Pages no two of which look or read alike, with form fields and an image. Its streams are not compressed."""
+    with pymupdf.open() as doc:
+        for n in range(1, pages + 1):
+            page = doc.new_page(width=612, height=792)
+            page.insert_text((72, 135), sentence(n).replace('Chapter', title), fontsize=17)
+            for bar in range(n + 1):
+                page.draw_rect((72 + 40 * bar, 420, 100 + 40 * bar, 440 + 30 * n), fill=(n / 8, .5, 1 - bar / 8))
+            seed = np.random.default_rng([n, *title.encode()]).integers(0, 256, 32 * 32 * 3, np.uint8)
+            page.insert_image((400, 640, 496, 736), pixmap=pymupdf.Pixmap(pymupdf.csRGB, 32, 32, seed.tobytes(), False))
+        if note:
+            doc[0].add_text_annot((90, 330), note)
+        else:
+            for kind, name, value, rect in ((pymupdf.PDF_WIDGET_TYPE_TEXT, 'name', 'before', (72, 200, 300, 225)),
+                                            (pymupdf.PDF_WIDGET_TYPE_CHECKBOX, 'agree', False, (340, 200, 360, 220))):
+                box = pymupdf.Widget()
+                box.field_type, box.field_name, box.field_value, box.rect = kind, name, value, pymupdf.Rect(rect)
+                box.border_color, box.border_width = (.3, .3, .3), 1
+                doc[0].add_widget(box)
+        doc.save(path, expand=255)
+    return path
+
+
 def drawn(path, password=''):
-    """Pages without their comments, as em.pages_drawn, for a file that may be protected."""
+    """Pages without their comments and form values, as em.pages_drawn, for a file that may be protected."""
     with pymupdf.open(path) as doc:
         doc.needs_pass and doc.authenticate(password)
         return [(np.frombuffer(p.get_pixmap(dpi=72, annots=False).samples, np.uint8).astype(int), p.read_contents(),
-                 p.get_text()) for p in doc]
+                 pymupdf.TextPage(p.get_displaylist(annots=False).get_textpage()).extractText()) for p in doc]
 
 
 def pages_intact(original, path, password=''):
@@ -48,31 +80,15 @@ def outside(t, how='replace', password=''):
     """Save another version as a second editor would, and return its hash."""
     before = t.pdf.stat()
     other = t.scratch / 'other.pdf'
-    if how.startswith('same-length'):
-        data = t.pdf.read_bytes()
-        check(data.count(b'(earlier)') == 1, 'The note to edit in place is not there once')
-        data = data.replace(b'(earlier)', b'(outside)')
-        (t.pdf if how.endswith('in-place') else other).write_bytes(data)
+    if how == 'same-length':
+        other.write_bytes(same_length_edit(t.pdf.read_bytes(), (b'(earlier)', b'(outside)')))
     else:
         with pymupdf.open(t.pdf) as doc:
             doc.needs_pass and doc.authenticate(password)
             doc[0].add_text_annot((90, 330), 'outside')
-            # A rewrite renumbers and moves the objects.
-            if how == 'append-in-place':
-                shutil.copyfile(t.pdf, other)
-                with pymupdf.open(other) as twin:
-                    twin[0].add_text_annot((90, 330), 'outside')
-                    twin.saveIncr()
-                if not other.read_bytes().startswith(t.pdf.read_bytes()):
-                    raise HarnessError('The outside edit is not appended')
-            else:
-                doc.save(other, encryption=pymupdf.PDF_ENCRYPT_KEEP, garbage=4 * (how == 'rewrite-in-place'))
-        if how.endswith('in-place'):
-            t.pdf.write_bytes(other.read_bytes())
-            other.unlink()
-    if other.exists():
-        other.replace(t.pdf)
-    if how.startswith('same-length'):
+            doc.save(other, encryption=pymupdf.PDF_ENCRYPT_KEEP)
+    other.replace(t.pdf)
+    if how == 'same-length':
         os.utime(t.pdf, ns=(before.st_atime_ns, before.st_mtime_ns))
         after = t.pdf.stat()
         if (after.st_size, after.st_mtime_ns) != (before.st_size, before.st_mtime_ns):
@@ -102,8 +118,9 @@ def button(v):
     if a[400, 5].max() > 200:           # nothing dims the page
         return None
     labels, _ = ndimage.label(a.max(2) < 60)
-    for ys, xs in ndimage.find_objects(labels):
-        if 60 < xs.stop - xs.start < 260 and 28 < ys.stop - ys.start < 60 and ys.start > 300:
+    for n, (ys, xs) in enumerate(ndimage.find_objects(labels), 1):
+        size = 60 < xs.stop - xs.start < 260 and 28 < ys.stop - ys.start < 60 and ys.start > 300
+        if size and (labels[ys, xs] == n).mean() > .5:      # not the frame of a form field
             return (xs.start + xs.stop) // 2, (ys.start + ys.stop) // 2, xs.start
 
 
@@ -229,102 +246,690 @@ def while_staged(t):
     no_leftovers(t)
 
 
-def same_length(t, how, kept):
-    """An edit that keeps the length and even the time of the file is a change too."""
+def noted(t):
+    """The PDF with a note from before, 'earlier', whose text stands plainly in the file."""
     with pymupdf.open(t.pdf) as doc:
         doc[0].add_text_annot((90, 330), 'earlier')
         doc.save(t.scratch / 'noted.pdf')
     (t.scratch / 'noted.pdf').replace(t.pdf)
-    original = drawn(t.pdf)
-    with t.view() as v:
-        sv.pdf_comment(v, SECOND, 'inside')
-        external = outside(t, how)
-        v.save()
-        asked(v, 'asked')
-        left_alone(t, external)
-        v.key('Control_L', 'w')
-        time.sleep(.3)
-        v.click(*asked(v, 'closing')[:2])
-        v.wait_exit()
-    left_alone(t, external)
-    check(notes(t.pdf) == ['outside'], f'The PDF has {notes(t.pdf)}')
-    pages_intact(original, one_copy(t, 'inside', kept))
 
 
 def same_length_replaced(t):
-    same_length(t, 'same-length', 'earlier')
+    """An edit that keeps the length and even the time of the file is a change too."""
+    noted(t)
+    original = drawn(t.pdf)
+    with t.view() as v:
+        sv.pdf_comment(v, SECOND, 'inside')
+        external = outside(t, 'same-length')
+        v.save()
+        asked(v, 'asked')
+        left_alone(t, external)
+        close_into_copy(t, v)
+    left_alone(t, external)
+    check(notes(t.pdf) == ['outside'], f'The PDF has {notes(t.pdf)}')
+    pages_intact(original, one_copy(t, 'inside', 'earlier'))
+
+
+# ------------------------------------------------- the open file itself is written into
+
+def same_length_edit(old, *changes):
+    for a, b in changes:
+        if len(a) != len(b) or old.count(a) != 1:
+            raise HarnessError(f'Cannot change {a!r} once in place')
+        old = old.replace(a, b)
+    return old
+
+
+def spoken(page, number):
+    """The digits after "number" on a page as they stand in its content stream."""
+    return f'specimen number {number}'.encode().hex().encode()
+
+
+def write_into(t, data, known, keep_time=False):
+    """What `cp` and some editors do. `known` is the hash the file must still have, so that an edit is pending."""
+    before = t.pdf.stat()
+    if sha256(t.pdf) != known:
+        raise HarnessError('The app saved before the outside program did, so nothing was pending')
+    with t.pdf.open('r+b') as f:
+        f.truncate(len(data))
+        f.write(data)
+    if keep_time:
+        os.utime(t.pdf, ns=(before.st_atime_ns, before.st_mtime_ns))
+    after = t.pdf.stat()
+    if after.st_ino != before.st_ino or keep_time and (
+            (after.st_size, after.st_mtime_ns) != (before.st_size, before.st_mtime_ns)):
+        raise HarnessError('The outside edit did not go as planned')
+    (t.evidence / 'External.pdf').write_bytes(data)
+    return hashlib.sha256(data).hexdigest()
+
+
+def relaid(t):
+    """The same document and an outside note, with other objects in other places."""
+    with pymupdf.open(t.pdf) as doc:
+        doc[0].add_text_annot((90, 330), 'outside')
+        return doc.tobytes(garbage=4, deflate=True)
+
+
+def unrelated(t):
+    """Another document with as many pages and an outside note."""
+    with pymupdf.open(t.pdf) as doc:
+        pages = len(doc)
+    path = rich_pdf(t.scratch / 'other.pdf', pages, 'Volume', 'outside')
+    data = path.read_bytes()
+    path.unlink()
+    return data
+
+
+def outside_whole(t, external, title='Chapter'):
+    """The outside version, byte for byte and as two readers see it."""
+    left_alone(t, external)
+    check(notes(t.pdf) == ['outside'], f'The PDF has {notes(t.pdf)}')
+    check([name for name, _ in chapters(t.pdf)] == [title] * len(chapters(t.pdf)), 'The outside pages changed')
+
+
+def chapters(path):
+    """[(title, number) of each page], by two readers."""
+    with pymupdf.open(path) as doc:
+        one = [re.match(r'(\w+) (\d+) contains', page.get_text()) for page in doc]
+    two = [re.match(r'(\w+) (\d+) contains', page.extract_text()) for page in pypdf.PdfReader(path, strict=True).pages]
+    check(all(one) and all(two), f'{path.name} has a page that does not read as made')
+    one, two = ([m.groups() for m in found] for found in (one, two))
+    check(one == two, f'MuPDF reads pages {one} in {path.name} and pypdf {two}')
+    return one
+
+
+def marks(path):
+    """[{kind, text, rect, ink} on each page] and the form's values. MuPDF and pypdf have to agree on all of it."""
+    numbers = lambda text: [round(float(n), 2) for n in re.findall(r'-?\d+\.?\d*', text)]
+    with pymupdf.open(path) as doc:
+        check(not doc.is_repaired, f'MuPDF had to repair {path.name}')
+        one = [sorted((a.type[1], a.info['content'], numbers(doc.xref_get_key(a.xref, 'Rect')[1]),
+                       numbers(doc.xref_get_key(a.xref, 'InkList')[1])) for a in page.annots()) for page in doc]
+        form = {w.field_name: str(w.field_value) for page in doc for w in page.widgets()}
+    reader = pypdf.PdfReader(path, strict=True)
+    two = []
+    for page in reader.pages:
+        found = [a.get_object() for a in page.get('/Annots', [])]
+        two.append(sorted((a['/Subtype'][1:], str(a.get('/Contents', '')), [round(float(n), 2) for n in a['/Rect']],
+                           [round(float(n), 2) for line in a.get('/InkList', []) for n in line])
+                          for a in found if a['/Subtype'] not in ('/Popup', '/Widget')))
+    check(one == two, f'MuPDF reads marks {one} in {path.name} and pypdf {two}')
+    values = {name: str(field.value).lstrip('/') for name, field in (reader.get_fields() or {}).items()}
+    check(form == values, f'MuPDF reads the form of {path.name} as {form} and pypdf as {values}')
+    return one, form
+
+
+def streams(path):
+    return [page.get_contents().get_data() for page in pypdf.PdfReader(path, strict=True).pages]
+
+
+def pages_of(original, order, path):
+    """Every page is the original one: text, content by two readers, and pixels without the marks."""
+    have = chapters(path)
+    check(have == [('Chapter', f'{n:02d}') for n in order], f'{path.name} has pages {have}, not {order}')
+    rows, plain = original
+    pages_intact([rows[n - 1] for n in order], path)
+    check(streams(path) == [plain[n - 1] for n in order], f'pypdf reads other page contents in {path.name}')
+
+
+def close_into_copy(t, v, letter='w'):
+    """Close, choose Save a Copy and expect both to happen."""
+    before = copies(t)
+    v.key('Control_L', letter)
+    time.sleep(.3)
+    v.click(*asked(v, 'closing')[:2])
+    end = time.monotonic() + 6
+    while copies(t) == before:
+        if not v.running() or time.monotonic() > end:
+            v.running() and v.snap('no-copy')
+            check(False, 'No copy of the edits could be saved')
+        time.sleep(.05)
+    v.wait_exit()
 
 
 def same_length_in_place(t):
-    # The app reads pages from the file as needed, so it sees what is written into it.
-    same_length(t, 'same-length-in-place', 'outside')
+    """Another program changes an old note in the open file, not its length or time. The copy has none of that."""
+    noted(t)
+    original, known = drawn(t.pdf), sha256(t.pdf)
+    data = same_length_edit(t.pdf.read_bytes(), (b'(earlier)', b'(outside)'))
+    with t.view() as v:
+        sv.pdf_comment(v, SECOND, 'inside')
+        v.save()
+        v.no_card()
+        time.sleep(.2)
+        external = write_into(t, data, known, keep_time=True)
+        asked(v, 'asked')
+        left_alone(t, external)
+        close_into_copy(t, v)
+    left_alone(t, external)
+    check(notes(t.pdf) == ['outside'], f'The PDF has {notes(t.pdf)}')
+    pages_intact(original, one_copy(t, 'earlier', 'inside'))
+
+
+def page_in_place(t):
+    """The same with the text of two pages, one of which the window never showed. The object table stays."""
+    rich_pdf(t.pdf)
+    original, known = (drawn(t.pdf), streams(t.pdf)), sha256(t.pdf)
+    old = t.pdf.read_bytes()
+    data = same_length_edit(old, *((spoken(n, 1000 + n), spoken(n, 9000 + n)) for n in (1, 5)))
+    if data[-1024:] != old[-1024:]:
+        raise HarnessError('The object table changed')
+    with t.view() as v:
+        sv.pdf_comment(v, SECOND, 'inside')
+        v.save()
+        v.no_card()
+        time.sleep(.2)
+        external = write_into(t, data, known, keep_time=True)
+        asked(v, 'asked')
+        close_into_copy(t, v)
+    left_alone(t, external)
+    path = one_copy(t, 'inside')
+    pages_of(original, range(1, 7), path)
+    check(marks(path)[1] == {'name': 'before', 'agree': 'Off'}, f'The form became {marks(path)[1]}')
 
 
 def appended_in_place(t):
     """The usual incremental save of an editor that does not replace the file."""
-    original = drawn(t.pdf)
+    original, known = drawn(t.pdf), sha256(t.pdf)
+    twin = t.scratch / 'other.pdf'
+    shutil.copyfile(t.pdf, twin)
+    with pymupdf.open(twin) as doc:
+        doc[0].add_text_annot((90, 330), 'outside')
+        doc.saveIncr()
+    data = twin.read_bytes()
+    twin.unlink()
+    if not data.startswith(t.pdf.read_bytes()):
+        raise HarnessError('The outside edit is not appended')
     with t.view() as v:
         sv.pdf_comment(v, SECOND, 'inside')
-        external = outside(t, 'append-in-place')
         v.save()
+        v.no_card()
+        time.sleep(.2)
+        external = write_into(t, data, known)
         asked(v, 'asked')
         left_alone(t, external)
-        v.key('Control_L', 'w')
-        time.sleep(.3)
-        v.click(*asked(v, 'closing')[:2])
-        v.wait_exit()
+        close_into_copy(t, v)
     left_alone(t, external)
     pages_intact(original, one_copy(t, 'inside'))
 
 
 def rewritten_in_place(t):
-    """All of the open file is written over, as `cp` does, and what our edits build on is gone.
-
-    No copy can have them then. The window must say so and keep them, not make a copy without them."""
+    """All of the open file is written over, as `cp` does. Close, Quit, Cancel and a failed copy lose nothing."""
+    original, known = drawn(t.pdf), sha256(t.pdf)
+    taken = t.pdf.with_name('Review (edited).pdf')
+    taken.write_bytes(b'not yours')
+    data, disk = relaid(t), sv.Disk(t)
     with t.view() as v:
         sv.pdf_comment(v, SECOND, 'inside')
         v.save()
-        external = outside(t, 'rewrite-in-place')       # before the autosave
+        v.no_card()
+        time.sleep(.2)
+        external = write_into(t, data, known)
         asked(v, 'asked')
-        for n, letter in enumerate('wq'):
+        for n, letter in enumerate('wqwq'):
             cancel(v)
-            left_alone(t, external)
+            check('inside' in v.copy_marks(), 'The comment is no longer in the window')
+            v.settle()
             v.key('Control_L', letter)
             asked(v, f'closing-{n}')
-        cancel(v)
-        check('inside' in v.copy_marks(), 'The comment is no longer in the window')
-        v.settle()
-        v.snap('kept')
-        v.key('Control_L', 'w')
-        x, y, _ = asked(v, 'discard')
-        v.click(x + 90, y)
+            left_alone(t, external)
+            check(copies(t) == [taken], 'A copy was made without being asked for')
+        disk.fail('Review (edited)')
+        v.click(*button(v)[:2])
+        time.sleep(1)
+        check(v.running(), 'The window closed although the copy failed')
+        wait_for(lambda: button(v), 'the failed copy to be reported', 6)
+        x, y, _ = asked(v, 'copy-failed')
+        check(copies(t) == [taken], 'A failed copy left a file')
+        disk.work()
+        v.click(x, y)
+        end = time.monotonic() + 6
+        while v.running() and time.monotonic() < end:
+            time.sleep(.05)
+        check(len(copies(t)) == 2, 'No copy of the edits could be saved')
         v.wait_exit()
-    left_alone(t, external)
-    check(not copies(t), f'A copy without the edits: {copies(t)}')
+    outside_whole(t, external)
+    check(taken.read_bytes() == b'not yours', 'The copy replaced an existing file')
+    path = one_copy(t, 'inside', number=' 2')
+    check(copies(t) == sorted([taken, path]), f'Too many copies: {copies(t)}')
+    pages_intact(original, path)
+    no_leftovers(t)
 
 
-def refused_draft(t):
-    """The open file is written over before a comment is posted. It is refused with the text kept."""
+def fill_form(v):
+    v.click(*ed.window_point(186, 212))
+    v.settle()
+    v.key('Control_L', 'a')
+    v.type('after')
+    v.key('Return')
+
+
+def tick(v):
+    v.click(*ed.window_point(350, 210))
+
+
+def draw(v):
+    v.key('Control_L', 'Shift_L', 'a')
+    v.settle()
+    v.click(103, 64)
+    v.settle()
+    v.drag(200, 600, 420, 640)
+
+
+def move_page(v):
+    """Drag the first page behind the second in the sidebar."""
+    v.key('Control_L', 'Alt_L', '2')
+    v.settle()
+    v.drag(110, 150, 110, 560, steps=16)
+
+
+def edited(t, last, other):
+    """Edits of four kinds. All but `last` are saved, then another document is written over the open file.
+
+    Without `other` nothing interferes, and the PDF itself has to pass the checks meant for the copy.
+    """
+    rich_pdf(t.pdf)
+    original = drawn(t.pdf), streams(t.pdf)
+    data, order = other and other(t), [1, 2, 3, 4, 5, 6]
+    now = t.evidence / 'Now.pdf'
+
+    def stored(what, good):
+        def probe():                    # one state of the file for all readers, as the app may replace it
+            shutil.copyfile(t.pdf, now)
+            return good()
+        wait_for(probe, f'{what} to be saved', 10)
+
+    form = lambda: marks(now)[1]
+    kinds = lambda: [m[0] for page in marks(now)[0] for m in page]
     with t.view() as v:
-        sv.pdf_comment(v, SECOND, 'inside')
-        external = outside(t, 'rewrite-in-place')
+        if last != 'form':
+            fill_form(v)
+            v.settle()
+            tick(v)
+            stored('the form', lambda: form() == {'name': 'after', 'agree': 'Yes'})
+            v.settle()
+        if last != 'drawing':
+            draw(v)
+            stored('the drawing', lambda: 'Ink' in kinds())
+            for _ in range(2):
+                v.key('Escape')
+                v.settle()
+            v.key('Control_L', 'Shift_L', 'a')
+            v.settle()
+        sv.pdf_comment(v, ed.PIN, 'earlier')
         v.save()
-        wait_for(lambda: ed.notice_showing(v), 'the refused comment to be reported')
-        v.card()
-        v.snap('refused')
-        v.key('Control_L', 'w')
+        stored('the comment', lambda: 'Text' in kinds())
         v.settle()
-        check(v.running(), 'The window closed over a draft')
-        v.card()
+        if last != 'pages':
+            move_page(v)
+            order[:2] = 2, 1
+            stored('the new order', lambda: [int(n) for _, n in chapters(now)] == order)
+            v.key('Control_L', 'Alt_L', '1')
+            v.settle()
+        time.sleep(.3)
+        shutil.copyfile(t.pdf, t.evidence / 'Saved.pdf')
+        known = sha256(t.pdf)
+        # The last one, which the app does not get to save.
+        if last == 'form':
+            fill_form(v)
+        elif last == 'drawing':
+            draw(v)
+        elif last == 'comment':
+            sv.pdf_comment(v, SECOND, 'inside', first=False)
+            v.save()
+            v.no_card()
+        else:
+            move_page(v)
+            order[:2] = 2, 1
+        time.sleep(.25)
+        if other:
+            external = write_into(t, data, known)
+            asked(v, 'asked')
+            cancel(v)
+            v.snap('kept')
+            left_alone(t, external)
+        if last == 'comment':           # work goes on, for the copy
+            ed.quiet(v)
+            sv.pdf_comment(v, LATER, 'later', first=False)
+            v.save()
+            v.no_card()
+            v.settle()
+        if other:
+            close_into_copy(t, v, 'q')
+        else:
+            v.close('Control_L', 'q')
+    if other:
+        outside_whole(t, external, 'Volume')
+        path, = copies(t)
+    else:
+        check(not copies(t), 'An ordinary save made a copy')
+        path = t.pdf
+    shutil.copyfile(path, t.evidence / 'Copy.pdf')
+    pages_of(original, order, path)
+    (was, values), (now, filled) = marks(t.evidence / 'Saved.pdf'), marks(path)
+    check(filled == dict(name='after', agree='Off' if last == 'form' else 'Yes'), f'The form has {filled}')
+    # Nothing but the last edit differs from what had been saved.
+    at = order.index(1)
+    if last == 'pages':
+        was[0], was[1] = was[1], was[0]
+    new = [m for m in now[at] if m not in was[at]]
+    check([m for m in now[at] if m in was[at]] == was[at] and all(now[n] == was[n] for n in range(6) if n != at),
+          f'Saved marks changed from {was} to {now}')
+    tips = {'inside': SECOND, 'later': LATER}
+    want = dict(drawing=[('Ink', '')], comment=[('Text', 'inside'), ('Text', 'later')]).get(last, [])
+    check([m[:2] for m in new] == want, f'The copy has the new marks {new}, not {want}')
+    near = lambda a, b: all(abs(x - y) <= 3 for x, y in zip(a, b))
+    for kind, text, rect, ink in new:
+        if kind == 'Text':
+            x, y = tips[text]
+            place = (x - ed.ORIGIN[0]) / ed.SCALE, 792 - (y - ed.ORIGIN[1]) / ed.SCALE
+            check(near(rect[:2], place), f'{text!r} is at {rect}, not {place}')
+        else:
+            check(near(ink[:2] + ink[-2:], (109.4, 494.2, 240.5, 470.4)), f'The drawing has the points {ink}')
+    same_look(t.evidence / 'Saved.pdf', path, [n for n in range(6) if n != at or last == 'pages'], last == 'pages')
+
+
+def same_look(saved, path, pages, swapped):
+    """Those pages look as they were saved, marks and form included."""
+    with pymupdf.open(saved) as a, pymupdf.open(path) as b:
+        for n in pages:
+            m = 1 - n if swapped and n < 2 else n
+            same = a[m].get_pixmap(dpi=72).samples == b[n].get_pixmap(dpi=72).samples
+            check(same, f'Page {n + 1} of the copy looks different')
+
+
+def undisturbed(t):
+    """The edits of the next case with no other program: the checks hold for an ordinary save."""
+    edited(t, 'comment', None)
+
+
+def last_comment(t):
+    edited(t, 'comment', unrelated)
+
+
+def last_drawing(t):
+    edited(t, 'drawing', unrelated)
+
+
+def last_form(t):
+    edited(t, 'form', unrelated)
+
+
+def last_pages(t):
+    edited(t, 'pages', unrelated)
+
+
+def draft_kept(t, change, keep_time):
+    """The open file is written into before the first edit begins, so the version on screen is gone."""
+    rich_pdf(t.pdf)
+    data, known = change(t), sha256(t.pdf)
+    with t.view() as v:
+        external = write_into(t, data, known, keep_time)
+        sv.pdf_comment(v, SECOND, 'inside')
+        for n, act in enumerate((v.save, v.save, lambda: v.key('Control_L', 'w'), lambda: v.key('Control_L', 'q'))):
+            ed.quiet(v)
+            act()
+            wait_for(lambda: ed.notice_showing(v) or not v.running(), 'the refused comment to be reported', 6)
+            check(v.running(), 'The window closed over a draft')
+            v.card()
+            v.snap(f'refused-{n}')
+            time.sleep(1.8)             # longer than an autosave waits
+            left_alone(t, external)
+            check(not button(v), 'A refused comment asked for a copy')
         v.x.clipboard_reset()
         v.key('Control_L', 'a')
         v.key('Control_L', 'c')
         check(wait_for(v.x.clipboard, 'the draft to be copied') == 'inside', 'The draft changed')
         v.key('Escape')
+        v.no_card()
         v.settle()
-        v.kill()
+        v.snap('given-up')
+        v.close('Control_L', 'w')
     left_alone(t, external)
     check(not copies(t), 'A refused comment made a copy')
+    check(not t.review_files(), 'A refused comment became a local one')
+
+
+def one_page(t):
+    """The same document, length and object table with another number on page 1."""
+    return same_length_edit(t.pdf.read_bytes(), (spoken(1, 1001), spoken(1, 9001)))
+
+
+def refused_draft(t):
+    draft_kept(t, unrelated, False)
+
+
+def refused_draft_same_time(t):
+    """The same if neither length nor time of the file tell."""
+    draft_kept(t, one_page, True)
+
+
+def while_typing(t, change, keep_time):
+    """The open file is written into while the first comment is typed. The edit has begun, so nothing is lost."""
+    rich_pdf(t.pdf)
+    original = drawn(t.pdf), streams(t.pdf)
+    data, known = change(t), sha256(t.pdf)
+    with t.view() as v:
+        sv.pdf_comment(v, SECOND, 'in')
+        v.settle()
+        external = write_into(t, data, known, keep_time)
+        v.type('side')
+        v.save()
+        asked(v, 'asked')
+        close_into_copy(t, v)
+    left_alone(t, external)
+    path = one_copy(t, 'inside')
+    pages_of(original, range(1, 7), path)
+    check(marks(path)[1] == {'name': 'before', 'agree': 'Off'}, f'The form became {marks(path)[1]}')
+
+
+def typing(t):
+    while_typing(t, unrelated, False)
+
+
+def typing_same_time(t):
+    while_typing(t, one_page, True)
+
+
+def replaced_first(t):
+    """The PDF is replaced before the first edit. The version on screen can still be read, so editing goes on."""
+    original = drawn(t.pdf)
+    with t.view() as v:
+        external = outside(t)
+        sv.pdf_comment(v, SECOND, 'inside')
+        v.save()
+        asked(v, 'asked')
+        left_alone(t, external)
+        close_into_copy(t, v)
+    left_alone(t, external)
+    check(notes(t.pdf) == ['outside'], f'The PDF has {notes(t.pdf)}')
+    pages_intact(original, one_copy(t, 'inside'))
+
+
+def snapshots(t, v):
+    """PDFs other than the document that the app holds open, named or not."""
+    found = []
+    for fd in Path(f'/proc/{v.app.pid}/fd').iterdir():
+        try:
+            target = os.readlink(fd)
+            if target.startswith(('/', 'memfd')) and target != str(t.pdf) and not target.startswith('/dev/dri'):
+                with open(fd, 'rb') as f:
+                    if f.read(5) == b'%PDF-':
+                        found.append(target)
+        except OSError:                 # closed meanwhile, or not to be read
+            continue
+    return found
+
+
+def strays(t):
+    """Files anywhere in the case's private folder that are neither its own nor kept on purpose."""
+    names = (str(p.relative_to(t.scratch)) for p in t.scratch.rglob('*') if not p.is_dir())
+    return [n for n in names if not (KEPT.fullmatch(n) or n == 'Review.pdf' or n.startswith(('Review (edited)', 'd/')))]
+
+
+def clean(t, after, versions):
+    """Nothing but the PDF, its copies, reviews and the versions kept on purpose is left."""
+    check(not strays(t), f'After {after} these files stayed: {strays(t)}')
+    have = len(list(t.profile.glob('**/versions/*/*.pdf')))
+    t.notes.setdefault('versions', {})[after] = have
+    check(have <= versions, f'After {after} there are {have} versions, not {versions}')
+
+
+def private_tmp(t):
+    (t.scratch / 'tmp').mkdir(mode=0o700)
+    t.env = dict(TMPDIR=str(t.scratch / 'tmp'))
+    rich_pdf(t.pdf)
+
+
+# The limit has to leave the renderer alone: a window buffer of 3 MB on the CPU, and all memory of software Vulkan,
+# which is one unnamed file of some 80 MB. The PDF is larger.
+ROOM = dict(cpu=5 << 20, wgpu=160 << 20)
+
+
+def big_pdf(t):
+    """A PDF above that limit, in an app that gets an error rather than a signal for writing past a file size limit."""
+    rich_pdf(t.pdf)
+    with pymupdf.open(t.pdf) as doc:
+        doc.embfile_add('noise', np.random.default_rng(1).bytes(ROOM[t.renderer] + (3 << 20)))
+        doc.save(t.scratch / 'big.pdf')
+    (t.scratch / 'big.pdf').replace(t.pdf)
+    wrapper = t.evidence / 'app.sh'
+    wrapper.write_text(f"#!/bin/bash\ntrap '' XFSZ\nexec {shlex.quote(str(t.binary))} \"$@\"\n")
+    wrapper.chmod(0o700)
+    t.binary = wrapper
+
+
+def room(v, limit=resource.RLIM_INFINITY):
+    """Simulates a full disk for large files only: writes past `limit` fail with EFBIG, not ENOSPC."""
+    status = Path(f'/proc/{v.app.pid}/status').read_text()
+    ignored = int(re.search(r'SigIgn:\s*(\w+)', status)[1], 16)
+    if not ignored >> signal.SIGXFSZ - 1 & 1:
+        raise HarnessError('The app would be killed at the limit')
+    resource.prlimit(v.app.pid, resource.RLIMIT_FSIZE, (limit, resource.RLIM_INFINITY))
+
+
+def no_room(t):
+    """No room for the private copy: the first edit is refused and kept, and works once there is room."""
+    big_pdf(t)
+    original, known = (drawn(t.pdf), streams(t.pdf)), sha256(t.pdf)
+    with t.view() as v:
+        room(v, ROOM[t.renderer])
+        sv.pdf_comment(v, SECOND, 'inside')
+        for n in range(2):
+            ed.quiet(v)
+            v.save()
+            wait_for(lambda: ed.notice_showing(v), 'the refused comment to be reported', 6)
+            v.card()
+            v.settle()
+            v.snap(f'refused-{n}')
+            time.sleep(1.8)
+            check(sha256(t.pdf) == known, 'The PDF changed')
+            check(not button(v), 'A refused comment asked for a copy')
+            check(not snapshots(t, v) and not strays(t), f'These files stayed: {snapshots(t, v) + strays(t)}')
+        room(v)
+        ed.quiet(v)
+        v.save()
+        v.no_card()
+        t.wait_annotations(lambda rows: rows[0] == [('Text', 'inside')], 'the kept draft')
+    check(not copies(t), 'A copy was made')
+    pages_of(original, range(1, 7), t.pdf)
+    clean(t, 'a refused and a saved comment', 1)
+    t.pdf.unlink()                      # not into the evidence
+
+
+def no_room_later(t):
+    """The room runs out after a first save. The second edit waits in the window and is saved when there is room."""
+    big_pdf(t)
+    original = drawn(t.pdf), streams(t.pdf)
+    with t.view() as v:
+        sv.pdf_comment(v, SECOND, 'one')
+        v.save()
+        t.wait_annotations(lambda rows: rows[0] == [('Text', 'one')], 'the first comment')
+        v.no_card()
+        time.sleep(.3)
+        known = sha256(t.pdf)
+        room(v, ROOM[t.renderer])
+        sv.pdf_comment(v, LATER, 'two', first=False)
+        v.save()
+        v.no_card()
+        wait_for(lambda: ed.notice_showing(v), 'the failed save to be reported', 8)
+        v.settle()
+        v.snap('failed')
+        check(sha256(t.pdf) == known, 'A failed save changed the PDF')
+        check(not strays(t), f'A failed save left {strays(t)}')
+        check(all(text in v.copy_marks() for text in ('one', 'two')), 'An edit is no longer in the window')
+        room(v)
+        v.close('Control_L', 'w')
+    check(notes(t.pdf) == ['one', 'two'], f'The PDF has {notes(t.pdf)}')
+    check(not copies(t), 'A copy was made')
+    pages_of(original, range(1, 7), t.pdf)
+    clean(t, 'a failed and a repeated save', 2)
+    t.pdf.unlink()
+
+
+def reading(t):
+    """Reading, searching and local comments make no snapshot, in a folder or as an open file without a name."""
+    private_tmp(t)
+    with t.view() as v:
+        for _ in range(4):
+            v.key('Next')
+        v.key('Home')
+        v.key('Control_L', 'f')
+        v.type('specimen')
+        v.settle()
+        v.snap('found')
+        v.key('Escape')
+        v.settle()
+        ed.pin(v)
+        v.type('local')
+        v.save()
+        t.wait_comments('local')
+        v.no_card()
+        v.settle()
+        check(not snapshots(t, v) and not strays(t), f'Reading made {snapshots(t, v) + strays(t)}')
+    clean(t, 'reading', 0)
+
+
+def leftovers(t):
+    """Editing leaves no private file behind, however the window goes."""
+    private_tmp(t)
+    with t.view() as v:
+        for n, at in enumerate((SECOND, LATER)):
+            sv.pdf_comment(v, at, f'edit {n}', first=n == 0)
+            v.save()
+            t.wait_annotations(lambda rows: len(rows[0]) == n + 1, f'edit {n}')
+            v.no_card()
+            v.settle()
+            t.notes.setdefault('snapshots', []).append(snapshots(t, v))
+    clean(t, 'two saves', 1)
+    for n, how in enumerate(('a copy', 'Close Anyway', 'a crash'), 2):
+        fresh = t.scratch / 'Fresh.pdf'
+        rich_pdf(fresh)
+        fresh.replace(t.pdf)
+        known, data = sha256(t.pdf), unrelated(t)
+        with t.view() as v:
+            sv.pdf_comment(v, SECOND, 'inside')
+            v.save()
+            v.no_card()
+            time.sleep(.2)
+            if how == 'a crash':
+                v.app.send_signal(signal.SIGKILL)
+                v.app.wait(5)
+                continue
+            write_into(t, data, known)
+            asked(v, how.replace(' ', '-'))
+            if how == 'a copy':
+                close_into_copy(t, v)
+            else:
+                cancel(v)
+                v.key('Control_L', 'w')
+                _, y, left = asked(v, 'anyway')
+                v.click(left - 60, y)
+                v.wait_exit()
+        clean(t, how, n)
+    with t.view() as v:                 # the next start may clean up after a crash
+        v.settle()
+    clean(t, 'a crash and another start', 4)
 
 
 def deleted(t):
@@ -442,7 +1047,15 @@ def local_comments(t):
 
 
 CASES = [('conflict-close', on_close), ('conflict-staged', while_staged),
-         ('conflict-same-length', same_length_replaced), ('conflict-in-place', same_length_in_place),
-         ('conflict-appended', appended_in_place),
-         ('conflict-rewritten', rewritten_in_place), ('conflict-draft', refused_draft), ('conflict-deleted', deleted), ('conflict-protected', protected),
-         ('conflict-own-saves', own_saves), ('conflict-local', local_comments)]
+         ('conflict-same-length', same_length_replaced), ('conflict-deleted', deleted), ('conflict-protected', protected),
+         ('conflict-own-saves', own_saves), ('conflict-local', local_comments),
+         # The open file itself is written into.
+         ('conflict-in-place', same_length_in_place), ('conflict-in-place-page', page_in_place),
+         ('conflict-appended', appended_in_place), ('conflict-rewritten', rewritten_in_place),
+         ('conflict-undisturbed', undisturbed), ('conflict-other-comment', last_comment),
+         ('conflict-other-drawing', last_drawing),
+         ('conflict-other-form', last_form), ('conflict-other-pages', last_pages),
+         ('conflict-draft', refused_draft), ('conflict-draft-same-time', refused_draft_same_time),
+         ('conflict-typing', typing), ('conflict-typing-same-time', typing_same_time),
+         ('conflict-replaced-first', replaced_first), ('conflict-reading', reading), ('conflict-leftovers', leftovers),
+         ('conflict-no-room', no_room), ('conflict-no-room-later', no_room_later)]
