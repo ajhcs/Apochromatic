@@ -283,6 +283,8 @@ impl Original {
             };
             let contents = (now.regular, now.size, now.modified)
                 == (known.regular, known.size, known.modified);
+            #[cfg(not(unix))]
+            let _ = path;
             #[cfg(unix)]
             let contents = contents && {
                 let place = |stamp: &Stamp| (stamp.status.0, stamp.status.1);
