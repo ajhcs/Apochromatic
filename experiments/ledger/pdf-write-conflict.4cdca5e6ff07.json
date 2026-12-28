@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-write-conflict",
+  "kind": "test",
+  "text": "Negative control: protected, appended, rewritten on 7334e329",
+  "at": "2026-12-28T16:07:09.836970+00:00",
+  "rev": "560b1f14b3d4-dirty",
+  "exit": 1,
+  "elapsed_ms": 72489
+}

@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-write-conflict",
+  "kind": "test",
+  "text": "Focused tests, compare the object table at the end of the file",
+  "at": "2026-12-28T16:09:00.467308+00:00",
+  "rev": "560b1f14b3d4-dirty",
+  "exit": 101,
+  "elapsed_ms": 16429
+}

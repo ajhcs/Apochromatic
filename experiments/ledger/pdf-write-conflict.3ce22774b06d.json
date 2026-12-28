@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-write-conflict",
+  "kind": "test",
+  "text": "Opening files that did not just change, conflict-lto2 against 7334e329",
+  "at": "2026-12-28T17:01:52.098897+00:00",
+  "rev": "c5c1eebe92b9",
+  "exit": 0,
+  "elapsed_ms": 83974
+}

@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-write-conflict",
+  "kind": "test",
+  "text": "Negative control: new conflict cases on 7334e329, both renderers",
+  "at": "2026-12-28T13:59:30.836013+00:00",
+  "rev": "560b1f14b3d4-dirty",
+  "exit": 2,
+  "elapsed_ms": 175683
+}

@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-write-conflict",
+  "kind": "test",
+  "text": "Conflict cases on conflict-quick3",
+  "at": "2026-12-28T16:10:29.739377+00:00",
+  "rev": "560b1f14b3d4-dirty",
+  "exit": 1,
+  "elapsed_ms": 148336
+}

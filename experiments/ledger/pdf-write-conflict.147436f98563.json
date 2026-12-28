@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-write-conflict",
+  "kind": "test",
+  "text": "Focused tests, no copy from a mix of two versions",
+  "at": "2026-12-28T16:01:21.249577+00:00",
+  "rev": "560b1f14b3d4-dirty",
+  "exit": 101,
+  "elapsed_ms": 15795
+}

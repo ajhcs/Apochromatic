@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-write-conflict",
+  "kind": "test",
+  "text": "Strict Clippy after naming the save's origin",
+  "at": "2026-12-28T16:37:32.367146+00:00",
+  "rev": "eeb58d9b04a2-dirty",
+  "exit": 0,
+  "elapsed_ms": 5094
+}
