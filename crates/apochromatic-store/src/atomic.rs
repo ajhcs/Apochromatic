@@ -1,9 +1,11 @@
 //! Crash-safe file replacement: write a sibling temp file, fsync, rename.
 
-use std::fs::{self, OpenOptions};
-use std::io::{self, Write};
+use std::fs::{self, File, OpenOptions};
+use std::hash::{DefaultHasher, Hasher};
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::{Duration, SystemTime};
 
 static TEMP_COUNTER: AtomicU32 = AtomicU32::new(0);
 
@@ -20,39 +22,278 @@ pub(crate) fn write_private(path: &Path, contents: &[u8]) -> io::Result<()> {
 }
 
 fn replace_contents(path: &Path, contents: &[u8], private: bool) -> io::Result<()> {
-    let parent = path
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
-    let existing_mode = if private && cfg!(unix) {
-        None
-    } else {
-        fs::metadata(path)
-            .ok()
-            .map(|metadata| metadata.permissions())
-    };
-    let temp_path = temp_sibling(path);
+    Staged::new(path, contents, private)?.place(path)?;
+    sync_folder(parent(path))
+}
 
+fn parent(path: &Path) -> &Path {
+    path.parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or(Path::new("."))
+}
+
+/// New contents on disk beside the file they are to replace. Removed again
+/// unless they take its place.
+struct Staged {
+    temp: PathBuf,
+    file: Option<File>,
+}
+
+impl Staged {
+    fn new(path: &Path, contents: &[u8], private: bool) -> io::Result<Self> {
+        let existing_mode = if private && cfg!(unix) {
+            None
+        } else {
+            fs::metadata(path)
+                .ok()
+                .map(|metadata| metadata.permissions())
+        };
+        let temp = temp_sibling(path);
+        let mut options = OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, if private { 0o600 } else { 0o644 });
+        // Only remove a temporary file if we created it.
+        let mut file = options.open(&temp)?;
+        let written = (|| {
+            file.write_all(contents)?;
+            if let Some(permissions) = existing_mode {
+                file.set_permissions(permissions)?;
+            }
+            file.sync_all()
+        })();
+        let staged = Self {
+            temp,
+            file: Some(file),
+        };
+        written.map(|()| staged)
+    }
+
+    /// Renames the contents to `path` and says how they look there.
+    fn place(mut self, path: &Path) -> io::Result<Stamp> {
+        let file = self.file.take().expect("open until placed");
+        // Windows does not rename an open file. Elsewhere the rename itself
+        // changes the stamp, and the open file is ours even if another
+        // program replaces `path` straight afterwards.
+        #[cfg(windows)]
+        let stamp = {
+            let stamp = Stamp::new(&file.metadata()?);
+            drop(file);
+            stamp
+        };
+        replace(&self.temp, path)?;
+        self.temp.clear();
+        #[cfg(not(windows))]
+        let stamp = Stamp::new(&file.metadata()?);
+        Ok(stamp)
+    }
+}
+
+impl Drop for Staged {
+    fn drop(&mut self) {
+        self.file = None;
+        if !self.temp.as_os_str().is_empty() {
+            let _ = fs::remove_file(&self.temp);
+        }
+    }
+}
+
+/// What tells one version of a file from another without reading it. The
+/// time of the last status change, which programs cannot set back, gives
+/// away an edit that kept the size and restored the time. Windows has no
+/// such time in reach.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Stamp {
+    regular: bool,
+    size: u64,
+    modified: Option<SystemTime>,
+    #[cfg(unix)]
+    status: (u64, u64, i64, i64),
+}
+
+impl Stamp {
+    fn new(metadata: &fs::Metadata) -> Self {
+        #[cfg(unix)]
+        use std::os::unix::fs::MetadataExt;
+        Self {
+            regular: metadata.is_file(),
+            size: metadata.len(),
+            modified: metadata.modified().ok(),
+            #[cfg(unix)]
+            status: (
+                metadata.dev(),
+                metadata.ino(),
+                metadata.ctime(),
+                metadata.ctime_nsec(),
+            ),
+        }
+    }
+
+    fn of(path: &Path) -> io::Result<Self> {
+        fs::metadata(path).map(|metadata| Self::new(&metadata))
+    }
+
+    /// How long until any further change gets a later time than this one.
+    fn unsettled(&self) -> Option<Duration> {
+        #[cfg(unix)]
+        let changed = u64::try_from(self.status.2)
+            .ok()
+            .zip(u32::try_from(self.status.3).ok())
+            .map(|(seconds, nanos)| SystemTime::UNIX_EPOCH + Duration::new(seconds, nanos));
+        #[cfg(not(unix))]
+        let changed = self.modified;
+        // A time ahead of the clock, as on a network drive, never settles.
+        let age = SystemTime::now().duration_since(changed?).ok()?;
+        TICK.checked_sub(age).filter(|left| !left.is_zero())
+    }
+}
+
+/// File times move in steps of up to 10 ms, so two changes within one step
+/// look the same. This leaves some room.
+const TICK: Duration = Duration::from_millis(20);
+
+/// How a file is no longer the one an [`Original`] knows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Changed {
+    Modified,
+    Missing,
+}
+
+/// The version of a file that edits are based on, so that they never
+/// replace a version another program saved meanwhile.
+#[derive(Debug)]
+pub struct Original {
+    stamp: Option<Stamp>,
+    /// Of contents written here. Programs that only touch the metadata of
+    /// what they synchronize do not count as a change then.
+    sum: Option<u64>,
+    /// Whether a later change is sure to show in the stamp.
+    settled: bool,
+    changed: Option<Changed>,
+}
+
+impl Original {
+    /// Call before reading the file: what replaces it in between then
+    /// counts as a change. Waits a moment if the file changed just now.
+    pub fn of(path: &Path) -> Self {
+        let mut stamp = Stamp::of(path).ok();
+        if let Some(left) = stamp.as_ref().and_then(Stamp::unsettled) {
+            std::thread::sleep(left);
+            stamp = Stamp::of(path).ok();
+        }
+        Self {
+            stamp,
+            sum: None,
+            settled: true,
+            changed: None,
+        }
+    }
+
+    /// What the last check found.
+    pub fn changed(&self) -> Option<Changed> {
+        self.changed
+    }
+
+    /// Fails unless `path` still holds this version.
+    pub fn check(&mut self, path: &Path) -> io::Result<()> {
+        self.changed = None;
+        let now = match Stamp::of(path) {
+            Ok(now) => now,
+            Err(error) => {
+                if error.kind() == io::ErrorKind::NotFound {
+                    self.changed = Some(Changed::Missing);
+                }
+                return Err(error);
+            }
+        };
+        let known = self.stamp.as_ref();
+        if self.settled && known == Some(&now) {
+            return Ok(());
+        }
+        let settled = now.unsettled().is_none();
+        if self.sum.is_some()
+            && now.regular
+            && known.is_some_and(|known| known.size == now.size)
+            && sum_of_file(path)? == self.sum
+            && Stamp::of(path)? == now
+        {
+            self.stamp = Some(now);
+            self.settled = settled;
+            return Ok(());
+        }
+        self.changed = Some(Changed::Modified);
+        Err(io::Error::other("another program changed the file"))
+    }
+
+    /// Replaces `path` as [`write`] does, if it still holds this version
+    /// once the new contents are on disk. They are then this version. Only
+    /// a change between that last look and the rename right after it can
+    /// still be missed.
+    pub fn replace(&mut self, path: &Path, contents: &[u8]) -> io::Result<()> {
+        self.replace_after(path, contents, || {})
+    }
+
+    fn replace_after(
+        &mut self,
+        path: &Path,
+        contents: &[u8],
+        staged: impl FnOnce(),
+    ) -> io::Result<()> {
+        self.check(path)?;
+        let sum = checksum(contents);
+        let new = Staged::new(path, contents, false)?;
+        staged();
+        self.check(path)?;
+        self.stamp = Some(new.place(path)?);
+        self.sum = Some(sum);
+        self.settled = false;
+        sync_folder(parent(path))
+    }
+}
+
+const BLOCK: usize = 64 * 1024;
+
+fn checksum(contents: &[u8]) -> u64 {
+    let mut sum = DefaultHasher::new();
+    contents.chunks(BLOCK).for_each(|block| sum.write(block));
+    sum.finish()
+}
+
+fn sum_of_file(path: &Path) -> io::Result<Option<u64>> {
+    let mut file = File::open(path)?;
+    let mut sum = DefaultHasher::new();
+    let mut block = Vec::with_capacity(BLOCK);
+    while Read::by_ref(&mut file)
+        .take(BLOCK as u64)
+        .read_to_end(&mut block)?
+        > 0
+    {
+        sum.write(&block);
+        block.clear();
+    }
+    Ok(Some(sum.finish()))
+}
+
+/// Writes a new file at `path` and never over an existing one. It gets the
+/// permissions of `like`, or is private when that is gone.
+pub fn create(path: &Path, contents: &[u8], like: &Path) -> io::Result<()> {
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
-    std::os::unix::fs::OpenOptionsExt::mode(&mut options, if private { 0o600 } else { 0o644 });
-    // Only remove a temporary file if we created it.
-    let mut file = options.open(&temp_path)?;
-    let result = (|| {
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    let mut file = options.open(path)?;
+    let written = (|| {
         file.write_all(contents)?;
-        if let Some(permissions) = existing_mode {
-            file.set_permissions(permissions)?;
+        if let Ok(metadata) = fs::metadata(like) {
+            file.set_permissions(metadata.permissions())?;
         }
-        file.sync_all()?;
-        drop(file);
-        replace(&temp_path, path)?;
-        sync_folder(parent)
+        file.sync_all()
     })();
-    if result.is_err() {
-        let _ = fs::remove_file(&temp_path);
+    drop(file);
+    if written.is_err() {
+        let _ = fs::remove_file(path);
     }
-    result
+    written.and_then(|()| sync_folder(parent(path)))
 }
 
 #[cfg(not(windows))]
@@ -165,5 +406,151 @@ mod tests {
             1,
             "temp file cleaned up"
         );
+    }
+
+    /// Saves as another program would, in a new file or in place.
+    fn outside(path: &Path, contents: &[u8], in_place: bool) {
+        if in_place {
+            fs::write(path, contents).unwrap();
+        } else {
+            let other = path.with_extension("other");
+            fs::write(&other, contents).unwrap();
+            fs::rename(other, path).unwrap();
+        }
+    }
+
+    fn names(folder: &Path) -> usize {
+        fs::read_dir(folder).unwrap().count()
+    }
+
+    #[test]
+    fn own_saves_follow_each_other() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("doc.pdf");
+        fs::write(&path, b"opened").unwrap();
+        let mut original = Original::of(&path);
+        for contents in [b"first".as_slice(), b"other", b"longer than that"] {
+            original.replace(&path, contents).unwrap();
+            assert_eq!(original.changed(), None);
+            assert_eq!(fs::read(&path).unwrap(), contents);
+        }
+        assert_eq!(names(dir.path()), 1);
+    }
+
+    #[test]
+    fn outside_versions_stay_whenever_they_come() {
+        for (in_place, early) in [(false, false), (false, true), (true, false), (true, true)] {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("doc.pdf");
+            fs::write(&path, b"opened").unwrap();
+            let mut original = Original::of(&path);
+            for round in 0..2 {
+                // The same length as what was there, in both rounds.
+                let outside_now = || outside(&path, b"theirs", in_place);
+                let saved = if early {
+                    outside_now();
+                    original.replace(&path, b"inside")
+                } else {
+                    original.replace_after(&path, b"inside", outside_now)
+                };
+                assert!(saved.is_err(), "{in_place} {early} {round}");
+                assert_eq!(original.changed(), Some(Changed::Modified));
+                // Asking again does not make it right.
+                assert!(original.replace(&path, b"inside").is_err());
+                assert_eq!(fs::read(&path).unwrap(), b"theirs");
+                assert_eq!(names(dir.path()), 1, "no temp files left behind");
+                original = Original::of(&path);
+                original.replace(&path, b"inside").unwrap();
+            }
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_restored_time_does_not_hide_an_edit() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("doc.pdf");
+        fs::write(&path, b"opened").unwrap();
+        for own in [false, true] {
+            let mut original = Original::of(&path);
+            if own {
+                original.replace(&path, b"inside").unwrap();
+            }
+            let time = fs::metadata(&path).unwrap().modified().unwrap();
+            outside(&path, b"theirs", true);
+            File::options()
+                .write(true)
+                .open(&path)
+                .unwrap()
+                .set_modified(time)
+                .unwrap();
+            assert!(original.replace(&path, b"second").is_err());
+            assert_eq!(fs::read(&path).unwrap(), b"theirs");
+        }
+    }
+
+    #[test]
+    fn an_edit_right_after_our_save_shows() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("doc.pdf");
+        fs::write(&path, b"opened").unwrap();
+        let mut original = Original::of(&path);
+        original.replace(&path, b"inside").unwrap();
+        fs::write(&path, b"theirs").unwrap();
+        // As if both came within one step of the file's clock.
+        original.stamp = Some(Stamp::of(&path).unwrap());
+        assert!(original.replace(&path, b"second").is_err());
+        assert_eq!(fs::read(&path).unwrap(), b"theirs");
+    }
+
+    #[test]
+    fn metadata_alone_is_no_change_to_what_was_written_here() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("doc.pdf");
+        fs::write(&path, b"opened").unwrap();
+        let mut original = Original::of(&path);
+        original.replace(&path, b"inside").unwrap();
+        outside(&path, b"inside", false);
+        original.replace(&path, b"second").unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"second");
+    }
+
+    #[test]
+    fn a_missing_file_is_not_made_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("doc.pdf");
+        fs::write(&path, b"opened").unwrap();
+        let mut original = Original::of(&path);
+        let gone = || fs::remove_file(&path).unwrap();
+        assert!(original.replace_after(&path, b"inside", gone).is_err());
+        assert_eq!(original.changed(), Some(Changed::Missing));
+        assert!(original.replace(&path, b"inside").is_err());
+        assert_eq!(names(dir.path()), 0);
+    }
+
+    #[test]
+    fn a_copy_takes_no_name_in_use() {
+        let dir = tempfile::tempdir().unwrap();
+        let (like, copy) = (dir.path().join("doc.pdf"), dir.path().join("copy.pdf"));
+        fs::write(&like, b"opened").unwrap();
+        #[cfg(unix)]
+        fs::set_permissions(&like, std::os::unix::fs::PermissionsExt::from_mode(0o640)).unwrap();
+        create(&copy, b"first", &like).unwrap();
+        let again = create(&copy, b"second", &like).unwrap_err();
+        assert_eq!(again.kind(), io::ErrorKind::AlreadyExists);
+        assert_eq!(fs::read(&copy).unwrap(), b"first");
+        assert_eq!(
+            fs::metadata(&copy).unwrap().permissions(),
+            fs::metadata(&like).unwrap().permissions()
+        );
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::remove_file(&like).unwrap();
+            let private = dir.path().join("private.pdf");
+            create(&private, b"third", &like).unwrap();
+            let mode = fs::metadata(&private).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o600);
+        }
     }
 }

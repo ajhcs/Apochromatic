@@ -12,8 +12,8 @@ use mupdf::{
 
 use crate::annotation::{Annotation, Field, Removed, StampContent};
 use crate::engine::{
-    Bitmap, CropBox, Document, Engine, Error, ExportOptions, Lifted, Link, LinkTarget, Metadata,
-    OutlineItem, PageDisplay, RemovedPage, Result, SearchHit,
+    Base, Bitmap, CropBox, Document, Engine, Error, ExportOptions, Lifted, Link, LinkTarget,
+    Metadata, OutlineItem, PageDisplay, RemovedPage, Result, SearchHit,
 };
 use crate::geometry::{PixelRect, Point, Quad, Rect, Size};
 use crate::text::{TextChar, TextLayout, TextLine};
@@ -41,9 +41,15 @@ impl Engine for MupdfEngine {
             PdfDocument::from_bytes(&bytes)
         };
         #[cfg(not(windows))]
-        let document = PdfDocument::open(path.as_os_str());
+        let (opened, document) = (Opened::new(path), PdfDocument::open(path.as_os_str()));
         let document = document.map_err(|error| Error::Open(error.to_string()))?;
-        Ok(Box::new(MupdfDocument::new(document)))
+        #[cfg_attr(windows, allow(unused_mut))]
+        let mut document = MupdfDocument::new(document);
+        #[cfg(not(windows))]
+        {
+            document.opened = opened;
+        }
+        Ok(Box::new(document))
     }
 
     fn open_bytes(&self, bytes: &[u8]) -> Result<Box<dyn Document>> {
@@ -53,11 +59,80 @@ impl Engine for MupdfEngine {
     }
 }
 
+/// The file MuPDF reads from as it goes, and how it looked at first. The
+/// status time says nothing here: a rename or new permissions change it too.
+#[cfg(not(windows))]
+struct Opened {
+    file: std::fs::File,
+    look: (u64, Option<std::time::SystemTime>),
+    /// The end of the file, no further back than its last table of objects.
+    /// It says where the rest is, so it only stays if the rest does.
+    tail: Vec<u8>,
+}
+
+#[cfg(not(windows))]
+impl Opened {
+    const TAIL: u64 = 4096;
+
+    fn new(path: &Path) -> Option<Self> {
+        let file = std::fs::File::open(path).ok()?;
+        let look = Self::look(&file)?;
+        let mut tail = Self::end(&file, look.0, Self::TAIL)?;
+        if let Some(table) = Self::table(&tail)
+            && let Some(length) = look.0.checked_sub(table)
+        {
+            let extra = tail.len().saturating_sub(usize::try_from(length).ok()?);
+            tail.drain(..extra);
+        }
+        Some(Self { file, look, tail })
+    }
+
+    fn look(file: &std::fs::File) -> Option<(u64, Option<std::time::SystemTime>)> {
+        let metadata = file.metadata().ok()?;
+        Some((metadata.len(), metadata.modified().ok()))
+    }
+
+    /// Where the last table of objects starts.
+    fn table(tail: &[u8]) -> Option<u64> {
+        const KEY: &[u8] = b"startxref";
+        let at = tail.windows(KEY.len()).rposition(|part| part == KEY)?;
+        let digits = tail[at + KEY.len()..].trim_ascii_start();
+        let length = digits.iter().take_while(|byte| byte.is_ascii_digit());
+        std::str::from_utf8(&digits[..length.count()])
+            .ok()?
+            .parse()
+            .ok()
+    }
+
+    /// The last bytes before `end`, up to `length` of them.
+    fn end(file: &std::fs::File, end: u64, length: u64) -> Option<Vec<u8>> {
+        use std::os::unix::fs::FileExt;
+        let start = end.saturating_sub(length);
+        let mut tail = vec![0; usize::try_from(end - start).ok()?];
+        file.read_exact_at(&mut tail, start).ok()?;
+        Some(tail)
+    }
+
+    fn base(&self) -> Base {
+        if Self::look(&self.file) == Some(self.look) {
+            Base::Untouched
+        } else if Self::end(&self.file, self.look.0, self.tail.len() as u64).as_ref()
+            == Some(&self.tail)
+        {
+            Base::Continued
+        } else {
+            Base::Lost
+        }
+    }
+}
+
 struct MupdfDocument {
     document: PdfDocument,
     /// Set by redaction: the next save must rewrite the whole file, so the
     /// removed content does not survive in an earlier revision.
     rewrite: bool,
+    #[cfg(not(windows))]
+    opened: Option<Opened>,
     /// The page and id of the annotation being dragged, and a copy of the
     /// page with it alone, which each step of the drag changes.
     draft: Option<(usize, String, PdfDocument)>,
@@ -68,6 +143,8 @@ impl MupdfDocument {
         Self {
             document,
             rewrite: false,
+            #[cfg(not(windows))]
+            opened: None,
             draft: None,
         }
     }
@@ -300,6 +377,15 @@ impl Document for MupdfDocument {
 
     fn has_changes(&self) -> bool {
         self.document.has_unsaved_changes()
+    }
+
+    fn is_sound(&self) -> bool {
+        !self.rewrite && self.document.can_be_saved_incrementally()
+    }
+
+    #[cfg(not(windows))]
+    fn base(&self) -> Base {
+        self.opened.as_ref().map_or(Base::Untouched, Opened::base)
     }
 
     fn save(&mut self) -> Result<Vec<u8>> {

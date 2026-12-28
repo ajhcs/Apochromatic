@@ -3,7 +3,7 @@
 //! displays into bitmaps and text layouts. Results arrive as futures.
 
 use std::cmp::Reverse;
-use std::collections::{BinaryHeap, HashMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, BinaryHeap, HashMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
@@ -14,8 +14,8 @@ use futures_channel::{mpsc as stream, oneshot};
 
 use crate::annotation::{Annotation, Field, Removed, StampContent};
 use crate::engine::{
-    Bitmap, CropBox, Document, Engine, Error, ExportOptions, Form, Growth, Lifted, Link, Metadata,
-    OutlineItem, PageDisplay, RemovedPage, Result, SearchHit,
+    Base, Bitmap, CropBox, Document, Engine, Error, ExportOptions, Form, Growth, Lifted, Link,
+    Metadata, OutlineItem, PageDisplay, RemovedPage, Result, SearchHit,
 };
 use crate::geometry::{PixelRect, Quad, Rect, Size};
 use crate::reading::PageText;
@@ -425,6 +425,9 @@ pub struct Restructured {
 /// Writes a saved document's bytes to its file.
 pub type Writer = Box<dyn FnOnce(&[u8]) -> std::result::Result<(), String> + Send>;
 
+/// Whether the file is still as the [`Writer`] left it.
+pub type Confirm = Box<dyn FnOnce() -> bool + Send>;
+
 /// Annotations of every page that has any.
 pub type DocumentAnnotations = Vec<(usize, Vec<Annotation>)>;
 
@@ -451,7 +454,8 @@ enum Request {
     AllAnnotations(oneshot::Sender<Result<DocumentAnnotations>>),
     Edit(usize, Box<Edit>, oneshot::Sender<Result<Edited>>),
     Comments(CommentAction, CommentTargets, oneshot::Sender<Result<()>>),
-    Save(Writer, oneshot::Sender<Result<()>>),
+    Save(Writer, Confirm, oneshot::Sender<Result<()>>),
+    SaveCopy(Writer, oneshot::Sender<Result<()>>),
     Pages(PageEdit, oneshot::Sender<Result<Restructured>>),
     Extract(Vec<usize>, oneshot::Sender<Result<Vec<u8>>>),
     Lift(usize, String, oneshot::Sender<Result<Lifted>>),
@@ -590,7 +594,20 @@ impl DocumentHandle {
     /// document is opened again from its file, so later saves build on
     /// what is on disk.
     pub fn save(&self, write: Writer) -> oneshot::Receiver<Result<()>> {
-        self.request(|sender| Request::Save(write, sender))
+        self.save_confirmed(write, Box::new(|| true))
+    }
+
+    /// Like `save`, for a file other programs may replace: `confirm` is
+    /// asked once the document is open again. If it is another version by
+    /// then, the save failed and the edits wait as after a failed write.
+    pub fn save_confirmed(&self, write: Writer, confirm: Confirm) -> oneshot::Receiver<Result<()>> {
+        self.request(|sender| Request::Save(write, confirm, sender))
+    }
+
+    /// Writes the document with every edit so far somewhere else. For the
+    /// file it came from, the edits stay unsaved.
+    pub fn save_copy(&self, write: Writer) -> oneshot::Receiver<Result<()>> {
+        self.request(|sender| Request::SaveCopy(write, sender))
     }
 
     /// Changes the pages. Every page's display and markup must be fetched
@@ -709,6 +726,16 @@ struct DocumentThread {
     password: Option<String>,
     /// The document as last saved, if writing it failed.
     unwritten: Option<Vec<u8>>,
+    /// The document as last saved does not open. `document` is no longer
+    /// what a save can build on, so nothing more is changed or written.
+    unreadable: bool,
+    /// The annotations of pages with unsaved edits. `document` can lose
+    /// them when another program writes into the file it reads from.
+    edited: BTreeMap<usize, Vec<Annotation>>,
+    /// The page and id of each annotation those edits were about.
+    touched: BTreeSet<(usize, String)>,
+    /// Pages came, went or changed places since the last save.
+    moved: bool,
     displays: HashMap<usize, Arc<dyn PageDisplay>>,
     recent: VecDeque<usize>,
     search: Option<ActiveSearch>,
@@ -733,6 +760,10 @@ impl DocumentThread {
             path,
             password: None,
             unwritten: None,
+            unreadable: false,
+            edited: BTreeMap::new(),
+            touched: BTreeSet::new(),
+            moved: false,
             displays: HashMap::new(),
             recent: VecDeque::new(),
             search: None,
@@ -775,6 +806,14 @@ impl DocumentThread {
     }
 
     fn markup(&self, page: usize) -> Result<PageMarkup> {
+        if self.is_lost()
+            && let Some(annotations) = self.edited.get(&page)
+        {
+            return Ok(PageMarkup {
+                annotations: annotations.clone(),
+                fields: self.document.fields(page).unwrap_or_default(),
+            });
+        }
         Ok(PageMarkup {
             annotations: self.document.annotations(page)?,
             fields: self.document.fields(page)?,
@@ -782,6 +821,12 @@ impl DocumentThread {
     }
 
     fn edit(&mut self, page: usize, edit: Edit) -> Result<Edited> {
+        self.editable()?;
+        let touched = match &edit {
+            Edit::Add(annotation, _) | Edit::Update(annotation, _) => Some(annotation.id.clone()),
+            Edit::Remove(id) => Some(id.clone()),
+            Edit::Restore(_) | Edit::SetField { .. } => None,
+        };
         let mut removed = None;
         match &edit {
             Edit::Add(annotation, content) => {
@@ -804,6 +849,8 @@ impl DocumentThread {
             annotations,
             fields,
         } = self.markup(page)?;
+        self.edited.insert(page, annotations.clone());
+        self.touched.extend(touched.map(|id| (page, id)));
         Ok(Edited {
             page,
             display,
@@ -814,6 +861,7 @@ impl DocumentThread {
     }
 
     fn comments(&mut self, action: CommentAction, targets: &[(usize, Annotation)]) -> Result<()> {
+        self.editable()?;
         if action == CommentAction::Update && targets.len() != 1 {
             return Err(Error::Engine("Expected one comment to update".into()));
         }
@@ -843,6 +891,12 @@ impl DocumentThread {
                 return Err(error);
             }
         }
+        for (page, mark) in targets {
+            self.touched.insert((*page, mark.id.clone()));
+            if let Ok(annotations) = self.document.annotations(*page) {
+                self.edited.insert(*page, annotations);
+            }
+        }
         Ok(())
     }
 
@@ -851,22 +905,155 @@ impl DocumentThread {
     /// has no such file, and MuPDF counts the changes as saved all the same.
     /// Keep the output for the next save and go on from it, or that save
     /// would write nothing or a damaged file.
-    fn save(&mut self, write: Writer) -> Result<()> {
-        let bytes = if self.document.has_changes() {
-            self.document.save()?
+    fn save(&mut self, write: Writer, confirm: Confirm) -> Result<()> {
+        if !self.unreadable && self.unwritten.is_none() && !self.has_edits() {
+            return Ok(());
+        }
+        self.editable()?;
+        let (bytes, made) = if self.document.has_changes() {
+            self.output()?
         } else if let Some(bytes) = self.unwritten.take() {
-            bytes
+            (bytes, None)
         } else {
             return Ok(());
         };
         if let Err(error) = write(&bytes) {
-            let reopened = self.engine.open_bytes(&bytes);
-            self.unwritten = Some(bytes);
-            self.document = self.unlocked(reopened?)?;
+            self.keep(bytes, made)?;
             return Err(Error::Write(error));
         }
+        let reopened = self.engine.open(&self.path);
+        let reopened = reopened.and_then(|document| self.unlocked(document));
+        if !confirm() {
+            self.keep(bytes, made)?;
+            return Err(Error::Write("the file was replaced".into()));
+        }
         self.unwritten = None;
-        self.document = self.unlocked(self.engine.open(&self.path)?)?;
+        match reopened {
+            Ok(document) => {
+                self.document = document;
+                self.edited.clear();
+                self.touched.clear();
+                self.moved = false;
+                Ok(())
+            }
+            Err(_) => {
+                self.unwritten = Some(bytes);
+                self.unreadable = true;
+                Err(Error::SavedUnreadable)
+            }
+        }
+    }
+
+    fn save_copy(&mut self, write: Writer) -> Result<()> {
+        if !self.unreadable && (self.unwritten.is_none() || self.document.has_changes()) {
+            self.editable()?;
+            let (bytes, made) = self.output()?;
+            // What does not open is still worth a copy.
+            let _ = self.keep(bytes, made);
+        }
+        let bytes = self.unwritten.as_deref().ok_or(Error::Overwritten)?;
+        write(bytes).map_err(Error::Write)
+    }
+
+    /// What to save, and what it was made from: whether it adds to a file
+    /// that was sound, and what became of that file.
+    fn output(&mut self) -> Result<(Vec<u8>, Option<(bool, Base)>)> {
+        let sound = self.document.is_sound();
+        let saved = self.document.save();
+        match (saved, self.document.base()) {
+            (_, Base::Lost) | (Err(_), Base::Continued) => Err(self.lose()),
+            (saved, base) => Ok((saved?, Some((sound, base)))),
+        }
+    }
+
+    /// Goes on from what could not be written. MuPDF reads the open file as
+    /// it needs it. If another program wrote into that same file, the output
+    /// may lack the edits or mix both versions.
+    fn keep(&mut self, bytes: Vec<u8>, made: Option<(bool, Base)>) -> Result<()> {
+        let reopened = self.engine.open_bytes(&bytes);
+        let reopened = reopened.and_then(|document| self.unlocked(document));
+        if let Ok(document) = &reopened
+            && made.is_some_and(|(sound, base)| !self.is_whole(document.as_ref(), sound, base))
+        {
+            return Err(self.lose());
+        }
+        self.unwritten = Some(bytes);
+        match reopened {
+            Ok(document) => {
+                self.document = document;
+                Ok(())
+            }
+            Err(_) => {
+                self.unreadable = true;
+                Err(Error::SavedUnreadable)
+            }
+        }
+    }
+
+    /// Whether `other`, opened from the output, has the edits and the pages
+    /// they were made on.
+    fn is_whole(&self, other: &dyn Document, sound: bool, base: Base) -> bool {
+        // Only what was edited here: other marks may have changed outside. A
+        // document that is written anew may name them differently.
+        let edits = !sound
+            || self.edited.iter().all(|(page, marks)| {
+                let Ok(found) = other.annotations(*page) else {
+                    return false;
+                };
+                let ids = self.touched.iter().filter(|(at, _)| at == page);
+                ids.map(|(_, id)| id).all(|id| {
+                    let contents = |marks: &[Annotation]| {
+                        let mark = marks.iter().find(|mark| mark.id == *id);
+                        mark.map(|mark| mark.contents.clone())
+                    };
+                    contents(&found) == contents(marks)
+                })
+            });
+        let count = other.page_count();
+        // MuPDF repairs a file when it first meets a broken part, so this
+        // looks at the pages before it asks.
+        edits
+            && count == self.document.page_count()
+            && match base {
+                Base::Untouched => !sound || other.is_sound(),
+                Base::Continued => {
+                    sound
+                        && (0..count.unwrap_or(0)).all(|page| other.annotations(page).is_ok())
+                        && other.is_sound()
+                }
+                Base::Lost => false,
+            }
+    }
+
+    fn has_edits(&self) -> bool {
+        self.moved || !self.edited.is_empty() || self.document.has_changes()
+    }
+
+    /// Nothing can be saved any more. Only `edited` still has the edits.
+    fn lose(&mut self) -> Error {
+        self.unwritten = None;
+        self.unreadable = true;
+        Error::Overwritten
+    }
+
+    fn is_lost(&self) -> bool {
+        self.unreadable && self.unwritten.is_none()
+    }
+
+    fn editable(&mut self) -> Result<()> {
+        if self.is_lost() {
+            return Err(Error::Overwritten);
+        }
+        if self.unreadable {
+            return Err(Error::SavedUnreadable);
+        }
+        if self.document.base() == Base::Lost {
+            return Err(if self.has_edits() {
+                self.lose()
+            } else {
+                Error::Overwritten
+            });
+        }
         Ok(())
     }
 
@@ -880,7 +1067,13 @@ impl DocumentThread {
     }
 
     fn page_edit(&mut self, edit: PageEdit) -> Result<Restructured> {
+        self.editable()?;
         // Page numbers change, so nothing cached by number holds.
+        if !matches!(edit, PageEdit::Rotate { .. }) {
+            self.edited.clear();
+            self.touched.clear();
+            self.moved = true;
+        }
         self.prefetch = None;
         self.displays.clear();
         self.recent.clear();
@@ -1133,6 +1326,11 @@ impl DocumentThread {
             Request::Markup(page, reply) => {
                 let _ = reply.send(self.markup(page));
             }
+            Request::AllAnnotations(reply) if self.is_lost() => {
+                let pages = self.edited.iter();
+                let pages = pages.map(|(page, marks)| (*page, marks.clone()));
+                let _ = reply.send(Ok(pages.collect()));
+            }
             Request::AllAnnotations(reply) => {
                 let result = self.document.page_count().and_then(|count| {
                     let mut pages = Vec::new();
@@ -1152,8 +1350,11 @@ impl DocumentThread {
             Request::Comments(action, targets, reply) => {
                 let _ = reply.send(self.comments(action, &targets));
             }
-            Request::Save(write, reply) => {
-                let _ = reply.send(self.save(write));
+            Request::Save(write, confirm, reply) => {
+                let _ = reply.send(self.save(write, confirm));
+            }
+            Request::SaveCopy(write, reply) => {
+                let _ = reply.send(self.save_copy(write));
             }
             Request::Pages(edit, reply) => {
                 let _ = reply.send(self.page_edit(edit));

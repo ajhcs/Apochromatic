@@ -218,6 +218,7 @@ impl Describe for apochromatic_pdf::engine::Error {
             Error::CropOutsidePage => crate::fl!("error-pdf-crop-outside"),
             Error::Closed => crate::fl!("error-pdf-closed"),
             Error::SavedUnreadable => crate::fl!("error-pdf-saved-unreadable"),
+            Error::Overwritten => crate::fl!("error-pdf-overwritten"),
         }
     }
 }

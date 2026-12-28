@@ -25,6 +25,9 @@ pub enum Error {
     Closed,
     /// The document was saved, but the saved file does not open.
     SavedUnreadable,
+    /// Another program wrote into the open file, and what can be saved now
+    /// lacks the edits.
+    Overwritten,
     /// Writing the file failed.
     Write(String),
 }
@@ -42,6 +45,9 @@ impl std::fmt::Display for Error {
             Self::CropOutsidePage => formatter.write_str("the crop area is outside the page"),
             Self::Closed => formatter.write_str("document closed"),
             Self::SavedUnreadable => formatter.write_str("the saved document no longer opens"),
+            Self::Overwritten => {
+                formatter.write_str("another program wrote over the document while it was open")
+            }
             Self::Write(message) => formatter.write_str(message),
         }
     }
@@ -50,6 +56,17 @@ impl std::fmt::Display for Error {
 impl std::error::Error for Error {}
 
 pub type Result<T> = std::result::Result<T, Error>;
+
+/// Whether another program wrote into an open file, as opposed to replacing
+/// it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Base {
+    Untouched,
+    /// Something was added, or changed without moving the rest.
+    Continued,
+    /// It is not the file any more that the document was read from.
+    Lost,
+}
 
 /// Creates documents. Shared between threads.
 pub trait Engine: Send + Sync + 'static {
@@ -168,6 +185,16 @@ pub trait Document {
     /// redaction it is always rewritten whole, so nothing removed survives
     /// in an earlier revision.
     fn save(&mut self) -> Result<Vec<u8>>;
+    /// Whether the next save adds to the file as it is. Not if the file had
+    /// to be repaired, for one.
+    fn is_sound(&self) -> bool {
+        true
+    }
+    /// What became of the open file. Does not read the document, which can
+    /// lose its edits when the file no longer fits it.
+    fn base(&self) -> Base {
+        Base::Untouched
+    }
 
     /// Turns a page clockwise by `quarter_turns` quarter turns.
     fn rotate_page(&mut self, page: usize, quarter_turns: i32) -> Result<()>;
