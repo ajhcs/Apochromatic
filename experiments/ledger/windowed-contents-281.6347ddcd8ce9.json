@@ -1,0 +1,12 @@
+{
+  "topic": "windowed-contents-281",
+  "kind": "keep",
+  "text": "Shape PDF contents labels only when visible. Retain buttons, keyboard focus, text operations and the ordinary row layout.",
+  "at": "2026-12-28T01:24:01.726388+00:00",
+  "rev": "d2ae3c74bd03-dirty",
+  "tests": "Ten captures per pair with wheel, tab, hover, click, scrollbar jumps and return. Unit test compares a regular and deferred title for three scripts at scale 1.25.",
+  "evidence": "inline",
+  "speed": "Compared matched quick builds on two documents. Measure full opening separately in integrated-281.",
+  "formats": "All 80 paired full-window comparisons matched at 100% and 125% on Tiny Skia and software WGPU. Tested a 1353-heading book and 1500 generated mixed-language titles.",
+  "resources": "Book at 100% on CPU, anonymous heap 29.05 to 13.46 MiB. RSS 67.21 to 45.36 MiB. Sidebar exercise CPU 231 to 177 ms. Single runs, other jobs active."
+}

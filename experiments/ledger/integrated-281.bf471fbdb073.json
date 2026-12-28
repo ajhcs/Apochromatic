@@ -1,0 +1,9 @@
+{
+  "topic": "integrated-281",
+  "kind": "test",
+  "text": "Verify integrated changes and the full PDF corpus after the sidebar build repair",
+  "at": "2026-12-28T00:28:26.245079+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 75,
+  "elapsed_ms": 2754480
+}

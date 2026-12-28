@@ -1,0 +1,9 @@
+{
+  "topic": "comment-tool",
+  "kind": "test",
+  "text": "Compare MuPDF and Poppler annotation visibility and geometry with local and embedded target files",
+  "at": "2026-12-28T01:20:29.682149+00:00",
+  "rev": "d2ae3c74bd03-dirty",
+  "exit": 0,
+  "elapsed_ms": 983
+}

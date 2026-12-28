@@ -1,0 +1,9 @@
+{
+  "topic": "desktop-accept-281",
+  "kind": "test",
+  "text": "Compare actual early and current pin sizes and tips to independent clipboard percentages",
+  "at": "2026-12-28T01:16:54.048516+00:00",
+  "rev": "d2ae3c74bd03-dirty",
+  "exit": 0,
+  "elapsed_ms": 292
+}

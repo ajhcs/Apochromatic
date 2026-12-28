@@ -1,0 +1,12 @@
+{
+  "topic": "raw-source-copy",
+  "kind": "keep",
+  "text": "Drop the original file buffer once a source editor owns its contents, including the switch from rendered document to source. Preserve editor and reloading behavior.",
+  "at": "2026-12-28T01:18:26.384428+00:00",
+  "rev": "d2ae3c74bd03-dirty",
+  "tests": "Linux CPU under Xvfb. Compare resident-opaque against d2ae3c7 integrated quick viewer. Source toggle, end and start insertions, save, preview, undo, restoration. Separate external-restore regression tracked under source-reload.",
+  "evidence": ".local/lab-281/results/resident/README.md and plain-quick-pairs, quick-editor, markdown-quick",
+  "speed": "Single warm pair per supplied text. First settled content 43.92 to 25.01 and 40.64 to 24.43 ms. Integrated viewer also includes concurrent settings writes, so no speed claim for this change alone.",
+  "formats": "All 19 full-window source and text captures identical, plus two exact opening pairs. All 20 temporary saves and undos byte-exact across LF, CRLF, mixed scripts and both Markdown uploads.",
+  "resources": "Heap plus anonymous 9.77 to 7.83 MiB and 13.10 to 10.01 MiB. RSS 40.93 to 39.66 and 44.51 to 41.88 MiB. One warm pair each."
+}

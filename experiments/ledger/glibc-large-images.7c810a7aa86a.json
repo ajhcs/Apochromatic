@@ -1,0 +1,9 @@
+{
+  "topic": "glibc-large-images",
+  "kind": "test",
+  "text": "Integrated conditions compare all six captures, counts and swap",
+  "at": "2026-12-28T01:15:10.923303+00:00",
+  "rev": "d2ae3c74bd03-dirty",
+  "exit": 1,
+  "elapsed_ms": 76
+}

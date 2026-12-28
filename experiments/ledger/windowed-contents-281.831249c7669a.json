@@ -1,0 +1,9 @@
+{
+  "topic": "windowed-contents-281",
+  "kind": "test",
+  "text": "Verify high DPI contents titles including bidirectional text on both renderers",
+  "at": "2026-12-28T01:18:10.863637+00:00",
+  "rev": "d2ae3c74bd03-dirty",
+  "exit": 0,
+  "elapsed_ms": 81806
+}

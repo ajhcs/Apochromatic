@@ -1,0 +1,9 @@
+{
+  "topic": "raw-source-copy",
+  "kind": "test",
+  "text": "Check typed saves and undos at both ends of LF, CRLF and multilingual scratch text on integrated quick viewer",
+  "at": "2026-12-28T01:17:10.191544+00:00",
+  "rev": "d2ae3c74bd03-dirty",
+  "exit": 0,
+  "elapsed_ms": 27786
+}

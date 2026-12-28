@@ -237,11 +237,11 @@ fn lock(path: &Path) -> io::Result<File> {
     if !folder.symlink_metadata()?.is_dir() {
         return Err(invalid("Invalid local review directory"));
     }
-    let file = File::options()
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(path.with_extension("lock"))?;
+    let mut options = File::options();
+    options.write(true).create(true).truncate(false);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    let file = options.open(path.with_extension("lock"))?;
     match file.try_lock() {
         Ok(()) => Ok(file),
         Err(fs::TryLockError::WouldBlock) => Err(io::Error::new(
@@ -425,7 +425,7 @@ impl Review {
         if let Some(text) = &desired
             && !committed
         {
-            atomic::write(&self.path, text.as_bytes())?;
+            atomic::write_private(&self.path, text.as_bytes())?;
         } else {
             if !committed {
                 fs::remove_file(&self.path)?;
@@ -486,6 +486,24 @@ mod tests {
         assert!(!review.path().exists());
         assert!(open(dir.path()).unwrap().comments().is_empty());
         assert_eq!(fs::read(dir.path().join("book.pdf")).unwrap(), b"original");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn local_notes_are_private_even_after_replacing_an_older_review() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = fixture();
+        let mut review = open(dir.path()).unwrap();
+        let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
+        review.replace(vec![sample(Target::Pin)]).unwrap();
+        assert_eq!(mode(review.path().parent().unwrap()) & 0o077, 0);
+        assert_eq!(mode(&review.path().with_extension("lock")) & 0o077, 0);
+        assert_eq!(mode(review.path()) & 0o077, 0);
+
+        fs::set_permissions(review.path(), fs::Permissions::from_mode(0o644)).unwrap();
+        review.replace(vec![sample(Target::Area)]).unwrap();
+        assert_eq!(mode(review.path()) & 0o077, 0);
+        assert_eq!(open(dir.path()).unwrap().comments(), [sample(Target::Area)]);
     }
 
     #[test]

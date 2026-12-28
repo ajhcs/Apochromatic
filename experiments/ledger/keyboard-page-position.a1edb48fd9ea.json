@@ -1,0 +1,9 @@
+{
+  "topic": "keyboard-page-position",
+  "kind": "test",
+  "text": "Verify working page numbers on whole and fractional steps in continuous windows",
+  "at": "2026-12-28T01:17:13.298541+00:00",
+  "rev": "d2ae3c74bd03-dirty",
+  "exit": 0,
+  "elapsed_ms": 41898
+}

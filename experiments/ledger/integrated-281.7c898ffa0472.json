@@ -1,0 +1,9 @@
+{
+  "topic": "integrated-281",
+  "kind": "test",
+  "text": "Verify 1069 combined desktop build inputs against the d2ae3c7 tree",
+  "at": "2026-12-28T01:14:17.837745+00:00",
+  "rev": "d2ae3c74bd03-dirty",
+  "exit": 0,
+  "elapsed_ms": 380
+}

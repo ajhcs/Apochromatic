@@ -442,7 +442,7 @@ impl PdfViewer {
         let side = if self.edit.flat {
             markup::NOTE_SIZE
         } else {
-            16.0
+            markup::NOTE_ICON
         };
         let side = side.min(size.width).min(size.height);
         let point = bound(start);

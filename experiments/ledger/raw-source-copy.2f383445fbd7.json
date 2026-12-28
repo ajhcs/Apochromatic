@@ -1,0 +1,9 @@
+{
+  "topic": "raw-source-copy",
+  "kind": "test",
+  "text": "Verify source toggles against earlier Markdown baseline in full LTO",
+  "at": "2026-12-28T01:23:11.377725+00:00",
+  "rev": "d2ae3c74bd03-dirty",
+  "exit": 0,
+  "elapsed_ms": 24
+}

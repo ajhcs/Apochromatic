@@ -1,0 +1,9 @@
+{
+  "topic": "desktop-accept-281",
+  "kind": "test",
+  "text": "Original handoff regression suite on combined candidate d2ae3c7",
+  "at": "2026-12-28T01:14:21.260016+00:00",
+  "rev": "d2ae3c74bd03-dirty",
+  "exit": 1,
+  "elapsed_ms": 405823
+}

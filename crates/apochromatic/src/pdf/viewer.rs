@@ -548,11 +548,7 @@ impl PdfViewer {
                     self.center_on(zoom, fraction);
                     return self.schedule();
                 }
-                if self.mode == ViewMode::Continuous
-                    && let Some(page) = self.layout.current_page(&self.view)
-                {
-                    self.current = page;
-                }
+                self.follow_view();
                 // A fit takes the new size; a zoom stays as it is, but the
                 // pages are laid out again in the new width, or a window
                 // leaving fullscreen keeps the fullscreen's wide margins.
@@ -689,7 +685,7 @@ impl PdfViewer {
             PdfMessage::NextPage => self.step_page(1),
             PdfMessage::PreviousPage => self.step_page(-1),
             PdfMessage::ScrollBy { dx, dy } => {
-                self.scroll_to(self.view.x + dx, self.view.y + dy);
+                self.scroll_by(dx, dy);
                 self.schedule()
             }
             PdfMessage::Press { x, y, clicks } => self.press(x, y, clicks),
@@ -979,7 +975,7 @@ impl PdfViewer {
         };
         let (dx, dy) = self.edge_velocity(x, y);
         let before = (self.view.x, self.view.y);
-        self.scroll_to(before.0 + dx, before.1 + dy);
+        self.scroll_by(dx, dy);
         let (moved_x, moved_y) = (self.view.x - before.0, self.view.y - before.1);
         if moved_x == 0.0 && moved_y == 0.0 {
             return Task::none();
@@ -992,6 +988,22 @@ impl PdfViewer {
             self.request_draft(),
             self.start_edge_scroll(),
         ])
+    }
+
+    fn follow_view(&mut self) {
+        if self.mode == ViewMode::Continuous
+            && let Some(page) = self.layout.current_page(&self.view)
+        {
+            self.current = page;
+        }
+    }
+
+    /// A scroll to an exact pixel need not produce a ViewChanged event.
+    /// Follow relative moves here too. Explicit destinations keep their own
+    /// anchor, even when more than one page fits in the window.
+    fn scroll_by(&mut self, dx: f32, dy: f32) {
+        self.scroll_to(self.view.x + dx, self.view.y + dy);
+        self.follow_view();
     }
 
     fn scroll_to(&mut self, x: f32, y: f32) {
@@ -1720,6 +1732,27 @@ mod tests {
             grow(&mut viewer, vec![PAGE], true);
             assert!(!viewer.growing);
         }
+    }
+
+    #[test]
+    fn whole_pixel_page_keys_change_the_counter_without_a_view_callback() {
+        let mut viewer = viewer(20);
+        let step = viewer.view.height * 0.9;
+        assert_eq!(step.fract(), 0.0);
+        for dy in [step, -step] {
+            for _ in 0..9 {
+                let _ = viewer.update(PdfMessage::ScrollBy { dx: 0.0, dy });
+                assert_eq!(
+                    Some(viewer.current),
+                    viewer.layout.current_page(&viewer.view)
+                );
+            }
+            assert_eq!(viewer.current == 0, dy < 0.0);
+        }
+        let _ = viewer.update(PdfMessage::SetMode(ViewMode::SinglePage));
+        let _ = viewer.go_to(3, None);
+        let _ = viewer.update(PdfMessage::ScrollBy { dx: 0.0, dy: step });
+        assert_eq!(viewer.current, 3);
     }
 
     #[test]

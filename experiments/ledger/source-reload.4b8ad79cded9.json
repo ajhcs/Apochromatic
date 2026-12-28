@@ -1,0 +1,12 @@
+{
+  "topic": "source-reload",
+  "kind": "keep",
+  "text": "Clear the obsolete saved snapshot when accepting externally changed text. An externally restored earlier save is then recognized and remains the basis of later edits.",
+  "at": "2026-12-28T01:16:57.413748+00:00",
+  "rev": "d2ae3c74bd03-dirty",
+  "tests": "Installed 2.8.0 and prior quick control both kept the stale frame and wrote 577 bytes. Integrated d2ae3c7 restored the original frame and wrote all 277 expected bytes. No original documents changed.",
+  "evidence": ".local/lab-281/results/resident/reload-quick/runs.jsonl and reload-before-focused/runs.jsonl",
+  "speed": "Functional reload probe with two 1.7 second waits for the 700 ms file watcher, followed by explicit focus and save. No opening speed claim.",
+  "formats": "CPU text windows with isolated profiles on Xvfb. Restored screen and exact saved bytes agree in the integrated quick build.",
+  "resources": "The replaced saved snapshot can be freed on reload. No isolated memory figure."
+}

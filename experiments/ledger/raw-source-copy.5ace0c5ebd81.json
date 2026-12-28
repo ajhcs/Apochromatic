@@ -1,0 +1,9 @@
+{
+  "topic": "raw-source-copy",
+  "kind": "test",
+  "text": "Check Markdown source switching, saved bytes and undo on both working copies under full LTO",
+  "at": "2026-12-28T01:22:38.976034+00:00",
+  "rev": "d2ae3c74bd03-dirty",
+  "exit": 0,
+  "elapsed_ms": 22085
+}

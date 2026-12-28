@@ -1,0 +1,9 @@
+{
+  "topic": "desktop-accept-281",
+  "kind": "test",
+  "text": "Expect valid blank pin percentages and two independent placement and caret failures on the early prototype",
+  "at": "2026-12-28T01:19:26.185527+00:00",
+  "rev": "d2ae3c74bd03-dirty",
+  "exit": 1,
+  "elapsed_ms": 29626
+}

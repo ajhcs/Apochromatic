@@ -679,7 +679,7 @@ impl PdfViewer {
         if (dx, dy) == (0.0, 0.0) {
             return Task::none();
         }
-        self.scroll_to(self.view.x + dx, self.view.y + dy);
+        self.scroll_by(dx, dy);
         self.schedule()
     }
 }

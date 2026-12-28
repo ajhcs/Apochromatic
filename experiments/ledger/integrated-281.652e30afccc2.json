@@ -1,0 +1,9 @@
+{
+  "topic": "integrated-281",
+  "kind": "test",
+  "text": "Build combined candidate and run all workspace tests including render corpus strict Clippy and four vendored libraries",
+  "at": "2026-12-28T01:20:20.041245+00:00",
+  "rev": "d2ae3c74bd03-dirty",
+  "exit": 0,
+  "elapsed_ms": 194936
+}

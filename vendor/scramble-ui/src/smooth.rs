@@ -56,8 +56,11 @@ struct State {
     scrolled: Option<Instant>,
 }
 
-/// Whether a key scrolls or zooms a document.
-fn scrolls(key: &keyboard::Key, modifiers: keyboard::Modifiers) -> bool {
+/// Begin warming on a single slow frame for scrolling and zooming. An
+/// individual page turn jumps directly to its destination. Holding a page key
+/// still gets the eager path, as do wheel, arrow and zoom inputs. Sustained
+/// expensive frames can always request acceleration in the compositor.
+fn scrolls(key: &keyboard::Key, modifiers: keyboard::Modifiers, repeat: bool) -> bool {
     use keyboard::key::Named;
     match key.as_ref() {
         keyboard::Key::Named(
@@ -65,12 +68,11 @@ fn scrolls(key: &keyboard::Key, modifiers: keyboard::Modifiers) -> bool {
             | Named::ArrowDown
             | Named::ArrowLeft
             | Named::ArrowRight
-            | Named::PageUp
-            | Named::PageDown
             | Named::Home
             | Named::End
             | Named::Space,
         ) => true,
+        keyboard::Key::Named(Named::PageUp | Named::PageDown) => repeat,
         keyboard::Key::Character("+" | "=" | "-" | "0") => modifiers.command(),
         _ => false,
     }
@@ -150,9 +152,12 @@ impl<'a, Message: 'a> Widget<Message, Theme, iced::Renderer> for Smooth<'a, Mess
         let state = tree.state.downcast_mut::<State>();
         if match event {
             Event::Mouse(mouse::Event::WheelScrolled { .. }) => true,
-            Event::Keyboard(keyboard::Event::KeyPressed { key, modifiers, .. }) => {
-                scrolls(key, *modifiers)
-            }
+            Event::Keyboard(keyboard::Event::KeyPressed {
+                key,
+                modifiers,
+                repeat,
+                ..
+            }) => scrolls(key, *modifiers, *repeat),
             _ => false,
         } {
             state.scrolled = Some(Instant::now());
@@ -308,10 +313,25 @@ mod tests {
     #[test]
     fn typing_is_not_scrolling_and_zooming_needs_ctrl() {
         let plus = Key::Character("+".into());
-        assert!(scrolls(&plus, Modifiers::COMMAND));
-        assert!(!scrolls(&plus, Modifiers::empty()));
-        assert!(scrolls(&Key::Named(Named::PageDown), Modifiers::empty()));
-        assert!(!scrolls(&Key::Character("a".into()), Modifiers::COMMAND));
+        assert!(scrolls(&plus, Modifiers::COMMAND, false));
+        assert!(!scrolls(&plus, Modifiers::empty(), false));
+        assert!(!scrolls(
+            &Key::Character("a".into()),
+            Modifiers::COMMAND,
+            false
+        ));
+    }
+
+    #[test]
+    fn eager_warmup_tells_individual_page_turns_from_held_keys() {
+        for name in [Named::PageDown, Named::PageUp] {
+            let key = Key::Named(name);
+            assert!(!scrolls(&key, Modifiers::empty(), false));
+            assert!(scrolls(&key, Modifiers::empty(), true));
+        }
+        for name in [Named::ArrowDown, Named::ArrowLeft, Named::Space] {
+            assert!(scrolls(&Key::Named(name), Modifiers::empty(), false));
+        }
     }
 
     #[test]

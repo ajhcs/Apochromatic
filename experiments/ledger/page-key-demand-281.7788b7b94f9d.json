@@ -1,0 +1,9 @@
+{
+  "topic": "page-key-demand-281",
+  "kind": "test",
+  "text": "Compare automatic selection for Page Down wheel and zoom at a large 4K window",
+  "at": "2026-12-28T01:18:07.046998+00:00",
+  "rev": "d2ae3c74bd03-dirty",
+  "exit": 0,
+  "elapsed_ms": 89549
+}

@@ -6,9 +6,13 @@ with (fit width at 1060x760), which SCALE and ORIGIN describe.
 """
 import re
 
+from .. import outline
 from ..core import *
 
-SCALE, ORIGIN = 1.68, (16, 60)      # page points to window pixels, page 1 unscrolled
+# Fit reserves half a pixel against overflow and centres the sheet. Rounding
+# the scale to 1.68 puts the pin's top on the other side of the 5.5% boundary.
+PAGE_WIDTH = SIZE[0] - 2 * 16 - 0.5
+SCALE, ORIGIN = PAGE_WIDTH / 612, ((SIZE[0] - PAGE_WIDTH) / 2, 60)
 WORD = (454, 272)                   # on "specimen", page 1
 PIN = (355, 160)                    # blank paper above the sentence
 AREA = (395, 248, 525, 307)         # around "specimen"
@@ -232,14 +236,15 @@ def close_after_cancel(t):
 # ------------------------------------------------------------------- create
 
 def created(t, begin, note, kind, expect):
-    """Create, save, copy, reopen and copy again. Returns the stored comments."""
-    texts = [note] * len(expect)
+    """Derive expectations before saving, then check storage and Copy marks twice."""
     with t.view() as v:
         begin(v)
         v.type(note)
         v.settle()
-        v.snap('draft')
-        stored = post(t, v, *texts)
+        draft = v.snap('draft')
+        if callable(expect):
+            expect = expect(draft)
+        stored = post(t, v, *([note] * len(expect)))
         v.snap('saved')
         t.unchanged()
         pages = sorted(m['page'] + 1 for m in stored)
@@ -275,15 +280,31 @@ def on_words(t, mark, words):
 SPECIMEN = dict(page=1, Marked='“specimen”', Before='“Chapter 01 contains”', After='“number 1001 for review.”')
 
 
-def create_pin(t):
-    # Blank paper has no words, so Copy marks gives the place (marks.rs, place()):
-    # the pin's 24 point box with its lower left corner where the click was.
+def blank_pin(measurement):
+    """Predict the pin from the click and the draft, independently of the file and clipboard."""
+    # The prototype used 24 pt. The compact pin follows the 16 pt PDF icon.
+    side = round(measurement['side'] / SCALE)
+    check(side in (16, 24), f'Unexpected pin size in the draft: {measurement}')
+    check(max(abs(a - b) for a, b in zip(measurement['tip'], PIN)) <= outline.TOLERANCE,
+          f'Draft tip {measurement["tip"]} missed the click at {PIN}')
     x, y = (PIN[0] - ORIGIN[0]) / SCALE, (PIN[1] - ORIGIN[1]) / SCALE
-    a, b, c, d = (round(n * 100) for n in (x / 612, (x + 24) / 612, (y - 24) / 792, y / 792))
+    rect = [x, y - side, x + side, y]
+    a, c, b, d = (round(n * 100 / length) for n, length in zip(rect, (612, 792, 612, 792)))
     place = f"no text, but the area from {a}% to {b}% of the page's width and {c}% to {d}% of its height"
-    mark, = created(t, pin, 'check item', 'pin', [dict(page=1, does='note placed here', Marked=place)])
-    check(abs(mark['rect'][0] - x) < 1 and abs(mark['rect'][3] - y) < 1,
-          f'A click at page point ({x:.1f}, {y:.1f}) stored a pin at {mark["rect"]}')
+    return rect, place
+
+
+def create_pin(t):
+    def expect(draft):
+        measurement = outline.find_pin(draft)
+        t.notes['pin_draft'] = measurement
+        t.notes['expected_rect'], place = blank_pin(measurement)
+        return [dict(page=1, does='note placed here', Marked=place)]
+
+    mark, = created(t, pin, 'check item', 'pin', expect)
+    expected = t.notes['expected_rect']
+    check(len(mark['rect']) == 4 and all(abs(a - b) < 1 for a, b in zip(mark['rect'], expected)),
+          f'Expected pin at {expected}, stored {mark["rect"]}')
 
 
 def create_pin_on_text(t):

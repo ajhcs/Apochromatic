@@ -1,0 +1,9 @@
+{
+  "topic": "code-working-set",
+  "kind": "test",
+  "text": "Check byte-exact replay and produce two identical ordered native full LTO outputs",
+  "at": "2026-12-28T01:23:06.213429+00:00",
+  "rev": "d2ae3c74bd03-dirty",
+  "exit": 0,
+  "elapsed_ms": 29548
+}

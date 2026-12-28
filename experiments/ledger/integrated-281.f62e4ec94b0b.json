@@ -1,0 +1,9 @@
+{
+  "topic": "integrated-281",
+  "kind": "test",
+  "text": "Check integrated workspace lints on all native targets",
+  "at": "2026-12-28T00:28:32.496537+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 2775041
+}

@@ -11,10 +11,28 @@ from PIL import Image, ImageDraw
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from apocheck import outline
+from apocheck.cases.editing import blank_pin
+from apocheck.core import AppDefect
 
 CONTROLS = Path(os.environ.get('APOCHECK_CONTROLS') or ROOT / 'evidence/controls')
 DRAG = (395, 248, 525, 307)
 WHITE = (255, 255, 255)
+
+
+class BlankPin(unittest.TestCase):
+    def test_clipboard_location_comes_from_the_draft(self):
+        for side, expected in [(26.75, (33, 36, 6, 8)), (40.25, (33, 37, 4, 8))]:
+            a, b, c, d = expected
+            rect, place = blank_pin(dict(tip=[354.75, 160.0], side=side))
+            self.assertEqual(place, f"no text, but the area from {a}% to {b}% of the page's width "
+                                     f"and {c}% to {d}% of its height")
+            self.assertAlmostEqual(rect[2] - rect[0], rect[3] - rect[1])
+
+    def test_rejects_wrong_size_and_bad_tip(self):
+        with self.assertRaises(AppDefect):
+            blank_pin(dict(tip=[355, 160], side=5))
+        with self.assertRaises(AppDefect):
+            blank_pin(dict(tip=[339, 144], side=26.75))
 
 
 def load(name):

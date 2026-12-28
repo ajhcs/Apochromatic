@@ -2684,15 +2684,9 @@ fn outline_entries<'a>(
         let selected = target.is_some_and(|(index, _)| index == current);
         let message = target.map(|(page, point)| Message::Viewer(PdfMessage::GoTo { page, point }));
         entries.push(
-            component::content_list_row(
-                None,
-                item.title.as_str(),
-                depth as f32 * 12.0,
-                selected,
-                message,
-            )
-            // Closer than other lists, as the contents run long.
-            .into(),
+            component::outline_row(item.title.as_str(), depth as f32 * 12.0, selected, message)
+                // Closer than other lists, as the contents run long.
+                .into(),
         );
         outline_entries(&item.children, depth + 1, current, entries);
     }
@@ -2747,6 +2741,68 @@ mod tests {
         let (mut window, _opening) = PdfWindow::open(PathBuf::from("missing.pptx"));
         window.read_only = true;
         window
+    }
+
+    #[test]
+    fn deferred_titles_look_and_act_like_regular_contents_rows() {
+        use iced::advanced::renderer::{Headless, Style};
+        use iced::mouse::{self, Cursor};
+        use iced::{Event, Point, Size, window};
+        use iced_runtime::{UserInterface, user_interface::Cache};
+
+        let theme = ui::scheme::theme("contents".into(), ui::scheme::DEFAULT_SEED, false);
+        let mut renderer = iced::futures::executor::block_on(iced::Renderer::new(
+            ui::font::TEXT,
+            14.into(),
+            Some("tiny-skia"),
+        ))
+        .expect("software renderer");
+        let size = Size::new(216.0, 48.0);
+        let cursor = Cursor::Available(Point::new(80.0, 12.0));
+        let events = [
+            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)),
+            Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)),
+            Event::Window(window::Event::RedrawRequested(iced::time::Instant::now())),
+        ];
+        let mut render = |row: Element<'_, usize>| {
+            let mut view = UserInterface::build(row, size, Cache::default(), &mut renderer);
+            let mut messages = Vec::new();
+            let _ = view.update(
+                &events,
+                cursor,
+                &mut renderer,
+                &mut iced::advanced::clipboard::Null,
+                &mut messages,
+            );
+            assert_eq!(messages, [17]);
+            view.draw(
+                &mut renderer,
+                &theme,
+                &Style {
+                    text_color: Color::BLACK,
+                },
+                cursor,
+            );
+            renderer.screenshot(Size::new(270, 60), 1.25, Color::WHITE)
+        };
+        for (label, inset, selected) in [
+            ("Introduction", 0.0, false),
+            (
+                "Chapitre 5 – Une entrée qui dépasse la largeur du volet",
+                24.0,
+                true,
+            ),
+            ("مقدمة للفصل التالي", 12.0, false),
+        ] {
+            let old = component::content_list_row(None, label, inset, selected, Some(17));
+            let new = component::outline_row(label, inset, selected, Some(17));
+            let expected = render(old.into());
+            assert!(!expected.is_empty());
+            assert!(
+                render(new.into()) == expected,
+                "contents row differs for {label}"
+            );
+        }
     }
 
     #[test]

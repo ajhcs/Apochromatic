@@ -10,26 +10,42 @@ static TEMP_COUNTER: AtomicU32 = AtomicU32::new(0);
 /// Replaces `path` with `contents` so readers see either the old or the new
 /// file, never a partial one. An existing file keeps its permissions.
 pub fn write(path: &Path, contents: &[u8]) -> io::Result<()> {
+    replace_contents(path, contents, false)
+}
+
+/// For private app data. On Unix restrict access from the moment the
+/// temporary file is created, including when replacing an older review.
+pub(crate) fn write_private(path: &Path, contents: &[u8]) -> io::Result<()> {
+    replace_contents(path, contents, true)
+}
+
+fn replace_contents(path: &Path, contents: &[u8], private: bool) -> io::Result<()> {
     let parent = path
         .parent()
         .filter(|parent| !parent.as_os_str().is_empty())
         .unwrap_or(Path::new("."));
-    let existing_mode = fs::metadata(path)
-        .ok()
-        .map(|metadata| metadata.permissions());
+    let existing_mode = if private && cfg!(unix) {
+        None
+    } else {
+        fs::metadata(path)
+            .ok()
+            .map(|metadata| metadata.permissions())
+    };
     let temp_path = temp_sibling(path);
 
+    let mut options = OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, if private { 0o600 } else { 0o644 });
+    // Only remove a temporary file if we created it.
+    let mut file = options.open(&temp_path)?;
     let result = (|| {
-        let mut options = OpenOptions::new();
-        options.write(true).create_new(true);
-        #[cfg(unix)]
-        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o644);
-        let mut file = options.open(&temp_path)?;
         file.write_all(contents)?;
         if let Some(permissions) = existing_mode {
             file.set_permissions(permissions)?;
         }
         file.sync_all()?;
+        drop(file);
         replace(&temp_path, path)?;
         sync_folder(parent)
     })();

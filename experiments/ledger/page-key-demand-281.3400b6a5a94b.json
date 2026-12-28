@@ -1,0 +1,12 @@
+{
+  "topic": "page-key-demand-281",
+  "kind": "keep",
+  "text": "A single Page Up or Page Down no longer starts acceleration after a single expensive presentation. Preserve the held-key, wheel, zoom and sustained frame paths.",
+  "at": "2026-12-28T01:24:01.942305+00:00",
+  "rev": "d2ae3c74bd03-dirty",
+  "tests": "Quick dev builds with two repeats. Initial launcher interrupted before compilation and retried. Wheel trials below 8 ms. Added held-key and zoom policy assertions.",
+  "evidence": "inline",
+  "speed": "No pre-input hardware requests in 12 paired large-window trials.",
+  "formats": "At 3800 by 2170 the end view matched for all 6 pairs of book paging, zoom and wheel trials. Both zoom controls requested hardware twice.",
+  "resources": "One of two baseline paging trials requested a driver, neither candidate did despite 1 and 3 slow frames. No available render node to measure driver memory."
+}

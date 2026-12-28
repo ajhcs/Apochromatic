@@ -1,0 +1,12 @@
+{
+  "topic": "keyboard-page-position",
+  "kind": "keep",
+  "text": "Update the page counter on relative keyboard and drag moves. A whole-pixel scroll can complete without a later view callback.",
+  "at": "2026-12-28T01:24:01.799550+00:00",
+  "rev": "d2ae3c74bd03-dirty",
+  "tests": "Stock stayed at 1 on both renderers at 754 and 764. Fixed 6 of 6. Unit test exercises repeated forward and reverse, callback absent, and single page mode.",
+  "evidence": "inline",
+  "speed": "No opening code changed.",
+  "formats": "Unicode PDF on CPU and software Vulkan, 1060 pixels wide at heights 754, 760 and 764. Nine Page Downs and nine Page Ups returned identical document pixels.",
+  "resources": "No new buffers. Standalone memory and speed unmeasured."
+}
