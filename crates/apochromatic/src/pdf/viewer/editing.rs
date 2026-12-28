@@ -492,6 +492,9 @@ pub enum EditMessage {
     /// typed in.
     TextRun(apochromatic_pdf::rich::RunChange),
     CommitText,
+    /// The shortcut in a comment's card. Unlike [`Self::CommitText`], it
+    /// leaves a card alone that has nothing to save.
+    SaveComment,
     CancelText,
     ChooseDestination(Option<Destination>),
     OpenLocal(usize, String),
@@ -2612,6 +2615,10 @@ impl PdfViewer {
                 Task::none()
             }
             EditMessage::CommitText => self.commit_text(),
+            EditMessage::SaveComment => match &self.edit.text {
+                Some(text) if text.can_save() => self.commit_text(),
+                _ => Task::none(),
+            },
             EditMessage::OpenNote => {
                 if self.edit.text.is_none()
                     && let Some((page, annotation)) = self

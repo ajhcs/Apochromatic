@@ -768,6 +768,31 @@ mod tests {
     }
 
     #[test]
+    fn the_shortcut_saves_a_comment_but_leaves_an_empty_card_open() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("review.pdf");
+        std::fs::write(&path, b"original").unwrap();
+        let open = || Review::in_folder(&path, 1, &folder.path().join("comments")).unwrap();
+        let mut viewer = reader(&[PROSE]);
+        viewer.edit.comments.attach(open());
+        perform(&mut viewer, EditMessage::SaveComment);
+        pin(&mut viewer);
+        perform(
+            &mut viewer,
+            EditMessage::ChooseDestination(Some(Destination::Local)),
+        );
+        for blank in ["", "  "] {
+            type_in(&mut viewer, blank);
+            perform(&mut viewer, EditMessage::SaveComment);
+            assert!(viewer.edit.text.is_some() && open().comments().is_empty());
+        }
+        type_in(&mut viewer, "wording");
+        perform(&mut viewer, EditMessage::SaveComment);
+        assert!(viewer.edit.text.is_none());
+        assert_eq!(open().comments()[0].contents.trim(), "wording");
+    }
+
+    #[test]
     fn stale_review_keeps_the_unsaved_text_and_does_not_fall_back_to_the_pdf() {
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().join("review.pdf");

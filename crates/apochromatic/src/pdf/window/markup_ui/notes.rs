@@ -209,8 +209,10 @@ pub(super) fn note_card<'a>(
             use text_editor::Binding;
             match press.key.as_ref() {
                 Key::Named(Named::Escape) => Some(Binding::Custom(edit(EditMessage::CancelText))),
+                // What was just typed may not have been drawn yet, so whether
+                // there is something to save is not known here.
                 Key::Named(Named::Enter) if press.modifiers.command() => {
-                    can_save.then(|| Binding::Custom(edit(EditMessage::CommitText)))
+                    Some(Binding::Custom(edit(EditMessage::SaveComment)))
                 }
                 _ => Binding::from_key_press(press),
             }

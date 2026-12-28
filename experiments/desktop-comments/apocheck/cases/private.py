@@ -53,7 +53,6 @@ def raised(v):
 def comment(t, v, path, at, *texts):
     """One more comment in the PDF, saved."""
     sv.pdf_comment(v, at, texts[-1], first=len(texts) == 1)
-    v.settle()      # Ctrl+Enter does nothing until the card has been drawn with its text
     v.save()
     wait_for(lambda: sorted(c for _, c in (t.annotations(path) or [[]])[0]) == sorted(texts), f'{texts} in {path.name}')
     v.no_card()

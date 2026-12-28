@@ -6,6 +6,7 @@ with (fit width at 1060x760), which SCALE and ORIGIN describe.
 """
 import fcntl
 import re
+import signal
 
 from .. import outline
 from ..core import *
@@ -564,6 +565,31 @@ def quit_after_save(t):
     close_race(t, 'q')
 
 
+def save_in_a_stall(t):
+    """Text and Ctrl+Enter that reach a window together, as after a stall, save the comment. An empty card stays."""
+    from . import saving as sv
+    with t.view() as v:
+        for n, text in enumerate(('one', 'more')):
+            v.comment_tool()
+            v.click(*(sv.SECOND, (420, 560))[n])
+            v.choose('pdf') if n == 0 else v.card()
+            v.save()
+            v.settle()
+            check(find_cards(v.grab()), 'Ctrl+Enter closed an empty card')
+            v.app.send_signal(signal.SIGSTOP)
+            try:
+                v.type(text)
+                v.save()
+                time.sleep(.2)
+            finally:
+                v.app.send_signal(signal.SIGCONT)
+            v.no_card()
+            t.wait_annotations(lambda rows: sorted(c for _, c in rows[0]) == sorted(('one', 'more')[:n + 1]),
+                               f'{text} in the PDF')
+            v.settle()
+        v.snap('saved')
+
+
 CASES = [
     ('cancel-armed', cancel_armed),
     ('cancel-chooser', cancel_chooser),
@@ -585,4 +611,5 @@ CASES = [
     ('undo-redo-all-pages', undo_all_pages),
     ('save-then-close-window', close_window_after_save),
     ('save-then-quit', quit_after_save),
+    ('save-in-a-stall', save_in_a_stall),
 ]
