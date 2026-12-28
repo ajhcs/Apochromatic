@@ -25,9 +25,11 @@ pub enum Error {
     Closed,
     /// The document was saved, but the saved file does not open.
     SavedUnreadable,
-    /// Another program wrote into the open file, and what can be saved now
-    /// lacks the edits.
+    /// Another program changed the file before anything was edited, so the
+    /// version on screen is not to be had any more.
     Overwritten,
+    /// There is no room for the private copy that edits are based on.
+    Unprotected(String),
     /// Writing the file failed.
     Write(String),
 }
@@ -45,8 +47,9 @@ impl std::fmt::Display for Error {
             Self::CropOutsidePage => formatter.write_str("the crop area is outside the page"),
             Self::Closed => formatter.write_str("document closed"),
             Self::SavedUnreadable => formatter.write_str("the saved document no longer opens"),
-            Self::Overwritten => {
-                formatter.write_str("another program wrote over the document while it was open")
+            Self::Overwritten => formatter.write_str("another program changed the document"),
+            Self::Unprotected(detail) => {
+                write!(formatter, "cannot make a private copy to edit: {detail}")
             }
             Self::Write(message) => formatter.write_str(message),
         }
@@ -57,20 +60,13 @@ impl std::error::Error for Error {}
 
 pub type Result<T> = std::result::Result<T, Error>;
 
-/// Whether another program wrote into an open file, as opposed to replacing
-/// it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Base {
-    Untouched,
-    /// Something was added, or changed without moving the rest.
-    Continued,
-    /// It is not the file any more that the document was read from.
-    Lost,
-}
-
 /// Creates documents. Shared between threads.
 pub trait Engine: Send + Sync + 'static {
     fn open(&self, path: &Path) -> Result<Box<dyn Document>>;
+    /// Opens a private copy of a PDF, whatever its name.
+    fn open_copy(&self, path: &Path) -> Result<Box<dyn Document>> {
+        self.open(path)
+    }
     /// Opens what [`Document::save`] returned.
     fn open_bytes(&self, bytes: &[u8]) -> Result<Box<dyn Document>>;
 }
@@ -190,10 +186,14 @@ pub trait Document {
     fn is_sound(&self) -> bool {
         true
     }
-    /// What became of the open file. Does not read the document, which can
-    /// lose its edits when the file no longer fits it.
-    fn base(&self) -> Base {
-        Base::Untouched
+    /// Whether it goes on reading from the file it was opened from, so a
+    /// change of that file would show in the document.
+    fn reads_file(&self) -> bool {
+        false
+    }
+    /// The file's contents, once, if opening it read all of them.
+    fn take_source(&mut self) -> Option<Vec<u8>> {
+        None
     }
 
     /// Turns a page clockwise by `quarter_turns` quarter turns.

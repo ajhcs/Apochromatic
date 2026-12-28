@@ -241,6 +241,7 @@ version = "2.8.0"
 dependencies = [
  "apochromatic-fonts",
  "apochromatic-office",
+ "apochromatic-store",
  "djvu-rs",
  "encoding-index-japanese",
  "flate2",
@@ -281,6 +282,7 @@ dependencies = [
 name = "apochromatic-store"
 version = "2.8.0"
 dependencies = [
+ "libc",
  "serde",
  "tempfile",
  "toml 1.1.6+spec-1.1.0",

@@ -3,19 +3,22 @@
 //! displays into bitmaps and text layouts. Results arrive as futures.
 
 use std::cmp::Reverse;
-use std::collections::{BTreeMap, BTreeSet, BinaryHeap, HashMap, VecDeque};
+use std::collections::{BinaryHeap, HashMap, VecDeque};
+use std::io::Write;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
+use apochromatic_store::atomic::Original;
+use apochromatic_store::private::PrivateFile;
 use futures_channel::{mpsc as stream, oneshot};
 
 use crate::annotation::{Annotation, Field, Removed, StampContent};
 use crate::engine::{
-    Base, Bitmap, CropBox, Document, Engine, Error, ExportOptions, Form, Growth, Lifted, Link,
-    Metadata, OutlineItem, PageDisplay, RemovedPage, Result, SearchHit,
+    Bitmap, CropBox, Document, Engine, Error, ExportOptions, Form, Growth, Lifted, Link, Metadata,
+    OutlineItem, PageDisplay, RemovedPage, Result, SearchHit,
 };
 use crate::geometry::{PixelRect, Quad, Rect, Size};
 use crate::reading::PageText;
@@ -452,6 +455,7 @@ pub struct PageMarkup {
 enum Request {
     Markup(usize, oneshot::Sender<Result<PageMarkup>>),
     AllAnnotations(oneshot::Sender<Result<DocumentAnnotations>>),
+    Secure(oneshot::Sender<Result<()>>),
     Edit(usize, Box<Edit>, oneshot::Sender<Result<Edited>>),
     Comments(CommentAction, CommentTargets, oneshot::Sender<Result<()>>),
     Save(Writer, Confirm, oneshot::Sender<Result<()>>),
@@ -486,6 +490,7 @@ enum Request {
 #[derive(Clone)]
 pub struct DocumentHandle {
     requests: mpsc::Sender<Request>,
+    original: Arc<Mutex<Original>>,
 }
 
 impl std::fmt::Debug for DocumentHandle {
@@ -502,6 +507,8 @@ impl DocumentHandle {
     ) -> (Self, oneshot::Receiver<Result<Opened>>) {
         let (requests, receiver) = mpsc::channel();
         let (opened_sender, opened) = oneshot::channel();
+        let original = Arc::new(Mutex::new(Original::default()));
+        let known = Arc::clone(&original);
         let name = path
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
@@ -509,14 +516,20 @@ impl DocumentHandle {
         std::thread::Builder::new()
             .name(format!("doc-{name}"))
             .spawn(move || {
+                *lock(&known) = Original::of(&path);
                 let document = match engine.open(&path) {
-                    Ok(document) => document,
+                    Ok(mut document) => {
+                        if let Some(contents) = document.take_source() {
+                            lock(&known).read(contents);
+                        }
+                        document
+                    }
                     Err(error) => {
                         let _ = opened_sender.send(Err(error));
                         return;
                     }
                 };
-                let mut thread = DocumentThread::new(document, engine, path);
+                let mut thread = DocumentThread::new(document, engine, path, known);
                 let _ = opened_sender.send(if thread.document.needs_password() {
                     Ok(Opened::NeedsPassword)
                 } else {
@@ -525,7 +538,12 @@ impl DocumentHandle {
                 thread.run(receiver);
             })
             .expect("spawn document thread");
-        (Self { requests }, opened)
+        (Self { requests, original }, opened)
+    }
+
+    /// The version of the file that was opened, or written since.
+    pub fn original(&self) -> Arc<Mutex<Original>> {
+        Arc::clone(&self.original)
     }
 
     fn request<T>(&self, make: impl FnOnce(oneshot::Sender<T>) -> Request) -> oneshot::Receiver<T> {
@@ -576,6 +594,12 @@ impl DocumentHandle {
         self.request(Request::AllAnnotations)
     }
 
+    /// Gets ready for edits, which takes a private copy of the document. The
+    /// first edit does so too, but by then something may have been typed.
+    pub fn secure(&self) -> oneshot::Receiver<Result<()>> {
+        self.request(Request::Secure)
+    }
+
     /// Applies an edit and re-parses the page.
     pub fn edit(&self, page: usize, edit: Edit) -> oneshot::Receiver<Result<Edited>> {
         self.request(|sender| Request::Edit(page, Box::new(edit), sender))
@@ -590,15 +614,15 @@ impl DocumentHandle {
         self.request(|sender| Request::Comments(action, targets, sender))
     }
 
-    /// Saves every edit so far: `write` puts the bytes in place, then the
-    /// document is opened again from its file, so later saves build on
-    /// what is on disk.
+    /// Saves every edit so far: `write` puts the bytes in place. The
+    /// document goes on from a private copy of them, for later saves to
+    /// build on.
     pub fn save(&self, write: Writer) -> oneshot::Receiver<Result<()>> {
         self.save_confirmed(write, Box::new(|| true))
     }
 
     /// Like `save`, for a file other programs may replace: `confirm` is
-    /// asked once the document is open again. If it is another version by
+    /// asked right after. If it is another version by
     /// then, the save failed and the edits wait as after a failed write.
     pub fn save_confirmed(&self, write: Writer, confirm: Confirm) -> oneshot::Receiver<Result<()>> {
         self.request(|sender| Request::Save(write, confirm, sender))
@@ -718,18 +742,17 @@ struct Watcher {
     told: Option<Instant>,
 }
 
-/// What the output of a save was made from: whether it adds to a file that
-/// was sound, and what became of that file.
-#[derive(Clone, Copy)]
-struct Made {
-    sound: bool,
-    base: Base,
+fn lock(original: &Mutex<Original>) -> MutexGuard<'_, Original> {
+    original.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 struct DocumentThread {
     document: Box<dyn Document>,
     engine: Arc<dyn Engine>,
     path: PathBuf,
+    original: Arc<Mutex<Original>>,
+    /// What `document` reads from once it has been edited.
+    base: Option<PrivateFile>,
     /// The password that unlocked the document, to open it again.
     password: Option<String>,
     /// The document as last saved, if writing it failed.
@@ -737,13 +760,6 @@ struct DocumentThread {
     /// The document as last saved does not open. `document` is no longer
     /// what a save can build on, so nothing more is changed or written.
     unreadable: bool,
-    /// The annotations of pages with unsaved edits. `document` can lose
-    /// them when another program writes into the file it reads from.
-    edited: BTreeMap<usize, Vec<Annotation>>,
-    /// The page and id of each annotation those edits were about.
-    touched: BTreeSet<(usize, String)>,
-    /// Pages came, went or changed places since the last save.
-    moved: bool,
     displays: HashMap<usize, Arc<dyn PageDisplay>>,
     recent: VecDeque<usize>,
     search: Option<ActiveSearch>,
@@ -758,7 +774,12 @@ struct DocumentThread {
 }
 
 impl DocumentThread {
-    fn new(document: Box<dyn Document>, engine: Arc<dyn Engine>, path: PathBuf) -> Self {
+    fn new(
+        document: Box<dyn Document>,
+        engine: Arc<dyn Engine>,
+        path: PathBuf,
+        original: Arc<Mutex<Original>>,
+    ) -> Self {
         Self {
             growing: document.read_only(),
             changed: Vec::new(),
@@ -766,12 +787,11 @@ impl DocumentThread {
             document,
             engine,
             path,
+            original,
+            base: None,
             password: None,
             unwritten: None,
             unreadable: false,
-            edited: BTreeMap::new(),
-            touched: BTreeSet::new(),
-            moved: false,
             displays: HashMap::new(),
             recent: VecDeque::new(),
             search: None,
@@ -814,14 +834,6 @@ impl DocumentThread {
     }
 
     fn markup(&self, page: usize) -> Result<PageMarkup> {
-        if self.is_lost()
-            && let Some(annotations) = self.edited.get(&page)
-        {
-            return Ok(PageMarkup {
-                annotations: annotations.clone(),
-                fields: self.document.fields(page).unwrap_or_default(),
-            });
-        }
         Ok(PageMarkup {
             annotations: self.document.annotations(page)?,
             fields: self.document.fields(page)?,
@@ -830,11 +842,6 @@ impl DocumentThread {
 
     fn edit(&mut self, page: usize, edit: Edit) -> Result<Edited> {
         self.editable()?;
-        let touched = match &edit {
-            Edit::Add(annotation, _) | Edit::Update(annotation, _) => Some(annotation.id.clone()),
-            Edit::Remove(id) => Some(id.clone()),
-            Edit::Restore(_) | Edit::SetField { .. } => None,
-        };
         let mut removed = None;
         match &edit {
             Edit::Add(annotation, content) => {
@@ -857,8 +864,6 @@ impl DocumentThread {
             annotations,
             fields,
         } = self.markup(page)?;
-        self.edited.insert(page, annotations.clone());
-        self.touched.extend(touched.map(|id| (page, id)));
         Ok(Edited {
             page,
             display,
@@ -899,169 +904,117 @@ impl DocumentThread {
                 return Err(error);
             }
         }
-        for (page, mark) in targets {
-            self.touched.insert((*page, mark.id.clone()));
-            if let Ok(annotations) = self.document.annotations(*page) {
-                self.edited.insert(*page, annotations);
-            }
-        }
         Ok(())
     }
 
-    /// MuPDF's incremental saves assume the output is appended to the file
-    /// it opened, so after writing, reopen from that file. A failed write
-    /// has no such file, and MuPDF counts the changes as saved all the same.
-    /// Keep the output for the next save and go on from it, or that save
-    /// would write nothing or a damaged file.
-    fn save(&mut self, write: Writer, confirm: Confirm) -> Result<()> {
-        if !self.unreadable && self.unwritten.is_none() && !self.has_edits() {
+    /// Gives `document` a file of its own to read from before anything in it
+    /// changes. MuPDF reads as it goes and builds each save on what it read,
+    /// and other programs may write into the file on disk at any time.
+    fn secure(&mut self) -> Result<()> {
+        if self.base.is_some() || !self.document.reads_file() {
             return Ok(());
         }
-        self.editable()?;
-        let (bytes, made) = if self.document.has_changes() {
-            let (bytes, made) = self.output()?;
-            (bytes, Some(made))
-        } else if let Some(bytes) = self.unwritten.take() {
-            (bytes, None)
-        } else {
-            return Ok(());
+        let mut original = lock(&self.original);
+        let base = original.private_copy(&self.path);
+        let base = base.map_err(|error| match original.changed() {
+            Some(_) => Error::Overwritten,
+            None => Error::Unprotected(error.to_string()),
+        })?;
+        drop(original);
+        let document = self.engine.open_copy(base.path())?;
+        self.document = self.unlocked(document)?;
+        self.base = Some(base);
+        // These may still read from the file on disk.
+        self.displays.clear();
+        self.recent.clear();
+        Ok(())
+    }
+
+    /// Goes on from what a save made, which the next save has to build on:
+    /// MuPDF counts the changes as saved whether or not they get written.
+    /// `added` tells that the base is still what `bytes` start with.
+    fn go_on_from(&mut self, bytes: &[u8], added: bool) -> Result<()> {
+        // A new file when nothing of the old may stay, as after redacting.
+        let renewed = match &mut self.base {
+            Some(base) if added => {
+                let length = usize::try_from(base.len()).unwrap_or(usize::MAX);
+                bytes.get(length..).is_some_and(|new| {
+                    debug_assert!(base.read().is_ok_and(|old| bytes.starts_with(&old)));
+                    base.append(new).is_ok()
+                })
+            }
+            Some(base) => PrivateFile::new(&self.path, |file| file.write_all(bytes))
+                .map(|new| *base = new)
+                .is_ok(),
+            None => false,
         };
-        if let Err(error) = write(&bytes) {
-            self.keep(bytes, made)?;
-            return Err(Error::Write(error));
-        }
-        let reopened = self.engine.open(&self.path);
-        let reopened = reopened.and_then(|document| self.unlocked(document));
-        if !confirm() {
-            self.keep(bytes, made)?;
-            return Err(Error::Write("the file was replaced".into()));
-        }
-        self.unwritten = None;
-        match reopened {
+        let copy = self.base.as_ref().filter(|_| renewed);
+        let copy = copy.and_then(|base| self.engine.open_copy(base.path()).ok());
+        // Without the room for a file there is still memory.
+        let in_memory = copy.is_none();
+        let document = match copy {
+            Some(document) => Ok(document),
+            None => self.engine.open_bytes(bytes),
+        };
+        match document.and_then(|document| self.unlocked(document)) {
             Ok(document) => {
                 self.document = document;
-                self.edited.clear();
-                self.touched.clear();
-                self.moved = false;
+                if in_memory {
+                    self.base = None;
+                }
                 Ok(())
             }
             Err(_) => {
-                self.unwritten = Some(bytes);
                 self.unreadable = true;
                 Err(Error::SavedUnreadable)
             }
         }
+    }
+
+    fn save(&mut self, write: Writer, confirm: Confirm) -> Result<()> {
+        if self.unreadable {
+            return Err(Error::SavedUnreadable);
+        }
+        let changes = self.document.has_changes();
+        let added = self.document.is_sound();
+        let bytes = if changes {
+            self.document.save()?
+        } else if let Some(bytes) = self.unwritten.take() {
+            bytes
+        } else {
+            return Ok(());
+        };
+        // What does not open again never replaces the file.
+        if changes && let Err(error) = self.go_on_from(&bytes, added) {
+            self.unwritten = Some(bytes);
+            return Err(error);
+        }
+        let written = write(&bytes).and_then(|()| {
+            let same = confirm();
+            same.then_some(()).ok_or("the file was replaced".into())
+        });
+        self.unwritten = written.is_err().then_some(bytes);
+        written.map_err(Error::Write)
     }
 
     fn save_copy(&mut self, write: Writer) -> Result<()> {
         if !self.unreadable && (self.unwritten.is_none() || self.document.has_changes()) {
-            self.editable()?;
-            let (bytes, made) = self.output()?;
+            self.secure()?;
+            let added = self.document.is_sound();
+            let bytes = self.document.save()?;
             // What does not open is still worth a copy.
-            let _ = self.keep(bytes, Some(made));
+            let _ = self.go_on_from(&bytes, added);
+            self.unwritten = Some(bytes);
         }
-        let bytes = self.unwritten.as_deref().ok_or(Error::Overwritten)?;
+        let bytes = self.unwritten.as_deref().ok_or(Error::SavedUnreadable)?;
         write(bytes).map_err(Error::Write)
     }
 
-    fn output(&mut self) -> Result<(Vec<u8>, Made)> {
-        let sound = self.document.is_sound();
-        let saved = self.document.save();
-        match (saved, self.document.base()) {
-            (_, Base::Lost) | (Err(_), Base::Continued) => Err(self.lose()),
-            (saved, base) => Ok((saved?, Made { sound, base })),
-        }
-    }
-
-    /// Goes on from what could not be written. MuPDF reads the open file as
-    /// it needs it. If another program wrote into that same file, the output
-    /// may lack the edits or mix both versions.
-    fn keep(&mut self, bytes: Vec<u8>, made: Option<Made>) -> Result<()> {
-        let reopened = self.engine.open_bytes(&bytes);
-        let reopened = reopened.and_then(|document| self.unlocked(document));
-        if let Ok(document) = &reopened
-            && made.is_some_and(|made| !self.is_whole(document.as_ref(), made))
-        {
-            return Err(self.lose());
-        }
-        self.unwritten = Some(bytes);
-        match reopened {
-            Ok(document) => {
-                self.document = document;
-                Ok(())
-            }
-            Err(_) => {
-                self.unreadable = true;
-                Err(Error::SavedUnreadable)
-            }
-        }
-    }
-
-    /// Whether `other`, opened from the output, has the edits and the pages
-    /// they were made on.
-    fn is_whole(&self, other: &dyn Document, Made { sound, base }: Made) -> bool {
-        // Only what was edited here: other marks may have changed outside. A
-        // document that is written anew may name them differently.
-        let edits = !sound
-            || self.edited.iter().all(|(page, marks)| {
-                let Ok(found) = other.annotations(*page) else {
-                    return false;
-                };
-                let ids = self.touched.iter().filter(|(at, _)| at == page);
-                ids.map(|(_, id)| id).all(|id| {
-                    let contents = |marks: &[Annotation]| {
-                        let mark = marks.iter().find(|mark| mark.id == *id);
-                        mark.map(|mark| mark.contents.clone())
-                    };
-                    contents(&found) == contents(marks)
-                })
-            });
-        let count = other.page_count();
-        // MuPDF repairs a file when it first meets a broken part, so this
-        // looks at the pages before it asks.
-        edits
-            && count == self.document.page_count()
-            && match base {
-                Base::Untouched => !sound || other.is_sound(),
-                Base::Continued => {
-                    sound
-                        && (0..count.unwrap_or(0)).all(|page| other.annotations(page).is_ok())
-                        && other.is_sound()
-                }
-                Base::Lost => false,
-            }
-    }
-
-    fn has_edits(&self) -> bool {
-        self.moved || !self.edited.is_empty() || self.document.has_changes()
-    }
-
-    /// Nothing can be saved any more. Only `edited` still has the edits.
-    fn lose(&mut self) -> Error {
-        self.unwritten = None;
-        self.unreadable = true;
-        Error::Overwritten
-    }
-
-    fn is_lost(&self) -> bool {
-        self.unreadable && self.unwritten.is_none()
-    }
-
     fn editable(&mut self) -> Result<()> {
-        if self.is_lost() {
-            return Err(Error::Overwritten);
-        }
         if self.unreadable {
             return Err(Error::SavedUnreadable);
         }
-        if self.document.base() == Base::Lost {
-            return Err(if self.has_edits() {
-                self.lose()
-            } else {
-                Error::Overwritten
-            });
-        }
-        Ok(())
+        self.secure()
     }
 
     fn unlocked(&self, mut document: Box<dyn Document>) -> Result<Box<dyn Document>> {
@@ -1076,11 +1029,6 @@ impl DocumentThread {
     fn page_edit(&mut self, edit: PageEdit) -> Result<Restructured> {
         self.editable()?;
         // Page numbers change, so nothing cached by number holds.
-        if !matches!(edit, PageEdit::Rotate { .. }) {
-            self.edited.clear();
-            self.touched.clear();
-            self.moved = true;
-        }
         self.prefetch = None;
         self.displays.clear();
         self.recent.clear();
@@ -1333,11 +1281,6 @@ impl DocumentThread {
             Request::Markup(page, reply) => {
                 let _ = reply.send(self.markup(page));
             }
-            Request::AllAnnotations(reply) if self.is_lost() => {
-                let pages = self.edited.iter();
-                let pages = pages.map(|(page, marks)| (*page, marks.clone()));
-                let _ = reply.send(Ok(pages.collect()));
-            }
             Request::AllAnnotations(reply) => {
                 let result = self.document.page_count().and_then(|count| {
                     let mut pages = Vec::new();
@@ -1350,6 +1293,9 @@ impl DocumentThread {
                     Ok(pages)
                 });
                 let _ = reply.send(result);
+            }
+            Request::Secure(reply) => {
+                let _ = reply.send(self.editable());
             }
             Request::Edit(page, edit, reply) => {
                 let _ = reply.send(self.edit(page, *edit));

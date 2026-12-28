@@ -254,7 +254,6 @@ pdf-conflict-title = Your edits are not saved
 pdf-conflict-changed = Another program changed this PDF. Apochromatic left that version as it is. Save your edits in a separate copy in the same folder.
 pdf-conflict-missing = This PDF was moved or deleted. Save your edits in a separate copy in the folder it was in.
 pdf-conflict-unreadable = Apochromatic could not open the PDF it made with your edits, so it stopped saving to this file. A separate copy keeps the edits, but it may need repair.
-pdf-conflict-overwritten = Another program wrote over this PDF while it was open, so a copy with your edits cannot be made. To keep your comments, cancel and use Copy marks before you close the window.
 # Shown after the dialog was put off.
 pdf-conflict-waiting = Your edits are not saved. Close the window to save them in a copy.
 pdf-save-copy = Save a Copy
@@ -1049,7 +1048,8 @@ error-pdf-no-pages = no pages to extract
 error-pdf-crop-outside = the crop area is outside the page
 error-pdf-closed = document closed
 error-pdf-saved-unreadable = the saved document no longer opens
-error-pdf-overwritten = another program wrote over the document while it was open
+error-pdf-overwritten = Another program changed this PDF after you opened it. Its version was left alone. Copy anything you typed, press Escape and open the file again.
+error-pdf-unprotected = Apochromatic needs a private copy of the PDF while you edit and could not make one ({ $detail }). Free some disk space and try again.
 error-image-read = cannot read the file: { $detail }
 error-image-invalid = the image is damaged or invalid: { $detail }
 # $library is a program name, such as libheif.

@@ -59,18 +59,6 @@ pub enum Conflict {
     Missing,
     /// What a save made does not open.
     Unreadable,
-    /// The file was written into, and the edits are only in the window.
-    Overwritten,
-}
-
-impl Conflict {
-    /// Shown while the dialog is put off.
-    fn reminder(self) -> String {
-        match self {
-            Self::Overwritten => crate::fl!("pdf-conflict-overwritten"),
-            _ => crate::fl!("pdf-conflict-waiting"),
-        }
-    }
 }
 
 impl From<Changed> for Conflict {
@@ -122,7 +110,7 @@ fn write_document(
         && let Some(store) = apochromatic_store::versions::VersionStore::default_location()
     {
         store
-            .keep(path)
+            .keep_if(path, || original.check(path))
             .map_err(|error| crate::fl!("pdf-keep-original-failed", error = error.to_string()))?;
     }
     original
@@ -486,8 +474,8 @@ impl PdfWindow {
     }
 
     pub fn open(path: PathBuf) -> (Self, Task<Message>) {
-        let original = Arc::new(Mutex::new(Original::of(&path)));
         let (handle, opened) = DocumentHandle::open(engine(), path.clone());
+        let original = handle.original();
         let window = Self {
             path,
             state: State::Opening(handle),
@@ -1110,9 +1098,6 @@ impl PdfWindow {
                             apochromatic_pdf::engine::Error::SavedUnreadable => {
                                 Some(Conflict::Unreadable)
                             }
-                            apochromatic_pdf::engine::Error::Overwritten => {
-                                Some(Conflict::Overwritten)
-                            }
                             _ => lock(&original).changed().map(Conflict::from),
                         },
                     }),
@@ -1131,7 +1116,7 @@ impl PdfWindow {
         let State::Ready(viewer) = &self.state else {
             return Task::none();
         };
-        if self.copying || matches!(self.conflict, None | Some(Conflict::Overwritten)) {
+        if self.copying || self.conflict.is_none() {
             return Task::none();
         }
         // The copy has to have everything, and this window closes after it.
@@ -1418,9 +1403,9 @@ impl PdfWindow {
                     self.saved_generation = self.save_generation;
                 } else {
                     self.waiting_to_close = None;
-                    if let Some(conflict) = conflict {
+                    if conflict.is_some() {
                         self.conflict_seen = true;
-                        self.notice = Some(conflict.reminder());
+                        self.notice = Some(crate::fl!("pdf-conflict-waiting"));
                     }
                 }
                 Task::none()
@@ -1450,7 +1435,7 @@ impl PdfWindow {
                         if self.waiting_to_close.is_some() || !self.conflict_seen {
                             self.conflict = Some(conflict);
                         } else {
-                            self.notice = Some(conflict.reminder());
+                            self.notice = Some(crate::fl!("pdf-conflict-waiting"));
                         }
                     }
                     Err(SaveError { reason: error, .. }) => {
@@ -2256,7 +2241,6 @@ impl PdfWindow {
             Conflict::Changed => crate::fl!("pdf-conflict-changed"),
             Conflict::Missing => crate::fl!("pdf-conflict-missing"),
             Conflict::Unreadable => crate::fl!("pdf-conflict-unreadable"),
-            Conflict::Overwritten => crate::fl!("pdf-conflict-overwritten"),
         };
         if let Some(error) = &self.copy_error {
             reason = format!("{reason}\n\n{error}");
@@ -2266,9 +2250,8 @@ impl PdfWindow {
                 .on_press_maybe((!self.copying).then_some(message))
                 .into()
         };
-        let copies = conflict != Conflict::Overwritten;
         let mut choices = vec![choice(
-            if copies { Kind::Outlined } else { Kind::Filled },
+            Kind::Outlined,
             crate::fl!("common-cancel"),
             Message::DiscardChanges(false),
         )];
@@ -2279,13 +2262,11 @@ impl PdfWindow {
                 Message::DiscardChanges(true),
             ));
         }
-        if copies {
-            choices.push(choice(
-                Kind::Filled,
-                crate::fl!("pdf-save-copy"),
-                Message::SaveCopy,
-            ));
-        }
+        choices.push(choice(
+            Kind::Filled,
+            crate::fl!("pdf-save-copy"),
+            Message::SaveCopy,
+        ));
         component::dialog(
             base,
             Some(Icon::EditDocument),
@@ -3497,19 +3478,22 @@ mod tests {
     }
 
     #[test]
-    fn an_overwritten_file_offers_no_copy_and_keeps_the_window() {
+    fn what_was_typed_comes_back_when_the_document_refuses_it() {
         let mut window = text_window();
-        window.save_generation = 1;
+        choose_comment(&mut window);
+        let _ = window.update(Message::Edit(EditMessage::ChooseDestination(Some(
+            crate::pdf::viewer::editing::Destination::Pdf,
+        ))));
         for _ in 0..2 {
-            assert!(window.before_close(false).is_some());
-            let error = failure(Some(Conflict::Overwritten));
-            let _ = window.update(Message::Saved(1, Err(error)));
-            assert_eq!(window.update(Message::SaveCopy).units(), 0);
-            assert!(!window.copying && window.resume_close().is_none());
-            let _ = window.update(Message::DiscardChanges(false));
-            assert!(window.notice.is_some() && window.resume_close().is_none());
-            assert!(window.saved_generation < 1);
+            let refused = PdfMessage::Secured(Err("changed".into()));
+            let _ = window.update(Message::Viewer(refused));
+            assert!(window.notice.take().is_some());
+            let State::Ready(viewer) = &window.state else {
+                unreachable!()
+            };
+            assert!(viewer.edit.text.is_some(), "the draft stays");
         }
+        assert!(window.save_generation == 0);
     }
 
     #[test]

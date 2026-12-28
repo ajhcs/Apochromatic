@@ -5,7 +5,10 @@ use std::hash::{DefaultHasher, Hasher};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::thread::JoinHandle;
 use std::time::{Duration, SystemTime};
+
+use crate::private::PrivateFile;
 
 static TEMP_COUNTER: AtomicU32 = AtomicU32::new(0);
 
@@ -26,7 +29,25 @@ fn replace_contents(path: &Path, contents: &[u8], private: bool) -> io::Result<(
     sync_folder(parent(path))
 }
 
-fn parent(path: &Path) -> &Path {
+/// Copies `from` to `path` without holding it in memory. The copy only
+/// appears if `verify` agrees once it is made.
+pub(crate) fn copy(
+    from: &Path,
+    path: &Path,
+    verify: impl FnOnce() -> io::Result<()>,
+) -> io::Result<u64> {
+    let mut size = 0;
+    let staged = Staged::filled(path, false, |file| {
+        size = io::copy(&mut File::open(from)?, file)?;
+        Ok(())
+    })?;
+    verify()?;
+    staged.place(path)?;
+    sync_folder(parent(path))?;
+    Ok(size)
+}
+
+pub(crate) fn parent(path: &Path) -> &Path {
     path.parent()
         .filter(|parent| !parent.as_os_str().is_empty())
         .unwrap_or(Path::new("."))
@@ -41,6 +62,14 @@ struct Staged {
 
 impl Staged {
     fn new(path: &Path, contents: &[u8], private: bool) -> io::Result<Self> {
+        Self::filled(path, private, |file| file.write_all(contents))
+    }
+
+    fn filled(
+        path: &Path,
+        private: bool,
+        fill: impl FnOnce(&mut File) -> io::Result<()>,
+    ) -> io::Result<Self> {
         let existing_mode = if private && cfg!(unix) {
             None
         } else {
@@ -56,7 +85,7 @@ impl Staged {
         // Only remove a temporary file if we created it.
         let mut file = options.open(&temp)?;
         let written = (|| {
-            file.write_all(contents)?;
+            fill(&mut file)?;
             if let Some(permissions) = existing_mode {
                 file.set_permissions(permissions)?;
             }
@@ -109,6 +138,9 @@ struct Stamp {
     modified: Option<SystemTime>,
     #[cfg(unix)]
     status: (u64, u64, i64, i64),
+    /// Links, mode and owner. A change of these changes the status time too.
+    #[cfg(unix)]
+    about: (u64, u32, u32, u32),
 }
 
 impl Stamp {
@@ -125,6 +157,13 @@ impl Stamp {
                 metadata.ino(),
                 metadata.ctime(),
                 metadata.ctime_nsec(),
+            ),
+            #[cfg(unix)]
+            about: (
+                metadata.nlink(),
+                metadata.mode(),
+                metadata.uid(),
+                metadata.gid(),
             ),
         }
     }
@@ -161,9 +200,14 @@ pub enum Changed {
 
 /// The version of a file that edits are based on, so that they never
 /// replace a version another program saved meanwhile.
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct Original {
+    /// Open since before the document was read, so it is the same file even
+    /// if another takes its name. Windows would not replace an open file.
+    file: Option<File>,
     stamp: Option<Stamp>,
+    /// The sum of what was read, once it is known.
+    reading: Option<JoinHandle<u64>>,
     /// Of contents written here. Programs that only touch the metadata of
     /// what they synchronize do not count as a change then.
     sum: Option<u64>,
@@ -176,17 +220,82 @@ impl Original {
     /// Call before reading the file: what replaces it in between then
     /// counts as a change. Waits a moment if the file changed just now.
     pub fn of(path: &Path) -> Self {
-        let mut stamp = Stamp::of(path).ok();
+        let file = if cfg!(windows) {
+            None
+        } else {
+            File::open(path).ok()
+        };
+        let look = || match &file {
+            Some(file) => file.metadata().map(|metadata| Stamp::new(&metadata)).ok(),
+            None => Stamp::of(path).ok(),
+        };
+        let mut stamp = look();
         if let Some(left) = stamp.as_ref().and_then(Stamp::unsettled) {
             std::thread::sleep(left);
-            stamp = Stamp::of(path).ok();
+            stamp = look();
         }
         Self {
+            file,
             stamp,
-            sum: None,
-            settled: true,
-            changed: None,
+            settled: cfg!(unix),
+            ..Self::default()
         }
+    }
+
+    /// Takes what was read from the file, where times cannot tell versions
+    /// apart. Its sum is worked out aside.
+    pub fn read(&mut self, contents: Vec<u8>) {
+        self.reading = Some(std::thread::spawn(move || checksum(&contents)));
+    }
+
+    /// A copy nobody else can change, or nothing if the file no longer has
+    /// this version. It may have lost its name since.
+    pub fn private_copy(&mut self, path: &Path) -> io::Result<PrivateFile> {
+        self.private_copy_after(path, || {})
+    }
+
+    fn private_copy_after(
+        &mut self,
+        path: &Path,
+        copied: impl FnOnce(),
+    ) -> io::Result<PrivateFile> {
+        self.changed = None;
+        self.holds(path)?;
+        let file = self.file.as_ref();
+        let copy = PrivateFile::new(path, |to| {
+            let mut from = file.ok_or(io::ErrorKind::NotFound)?;
+            io::Seek::rewind(&mut from)?;
+            io::copy(&mut from, to).map(|_| ())
+        });
+        copied();
+        // First, as a change may be why copying failed.
+        self.holds(path)?;
+        copy
+    }
+
+    /// Fails if the open file may have other contents by now. The time of
+    /// the last status change alone does not say so, but without another
+    /// reason for it somebody may have set the other times back.
+    fn holds(&mut self, path: &Path) -> io::Result<()> {
+        let same = (self.file.as_ref().zip(self.stamp.as_ref())).is_some_and(|(file, known)| {
+            let Ok(now) = file.metadata().map(|metadata| Stamp::new(&metadata)) else {
+                return false;
+            };
+            let contents = (now.regular, now.size, now.modified)
+                == (known.regular, known.size, known.modified);
+            #[cfg(unix)]
+            let contents = contents && {
+                let place = |stamp: &Stamp| (stamp.status.0, stamp.status.1);
+                let named = Stamp::of(path).is_ok_and(|there| place(&there) == place(known));
+                now.status == known.status || now.about != known.about || !named
+            };
+            contents
+        });
+        if same {
+            return Ok(());
+        }
+        self.changed = Some(Changed::Modified);
+        Err(io::Error::other("another program changed the file"))
     }
 
     /// What the last check found.
@@ -210,7 +319,10 @@ impl Original {
         if self.settled && known == Some(&now) {
             return Ok(());
         }
-        let settled = now.unsettled().is_none();
+        if let Some(reading) = self.reading.take() {
+            self.sum = reading.join().ok();
+        }
+        let settled = cfg!(unix) && now.unsettled().is_none();
         if self.sum.is_some()
             && now.regular
             && known.is_some_and(|known| known.size == now.size)
@@ -246,7 +358,9 @@ impl Original {
         self.check(path)?;
         self.stamp = Some(new.place(path)?);
         self.sum = Some(sum);
+        self.reading = None;
         self.settled = false;
+        self.file = None;
         sync_folder(parent(path))
     }
 }
@@ -347,7 +461,7 @@ fn sync_folder(_folder: &Path) -> io::Result<()> {
     Ok(())
 }
 
-fn temp_sibling(path: &Path) -> PathBuf {
+pub(crate) fn temp_sibling(path: &Path) -> PathBuf {
     let name = path
         .file_name()
         .map(|name| name.to_string_lossy())
@@ -513,6 +627,70 @@ mod tests {
         outside(&path, b"inside", false);
         original.replace(&path, b"second").unwrap();
         assert_eq!(fs::read(&path).unwrap(), b"second");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_private_copy_is_of_the_version_opened_or_not_made() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("doc.pdf");
+        let read = |mut copy: PrivateFile| copy.read().unwrap();
+        // Replaced, moved or with other permissions, it is still there.
+        for change in 0..4 {
+            fs::write(&path, b"opened").unwrap();
+            let mut original = Original::of(&path);
+            match change {
+                0 => {}
+                1 => outside(&path, b"theirs", false),
+                2 => fs::rename(&path, dir.path().join("moved.pdf")).unwrap(),
+                _ => {
+                    let mode = std::os::unix::fs::PermissionsExt::from_mode(0o640);
+                    fs::set_permissions(&path, mode).unwrap();
+                }
+            }
+            assert_eq!(read(original.private_copy(&path).unwrap()), b"opened");
+        }
+        // Written into, before or while it is copied, it is not.
+        for during in [false, true] {
+            fs::write(&path, b"opened").unwrap();
+            let time = fs::metadata(&path).unwrap().modified().unwrap();
+            let mut original = Original::of(&path);
+            let write = || {
+                outside(&path, b"theirs", true);
+                let file = File::options().write(true).open(&path).unwrap();
+                file.set_modified(time).unwrap();
+            };
+            let copy = if during {
+                original.private_copy_after(&path, write)
+            } else {
+                write();
+                original.private_copy(&path)
+            };
+            assert!(copy.is_err());
+            assert_eq!(original.changed(), Some(Changed::Modified));
+            assert_eq!(fs::read(&path).unwrap(), b"theirs");
+        }
+        let _ = fs::remove_file(dir.path().join("moved.pdf"));
+        assert_eq!(names(dir.path()), 1);
+    }
+
+    #[test]
+    fn contents_read_on_opening_tell_versions_with_equal_times_apart() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("doc.pdf");
+        for theirs in [false, true] {
+            fs::write(&path, b"opened").unwrap();
+            let mut original = Original::of(&path);
+            original.read(b"opened".to_vec());
+            if theirs {
+                fs::write(&path, b"theirs").unwrap();
+            }
+            // As where the times say nothing.
+            original.settled = false;
+            original.stamp = Some(Stamp::of(&path).unwrap());
+            assert_eq!(original.replace(&path, b"inside").is_err(), theirs);
+        }
+        assert_eq!(fs::read(&path).unwrap(), b"theirs");
     }
 
     #[test]

@@ -219,6 +219,9 @@ impl Describe for apochromatic_pdf::engine::Error {
             Error::Closed => crate::fl!("error-pdf-closed"),
             Error::SavedUnreadable => crate::fl!("error-pdf-saved-unreadable"),
             Error::Overwritten => crate::fl!("error-pdf-overwritten"),
+            Error::Unprotected(detail) => {
+                crate::fl!("error-pdf-unprotected", detail = detail.as_str())
+            }
         }
     }
 }

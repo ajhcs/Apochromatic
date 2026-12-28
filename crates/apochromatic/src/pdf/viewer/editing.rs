@@ -205,6 +205,10 @@ pub struct Editing {
     waiting: Vec<marking::Waiting>,
     /// The marks end up in a picture, which has no place for their notes.
     pub flat: bool,
+    pub(super) securing: Securing,
+    typed: Option<Typed>,
+    /// The document did not take what was typed, so it is open again.
+    refused: bool,
 }
 
 /// Images for moving one annotation: the page without it over where it
@@ -354,6 +358,26 @@ impl Editing {
 
     pub fn has_draft(&self) -> bool {
         self.text.as_ref().is_some_and(TextEdit::unsaved_comment)
+            || self.refused && self.has_typing()
+    }
+
+    fn has_typing(&self) -> bool {
+        self.text.is_some() || self.field.is_some()
+    }
+
+    /// Whether something is under way that ends up in the document. Local
+    /// comments do not, nor does reading, searching or copying.
+    fn is_about_to_change_the_document(&self) -> bool {
+        let into_pdf = |destination| destination == Some(Destination::Pdf);
+        self.field.is_some()
+            || match &self.text {
+                Some(text) => into_pdf(text.destination(self)),
+                None => match self.tool {
+                    Tool::Select | Tool::Area => false,
+                    Tool::Comment => into_pdf(self.comments.destination),
+                    _ => true,
+                },
+            }
     }
 
     pub fn commenting(&self) -> bool {
@@ -393,6 +417,9 @@ impl Default for Editing {
             lift_kept: None,
             waiting: Vec::new(),
             flat: false,
+            securing: Securing::default(),
+            typed: None,
+            refused: false,
         }
     }
 }
@@ -518,11 +545,26 @@ pub struct Sent {
     open_text: bool,
 }
 
+/// How far the document is with the private copy that edits need.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(super) enum Securing {
+    #[default]
+    Unasked,
+    Asked,
+    Refused,
+}
+
+/// What was typed and sent off, to have it back if the document refuses it.
+pub(super) enum Typed {
+    Text(Box<TextEdit>),
+    Field(FieldEdit),
+}
+
 impl Sent {
     fn plain(page: usize) -> Self {
         Self {
             page,
-            stack: None,
+            stack: Some(Stack::Done),
             select: None,
             open_text: false,
         }
@@ -1656,7 +1698,50 @@ impl PdfViewer {
         let Some(edit) = self.edit.field.take() else {
             return Task::none();
         };
+        if edit.value == edit.field.value {
+            return Task::none();
+        }
+        self.edit.typed = Some(Typed::Field(edit.clone()));
         self.set_field(edit.page, &edit.field, edit.value)
+    }
+
+    /// Has the document make its private copy as soon as an edit begins, so
+    /// that whatever happens to the file meanwhile, the edit has the version
+    /// on screen to go into.
+    pub(super) fn secure_edits(&mut self) -> Option<Task<PdfMessage>> {
+        if !self.edit.is_about_to_change_the_document() {
+            if self.edit.securing == Securing::Refused {
+                self.edit.securing = Securing::Unasked;
+            }
+            return None;
+        }
+        if self.edit.securing != Securing::Unasked {
+            return None;
+        }
+        self.edit.securing = Securing::Asked;
+        Some(Task::perform(self.handle.secure(), |result| {
+            PdfMessage::Secured(match result {
+                Ok(result) => result.map_err(|error| error.describe()),
+                Err(_) => Err(crate::fl!("markup-document-closed")),
+            })
+        }))
+    }
+
+    pub(super) fn secured(&mut self, result: Result<(), String>) -> Task<PdfMessage> {
+        let Err(error) = result else {
+            return Task::none();
+        };
+        self.edit.securing = Securing::Refused;
+        // Nothing should be drawn that cannot be kept.
+        if self.edit.tool != Tool::Comment {
+            self.edit.tool = Tool::Select;
+            self.edit.drag = None;
+        }
+        self.requests.push(Request::Notice(crate::fl!(
+            "markup-change-failed",
+            error = error
+        )));
+        Task::none()
     }
 
     /// Opens the text of a note or text box, or the note of a mark, for
@@ -1750,7 +1835,9 @@ impl PdfViewer {
                 comments::Origin::Draft(Box::new(edit)),
             );
         }
-        self.change(edit.page, before, after, None, None)
+        let page = edit.page;
+        self.edit.typed = Some(Typed::Text(Box::new(edit)));
+        self.change(page, before, after, None, None)
     }
 
     /// The page something pasted at `at`, in document space, goes on: the
@@ -1884,6 +1971,17 @@ impl PdfViewer {
         let edited = match result {
             Ok(edited) => edited,
             Err(error) => {
+                if let Some(stack) = sent.stack {
+                    self.edit.history.discard(stack);
+                }
+                if self.edit.text.is_none() && self.edit.field.is_none() {
+                    match self.edit.typed.take() {
+                        Some(Typed::Text(text)) => self.edit.text = Some(*text),
+                        Some(Typed::Field(field)) => self.edit.field = Some(field),
+                        None => {}
+                    }
+                    self.edit.refused = self.edit.has_typing();
+                }
                 self.requests.push(Request::Notice(crate::fl!(
                     "markup-change-failed",
                     error = error
@@ -1891,6 +1989,10 @@ impl PdfViewer {
                 return Task::none();
             }
         };
+        if self.edit.pending == 0 {
+            self.edit.typed = None;
+            self.edit.refused = false;
+        }
         let page = edited.page;
         let display = Arc::clone(&edited.display);
         self.displays.insert(page, Arc::clone(&display));
@@ -2341,6 +2443,11 @@ impl PdfViewer {
                 }
             }
             EditMessage::Deselect => {
+                if std::mem::take(&mut self.edit.refused) {
+                    // It stayed for the reader to copy.
+                    self.edit.text = None;
+                    self.edit.field = None;
+                }
                 let commit = self.commit_text();
                 let field = self.commit_field();
                 self.edit.selected = None;
@@ -2742,5 +2849,38 @@ mod tests {
             assert_eq!(edit.markup_ink(TextMarkup::StrikeOut), ink);
             assert!(SWATCHES.iter().any(|&(color, _)| color == ink));
         }
+    }
+
+    #[test]
+    fn a_refused_entry_comes_back_until_it_is_dismissed() {
+        use crate::pdf::viewer::selection::tests::{PROSE, notices, reader};
+        let mut viewer = reader(&[PROSE]);
+        let field = Field {
+            id: 1,
+            name: "name".into(),
+            kind: FieldKind::Text {
+                multiline: false,
+                password: false,
+            },
+            rect: Rect::default(),
+            value: String::new(),
+            on_value: None,
+            read_only: false,
+            font_size: 12.0,
+        };
+        let _ = viewer.press_field(0, field);
+        let _ = viewer.editing(EditMessage::FieldInput("Ada".into()));
+        for _ in 0..2 {
+            let _ = viewer.editing(EditMessage::CommitField);
+            assert!(viewer.edit.field.is_none() && viewer.edit.history.can_undo());
+            let _ = viewer.edited(Sent::plain(0), Err("changed".into()));
+            let entry = viewer.edit.field.as_ref().map(|edit| edit.value.as_str());
+            assert_eq!(entry, Some("Ada"));
+            assert!(viewer.edit.has_draft(), "closing asks first");
+            assert!(!viewer.edit.history.can_undo(), "nothing was changed");
+            assert_eq!(notices(&mut viewer).len(), 1);
+        }
+        let _ = viewer.editing(EditMessage::Deselect);
+        assert!(!viewer.edit.has_draft() && viewer.edit.field.is_none());
     }
 }

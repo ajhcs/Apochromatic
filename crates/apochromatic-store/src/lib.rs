@@ -3,6 +3,7 @@
 pub mod atomic;
 pub mod bookmarks;
 pub mod paths;
+pub mod private;
 pub mod reviews;
 pub mod settings;
 pub mod signatures;

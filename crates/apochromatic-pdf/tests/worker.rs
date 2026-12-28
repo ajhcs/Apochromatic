@@ -499,7 +499,8 @@ fn a_failed_write_loses_nothing_and_leaves_a_valid_file_after_the_next_save() {
 }
 
 /// Opens files, but nothing a save returned.
-struct Forgetful;
+#[derive(Default)]
+struct Forgetful(std::sync::atomic::AtomicBool);
 
 impl Engine for Forgetful {
     fn open(
@@ -507,6 +508,17 @@ impl Engine for Forgetful {
         path: &std::path::Path,
     ) -> apochromatic_pdf::engine::Result<Box<dyn apochromatic_pdf::engine::Document>> {
         MupdfEngine.open(path)
+    }
+
+    fn open_copy(
+        &self,
+        path: &std::path::Path,
+    ) -> apochromatic_pdf::engine::Result<Box<dyn apochromatic_pdf::engine::Document>> {
+        // The first is of the file as it was opened.
+        match self.0.swap(true, std::sync::atomic::Ordering::Relaxed) {
+            false => MupdfEngine.open_copy(path),
+            true => Err(Error::Open("gone".into())),
+        }
     }
 
     fn open_bytes(
@@ -569,98 +581,251 @@ fn a_version_saved_over_ours_leaves_the_edits_for_a_copy() {
     assert!(refuse().is_err() && refuse().is_err());
 }
 
+/// Everything about each page that a reader would notice.
+fn look(path: &std::path::Path) -> Vec<String> {
+    let document = MupdfEngine.open(path).unwrap();
+    let pages = 0..document.page_count().unwrap();
+    pages
+        .map(|page| {
+            let display = document.display(page).unwrap();
+            let size = display.size();
+            let area = PixelRect {
+                x: 0,
+                y: 0,
+                width: size.width as u32,
+                height: size.height as u32,
+            };
+            let pixels = display.render(1.0, area).unwrap().pixels;
+            let mut sum = std::hash::DefaultHasher::new();
+            std::hash::Hash::hash(&pixels, &mut sum);
+            let marks = document.annotations(page).unwrap();
+            let marks: Vec<_> = marks
+                .iter()
+                .map(|mark| (&mark.kind, &mark.contents, mark.rect))
+                .collect();
+            let fields = document.fields(page).unwrap();
+            let fields: Vec<_> = fields
+                .iter()
+                .map(|field| (&field.name, &field.value, field.rect))
+                .collect();
+            let text = display.text().unwrap();
+            let sum = std::hash::Hasher::finish(&sum);
+            format!("{size:?} {sum} {marks:?} {fields:?} {text:?}")
+        })
+        .collect()
+}
+
+/// Edits of every kind, around a save that succeeds.
+fn work_on(path: &std::path::Path, meanwhile: impl FnOnce()) -> DocumentHandle {
+    use apochromatic_pdf::annotation::{Annotation, Kind, new_id};
+    use apochromatic_pdf::geometry::{Point, Rect};
+    use apochromatic_pdf::worker::{CommentAction, Edit, PageEdit};
+    let (handle, opened) = DocumentHandle::open(engine(), path.to_owned());
+    flatten(block_on(opened)).unwrap();
+    let add = |page, mark| flatten(block_on(handle.edit(page, Edit::Add(mark, None)))).unwrap();
+    let bytes = Arc::new(common::navigation_fixture());
+    let insert = PageEdit::Insert { at: 1, bytes };
+    flatten(block_on(handle.pages(insert))).unwrap();
+    add(0, note("earlier"));
+    flatten(block_on(handle.save(write_to(path)))).unwrap();
+    meanwhile();
+    let line = vec![Point::new(300.0, 300.0), Point::new(400.0, 380.0)];
+    let area = Rect::new(300.0, 300.0, 400.0, 380.0);
+    add(0, Annotation::new(new_id(), Kind::Ink(vec![line]), area));
+    let fields = flatten(block_on(handle.markup(0))).unwrap().fields;
+    let id = fields.iter().find(|field| field.name == "name").unwrap().id;
+    let value = "Filled in".into();
+    flatten(block_on(handle.edit(0, Edit::SetField { id, value }))).unwrap();
+    let order = PageEdit::Reorder(vec![2, 0, 3, 1]);
+    flatten(block_on(handle.pages(order))).unwrap();
+    let targets = Arc::from(vec![(0, note("inside")), (3, note("there too"))]);
+    flatten(block_on(handle.comments(CommentAction::Add, targets))).unwrap();
+    handle
+}
+
+#[test]
+fn a_copy_is_the_document_as_edited_whatever_was_written_over_the_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let expected = dir.path().join("expected.pdf");
+    let path = fixture(&dir, &common::form_fixture());
+    flatten(block_on(
+        work_on(&path, || {}).save_copy(write_to(&expected)),
+    ))
+    .unwrap();
+    let expected = look(&expected);
+    assert_eq!(expected.len(), 4);
+    let swap = |from: &'static [u8], to: &'static [u8]| {
+        move |mut bytes: Vec<u8>| {
+            let at = bytes.windows(from.len()).position(|part| part == from);
+            let at = at.unwrap();
+            bytes[at..at + from.len()].copy_from_slice(to);
+            bytes
+        }
+    };
+    let rewritten = |bytes: Vec<u8>| {
+        let mut document = MupdfEngine.open_bytes(&bytes).unwrap();
+        document.move_page(0, 3).unwrap();
+        document.add_annotation(1, &note("outside"), None).unwrap();
+        let mut options = mupdf::pdf::PdfWriteOptions::default();
+        options.set_garbage_level(4).set_compress(true);
+        let bytes = document.save().unwrap();
+        let mut whole = Vec::new();
+        let document = mupdf::pdf::PdfDocument::from_bytes(&bytes).unwrap();
+        document.write_to_with_options(&mut whole, options).unwrap();
+        whole
+    };
+    type Change = Box<dyn Fn(Vec<u8>) -> Vec<u8>>;
+    let changes: [(&str, Change); 5] = [
+        ("a mark", Box::new(swap(b"earlier", b"outside"))),
+        ("a page", Box::new(swap(b"Annotate this", b"Replaced that"))),
+        ("as many pages", Box::new(rewritten)),
+        ("another", Box::new(|_| common::navigation_fixture())),
+        ("nothing", Box::new(|_| Vec::new())),
+    ];
+    for (name, change) in &changes {
+        for late in [false, true] {
+            let dir = tempfile::tempdir().unwrap();
+            let path = fixture(&dir, &common::form_fixture());
+            let copy = dir.path().join("copy.pdf");
+            let write_over = || {
+                let time = std::fs::metadata(&path).unwrap().modified().unwrap();
+                let outside = change(std::fs::read(&path).unwrap());
+                std::fs::write(&path, &outside).unwrap();
+                let file = std::fs::File::options().write(true).open(&path);
+                file.unwrap().set_modified(time).unwrap();
+            };
+            let handle = work_on(&path, || {
+                if !late {
+                    write_over();
+                }
+            });
+            if late {
+                write_over();
+            }
+            let outside = std::fs::read(&path).unwrap();
+            for _ in 0..2 {
+                let failed = flatten(block_on(handle.save(Box::new(|_| Err("changed".into())))));
+                assert!(matches!(failed, Err(Error::Write(_))), "{name} {failed:?}");
+            }
+            flatten(block_on(handle.save_copy(write_to(&copy)))).unwrap();
+            assert_eq!(look(&copy), expected, "{name}, late: {late}");
+            assert_xref_chain_intact(&std::fs::read(&copy).unwrap());
+            assert_eq!(std::fs::read(&path).unwrap(), outside, "{name}");
+        }
+    }
+}
+
+/// Windows has the whole file in memory from the start.
 #[cfg(not(windows))]
 #[test]
-fn edits_stay_in_view_when_the_open_file_is_written_over() {
+fn a_version_gone_before_the_first_edit_takes_none() {
+    use apochromatic_pdf::worker::{CommentAction, Edit, PageEdit};
+    let dir = tempfile::tempdir().unwrap();
+    let (handle, _) = open_ready(&dir);
+    let path = dir.path().join("fixture.pdf");
+    let time = std::fs::metadata(&path).unwrap().modified().unwrap();
+    let mut outside = std::fs::read(&path).unwrap();
+    let at = outside.windows(5).position(|part| part == b"Hello");
+    outside[at.unwrap()..][..5].copy_from_slice(b"Other");
+    std::fs::write(&path, &outside).unwrap();
+    let file = std::fs::File::options().write(true).open(&path).unwrap();
+    file.set_modified(time).unwrap();
+    for _ in 0..2 {
+        let secured = flatten(block_on(handle.secure()));
+        assert!(matches!(secured, Err(Error::Overwritten)), "{secured:?}");
+        let edit = flatten(block_on(handle.edit(0, Edit::Add(note("inside"), None))));
+        assert!(matches!(edit, Err(Error::Overwritten)));
+        let targets = Arc::from(vec![(0, note("inside"))]);
+        let comment = flatten(block_on(handle.comments(CommentAction::Add, targets)));
+        assert!(matches!(comment, Err(Error::Overwritten)));
+        let removed = flatten(block_on(handle.pages(PageEdit::Remove(vec![0]))));
+        assert!(matches!(removed, Err(Error::Overwritten)));
+        let copy = flatten(block_on(
+            handle.save_copy(Box::new(|_| panic!("a mixture"))),
+        ));
+        assert!(matches!(copy, Err(Error::Overwritten)));
+        let save = handle.save(Box::new(|_| panic!("nothing to save")));
+        flatten(block_on(save)).unwrap();
+    }
+    assert_eq!(std::fs::read(&path).unwrap(), outside);
+}
+
+#[test]
+fn a_version_replaced_or_renamed_before_the_first_edit_still_takes_it() {
     use apochromatic_pdf::worker::Edit;
-    // The same document with other objects in other places, and another one.
-    for other in [false, true] {
+    for replaced in [false, true] {
         let dir = tempfile::tempdir().unwrap();
         let (handle, _) = open_ready(&dir);
         let path = dir.path().join("fixture.pdf");
         let copy = dir.path().join("copy.pdf");
+        std::fs::rename(&path, dir.path().join("moved.pdf")).unwrap();
+        if replaced {
+            std::fs::remove_file(dir.path().join("moved.pdf")).unwrap();
+            std::fs::write(&path, common::form_fixture()).unwrap();
+        }
         flatten(block_on(handle.edit(0, Edit::Add(note("inside"), None)))).unwrap();
-        let mut options = mupdf::pdf::PdfWriteOptions::default();
-        options.set_garbage_level(4).set_compress(!other);
-        let mut outside = Vec::new();
-        let mut document =
-            mupdf::pdf::PdfDocument::from_bytes(&std::fs::read(&path).unwrap()).unwrap();
-        if other {
-            document.delete_page(0).unwrap();
-        }
-        document
-            .write_to_with_options(&mut outside, options)
-            .unwrap();
-        std::fs::write(&path, &outside).unwrap();
-        // Looking at other pages must not lose them either.
-        for page in 0..3 {
-            let _ = block_on(handle.markup(page));
-        }
-        let more = handle.edit(0, Edit::Add(note("later"), None));
-        assert!(flatten(block_on(more)).is_err());
-        for _ in 0..2 {
-            let failed = flatten(block_on(handle.save(Box::new(|_| Err("changed".into())))));
-            assert!(matches!(failed, Err(Error::Overwritten)), "{failed:?}");
-            let copied = flatten(block_on(handle.save_copy(write_to(&copy))));
-            assert!(matches!(copied, Err(Error::Overwritten)));
-            assert!(!copy.exists(), "a copy without the edits");
-            let markup = flatten(block_on(handle.markup(0))).unwrap();
-            let marks = markup.annotations;
-            assert!(marks.iter().any(|mark| mark.contents == "inside"));
-            let all = flatten(block_on(handle.all_annotations())).unwrap();
-            assert_eq!(all[0].1.len(), marks.len());
-        }
-        assert_eq!(std::fs::read(&path).unwrap(), outside);
+        flatten(block_on(handle.save_copy(write_to(&copy)))).unwrap();
+        assert_eq!(notes(&copy, None), ["inside"]);
+        let copy = MupdfEngine.open(&copy).unwrap();
+        assert_eq!(copy.page_count().unwrap(), 3);
     }
 }
 
-#[cfg(not(windows))]
-#[test]
-fn edits_are_copied_when_the_open_file_only_grew() {
-    use apochromatic_pdf::worker::Edit;
-    let dir = tempfile::tempdir().unwrap();
-    let (handle, _) = open_ready(&dir);
-    let path = dir.path().join("fixture.pdf");
-    let copy = dir.path().join("copy.pdf");
-    flatten(block_on(handle.edit(0, Edit::Add(note("inside"), None)))).unwrap();
-    let mut theirs = MupdfEngine.open(&path).unwrap();
-    theirs.add_annotation(0, &note("outside"), None).unwrap();
-    let outside = theirs.save().unwrap();
-    assert!(outside.starts_with(&std::fs::read(&path).unwrap()));
-    std::fs::write(&path, &outside).unwrap();
-    let failed = flatten(block_on(handle.save(Box::new(|_| Err("changed".into())))));
-    assert!(matches!(failed, Err(Error::Write(_))), "{failed:?}");
-    flatten(block_on(handle.edit(0, Edit::Add(note("later"), None)))).unwrap();
-    flatten(block_on(handle.save_copy(write_to(&copy)))).unwrap();
-    assert_eq!(notes(&copy, None), ["inside", "later"]);
-    assert_eq!(notes(&path, None), ["outside"]);
-    assert_eq!(std::fs::read(&path).unwrap(), outside);
+/// The open files of this process that have no name any more.
+#[cfg(target_os = "linux")]
+fn nameless_files() -> Vec<Vec<u8>> {
+    let open = std::fs::read_dir("/proc/self/fd").unwrap().flatten();
+    open.filter(|entry| {
+        let target = std::fs::read_link(entry.path()).unwrap_or_default();
+        target.to_string_lossy().ends_with("(deleted)")
+    })
+    .filter_map(|entry| std::fs::read(entry.path()).ok())
+    .collect()
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
 #[test]
-fn edits_are_copied_after_a_change_that_moved_nothing() {
-    use apochromatic_pdf::worker::Edit;
+fn the_private_copy_comes_with_the_first_edit_and_forgets_what_was_redacted() {
+    use apochromatic_pdf::annotation::{Annotation, Kind, new_id};
+    use apochromatic_pdf::geometry::Rect;
+    use apochromatic_pdf::worker::{Edit, PageEdit};
+    // Other tests in this process have copies of other documents.
+    let secret = b"Only this very test has it";
+    let copies = || {
+        let files = nameless_files().into_iter();
+        let ours = |file: &Vec<u8>| file.windows(secret.len()).any(|part| part == secret);
+        files.filter(ours).count()
+    };
     let dir = tempfile::tempdir().unwrap();
-    let mut noted = MupdfEngine
-        .open_bytes(&common::navigation_fixture())
-        .unwrap();
-    noted.add_annotation(0, &note("earlier"), None).unwrap();
-    let mut bytes = noted.save().unwrap();
+    let mut bytes = common::form_fixture();
+    let content = [b"BT /F1 9 Tf 72 700 Td (", secret.as_slice(), b") Tj ET\n"].concat();
+    let old = b"BT /F1 24 Tf 72 700 Td (Annotate this line) Tj ET\n";
+    let at = bytes.windows(old.len()).position(|part| part == old);
+    let mut content = content;
+    content.resize(old.len(), b' ');
+    bytes[at.unwrap()..][..old.len()].copy_from_slice(&content);
     let path = fixture(&dir, &bytes);
-    let copy = dir.path().join("copy.pdf");
     let (handle, opened) = DocumentHandle::open(engine(), path.clone());
     flatten(block_on(opened)).unwrap();
+    flatten(block_on(handle.display(0))).unwrap();
+    flatten(block_on(handle.all_annotations())).unwrap();
+    assert_eq!(copies(), 0, "reading needs none");
     flatten(block_on(handle.edit(0, Edit::Add(note("inside"), None)))).unwrap();
-    let at = bytes
-        .windows(7)
-        .position(|part| part == b"earlier")
-        .unwrap();
-    bytes[at..at + 7].copy_from_slice(b"outside");
-    std::fs::write(&path, &bytes).unwrap();
-    flatten(block_on(handle.save_copy(write_to(&copy)))).unwrap();
-    assert!(notes(&copy, None).contains(&"inside".to_owned()));
-    assert_eq!(std::fs::read(&path).unwrap(), bytes);
+    assert!(copies() > 0);
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+    let area = Rect::new(60.0, 70.0, 400.0, 110.0);
+    let redaction = Annotation::new(new_id(), Kind::Redact, area);
+    flatten(block_on(handle.edit(0, Edit::Add(redaction, None)))).unwrap();
+    flatten(block_on(handle.pages(PageEdit::ApplyRedactions))).unwrap();
+    flatten(block_on(handle.save(write_to(&path)))).unwrap();
+    assert_eq!(copies(), 0, "the save left nothing of it");
+    // What follows builds on the rewritten file.
+    flatten(block_on(handle.edit(0, Edit::Add(note("later"), None)))).unwrap();
+    flatten(block_on(handle.save(write_to(&path)))).unwrap();
+    let saved = std::fs::read(&path).unwrap();
+    assert_xref_chain_intact(&saved);
+    assert!(notes(&path, None).contains(&"later".to_owned()));
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
 }
 
 #[test]
@@ -670,7 +835,7 @@ fn edits_that_do_not_open_again_are_only_ever_copied() {
     let path = fixture(&dir, &common::navigation_fixture());
     let copy = dir.path().join("copy.pdf");
     let original = std::fs::read(&path).unwrap();
-    let (handle, opened) = DocumentHandle::open(Arc::new(Forgetful), path.clone());
+    let (handle, opened) = DocumentHandle::open(Arc::new(Forgetful::default()), path.clone());
     flatten(block_on(opened)).unwrap();
     flatten(block_on(handle.edit(0, Edit::Add(note("inside"), None)))).unwrap();
     let failed = flatten(block_on(handle.save(Box::new(|_| Err("full".into())))));

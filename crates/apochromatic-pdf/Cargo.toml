@@ -21,6 +21,7 @@ mupdf = { version = "=0.8.0", default-features = false, features = ["base14-font
 mupdf-sys = { version = "0.8", default-features = false }
 apochromatic-fonts.workspace = true
 apochromatic-office.workspace = true
+apochromatic-store.workspace = true
 roxmltree = "0.20"
 unicode-segmentation = "1"
 zip = { version = "9.10", default-features = false, features = ["deflate-flate2-zlib-rs"] }

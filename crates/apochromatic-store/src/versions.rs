@@ -106,7 +106,16 @@ impl VersionStore {
 
     /// Stores the document's current contents as a new version.
     pub fn keep(&self, document: &Path) -> io::Result<Version> {
-        let contents = std::fs::read(document)?;
+        self.keep_if(document, || Ok(()))
+    }
+
+    /// The same, unless `verify` finds after copying that the contents were
+    /// not the ones to keep.
+    pub fn keep_if(
+        &self,
+        document: &Path,
+        verify: impl FnOnce() -> io::Result<()>,
+    ) -> io::Result<Version> {
         let folder = self.folder(document);
         std::fs::create_dir_all(&folder)?;
         let mut index = self.load_index(document);
@@ -123,11 +132,11 @@ impl VersionStore {
             }
             sequence += 1;
         };
-        atomic::write(&folder.join(&file), &contents)?;
+        let size = atomic::copy(document, &folder.join(&file), verify)?;
         let version = Version {
             file,
             saved_at,
-            size: contents.len() as u64,
+            size,
         };
         index.versions.push(version.clone());
         self.save_index(document, &index)?;
@@ -270,6 +279,19 @@ mod tests {
             b"third",
             "the revert is undoable"
         );
+    }
+
+    #[test]
+    fn a_version_that_turns_out_wrong_is_not_kept() {
+        let (dir, store, document) = setup();
+        let wrong = || Err(std::io::ErrorKind::Other.into());
+        assert!(store.keep_if(&document, wrong).is_err());
+        assert!(store.list(&document).is_empty());
+        let mut folders = std::fs::read_dir(dir.path().join("versions")).unwrap();
+        assert!(folders.all(|folder| {
+            let mut files = std::fs::read_dir(folder.unwrap().path()).unwrap();
+            files.next().is_none()
+        }));
     }
 
     #[test]

@@ -97,6 +97,8 @@ pub enum PdfMessage {
     PreviewReady(usize, Option<Handle>),
     TileReady(TileKey, Option<(Handle, usize)>),
     TextReady(usize, Option<Arc<PageText>>),
+    /// The document is ready for edits, or why it takes none.
+    Secured(Result<(), String>),
     LinksReady(usize, Vec<Link>),
     Zoom(Zoom),
     /// Scroll the view by this much, for a drag that pans.
@@ -533,6 +535,14 @@ impl PdfViewer {
     }
 
     pub fn update(&mut self, message: PdfMessage) -> Task<PdfMessage> {
+        let task = self.respond(message);
+        match self.secure_edits() {
+            Some(secured) => Task::batch([task, secured]),
+            None => task,
+        }
+    }
+
+    fn respond(&mut self, message: PdfMessage) -> Task<PdfMessage> {
         if (self.edit.pages_pending || self.edit.comments.busy())
             && matches!(message, PdfMessage::Press { .. } | PdfMessage::Editing(_))
         {
@@ -735,6 +745,7 @@ impl PdfViewer {
             }
             PdfMessage::Edited(sent, result) => self.edited(sent, result),
             PdfMessage::Commented(result) => self.commented(result),
+            PdfMessage::Secured(result) => self.secured(result),
             PdfMessage::Editing(message) => self.editing(message),
             PdfMessage::SearchChanged(query) => self.start_search(query),
             PdfMessage::SearchEvents(generation, events) => Task::batch(
