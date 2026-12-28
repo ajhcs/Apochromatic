@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-checks",
+  "kind": "test",
+  "text": "Store tests, putting back what a save replaced",
+  "at": "2026-12-28T19:58:46.426964+00:00",
+  "rev": "4985d3c21461-dirty",
+  "exit": 101,
+  "elapsed_ms": 6605
+}

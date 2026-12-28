@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-checks",
+  "kind": "test",
+  "text": "5000 aimed races, putting back what a save replaced",
+  "at": "2026-12-28T20:01:19.101852+00:00",
+  "rev": "4985d3c21461-dirty",
+  "exit": 101,
+  "elapsed_ms": 195643
+}

@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-checks",
+  "kind": "test",
+  "text": "Store tests, moving the old file away instead of ReplaceFileW, which lost 2011 of 5000 races",
+  "at": "2026-12-28T20:05:34.684012+00:00",
+  "rev": "4985d3c21461-dirty",
+  "exit": 0,
+  "elapsed_ms": 9870
+}

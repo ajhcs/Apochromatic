@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-checks",
+  "kind": "test",
+  "text": "5000 aimed races, moving the old file away",
+  "at": "2026-12-28T20:05:45.046193+00:00",
+  "rev": "4985d3c21461-dirty",
+  "exit": 0,
+  "elapsed_ms": 121845
+}

@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-checks",
+  "kind": "test",
+  "text": "Final: strict Clippy, workspace",
+  "at": "2026-12-28T20:08:13.961843+00:00",
+  "rev": "5c1da42ec7e0",
+  "exit": 101,
+  "elapsed_ms": 2750
+}

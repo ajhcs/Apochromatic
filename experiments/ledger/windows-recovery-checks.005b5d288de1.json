@@ -1,0 +1,12 @@
+{
+  "topic": "windows-recovery-checks",
+  "kind": "keep",
+  "text": "A version saved between the last check and the swap is put back. ReplaceFileW writes over what comes between its two steps and lost 2011 of 5000 aimed races (not 80, which the plain rename lost); moving the file away first lost none",
+  "at": "2026-12-28T21:01:43.855250+00:00",
+  "rev": "ea458c8269b6",
+  "tests": "ea458c8: 1278 workspace, 339 vendor tests, Clippy, fmt. Hidden UI, 168 DPI: 0 of 48 races lost, CPU and RTX 4070. 9 of 10 cases passed. FAT and network drives, visible screen not run",
+  "evidence": "inline",
+  "speed": "unmeasured",
+  "formats": "PDF",
+  "resources": "unmeasured"
+}
