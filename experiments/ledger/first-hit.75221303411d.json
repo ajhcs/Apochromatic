@@ -1,0 +1,12 @@
+{
+  "topic": "first-hit",
+  "kind": "keep",
+  "text": "Schedule the first match just like Next, even when the view jumps to exactly zero. Update the current page in continuous mode.",
+  "at": "2026-12-28T01:29:42.722059+00:00",
+  "rev": "b3136054a424-dirty",
+  "tests": "19 viewer tests passed including a no-callback jump from page 15 to page 1. Correct indicator, visible cover text and active highlight through next result on both renderers with the first-hit-v1 build.",
+  "evidence": "inline",
+  "speed": "No opening path changed.",
+  "formats": "Unicode PDF on Tiny Skia and software WGPU. Search cuneiform then a miss then e. Both stock and the earlier prototype showed page 15 on the cover. An earlier run also lost the text beneath the highlights.",
+  "resources": "First hit requests visible pages once. No per-hit scheduling. Independent opening and heap impact unmeasured."
+}

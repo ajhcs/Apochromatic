@@ -1,0 +1,9 @@
+{
+  "topic": "code-working-set",
+  "kind": "test",
+  "text": "Compare software Vulkan before and after captures for full LTO links",
+  "at": "2026-12-28T01:26:35.682525+00:00",
+  "rev": "b3136054a424-dirty",
+  "exit": 0,
+  "elapsed_ms": 26
+}

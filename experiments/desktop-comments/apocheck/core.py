@@ -207,8 +207,10 @@ class Viewer:
         env.update(HOME=str(self.profile), ICED_BACKEND={'cpu': 'tiny-skia', 'wgpu': 'wgpu'}[self.requested],
                    APOCHROMATIC_LANG=self.lang, APOCHROMATIC_STARTUP=str(time.time_ns() // 1000))
         self.log_file = open(self.log_path, 'xb')
+        # The enclosing scratch and profile remain private. Use a common user
+        # umask inside them so run.sh's 077 cannot hide a permissive review.
         self.app = sp.Popen([self.binary, '--', self.path], env=env, stdin=sp.DEVNULL,
-                            stdout=self.log_file, stderr=self.log_file)
+                            stdout=self.log_file, stderr=self.log_file, umask=0o022)
         self.wid = wait_for(self._window, 'the app window', 20, error=HarnessError, detail=self._tail)
         wait_for(lambda: 'pages whole' in self.log(), 'the first pages in the startup trace',
                  20, error=HarnessError, detail=self._tail)

@@ -1,0 +1,9 @@
+{
+  "topic": "raw-source-copy",
+  "kind": "test",
+  "text": "Verify both supplied text files and synthetic multilingual save and undo on reordered full LTO viewer",
+  "at": "2026-12-28T01:27:30.488105+00:00",
+  "rev": "b3136054a424-dirty",
+  "exit": 0,
+  "elapsed_ms": 28230
+}

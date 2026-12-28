@@ -1,0 +1,9 @@
+{
+  "topic": "code-working-set",
+  "kind": "test",
+  "text": "Verify software Vulkan paging and zoom for paired full LTO links on PDF, slides, plans and 8K JPEG",
+  "at": "2026-12-28T01:25:44.736648+00:00",
+  "rev": "b3136054a424-dirty",
+  "exit": 0,
+  "elapsed_ms": 44687
+}

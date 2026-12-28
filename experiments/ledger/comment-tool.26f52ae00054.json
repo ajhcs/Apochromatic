@@ -1,0 +1,9 @@
+{
+  "topic": "comment-tool",
+  "kind": "test",
+  "text": "Check concurrent PDF and local updates then retry after unlocking with no second PDF write",
+  "at": "2026-12-28T01:25:32.046880+00:00",
+  "rev": "b3136054a424-dirty",
+  "exit": 0,
+  "elapsed_ms": 12353
+}

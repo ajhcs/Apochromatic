@@ -1,0 +1,9 @@
+{
+  "topic": "comment-tool",
+  "kind": "test",
+  "text": "Verify a PDF pin in MuPDF and Poppler with annotations shown and hidden",
+  "at": "2026-12-28T01:27:49.296445+00:00",
+  "rev": "b3136054a424-dirty",
+  "exit": 0,
+  "elapsed_ms": 380
+}

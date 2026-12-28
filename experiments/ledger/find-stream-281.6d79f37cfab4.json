@@ -1,0 +1,12 @@
+{
+  "topic": "find-stream-281",
+  "kind": "keep",
+  "text": "Keep the original search stream for library callers. Give Find grouped occurrences and suppress empty page progress events in the viewer.",
+  "at": "2026-12-28T01:29:42.783763+00:00",
+  "rev": "b3136054a424-dirty",
+  "tests": "Checked the independent grouped and flat event paths with the PDF worker tests and a real 1243 page window.",
+  "evidence": "inline",
+  "speed": "First hit stayed interactive before search completion. Timing overlapped a build.",
+  "formats": "Identical count and document pixels for cuneiform, a missing query, e and replacing unicode with utf-8 on both earlier quick variants. A common page position bug is addressed in first-hit.",
+  "resources": "Dense e showed 993 presentations in one trial. Follow up under find-batches."
+}

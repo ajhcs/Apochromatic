@@ -1,0 +1,12 @@
+{
+  "topic": "comment-tool",
+  "kind": "keep",
+  "text": "One explicit Comment tool for pins, areas or selected text. Choose local review or in the PDF before the first edit. Preserve comments on failed saves and append on reopen.",
+  "at": "2026-12-28T01:30:04.772522+00:00",
+  "rev": "b3136054a424-dirty",
+  "tests": "Both CPU and Vulkan llvmpipe. Also exercised a locked review after the PDF had saved. Retry preserved the PDF checksum and both local and embedded comments. See desktop-accept-281.",
+  "evidence": "experiments/desktop-comments/README.md",
+  "speed": "Comment persistence and drawing verified separately from startup measurements.",
+  "formats": "24 independent desktop checks. Local draft, save and reopen bounds identical in 8 rotated, cropped, light or dark cases. 4 embedded cases also aligned. Confirmed embedded annotations with Poppler and MuPDF.",
+  "resources": "No change to original bytes for local saves. Measure overhead separately."
+}

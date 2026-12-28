@@ -4,6 +4,7 @@ All of these use the separate Local file, so the PDF must keep its bytes.
 Page coordinates become window coordinates through the layout the app opens
 with (fit width at 1060x760), which SCALE and ORIGIN describe.
 """
+import fcntl
 import re
 
 from .. import outline
@@ -380,6 +381,38 @@ def edit_caret(t):
         v.no_card()
 
 
+def locked_review(t):
+    """A failed local save keeps the draft and the last committed review."""
+    first, second = 'keep this', 'new draft'
+    with t.view() as v:
+        pin(v)
+        v.type(first)
+        post(t, v, first)
+        review, = t.review_files()
+        lock = review.with_suffix('.lock')
+        for path in (review, lock, review.parent):
+            check(path.stat().st_mode & 0o077 == 0, f'{path.name} is readable outside the account')
+        before = review.read_bytes()
+        pin(v, (687, 469), first=False)
+        v.type(second)
+        with lock.open('r+b') as held:
+            fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            v.save()
+            wait_for(lambda: notice_showing(v), 'a failed save notice')
+            v.card()
+            v.snap('locked')
+            check(review.read_bytes() == before, 'A locked review changed')
+            t.unchanged()
+        # Retry without typing the draft again.
+        stored = post(t, v, first, second)
+        v.snap('retried')
+    with t.view() as v:
+        same(stored, t.comments(), 'Comments after retry and reopen')
+        copied = sorted(m['Change'] for m in marks_in(v.copy_marks()))
+        check(copied == sorted([first, second]), f'Unexpected comments after retry: {copied}')
+    t.unchanged()
+
+
 def edit_after_reopen(t):
     """The same edit when the comment was read back from the local file."""
     with t.view() as v:
@@ -545,6 +578,7 @@ CASES = [
     ('edit-twice', edit_twice),
     ('edit-caret', edit_caret),
     ('edit-after-reopen', edit_after_reopen),
+    ('locked-review', locked_review),
     ('edit-cancel', edit_cancel),
     ('delete-undo-redo', delete),
     ('create-undo-redo', create_undo_redo),

@@ -38,6 +38,12 @@ screenshots in `evidence/controls`, which must be rejected. If that fails nothin
 
 Both renderers are checked against the intended location before they are compared. WGPU runs on llvmpipe, which is software Vulkan and is reported as such.
 
+The blank-pin check measures the draft before saving. It recognizes both the original 24-point pin
+and the compact 16-point icon, checks the tip against the click and predicts the exact location
+text in **Copy marks**. The locked-review case checks Unix permissions, holds the review lock
+through one save, then releases it and retries without retyping. Both comments must survive a
+restart and the original PDF must stay byte-for-byte identical.
+
 "Timed out waiting for one comment card" deserves a look at the failure screenshot before blaming
 the app. The detector needs the whole card to lie on the page.
 
@@ -60,5 +66,5 @@ app, `outline.py` measures marks on screen, `readers.py` reads files independent
 ## Not covered
 
 Hardware GPU, Wayland, window managers, Windows, dark theme, scale factors other than 1, other
-languages, rotated, cropped or reordered pages, retry after a locked review file, and private text
+languages, rotated, cropped or reordered pages and private text
 written outside the profile. Toolbar positions assume the English 1060 by 760 window.

@@ -1,0 +1,9 @@
+{
+  "topic": "first-hit",
+  "kind": "test",
+  "text": "Check a return to the book cover with actual text and the correct page on both renderers",
+  "at": "2026-12-28T01:27:45.718191+00:00",
+  "rev": "b3136054a424-dirty",
+  "exit": 0,
+  "elapsed_ms": 24302
+}

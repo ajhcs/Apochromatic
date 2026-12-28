@@ -1,0 +1,12 @@
+{
+  "topic": "desktop-accept-281",
+  "kind": "keep",
+  "text": "Both original regressions pass on b313605. The previous runner assumed an older 24 point pin. Derive pin size from the draft and account for the half pixel fit margin.",
+  "at": "2026-12-28T01:30:04.706546+00:00",
+  "rev": "b3136054a424-dirty",
+  "tests": "39 detector tests. Early prototype still fails position and caret on both renderers, both pin sizes pass. With umask 022 the previous permissions fail, and both updated retry cases passed.",
+  "evidence": "experiments/desktop-comments/README.md",
+  "speed": "Functional run. No startup timing claims.",
+  "formats": "Generated PDF, CPU and software Vulkan. 60 of 60 desktop scenarios passed on b313605 plus two locked review retries. The earlier compact build failed only the two obsolete size expectations in the original suite.",
+  "resources": "Both renderers software. No hardware or Windows inference."
+}

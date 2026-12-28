@@ -737,10 +737,7 @@ impl PdfViewer {
             PdfMessage::Commented(result) => self.commented(result),
             PdfMessage::Editing(message) => self.editing(message),
             PdfMessage::SearchChanged(query) => self.start_search(query),
-            PdfMessage::SearchEvent(generation, event) => {
-                self.search_event(generation, event);
-                Task::none()
-            }
+            PdfMessage::SearchEvent(generation, event) => self.search_event(generation, event),
             PdfMessage::Grown(grown) => self.grown(grown),
             PdfMessage::LastPage => {
                 let task = self.go_to(self.page_count().saturating_sub(1), None);
@@ -1480,9 +1477,9 @@ impl PdfViewer {
         })
     }
 
-    fn search_event(&mut self, generation: u64, event: FindEvent) {
+    fn search_event(&mut self, generation: u64, event: FindEvent) -> Task<PdfMessage> {
         if generation != self.search.generation {
-            return;
+            return Task::none();
         }
         match event {
             FindEvent::Matches { page, hits } => {
@@ -1492,10 +1489,14 @@ impl PdfViewer {
                     .extend(hits.into_iter().map(|hit| (page, hit)));
                 if first_match {
                     self.select_match(0);
+                    // Just like Next, the first hit can jump to an uncached
+                    // page without a subsequent ViewChanged notification.
+                    return self.schedule();
                 }
             }
             FindEvent::Finished => self.search.finished = true,
         }
+        Task::none()
     }
 
     fn step_match(&mut self, step: i64) -> Task<PdfMessage> {
@@ -1514,9 +1515,11 @@ impl PdfViewer {
     fn select_match(&mut self, index: usize) {
         self.search.current = Some(index);
         let page = self.search.matches[index].0;
-        if self.mode != ViewMode::Continuous && self.current != page {
+        if self.current != page {
             self.current = page;
-            self.relayout();
+            if self.mode != ViewMode::Continuous {
+                self.relayout();
+            }
         }
         // Show the entire match when it fits, otherwise start at its first line.
         let hit = &self.search.matches[index].1;
@@ -1624,7 +1627,7 @@ mod tests {
                     action
                 {
                     events += 1;
-                    viewer.search_event(generation, event);
+                    let _ = viewer.search_event(generation, event);
                 }
             }
             assert_eq!(viewer.search.current.is_some(), found);
@@ -1633,6 +1636,36 @@ mod tests {
                 assert_eq!(events, 1, "only the completion needs a redraw");
             }
         }
+    }
+
+    #[test]
+    fn first_match_requests_the_page_even_when_scrolling_to_exactly_zero() {
+        let mut viewer = viewer(20);
+        let _ = viewer.go_to(14, None);
+        assert!(viewer.view.y > 0.0);
+        assert!(!viewer.displays_requested.contains(&0));
+        let hit = |page| FindEvent::Matches {
+            page,
+            hits: vec![SearchHit {
+                first: Rect::new(10., 10., 20., 20.),
+                rest: Box::default(),
+            }],
+        };
+        viewer.search.generation = 2;
+        let _ = viewer.search_event(1, hit(0));
+        assert_eq!(viewer.current, 14);
+        assert!(!viewer.displays_requested.contains(&0));
+        let task = viewer.search_event(2, hit(0));
+        assert!(iced_runtime::task::into_stream(task).is_some());
+        assert_eq!(viewer.view.y, 0.);
+        assert_eq!(viewer.current, 0);
+        assert!(viewer.displays_requested.contains(&0));
+        let _ = viewer.search_event(2, hit(14));
+        assert_eq!(viewer.current, 0);
+        let _ = viewer.step_match(1);
+        assert_eq!(viewer.current, 14);
+        let _ = viewer.step_match(1);
+        assert_eq!(viewer.current, 0);
     }
 
     #[test]
@@ -1649,10 +1682,10 @@ mod tests {
             }],
         };
         viewer.search.generation = 1;
-        viewer.search_event(0, wrapped.clone());
+        let _ = viewer.search_event(0, wrapped.clone());
         assert!(viewer.search.matches.is_empty());
-        viewer.search_event(1, wrapped);
-        viewer.search_event(
+        let _ = viewer.search_event(1, wrapped);
+        let _ = viewer.search_event(
             1,
             FindEvent::Matches {
                 page: 2,
