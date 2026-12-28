@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-recovery-followup",
+  "kind": "test",
+  "text": "flake: no interposition, build before the range",
+  "at": "2026-12-28T19:17:07.483537+00:00",
+  "rev": "40e1f4366b88",
+  "exit": 0,
+  "elapsed_ms": 53495
+}

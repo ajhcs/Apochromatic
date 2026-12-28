@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-recovery-followup",
+  "kind": "test",
+  "text": "Waiting marks, control, same hook",
+  "at": "2026-12-28T20:43:18.412850+00:00",
+  "rev": "963ee8626720-dirty",
+  "exit": 1,
+  "elapsed_ms": 93425
+}

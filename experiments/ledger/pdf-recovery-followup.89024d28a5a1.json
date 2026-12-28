@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-recovery-followup",
+  "kind": "test",
+  "text": "All desktop comment cases on followup-lto, both renderers",
+  "at": "2026-12-28T20:01:01.732361+00:00",
+  "rev": "963ee8626720",
+  "exit": 0,
+  "elapsed_ms": 1420267
+}

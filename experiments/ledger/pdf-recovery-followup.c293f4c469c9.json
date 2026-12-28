@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-recovery-followup",
+  "kind": "test",
+  "text": "Existing editing, embedded, saving and conflict cases, ui-2, both renderers",
+  "at": "2026-12-28T19:32:11.287809+00:00",
+  "rev": "31adae3d604d",
+  "exit": 0,
+  "elapsed_ms": 1080309
+}

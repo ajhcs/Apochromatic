@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-recovery-followup",
+  "kind": "test",
+  "text": "Waiting marks on mergerfs, hook finds named copies",
+  "at": "2026-12-28T20:38:23.920957+00:00",
+  "rev": "963ee8626720-dirty",
+  "exit": 0,
+  "elapsed_ms": 147823
+}

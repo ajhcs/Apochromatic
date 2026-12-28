@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-recovery-followup",
+  "kind": "test",
+  "text": "Failed move names its reason, inplace-lto3",
+  "at": "2026-12-28T19:50:17.141682+00:00",
+  "rev": "31adae3d604d",
+  "exit": 1,
+  "elapsed_ms": 10307
+}

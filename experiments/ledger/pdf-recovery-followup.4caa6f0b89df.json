@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-recovery-followup",
+  "kind": "test",
+  "text": "Typing and Ctrl+Enter reach a stalled window together, store-1",
+  "at": "2026-12-28T19:26:21.560824+00:00",
+  "rev": "40e1f4366b88",
+  "exit": 1,
+  "elapsed_ms": 22524
+}

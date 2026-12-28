@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-recovery-followup",
+  "kind": "test",
+  "text": "Marks while the private copy is held or fails, inplace-lto3, CPU",
+  "at": "2026-12-28T19:27:15.318963+00:00",
+  "rev": "15ff31c71eae",
+  "exit": 1,
+  "elapsed_ms": 56039
+}

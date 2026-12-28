@@ -1,0 +1,8 @@
+{
+  "topic": "pdf-recovery-followup",
+  "kind": "idea",
+  "text": "Refuse a mark before it is drawn if its PDF copy cannot be made, clean up only the app's own stale copies, and explain one local undo failure",
+  "at": "2026-12-28T18:59:40.721514+00:00",
+  "rev": "062046012346",
+  "parent": "pdf-in-place-recovery"
+}

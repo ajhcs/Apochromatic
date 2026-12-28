@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-recovery-followup",
+  "kind": "test",
+  "text": "Private copy cleanup, store tests on mergerfs",
+  "at": "2026-12-28T18:59:45.415426+00:00",
+  "rev": "062046012346-dirty",
+  "exit": 0,
+  "elapsed_ms": 115
+}

@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-recovery-followup",
+  "kind": "test",
+  "text": "Two windows on mergerfs, repeat-a-7",
+  "at": "2026-12-28T19:24:45.210193+00:00",
+  "rev": "40e1f4366b88",
+  "exit": 0,
+  "elapsed_ms": 43064
+}

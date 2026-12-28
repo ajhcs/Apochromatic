@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-recovery-followup",
+  "kind": "test",
+  "text": "Failed move names its reason, ui-2",
+  "at": "2026-12-28T19:50:27.543180+00:00",
+  "rev": "31adae3d604d",
+  "exit": 0,
+  "elapsed_ms": 15167
+}
