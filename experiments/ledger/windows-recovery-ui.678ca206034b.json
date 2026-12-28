@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-ui",
+  "kind": "test",
+  "text": "second-notice five times on wgpu, before the notice fix (probe-a); the script ends with 0",
+  "at": "2026-12-28T22:39:42.396163+00:00",
+  "rev": "50dd2d90a2f5-dirty",
+  "exit": 0,
+  "elapsed_ms": 92081
+}

@@ -6,12 +6,15 @@ use std::time::{Duration, Instant};
 
 use windows::Graphics::Imaging::{BitmapPixelFormat, SoftwareBitmap};
 use windows::Media::Ocr::OcrEngine;
-use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM};
+use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM, RECT};
 use windows_sys::Win32::System::Threading::{
-    OpenThread, ResumeThread, SuspendThread, THREAD_SUSPEND_RESUME,
+    AttachThreadInput, GetCurrentThreadId, OpenThread, ResumeThread, SuspendThread,
+    THREAD_SUSPEND_RESUME,
 };
 use windows_sys::Win32::UI::HiDpi::GetDpiForWindow;
-use windows_sys::Win32::UI::Input::KeyboardAndMouse::MapVirtualKeyW;
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+    GetKeyboardState, MapVirtualKeyW, SetKeyboardState,
+};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 use crate::win::Window;
@@ -26,6 +29,9 @@ pub const ESCAPE: usize = 0x1B;
 pub const BACK: usize = 0x08;
 pub const END: usize = 0x23;
 pub const TAB: usize = 0x09;
+const ENTER: usize = 0x0D;
+/// Windows makes no character of this one, so the one posted with it counts.
+const F13: usize = 0x7C;
 
 /// The size the coordinates of the cases are for, at 96 dots an inch.
 pub const SIZE: (i32, i32) = (1060, 760);
@@ -103,6 +109,55 @@ impl Drop for Halted {
     }
 }
 
+/// Which modifiers count as held for the thread of a window, for as long as
+/// this lives: Ctrl or none, whatever is held on the real keyboard. No other
+/// program sees it.
+struct Modifiers {
+    thread: u32,
+    before: [u8; 256],
+}
+
+impl Modifiers {
+    fn new(hand: Hand, ctrl: bool) -> Result<Self> {
+        let (mut owner, mut before) = (0, [0u8; 256]);
+        unsafe {
+            let thread = GetWindowThreadProcessId(hand.handle(), &mut owner);
+            if owner != hand.process {
+                return Err("the window is gone".into());
+            }
+            if AttachThreadInput(GetCurrentThreadId(), thread, 1) == 0 {
+                return Err("cannot set the modifiers of the app".into());
+            }
+            GetKeyboardState(before.as_mut_ptr());
+            let held = Self { thread, before };
+            let mut keys = before;
+            // Shift, Ctrl and Alt, the Windows keys, and the left and right ones.
+            for key in [0x10, 0x11, 0x12, 0x5B, 0x5C]
+                .into_iter()
+                .chain(0xA0..=0xA5)
+            {
+                keys[key] = 0;
+            }
+            if ctrl {
+                (keys[0x11], keys[0xA2]) = (0x80, 0x80);
+            }
+            match SetKeyboardState(keys.as_ptr()) {
+                0 => Err("cannot set the modifiers of the app".into()),
+                _ => Ok(held),
+            }
+        }
+    }
+}
+
+impl Drop for Modifiers {
+    fn drop(&mut self) {
+        unsafe {
+            SetKeyboardState(self.before.as_ptr());
+            AttachThreadInput(GetCurrentThreadId(), self.thread, 0);
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 pub struct Hand {
     pub window: Window,
@@ -145,6 +200,33 @@ impl Hand {
         ((self.pixels(y) << 16) | self.pixels(x)) as LPARAM
     }
 
+    /// To the middle of the main display, without the focus. Goes before
+    /// [`fit`](Self::fit), as displays may differ in their dots an inch.
+    pub fn place(self) -> Result<()> {
+        let mut area = RECT::default();
+        let (at, keep) = (SPI_GETWORKAREA, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        if unsafe { SystemParametersInfoW(at, 0, (&raw mut area).cast(), 0) } == 0 {
+            return Err("no main display".into());
+        }
+        let (wide, high) = (area.right - area.left, area.bottom - area.top);
+        let move_to = |x, y| unsafe {
+            SetWindowPos(self.handle(), std::ptr::null_mut(), x, y, 0, 0, keep);
+        };
+        move_to(area.left, area.top);
+        sleep(Duration::from_millis(200));
+        let (width, height) = (self.pixels(SIZE.0), self.pixels(SIZE.1));
+        if width > wide || height > high {
+            return Err(format!(
+                "{width}x{height} do not fit the main display, {wide}x{high}"
+            ));
+        }
+        move_to(
+            area.left + (wide - width) / 2,
+            area.top + (high - height) / 2,
+        );
+        Ok(())
+    }
+
     pub fn fit(self) -> (i32, i32) {
         self.window
             .resize((self.pixels(SIZE.0), self.pixels(SIZE.1)))
@@ -178,18 +260,20 @@ impl Hand {
             all.push(paint);
         }
         all.extend([(WM_LBUTTONUP, 0, spot(to)), paint]);
+        let modifiers = Modifiers::new(self, false)?;
         let thread = Halted::new(self)?;
         let sent = all
             .into_iter()
             .try_for_each(|(what, wide, long)| self.post(what, wide, long));
         drop(thread);
         sleep(Duration::from_millis(100));
+        drop(modifiers);
         sent
     }
 
-    /// A key by its virtual number. No Ctrl, Shift or Alt: a posted message
-    /// does not change what Windows says is held down.
+    /// A key by its virtual number, without modifiers.
     pub fn key(self, key: usize) -> Result<()> {
+        let modifiers = Modifiers::new(self, false)?;
         let scan = unsafe { MapVirtualKeyW(key as u32, 0) };
         let down = 1 | ((scan as LPARAM) << 16) | if key == END { 1 << 24 } else { 0 };
         self.post(WM_KEYDOWN, key, down)?;
@@ -198,15 +282,57 @@ impl Hand {
         sleep(Duration::from_millis(30));
         self.post(WM_KEYUP, key, down | (3 << 30))?;
         sleep(Duration::from_millis(10));
+        drop(modifiers);
         Ok(())
     }
 
-    /// Small letters and spaces. The app's loop makes characters of the keys.
+    /// ASCII text. Each character comes with its key, not from it, so a stall
+    /// of the app cannot lose any. The app must not see the key before its
+    /// character is there, or it takes the key for one without.
     pub fn text(self, text: &str) -> Result<()> {
         for letter in text.bytes() {
-            self.key(usize::from(letter.to_ascii_uppercase()))?;
+            let thread = Halted::new(self)?;
+            let sent = self.letter(letter);
+            drop(thread);
+            sent?;
+            sleep(Duration::from_millis(20));
         }
         Ok(())
+    }
+
+    fn letter(self, letter: u8) -> Result<()> {
+        self.post(WM_KEYDOWN, F13, 1)?;
+        self.post(WM_CHAR, usize::from(letter), 1)?;
+        self.post(WM_KEYUP, F13, 1 | (3 << 30))
+    }
+
+    /// Text and Ctrl+Enter that the app finds together, as after a stall. It
+    /// handles all of its input before it draws again.
+    pub fn text_and_save(self, text: &str) -> Result<()> {
+        let ctrl = Modifiers::new(self, true)?;
+        let thread = Halted::new(self)?;
+        let enter = 1 | (0x1C << 16);
+        let sent = text.bytes().try_for_each(|letter| self.letter(letter));
+        let sent = sent
+            .and_then(|()| self.post(WM_KEYDOWN, ENTER, enter))
+            .and_then(|()| self.post(WM_KEYUP, ENTER, enter | (3 << 30)));
+        drop(thread);
+        sleep(Duration::from_millis(200));
+        drop(ctrl);
+        sent?;
+        // Any message has the app look at its modifiers again.
+        self.nudge()
+    }
+
+    /// Asks for a paint and nothing else.
+    pub fn paint(self) -> Result<()> {
+        self.post(WM_PAINT, 0, 0)
+    }
+
+    /// Moves the pointer the app sees, over nothing in particular.
+    pub fn nudge(self) -> Result<()> {
+        self.post(WM_MOUSEMOVE, 0, self.spot((700, 700)))?;
+        self.post(WM_MOUSEMOVE, 0, self.spot((702, 700)))
     }
 
     pub fn close(self) -> Result<()> {

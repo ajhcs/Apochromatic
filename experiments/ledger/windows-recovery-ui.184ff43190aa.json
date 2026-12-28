@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-ui",
+  "kind": "test",
+  "text": "Ctrl+Enter with its text, release build, may predate 5603f3c",
+  "at": "2026-12-28T21:51:25.512291+00:00",
+  "rev": "2f7892f69b03-dirty",
+  "exit": 1,
+  "elapsed_ms": 5609
+}

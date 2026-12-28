@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-ui",
+  "kind": "test",
+  "text": "new input: characters with their key, own modifiers; 2f7892f with tracing",
+  "at": "2026-12-28T22:07:27.547119+00:00",
+  "rev": "abf0b1e30e07-dirty",
+  "exit": 1,
+  "elapsed_ms": 111725
+}

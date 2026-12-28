@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-ui",
+  "kind": "test",
+  "text": "driver control: 5 ms between a key and its character",
+  "at": "2026-12-28T22:39:04.238454+00:00",
+  "rev": "50dd2d90a2f5-dirty",
+  "exit": 1,
+  "elapsed_ms": 8881
+}

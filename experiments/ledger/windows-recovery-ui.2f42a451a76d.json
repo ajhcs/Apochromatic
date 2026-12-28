@@ -1,0 +1,12 @@
+{
+  "topic": "windows-recovery-ui",
+  "kind": "keep",
+  "text": "Missing 'Could not save' was an app bug: the first message's timer removed the next one with the same words. Fixed by numbering each showing. Crash recovery and Ctrl+Enter pass on both renderers.",
+  "at": "2026-12-28T23:25:06.202066+00:00",
+  "rev": "50dd2d90a2f5-dirty",
+  "tests": "held-for-reading, 72 on wgpu, 4 at once: 16 failed before, 0 lost messages after; second-notice 5 of 5 fail before, pass after; 34 of 34 cases",
+  "evidence": "experiments/windows-recovery/README.md",
+  "speed": "unmeasured",
+  "formats": "unmeasured",
+  "resources": "unmeasured"
+}

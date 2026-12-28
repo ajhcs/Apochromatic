@@ -7,9 +7,9 @@ cargo build --release --locked --manifest-path tools\recovery\Cargo.toml --targe
 .local\recovery-target\release\apo-recovery.exe --exe PATH\Apochromatic.exe --out .local\recovery\NEW-FOLDER
 ```
 
-This shows nothing: the app runs on a desktop of its own, which ends with the driver. `--visible` uses the screen instead. Agree a time first, as the app's windows may take the focus, and keep the pointer off them. `--renderer cpu|wgpu`, `--only CASE,CASE` and `--rounds N` (for the race, 6 by default) narrow a run. Each `--out` folder is for one run and keeps the PDFs, pictures and `startup-*.log`.
+This shows nothing: the app runs on a desktop of its own, which ends with the driver. `--visible` uses the screen instead: the windows come one after another to the middle of the main display, and the run stops at the first case that fails. Agree a time first, as the app's windows may take the focus. Until the run ends, keep the pointer off them and do not type. Ctrl+C ends the driver and the app it started. `--renderer cpu|wgpu`, `--only CASE,CASE` and `--rounds N` (for `replaced-while-saving` and `crash-while-saving`, 6 by default) narrow a run. Each `--out` folder is for one run and keeps the PDFs, pictures and `startup-*.log`.
 
-Input is posted to windows of processes the driver started. It does not touch the mouse, the keyboard, the clipboard or another process. Shortcuts are bound to function keys in a profile made for each case, as a posted message cannot hold Ctrl.
+Input is posted to windows of processes the driver started. It does not touch the mouse, the keyboard, the clipboard or another process. Shortcuts are bound to function keys in a profile made for each case, as a posted message cannot hold Ctrl. For each key and click the driver joins the input state of the app's thread for a moment and clears the modifiers there, or marks Ctrl as held for Ctrl+Enter. No other program sees that.
 
 | Case | What it does |
 | --- | --- |
@@ -19,6 +19,9 @@ Input is posted to windows of processes the driver started. It does not touch th
 | `held-exclusive`, `held-for-reading` | The PDF is open elsewhere: error, Close, Cancel, then saving with the next edit and with Close |
 | `close`, `copy`, `copy-in-window` | Close, Quit and Cancel over a conflict; a copy with every kind of edit under a free name; going on in the copy |
 | `draft`, `local` | A comment being typed when the conflict comes; comments kept outside the PDF |
+| `save-in-a-stall` | Ctrl+Enter in an empty card, with the text on screen, and with text the app gets in one go with it, as after a stall |
+| `second-notice` | A save fails twice within ten seconds: the second message has to stay for its own ten |
+| `crash-while-saving` | The app is ended at varying moments of a save, in some rounds with another version there, and started again with or without the PDF |
 | `checks-can-fail`, `run-can-fail` | Damaged results, and an outside edit that never came, have to be noticed |
 
 lopdf and hayro-syntax both read each result and have to agree. Windows' own PDF reader draws the pages for comparison. Windows' text recognition reads the app's window, so an English recognizer has to be installed.
@@ -27,4 +30,8 @@ On Windows the app reads the whole PDF on opening. A change by another program b
 
 `replaced-while-saving` fails when the app wrote over the outside version. The app used to check the PDF a last time and then rename its own over it, which lost a replacement between the two without a notice. On Windows it now keeps what it replaces and puts another version back (`swap.rs` in apochromatic-store), so any loss is a new problem. In the short time until that is done the outside version has another name in the same folder.
 
-Now and then the app does not react to its first shortcut after opening. The driver then presses it once more and says so. The reason is not known.
+`crash-while-saving` ends the app when its staged file appears, a little later, or once the PDF has no file under its name, which it has to have again after the next start. The output says what each end left behind. If the app ends before it has noted what it is about to move, the PDF is untouched but the staged file stays in the folder for good. The run counts these as `STRAY` and does not fail for them.
+
+"Could not save" was missing at times in `held-for-reading`, and so was the hint after a later F6. The timer of an earlier message with the same words took down the new one. `second-notice` shows this every time in a build without the fix. If a text comes only after a paint or a pointer move, the driver prints `LATE` and the case still fails.
+
+Now and then the app did not react to its very first shortcut after opening. The driver then presses it once more and says so. A key held on the real keyboard is the likely reason, as the app saw it too: a Ctrl key pressed elsewhere made clicks here Ctrl+clicks. The driver now clears that for each key and click, and the first shortcut has not failed since.

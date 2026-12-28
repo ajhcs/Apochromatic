@@ -64,6 +64,19 @@ pub struct View {
 impl View {
     /// `folder` has the profile and gets the logs and pictures.
     pub fn open(exe: &Path, folder: &Path, pdf: &Path, renderer: Renderer) -> Result<Self> {
+        let view = Self::launch(exe, folder, Some(pdf), renderer)?;
+        until("first page", 25.0, || {
+            Ok(view.log()?.contains("pages whole").then_some(()))
+        })?;
+        view.settled()
+    }
+
+    /// The same without a document.
+    pub fn open_empty(exe: &Path, folder: &Path, renderer: Renderer) -> Result<Self> {
+        Self::launch(exe, folder, None, renderer)?.settled()
+    }
+
+    fn launch(exe: &Path, folder: &Path, pdf: Option<&Path>, renderer: Renderer) -> Result<Self> {
         let home = folder.join("profile");
         for name in ["Apochromatic", "Apochromatic-dev"] {
             let settings = home.join(name).join(format!("{name}.toml"));
@@ -77,7 +90,7 @@ impl View {
             .unwrap_or_default();
         let log = folder.join(format!("startup-{}.log", now.as_millis()));
         let mut child = Command::new(exe)
-            .arg(pdf)
+            .args(pdf)
             .env_remove("WGPU_BACKEND")
             .env_remove("APOCHROMATIC_HIDDEN")
             .env(
@@ -109,23 +122,26 @@ impl View {
         })?;
         let hand = Hand::new(window, number);
         let count = fs::read_dir(folder).map_err(said)?.count();
-        let view = Self {
+        Ok(Self {
             child,
             hand,
             log,
             shots: folder.to_owned(),
             count,
-        };
-        until("first page", 25.0, || {
-            Ok(view.log()?.contains("pages whole").then_some(()))
-        })?;
+        })
+    }
+
+    /// At the size of the cases, and still.
+    fn settled(self) -> Result<Self> {
+        let hand = self.hand;
+        hand.place()?;
         let size = hand.fit();
         let want = |n: i32| (n * hand.dpi() as i32 + 48) / 96;
         if size != (want(crate::hand::SIZE.0), want(crate::hand::SIZE.1)) {
             return Err(format!("the window stays at {size:?}"));
         }
         hand.still()?;
-        Ok(view)
+        Ok(self)
     }
 
     pub fn log(&self) -> Result<String> {
@@ -186,8 +202,22 @@ impl View {
             let there = places(&lines, text).next().is_some();
             Ok(there.then_some(lines))
         });
-        found.inspect_err(|_| {
+        found.or_else(|error| {
             let _ = self.snap("missing");
+            // What brings it back says who lost it.
+            type Nudge = fn(Hand) -> Result<()>;
+            let nudges: [(&str, Nudge); 2] =
+                [("a paint", Hand::paint), ("a pointer move", Hand::nudge)];
+            for (name, nudge) in nudges {
+                nudge(self.hand)?;
+                sleep(Duration::from_millis(500));
+                if self.says(text)? {
+                    println!("     LATE: “{text}” came only after {name}");
+                    let _ = self.snap("late");
+                    return Err(format!("{error}, but after {name}"));
+                }
+            }
+            Err(error)
         })
     }
 

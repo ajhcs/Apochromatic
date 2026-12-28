@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-ui",
+  "kind": "test",
+  "text": "control: app ended while saving, release build 11075c1 without recovery",
+  "at": "2026-12-28T21:52:43.052992+00:00",
+  "rev": "2f7892f69b03-dirty",
+  "exit": 1,
+  "elapsed_ms": 127651
+}

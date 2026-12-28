@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-ui",
+  "kind": "test",
+  "text": "held-for-reading 72 times on wgpu, four at once, tracing build with the notice fix",
+  "at": "2026-12-28T23:04:10.595487+00:00",
+  "rev": "50dd2d90a2f5-dirty",
+  "exit": 1,
+  "elapsed_ms": 377986
+}

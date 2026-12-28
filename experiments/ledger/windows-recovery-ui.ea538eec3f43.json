@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-ui",
+  "kind": "test",
+  "text": "held-for-reading 72 times on wgpu, four at once, tracing build without the notice fix: looking for a lost click",
+  "at": "2026-12-28T22:54:57.407672+00:00",
+  "rev": "50dd2d90a2f5-dirty",
+  "exit": 1,
+  "elapsed_ms": 440992
+}

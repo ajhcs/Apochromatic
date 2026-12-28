@@ -103,11 +103,13 @@ fn run(options: &Options) -> Result<()> {
         String::from_utf8_lossy(&version.stdout).trim()
     );
     let (begun, mut failed) = (Instant::now(), 0);
+    let wanted = |name: &str| options.only.is_empty() || options.only.iter().any(|o| o == name);
+    let cases: Vec<_> = cases::ALL.iter().filter(|case| wanted(case.0)).collect();
+    let (mut number, count) = (0, cases.len() * options.renderers.len());
     for renderer in options.renderers.iter().copied() {
-        for (name, case) in cases::ALL {
-            if !options.only.is_empty() && !options.only.iter().any(|only| only == name) {
-                continue;
-            }
+        for (name, case) in cases.iter().copied() {
+            number += 1;
+            println!("{number} of {count}: {name}, {renderer:?}");
             let folder = options
                 .out
                 .join(format!("{name}-{renderer:?}").to_lowercase());
@@ -136,6 +138,10 @@ fn run(options: &Options) -> Result<()> {
             if let Err(error) = result {
                 println!("     {error}");
                 failed += 1;
+                // Nobody should have to watch the rest of a broken run.
+                if options.visible {
+                    return Err(format!("stopped after {number} of {count} cases"));
+                }
             }
         }
     }

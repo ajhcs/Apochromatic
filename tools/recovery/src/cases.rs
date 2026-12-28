@@ -1,10 +1,14 @@
 //! What must hold when another program changes the PDF that is being edited.
 use std::fs::{self, File, OpenOptions};
 use std::os::windows::fs::OpenOptionsExt;
+use std::os::windows::io::AsRawHandle;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::sleep;
 use std::time::{Duration, Instant, SystemTime};
+
+use windows_sys::Win32::Foundation::HANDLE;
+use windows_sys::Win32::System::Threading::TerminateProcess;
 
 use crate::checks::{Want, check, ours, theirs};
 use crate::fixture::{self, OURS};
@@ -34,19 +38,22 @@ pub struct Case<'a> {
 
 pub type Run = fn(&mut Case<'_>) -> Result<()>;
 
-pub const ALL: [(&str, Run); 14] = [
+pub const ALL: [(&str, Run); 17] = [
     ("control", control),
     ("touched", touched),
     ("same-length-first", same_length_first),
     ("same-length-later", same_length_later),
     ("replaced-while-saving", replaced_while_saving),
+    ("crash-while-saving", crash_while_saving),
     ("held-exclusive", |t| held(t, 0)),
     ("held-for-reading", |t| held(t, 1)),
+    ("second-notice", second_notice),
     ("close", close),
     ("copy", copy),
     ("copy-in-window", copy_in_window),
     ("draft", draft),
     ("local", local),
+    ("save-in-a-stall", save_in_a_stall),
     ("checks-can-fail", checks_can_fail),
     ("run-can-fail", run_can_fail),
 ];
@@ -166,15 +173,16 @@ fn staged(folder: &Path) -> Option<PathBuf> {
 
 // -------------------------------------------------------------- the edits
 
-/// Opens a card for a comment and types. `home` is chosen in a window's
+/// Opens a card for a comment. `home` is chosen in a window's
 /// first one.
-fn type_comment(v: &mut View, at: usize, text: &str, home: Option<&str>) -> Result<()> {
-    // Now and then the app misses its first shortcut, for a reason not found.
-    if v.hand
-        .key(hand::F6)
-        .and_then(|()| v.wait_for("Click to pin", 3.0))
-        .is_err()
-    {
+fn open_card(v: &mut View, at: usize, home: Option<&str>) -> Result<()> {
+    v.hand.key(hand::F6)?;
+    let hint = v.wait_for("Click to pin", 3.0);
+    // Now and then the app missed the first shortcut after opening, for a
+    // reason not found. Any later one has to work.
+    if home.is_none() {
+        hint?;
+    } else if hint.is_err() {
         println!("     a second F6, as the first did nothing");
         v.hand.key(hand::F6)?;
         v.wait_for("Click to pin", 5.0)?;
@@ -184,13 +192,21 @@ fn type_comment(v: &mut View, at: usize, text: &str, home: Option<&str>) -> Resu
         v.press(home)?;
     }
     v.wait_for("Add a comment", 5.0)?;
-    v.hand.still()?;
+    v.hand.still().map(drop)
+}
+
+fn type_comment(v: &mut View, at: usize, text: &str, home: Option<&str>) -> Result<()> {
+    open_card(v, at, home)?;
     v.hand.text(text)?;
     v.wait_for(text, 5.0).map(drop)
 }
 
 fn post(v: &mut View) -> Result<()> {
     v.press("Save")?;
+    no_card(v)
+}
+
+fn no_card(v: &View) -> Result<()> {
     // The card names where the comment goes.
     until("end of the card", 5.0, || {
         Ok((!v.says("In the PDF")? && !v.says("Local file")?).then_some(()))
@@ -459,6 +475,229 @@ fn replaced_while_saving(t: &mut Case<'_>) -> Result<()> {
     check(wrong.is_empty(), wrong.join("; "))
 }
 
+/// When a round of `crash-while-saving` ends the app.
+#[derive(Clone, Copy, Debug)]
+enum Aim {
+    /// This long after the staged file was seen.
+    Staged(Duration),
+    /// As soon as the PDF has no file under its name.
+    Gap,
+    /// The same, while the staged file is held, as by a virus scanner. The
+    /// app then tries again and again, and has more such moments.
+    HeldGap,
+}
+
+/// Ends the app at the aimed moment of a save. With `other`, that takes the
+/// name of the PDF as the staged file is seen. Says whether the PDF had no
+/// file under its name just before, or nothing if the save was not seen.
+fn end_while_saving(
+    app: usize,
+    folder: &Path,
+    pdf: &Path,
+    other: Option<&Path>,
+    aim: Aim,
+    stop: &AtomicBool,
+) -> Result<Option<bool>> {
+    let end = || match unsafe { TerminateProcess(app as HANDLE, 1) } {
+        0 => Err(format!(
+            "cannot end the app: {}",
+            std::io::Error::last_os_error()
+        )),
+        _ => Ok(()),
+    };
+    let temp = loop {
+        if let Some(temp) = staged(folder) {
+            break temp;
+        }
+        if stop.load(Ordering::Relaxed) {
+            return Ok(None);
+        }
+    };
+    let seen = Instant::now();
+    if let Some(other) = other {
+        while fs::rename(other, pdf).is_err() && seen.elapsed() < Duration::from_secs(1) {}
+    }
+    let _held = match aim {
+        Aim::HeldGap => OpenOptions::new()
+            .read(true)
+            .share_mode(1 | 2)
+            .open(&temp)
+            .ok(),
+        _ => None,
+    };
+    let gone = match aim {
+        Aim::Staged(wait) => {
+            while seen.elapsed() < wait {
+                std::hint::spin_loop();
+            }
+            !pdf.exists()
+        }
+        // The save may be over before a gap was seen.
+        Aim::Gap | Aim::HeldGap => loop {
+            if !pdf.exists() {
+                break true;
+            }
+            if seen.elapsed() > Duration::from_millis(700) {
+                break false;
+            }
+        },
+    };
+    end()?;
+    Ok(Some(gone))
+}
+
+/// What the rounds of `crash-while-saving` came upon.
+#[derive(Default)]
+struct Seen {
+    nameless: usize,
+    stray: usize,
+    missed: usize,
+}
+
+/// The app ends in the middle of a save. The next start has the PDF whole
+/// under its name, as it was or with the edit, and tidies up.
+fn crash_while_saving(t: &mut Case<'_>) -> Result<()> {
+    let (mut seen, mut wrong, top) = (Seen::default(), vec![], t.folder.clone());
+    for round in 1..=t.rounds {
+        t.folder = top.join(format!("round-{round}"));
+        fs::create_dir_all(&t.folder).map_err(said)?;
+        let aim = match round % 4 {
+            1 => Aim::HeldGap,
+            2 => Aim::Gap,
+            3 => Aim::Staged(Duration::from_micros(200 * round as u64)),
+            _ => Aim::Staged(Duration::ZERO),
+        };
+        let outside = round % 3 == 0;
+        let without = round % 5 > 2;
+        let result = crash(t, aim, outside, without, &mut seen);
+        if let Err(error) = result {
+            t.facts.push(format!("round {round} FAILED: {error}"));
+            wrong.push(round);
+        }
+    }
+    t.folder = top;
+    t.facts.push(format!(
+        "of {} rounds, {} left no file under the name of the PDF, {} left a STRAY staged file for good beside \
+         a whole PDF, and in {} the save was over too soon to end the app",
+        t.rounds, seen.nameless, seen.stray, seen.missed
+    ));
+    check(wrong.is_empty(), format!("rounds {wrong:?} failed"))
+}
+
+fn crash(t: &mut Case<'_>, aim: Aim, outside: bool, without: bool, seen: &mut Seen) -> Result<()> {
+    let (before, external) = (fixture::review(), fixture::unrelated());
+    let other = t.folder.join("Other.pdf");
+    if outside {
+        fs::write(&other, &external).map_err(said)?;
+    }
+    let mut v = t.start()?;
+    let (stop, folder, pdf) = (AtomicBool::new(false), t.folder.clone(), t.pdf());
+    let app = v.child.as_raw_handle() as usize;
+    let gone = std::thread::scope(|scope| {
+        let ending = scope.spawn(|| {
+            let other = outside.then_some(&*other);
+            end_while_saving(app, &folder, &pdf, other, aim, &stop)
+        });
+        let done = comment(&mut v, 0, "inside").and_then(|()| {
+            until("staged file", 10.0, || {
+                Ok(ending.is_finished().then_some(()))
+            })
+        });
+        stop.store(true, Ordering::Relaxed);
+        let ended = ending.join().map_err(|_| "the crash failed")?;
+        match ended? {
+            None => Ok(None),
+            gone => done.map(|()| gone),
+        }
+    })?;
+    let Some(gone) = gone else {
+        t.facts.push("the save was over before it was seen".into());
+        seen.missed += 1;
+        return Ok(());
+    };
+    v.wait_exit(5.0)?;
+    drop(v);
+    let what = |path: &Path| -> &str {
+        match fs::read(path) {
+            Err(_) => "unreadable",
+            Ok(bytes) if bytes == before => "before",
+            Ok(bytes) if bytes == external => "outside",
+            Ok(bytes) if ours(&bytes, &Want::notes(&["earlier", "inside"])).is_ok() => {
+                "with the edit"
+            }
+            Ok(_) => "NOT WHOLE",
+        }
+    };
+    // Everything in the folder that may be a version of the PDF.
+    let state = || -> Result<Vec<(String, &str)>> {
+        let mut all = vec![];
+        for item in fs::read_dir(&folder).map_err(said)?.flatten() {
+            let name = item.file_name().to_string_lossy().into_owned();
+            let ours = name.contains("Review") || name.contains("apochromatic");
+            if ours {
+                all.push((name, what(&item.path())));
+            }
+        }
+        all.sort();
+        Ok(all)
+    };
+    let left = state()?;
+    let nameless = !pdf.exists();
+    seen.nameless += usize::from(nameless);
+    t.facts.push(format!(
+        "{aim:?}{}: {} then, and after the end {left:?}; started again {} the PDF",
+        if outside { " with another version" } else { "" },
+        if gone { "no PDF" } else { "a PDF" },
+        if without { "without" } else { "on" },
+    ));
+    let tidy = || -> Result<bool> {
+        let clean = state()?.iter().all(|(name, _)| !name.starts_with('.'));
+        // The app notes there which files a save is moving.
+        let notes = profile_files(&folder, "saving").len();
+        Ok(pdf.exists() && clean && notes == 0)
+    };
+    let mut again = if without {
+        View::open_empty(t.exe, &t.folder, t.renderer)?
+    } else {
+        t.open()?
+    };
+    let tidied = until("tidy folder", 8.0, || Ok(tidy()?.then_some(())));
+    again.snap("again")?;
+    if !without {
+        let page = if what(&pdf) == "outside" {
+            "Volume 01"
+        } else {
+            "Chapter 01"
+        };
+        again.wait_for(page, 5.0)?;
+    }
+    let end = state()?;
+    drop(again);
+    // Ended before the app noted what it was about to move, it leaves what it
+    // had staged. The PDF was not touched then, so that is untidy, not a loss.
+    let untouched = left.iter().any(|(name, _)| name == "Review.pdf") && left.len() == 2;
+    if tidied.is_err() && untouched && end == left {
+        seen.stray += 1;
+        return Ok(());
+    }
+    tidied.map_err(|error| format!("{error}: {end:?}"))?;
+    let allowed: &[&str] = if outside {
+        &["before", "with the edit", "outside"]
+    } else {
+        &["before", "with the edit"]
+    };
+    check(
+        end.iter().all(|(_, what)| allowed.contains(what)),
+        format!("other contents: {end:?}"),
+    )?;
+    if outside {
+        let kept = end.iter().any(|(_, what)| *what == "outside") || other.exists();
+        check(kept, format!("the outside version is gone: {end:?}"))
+    } else {
+        check(end.len() == 1, format!("more than the PDF: {end:?}"))
+    }
+}
+
 /// Another program holds the PDF: the save fails and says so, Close asks,
 /// and both the next edit and Close save once the file is free.
 fn held(t: &mut Case<'_>, share: u32) -> Result<()> {
@@ -507,6 +746,36 @@ fn held(t: &mut Case<'_>, share: u32) -> Result<()> {
     )?;
     check(t.copies()?.is_empty(), "a held file made a copy")?;
     t.no_leftovers()
+}
+
+/// A save that fails again says so again, for as long as the first time. The
+/// second failure comes shortly before the first message would go away.
+fn second_notice(t: &mut Case<'_>) -> Result<()> {
+    let mut v = t.start()?;
+    let _other = OpenOptions::new()
+        .read(true)
+        .share_mode(1)
+        .open(t.pdf())
+        .map_err(said)?;
+    comment(&mut v, 0, "one")?;
+    v.wait_for("Could not save", 10.0)?;
+    let first = Instant::now();
+    let at = |seconds: f64| {
+        sleep(Duration::from_secs_f64(seconds).saturating_sub(first.elapsed()));
+    };
+    type_comment(&mut v, 1, "two", None)?;
+    at(7.0);
+    v.hand.text_and_save("")?;
+    let edited = first.elapsed().as_secs_f64();
+    // Autosave and its tries take 2 s, and a message stays for 10.
+    at(12.0);
+    let shown = v.says("Could not save")?;
+    v.snap("after-the-second")?;
+    t.facts.push(format!(
+        "second edit {edited:.1} s after the first message; at 12 s it says so: {shown}"
+    ));
+    check(edited < 8.0, "too slow to tell")?;
+    check(shown, "the second failure was not left on screen")
 }
 
 /// Close right after an edit, over another version, again and again. The
@@ -646,6 +915,35 @@ fn draft(t: &mut Case<'_>) -> Result<()> {
     t.both(&external, &[COPY], &want)
 }
 
+/// Ctrl+Enter saves a comment, also one whose text comes with it, as after a
+/// stall. An empty card stays.
+fn save_in_a_stall(t: &mut Case<'_>) -> Result<()> {
+    let mut v = t.start()?;
+    let mut notes = vec!["earlier"];
+    for (at, text) in ["one", "more"].into_iter().enumerate() {
+        open_card(&mut v, at, (at == 0).then_some("In the PDF"))?;
+        v.hand.text_and_save("")?;
+        v.hand.still()?;
+        v.snap("empty-card")?;
+        check(v.says("Save")?, "Ctrl+Enter closed an empty card")?;
+        v.hand.text_and_save(text)?;
+        no_card(&v).inspect_err(|_| drop(v.snap("card-stayed")))?;
+        notes.push(text);
+        notes.sort();
+        t.noted(&notes)?;
+    }
+    type_comment(&mut v, 2, "zebra", None)?;
+    v.hand.text_and_save("")?;
+    no_card(&v)?;
+    notes.push("zebra");
+    notes.sort();
+    t.noted(&notes)?;
+    v.snap("saved")?;
+    v.hand.close()?;
+    v.wait_exit(10.0)?;
+    ours(&t.bytes()?, &Want::notes(&notes))
+}
+
 /// Comments kept outside the PDF never write it, whoever else does.
 fn local(t: &mut Case<'_>) -> Result<()> {
     let mut v = t.start()?;
@@ -694,22 +992,27 @@ fn local(t: &mut Case<'_>) -> Result<()> {
 
 /// All local reviews of the profile as text.
 fn reviews(folder: &Path) -> String {
-    let (mut text, mut folders) = (String::new(), vec![folder.join("profile")]);
+    let files = profile_files(folder, "reviews");
+    files
+        .iter()
+        .filter_map(|path| fs::read_to_string(path).ok())
+        .collect()
+}
+
+/// The files in every folder of this name in the profile.
+fn profile_files(folder: &Path, name: &str) -> Vec<PathBuf> {
+    let (mut files, mut folders) = (vec![], vec![folder.join("profile")]);
     while let Some(folder) = folders.pop() {
-        for path in fs::read_dir(&folder)
-            .into_iter()
-            .flatten()
-            .flatten()
-            .map(|item| item.path())
-        {
+        for item in fs::read_dir(&folder).into_iter().flatten().flatten() {
+            let path = item.path();
             if path.is_dir() {
                 folders.push(path);
-            } else if folder.ends_with("reviews") {
-                text += &fs::read_to_string(&path).unwrap_or_default();
+            } else if folder.ends_with(name) {
+                files.push(path);
             }
         }
     }
-    text
+    files
 }
 
 /// The checks report every kind of damage to a real result.

@@ -1,0 +1,12 @@
+{
+  "topic": "windows-recovery-ui",
+  "kind": "mixed",
+  "text": "An app ended while it saves gets its PDF back at the next start. If it ends before it notes the exchange, its staged file stays beside the untouched PDF for good.",
+  "at": "2026-12-28T23:25:06.494753+00:00",
+  "rev": "50dd2d90a2f5-dirty",
+  "tests": "crash-while-saving: 24 ends in crash3, 10 without a PDF, 0 lost, 6 stray files; control without recovery failed 5 of 6",
+  "evidence": "experiments/windows-recovery/README.md",
+  "speed": "unmeasured",
+  "formats": "unmeasured",
+  "resources": "unmeasured"
+}
