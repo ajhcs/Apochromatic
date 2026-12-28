@@ -1,0 +1,12 @@
+{
+  "topic": "desktop-280",
+  "kind": "failed",
+  "text": "Interrupted at the last EPUB launch after 199 of 200 nontext measurements. Rerun the entire last pair before summarizing.",
+  "at": "2026-12-27T22:34:33.880729+00:00",
+  "rev": "a8a1ce1239a8",
+  "tests": "Linux default-renderer command exited 143 after about 270 seconds. Both renderers had already opened the EPUB in rounds 1 to 3. Initial script import failure and interrupted pilot excluded.",
+  "evidence": ".local/bench-280/opens/runs.jsonl",
+  "speed": "unmeasured",
+  "formats": "unmeasured",
+  "resources": "unmeasured"
+}

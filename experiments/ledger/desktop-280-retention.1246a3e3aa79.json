@@ -1,0 +1,9 @@
+{
+  "topic": "desktop-280-retention",
+  "kind": "test",
+  "text": "Verify all fifteen six-window and one-window transitions and write the report",
+  "at": "2026-12-27T22:47:12.472032+00:00",
+  "rev": "a8a1ce1239a8",
+  "exit": 0,
+  "elapsed_ms": 39
+}

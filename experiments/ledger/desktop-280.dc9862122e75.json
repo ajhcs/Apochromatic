@@ -1,0 +1,9 @@
+{
+  "topic": "desktop-280",
+  "kind": "test",
+  "text": "Count Unicode hyphen U+2010 line splits and check four source pages separately",
+  "at": "2026-12-27T22:45:57.146544+00:00",
+  "rev": "a8a1ce1239a8",
+  "exit": 0,
+  "elapsed_ms": 7250
+}

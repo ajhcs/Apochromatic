@@ -1,0 +1,9 @@
+{
+  "topic": "desktop-280-retention",
+  "kind": "test",
+  "text": "Linux Tiny Skia automatic 15 batches RSS thread count and 25 seconds idle with one PDF",
+  "at": "2026-12-27T22:45:34.529368+00:00",
+  "rev": "a8a1ce1239a8",
+  "exit": 0,
+  "elapsed_ms": 87351
+}
