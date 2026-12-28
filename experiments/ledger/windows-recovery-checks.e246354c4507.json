@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-checks",
+  "kind": "test",
+  "text": "Control: a stuck swap whose old file is held, before the fix",
+  "at": "2026-12-28T21:02:44.443956+00:00",
+  "rev": "1fcc301a2291-dirty",
+  "exit": 101,
+  "elapsed_ms": 5465
+}

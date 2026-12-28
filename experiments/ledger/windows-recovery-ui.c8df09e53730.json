@@ -1,0 +1,12 @@
+{
+  "topic": "windows-recovery-ui",
+  "kind": "mixed",
+  "text": "Release build of 11075c1: 14 of 14 cases on the CPU and an RTX 4070, no version lost in 16 aimed rounds. Hidden desktop only. A save notice was missing from the GPU picture in 3 of 7 earlier runs, cause unknown",
+  "at": "2026-12-28T21:36:04.498084+00:00",
+  "rev": "11075c10a798",
+  "tests": "168 DPI, Dx12, 13 of 16 replacements came before the app's own rename. Correction: the run labelled a build of 0620460 cannot be of that exact source, which does not compile on Windows",
+  "evidence": "experiments/windows-recovery/README.md",
+  "speed": "unmeasured",
+  "formats": "Generated PDFs, 4 KB and 24 MB",
+  "resources": "Both renderers, 8 race rounds each: 434 s"
+}
