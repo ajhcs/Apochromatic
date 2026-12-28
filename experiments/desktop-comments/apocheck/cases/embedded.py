@@ -13,15 +13,22 @@ def pages_drawn(path, annots):
                 for p in d]
 
 
-def content_intact(t, original):
-    """Every page draws as before without its annotations, and the text reads the same."""
-    # A Multiply highlight adds a transparency group, which moves MuPDF's antialiasing by 1/255.
-    # PyMuPDF's own highlight on this PDF does the same, so compare the content streams exactly.
-    now = pages_drawn(t.pdf, False)
+def compare_pages(original, now, highlighted=None):
+    """Require the same content streams and pixels. Only page index `highlighted` may differ, by one level."""
+    # A Multiply highlight adds a transparency group, which moves MuPDF's antialiasing by up to 1/255
+    # on its own page. PyMuPDF's own highlight on this PDF gives the same pixels.
     check(len(now) == len(original), 'The number of pages changed')
-    for i, ((a, b), (c, e)) in enumerate(zip(original, now), 1):
-        check(b == e, f'The content stream of page {i} changed')
-        check(np.abs(a - c).max() <= 1, f'Page {i} draws differently under its comments')
+    for i, ((a, b), (c, e)) in enumerate(zip(original, now)):
+        check(b == e, f'The content stream of page {i + 1} changed')
+        check(a.shape == c.shape, f'Page {i + 1} changed size')
+        off = np.abs(a - c)
+        check(off.max() <= (i == highlighted), f'Page {i + 1} draws differently under its comments: '
+                                               f'{np.count_nonzero(off)} samples, by up to {off.max()}')
+
+
+def content_intact(t, original, highlighted=None):
+    """Every page draws exactly as before without its annotations, and the text reads the same."""
+    compare_pages(original, pages_drawn(t.pdf, False), highlighted)
     fm.text_intact(t)
 
 
@@ -59,7 +66,7 @@ def pdf_append(t):
 
     def stored(text):
         t.wait_annotations(lambda rows: rows[0] == [('Highlight', text)] and not any(rows[1:]), f'{text!r} in the PDF')
-        content_intact(t, original)
+        content_intact(t, original, highlighted=0)
 
     with t.view() as v:
         v.click(x, y, count=2)
