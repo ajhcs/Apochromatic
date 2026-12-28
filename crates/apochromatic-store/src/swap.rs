@@ -198,14 +198,14 @@ fn swap(new: &Path, path: &Path, old: &Path) -> io::Result<()> {
     let (new, path, old) = (&names.0, &names.1, &names.2);
     patiently(|| {
         move_file(path, old)?;
-        move_file(new, path).or_else(|error| {
+        move_file(new, path).map_err(|error| {
             // Nothing has the name while waiting for `new`.
             let back = if taken(&error) {
                 Err(error)
             } else {
                 move_file(old, path).map(|()| error)
             };
-            Err(back.unwrap_or_else(|_| io::ErrorKind::AlreadyExists.into()))
+            back.unwrap_or_else(|_| io::ErrorKind::AlreadyExists.into())
         })
     })
 }
