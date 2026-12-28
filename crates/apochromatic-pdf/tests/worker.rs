@@ -775,7 +775,7 @@ fn a_version_replaced_or_renamed_before_the_first_edit_still_takes_it() {
 fn a_private_file_opens_while_it_is_held() {
     use std::io::Write;
     let dir = tempfile::tempdir().unwrap();
-    let bytes = common::form_fixture();
+    let bytes = common::navigation_fixture();
     let document = dir.path().join("fixture.pdf");
     let held =
         apochromatic_store::private::PrivateFile::new(&document, |file| file.write_all(&bytes));
