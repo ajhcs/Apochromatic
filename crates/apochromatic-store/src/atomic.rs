@@ -537,12 +537,21 @@ mod tests {
         fs::read_dir(folder).unwrap().count()
     }
 
+    /// As the document thread does. On Windows it has the contents too.
+    fn opened(path: &Path) -> Original {
+        let mut original = Original::of(path);
+        if cfg!(windows) {
+            original.read(fs::read(path).unwrap());
+        }
+        original
+    }
+
     #[test]
     fn own_saves_follow_each_other() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("doc.pdf");
         fs::write(&path, b"opened").unwrap();
-        let mut original = Original::of(&path);
+        let mut original = opened(&path);
         for contents in [b"first".as_slice(), b"other", b"longer than that"] {
             original.replace(&path, contents).unwrap();
             assert_eq!(original.changed(), None);
@@ -557,7 +566,7 @@ mod tests {
             let dir = tempfile::tempdir().unwrap();
             let path = dir.path().join("doc.pdf");
             fs::write(&path, b"opened").unwrap();
-            let mut original = Original::of(&path);
+            let mut original = opened(&path);
             for round in 0..2 {
                 // The same length as what was there, in both rounds.
                 let outside_now = || outside(&path, b"theirs", in_place);
@@ -573,34 +582,53 @@ mod tests {
                 assert!(original.replace(&path, b"inside").is_err());
                 assert_eq!(fs::read(&path).unwrap(), b"theirs");
                 assert_eq!(names(dir.path()), 1, "no temp files left behind");
-                original = Original::of(&path);
+                original = opened(&path);
                 original.replace(&path, b"inside").unwrap();
             }
         }
     }
 
-    #[cfg(unix)]
     #[test]
     fn a_restored_time_does_not_hide_an_edit() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("doc.pdf");
-        fs::write(&path, b"opened").unwrap();
-        for own in [false, true] {
-            let mut original = Original::of(&path);
-            if own {
+        for (saves, late) in [(0, false), (0, true), (1, false), (2, false), (2, true)] {
+            fs::write(&path, b"opened").unwrap();
+            let mut original = opened(&path);
+            for _ in 0..saves {
                 original.replace(&path, b"inside").unwrap();
             }
-            let time = fs::metadata(&path).unwrap().modified().unwrap();
-            outside(&path, b"theirs", true);
-            File::options()
-                .write(true)
-                .open(&path)
-                .unwrap()
-                .set_modified(time)
-                .unwrap();
-            assert!(original.replace(&path, b"second").is_err());
+            let edit = || {
+                let time = fs::metadata(&path).unwrap().modified().unwrap();
+                outside(&path, b"theirs", true);
+                let file = File::options().write(true).open(&path).unwrap();
+                file.set_modified(time).unwrap();
+                assert_eq!(fs::metadata(&path).unwrap().modified().unwrap(), time);
+            };
+            let saved = if late {
+                original.replace_after(&path, b"second", edit)
+            } else {
+                edit();
+                original.replace(&path, b"second")
+            };
+            assert!(saved.is_err(), "{saves} {late}");
+            assert_eq!(original.changed(), Some(Changed::Modified));
             assert_eq!(fs::read(&path).unwrap(), b"theirs");
+            assert_eq!(names(dir.path()), 1);
         }
+    }
+
+    /// Times alone do not vouch for a file there.
+    #[cfg(windows)]
+    #[test]
+    fn without_the_contents_read_nothing_is_replaced() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("doc.pdf");
+        fs::write(&path, b"opened").unwrap();
+        let mut original = Original::of(&path);
+        assert!(original.replace(&path, b"inside").is_err());
+        assert_eq!(original.changed(), Some(Changed::Modified));
+        assert_eq!(fs::read(&path).unwrap(), b"opened");
     }
 
     #[test]
@@ -608,7 +636,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("doc.pdf");
         fs::write(&path, b"opened").unwrap();
-        let mut original = Original::of(&path);
+        let mut original = opened(&path);
         original.replace(&path, b"inside").unwrap();
         fs::write(&path, b"theirs").unwrap();
         // As if both came within one step of the file's clock.
@@ -622,7 +650,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("doc.pdf");
         fs::write(&path, b"opened").unwrap();
-        let mut original = Original::of(&path);
+        let mut original = opened(&path);
         original.replace(&path, b"inside").unwrap();
         outside(&path, b"inside", false);
         original.replace(&path, b"second").unwrap();
@@ -698,7 +726,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("doc.pdf");
         fs::write(&path, b"opened").unwrap();
-        let mut original = Original::of(&path);
+        let mut original = opened(&path);
         let gone = || fs::remove_file(&path).unwrap();
         assert!(original.replace_after(&path, b"inside", gone).is_err());
         assert_eq!(original.changed(), Some(Changed::Missing));
