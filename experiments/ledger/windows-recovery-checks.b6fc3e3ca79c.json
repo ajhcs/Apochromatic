@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-checks",
+  "kind": "test",
+  "text": "Measuring tool: strict Clippy",
+  "at": "2026-12-28T19:28:43.568872+00:00",
+  "rev": "cf6981618605-dirty",
+  "exit": 0,
+  "elapsed_ms": 2520
+}

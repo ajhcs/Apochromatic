@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-checks",
+  "kind": "test",
+  "text": "Control: store tests on the untouched source",
+  "at": "2026-12-28T19:01:37.176594+00:00",
+  "rev": "062046012346",
+  "exit": 101,
+  "elapsed_ms": 22057
+}

@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-checks",
+  "kind": "test",
+  "text": "PDF worker tests with the new test's page count corrected",
+  "at": "2026-12-28T19:14:07.970333+00:00",
+  "rev": "49edd2a2370c-dirty",
+  "exit": 0,
+  "elapsed_ms": 19449
+}

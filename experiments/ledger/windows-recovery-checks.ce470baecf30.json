@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-checks",
+  "kind": "test",
+  "text": "Store tests, waiting for files held for a moment",
+  "at": "2026-12-28T19:15:05.537588+00:00",
+  "rev": "f8342f439855-dirty",
+  "exit": 0,
+  "elapsed_ms": 9577
+}

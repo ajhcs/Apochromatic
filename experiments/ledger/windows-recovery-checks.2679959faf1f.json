@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-checks",
+  "kind": "test",
+  "text": "Store tests opening files as the document thread does; the private file still fails",
+  "at": "2026-12-28T19:03:00.607525+00:00",
+  "rev": "062046012346-dirty",
+  "exit": 101,
+  "elapsed_ms": 4383
+}

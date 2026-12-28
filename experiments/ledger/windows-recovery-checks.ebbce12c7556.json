@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-checks",
+  "kind": "test",
+  "text": "PDF worker tests, the check after a write says why it failed",
+  "at": "2026-12-28T19:15:26.147655+00:00",
+  "rev": "313ce31e1011-dirty",
+  "exit": 0,
+  "elapsed_ms": 19097
+}

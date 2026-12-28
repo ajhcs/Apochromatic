@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-checks",
+  "kind": "test",
+  "text": "Store and PDF worker tests, 15 times each",
+  "at": "2026-12-28T19:29:05.820105+00:00",
+  "rev": "cf6981618605-dirty",
+  "exit": 0,
+  "elapsed_ms": 172326
+}

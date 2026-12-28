@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-checks",
+  "kind": "test",
+  "text": "Control: equal times alone accepted, reverted after; the store tests must fail",
+  "at": "2026-12-28T19:03:05.247702+00:00",
+  "rev": "062046012346-dirty",
+  "exit": 101,
+  "elapsed_ms": 2348
+}

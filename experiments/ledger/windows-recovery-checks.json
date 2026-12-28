@@ -1,0 +1,8 @@
+{
+  "topic": "windows-recovery-checks",
+  "kind": "idea",
+  "text": "Do the recovery guarantees for edited PDFs hold on Windows, where file times and open handles behave differently?",
+  "at": "2026-12-28T19:01:36.985002+00:00",
+  "rev": "062046012346",
+  "parent": "pdf-in-place-recovery"
+}
