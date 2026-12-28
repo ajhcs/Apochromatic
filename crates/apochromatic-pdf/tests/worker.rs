@@ -771,6 +771,19 @@ fn a_version_replaced_or_renamed_before_the_first_edit_still_takes_it() {
     }
 }
 
+#[test]
+fn a_private_file_opens_while_it_is_held() {
+    use std::io::Write;
+    let dir = tempfile::tempdir().unwrap();
+    let bytes = common::form_fixture();
+    let document = dir.path().join("fixture.pdf");
+    let held =
+        apochromatic_store::private::PrivateFile::new(&document, |file| file.write_all(&bytes));
+    let held = held.unwrap();
+    let copy = MupdfEngine.open_copy(held.path()).unwrap();
+    assert_eq!(copy.page_count().unwrap(), 3);
+}
+
 /// The open files of this process that have no name any more.
 #[cfg(target_os = "linux")]
 fn nameless_files() -> Vec<Vec<u8>> {

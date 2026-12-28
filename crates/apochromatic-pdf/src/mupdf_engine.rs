@@ -33,6 +33,10 @@ impl Engine for MupdfEngine {
         if let Some(document) = crate::readers::open(path)? {
             return Ok(document);
         }
+        self.open_copy(path)
+    }
+
+    fn open_copy(&self, path: &Path) -> Result<Box<dyn Document>> {
         // Saving replaces the file, which Windows refuses while it is open,
         // so there MuPDF gets the file's contents rather than the file.
         #[cfg(windows)]
@@ -45,15 +49,13 @@ impl Engine for MupdfEngine {
             Ok(Box::new(document))
         }
         #[cfg(not(windows))]
-        self.open_copy(path)
-    }
-
-    fn open_copy(&self, path: &Path) -> Result<Box<dyn Document>> {
-        let document = PdfDocument::open(path.as_os_str());
-        let document = document.map_err(|error| Error::Open(error.to_string()))?;
-        let mut document = MupdfDocument::new(document);
-        document.reads_file = true;
-        Ok(Box::new(document))
+        {
+            let document = PdfDocument::open(path.as_os_str());
+            let document = document.map_err(|error| Error::Open(error.to_string()))?;
+            let mut document = MupdfDocument::new(document);
+            document.reads_file = true;
+            Ok(Box::new(document))
+        }
     }
 
     fn open_bytes(&self, bytes: &[u8]) -> Result<Box<dyn Document>> {
