@@ -103,6 +103,12 @@ pub enum Tool {
 }
 
 impl Tool {
+    /// Whether a press with it goes into the document. A comment may stay
+    /// outside, and its card keeps what is typed.
+    pub fn marks_the_document(self) -> bool {
+        !matches!(self, Tool::Select | Tool::Area | Tool::Comment)
+    }
+
     /// Whether the tool stays on after one use, as Preview's highlight and
     /// drawing tools do.
     pub fn is_sticky(self) -> bool {

@@ -381,6 +381,7 @@ mod tests {
         let _ = viewer.update(PdfMessage::ViewChanged(viewer.view, (0.0, 0.0)));
         let highlighter = Tool::Highlight(TextMarkup::Highlight);
         let _ = choose(&mut viewer, highlighter);
+        let _ = viewer.update(PdfMessage::Secured(Ok(())));
         for (from, to) in [(0, 1), (2, 3)] {
             let (from, to) = (spot(&viewer, from, 0, 2.0), spot(&viewer, to, 1, 9.0));
             drag(&mut viewer, from, to, 1);
@@ -399,6 +400,7 @@ mod tests {
         let mut viewer = reader(&[PROSE]);
         viewer.texts.clear();
         let _ = choose(&mut viewer, Tool::Highlight(TextMarkup::Highlight));
+        let _ = viewer.update(PdfMessage::Secured(Ok(())));
         let at = spot(&viewer, 0, 0, 2.0);
         click(&mut viewer, at, 1);
         assert!(!viewer.is_marking());

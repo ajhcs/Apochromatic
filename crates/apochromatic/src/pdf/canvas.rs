@@ -119,6 +119,9 @@ impl<Message> PageCanvas<'_, Message> {
         if self.backdrop.is_some() {
             return None;
         }
+        if viewer.edit.is_waiting_to_edit() {
+            return Some(mouse::Interaction::Progress);
+        }
         match viewer.edit.tool {
             Tool::Select => {}
             Tool::Highlight(_) => return Some(mouse::Interaction::Text),

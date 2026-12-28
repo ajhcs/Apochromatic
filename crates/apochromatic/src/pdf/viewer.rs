@@ -1238,6 +1238,10 @@ impl PdfViewer {
         if self.markup.contains_key(&page) || !self.markup_requested.insert(page) {
             return Task::none();
         }
+        self.request_markup(page)
+    }
+
+    fn request_markup(&mut self, page: usize) -> Task<PdfMessage> {
         let receiver = self.handle.markup(page);
         let generation = self.generations.get(&page).copied().unwrap_or(0);
         self.current(receiver, move |result| {

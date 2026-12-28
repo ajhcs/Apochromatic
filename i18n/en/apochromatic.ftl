@@ -153,6 +153,8 @@ markup-notes-page = Page { $page }
 ## Markup errors
 
 # $error is one of the lowercase reasons below, or a technical message.
+# For a drawing tool pressed, or a mark let go, before the PDF was ready.
+markup-preparing = Getting this PDF ready to edit. Try again in a moment.
 markup-change-failed = Could not change the document: { $error }
 markup-copy-area-failed = Could not copy the area: { $error }
 # The next two appear once the selected text was marked, but not on every

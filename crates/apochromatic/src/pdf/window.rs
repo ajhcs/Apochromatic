@@ -810,6 +810,7 @@ impl PdfWindow {
                 PdfMessage::Editing(edit) => edit.is_input(),
                 _ => false,
             };
+        let answered = matches!(message, PdfMessage::Secured(_));
         let page_before = viewer.current;
         let editor = |viewer: &PdfViewer| {
             viewer
@@ -858,6 +859,9 @@ impl PdfWindow {
         }
         let requests = viewer.take_requests();
         let page_changed = viewer.current != page_before;
+        if answered {
+            self.dismiss_notice(&crate::fl!("markup-preparing"));
+        }
         let mut slow = Task::none();
         if still_saving && !saving {
             let since = Instant::now();
