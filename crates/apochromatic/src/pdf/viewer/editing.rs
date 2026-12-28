@@ -484,6 +484,21 @@ pub enum EditMessage {
     DraftUploaded(Box<DraftRender>, Option<Allocation>),
 }
 
+impl EditMessage {
+    /// Whether the reader asked for it, rather than work reporting back.
+    pub fn is_input(&self) -> bool {
+        !matches!(
+            self,
+            Self::LoupeRendered(_)
+                | Self::Copied(_)
+                | Self::Lifted(..)
+                | Self::LiftUploaded(..)
+                | Self::Drafted(_)
+                | Self::DraftUploaded(..)
+        )
+    }
+}
+
 /// A loupe's magnified image, ready to add or replace.
 #[derive(Debug, Clone)]
 pub struct LoupeRender {

@@ -215,5 +215,36 @@ def drawing(t):
     check(not card, f'A comment card opened after drawing: {card}')
 
 
+def drawing_note(t):
+    """A drawn line opens no card. Selected, it still takes a note with Enter."""
+    original = pages_drawn(t.pdf, True)
+    with t.view() as v:
+        v.key('Control_L', 'Shift_L', 'a')
+        v.settle()
+        v.click(103, 64)
+        v.settle()
+        v.drag(200, 420, 420, 470)
+        t.wait_annotations(lambda rows: len(rows[0]) == 1, 'the drawn line')
+        v.settle()
+        check(not find_cards(v.grab()), 'A comment card opened after drawing')
+        v.key('Escape')
+        v.settle()
+        v.click(310, 445)
+        v.settle()
+        check(not find_cards(v.grab()), 'A comment card opened when the drawing was selected')
+        v.key('Return')
+        v.card()
+        v.type('about this line')
+        v.settle()
+        v.snap('note')
+        v.save()
+        t.wait_annotations(lambda rows: rows[0] == [('Ink', 'about this line')] and not any(rows[1:]), 'the note on the line')
+        v.no_card()
+    content_intact(t, original)
+    check(t.annotations()[0] == [('Ink', 'about this line')], f'The PDF has {t.annotations()[0]}')
+    check(not t.review_files(), 'A note on a drawing made a local review')
+
+
 CASES = [('choice-first', choice_first), ('pdf-append', pdf_append), ('pdf-close-race', pdf_close_race),
-         ('pdf-quit-race', pdf_quit_race), ('locked-remap', locked_remap), ('drawing', drawing)]
+         ('pdf-quit-race', pdf_quit_race), ('locked-remap', locked_remap), ('drawing', drawing),
+         ('drawing-note', drawing_note)]

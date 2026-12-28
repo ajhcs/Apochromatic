@@ -66,6 +66,7 @@ markup-comments-pdf = 存入 PDF
 markup-comments-pdf-help = 拿到 PDF 的人都能看到註解。
 markup-review-failed = 無法使用本機註解。{ $error }
 markup-finish-comment = 請先儲存或取消註解。
+markup-comment-saving = 仍在儲存您的註解。您可以繼續閱讀，儲存完成後即可繼續編輯。
 pdf-close-unsaved = 要關閉而不儲存變更嗎？
 markup-copy-combined = 複製 PDF 標記與本機註解
 markup-copy-pending = 標記已變更。請稍後再試著複製。

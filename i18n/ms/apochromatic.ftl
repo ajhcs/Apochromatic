@@ -66,6 +66,7 @@ markup-comments-pdf = Dalam PDF
 markup-comments-pdf-help = Sesiapa yang ada PDF boleh membacanya.
 markup-review-failed = Komen setempat tidak dapat digunakan. { $error }
 markup-finish-comment = Simpan atau batalkan komen anda dahulu.
+markup-comment-saving = Komen anda masih disimpan. Anda boleh terus membaca. Pengeditan boleh disambung selepas selesai.
 pdf-close-unsaved = Tutup tanpa menyimpan perubahan?
 markup-copy-combined = Salin tanda PDF dan komen setempat
 markup-copy-pending = Tanda telah berubah. Cuba salin semula sebentar lagi.

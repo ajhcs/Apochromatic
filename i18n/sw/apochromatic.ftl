@@ -67,6 +67,7 @@ markup-comments-pdf = Ndani ya PDF
 markup-comments-pdf-help = Yeyote aliye na PDF anaweza kuyasoma.
 markup-review-failed = Imeshindwa kutumia maoni kwenye kifaa. { $error }
 markup-finish-comment = Kwanza hifadhi au ghairi maoni yako.
+markup-comment-saving = Maoni yako bado yanahifadhiwa. Unaweza kuendelea kusoma. Utaweza kuhariri tena yakimaliza kuhifadhiwa.
 pdf-close-unsaved = Funga bila kuhifadhi mabadiliko?
 markup-copy-combined = Nakili alama za PDF na maoni kwenye kifaa
 markup-copy-pending = Alama zimebadilika. Jaribu kunakili tena baada ya muda mfupi.

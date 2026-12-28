@@ -63,6 +63,7 @@ markup-comments-pdf = בתוך ה־PDF
 markup-comments-pdf-help = כל מי שיש לו את ה־PDF יראה אותן.
 markup-review-failed = לא ניתן להשתמש בהערות המקומיות. { $error }
 markup-finish-comment = יש לשמור או לבטל את ההערה תחילה.
+markup-comment-saving = ההערה עדיין נשמרת. אפשר להמשיך לקרוא. העריכה תתאפשר שוב בסיום השמירה.
 pdf-close-unsaved = לסגור בלי לשמור את השינויים?
 markup-copy-combined = העתקת סימוני ה־PDF וההערות המקומיות
 markup-copy-pending = הסימונים השתנו. כדאי לנסות להעתיק אותם שוב בעוד רגע.

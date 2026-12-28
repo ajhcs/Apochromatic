@@ -66,6 +66,7 @@ markup-comments-pdf = In de pdf
 markup-comments-pdf-help = Iedereen met de pdf kan ze lezen.
 markup-review-failed = Lokale opmerkingen konden niet worden gebruikt. { $error }
 markup-finish-comment = Sla eerst je opmerking op of annuleer deze.
+markup-comment-saving = Je opmerking wordt nog opgeslagen. Je kunt verder lezen. Daarna kun je weer bewerken.
 pdf-close-unsaved = Sluiten zonder de wijzigingen op te slaan?
 markup-copy-combined = Kopieer pdf-annotaties en lokale opmerkingen
 markup-copy-pending = De annotaties zijn gewijzigd. Probeer ze straks opnieuw te kopiëren.

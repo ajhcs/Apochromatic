@@ -65,6 +65,7 @@ markup-comments-pdf = V PDF
 markup-comments-pdf-help = Přečte si je každý, kdo má PDF.
 markup-review-failed = Místní komentáře nelze použít. { $error }
 markup-finish-comment = Nejprve komentář uložte nebo zrušte.
+markup-comment-saving = Komentář se stále ukládá. Můžete číst dál. Úpravy budou opět možné po dokončení.
 pdf-close-unsaved = Zavřít bez uložení změn?
 markup-copy-combined = Kopírovat anotace z PDF a místní komentáře
 markup-copy-pending = Anotace se změnily. Zkuste je za chvíli zkopírovat znovu.

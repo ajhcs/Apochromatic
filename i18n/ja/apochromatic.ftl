@@ -66,6 +66,7 @@ markup-comments-pdf = PDF 内
 markup-comments-pdf-help = PDF を持つ全員が読めます。
 markup-review-failed = ローカルのコメントを使用できませんでした。{ $error }
 markup-finish-comment = 先にコメントを保存するか、キャンセルしてください。
+markup-comment-saving = コメントを保存しています。このまま読み続けられます。編集は保存が終わると再開できます。
 pdf-close-unsaved = 変更を保存せずに閉じますか？
 markup-copy-combined = PDF のマークとローカルのコメントをコピー
 markup-copy-pending = マークが変更されました。少し待ってからもう一度コピーしてください。

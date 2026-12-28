@@ -66,6 +66,7 @@ markup-comments-pdf = داخل ملف PDF
 markup-comments-pdf-help = كل من لديه ملف PDF يمكنه قراءتها.
 markup-review-failed = تعذّر استخدام التعليقات المحلية. { $error }
 markup-finish-comment = احفظ تعليقك أولًا أو ألغِه.
+markup-comment-saving = ما زال حفظ تعليقك جاريًا. يمكنك متابعة القراءة، وسيعود التعديل متاحًا عند انتهاء الحفظ.
 pdf-close-unsaved = هل تريد الإغلاق دون حفظ التغييرات؟
 markup-copy-combined = نسخ علامات ملف PDF والتعليقات المحلية
 markup-copy-pending = تغيّرت العلامات. حاول نسخها مجددًا بعد قليل.

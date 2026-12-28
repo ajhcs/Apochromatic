@@ -191,7 +191,8 @@ def find_cards(image):
 class Viewer:
     """One window of the binary on one document and profile."""
 
-    def __init__(self, display, binary, path, profile, renderer, log, evidence, lang='en'):
+    def __init__(self, display, binary, path, profile, renderer, log, evidence, lang='en', extra=None):
+        self.extra = extra or {}
         self.x, self.binary, self.path = display, Path(binary), Path(path)
         self.profile, self.requested, self.log_path = Path(profile), renderer, Path(log)
         self.evidence, self.lang = Path(evidence), lang
@@ -205,7 +206,7 @@ class Viewer:
         for k in ('CONFIG_HOME', 'RUNTIME_DIR', 'STATE_HOME', 'DATA_HOME', 'CACHE_HOME'):
             env['XDG_' + k] = str(self.profile)
         env.update(HOME=str(self.profile), ICED_BACKEND={'cpu': 'tiny-skia', 'wgpu': 'wgpu'}[self.requested],
-                   APOCHROMATIC_LANG=self.lang, APOCHROMATIC_STARTUP=str(time.time_ns() // 1000))
+                   APOCHROMATIC_LANG=self.lang, APOCHROMATIC_STARTUP=str(time.time_ns() // 1000), **self.extra)
         self.log_file = open(self.log_path, 'xb')
         # The enclosing scratch and profile remain private. Use a common user
         # umask inside them so run.sh's 077 cannot hide a permissive review.
@@ -421,13 +422,14 @@ class Case:
         self.windows = 0
         self.detected = []
         self.notes = {}        # extra machine-readable facts for the result
+        self.env = {}          # extra environment for the app, such as slowdisk
 
     @contextmanager
     def view(self, path=None, lang='en'):
         """Open a window. Leaving the block closes it cleanly unless it already exited."""
         self.windows += 1
         v = Viewer(self.x, self.binary, path or self.pdf, self.profile, self.renderer,
-                   self.evidence / f'window-{self.windows}.log', self.evidence, lang)
+                   self.evidence / f'window-{self.windows}.log', self.evidence, lang, self.env)
         try:
             v.start()
             self.detected.append(v.renderer)

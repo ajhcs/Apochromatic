@@ -1,0 +1,9 @@
+{
+  "topic": "comment-save-wait",
+  "kind": "test",
+  "text": "Exact page comparison against the accepted saved PDFs",
+  "at": "2026-12-28T04:45:13.532804+00:00",
+  "rev": "54537757c1d8-dirty",
+  "exit": 0,
+  "elapsed_ms": 2733
+}

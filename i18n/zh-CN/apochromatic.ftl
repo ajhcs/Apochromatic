@@ -66,6 +66,7 @@ markup-comments-pdf = 存入 PDF
 markup-comments-pdf-help = 拿到 PDF 的人都能看到批注。
 markup-review-failed = 无法使用本地批注。{ $error }
 markup-finish-comment = 请先保存或取消批注。
+markup-comment-saving = 仍在保存您的批注。您可以继续阅读，保存完成后即可继续编辑。
 pdf-close-unsaved = 不保存更改就关闭吗？
 markup-copy-combined = 复制 PDF 标记和本地批注
 markup-copy-pending = 标记已更改。请稍后重新复制。

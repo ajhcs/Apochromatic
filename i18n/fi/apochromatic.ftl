@@ -63,6 +63,7 @@ markup-comments-pdf = PDF-tiedostoon
 markup-comments-pdf-help = Kaikki PDF:n saaneet voivat lukea ne.
 markup-review-failed = Paikallisia kommentteja ei voitu käyttää. { $error }
 markup-finish-comment = Tallenna tai peruuta kommenttisi ensin.
+markup-comment-saving = Kommenttiasi tallennetaan vielä. Voit jatkaa lukemista. Muokkaus on taas mahdollista, kun tallennus on valmis.
 pdf-close-unsaved = Suljetaanko tallentamatta muutoksia?
 markup-copy-combined = Kopioi PDF-merkinnät ja paikalliset kommentit
 markup-copy-pending = Merkinnät muuttuivat. Yritä kopiointia hetken kuluttua uudelleen.

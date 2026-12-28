@@ -48,6 +48,8 @@ const LINE_SCROLL: f32 = 48.0;
 const OUTLINE_WAITS: std::time::Duration = std::time::Duration::from_millis(500);
 /// Quiet time after an edit before the document is written.
 const AUTOSAVE_DELAY: std::time::Duration = std::time::Duration::from_millis(1500);
+/// How long a comment may take to save before the window says so.
+const COMMENT_SLOW: std::time::Duration = std::time::Duration::from_millis(500);
 
 fn write_document(path: &std::path::Path, bytes: &[u8], keep_original: bool) -> Result<(), String> {
     if keep_original
@@ -124,6 +126,8 @@ pub enum Message {
     PrintFinished(Result<(), String>),
     OpenUriFinished(Result<(), String>),
     DismissNotice,
+    /// The comment sent off then may still be on its way.
+    CommentSlow(Instant),
     SidebarResized(Drag),
     InspectorResized(Drag),
     AutosaveDue(u64),
@@ -303,6 +307,9 @@ pub struct PdfWindow {
     // annotation it just added. Finish that edit and save before closing.
     waiting_to_close: Option<bool>,
     failed_close: Option<String>,
+    /// When the comment being saved was sent off. The viewer ignores
+    /// clicks and edits until it is done.
+    comment_since: Option<Instant>,
     review_issue: Option<String>,
     /// When to save, while a timer runs for it.
     autosave_due: Option<Instant>,
@@ -381,11 +388,19 @@ impl PdfWindow {
         self.notice.as_deref()
     }
 
-    /// Clears the notice if it is still `text`.
+    /// Clears the notice if it is still `text`. That a comment is still
+    /// being saved shows for as long as it is true.
     pub fn dismiss_notice(&mut self, text: &str) {
         if self.notice.as_deref() == Some(text) {
-            self.notice = None;
+            self.notice = self
+                .comment_slow()
+                .then(|| crate::fl!("markup-comment-saving"));
         }
+    }
+
+    fn comment_slow(&self) -> bool {
+        self.comment_since
+            .is_some_and(|since| since.elapsed() >= COMMENT_SLOW)
     }
 
     pub fn open(path: PathBuf) -> (Self, Task<Message>) {
@@ -414,6 +429,7 @@ impl PdfWindow {
             saving: 0,
             waiting_to_close: None,
             failed_close: None,
+            comment_since: None,
             review_issue: None,
             autosave_due: None,
             original_kept: false,
@@ -711,6 +727,13 @@ impl PdfWindow {
         {
             self.notice = None;
         }
+        let saving = viewer.edit.comments.busy();
+        let ignored = saving
+            && match &message {
+                PdfMessage::Press { .. } => true,
+                PdfMessage::Editing(edit) => edit.is_input(),
+                _ => false,
+            };
         let page_before = viewer.current;
         let editor = |viewer: &PdfViewer| {
             viewer
@@ -730,8 +753,22 @@ impl PdfWindow {
             return task;
         };
         let mut focus = Vec::new();
+        let still_saving = viewer.edit.comments.busy();
         if viewer.edit.text.is_some() && text_before != editor(viewer) {
-            focus.push(operation::focus(self.text_editor_id.clone()));
+            let id = self.text_editor_id.clone();
+            focus.push(if saving && !still_saving {
+                // The draft of a failed save comes back unasked. What is
+                // being typed elsewhere by now must not go into it.
+                iced::advanced::widget::operate(
+                    iced::advanced::widget::operation::focusable::count(),
+                )
+                .then(move |count| match count.focused {
+                    Some(_) => Task::none(),
+                    None => operation::focus(id.clone()),
+                })
+            } else {
+                operation::focus(id)
+            });
         }
         let field_after = viewer.edit.field.as_ref().map(|field| field.field.id);
         if field_after.is_some() && field_after != field_before {
@@ -744,13 +781,28 @@ impl PdfWindow {
             viewer.selected_pages.clear();
         }
         let requests = viewer.take_requests();
-        let follow = if viewer.current == page_before {
-            Task::none()
-        } else {
+        let page_changed = viewer.current != page_before;
+        let mut slow = Task::none();
+        if still_saving && !saving {
+            let since = Instant::now();
+            self.comment_since = Some(since);
+            slow = Task::perform(spawn(|| std::thread::sleep(COMMENT_SLOW)), move |_| {
+                Message::CommentSlow(since)
+            });
+        } else if saving && !still_saving {
+            self.comment_since = None;
+            self.dismiss_notice(&crate::fl!("markup-comment-saving"));
+        } else if ignored && self.comment_slow() {
+            self.notice = Some(crate::fl!("markup-comment-saving"));
+        }
+        let follow = if page_changed {
             self.follow_thumbnail()
+        } else {
+            Task::none()
         };
         Task::batch(
-            std::iter::once(task)
+            [task, slow]
+                .into_iter()
                 .chain(
                     requests
                         .into_iter()
@@ -1222,6 +1274,12 @@ impl PdfWindow {
             }
             Message::DismissNotice => {
                 self.notice = None;
+                Task::none()
+            }
+            Message::CommentSlow(since) => {
+                if self.comment_since == Some(since) && self.notice.is_none() {
+                    self.notice = Some(crate::fl!("markup-comment-saving"));
+                }
                 Task::none()
             }
             Message::Overflow(bar) => {
@@ -2978,6 +3036,119 @@ mod tests {
             "review"
         );
         assert!(!viewer.edit.history.can_undo());
+    }
+
+    fn paste_in(window: &mut PdfWindow, text: &str) {
+        use iced::widget::text_editor::{Action as Input, Edit};
+        let _ = window.update(Message::Edit(EditMessage::TextAction(Input::Edit(
+            Edit::Paste(Arc::new(text.into())),
+        ))));
+    }
+
+    /// A window with a comment for the PDF sent off and no answer yet.
+    fn saving_window() -> PdfWindow {
+        use crate::pdf::viewer::editing::Destination;
+        let mut window = text_window();
+        choose_comment(&mut window);
+        let _ = window.update(Message::Edit(EditMessage::ChooseDestination(Some(
+            Destination::Pdf,
+        ))));
+        paste_in(&mut window, "review");
+        let _ = window.update(Message::Edit(EditMessage::CommitText));
+        assert!(window.viewer_mut().unwrap().edit.comments.busy());
+        window
+    }
+
+    fn press() -> Message {
+        Message::Viewer(PdfMessage::Press {
+            x: 300.,
+            y: 300.,
+            clicks: 1,
+        })
+    }
+
+    #[test]
+    fn a_slow_comment_save_says_so_until_it_is_done() {
+        let saving = crate::fl!("markup-comment-saving");
+        let mut window = saving_window();
+        // A fast save says nothing, not even to a click that came too early.
+        let since = window.comment_since.unwrap();
+        let _ = window.update(press());
+        assert!(window.notice.is_none());
+        let _ = window.update(Message::CommentSlow(since));
+        assert_eq!(window.notice.as_ref(), Some(&saving));
+        window.comment_since = since.checked_sub(COMMENT_SLOW);
+        window.dismiss_notice(&saving);
+        assert_eq!(window.notice.as_ref(), Some(&saving), "still true");
+        // The reader can close it. It comes back for input that is ignored.
+        for input in [
+            press(),
+            Message::Edit(EditMessage::Undo),
+            Message::Edit(EditMessage::SetTool(Tool::Comment)),
+        ] {
+            let _ = window.update(Message::DismissNotice);
+            let _ = window.update(Message::Viewer(PdfMessage::NextPage));
+            let _ = window.update(Message::Edit(EditMessage::Copied(None)));
+            assert!(window.notice.is_none());
+            let _ = window.update(input);
+            assert_eq!(window.notice.as_ref(), Some(&saving));
+        }
+        let _ = window.update(Message::Viewer(PdfMessage::Commented(Ok(()))));
+        assert!(window.notice.is_none());
+        let _ = window.update(Message::CommentSlow(since));
+        assert!(window.notice.is_none(), "the timer of a finished save");
+        let viewer = window.viewer_mut().unwrap();
+        assert!(viewer.edit.history.can_undo() && viewer.edit.text.is_none());
+    }
+
+    #[test]
+    fn a_page_change_under_way_does_not_mention_comments() {
+        let mut window = text_window();
+        let _ = window.update(Message::PageAction(PageAction::RotateRight));
+        assert!(window.viewer_mut().unwrap().edit.awaiting_changes());
+        let _ = window.update(press());
+        assert!(window.notice.is_none() && window.comment_since.is_none());
+    }
+
+    #[test]
+    fn a_slow_save_leaves_an_earlier_error_until_it_goes() {
+        let mut window = saving_window();
+        window.notice = Some("Save failed".to_owned());
+        let since = window.comment_since.unwrap();
+        let _ = window.update(Message::CommentSlow(since));
+        assert_eq!(window.notice.as_deref(), Some("Save failed"));
+        window.comment_since = since.checked_sub(COMMENT_SLOW);
+        window.dismiss_notice("Save failed");
+        assert_eq!(window.notice, Some(crate::fl!("markup-comment-saving")));
+    }
+
+    #[test]
+    fn a_failed_comment_keeps_its_target_and_is_recorded_once_after_a_revision() {
+        let mut window = saving_window();
+        window.comment_since = Instant::now().checked_sub(COMMENT_SLOW);
+        for ignored in [
+            press(),
+            Message::Edit(EditMessage::SetTool(Tool::Comment)),
+            Message::Edit(EditMessage::Undo),
+        ] {
+            let _ = window.update(ignored);
+        }
+        paste_in(&mut window, "lost");
+        let _ = window.update(Message::Viewer(PdfMessage::Commented(Err("full".into()))));
+        let notice = window.notice.clone().unwrap();
+        assert!(notice.contains("full"));
+        paste_in(&mut window, " revised");
+        let draft = window.viewer_mut().unwrap().edit.text.as_ref().unwrap();
+        assert_eq!(draft.content.text().trim_end(), "review revised");
+        assert_eq!(draft.page, 0);
+        assert_eq!(
+            draft.annotation.rect,
+            apochromatic_pdf::geometry::Rect::new(50., 50., 240., 96.)
+        );
+        let _ = window.update(Message::Edit(EditMessage::CommitText));
+        let _ = window.update(Message::Viewer(PdfMessage::Commented(Ok(()))));
+        let history = &mut window.viewer_mut().unwrap().edit.history;
+        assert!(history.undo().is_some() && !history.can_undo());
     }
 
     #[test]

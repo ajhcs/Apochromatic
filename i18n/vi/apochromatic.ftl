@@ -66,6 +66,7 @@ markup-comments-pdf = Trong PDF
 markup-comments-pdf-help = Ai có tệp PDF cũng đọc được nhận xét.
 markup-review-failed = Không thể dùng nhận xét cục bộ. { $error }
 markup-finish-comment = Hãy lưu hoặc hủy nhận xét trước.
+markup-comment-saving = Nhận xét của bạn vẫn đang được lưu. Bạn có thể tiếp tục đọc. Có thể chỉnh sửa lại khi lưu xong.
 pdf-close-unsaved = Đóng mà không lưu các thay đổi?
 markup-copy-combined = Sao chép dấu trên PDF và nhận xét cục bộ
 markup-copy-pending = Các dấu đã thay đổi. Hãy thử sao chép lại sau giây lát.

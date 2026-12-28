@@ -75,6 +75,7 @@ markup-comments-pdf = PDF에 저장
 markup-comments-pdf-help = PDF가 있으면 누구나 읽을 수 있습니다.
 markup-review-failed = 로컬 댓글을 사용할 수 없습니다. { $error }
 markup-finish-comment = 먼저 댓글을 저장하거나 취소하세요.
+markup-comment-saving = 댓글을 아직 저장하는 중입니다. 계속 읽을 수 있습니다. 저장이 끝나면 다시 편집할 수 있습니다.
 pdf-close-unsaved = 변경 사항을 저장하지 않고 닫겠습니까?
 markup-copy-combined = PDF 표시와 로컬 댓글 복사
 markup-copy-pending = 표시가 변경되었습니다. 잠시 후 다시 복사해 보세요.

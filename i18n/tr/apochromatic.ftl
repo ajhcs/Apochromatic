@@ -66,6 +66,7 @@ markup-comments-pdf = PDF’ye
 markup-comments-pdf-help = PDF’yi alan herkes okuyabilir.
 markup-review-failed = Yerel yorumlar kullanılamadı. { $error }
 markup-finish-comment = Önce yorumunuzu kaydedin veya yorumdan vazgeçin.
+markup-comment-saving = Yorumunuz hâlâ kaydediliyor. Okumaya devam edebilirsiniz. Kaydetme bitince yeniden düzenleyebilirsiniz.
 pdf-close-unsaved = Değişiklikler kaydedilmeden kapatılsın mı?
 markup-copy-combined = PDF işaretlerini ve yerel yorumları kopyala
 markup-copy-pending = İşaretler değişti. Biraz sonra yeniden kopyalamayı deneyin.

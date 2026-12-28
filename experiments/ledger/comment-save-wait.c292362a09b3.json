@@ -1,0 +1,9 @@
+{
+  "topic": "comment-save-wait",
+  "kind": "test",
+  "text": "Held and failed comment saves on the reviewed binary, CPU",
+  "at": "2026-12-28T04:41:59.632438+00:00",
+  "rev": "54537757c1d8-dirty",
+  "exit": 1,
+  "elapsed_ms": 88958
+}

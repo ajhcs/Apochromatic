@@ -66,6 +66,7 @@ markup-comments-pdf = Dans le PDF
 markup-comments-pdf-help = Quiconque a le PDF peut les lire.
 markup-review-failed = Impossible d’utiliser les commentaires locaux. { $error }
 markup-finish-comment = Enregistrez ou annulez d’abord votre commentaire.
+markup-comment-saving = Votre commentaire est encore en cours d’enregistrement. Vous pouvez continuer à lire. La modification sera de nouveau possible ensuite.
 pdf-close-unsaved = Fermer sans enregistrer les modifications ?
 markup-copy-combined = Copier les annotations du PDF et les commentaires locaux
 markup-copy-pending = Les annotations ont changé. Réessayez de les copier dans un instant.

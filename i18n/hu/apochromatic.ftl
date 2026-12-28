@@ -65,6 +65,7 @@ markup-comments-pdf = A PDF-be
 markup-comments-pdf-help = Akinél megvan a PDF, az olvashatja őket.
 markup-review-failed = A helyi megjegyzések nem használhatók. { $error }
 markup-finish-comment = Előbb mentse a megjegyzést, vagy szakítsa meg a szerkesztését.
+markup-comment-saving = A megjegyzés mentése még tart. Közben tovább olvashat. A szerkesztés a mentés után folytatható.
 pdf-close-unsaved = Bezárja a módosítások mentése nélkül?
 markup-copy-combined = PDF-jelölések és helyi megjegyzések másolása
 markup-copy-pending = A jelölések megváltoztak. Próbálja meg újra a másolást egy pillanat múlva.

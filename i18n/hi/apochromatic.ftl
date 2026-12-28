@@ -74,6 +74,7 @@ markup-comments-pdf = PDF में
 markup-comments-pdf-help = जिसके पास PDF है, वह इन्हें पढ़ सकता है।
 markup-review-failed = स्थानीय टिप्पणियों का उपयोग नहीं हो सका। { $error }
 markup-finish-comment = पहले अपनी टिप्पणी सहेजें या रद्द करें।
+markup-comment-saving = आपकी टिप्पणी अभी सहेजी जा रही है। आप पढ़ना जारी रख सकते हैं। यह पूरा होने पर फिर से संपादन किया जा सकेगा।
 pdf-close-unsaved = बदलाव सहेजे बिना बंद करें?
 markup-copy-combined = PDF के निशान और स्थानीय टिप्पणियाँ कॉपी करें
 markup-copy-pending = निशान बदल गए हैं। थोड़ी देर में फिर से कॉपी करके देखें।

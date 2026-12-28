@@ -65,6 +65,7 @@ markup-comments-pdf = ใน PDF
 markup-comments-pdf-help = ทุกคนที่มี PDF จะอ่านข้อคิดเห็นได้
 markup-review-failed = ใช้ข้อคิดเห็นในเครื่องไม่ได้ { $error }
 markup-finish-comment = บันทึกหรือยกเลิกข้อคิดเห็นก่อน
+markup-comment-saving = กำลังบันทึกข้อคิดเห็นของคุณอยู่ คุณอ่านต่อได้ และจะแก้ไขได้อีกครั้งเมื่อบันทึกเสร็จ
 pdf-close-unsaved = ปิดโดยไม่บันทึกการเปลี่ยนแปลงหรือไม่
 markup-copy-combined = คัดลอกเครื่องหมายใน PDF และข้อคิดเห็นในเครื่อง
 markup-copy-pending = เครื่องหมายเปลี่ยนไป ลองคัดลอกอีกครั้งในอีกสักครู่

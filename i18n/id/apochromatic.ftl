@@ -66,6 +66,7 @@ markup-comments-pdf = Dalam PDF
 markup-comments-pdf-help = Semua penerima PDF bisa membacanya.
 markup-review-failed = Komentar lokal tidak dapat digunakan. { $error }
 markup-finish-comment = Simpan atau batalkan komentar Anda terlebih dahulu.
+markup-comment-saving = Komentar Anda masih disimpan. Anda dapat terus membaca. Pengeditan bisa dilanjutkan setelah selesai.
 pdf-close-unsaved = Tutup tanpa menyimpan perubahan?
 markup-copy-combined = Salin markah PDF dan komentar lokal
 markup-copy-pending = Markah berubah. Coba salin ulang sebentar lagi.
