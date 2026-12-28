@@ -13,8 +13,9 @@ use crate::{atomic, paths};
 /// once closed, also after a crash. Elsewhere [`clean_up`] removes it then.
 #[derive(Debug)]
 pub struct PrivateFile {
+    /// Closed before the name goes, as Windows removes no file in use.
     file: File,
-    path: PathBuf,
+    name: Name,
     length: u64,
 }
 
@@ -26,7 +27,7 @@ impl PrivateFile {
             let (file, path) = made?;
             let mut made = Self {
                 file,
-                path,
+                name: Name(path),
                 length: 0,
             };
             fill(&mut made.file)?;
@@ -49,7 +50,7 @@ impl PrivateFile {
 
     /// Where to open it, as long as this lives.
     pub fn path(&self) -> &Path {
-        &self.path
+        &self.name.0
     }
 
     pub fn len(&self) -> u64 {
@@ -83,10 +84,14 @@ impl PrivateFile {
     }
 }
 
-impl Drop for PrivateFile {
+/// Removes the file under it at the end, if it has one.
+#[derive(Debug)]
+struct Name(PathBuf);
+
+impl Drop for Name {
     fn drop(&mut self) {
-        if !self.path.starts_with(DESCRIPTORS) {
-            let _ = std::fs::remove_file(&self.path);
+        if !self.0.starts_with(DESCRIPTORS) {
+            let _ = std::fs::remove_file(&self.0);
         }
     }
 }
@@ -98,11 +103,17 @@ const STEM: &str = "edit";
 /// Where Linux has open files under their numbers.
 const DESCRIPTORS: &str = "/proc/self/fd";
 
+#[cfg(windows)]
+const FILE_SHARE_READ: u32 = 1;
+
 fn options() -> OpenOptions {
     let mut options = OpenOptions::new();
     options.read(true).write(true);
     #[cfg(unix)]
     std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    // Others may read it, but not write or remove it.
+    #[cfg(windows)]
+    std::os::windows::fs::OpenOptionsExt::share_mode(&mut options, FILE_SHARE_READ);
     options
 }
 
@@ -163,8 +174,12 @@ fn remove_unused(folder: &Path) {
             continue;
         }
         let path = entry.path();
+        // Windows refuses to remove one in use, see `options`.
+        #[cfg(windows)]
+        let _ = std::fs::remove_file(&path);
         // The lock keeps other windows from taking it for a leftover too. By
         // now another file may have the name.
+        #[cfg(not(windows))]
         if let Ok(file) = open_itself(&path)
             && file.try_lock().is_ok()
             && is_at(&file, &path)
@@ -196,6 +211,7 @@ fn is_ours(name: &OsStr) -> bool {
 }
 
 /// Opens a file, never what a link points to, and without waiting.
+#[cfg(not(windows))]
 fn open_itself(path: &Path) -> io::Result<File> {
     let mut options = OpenOptions::new();
     options.read(true);
@@ -208,6 +224,7 @@ fn open_itself(path: &Path) -> io::Result<File> {
 }
 
 /// Whether `path` is the name of this very file.
+#[cfg(not(windows))]
 fn is_at(file: &File, path: &Path) -> bool {
     let (Ok(file), Ok(named)) = (file.metadata(), std::fs::symlink_metadata(path)) else {
         return false;
@@ -231,6 +248,11 @@ fn locked(folder: &Path) -> io::Result<(File, PathBuf)> {
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
             made => made?,
         };
+        // A lock on Windows would keep even readers out. How it is opened
+        // there already keeps it from being taken for a leftover.
+        #[cfg(windows)]
+        return Ok((file, path));
+        #[cfg(not(windows))]
         match file.lock() {
             Err(error) if error.kind() != io::ErrorKind::Unsupported => {
                 let _ = std::fs::remove_file(&path);
@@ -264,6 +286,10 @@ mod tests {
         }
         if cfg!(target_os = "linux") {
             assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
+        } else {
+            let path = file.path().to_owned();
+            drop(file);
+            assert!(!path.exists());
         }
     }
 
@@ -280,10 +306,15 @@ mod tests {
         assert!(!left.exists() && used.exists());
         let made = PrivateFile {
             file,
-            path,
+            name: Name(path),
             length: 0,
         };
         assert!(File::open(made.path()).is_ok());
+        #[cfg(windows)]
+        {
+            let write = File::options().write(true).open(made.path());
+            assert!(write.is_err() && std::fs::remove_file(made.path()).is_err());
+        }
         drop(made);
         let left = std::fs::read_dir(&folder).unwrap().flatten();
         assert_eq!(left.map(|entry| entry.path()).collect::<Vec<_>>(), [used]);
@@ -392,10 +423,16 @@ mod tests {
                         file.write_all(&[window, round]).unwrap();
                         remove_unused(folder);
                         assert_eq!(std::fs::read(&path).unwrap(), [window, round]);
+                        #[cfg(not(windows))]
                         assert!(is_at(&file, &path));
                         // Every other one is left, as by a crash.
                         if round % 2 == 0 {
-                            std::fs::remove_file(&path).unwrap();
+                            // Windows removes no file in use, and once it is
+                            // closed another window may be first.
+                            #[cfg(windows)]
+                            drop(file);
+                            let removed = std::fs::remove_file(&path);
+                            assert!(cfg!(windows) || removed.is_ok());
                         }
                     }
                 });
