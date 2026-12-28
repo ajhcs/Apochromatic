@@ -174,6 +174,11 @@ fn main() -> iced::Result {
         apochromatic::menu_macos::set_handler(move |action| send(&menu, External::Menu(action)));
     }
 
+    // Aside, as a file may be on a drive that takes long to answer. One that
+    // is opened meanwhile is seen to first.
+    #[cfg(windows)]
+    std::thread::spawn(|| apochromatic_store::journal::recover(None));
+
     apochromatic::startup::mark("instance claimed");
     apochromatic::startup::load_fonts(!paths.is_empty());
     let omarchy_dir = omarchy::current_theme_dir();

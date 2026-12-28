@@ -508,6 +508,11 @@ impl Apochromatic {
         let mut tasks = Vec::new();
         let mut images = Vec::new();
         for path in paths {
+            // A save that was cut off may have left it under another name.
+            #[cfg(windows)]
+            if matches!(path.try_exists(), Ok(false)) {
+                apochromatic_store::journal::recover(Some(&path));
+            }
             let path = apochromatic_store::paths::canonical(&path);
             if let Some(id) = self.window_showing(&path) {
                 tasks.push(bring_forward(id));

@@ -251,6 +251,11 @@ pdf-no-pages = The document has no pages.
 pdf-document-closed = the document closed
 pdf-keep-original-failed = could not keep the original version: { $error }
 pdf-save-failed = Could not save: { $error }
+# Shown on opening a PDF if Apochromatic or the computer stopped in the middle
+# of the last save.
+pdf-save-finished = Apochromatic was interrupted while saving this PDF. Your edits are saved now.
+# $names is one or more file names.
+pdf-save-aside = Apochromatic was interrupted while saving this PDF, and another program had changed it. There is another version in the same folder: { $names }
 # Title of a dialog when edits cannot go into the PDF they were made in.
 pdf-conflict-title = Your edits are not saved
 pdf-conflict-changed = Another program changed this PDF. Apochromatic left that version as it is. Save your edits in a separate copy in the same folder.

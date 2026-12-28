@@ -454,6 +454,18 @@ pub struct MarkupParts<'a> {
     pub overlay: Element<'a, Message>,
 }
 
+/// What became of a save the app did not live to finish.
+#[cfg(windows)]
+fn recovery_notice(done: &apochromatic_store::journal::Recovered) -> String {
+    let names = done.aside.iter().filter_map(|file| file.file_name());
+    let names: Vec<_> = names.map(|name| name.to_string_lossy()).collect();
+    if names.is_empty() {
+        crate::fl!("pdf-save-finished")
+    } else {
+        crate::fl!("pdf-save-aside", names = names.join(", "))
+    }
+}
+
 impl PdfWindow {
     /// The notice showing, if any.
     pub fn notice(&self) -> Option<&str> {
@@ -1669,6 +1681,11 @@ impl PdfWindow {
             if let Some(error) = viewer.edit.comments.open(&self.path, pages) {
                 self.notice = Some(error);
             }
+        }
+        #[cfg(windows)]
+        if let Some(done) = apochromatic_store::journal::recovered(&self.path) {
+            let before = self.notice.take().map(|notice| notice + "\n");
+            self.notice = Some(before.unwrap_or_default() + &recovery_notice(&done));
         }
         self.state = State::Ready(Box::new(viewer));
         let scale = self.device_scale;
