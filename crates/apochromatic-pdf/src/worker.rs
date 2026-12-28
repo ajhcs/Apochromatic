@@ -718,6 +718,14 @@ struct Watcher {
     told: Option<Instant>,
 }
 
+/// What the output of a save was made from: whether it adds to a file that
+/// was sound, and what became of that file.
+#[derive(Clone, Copy)]
+struct Made {
+    sound: bool,
+    base: Base,
+}
+
 struct DocumentThread {
     document: Box<dyn Document>,
     engine: Arc<dyn Engine>,
@@ -911,7 +919,8 @@ impl DocumentThread {
         }
         self.editable()?;
         let (bytes, made) = if self.document.has_changes() {
-            self.output()?
+            let (bytes, made) = self.output()?;
+            (bytes, Some(made))
         } else if let Some(bytes) = self.unwritten.take() {
             (bytes, None)
         } else {
@@ -949,31 +958,29 @@ impl DocumentThread {
             self.editable()?;
             let (bytes, made) = self.output()?;
             // What does not open is still worth a copy.
-            let _ = self.keep(bytes, made);
+            let _ = self.keep(bytes, Some(made));
         }
         let bytes = self.unwritten.as_deref().ok_or(Error::Overwritten)?;
         write(bytes).map_err(Error::Write)
     }
 
-    /// What to save, and what it was made from: whether it adds to a file
-    /// that was sound, and what became of that file.
-    fn output(&mut self) -> Result<(Vec<u8>, Option<(bool, Base)>)> {
+    fn output(&mut self) -> Result<(Vec<u8>, Made)> {
         let sound = self.document.is_sound();
         let saved = self.document.save();
         match (saved, self.document.base()) {
             (_, Base::Lost) | (Err(_), Base::Continued) => Err(self.lose()),
-            (saved, base) => Ok((saved?, Some((sound, base)))),
+            (saved, base) => Ok((saved?, Made { sound, base })),
         }
     }
 
     /// Goes on from what could not be written. MuPDF reads the open file as
     /// it needs it. If another program wrote into that same file, the output
     /// may lack the edits or mix both versions.
-    fn keep(&mut self, bytes: Vec<u8>, made: Option<(bool, Base)>) -> Result<()> {
+    fn keep(&mut self, bytes: Vec<u8>, made: Option<Made>) -> Result<()> {
         let reopened = self.engine.open_bytes(&bytes);
         let reopened = reopened.and_then(|document| self.unlocked(document));
         if let Ok(document) = &reopened
-            && made.is_some_and(|(sound, base)| !self.is_whole(document.as_ref(), sound, base))
+            && made.is_some_and(|made| !self.is_whole(document.as_ref(), made))
         {
             return Err(self.lose());
         }
@@ -992,7 +999,7 @@ impl DocumentThread {
 
     /// Whether `other`, opened from the output, has the edits and the pages
     /// they were made on.
-    fn is_whole(&self, other: &dyn Document, sound: bool, base: Base) -> bool {
+    fn is_whole(&self, other: &dyn Document, Made { sound, base }: Made) -> bool {
         // Only what was edited here: other marks may have changed outside. A
         // document that is written anew may name them differently.
         let edits = !sound
