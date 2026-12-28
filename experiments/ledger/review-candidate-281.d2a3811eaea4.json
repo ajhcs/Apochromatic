@@ -1,0 +1,12 @@
+{
+  "topic": "review-candidate-281",
+  "kind": "mixed",
+  "text": "Accept Find batching, the first-match fix and targeted comments for review. Reading and close memory targets are met. The 25 MiB opening target is not, even with the separate link-order experiment.",
+  "at": "2026-12-28T04:00:12.131157+00:00",
+  "rev": "8266837c0a51",
+  "tests": "Linux Xvfb, installed 2.8.0 against release build 66e9a706 of 8266837. 1243 workspace and 337 vendor tests, Clippy, fmt. 720 opens, 3 reads each, 1 close run each. No Windows or hardware GPU",
+  "evidence": "inline",
+  "speed": "15 uploads, first content 40.5 to 22.0 ms with fresh settings, 23.3 to 22.3 ms reused. Dense Find 1.78 to 1.55 s",
+  "formats": "29 inputs and all formats open. 27 of 29 match 2.8.0 in every open, the other two vary in 2.8.0 as well. 38 desktop cases pass per renderer, CPU and llvmpipe",
+  "resources": "15-upload median RSS 54.0 to 45.2 MiB, 600 page turns peak 272.6 to 95.9, after 15 close rounds 504.3 to 58.4. Dense Find CPU 2.89 to 1.58 s. Link order alone 45.6 to 34.1 MiB in a separate build"
+}

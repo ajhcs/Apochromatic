@@ -1,0 +1,8 @@
+{
+  "topic": "review-candidate-281",
+  "kind": "idea",
+  "text": "Do Find batching, the first-match fix and targeted comments pass together in one frozen source, and what do they change against 2.8.0 on the 29 inputs?",
+  "at": "2026-12-28T02:23:39.307734+00:00",
+  "rev": "d1d3c0aaaf5c-dirty",
+  "parent": "integrated-281"
+}

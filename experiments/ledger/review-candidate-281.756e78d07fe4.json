@@ -1,0 +1,9 @@
+{
+  "topic": "review-candidate-281",
+  "kind": "test",
+  "text": "Existing one-shot trim on and off in the same binary",
+  "at": "2026-12-28T03:16:28.318339+00:00",
+  "rev": "8266837c0a51",
+  "exit": 0,
+  "elapsed_ms": 200174
+}
