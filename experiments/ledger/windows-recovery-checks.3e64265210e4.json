@@ -1,0 +1,12 @@
+{
+  "topic": "windows-recovery-checks",
+  "kind": "keep",
+  "text": "The guarantees hold on Windows once it builds, which 0620460 did not. Also fixed: private files unreadable by path, no wait for sharing violations, a written file called replaced when nobody could look",
+  "at": "2026-12-28T19:32:29.470869+00:00",
+  "rev": "64de27c46f5b-dirty",
+  "tests": "0620460: 6 of 48 store tests fail, PDF crate does not compile. cf69816: 1267 workspace, 339 vendor tests, Clippy, fmt. Accepting equal times fails 4 store tests. No windowed runs, render corpus, Linux or macOS",
+  "evidence": "inline",
+  "speed": "unmeasured",
+  "formats": "PDF",
+  "resources": "unmeasured"
+}
