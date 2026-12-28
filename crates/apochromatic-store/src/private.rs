@@ -9,8 +9,7 @@ use std::path::{Path, PathBuf};
 use crate::{atomic, paths};
 
 /// On Linux it has no name where the file system allows that, and is gone
-/// once closed, also after a crash. Elsewhere a crash leaves it to the next
-/// one made.
+/// once closed, also after a crash. Elsewhere [`clean_up`] removes it then.
 #[derive(Debug)]
 pub struct PrivateFile {
     file: File,
@@ -44,7 +43,7 @@ impl PrivateFile {
         if let Ok(file) = filled(nameless(&data)) {
             return Ok(file);
         }
-        filled(named(&data.join("editing")))
+        filled(named(&data.join(FOLDER)))
     }
 
     /// Where to open it, as long as this lives.
@@ -91,6 +90,9 @@ impl Drop for PrivateFile {
     }
 }
 
+/// Under the app's data, for the files with names.
+const FOLDER: &str = "editing";
+
 /// Where Linux has open files under their numbers.
 const DESCRIPTORS: &str = "/proc/self/fd";
 
@@ -127,14 +129,7 @@ fn named(folder: &Path) -> io::Result<(File, PathBuf)> {
     #[cfg(unix)]
     std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
     builder.create(folder)?;
-    // What a crash left behind is no longer locked.
-    for entry in std::fs::read_dir(folder)?.flatten() {
-        if let Ok(file) = File::open(entry.path())
-            && file.try_lock().is_ok()
-        {
-            let _ = std::fs::remove_file(entry.path());
-        }
-    }
+    remove_unused(folder);
     let made = locked(folder)?;
     #[cfg(target_os = "linux")]
     {
@@ -144,6 +139,27 @@ fn named(folder: &Path) -> io::Result<(File, PathBuf)> {
     }
     #[cfg(not(target_os = "linux"))]
     Ok(made)
+}
+
+/// Removes what a crash left behind where private files need names.
+pub fn clean_up() {
+    if let Some(data) = paths::data_dir() {
+        remove_unused(&data.join(FOLDER));
+    }
+}
+
+fn remove_unused(folder: &Path) {
+    let Ok(entries) = std::fs::read_dir(folder) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        // Those in use are locked.
+        if let Ok(file) = File::open(entry.path())
+            && file.try_lock().is_ok()
+        {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
 }
 
 fn locked(folder: &Path) -> io::Result<(File, PathBuf)> {

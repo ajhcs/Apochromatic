@@ -535,6 +535,7 @@ impl DocumentHandle {
                 } else {
                     thread.info().map(Opened::Ready)
                 });
+                apochromatic_store::private::clean_up();
                 thread.run(receiver);
             })
             .expect("spawn document thread");
