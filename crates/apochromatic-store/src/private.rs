@@ -2,6 +2,7 @@
 //! programs cannot get at it, so what reads from it stays true whatever
 //! happens to the document itself.
 
+use std::ffi::OsStr;
 use std::fs::{File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
@@ -92,6 +93,7 @@ impl Drop for PrivateFile {
 
 /// Under the app's data, for the files with names.
 const FOLDER: &str = "editing";
+const STEM: &str = "edit";
 
 /// Where Linux has open files under their numbers.
 const DESCRIPTORS: &str = "/proc/self/fd";
@@ -129,6 +131,7 @@ fn named(folder: &Path) -> io::Result<(File, PathBuf)> {
     #[cfg(unix)]
     std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
     builder.create(folder)?;
+    check_folder(folder)?;
     remove_unused(folder);
     let made = locked(folder)?;
     #[cfg(target_os = "linux")]
@@ -148,34 +151,96 @@ pub fn clean_up() {
     }
 }
 
+/// Only touches files this module made and nobody has locked. Links and
+/// anything else under such a name stay, and so does all else in `folder`.
 fn remove_unused(folder: &Path) {
-    let Ok(entries) = std::fs::read_dir(folder) else {
+    if check_folder(folder).is_err() {
         return;
-    };
-    for entry in entries.flatten() {
-        // Those in use are locked.
-        if let Ok(file) = File::open(entry.path())
+    }
+    for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+        // Opening a device or a pipe may do something or wait.
+        if !is_ours(&entry.file_name()) || !entry.file_type().is_ok_and(|kind| kind.is_file()) {
+            continue;
+        }
+        let path = entry.path();
+        // The lock keeps other windows from taking it for a leftover too. By
+        // now another file may have the name.
+        if let Ok(file) = open_itself(&path)
             && file.try_lock().is_ok()
+            && is_at(&file, &path)
         {
-            let _ = std::fs::remove_file(entry.path());
+            let _ = std::fs::remove_file(&path);
         }
     }
 }
 
+/// Another program may have put a link in its place.
+fn check_folder(folder: &Path) -> io::Result<()> {
+    if std::fs::symlink_metadata(folder)?.is_dir() {
+        return Ok(());
+    }
+    Err(io::ErrorKind::NotADirectory.into())
+}
+
+/// The name [`atomic::temp_sibling`] gives next to [`STEM`].
+fn is_ours(name: &OsStr) -> bool {
+    let numbers = name.to_str().and_then(|name| {
+        name.strip_prefix('.')?
+            .strip_prefix(STEM)?
+            .strip_prefix(".apochromatic-")?
+            .strip_suffix(".tmp")?
+            .split_once('-')
+    });
+    let is_number = |text: &str| text.parse::<u32>().is_ok_and(|n| n.to_string() == text);
+    numbers.is_some_and(|(process, count)| is_number(process) && is_number(count))
+}
+
+/// Opens a file, never what a link points to, and without waiting.
+fn open_itself(path: &Path) -> io::Result<File> {
+    let mut options = OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::custom_flags(
+        &mut options,
+        libc::O_NOFOLLOW | libc::O_NONBLOCK,
+    );
+    options.open(path)
+}
+
+/// Whether `path` is the name of this very file.
+fn is_at(file: &File, path: &Path) -> bool {
+    let (Ok(file), Ok(named)) = (file.metadata(), std::fs::symlink_metadata(path)) else {
+        return false;
+    };
+    #[cfg(unix)]
+    let same = {
+        use std::os::unix::fs::MetadataExt;
+        (file.dev(), file.ino()) == (named.dev(), named.ino())
+    };
+    #[cfg(not(unix))]
+    let same = true;
+    same && file.is_file() && named.is_file()
+}
+
 fn locked(folder: &Path) -> io::Result<(File, PathBuf)> {
-    loop {
-        let path = atomic::temp_sibling(&folder.join("edit"));
-        let file = options().create_new(true).open(&path)?;
+    // Another window may take a file for a leftover before it is locked, and
+    // in a sandbox two may have the same process number.
+    for _ in 0..100 {
+        let path = atomic::temp_sibling(&folder.join(STEM));
+        let file = match options().create_new(true).open(&path) {
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
+            made => made?,
+        };
         match file.lock() {
             Err(error) if error.kind() != io::ErrorKind::Unsupported => {
                 let _ = std::fs::remove_file(&path);
                 return Err(error);
             }
-            // Another window may have taken it for a leftover before that.
-            _ if path.exists() => return Ok((file, path)),
+            _ if is_at(&file, &path) => return Ok((file, path)),
             _ => {}
         }
     }
+    Err(io::ErrorKind::AlreadyExists.into())
 }
 
 #[cfg(test)]
@@ -207,11 +272,12 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let folder = dir.path().join("editing");
         std::fs::create_dir(&folder).unwrap();
-        std::fs::write(folder.join("left"), b"by a crash").unwrap();
+        let left = folder.join(".edit.apochromatic-123-4.tmp");
+        std::fs::write(&left, b"by a crash").unwrap();
         // One in use stays, with a name as on a drive that needs one.
         let (_other, used) = locked(&folder).unwrap();
         let (file, path) = named(&folder).unwrap();
-        assert!(!folder.join("left").exists() && used.exists());
+        assert!(!left.exists() && used.exists());
         let made = PrivateFile {
             file,
             path,
@@ -221,5 +287,121 @@ mod tests {
         drop(made);
         let left = std::fs::read_dir(&folder).unwrap().flatten();
         assert_eq!(left.map(|entry| entry.path()).collect::<Vec<_>>(), [used]);
+    }
+
+    #[test]
+    fn only_names_made_here_are_ours() {
+        let made = atomic::temp_sibling(Path::new("editing/edit"));
+        assert!(is_ours(made.file_name().unwrap()));
+        assert!(is_ours(OsStr::new(".edit.apochromatic-1-0.tmp")));
+        for other in [
+            "left",
+            "edit.apochromatic-1-0.tmp",
+            ".edit.apochromatic-1-0.tmp~",
+            ".edit.apochromatic-1-0.tmp.pdf",
+            ".edit.apochromatic-1.tmp",
+            ".edit.apochromatic-1-0-2.tmp",
+            ".edit.apochromatic--1-0.tmp",
+            ".edit.apochromatic-+1-0.tmp",
+            ".edit.apochromatic-01-0.tmp",
+            ".edit.apochromatic-x-0.tmp",
+            ".edit.apochromatic-99999999999-0.tmp",
+            ".doc.pdf.apochromatic-1-0.tmp",
+        ] {
+            assert!(!is_ours(OsStr::new(other)), "{other}");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn cleaning_up_leaves_all_that_is_not_a_leftover() {
+        use std::os::unix::fs::{MetadataExt, PermissionsExt, symlink};
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("editing");
+        std::fs::create_dir(&folder).unwrap();
+        let ours = |number: u32| folder.join(format!(".edit.apochromatic-7-{number}.tmp"));
+        let outside = dir.path().join("outside.pdf");
+        std::fs::write(&outside, b"theirs").unwrap();
+        std::fs::set_permissions(&outside, PermissionsExt::from_mode(0o640)).unwrap();
+        let beyond = dir.path().join("beyond");
+        std::fs::create_dir(&beyond).unwrap();
+        std::fs::write(beyond.join(".edit.apochromatic-7-1.tmp"), b"theirs").unwrap();
+
+        std::fs::write(ours(1), b"stale").unwrap();
+        std::fs::write(ours(2), b"").unwrap();
+        symlink(&outside, ours(3)).unwrap();
+        symlink(&beyond, ours(4)).unwrap();
+        symlink(dir.path().join("nowhere"), ours(5)).unwrap();
+        std::fs::create_dir(ours(6)).unwrap();
+        std::fs::write(ours(6).join(".edit.apochromatic-7-1.tmp"), b"deep").unwrap();
+        let pipe = std::process::Command::new("mkfifo").arg(ours(7)).status();
+        assert!(pipe.unwrap().success());
+        let _socket = std::os::unix::net::UnixListener::bind(folder.join("s")).unwrap();
+        std::fs::rename(folder.join("s"), ours(8)).unwrap();
+        std::fs::write(folder.join("notes.txt"), b"theirs").unwrap();
+        std::fs::write(folder.join(".edit.apochromatic-7-1.tmp.bak"), b"theirs").unwrap();
+        let (_active, used) = locked(&folder).unwrap();
+        let list = || {
+            let entries = std::fs::read_dir(&folder).unwrap().flatten();
+            let mut paths: Vec<_> = entries.map(|entry| entry.path()).collect();
+            paths.sort();
+            paths
+        };
+        let mut expected = list();
+        expected.retain(|path| *path != ours(1) && *path != ours(2));
+        let folder_mode = std::fs::metadata(&folder).unwrap().mode();
+        for _ in 0..2 {
+            remove_unused(&folder);
+            assert_eq!(list(), expected);
+        }
+        assert!(used.exists());
+        assert_eq!(std::fs::read(&outside).unwrap(), b"theirs");
+        assert_eq!(std::fs::metadata(&outside).unwrap().mode() & 0o777, 0o640);
+        assert_eq!(std::fs::metadata(&folder).unwrap().mode(), folder_mode);
+        assert_eq!(std::fs::read_dir(&beyond).unwrap().count(), 1);
+        assert_eq!(std::fs::read_dir(ours(6)).unwrap().count(), 1);
+        // Nor is a link followed in place of the folder.
+        let link = dir.path().join("link");
+        symlink(&beyond, &link).unwrap();
+        remove_unused(&link);
+        assert!(named(&link).is_err());
+        assert_eq!(std::fs::read_dir(&beyond).unwrap().count(), 1);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_file_that_took_the_name_meanwhile_stays() {
+        let dir = tempfile::tempdir().unwrap();
+        let (old, path) = locked(dir.path()).unwrap();
+        assert!(is_at(&old, &path));
+        std::fs::remove_file(&path).unwrap();
+        assert!(!is_at(&old, &path));
+        std::fs::write(&path, b"new").unwrap();
+        assert!(!is_at(&old, &path));
+    }
+
+    #[test]
+    fn windows_that_make_and_clean_at_once_keep_their_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path();
+        std::thread::scope(|scope| {
+            for window in 0..8 {
+                scope.spawn(move || {
+                    for round in 0..100 {
+                        let (mut file, path) = locked(folder).unwrap();
+                        file.write_all(&[window, round]).unwrap();
+                        remove_unused(folder);
+                        assert_eq!(std::fs::read(&path).unwrap(), [window, round]);
+                        assert!(is_at(&file, &path));
+                        // Every other one is left, as by a crash.
+                        if round % 2 == 0 {
+                            std::fs::remove_file(&path).unwrap();
+                        }
+                    }
+                });
+            }
+        });
+        remove_unused(folder);
+        assert_eq!(std::fs::read_dir(folder).unwrap().count(), 0);
     }
 }
