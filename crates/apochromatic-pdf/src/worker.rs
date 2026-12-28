@@ -299,6 +299,42 @@ pub enum FindEvent {
 enum SearchOutput {
     Quads(stream::UnboundedSender<SearchEvent>),
     Hits(stream::UnboundedSender<FindEvent>),
+    Batches(stream::UnboundedSender<Vec<FindEvent>>, FindBatch),
+}
+
+/// Send the first two matching pages immediately so Next works at once.
+/// Thereafter update at most once per frame unless 32 pages are waiting.
+#[derive(Default)]
+struct FindBatch {
+    pending: Vec<FindEvent>,
+    sent: usize,
+    last: Option<Instant>,
+}
+
+impl FindBatch {
+    fn page(&mut self, page: usize, hits: Vec<SearchHit>, now: Instant) -> Option<Vec<FindEvent>> {
+        if !hits.is_empty() {
+            self.pending.push(FindEvent::Matches { page, hits });
+        }
+        // Check the deadline even on pages with no results.
+        if self.pending.is_empty()
+            || (self.sent >= 2
+                && self.pending.len() < 32
+                && self
+                    .last
+                    .is_some_and(|last| now - last < Duration::from_millis(16)))
+        {
+            return None;
+        }
+        self.last = Some(now);
+        self.sent += 1;
+        Some(std::mem::take(&mut self.pending))
+    }
+
+    fn finish(mut self) -> Vec<FindEvent> {
+        self.pending.push(FindEvent::Finished);
+        self.pending
+    }
 }
 
 /// A change to a page's annotations or form fields.
@@ -622,6 +658,21 @@ impl DocumentHandle {
         });
         receiver
     }
+
+    /// Like `find`, grouping frequent updates to avoid a redraw per page.
+    pub fn find_batches(
+        &self,
+        needle: String,
+        ticket: Ticket,
+    ) -> stream::UnboundedReceiver<Vec<FindEvent>> {
+        let (events, receiver) = stream::unbounded();
+        let _ = self.requests.send(Request::Search {
+            needle,
+            ticket,
+            events: SearchOutput::Batches(events, FindBatch::default()),
+        });
+        receiver
+    }
 }
 
 struct ActiveSearch {
@@ -637,6 +688,7 @@ impl ActiveSearch {
             || match &self.events {
                 SearchOutput::Quads(sender) => sender.is_closed(),
                 SearchOutput::Hits(sender) => sender.is_closed(),
+                SearchOutput::Batches(sender, _) => sender.is_closed(),
             }
     }
 }
@@ -1140,6 +1192,9 @@ impl DocumentThread {
                 SearchOutput::Hits(sender) => {
                     let _ = sender.unbounded_send(FindEvent::Finished);
                 }
+                SearchOutput::Batches(sender, batch) => {
+                    let _ = sender.unbounded_send(batch.finish());
+                }
             }
             return;
         }
@@ -1160,14 +1215,20 @@ impl DocumentThread {
             return;
         }
         match &search.events {
-            SearchOutput::Hits(sender) => {
+            SearchOutput::Hits(_) | SearchOutput::Batches(..) => {
                 let hits = display
                     .and_then(|display| display.search_hits(&search.needle))
                     .unwrap_or_default();
                 if search.cancelled() {
                     return;
                 }
-                if !hits.is_empty() {
+                if let SearchOutput::Batches(sender, batch) = &mut search.events {
+                    if let Some(updates) = batch.page(page, hits, Instant::now()) {
+                        let _ = sender.unbounded_send(updates);
+                    }
+                } else if !hits.is_empty()
+                    && let SearchOutput::Hits(sender) = &search.events
+                {
                     let _ = sender.unbounded_send(FindEvent::Matches { page, hits });
                 }
             }
@@ -1243,6 +1304,37 @@ pub fn flatten<T>(result: std::result::Result<Result<T>, Canceled>) -> Result<T>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn find_batches_send_the_first_two_pages_then_flush_in_order_on_empty_pages_and_finish() {
+        let hits = || {
+            vec![SearchHit {
+                first: Rect::new(1.0, 1.0, 2.0, 2.0),
+                rest: Box::default(),
+            }]
+        };
+        let event = |page| FindEvent::Matches { page, hits: hits() };
+        let mut batch = FindBatch::default();
+        let now = Instant::now();
+        assert_eq!(batch.page(0, vec![], now), None);
+        for page in [1, 2] {
+            assert_eq!(batch.page(page, hits(), now), Some(vec![event(page)]));
+        }
+        assert_eq!(batch.page(3, hits(), now), None);
+        assert_eq!(batch.page(4, hits(), now), None);
+        let later = now + Duration::from_millis(16);
+        assert_eq!(batch.page(5, vec![], later), Some(vec![event(3), event(4)]));
+        for page in 6..37 {
+            assert_eq!(batch.page(page, hits(), later), None);
+        }
+        assert_eq!(
+            batch.page(37, hits(), later),
+            Some((6..=37).map(event).collect())
+        );
+        assert_eq!(batch.page(38, hits(), later), None);
+        assert_eq!(batch.page(39, vec![], later), None);
+        assert_eq!(batch.finish(), [event(38), FindEvent::Finished]);
+    }
 
     #[test]
     fn the_pool_rests_once_after_its_last_job() {

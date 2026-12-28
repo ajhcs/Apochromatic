@@ -143,7 +143,7 @@ pub enum PdfMessage {
     Edited(editing::Sent, Result<Edited, String>),
     Editing(editing::EditMessage),
     SearchChanged(String),
-    SearchEvent(u64, FindEvent),
+    SearchEvents(u64, Vec<FindEvent>),
     /// More of the document has been laid out.
     Grown(Grown),
     LastPage,
@@ -737,7 +737,11 @@ impl PdfViewer {
             PdfMessage::Commented(result) => self.commented(result),
             PdfMessage::Editing(message) => self.editing(message),
             PdfMessage::SearchChanged(query) => self.start_search(query),
-            PdfMessage::SearchEvent(generation, event) => self.search_event(generation, event),
+            PdfMessage::SearchEvents(generation, events) => Task::batch(
+                events
+                    .into_iter()
+                    .map(|event| self.search_event(generation, event)),
+            ),
             PdfMessage::Grown(grown) => self.grown(grown),
             PdfMessage::LastPage => {
                 let task = self.go_to(self.page_count().saturating_sub(1), None);
@@ -1471,9 +1475,9 @@ impl PdfViewer {
         }
         let ticket = Ticket::new();
         self.search.ticket = Some(ticket.clone());
-        let events = self.handle.find(query, ticket);
-        Task::run(events, move |event| {
-            PdfMessage::SearchEvent(generation, event)
+        let batches = self.handle.find_batches(query, ticket);
+        Task::run(batches, move |events| {
+            PdfMessage::SearchEvents(generation, events)
         })
     }
 
@@ -1623,11 +1627,10 @@ mod tests {
             let mut stream = iced_runtime::task::into_stream(task).unwrap();
             let mut events = 0;
             while let Some(action) = block_on(stream.next()) {
-                if let iced_runtime::Action::Output(PdfMessage::SearchEvent(generation, event)) =
-                    action
+                if let iced_runtime::Action::Output(message @ PdfMessage::SearchEvents(..)) = action
                 {
                     events += 1;
-                    let _ = viewer.search_event(generation, event);
+                    let _ = viewer.update(message);
                 }
             }
             assert_eq!(viewer.search.current.is_some(), found);

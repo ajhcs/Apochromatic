@@ -1,0 +1,12 @@
+{
+  "topic": "find-batches",
+  "kind": "mixed",
+  "text": "Review separately. The prototype delivers the first two matching pages immediately then groups frequent updates. A desktop timing probe missed its expected counter. Verify before integrating.",
+  "at": "2026-12-28T01:30:49.669385+00:00",
+  "rev": "d11c203847c4",
+  "tests": "2 worker unit, 24 worker integration and 19 viewer tests passed. Recheck completion, early navigation, replacement and cancellation on real windows before adoption.",
+  "evidence": "inline",
+  "speed": "No startup change intended. An improvement to search time is unproven.",
+  "formats": "PDF worker maintains the existing flat and grouped search APIs. The fast-navigation probe could not find the expected screen hash.",
+  "resources": "The control could draw nearly 1000 frames for e. Compare CPU and redraws on a quiet host."
+}

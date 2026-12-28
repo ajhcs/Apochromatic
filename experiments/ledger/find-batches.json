@@ -1,0 +1,8 @@
+{
+  "topic": "find-batches",
+  "kind": "idea",
+  "text": "Can the viewer receive the first result immediately, then group dense page matches into bounded updates to lower redraws and CPU while keeping live navigation, cancellation, scan order, worker fairness and existing public streams?",
+  "at": "2026-12-28T01:22:49.606323+00:00",
+  "rev": "d2ae3c74bd03-dirty",
+  "parent": "find-stream-281"
+}

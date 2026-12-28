@@ -271,6 +271,12 @@ fn grouped_find_and_quad_search_agree_but_only_search_reports_page_counts() {
     );
     assert_eq!(grouped.last(), Some(&FindEvent::Finished));
     assert_eq!(grouped.len(), 3);
+    let batches = block_on(
+        handle
+            .find_batches("page".into(), Ticket::new())
+            .collect::<Vec<_>>(),
+    );
+    assert_eq!(batches.into_iter().flatten().collect::<Vec<_>>(), grouped);
     let mut groups = grouped.iter();
     for event in flat {
         if let SearchEvent::Matches { page, quads } = event {
@@ -857,6 +863,18 @@ mod scheduling {
         let (handle, log, gate) = open(false);
         let ticket = Ticket::new();
         let mut events = handle.search("word".into(), ticket.clone());
+        wait_for(&log, "display 0");
+        ticket.cancel();
+        gate.open();
+        assert_eq!(block_on(events.next()), None);
+        assert!(!entries(&log).contains(&"display 1".to_owned()));
+    }
+
+    #[test]
+    fn cancelled_find_batches_stop_before_the_next_page_and_skip_completion() {
+        let (handle, log, gate) = open(false);
+        let ticket = Ticket::new();
+        let mut events = handle.find_batches("word".into(), ticket.clone());
         wait_for(&log, "display 0");
         ticket.cancel();
         gate.open();

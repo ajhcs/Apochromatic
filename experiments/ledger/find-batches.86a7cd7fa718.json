@@ -1,0 +1,9 @@
+{
+  "topic": "find-batches",
+  "kind": "test",
+  "text": "Build uncached hit and coalesced hit controls then test PDF viewer worker and public stream behavior",
+  "at": "2026-12-28T01:25:56.518866+00:00",
+  "rev": "b3136054a424-dirty",
+  "exit": 0,
+  "elapsed_ms": 169494
+}

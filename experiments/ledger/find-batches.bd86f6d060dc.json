@@ -1,0 +1,9 @@
+{
+  "topic": "find-batches",
+  "kind": "test",
+  "text": "live dense search immediate first result Next and Previous in both builds",
+  "at": "2026-12-28T01:27:48.177665+00:00",
+  "rev": "b3136054a424-dirty",
+  "exit": 1,
+  "elapsed_ms": 4838
+}
