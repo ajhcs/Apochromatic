@@ -48,6 +48,43 @@ fn app_id() -> String {
 /// How long a notice shows before it goes away by itself.
 const NOTICE_TIME: std::time::Duration = std::time::Duration::from_secs(10);
 
+/// The notices on screen, each time one appears with a number of its own.
+#[derive(Default)]
+struct NoticesSeen {
+    windows: BTreeMap<window::Id, Vec<(String, u64)>>,
+    last: u64,
+}
+
+impl NoticesSeen {
+    /// Takes in what shows `now` and returns what was not there before.
+    fn update(&mut self, now: BTreeMap<window::Id, Vec<String>>) -> Vec<(window::Id, String, u64)> {
+        let before = std::mem::take(&mut self.windows);
+        let mut new = Vec::new();
+        for (id, notices) in now {
+            let seen = before.get(&id).map_or(&[][..], Vec::as_slice);
+            let mut numbered = Vec::new();
+            for notice in notices {
+                let number = match seen.iter().find(|(text, _)| *text == notice) {
+                    Some((_, number)) => *number,
+                    None => {
+                        self.last += 1;
+                        new.push((id, notice.clone(), self.last));
+                        self.last
+                    }
+                };
+                numbered.push((notice, number));
+            }
+            self.windows.insert(id, numbered);
+        }
+        new
+    }
+
+    fn shows(&self, id: window::Id, notice: &str, number: u64) -> bool {
+        let shown = self.windows.get(&id);
+        shown.is_some_and(|all| all.iter().any(|(text, n)| text == notice && *n == number))
+    }
+}
+
 pub struct Apochromatic {
     /// The window that started the drag under way, told how it ends.
     drag_origin: Option<window::Id>,
@@ -88,7 +125,7 @@ pub struct Apochromatic {
     document_fonts: Vec<String>,
     /// The notices each window showed after the last update, so new ones
     /// get their timer.
-    notices_seen: BTreeMap<window::Id, Vec<String>>,
+    notices_seen: NoticesSeen,
     /// Storage paths as typed in the settings dialog, before applying.
     storage_drafts: [String; 3],
     /// Why a typed or chosen path was refused, per storage row.
@@ -305,8 +342,8 @@ pub enum Message {
     /// A file dropped through the windowing system rather than Apochromatic's own
     /// drag and drop: on Windows and X11.
     FileDropped(window::Id, PathBuf),
-    /// A notice has shown for NOTICE_TIME.
-    NoticeExpired(window::Id, String),
+    /// A notice has shown for NOTICE_TIME, the one with this number.
+    NoticeExpired(window::Id, String, u64),
     /// A drop was read: where it landed, what it brought, and whether Ctrl
     /// sent it to the sidebar.
     DropDecoded(
@@ -442,7 +479,7 @@ impl Apochromatic {
             settings_tab: settings_view::SettingsTab::default(),
             editor_fonts: Vec::new(),
             document_fonts: Vec::new(),
-            notices_seen: BTreeMap::new(),
+            notices_seen: NoticesSeen::default(),
         };
         ui::component::set_floating_bars(prev.settings.auto_hide_toolbar);
         ui::shape::set_surface(prev.settings.corner_radius);
@@ -926,23 +963,13 @@ impl Apochromatic {
     /// Notices that have just appeared go away after NOTICE_TIME, unless
     /// they have been replaced or dismissed by then.
     fn time_notices(&mut self) -> Task<Message> {
-        let now = self.notices();
-        let mut timers = Vec::new();
-        for (id, notices) in &now {
-            let seen = self.notices_seen.get(id);
-            for notice in notices {
-                if seen.is_some_and(|seen| seen.contains(notice)) {
-                    continue;
-                }
-                let (id, notice) = (*id, notice.clone());
-                timers.push(Task::perform(
-                    apochromatic::image::editor::spawn(|| std::thread::sleep(NOTICE_TIME)),
-                    move |_| Message::NoticeExpired(id, notice.clone()),
-                ));
-            }
-        }
-        self.notices_seen = now;
-        Task::batch(timers)
+        let new = self.notices_seen.update(self.notices());
+        Task::batch(new.into_iter().map(|(id, notice, number)| {
+            Task::perform(
+                apochromatic::image::editor::spawn(|| std::thread::sleep(NOTICE_TIME)),
+                move |_| Message::NoticeExpired(id, notice.clone(), number),
+            )
+        }))
     }
 
     /// Clears `notice` from window `id`, wherever it still shows.
@@ -971,8 +998,11 @@ impl Apochromatic {
 
     fn update_inner(&mut self, message: Message) -> Task<Message> {
         match message {
-            Message::NoticeExpired(id, notice) => {
-                self.expire_notice(id, &notice);
+            Message::NoticeExpired(id, notice, number) => {
+                // The same words may be there again, for something later.
+                if self.notices_seen.shows(id, &notice, number) {
+                    self.expire_notice(id, &notice);
+                }
                 Task::none()
             }
             Message::External(External::OpenPaths(paths)) => self.open_paths(paths),
@@ -2562,6 +2592,24 @@ mod tests {
             None,
             system_dark,
         )
+    }
+
+    #[test]
+    fn a_notice_that_comes_back_outlives_the_timer_of_the_first() {
+        let id = window::Id::unique();
+        let showing =
+            |text: &[&str]| BTreeMap::from([(id, text.iter().map(|t| (*t).to_owned()).collect())]);
+        let mut seen = NoticesSeen::default();
+        let first = seen.update(showing(&["failed"]));
+        assert_eq!(first, [(id, "failed".to_owned(), 1)]);
+        // Still the same one.
+        assert!(seen.update(showing(&["failed"])).is_empty());
+        assert!(seen.shows(id, "failed", 1));
+        seen.update(showing(&[]));
+        assert!(!seen.shows(id, "failed", 1));
+        let second = seen.update(showing(&["failed"]));
+        assert_eq!(second, [(id, "failed".to_owned(), 2)]);
+        assert!(!seen.shows(id, "failed", 1) && seen.shows(id, "failed", 2));
     }
 
     #[test]

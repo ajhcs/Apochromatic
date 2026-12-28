@@ -363,6 +363,8 @@ pub struct PdfWindow {
     outline_waits: bool,
     bench: Option<Bench>,
     notice: Option<String>,
+    /// What the last save failed with, until the next one begins.
+    save_failed: Option<String>,
     effects: Vec<Effect>,
     save_generation: u64,
     saved_generation: u64,
@@ -508,6 +510,7 @@ impl PdfWindow {
             outline_waits: false,
             bench: Bench::from_env(),
             notice: None,
+            save_failed: None,
             effects: Vec::new(),
             save_generation: 0,
             saved_generation: 0,
@@ -1110,6 +1113,10 @@ impl PdfWindow {
         let receiver = viewer
             .handle
             .save_confirmed(Box::new(write), Box::new(confirm));
+        // If this one fails too, that is news, to be shown for its full time.
+        if let Some(failed) = self.save_failed.take() {
+            self.dismiss_notice(&failed);
+        }
         Task::perform(
             async move {
                 match receiver.await {
@@ -1462,7 +1469,8 @@ impl PdfWindow {
                         if aside || self.waiting_to_close.is_some() || !self.conflict_seen {
                             self.conflict = Some(conflict);
                         } else {
-                            self.notice = Some(crate::fl!("pdf-conflict-waiting"));
+                            self.save_failed = Some(crate::fl!("pdf-conflict-waiting"));
+                            self.notice = self.save_failed.clone();
                         }
                     }
                     Err(SaveError { reason: error, .. }) => {
@@ -1476,7 +1484,8 @@ impl PdfWindow {
                         if self.waiting_to_close.is_some() {
                             self.failed_close = Some(notice);
                         } else {
-                            self.notice = Some(notice);
+                            self.save_failed = Some(notice);
+                            self.notice = self.save_failed.clone();
                         }
                     }
                 }
@@ -3441,6 +3450,23 @@ mod tests {
             unreachable!()
         };
         assert!(viewer.edit.text.is_none());
+    }
+
+    #[test]
+    fn a_new_save_takes_down_what_the_last_one_failed_with() {
+        let mut window = text_window();
+        for generation in 1..3 {
+            window.save_generation = generation;
+            let _ = window.autosave(generation);
+            assert!(window.notice.is_none());
+            let _ = window.update(Message::Saved(generation, Err(failure(None))));
+            assert!(window.notice.is_some());
+        }
+        // Something else said meanwhile stays.
+        window.notice = Some("Other".to_owned());
+        window.save_generation = 3;
+        let _ = window.autosave(3);
+        assert_eq!(window.notice.as_deref(), Some("Other"));
     }
 
     #[test]
