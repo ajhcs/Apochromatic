@@ -18,7 +18,7 @@ Record the outcome with `python3 -B experiments/lab.py result` and verify it wit
 
 Results and evidence go to a new `runs/<time>/` folder, or to `--out NEW_DIR`. The full suite takes
 about 25 minutes. `--renderers cpu` halves it. `--only area-outline,redaction` runs named cases, and
-`--only geometry`, `editing`, `formats`, `embedded`, `saving`, `conflict` or `find` runs a group.
+`--only geometry`, `editing`, `formats`, `embedded`, `saving`, `conflict`, `private` or `find` runs a group.
 
 ## Reading the result
 
@@ -63,6 +63,11 @@ differ, by one level in 255, as it does with a highlight made by PyMuPDF.
 
 "Timed out waiting for one comment card" deserves a look at the failure screenshot before blaming
 the app. The detector needs the whole card to lie on the page.
+
+The `private` cases fill the app's folder for private copies of edited PDFs with stale, active, linked and
+unrelated files. Only the stale ones the app made may go, with two apps running, after a normal exit and after a
+crash. Local drives need no files there, so run these on a pooled drive too, with `APOCHECK_SCRATCH` on it.
+`facts.named` is 1 where the app did keep its private copy under a name.
 
 ## Dependencies
 
