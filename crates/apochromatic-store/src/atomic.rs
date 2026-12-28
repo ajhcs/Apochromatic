@@ -376,6 +376,9 @@ fn checksum(contents: &[u8]) -> u64 {
 }
 
 fn sum_of_file(path: &Path) -> io::Result<Option<u64>> {
+    #[cfg(windows)]
+    let mut file = patiently(|| File::open(path))?;
+    #[cfg(not(windows))]
     let mut file = File::open(path)?;
     let mut sum = DefaultHasher::new();
     let mut block = Vec::with_capacity(BLOCK);
@@ -417,23 +420,34 @@ fn replace(from: &Path, to: &Path) -> io::Result<()> {
     fs::rename(from, to)
 }
 
-/// Windows refuses to replace a file another program has open, often
-/// only for a moment (a virus scanner, a thumbnailer), so try a few times
-/// before saying so.
 #[cfg(windows)]
 fn replace(from: &Path, to: &Path) -> io::Result<()> {
+    patiently(|| fs::rename(from, to)).map_err(|error| match error.kind() {
+        io::ErrorKind::PermissionDenied => io::Error::new(
+            error.kind(),
+            format!("{} is open in another program", to.display()),
+        ),
+        _ => error,
+    })
+}
+
+/// Windows refuses to open or replace a file another program has open,
+/// often only for a moment (a virus scanner, a thumbnailer), so try a few
+/// times before saying so.
+#[cfg(windows)]
+fn patiently<T>(attempt: impl Fn() -> io::Result<T>) -> io::Result<T> {
+    /// Of a file others may not open, or a new one that is being looked at.
+    const ERROR_SHARING_VIOLATION: i32 = 32;
     let mut tries = 0;
     loop {
-        match fs::rename(from, to) {
-            Err(error) if error.kind() == io::ErrorKind::PermissionDenied && tries < 10 => {
+        match attempt() {
+            Err(error)
+                if tries < 10
+                    && (error.kind() == io::ErrorKind::PermissionDenied
+                        || error.raw_os_error() == Some(ERROR_SHARING_VIOLATION)) =>
+            {
                 tries += 1;
-                std::thread::sleep(std::time::Duration::from_millis(50));
-            }
-            Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
-                return Err(io::Error::new(
-                    error.kind(),
-                    format!("{} is open in another program", to.display()),
-                ));
+                std::thread::sleep(Duration::from_millis(50));
             }
             result => return result,
         }
@@ -734,6 +748,83 @@ mod tests {
         assert_eq!(original.changed(), Some(Changed::Missing));
         assert!(original.replace(&path, b"inside").is_err());
         assert_eq!(names(dir.path()), 0);
+    }
+
+    /// Opens a file as another program does that shares only so much of it.
+    #[cfg(windows)]
+    fn held(path: &Path, share: u32) -> File {
+        let mut options = OpenOptions::new();
+        std::os::windows::fs::OpenOptionsExt::share_mode(&mut options, share);
+        options.read(true).write(share == 0).open(path).unwrap()
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_file_held_open_is_no_change_and_saves_once_let_go() {
+        // Nothing shared, only reading, and all but replacing it.
+        for (share, late) in [0, 1, 3]
+            .map(|share| [(share, false), (share, true)])
+            .concat()
+        {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("doc.pdf");
+            fs::write(&path, b"opened").unwrap();
+            let mut original = opened(&path);
+            let mut before = b"opened";
+            for contents in [b"inside", b"second"] {
+                let mut holder = None;
+                let mut hold = || holder = Some(held(&path, share));
+                let saved = if late {
+                    original.replace_after(&path, contents, hold)
+                } else {
+                    hold();
+                    original.replace(&path, contents)
+                };
+                assert!(saved.is_err(), "{share} {late}");
+                assert_eq!(original.changed(), None, "{share} {late}");
+                assert_eq!(names(dir.path()), 1);
+                drop(holder);
+                assert_eq!(fs::read(&path).unwrap(), before);
+                original.replace(&path, contents).unwrap();
+                assert_eq!(fs::read(&path).unwrap(), contents);
+                before = contents;
+            }
+        }
+    }
+
+    /// As virus scanners do, with the new file too.
+    #[cfg(windows)]
+    #[test]
+    fn a_file_held_for_a_moment_is_waited_for() {
+        for (share, ours, writes) in [
+            (1, false, false),
+            (0, false, false),
+            (3, true, false),
+            (0, false, true),
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("doc.pdf");
+            fs::write(&path, b"opened").unwrap();
+            let mut original = opened(&path);
+            let mut holder = None;
+            let saved = original.replace_after(&path, b"inside", || {
+                let mut files = fs::read_dir(dir.path()).unwrap().flatten();
+                let new = files.find(|file| file.path() != path).unwrap().path();
+                let mut file = held(if ours { &new } else { &path }, share);
+                holder = Some(std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_millis(120));
+                    if writes {
+                        file.write_all(b"theirs").unwrap();
+                    }
+                }));
+            });
+            holder.unwrap().join().unwrap();
+            assert_eq!(saved.is_err(), writes, "{share} {ours} {saved:?}");
+            assert_eq!(original.changed(), writes.then_some(Changed::Modified));
+            let expected = if writes { b"theirs" } else { b"inside" };
+            assert_eq!(fs::read(&path).unwrap(), expected);
+            assert_eq!(names(dir.path()), 1);
+        }
     }
 
     #[test]
