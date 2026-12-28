@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-ui",
+  "kind": "test",
+  "text": "local comments, repeat 1, keys held at the start seen and released",
+  "at": "2026-12-28T19:29:52.844320+00:00",
+  "rev": "cf6981618605-dirty",
+  "exit": 0,
+  "elapsed_ms": 16642
+}

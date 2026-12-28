@@ -40,6 +40,28 @@ pub fn see_pixels() {
     unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
 }
 
+/// A job whose processes end when its last handle is closed.
+unsafe fn job() -> HANDLE {
+    unsafe {
+        let job = CreateJobObjectW(null(), null());
+        let mut limits: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = zeroed();
+        limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        let size = size_of_val(&limits) as u32;
+        let info = (&raw const limits).cast();
+        SetInformationJobObject(job, JobObjectExtendedLimitInformation, info, size);
+        job
+    }
+}
+
+/// Has everything that is started from here on end with this process.
+#[allow(dead_code)]
+pub fn end_together() -> Result<()> {
+    match unsafe { AssignProcessToJobObject(job(), GetCurrentProcess()) } {
+        0 => Err("could not tie what is started to this process".into()),
+        _ => Ok(()),
+    }
+}
+
 /// Runs this program again with `args`, on a desktop that is never shown.
 /// What it starts is there as well, and ends when this process does.
 pub fn on_own_desktop(args: &[String]) -> Result<()> {
@@ -204,7 +226,7 @@ pub fn compiling() -> bool {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub struct Window(HWND);
+pub struct Window(pub HWND);
 
 /// The app's windows. It has others, for the tray and the like.
 pub fn windows_of(process: u32) -> Vec<Window> {
@@ -285,8 +307,8 @@ impl Window {
         }
     }
 
-    /// Writes what the window shows as a BMP.
-    pub fn shot(self, path: &Path) -> Result<()> {
+    /// What the window shows, from the top: width, height and BGRA.
+    pub fn pixels(self) -> Result<(i32, i32, Vec<u8>)> {
         let (width, height) = self.size();
         let mut pixels = vec![0u8; width as usize * height as usize * 4];
         let mut info = BITMAPINFO {
@@ -320,6 +342,12 @@ impl Window {
         if !shown {
             return Err("no picture of the window".into());
         }
+        Ok((width, height, pixels))
+    }
+
+    /// Writes what the window shows as a BMP.
+    pub fn shot(self, path: &Path) -> Result<()> {
+        let (width, height, pixels) = self.pixels()?;
         let mut file = Vec::with_capacity(54 + pixels.len());
         file.extend(b"BM");
         file.extend((54 + pixels.len() as u32).to_le_bytes());

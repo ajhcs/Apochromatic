@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-ui",
+  "kind": "test",
+  "text": "local comments, repeat 2 to see how often the Comment key is missed",
+  "at": "2026-12-28T19:28:53.570862+00:00",
+  "rev": "cf6981618605-dirty",
+  "exit": 0,
+  "elapsed_ms": 11691
+}

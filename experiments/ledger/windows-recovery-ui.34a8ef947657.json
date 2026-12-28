@@ -1,0 +1,12 @@
+{
+  "topic": "windows-recovery-ui",
+  "kind": "mixed",
+  "text": "Recovery holds in the native app on the CPU and an RTX 4070, but a PDF replaced between the last check and the rename is overwritten silently: 7 of 16 aimed rounds at 4 KB, 0 of 16 at 24 MB",
+  "at": "2026-12-28T19:53:16.851869+00:00",
+  "rev": "bb28ca845fe6-dirty",
+  "tests": "Hidden desktop, 168 DPI, quick builds of 0620460 and bb28ca8; 13 of 14 cases passed per renderer. Not run on the real screen. First shortcut sometimes missed, cause unknown",
+  "evidence": "experiments/windows-recovery/README.md",
+  "speed": "unmeasured",
+  "formats": "Generated PDFs, 4 KB and 24 MB",
+  "resources": "Both renderers, 8 race rounds each: 468 s"
+}
