@@ -1,6 +1,7 @@
-/* Holds or fails fsync for chosen files, so a test decides when a save finishes.
+/* Holds or fails fsync for chosen files, so a test decides when a save finishes. The same goes for the copies the
+ * kernel makes into files without a name or in the app's `editing` folder, where the private copy of a PDF is made.
  * $APOCHECK_DISK is a folder. While `hold` exists, an fsync of a path containing its
- * text waits. If `fail` then exists and matches, fsync returns EIO. A text that
+ * text waits. If `fail` then exists and matches, it returns EIO. A text that
  * starts with `=` has to be the whole path. Each matching
  * call adds a line to `log`. This simulates a delay. It says nothing about real disks. */
 #define _GNU_SOURCE
@@ -36,22 +37,48 @@ static void note(const char *what, const char *path) {
     close(fd);
 }
 
-int fsync(int fd) {
-    static int (*real)(int);
-    if (!real) real = (int (*)(int))dlsym(RTLD_NEXT, "fsync");
-    char link[64], path[4096];
+static void name(int fd, char *path, size_t size) {
+    char link[64];
     snprintf(link, sizeof link, "/proc/self/fd/%d", fd);
-    ssize_t n = readlink(link, path, sizeof path - 1);
+    ssize_t n = readlink(link, path, size - 1);
     path[n > 0 ? n : 0] = 0;
+}
+
+/* Waits as long as told and says whether to fail. */
+static int stopped(const char *path) {
     if (matches("hold", path)) {
         note("held", path);
         while (matches("hold", path)) usleep(5000);
         note("released", path);
     }
-    if (matches("fail", path)) {
-        note("failed", path);
-        errno = EIO;
-        return -1;
-    }
-    return real(fd);
+    if (!matches("fail", path)) return 0;
+    note("failed", path);
+    errno = EIO;
+    return 1;
+}
+
+static int stopped_copy(int fd) {
+    char path[4096];
+    name(fd, path, sizeof path);
+    return (strstr(path, " (deleted)") || strstr(path, "/editing/")) && stopped(path);
+}
+
+int fsync(int fd) {
+    static int (*real)(int);
+    if (!real) real = (int (*)(int))dlsym(RTLD_NEXT, "fsync");
+    char path[4096];
+    name(fd, path, sizeof path);
+    return stopped(path) ? -1 : real(fd);
+}
+
+ssize_t copy_file_range(int in, off64_t *from, int out, off64_t *to, size_t length, unsigned flags) {
+    static ssize_t (*real)(int, off64_t *, int, off64_t *, size_t, unsigned);
+    if (!real) *(void **)&real = dlsym(RTLD_NEXT, "copy_file_range");
+    return stopped_copy(out) ? -1 : real(in, from, out, to, length, flags);
+}
+
+ssize_t sendfile64(int out, int in, off64_t *from, size_t length) {
+    static ssize_t (*real)(int, int, off64_t *, size_t);
+    if (!real) *(void **)&real = dlsym(RTLD_NEXT, "sendfile64");
+    return stopped_copy(out) ? -1 : real(out, in, from, length);
 }

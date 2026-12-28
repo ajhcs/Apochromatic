@@ -18,7 +18,8 @@ Record the outcome with `python3 -B experiments/lab.py result` and verify it wit
 
 Results and evidence go to a new `runs/<time>/` folder, or to `--out NEW_DIR`. The full suite takes
 about 25 minutes. `--renderers cpu` halves it. `--only area-outline,redaction` runs named cases, and
-`--only geometry`, `editing`, `formats`, `embedded`, `saving`, `conflict`, `private` or `find` runs a group.
+`--only geometry`, `editing`, `formats`, `embedded`, `saving`, `conflict`, `pending`, `private` or `find` runs
+a group.
 
 ## Reading the result
 
@@ -58,6 +59,11 @@ the comment is typed must still end in a complete copy. The `no-room` cases
 simulate a lack of space with a file size limit, not with a full disk. `KEPT` in `conflict.py` lists the
 files the app may leave in its profile. Any other file left behind fails `conflict-reading` or `conflict-leftovers`.
 
+The `pending` cases hold the private copy the app makes before the first edit, then let it go, fail it or write into
+the PDF meanwhile. A mark that cannot be kept must not appear on the page, and the tool and the message must say
+so. Reading has to go on. `destination-changed` types a comment as soon as **Local file** or **In the PDF** is
+chosen, and checks the text, where it went and that the other file did not change.
+
 With annotations hidden, embedded pages must match the original exactly. Only the highlighted page of `pdf-append` may
 differ, by one level in 255, as it does with a highlight made by PyMuPDF.
 
@@ -74,7 +80,7 @@ crash. Local drives need no files there, so run these on a pooled drive too, wit
 - Python 3.12 with tkinter, Pillow, NumPy, SciPy, PyMuPDF and pypdf. Set `APOCHECK_PYTHON` to another
   interpreter if needed. The default is the first `python3` on PATH.
 - `xvfb-run`, `xwininfo`, `xprop`, `libX11`, `libXtst`, and Mesa's `lvp_icd` for WGPU.
-- A C compiler, `cc`, for the `saving` and `conflict` cases.
+- A C compiler, `cc`, for the `saving`, `conflict` and `pending` cases.
 - Optional: `pdftotext` beside the interpreter or on PATH as a third text reader, and `python-job`
   for the memory guard. Both are used when present.
 - `APOCHECK_SCRATCH` sets the scratch root. Keep it short, because the app's socket path is limited
