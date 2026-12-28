@@ -99,7 +99,7 @@ def open_saved(v, mark):
     return v.card()
 
 
-def marks_in(clip):
+def marks_in(clip, pdf='Review.pdf'):
     """Copy marks text as [{page, does, Marked, Before, After, Within, Change}]."""
     head, *blocks = re.split(r'\n(?=\d+\. Page )', clip)
     found = []
@@ -110,7 +110,7 @@ def marks_in(clip):
         for name, value in re.findall(r'^   (\w+): +(.*)$', block, re.M):
             row[name] = value
         found.append(row)
-    want = f'{len(found)} mark{"" if len(found) == 1 else "s"} to act on in Review.pdf'
+    want = f'{len(found)} mark{"" if len(found) == 1 else "s"} to act on in {pdf}'
     check(found and head.strip() == want, f'Copy marks starts {head[:80]!r} for {len(found)} entries')
     return found
 

@@ -1,6 +1,7 @@
 /* Holds or fails fsync for chosen files, so a test decides when a save finishes.
  * $APOCHECK_DISK is a folder. While `hold` exists, an fsync of a path containing its
- * text waits. If `fail` then exists and matches, fsync returns EIO. Each matching
+ * text waits. If `fail` then exists and matches, fsync returns EIO. A text that
+ * starts with `=` has to be the whole path. Each matching
  * call adds a line to `log`. This simulates a delay. It says nothing about real disks. */
 #define _GNU_SOURCE
 #include <dlfcn.h>
@@ -22,7 +23,7 @@ static int matches(const char *rule, const char *path) {
     close(fd);
     if (n <= 0) return 0;
     text[n] = 0;
-    return strstr(path, text) != NULL;
+    return text[0] == '=' ? !strcmp(path, text + 1) : strstr(path, text) != NULL;
 }
 
 static void note(const char *what, const char *path) {

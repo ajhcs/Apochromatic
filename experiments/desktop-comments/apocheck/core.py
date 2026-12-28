@@ -191,8 +191,8 @@ def find_cards(image):
 class Viewer:
     """One window of the binary on one document and profile."""
 
-    def __init__(self, display, binary, path, profile, renderer, log, evidence, lang='en', extra=None):
-        self.extra = extra or {}
+    def __init__(self, display, binary, path, profile, renderer, log, evidence, lang='en', extra=None, password=None):
+        self.extra, self.password = extra or {}, password
         self.x, self.binary, self.path = display, Path(binary), Path(path)
         self.profile, self.requested, self.log_path = Path(profile), renderer, Path(log)
         self.evidence, self.lang = Path(evidence), lang
@@ -213,6 +213,14 @@ class Viewer:
         self.app = sp.Popen([self.binary, '--', self.path], env=env, stdin=sp.DEVNULL,
                             stdout=self.log_file, stderr=self.log_file, umask=0o022)
         self.wid = wait_for(self._window, 'the app window', 20, error=HarnessError, detail=self._tail)
+        if self.password:
+            wait_for(self._viewable, 'the window to be mapped', 10, error=HarnessError)
+            self.x.x.XSetInputFocus(self.x.d, self.wid, 2, 0)
+            time.sleep(.5)
+            self.settle(timeout=15)
+            self.click(SIZE[0] // 2, 420)
+            self.type(self.password)
+            self.key('Return')
         wait_for(lambda: 'pages whole' in self.log(), 'the first pages in the startup trace',
                  20, error=HarnessError, detail=self._tail)
         wait_for(self._viewable, 'the window to be mapped', 10, error=HarnessError)
@@ -425,11 +433,11 @@ class Case:
         self.env = {}          # extra environment for the app, such as slowdisk
 
     @contextmanager
-    def view(self, path=None, lang='en'):
+    def view(self, path=None, lang='en', password=None):
         """Open a window. Leaving the block closes it cleanly unless it already exited."""
         self.windows += 1
         v = Viewer(self.x, self.binary, path or self.pdf, self.profile, self.renderer,
-                   self.evidence / f'window-{self.windows}.log', self.evidence, lang, self.env)
+                   self.evidence / f'window-{self.windows}.log', self.evidence, lang, self.env, password)
         try:
             v.start()
             self.detected.append(v.renderer)
@@ -492,7 +500,8 @@ class Case:
 
     def keep(self):
         """Preserve the generated PDF and local review beside the screenshots."""
-        shutil.copyfile(self.pdf, self.evidence / 'Review.pdf')
+        if self.pdf.exists():          # a case may delete it
+            shutil.copyfile(self.pdf, self.evidence / 'Review.pdf')
         for i, f in enumerate(self.review_files()):
             shutil.copyfile(f, self.evidence / f'review-{i}.toml')
 

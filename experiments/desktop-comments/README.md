@@ -17,8 +17,8 @@ Record the outcome with `python3 -B experiments/lab.py result` and verify it wit
 `python3 -B experiments/lab.py check`. Keep raw evidence local.
 
 Results and evidence go to a new `runs/<time>/` folder, or to `--out NEW_DIR`. The full suite takes
-about 12 minutes. `--renderers cpu` halves it. `--only area-outline,redaction` runs named cases, and
-`--only geometry`, `editing`, `formats`, `embedded`, `saving` or `find` runs a group.
+about 15 minutes. `--renderers cpu` halves it. `--only area-outline,redaction` runs named cases, and
+`--only geometry`, `editing`, `formats`, `embedded`, `saving`, `conflict` or `find` runs a group.
 
 ## Reading the result
 
@@ -47,6 +47,11 @@ restart and the original PDF must stay byte-for-byte identical.
 The `saving` cases hold or fail `fsync` through a small preloaded library, `apocheck/slowdisk.c`. They show
 what the app does while a save is slow or fails. The delay is simulated and says nothing about real disks.
 
+The `conflict` cases save the PDF from a second program while the app has edits for it: before a retry, during
+`fsync`, with the same length and time, in place, deleted and with a password. The outside version must stay byte
+for byte, and the edits must reach a copy that takes no name in use. MuPDF and pypdf have to agree on both. If the open file itself is written over,
+no copy can hold the edits. The app must say so and keep them in the window.
+
 With annotations hidden, embedded pages must match the original exactly. Only the highlighted page of `pdf-append` may
 differ, by one level in 255, as it does with a highlight made by PyMuPDF.
 
@@ -58,7 +63,7 @@ the app. The detector needs the whole card to lie on the page.
 - Python 3.12 with tkinter, Pillow, NumPy, SciPy, PyMuPDF and pypdf. Set `APOCHECK_PYTHON` to another
   interpreter if needed. The default is the first `python3` on PATH.
 - `xvfb-run`, `xwininfo`, `xprop`, `libX11`, `libXtst`, and Mesa's `lvp_icd` for WGPU.
-- A C compiler, `cc`, for the `saving` cases.
+- A C compiler, `cc`, for the `saving` and `conflict` cases.
 - Optional: `pdftotext` beside the interpreter or on PATH as a third text reader, and `python-job`
   for the memory guard. Both are used when present.
 - `APOCHECK_SCRATCH` sets the scratch root. Keep it short, because the app's socket path is limited
