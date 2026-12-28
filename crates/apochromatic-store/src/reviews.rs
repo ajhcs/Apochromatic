@@ -226,9 +226,18 @@ fn read(path: &Path) -> io::Result<Option<String>> {
     Ok(Some(text))
 }
 
+/// Closing the file releases the lock too, including after a crash, but not
+/// while a program that another thread is just starting still shares it.
+struct Lock(File);
+
+impl Drop for Lock {
+    fn drop(&mut self) {
+        let _ = self.0.unlock();
+    }
+}
+
 /// Lock a stable sibling, since atomic replacement changes the file itself.
-/// Closing the handle releases the lock, including after a crash.
-fn lock(path: &Path) -> io::Result<File> {
+fn lock(path: &Path) -> io::Result<Lock> {
     let folder = path.parent().unwrap();
     let mut builder = fs::DirBuilder::new();
     #[cfg(unix)]
@@ -243,7 +252,7 @@ fn lock(path: &Path) -> io::Result<File> {
     std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
     let file = options.open(path.with_extension("lock"))?;
     match file.try_lock() {
-        Ok(()) => Ok(file),
+        Ok(()) => Ok(Lock(file)),
         Err(fs::TryLockError::WouldBlock) => Err(io::Error::new(
             io::ErrorKind::WouldBlock,
             "Another local review is being saved. Try again.",
@@ -504,6 +513,19 @@ mod tests {
         review.replace(vec![sample(Target::Area)]).unwrap();
         assert_eq!(mode(review.path()) & 0o077, 0);
         assert_eq!(open(dir.path()).unwrap().comments(), [sample(Target::Area)]);
+    }
+
+    /// A program being started has every open file until it runs.
+    #[cfg(unix)]
+    #[test]
+    fn a_save_does_not_stay_locked_by_a_program_being_started() {
+        let dir = fixture();
+        let path = dir.path().join("reviews/review.toml");
+        let held = lock(&path).unwrap();
+        assert!(lock(&path).is_err());
+        let _inherited = held.0.try_clone().unwrap();
+        drop(held);
+        assert!(lock(&path).is_ok());
     }
 
     #[test]
