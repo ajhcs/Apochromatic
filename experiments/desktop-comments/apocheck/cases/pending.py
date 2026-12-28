@@ -11,7 +11,7 @@ from . import embedded as em
 from . import saving as sv
 from ..core import *
 
-COPY = ' (deleted)'                     # the private copy has no name
+COPY = ' (private copy)'                # as slowdisk.c calls it, with or without a name
 PAPER = (150, 520, 520, 660)            # blank on page 1, where all marks here go, above any message
 START, END = (200, 580), (420, 640)     # pressed and let go, below the markup bar
 # Name, the clicks in the markup bar, what the PDF gets.

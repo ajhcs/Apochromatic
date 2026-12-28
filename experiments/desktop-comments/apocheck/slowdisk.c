@@ -1,5 +1,6 @@
 /* Holds or fails fsync for chosen files, so a test decides when a save finishes. The same goes for the copies the
  * kernel makes into files without a name or in the app's `editing` folder, where the private copy of a PDF is made.
+ * Their paths get ` (private copy)` at the end, since only some drives give them a name.
  * $APOCHECK_DISK is a folder. While `hold` exists, an fsync of a path containing its
  * text waits. If `fail` then exists and matches, it returns EIO. A text that
  * starts with `=` has to be the whole path. Each matching
@@ -60,7 +61,9 @@ static int stopped(const char *path) {
 static int stopped_copy(int fd) {
     char path[4096];
     name(fd, path, sizeof path);
-    return (strstr(path, " (deleted)") || strstr(path, "/editing/")) && stopped(path);
+    if (!strstr(path, " (deleted)") && !strstr(path, "/editing/")) return 0;
+    strncat(path, " (private copy)", sizeof path - strlen(path) - 1);
+    return stopped(path);
 }
 
 int fsync(int fd) {
