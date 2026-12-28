@@ -1658,8 +1658,9 @@ mod tests {
         let _ = viewer.search_event(1, hit(0));
         assert_eq!(viewer.current, 14);
         assert!(!viewer.displays_requested.contains(&0));
-        let task = viewer.search_event(2, hit(0));
-        assert!(iced_runtime::task::into_stream(task).is_some());
+        // The window runs only what update returns, so go through it.
+        let task = viewer.update(PdfMessage::SearchEvents(2, vec![hit(0)]));
+        assert!(task.units() > 0, "the page request was dropped");
         assert_eq!(viewer.view.y, 0.);
         assert_eq!(viewer.current, 0);
         assert!(viewer.displays_requested.contains(&0));

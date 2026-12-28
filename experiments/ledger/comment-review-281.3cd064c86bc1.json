@@ -1,0 +1,12 @@
+{
+  "topic": "comment-review-281",
+  "kind": "keep",
+  "text": "All 31 comment cases pass on both renderers; no app defect found",
+  "at": "2026-12-28T02:16:34.853827+00:00",
+  "rev": "d11c203847c4",
+  "tests": "first-hit-v1 37546cb6, Linux. Two first-run probe failures were probe errors, kept locally. Preview executable predates d11c203. No hardware GPU or Windows",
+  "evidence": "inline",
+  "speed": "unmeasured",
+  "formats": "31/31 CPU, 31/31 software WGPU, 48 preview pairs; embedded append, close races, locked rotation and drawing probes pass",
+  "resources": "unmeasured"
+}

@@ -1,6 +1,6 @@
 # Desktop regression runner
 
-Checks PDF comments, geometry, persistence, privacy, highlights and redaction in any Linux
+Checks PDF comments, geometry, persistence, privacy, highlights, redaction, drawing and Find in any Linux
 build of Apochromatic that supports Comment. It uses a fresh private Xvfb display, its own clipboard, a temporary
 profile per case and a generated 12-page PDF. It opens no user files.
 
@@ -18,7 +18,7 @@ Record the outcome with `python3 -B experiments/lab.py result` and verify it wit
 
 Results and evidence go to a new `runs/<time>/` folder, or to `--out NEW_DIR`. The full suite takes
 about 7 minutes. `--renderers cpu` halves it. `--only area-outline,redaction` runs named cases, and
-`--only geometry`, `editing` or `formats` runs a group.
+`--only geometry`, `editing`, `formats`, `embedded` or `find` runs a group.
 
 ## Reading the result
 

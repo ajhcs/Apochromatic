@@ -1,0 +1,9 @@
+{
+  "topic": "find-review-281",
+  "kind": "test",
+  "text": "Find behaviour of first-hit-v1 on wgpu against Poppler counts and PyMuPDF pages",
+  "at": "2026-12-28T02:16:58.771049+00:00",
+  "rev": "d11c203847c4",
+  "exit": 0,
+  "elapsed_ms": 47046
+}

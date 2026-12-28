@@ -1,0 +1,9 @@
+{
+  "topic": "comment-review-281",
+  "kind": "test",
+  "text": "Corrected append and locked rotation probes on CPU",
+  "at": "2026-12-28T02:01:38.781797+00:00",
+  "rev": "d11c203847c4",
+  "exit": 0,
+  "elapsed_ms": 264383
+}
