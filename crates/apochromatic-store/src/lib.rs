@@ -2,6 +2,8 @@
 
 pub mod atomic;
 pub mod bookmarks;
+#[cfg(windows)]
+pub mod journal;
 pub mod paths;
 pub mod private;
 pub mod reviews;

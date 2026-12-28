@@ -57,6 +57,9 @@ pub(crate) fn parent(path: &Path) -> &Path {
 /// unless they take its place.
 struct Staged {
     temp: PathBuf,
+    /// Of `temp`, see [`temp_named`].
+    #[cfg(windows)]
+    number: u32,
     file: Option<File>,
 }
 
@@ -77,7 +80,8 @@ impl Staged {
                 .ok()
                 .map(|metadata| metadata.permissions())
         };
-        let temp = temp_sibling(path);
+        let number = temp_number();
+        let temp = temp_named(path, std::process::id(), number);
         let mut options = OpenOptions::new();
         options.write(true).create_new(true);
         #[cfg(unix)]
@@ -93,6 +97,8 @@ impl Staged {
         })();
         let staged = Self {
             temp,
+            #[cfg(windows)]
+            number,
             file: Some(file),
         };
         written.map(|()| staged)
@@ -205,6 +211,9 @@ pub(crate) enum Step {
     /// That version is about to be put back.
     #[cfg(windows)]
     PuttingBack,
+    /// The exchange is noted, or a file got or lost a name.
+    #[cfg(windows)]
+    Moved,
 }
 
 /// How a file is no longer the one an [`Original`] knows.
@@ -367,12 +376,13 @@ impl Original {
     /// once the new contents are on disk. They are then this version. A
     /// change between that last look and the rename right after it can still
     /// be missed, except on Windows, which keeps what was replaced: if that
-    /// is another version, it is put back and this fails.
+    /// is another version, it is put back and this fails. For a moment the
+    /// file has no name there; `journal.rs` is for when the app ends then.
     pub fn replace(&mut self, path: &Path, contents: &[u8]) -> io::Result<()> {
         self.replace_while(path, contents, &mut |_| {})
     }
 
-    fn replace_while(
+    pub(crate) fn replace_while(
         &mut self,
         path: &Path,
         contents: &[u8],
@@ -406,7 +416,8 @@ impl Original {
         sum: u64,
         at: &mut dyn FnMut(Step),
     ) -> io::Result<Stamp> {
-        use crate::swap::{Refused, Version, exchange};
+        use crate::journal::Entry;
+        use crate::swap::{Names, Refused, Version, exchange};
         let changed = || io::Error::other("another program changed the file");
         let known = self.stamp.as_ref().zip(self.sum);
         let known = known.map(|(stamp, sum)| Version {
@@ -419,7 +430,19 @@ impl Original {
             size: stamp.size,
             sum,
         };
-        let refused = match exchange(&new.temp, path, known, ours, at) {
+        let names = Names::beside(path, new.number);
+        // Without room for the entry the save is as good as it was before
+        // there were any, and refusing it would lose more.
+        let entry = Entry::new(path, &names, known, ours).ok();
+        at(Step::Moved);
+        let exchanged = exchange(&names, path, known, ours, at);
+        // Still there if refused.
+        drop(new);
+        at(Step::Moved);
+        if let Some(entry) = entry {
+            entry.finish();
+        }
+        let refused = match exchanged {
             Ok(()) => return Ok(stamp),
             Err(refused) => refused,
         };
@@ -448,7 +471,7 @@ impl Original {
 
 const BLOCK: usize = 64 * 1024;
 
-fn checksum(contents: &[u8]) -> u64 {
+pub(crate) fn checksum(contents: &[u8]) -> u64 {
     let mut sum = DefaultHasher::new();
     contents.chunks(BLOCK).for_each(|block| sum.write(block));
     sum.finish()
@@ -535,7 +558,7 @@ fn held(error: &io::Error) -> bool {
 /// often only for a moment (a virus scanner, a thumbnailer), so try a few
 /// times before saying so.
 #[cfg(windows)]
-pub(crate) fn patiently<T>(attempt: impl Fn() -> io::Result<T>) -> io::Result<T> {
+pub(crate) fn patiently<T>(mut attempt: impl FnMut() -> io::Result<T>) -> io::Result<T> {
     let mut tries = 0;
     loop {
         match attempt() {
@@ -572,15 +595,19 @@ fn sync_folder(_folder: &Path) -> io::Result<()> {
 }
 
 pub(crate) fn temp_sibling(path: &Path) -> PathBuf {
+    temp_named(path, std::process::id(), temp_number())
+}
+
+pub(crate) fn temp_number() -> u32 {
+    TEMP_COUNTER.fetch_add(1, Ordering::Relaxed)
+}
+
+pub(crate) fn temp_named(path: &Path, process: u32, number: u32) -> PathBuf {
     let name = path
         .file_name()
         .map(|name| name.to_string_lossy())
         .unwrap_or_default();
-    let unique = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
-    path.with_file_name(format!(
-        ".{name}.apochromatic-{}-{unique}.tmp",
-        std::process::id()
-    ))
+    path.with_file_name(format!(".{name}.apochromatic-{process}-{number}.tmp"))
 }
 
 #[cfg(test)]
@@ -1115,6 +1142,8 @@ mod tests {
     fn a_race_loses_no_version_of_another_program() {
         let rounds =
             std::env::var("APOCHROMATIC_RACES").map_or(200, |count| count.parse().unwrap());
+        let notes = tempfile::tempdir().unwrap();
+        crate::journal::tests::use_folder(notes.path());
         let (mut lost, mut refused, mut aside, mut failed) = (0, 0, 0, 0);
         for round in 0..rounds {
             let dir = tempfile::tempdir().unwrap();
@@ -1134,8 +1163,11 @@ mod tests {
                 // As an editor does that has no patience.
                 fs::rename(other, to).is_ok()
             });
+            // Writing the note takes longer than most of these waits.
+            let mut from = Some([Step::Checked, Step::Moved][round as usize / 100 % 2]);
             let saved = original.replace_while(&path, b"inside", &mut |step| {
-                if step == Step::Checked {
+                if from == Some(step) {
+                    from = None;
                     go.send(()).unwrap();
                 }
             });
@@ -1153,5 +1185,6 @@ mod tests {
             "{rounds} rounds: {lost} lost, {refused} refused, {aside} aside, {failed} not made"
         );
         assert_eq!(lost, 0);
+        assert_eq!(names(notes.path()), 0);
     }
 }

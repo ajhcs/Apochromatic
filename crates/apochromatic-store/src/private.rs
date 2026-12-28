@@ -190,7 +190,7 @@ fn remove_unused(folder: &Path) {
 }
 
 /// Another program may have put a link in its place.
-fn check_folder(folder: &Path) -> io::Result<()> {
+pub(crate) fn check_folder(folder: &Path) -> io::Result<()> {
     if std::fs::symlink_metadata(folder)?.is_dir() {
         return Ok(());
     }
