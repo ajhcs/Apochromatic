@@ -8,8 +8,9 @@ use std::path::{Path, PathBuf};
 
 use crate::{atomic, paths};
 
-/// Gone with the last program that has it open, also after a crash. On
-/// Linux it never has a name.
+/// On Linux it has no name where the file system allows that, and is gone
+/// once closed, also after a crash. Elsewhere a crash leaves it to the next
+/// one made.
 #[derive(Debug)]
 pub struct PrivateFile {
     file: File,
@@ -84,12 +85,14 @@ impl PrivateFile {
 
 impl Drop for PrivateFile {
     fn drop(&mut self) {
-        // The name under /proc is not one to remove.
-        if !cfg!(target_os = "linux") {
+        if !self.path.starts_with(DESCRIPTORS) {
             let _ = std::fs::remove_file(&self.path);
         }
     }
 }
+
+/// Where Linux has open files under their numbers.
+const DESCRIPTORS: &str = "/proc/self/fd";
 
 fn options() -> OpenOptions {
     let mut options = OpenOptions::new();
@@ -104,7 +107,7 @@ fn options() -> OpenOptions {
 #[cfg(target_os = "linux")]
 fn by_descriptor(file: File) -> io::Result<(File, PathBuf)> {
     use std::os::fd::AsRawFd;
-    let path = PathBuf::from(format!("/proc/self/fd/{}", file.as_raw_fd()));
+    let path = Path::new(DESCRIPTORS).join(file.as_raw_fd().to_string());
     File::open(&path)?;
     Ok((file, path))
 }
@@ -126,17 +129,37 @@ fn named(folder: &Path) -> io::Result<(File, PathBuf)> {
     builder.create(folder)?;
     // What a crash left behind is no longer locked.
     for entry in std::fs::read_dir(folder)?.flatten() {
-        if File::open(entry.path()).is_ok_and(|file| file.try_lock().is_ok()) {
+        if let Ok(file) = File::open(entry.path())
+            && file.try_lock().is_ok()
+        {
             let _ = std::fs::remove_file(entry.path());
         }
     }
-    let path = atomic::temp_sibling(&folder.join("edit"));
-    let file = options().create_new(true).open(&path)?;
-    file.lock()?;
+    let made = locked(folder)?;
     #[cfg(target_os = "linux")]
-    return std::fs::remove_file(&path).and_then(|()| by_descriptor(file));
+    {
+        std::fs::remove_file(&made.1)?;
+        // A pooled or network drive may not open it again without a name.
+        by_descriptor(made.0).or_else(|_| locked(folder))
+    }
     #[cfg(not(target_os = "linux"))]
-    Ok((file, path))
+    Ok(made)
+}
+
+fn locked(folder: &Path) -> io::Result<(File, PathBuf)> {
+    loop {
+        let path = atomic::temp_sibling(&folder.join("edit"));
+        let file = options().create_new(true).open(&path)?;
+        match file.lock() {
+            Err(error) if error.kind() != io::ErrorKind::Unsupported => {
+                let _ = std::fs::remove_file(&path);
+                return Err(error);
+            }
+            // Another window may have taken it for a leftover before that.
+            _ if path.exists() => return Ok((file, path)),
+            _ => {}
+        }
+    }
 }
 
 #[cfg(test)]
@@ -169,8 +192,10 @@ mod tests {
         let folder = dir.path().join("editing");
         std::fs::create_dir(&folder).unwrap();
         std::fs::write(folder.join("left"), b"by a crash").unwrap();
+        // One in use stays, with a name as on a drive that needs one.
+        let (_other, used) = locked(&folder).unwrap();
         let (file, path) = named(&folder).unwrap();
-        assert!(!folder.join("left").exists());
+        assert!(!folder.join("left").exists() && used.exists());
         let made = PrivateFile {
             file,
             path,
@@ -178,6 +203,7 @@ mod tests {
         };
         assert!(File::open(made.path()).is_ok());
         drop(made);
-        assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 0);
+        let left = std::fs::read_dir(&folder).unwrap().flatten();
+        assert_eq!(left.map(|entry| entry.path()).collect::<Vec<_>>(), [used]);
     }
 }
