@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-in-place-recovery",
+  "kind": "test",
+  "text": "Find form, drawing and thumbnail coordinates",
+  "at": "2026-12-28T17:13:10.234100+00:00",
+  "rev": "1c4392755925-dirty",
+  "exit": 0,
+  "elapsed_ms": 20307
+}

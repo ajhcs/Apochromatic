@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-in-place-recovery",
+  "kind": "test",
+  "text": "Focused tests, leftovers cleared on opening",
+  "at": "2026-12-28T17:54:25.507372+00:00",
+  "rev": "5682fe11ef84-dirty",
+  "exit": 0,
+  "elapsed_ms": 51500
+}

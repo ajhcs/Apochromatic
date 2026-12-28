@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-in-place-recovery",
+  "kind": "test",
+  "text": "All conflict cases and undisturbed edits on inplace-1, both renderers",
+  "at": "2026-12-28T17:33:38.104629+00:00",
+  "rev": "015e30fe1b5d-dirty",
+  "exit": 1,
+  "elapsed_ms": 537309
+}

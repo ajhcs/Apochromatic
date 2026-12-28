@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-in-place-recovery",
+  "kind": "test",
+  "text": "Focused tests, private file on drives that need a name",
+  "at": "2026-12-28T17:48:54.521715+00:00",
+  "rev": "015e30fe1b5d-dirty",
+  "exit": 0,
+  "elapsed_ms": 47659
+}

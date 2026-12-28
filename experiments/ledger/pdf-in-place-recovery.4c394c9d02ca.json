@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-in-place-recovery",
+  "kind": "test",
+  "text": "Strict Clippy, leftovers cleared on opening",
+  "at": "2026-12-28T17:55:17.108135+00:00",
+  "rev": "5682fe11ef84-dirty",
+  "exit": 0,
+  "elapsed_ms": 5700
+}

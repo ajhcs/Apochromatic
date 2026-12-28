@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-in-place-recovery",
+  "kind": "test",
+  "text": "Opening, first edit, save, memory and temporary files, settled, inplace-lto3 against conflict-lto2",
+  "at": "2026-12-28T18:27:21.922236+00:00",
+  "rev": "0d31e6130903",
+  "exit": 0,
+  "elapsed_ms": 275503
+}

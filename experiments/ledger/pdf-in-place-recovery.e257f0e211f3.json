@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-in-place-recovery",
+  "kind": "test",
+  "text": "Drawing as the last edit with the repaired button finder, inplace-1",
+  "at": "2026-12-28T17:44:02.593881+00:00",
+  "rev": "015e30fe1b5d-dirty",
+  "exit": 0,
+  "elapsed_ms": 43229
+}

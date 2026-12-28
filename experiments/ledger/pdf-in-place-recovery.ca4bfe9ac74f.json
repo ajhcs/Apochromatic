@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-in-place-recovery",
+  "kind": "test",
+  "text": "Leftovers with document and profile on mergerfs, inplace-3",
+  "at": "2026-12-28T17:55:22.917558+00:00",
+  "rev": "5682fe11ef84-dirty",
+  "exit": 0,
+  "elapsed_ms": 80887
+}

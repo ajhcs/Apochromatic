@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-in-place-recovery",
+  "kind": "test",
+  "text": "Conflict cases with document and profile on mergerfs, inplace-2, short path",
+  "at": "2026-12-28T17:50:02.474608+00:00",
+  "rev": "5682fe11ef84-dirty",
+  "exit": 1,
+  "elapsed_ms": 241624
+}

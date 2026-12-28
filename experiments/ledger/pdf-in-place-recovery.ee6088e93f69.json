@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-in-place-recovery",
+  "kind": "test",
+  "text": "All desktop comment cases on inplace-lto3, both renderers",
+  "at": "2026-12-28T18:02:09.468626+00:00",
+  "rev": "0d31e6130903",
+  "exit": 0,
+  "elapsed_ms": 1206792
+}

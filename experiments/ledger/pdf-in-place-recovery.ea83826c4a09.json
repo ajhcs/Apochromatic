@@ -1,0 +1,12 @@
+{
+  "topic": "pdf-in-place-recovery",
+  "kind": "keep",
+  "text": "Edits go into a private copy of the version on screen, so a PDF written over in place still gives an exact copy. A version already gone takes no edit and the draft stays.",
+  "at": "2026-12-28T18:39:01.340100+00:00",
+  "rev": "0d31e6130903",
+  "tests": "0d31e61: 144 of 144 desktop runs, 1274 workspace and 337 vendor tests, Clippy, fmt. Control fails 11 of 23 conflict cases. One local comment test failed once, then passed. Windows, macOS untested",
+  "evidence": ".local/claude-281/in-place-recovery/REPORT.md",
+  "speed": "210 MB: private copy 57 ms, 250 ms uncached; first edit 1.5 ms. Opening and saves as before",
+  "formats": "PDF",
+  "resources": "Save peak 506 MiB, before 508. 210 MB nameless temporary file while a 210 MB PDF is edited"
+}

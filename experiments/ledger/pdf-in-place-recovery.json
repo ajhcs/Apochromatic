@@ -1,0 +1,8 @@
+{
+  "topic": "pdf-in-place-recovery",
+  "kind": "idea",
+  "text": "Edit a PDF from a private snapshot, so a copy has the user's version after another program writes over the open file",
+  "at": "2026-12-28T17:13:10.144296+00:00",
+  "rev": "1c4392755925-dirty",
+  "parent": "pdf-write-conflict"
+}
