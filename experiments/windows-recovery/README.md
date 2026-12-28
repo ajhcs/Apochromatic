@@ -25,6 +25,6 @@ lopdf and hayro-syntax both read each result and have to agree. Windows' own PDF
 
 On Windows the app reads the whole PDF on opening. A change by another program before the first edit therefore does not refuse the edit, as on Linux, but shows on saving.
 
-`replaced-while-saving` fails when the app wrote over the outside version. The app checks the PDF a last time and then renames its own over it, and a replacement between the two is lost without a notice. That gap is known (`Original::replace` in atomic.rs), so on a small PDF expect it to fail now and then. The output counts these losses; any other failure in this case is a new problem.
+`replaced-while-saving` fails when the app wrote over the outside version. The app used to check the PDF a last time and then rename its own over it, which lost a replacement between the two without a notice. On Windows it now keeps what it replaces and puts another version back (`swap.rs` in apochromatic-store), so any loss is a new problem. In the short time until that is done the outside version has another name in the same folder.
 
 Now and then the app does not react to its first shortcut after opening. The driver then presses it once more and says so. The reason is not known.

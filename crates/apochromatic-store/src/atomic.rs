@@ -98,22 +98,23 @@ impl Staged {
         written.map(|()| staged)
     }
 
+    /// Windows does not rename an open file.
+    #[cfg(windows)]
+    fn close(&mut self) -> io::Result<fs::Metadata> {
+        self.file.take().expect("open until placed").metadata()
+    }
+
     /// Renames the contents to `path` and says how they look there.
     fn place(mut self, path: &Path) -> io::Result<Stamp> {
-        let file = self.file.take().expect("open until placed");
-        // Windows does not rename an open file. Elsewhere the rename itself
-        // changes the stamp, and the open file is ours even if another
-        // program replaces `path` straight afterwards.
         #[cfg(windows)]
-        let stamp = {
-            let stamp = Stamp::new(&file.metadata()?);
-            drop(file);
-            stamp
-        };
+        let stamp = Stamp::new(&self.close()?);
         replace(&self.temp, path)?;
         self.temp.clear();
+        // Elsewhere the rename itself changes the stamp, and the open file
+        // is ours even if another program replaces `path` straight
+        // afterwards.
         #[cfg(not(windows))]
-        let stamp = Stamp::new(&file.metadata()?);
+        let stamp = Stamp::new(&self.file.take().expect("open until placed").metadata()?);
         Ok(stamp)
     }
 }
@@ -191,6 +192,21 @@ impl Stamp {
 /// look the same. This leaves some room.
 const TICK: Duration = Duration::from_millis(20);
 
+/// Where tests let another program do something while a file is replaced.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Step {
+    /// The new contents are on disk.
+    Staged,
+    /// The file was looked at for the last time.
+    Checked,
+    /// The new contents took the place of another version.
+    #[cfg(windows)]
+    Swapped,
+    /// That version is about to be put back.
+    #[cfg(windows)]
+    PuttingBack,
+}
+
 /// How a file is no longer the one an [`Original`] knows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Changed {
@@ -214,6 +230,8 @@ pub struct Original {
     /// Whether a later change is sure to show in the stamp.
     settled: bool,
     changed: Option<Changed>,
+    /// The last try left another version under another name.
+    aside: bool,
 }
 
 impl Original {
@@ -300,6 +318,12 @@ impl Original {
         Err(io::Error::other("another program changed the file"))
     }
 
+    /// Whether the last try to replace the file met another version it could
+    /// not leave in place. The error says where that is.
+    pub fn set_aside(&self) -> bool {
+        self.aside
+    }
+
     /// What the last check found.
     pub fn changed(&self) -> Option<Changed> {
         self.changed
@@ -340,30 +364,85 @@ impl Original {
     }
 
     /// Replaces `path` as [`write`] does, if it still holds this version
-    /// once the new contents are on disk. They are then this version. Only
-    /// a change between that last look and the rename right after it can
-    /// still be missed.
+    /// once the new contents are on disk. They are then this version. A
+    /// change between that last look and the rename right after it can still
+    /// be missed, except on Windows, which keeps what was replaced: if that
+    /// is another version, it is put back and this fails.
     pub fn replace(&mut self, path: &Path, contents: &[u8]) -> io::Result<()> {
-        self.replace_after(path, contents, || {})
+        self.replace_while(path, contents, &mut |_| {})
     }
 
-    fn replace_after(
+    fn replace_while(
         &mut self,
         path: &Path,
         contents: &[u8],
-        staged: impl FnOnce(),
+        at: &mut dyn FnMut(Step),
     ) -> io::Result<()> {
+        self.aside = false;
         self.check(path)?;
         let sum = checksum(contents);
         let new = Staged::new(path, contents, false)?;
-        staged();
+        at(Step::Staged);
         self.check(path)?;
-        self.stamp = Some(new.place(path)?);
+        at(Step::Checked);
+        #[cfg(windows)]
+        let stamp = self.exchange(path, new, sum, at)?;
+        #[cfg(not(windows))]
+        let stamp = new.place(path)?;
+        self.stamp = Some(stamp);
         self.sum = Some(sum);
         self.reading = None;
         self.settled = false;
         self.file = None;
         sync_folder(parent(path))
+    }
+
+    /// Puts `new` in place of the version last checked, or of none.
+    #[cfg(windows)]
+    fn exchange(
+        &mut self,
+        path: &Path,
+        mut new: Staged,
+        sum: u64,
+        at: &mut dyn FnMut(Step),
+    ) -> io::Result<Stamp> {
+        use crate::swap::{Refused, Version, exchange};
+        let changed = || io::Error::other("another program changed the file");
+        let known = self.stamp.as_ref().zip(self.sum);
+        let known = known.map(|(stamp, sum)| Version {
+            size: stamp.size,
+            sum,
+        });
+        let known = known.ok_or_else(changed)?;
+        let stamp = Stamp::new(&new.close()?);
+        let ours = Version {
+            size: stamp.size,
+            sum,
+        };
+        let refused = match exchange(&new.temp, path, known, ours, at) {
+            Ok(()) => return Ok(stamp),
+            Err(refused) => refused,
+        };
+        Err(match refused {
+            Refused::Failed(error) => error,
+            Refused::Missing => {
+                self.changed = Some(Changed::Missing);
+                io::ErrorKind::NotFound.into()
+            }
+            Refused::Modified => {
+                self.changed = Some(Changed::Modified);
+                changed()
+            }
+            Refused::Aside(files) => {
+                self.changed = Some(Changed::Modified);
+                self.aside = true;
+                let files: Vec<_> = files.iter().map(|file| file.to_string_lossy()).collect();
+                let files = files.join(", ");
+                io::Error::other(format!(
+                    "another program changed the file. Its version is in {files}"
+                ))
+            }
+        })
     }
 }
 
@@ -380,9 +459,13 @@ fn sum_of_file(path: &Path) -> io::Result<Option<u64>> {
     let mut file = patiently(|| File::open(path))?;
     #[cfg(not(windows))]
     let mut file = File::open(path)?;
+    sum_of(&mut file).map(Some)
+}
+
+pub(crate) fn sum_of(file: &mut impl Read) -> io::Result<u64> {
     let mut sum = DefaultHasher::new();
     let mut block = Vec::with_capacity(BLOCK);
-    while Read::by_ref(&mut file)
+    while Read::by_ref(file)
         .take(BLOCK as u64)
         .read_to_end(&mut block)?
         > 0
@@ -390,7 +473,7 @@ fn sum_of_file(path: &Path) -> io::Result<Option<u64>> {
         sum.write(&block);
         block.clear();
     }
-    Ok(Some(sum.finish()))
+    Ok(sum.finish())
 }
 
 /// Writes a new file at `path` and never over an existing one. It gets the
@@ -423,29 +506,40 @@ fn replace(from: &Path, to: &Path) -> io::Result<()> {
 #[cfg(windows)]
 fn replace(from: &Path, to: &Path) -> io::Result<()> {
     patiently(|| fs::rename(from, to)).map_err(|error| match error.kind() {
-        io::ErrorKind::PermissionDenied => io::Error::new(
-            error.kind(),
-            format!("{} is open in another program", to.display()),
-        ),
+        io::ErrorKind::PermissionDenied => in_use(error, to),
         _ => error,
     })
+}
+
+/// Says so if that is what `error` means.
+#[cfg(windows)]
+pub(crate) fn in_use(error: io::Error, path: &Path) -> io::Error {
+    if !held(&error) {
+        return error;
+    }
+    io::Error::new(
+        io::ErrorKind::PermissionDenied,
+        format!("{} is open in another program", path.display()),
+    )
+}
+
+#[cfg(windows)]
+fn held(error: &io::Error) -> bool {
+    /// Of a file others may not open, or a new one that is being looked at.
+    const ERROR_SHARING_VIOLATION: i32 = 32;
+    error.kind() == io::ErrorKind::PermissionDenied
+        || error.raw_os_error() == Some(ERROR_SHARING_VIOLATION)
 }
 
 /// Windows refuses to open or replace a file another program has open,
 /// often only for a moment (a virus scanner, a thumbnailer), so try a few
 /// times before saying so.
 #[cfg(windows)]
-fn patiently<T>(attempt: impl Fn() -> io::Result<T>) -> io::Result<T> {
-    /// Of a file others may not open, or a new one that is being looked at.
-    const ERROR_SHARING_VIOLATION: i32 = 32;
+pub(crate) fn patiently<T>(attempt: impl Fn() -> io::Result<T>) -> io::Result<T> {
     let mut tries = 0;
     loop {
         match attempt() {
-            Err(error)
-                if tries < 10
-                    && (error.kind() == io::ErrorKind::PermissionDenied
-                        || error.raw_os_error() == Some(ERROR_SHARING_VIOLATION)) =>
-            {
+            Err(error) if tries < 10 && held(&error) => {
                 tries += 1;
                 std::thread::sleep(Duration::from_millis(50));
             }
@@ -546,6 +640,24 @@ mod tests {
             let other = path.with_extension("other");
             fs::write(&other, contents).unwrap();
             fs::rename(other, path).unwrap();
+        }
+    }
+
+    impl Original {
+        fn replace_after(
+            &mut self,
+            path: &Path,
+            contents: &[u8],
+            staged: impl FnOnce(),
+        ) -> io::Result<()> {
+            let mut staged = Some(staged);
+            self.replace_while(path, contents, &mut |step| {
+                if step == Step::Staged
+                    && let Some(staged) = staged.take()
+                {
+                    staged();
+                }
+            })
         }
     }
 
@@ -752,7 +864,7 @@ mod tests {
 
     /// Opens a file as another program does that shares only so much of it.
     #[cfg(windows)]
-    fn held(path: &Path, share: u32) -> File {
+    fn hold_open(path: &Path, share: u32) -> File {
         let mut options = OpenOptions::new();
         std::os::windows::fs::OpenOptionsExt::share_mode(&mut options, share);
         options.read(true).write(share == 0).open(path).unwrap()
@@ -773,7 +885,7 @@ mod tests {
             let mut before = b"opened";
             for contents in [b"inside", b"second"] {
                 let mut holder = None;
-                let mut hold = || holder = Some(held(&path, share));
+                let mut hold = || holder = Some(hold_open(&path, share));
                 let saved = if late {
                     original.replace_after(&path, contents, hold)
                 } else {
@@ -810,7 +922,7 @@ mod tests {
             let saved = original.replace_after(&path, b"inside", || {
                 let mut files = fs::read_dir(dir.path()).unwrap().flatten();
                 let new = files.find(|file| file.path() != path).unwrap().path();
-                let mut file = held(if ours { &new } else { &path }, share);
+                let mut file = hold_open(if ours { &new } else { &path }, share);
                 holder = Some(std::thread::spawn(move || {
                     std::thread::sleep(Duration::from_millis(120));
                     if writes {
@@ -851,5 +963,195 @@ mod tests {
             let mode = fs::metadata(&private).unwrap().permissions().mode();
             assert_eq!(mode & 0o777, 0o600);
         }
+    }
+
+    /// What another program does to the file.
+    #[cfg(windows)]
+    fn meddle(path: &Path, how: usize, contents: &[u8]) {
+        match how {
+            0 => outside(path, contents, false),
+            1 => {
+                let time = fs::metadata(path).unwrap().modified().unwrap();
+                outside(path, contents, true);
+                let file = File::options().write(true).open(path).unwrap();
+                file.set_modified(time).unwrap();
+            }
+            _ => fs::remove_file(path).unwrap(),
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_change_after_the_last_look_is_put_back() {
+        for (saves, how) in [0, 1, 2]
+            .map(|saves| [0, 1, 2].map(|how| (saves, how)))
+            .concat()
+        {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("doc.pdf");
+            fs::write(&path, b"opened").unwrap();
+            let mut original = opened(&path);
+            for _ in 0..saves {
+                original.replace(&path, b"before").unwrap();
+                assert_eq!(names(dir.path()), 1);
+            }
+            let saved = original.replace_while(&path, b"inside", &mut |step| {
+                if step == Step::Checked {
+                    meddle(&path, how, b"theirs");
+                }
+            });
+            assert!(saved.is_err(), "{saves} {how}");
+            // Nor does the next try get past it.
+            for _ in 0..2 {
+                if how == 2 {
+                    assert_eq!(original.changed(), Some(Changed::Missing));
+                    assert_eq!(names(dir.path()), 0);
+                } else {
+                    assert_eq!(original.changed(), Some(Changed::Modified));
+                    assert_eq!(fs::read(&path).unwrap(), b"theirs");
+                    assert_eq!(names(dir.path()), 1);
+                }
+                assert!(!original.set_aside());
+                assert!(original.replace(&path, b"second").is_err());
+            }
+        }
+    }
+
+    /// Both versions of others are somewhere, the later one in place.
+    #[cfg(windows)]
+    #[test]
+    fn a_third_version_while_putting_back_is_kept_too() {
+        for when in [Step::Swapped, Step::PuttingBack] {
+            for how in 0..3 {
+                let dir = tempfile::tempdir().unwrap();
+                let path = dir.path().join("doc.pdf");
+                fs::write(&path, b"opened").unwrap();
+                let mut original = opened(&path);
+                let saved = original.replace_while(&path, b"inside", &mut |step| {
+                    if step == Step::Checked {
+                        meddle(&path, 0, b"theirs");
+                    } else if step == when {
+                        meddle(&path, how, b"third!");
+                    }
+                });
+                let error = saved.unwrap_err().to_string();
+                assert_eq!(original.changed(), Some(Changed::Modified));
+                let other = dir.path().join("doc (other version).pdf");
+                if how == 2 {
+                    // Ours was removed, so theirs has the name again.
+                    assert_eq!(fs::read(&path).unwrap(), b"theirs");
+                    assert_eq!(names(dir.path()), 1);
+                } else {
+                    assert_eq!(fs::read(&path).unwrap(), b"third!", "{when:?} {how}");
+                    assert_eq!(fs::read(&other).unwrap(), b"theirs");
+                    assert_eq!(names(dir.path()), 2);
+                    assert!(error.contains("doc (other version).pdf"), "{error}");
+                }
+                assert_eq!(original.set_aside(), how != 2);
+                assert!(original.replace(&path, b"second").is_err());
+                assert_eq!(original.changed(), Some(Changed::Modified));
+            }
+        }
+    }
+
+    /// It could write into the file after that lost its name.
+    #[cfg(windows)]
+    #[test]
+    fn a_file_somebody_may_still_write_into_is_not_removed() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("doc.pdf");
+        fs::write(&path, b"opened").unwrap();
+        let mut original = opened(&path);
+        let mut writer = File::options().write(true).open(&path).unwrap();
+        let saved = original.replace(&path, b"inside").unwrap_err();
+        assert!(saved.to_string().contains("open in another program"));
+        assert_eq!(original.changed(), None);
+        assert_eq!(names(dir.path()), 1);
+        writer.write_all(b"theirs").unwrap();
+        drop(writer);
+        assert_eq!(fs::read(&path).unwrap(), b"theirs");
+        assert!(original.replace(&path, b"inside").is_err());
+        assert_eq!(original.changed(), Some(Changed::Modified));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_read_only_file_stays_as_it_is() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("doc.pdf");
+        fs::write(&path, b"opened").unwrap();
+        let writable = fs::metadata(&path).unwrap().permissions();
+        let mut permissions = writable.clone();
+        permissions.set_readonly(true);
+        fs::set_permissions(&path, permissions).unwrap();
+        let mut original = opened(&path);
+        let error = original.replace(&path, b"inside").unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::PermissionDenied);
+        assert_eq!(original.changed(), None);
+        assert_eq!(fs::read(&path).unwrap(), b"opened");
+        assert_eq!(names(dir.path()), 1);
+        fs::set_permissions(&path, writable).unwrap();
+        original.replace(&path, b"inside").unwrap();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_save_works_far_down() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("a".repeat(120)).join("b".repeat(120));
+        fs::create_dir_all(&folder).unwrap();
+        let path = folder.join("doc.pdf");
+        fs::write(&path, b"opened").unwrap();
+        let mut original = opened(&path);
+        original.replace(&path, b"inside").unwrap();
+        original.replace(&path, b"second").unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"second");
+        assert_eq!(names(&folder), 1);
+    }
+
+    /// A rename at any moment of a save, with nothing to say when.
+    #[cfg(windows)]
+    #[test]
+    fn a_race_loses_no_version_of_another_program() {
+        let rounds =
+            std::env::var("APOCHROMATIC_RACES").map_or(200, |count| count.parse().unwrap());
+        let (mut lost, mut refused, mut aside, mut failed) = (0, 0, 0, 0);
+        for round in 0..rounds {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("doc.pdf");
+            fs::write(&path, b"opened").unwrap();
+            let mut original = opened(&path);
+            let other = dir.path().join("other");
+            fs::write(&other, b"theirs").unwrap();
+            let (go, start) = std::sync::mpsc::channel();
+            let to = path.clone();
+            let outsider = std::thread::spawn(move || {
+                start.recv().unwrap();
+                let start = std::time::Instant::now();
+                while start.elapsed() < Duration::from_micros(round % 100 * 15) {
+                    std::hint::spin_loop();
+                }
+                // As an editor does that has no patience.
+                fs::rename(other, to).is_ok()
+            });
+            let saved = original.replace_while(&path, b"inside", &mut |step| {
+                if step == Step::Checked {
+                    go.send(()).unwrap();
+                }
+            });
+            if !outsider.join().unwrap() {
+                failed += 1;
+                continue;
+            }
+            refused += usize::from(saved.is_err());
+            aside += usize::from(original.set_aside());
+            let kept = fs::read_dir(dir.path()).unwrap().flatten();
+            let kept = kept.filter(|file| fs::read(file.path()).unwrap() == b"theirs");
+            lost += usize::from(kept.count() == 0);
+        }
+        println!(
+            "{rounds} rounds: {lost} lost, {refused} refused, {aside} aside, {failed} not made"
+        );
+        assert_eq!(lost, 0);
     }
 }

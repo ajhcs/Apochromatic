@@ -74,6 +74,8 @@ impl From<Changed> for Conflict {
 pub struct SaveError {
     reason: String,
     conflict: Option<Conflict>,
+    /// The reason says where another version is that is not in place.
+    aside: bool,
 }
 
 /// Saves the edits as a new file in the folder of `path`, under the first
@@ -1107,10 +1109,12 @@ impl PdfWindow {
                             }
                             _ => lock(&original).changed().map(Conflict::from),
                         },
+                        aside: lock(&original).set_aside(),
                     }),
                     Err(_) => Err(SaveError {
                         reason: crate::fl!("pdf-document-closed"),
                         conflict: None,
+                        aside: false,
                     }),
                 }
             },
@@ -1437,9 +1441,13 @@ impl PdfWindow {
                     }
                     Err(SaveError {
                         conflict: Some(conflict),
-                        ..
+                        reason,
+                        aside,
                     }) => {
-                        if self.waiting_to_close.is_some() || !self.conflict_seen {
+                        if aside {
+                            self.copy_error = Some(reason);
+                        }
+                        if aside || self.waiting_to_close.is_some() || !self.conflict_seen {
                             self.conflict = Some(conflict);
                         } else {
                             self.notice = Some(crate::fl!("pdf-conflict-waiting"));
@@ -3437,6 +3445,7 @@ mod tests {
 
     fn failure(conflict: Option<Conflict>) -> SaveError {
         SaveError {
+            aside: false,
             reason: "read-only file".into(),
             conflict,
         }
@@ -3482,6 +3491,18 @@ mod tests {
             assert!(window.before_close(true).is_none());
             assert!(window.take_effects().is_empty());
         }
+    }
+
+    #[test]
+    fn a_version_set_aside_is_named_even_after_putting_the_conflict_off() {
+        let mut window = text_window();
+        window.save_generation = 1;
+        window.conflict_seen = true;
+        let mut error = failure(Some(Conflict::Changed));
+        error.aside = true;
+        let _ = window.update(Message::Saved(1, Err(error)));
+        assert_eq!(window.conflict, Some(Conflict::Changed));
+        assert_eq!(window.copy_error.as_deref(), Some("read-only file"));
     }
 
     #[test]

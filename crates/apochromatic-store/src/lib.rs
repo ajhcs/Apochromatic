@@ -7,4 +7,6 @@ pub mod private;
 pub mod reviews;
 pub mod settings;
 pub mod signatures;
+#[cfg(windows)]
+mod swap;
 pub mod versions;
