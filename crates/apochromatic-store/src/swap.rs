@@ -91,8 +91,15 @@ fn after(
 ) -> Result<(), Refused> {
     if let Err(error) = swapped {
         // Something else took the name meanwhile.
-        if taken(&error) && move_free(old, path).is_err() {
-            let left = shelter(path, &[old], known);
+        if taken(&error)
+            && let Err(error) = move_free(old, path)
+        {
+            // Only a later version there makes the one known dispensable.
+            let left = if taken(&error) {
+                shelter(path, &[old], known)
+            } else {
+                vec![set_aside(old, path)]
+            };
             return Err(refused(left));
         }
         return Err(match fs::symlink_metadata(path) {
@@ -321,6 +328,25 @@ mod tests {
         assert!(matches!(result, Err(Refused::Failed(_))), "{result:?}");
         writer.write_all(b"theirs").unwrap();
         assert_eq!(files(dir.path()), [file("doc.pdf", b"theirs")]);
+    }
+
+    /// Neither has the name then, so the old file is all there is on disk.
+    #[test]
+    fn the_only_version_left_is_never_removed() {
+        let dir = tempfile::tempdir().unwrap();
+        let (path, old) = (dir.path().join("doc.pdf"), dir.path().join("old"));
+        fs::write(&old, b"opened").unwrap();
+        let mut options = OpenOptions::new();
+        let holder = options.read(true).share_mode(FILE_SHARE_READ).open(&old);
+        let stuck = Err(io::ErrorKind::AlreadyExists.into());
+        let (known, ours) = (version(b"opened"), version(b"inside"));
+        let result = after(stuck, &path, &old, known, ours, &mut |_| {});
+        drop(holder);
+        assert_eq!(files(dir.path()), [file("old", b"opened")]);
+        assert!(
+            matches!(&result, Err(Refused::Aside(left)) if *left == [old]),
+            "{result:?}"
+        );
     }
 
     #[test]
