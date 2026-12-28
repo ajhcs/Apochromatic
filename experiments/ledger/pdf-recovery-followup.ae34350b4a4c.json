@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-recovery-followup",
+  "kind": "test",
+  "text": "Release build enter-lto",
+  "at": "2026-12-28T20:51:10.469592+00:00",
+  "rev": "5603f3c71db9",
+  "exit": 0,
+  "elapsed_ms": 243469
+}

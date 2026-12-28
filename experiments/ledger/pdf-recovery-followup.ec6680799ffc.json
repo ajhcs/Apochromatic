@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-recovery-followup",
+  "kind": "test",
+  "text": "Text and Ctrl+Enter after a stall, enter-1",
+  "at": "2026-12-28T20:50:43.281885+00:00",
+  "rev": "1e049a86f9b1-dirty",
+  "exit": 0,
+  "elapsed_ms": 18939
+}
