@@ -1,0 +1,9 @@
+{
+  "topic": "x11-compose-281",
+  "kind": "test",
+  "text": "Opt-in wrapper including process startup fresh and reused profiles on unchanged 2.8.0",
+  "at": "2026-12-27T23:23:50.117327+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 16268
+}

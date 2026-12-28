@@ -1,0 +1,9 @@
+{
+  "topic": "code-working-set",
+  "kind": "test",
+  "text": "Guarded byte-identical relink check plus a three-scenario profile order and a section-name sort",
+  "at": "2026-12-27T23:55:18.636055+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 157191
+}

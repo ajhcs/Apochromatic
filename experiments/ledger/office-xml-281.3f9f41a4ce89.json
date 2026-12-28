@@ -1,0 +1,9 @@
+{
+  "topic": "office-xml-281",
+  "kind": "test",
+  "text": "Compare every varying thumbnail pixel against unmodified worker controls",
+  "at": "2026-12-27T23:59:17.161168+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 1,
+  "elapsed_ms": 166
+}

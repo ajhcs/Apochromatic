@@ -57,7 +57,26 @@ markup-notation-circle = دایره
 markup-notation-box = کادر
 markup-tool-shapes = شکل‌ها
 markup-tool-text-box = کادر متن
-markup-tool-note = یادداشت
+markup-tool-note = نظر
+markup-comments-help = برای سنجاق کردن کلیک کنید، برای انتخاب ناحیه بکشید یا ابتدا متن را انتخاب کنید.
+markup-comments-place = نظرها کجا ذخیره شوند؟
+markup-comments-local = فایل محلی
+markup-comments-local-help = فایل PDF تغییر نمی‌کند. همین‌جا بازش کنید.
+markup-comments-pdf = در PDF
+markup-comments-pdf-help = هرکس PDF را داشته باشد، آن‌ها را می‌بیند.
+markup-review-failed = استفاده از نظرهای محلی ممکن نشد. { $error }
+markup-finish-comment = ابتدا نظرتان را ذخیره یا لغو کنید.
+pdf-close-unsaved = بدون ذخیرهٔ تغییرات بسته شود؟
+markup-copy-combined = کپی علامت‌های PDF و نظرهای محلی
+markup-copy-pending = علامت‌ها تغییر کرده‌اند. کمی بعد دوباره آن‌ها را کپی کنید.
+markup-review-unsaved = فایل PDF ذخیره شد، اما فایل نظرها به‌روز نشد. پیش از بستن دوباره تلاش کنید تا همچنان به نظرهای محلی‌تان دسترسی داشته باشید.
+markup-retry = تلاش دوباره
+pages-local-copy = صفحه‌ها کپی شدند. نظرهای محلی آن‌ها همچنان به PDF اصلی پیوند دارند.
+markup-copy-marks = کپی علامت‌ها
+markup-marks-copied = { $count } علامت کپی شد
+markup-no-marks = علامتی برای کپی وجود ندارد
+markup-marks-failed = خواندن علامت‌ها ممکن نشد
+pages-redact-marking = علامت‌گذاری متن انتخاب‌شده هنوز تمام نشده است. کمی بعد دوباره امتحان کنید.
 # Opens the menu of saved signatures (a verb).
 markup-tool-sign = امضا
 # A verb: the tool that marks areas to black out.
@@ -116,7 +135,7 @@ markup-kind-shape = شکل
 # Tooltips on a note being edited.
 markup-note-delete = حذف یادداشت
 markup-note-done = انجام شد
-markup-note-placeholder = یادداشتی بنویسید
+markup-note-placeholder = نظری بنویسید…
 markup-notes-empty = هیچ برجسته‌سازی یا یادداشتی وجود ندارد
 markup-notes-empty-hint = برجسته‌سازی‌ها، یادداشت‌ها و کادرهای متن اینجا نمایش داده می‌شوند.
 # Above each entry in the notes sidebar; $page is the page's label, such as 3 or iv.

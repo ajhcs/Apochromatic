@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-lossless-tiles",
+  "kind": "test",
+  "text": "Original-depth packed tiles five 22 Down and 22 Up cycles at 50ms",
+  "at": "2026-12-27T23:53:37.549725+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 14542
+}

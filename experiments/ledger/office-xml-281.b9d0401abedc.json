@@ -1,0 +1,9 @@
+{
+  "topic": "office-xml-281",
+  "kind": "test",
+  "text": "Verify all 141 slides and 16 navigation frames through borrowed XML with one worker",
+  "at": "2026-12-27T23:56:56.443797+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 33551
+}

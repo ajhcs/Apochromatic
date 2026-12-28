@@ -1,0 +1,9 @@
+{
+  "topic": "code-working-set",
+  "kind": "test",
+  "text": "Pair all 15 held-out uploads and four controls with original versus reordered native code",
+  "at": "2026-12-27T23:58:12.923357+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 537753
+}

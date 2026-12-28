@@ -144,12 +144,26 @@ pub fn words(annotation: &Annotation, text: &PageText) -> String {
     text.quote(&text.marked(&reach(annotation, text).0))
 }
 
+/// A pin can name a nearby sentence even when the pin itself is on
+/// whitespace. Leave that sentence readable while composing the comment.
+pub fn caption(annotation: &Annotation, text: &PageText) -> (String, Rect) {
+    let found = text.marked(&reach(annotation, text).0);
+    let mut clear = annotation.rect;
+    if annotation.kind == Kind::Note {
+        for line in found.iter().flat_map(|part| text.rects(*part)) {
+            clear.y0 = clear.y0.min(line.y0);
+            clear.y1 = clear.y1.max(line.y1);
+        }
+    }
+    (text.quote(&found), clear)
+}
+
 /// What was asked for with `annotation`. A highlight has the words it is on
 /// for its contents until something else is written there, here as in other
 /// apps, which is no instruction.
 pub fn note<'a>(annotation: &'a Annotation, text: Option<&PageText>) -> &'a str {
     let note = annotation.contents.trim();
-    if !matches!(annotation.kind, Kind::Markup { .. }) {
+    if annotation.is_comment() || !matches!(annotation.kind, Kind::Markup { .. }) {
         return note;
     }
     let letters = |text: &str| -> String { text.chars().filter(|c| c.is_alphanumeric()).collect() };
@@ -211,6 +225,7 @@ pub fn gather(
     pool: Arc<RenderPool>,
     labels: Vec<Option<String>>,
     file: String,
+    mut local: std::collections::BTreeMap<usize, Vec<Annotation>>,
 ) -> impl Future<Output = Result<(String, usize), String>> {
     // Asked for right away, so that it follows the edits sent before it.
     let annotations = handle.all_annotations();
@@ -218,6 +233,9 @@ pub fn gather(
         let failed = |_| crate::fl!("markup-marks-failed");
         let mut found = Vec::new();
         for (page, annotations) in flatten(annotations.await).map_err(failed)? {
+            local.entry(page).or_default().extend(annotations);
+        }
+        for (page, annotations) in local {
             if !annotations.iter().any(is_mark) {
                 continue;
             }
@@ -359,7 +377,14 @@ mod tests {
 
         fn message(&self) -> (String, usize) {
             let (handle, pool) = (self.handle.clone(), Arc::clone(&self.pool));
-            block_on(gather(handle, pool, Vec::new(), "practice.pdf".into())).unwrap()
+            block_on(gather(
+                handle,
+                pool,
+                Vec::new(),
+                "practice.pdf".into(),
+                Default::default(),
+            ))
+            .unwrap()
         }
     }
 

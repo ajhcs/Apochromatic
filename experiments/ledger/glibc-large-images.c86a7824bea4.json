@@ -1,0 +1,9 @@
+{
+  "topic": "glibc-large-images",
+  "kind": "test",
+  "text": "Full baseline and candidate 15-cycle window counts, no swap and six exact captures",
+  "at": "2026-12-27T23:55:44.685388+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 36
+}

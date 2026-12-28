@@ -1,0 +1,12 @@
+{
+  "topic": "office-xml-281",
+  "kind": "failed",
+  "text": "The first synthetic deck run shadowed the timing parser name while generating the ZIP. Renamed the helper and kept the same generated input for the rerun.",
+  "at": "2026-12-27T23:27:18.038060+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "Linux Xvfb, unmodified a8a1ce1 quick build. One failed Python harness invocation, application stayed up.",
+  "evidence": ".local/lab-281/results/slides/before-long/",
+  "speed": "No valid sample.",
+  "formats": "Built a 2,048-slide synthetic PPTX. First frame present before harness exception.",
+  "resources": "No valid sample."
+}

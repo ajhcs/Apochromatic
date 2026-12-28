@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-lossless-tiles",
+  "kind": "test",
+  "text": "Block size estimates, four whole-window Unicode reference captures",
+  "at": "2026-12-27T23:18:04.835052+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 377
+}

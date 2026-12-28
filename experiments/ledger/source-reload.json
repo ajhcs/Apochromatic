@@ -1,0 +1,8 @@
+{
+  "topic": "source-reload",
+  "kind": "idea",
+  "text": "When an external edit replaces a saved file, can the editor release its previous saved bytes and recognize a later external restoration?",
+  "at": "2026-12-28T00:17:39.528884+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "parent": "raw-source-copy"
+}

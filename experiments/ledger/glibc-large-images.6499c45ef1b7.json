@@ -1,0 +1,9 @@
+{
+  "topic": "glibc-large-images",
+  "kind": "test",
+  "text": "Build quick image cache and 1 MiB threshold plus deferred trim candidate",
+  "at": "2026-12-27T23:28:12.023677+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 2,
+  "elapsed_ms": 1414830
+}

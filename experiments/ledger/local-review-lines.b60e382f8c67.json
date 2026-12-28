@@ -1,0 +1,9 @@
+{
+  "topic": "local-review-lines",
+  "kind": "test",
+  "text": "final source formatting and delivery diff on clean 2.8.0",
+  "at": "2026-12-27T23:58:27.524383+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 24
+}

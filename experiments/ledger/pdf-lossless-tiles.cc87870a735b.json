@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-lossless-tiles",
+  "kind": "test",
+  "text": "Verify white bottom of page 1243 from source and final window",
+  "at": "2026-12-28T00:05:22.753939+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 113
+}

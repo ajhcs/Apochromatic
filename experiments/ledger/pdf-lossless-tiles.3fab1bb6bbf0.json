@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-lossless-tiles",
+  "kind": "test",
+  "text": "Packed tiles x600 with 1 MiB mmap and one trim at 6 s",
+  "at": "2026-12-27T23:55:14.323644+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 79371
+}

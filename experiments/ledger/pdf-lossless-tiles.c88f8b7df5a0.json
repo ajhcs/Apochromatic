@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-lossless-tiles",
+  "kind": "test",
+  "text": "Repeat packed build after shared helper update during prior queue",
+  "at": "2026-12-27T23:54:09.299044+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 219634
+}

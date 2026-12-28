@@ -1,0 +1,9 @@
+{
+  "topic": "glibc-large-images",
+  "kind": "test",
+  "text": "Unicode 600 keys at 100 ms with 256 KiB fixed threshold and final trim",
+  "at": "2026-12-27T23:16:36.810748+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 76190
+}

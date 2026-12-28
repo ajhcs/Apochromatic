@@ -1,0 +1,9 @@
+{
+  "topic": "glibc-large-images",
+  "kind": "test",
+  "text": "Release final document while start screen remains open",
+  "at": "2026-12-27T23:55:36.935278+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 17265
+}

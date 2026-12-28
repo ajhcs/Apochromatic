@@ -1,0 +1,12 @@
+{
+  "topic": "source-reload",
+  "kind": "failed",
+  "text": "Both 2.8.0 and the pre-change development control keep showing B after external restoration of A. Saving one typed character can then overwrite restored A with edited B.",
+  "at": "2026-12-28T00:19:18.016724+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "Initial probe showed stale pixels but an unchanged file after typing. Explicitly refocusing and waiting through autosave confirmed both controls wrote stale B plus one byte, 577 bytes instead of restored A plus one byte, 277.",
+  "evidence": ".local/lab-281/results/resident/reload-before-focused/runs.jsonl",
+  "speed": "Behavior check only",
+  "formats": "One synthetic UTF-8 text file, under a fresh CPU window with scratch writes",
+  "resources": "The previous saved contents remain in Source.written while the replacement editor owns new text"
+}

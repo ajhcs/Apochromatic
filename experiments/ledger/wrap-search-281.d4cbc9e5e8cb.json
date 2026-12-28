@@ -1,0 +1,9 @@
+{
+  "topic": "wrap-search-281",
+  "kind": "test",
+  "text": "isolated 60-step high-hit navigation comparison",
+  "at": "2026-12-27T23:53:42.006832+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 143,
+  "elapsed_ms": 67198
+}

@@ -1,0 +1,9 @@
+{
+  "topic": "text-rows",
+  "kind": "test",
+  "text": "Establish keyboard, scrolling, byte-exact saves and undo on synthetic multilingual CRLF text",
+  "at": "2026-12-27T23:23:51.999531+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 7850
+}

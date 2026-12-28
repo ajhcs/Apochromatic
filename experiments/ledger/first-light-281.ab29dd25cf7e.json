@@ -1,0 +1,9 @@
+{
+  "topic": "first-light-281",
+  "kind": "test",
+  "text": "Compare first-run WGPU software Vulkan output with quick baseline on PDF, slides and Markdown",
+  "at": "2026-12-27T23:31:35.608136+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 11010
+}

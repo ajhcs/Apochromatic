@@ -1,0 +1,12 @@
+{
+  "topic": "slides-281",
+  "kind": "keep",
+  "text": "Early Page Down worked across long and dense presentations. A small apparent delay in a two-pair synthetic trial was inconclusive after eight more balanced pairs.",
+  "at": "2026-12-28T00:12:30.929748+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "Linux quick a8a1ce1 vs slides-v1. Two pairs each on 28 and 45 slides saw key to second slide 15.78 to 14.28 and 40.14 to 39.55 ms. One latter launch waited 179.4 ms for its first window. The 40 comparisons include direct XML control trials.",
+  "evidence": ".local/lab-281/results/slides/stress-instant",
+  "speed": "Synthetic 2048 slides x 8 pairs, visible and whole 122.85 to 76.90 ms, key to sharp second slide 24.88 to 25.26 ms, launch to second slide 156.10 to 107.25 ms. First two pairs measured 19.74 to 24.57 ms from key.",
+  "formats": "All 40 immediate-navigation results had the same second-slide and counter hashes per file. Five additional UTF-16, escaped and damaged slide examples matched base. The malformed second slide stayed blank, the Arabic third slide opened.",
+  "resources": "Across the extra 8 synthetic pairs RSS after 0.65 s 78.07 to 72.24 MiB, CPU 198.47 to 172.71 ms. Shared background load contributed large timing variation."
+}

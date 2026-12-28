@@ -1,0 +1,8 @@
+{
+  "topic": "integrated-281",
+  "kind": "idea",
+  "text": "Can we open 15 supplied documents near 25 MiB median, hold 600 Page Downs near 100 MiB, and improve content time while preserving output, editing, and interoperability?",
+  "at": "2026-12-27T23:05:23.229227+00:00",
+  "rev": "a8a1ce1239a8",
+  "parent": "desktop-280"
+}

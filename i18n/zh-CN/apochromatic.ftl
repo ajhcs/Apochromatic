@@ -57,7 +57,26 @@ markup-notation-circle = 圆圈
 markup-notation-box = 方框
 markup-tool-shapes = 形状
 markup-tool-text-box = 文本框
-markup-tool-note = 备注
+markup-tool-note = 批注
+markup-comments-help = 单击固定批注，拖动框选区域，也可以先选择文本。
+markup-comments-place = 批注保存在哪里？
+markup-comments-local = 本地文件
+markup-comments-local-help = PDF 保持原样。在这里重新打开即可。
+markup-comments-pdf = 存入 PDF
+markup-comments-pdf-help = 拿到 PDF 的人都能看到批注。
+markup-review-failed = 无法使用本地批注。{ $error }
+markup-finish-comment = 请先保存或取消批注。
+pdf-close-unsaved = 不保存更改就关闭吗？
+markup-copy-combined = 复制 PDF 标记和本地批注
+markup-copy-pending = 标记已更改。请稍后重新复制。
+markup-review-unsaved = PDF 已保存，但无法更新批注文件。请在关闭前重试，以便继续查看本地批注。
+markup-retry = 重试
+pages-local-copy = 已复制页面。本地批注仍与原 PDF 关联。
+markup-copy-marks = 复制标记
+markup-marks-copied = 已复制 { $count } 个标记
+markup-no-marks = 没有可复制的标记
+markup-marks-failed = 无法读取标记
+pages-redact-marking = 正在标记所选文本。请稍后重试。
 # Opens the menu of saved signatures (a verb).
 markup-tool-sign = 签名
 # A verb: the tool that marks areas to black out.
@@ -116,7 +135,7 @@ markup-kind-shape = 形状
 # Tooltips on a note being edited.
 markup-note-delete = 删除备注
 markup-note-done = 完成
-markup-note-placeholder = 输入备注
+markup-note-placeholder = 添加批注…
 markup-notes-empty = 没有高亮或备注
 markup-notes-empty-hint = 高亮、备注和文本框会显示在这里。
 # Above each entry in the notes sidebar; $page is the page's label, such as 3 or iv.

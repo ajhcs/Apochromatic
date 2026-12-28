@@ -1,0 +1,12 @@
+{
+  "topic": "local-review-file",
+  "kind": "mixed",
+  "text": "Keep atomic per-PDF storage, conflict detection and guarded retry. Ordinary TOML coordinate arrays exceeded the 4 MiB limit on the 1,243-page stress case. Use local-review-lines instead.",
+  "at": "2026-12-27T23:52:04.268008+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "Ryzen 9900X Linux, 14.15 MB Unicode PDF, quick profile. Paired private snapshots, 50 unit tests passed including 11 array and 12 compact. 8192/2048/128/32 opens per group. Guard wait excluded.",
+  "evidence": "inline",
+  "speed": "Warm store-only open medians with 0/1/100/1000 comments: 2.52/18.58/332/3178 us. Durable saves with 1/100/1000 comments 24.3/15.6/29.6 ms, 11 each.",
+  "formats": "Local pin, area, text and read-only aliases round-tripped. Invalid, changed and concurrent files rejected. 1243 x 48 synthetic text lines rejected intact.",
+  "resources": "1000 mixed comments 267138 bytes. Probe process RSS +8348 KiB, cumulative across groups. Mean open CPU 3.31 ms at 1000. PDF sample limit 12 KiB, no PDF bytes on unreviewed open."
+}

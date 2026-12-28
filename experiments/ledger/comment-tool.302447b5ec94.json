@@ -1,0 +1,9 @@
+{
+  "topic": "comment-tool",
+  "kind": "test",
+  "text": "Retry after PDF success must repair the local review and close without a second PDF rewrite",
+  "at": "2026-12-28T00:20:23.586664+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 12436
+}

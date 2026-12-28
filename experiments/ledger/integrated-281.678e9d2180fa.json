@@ -1,0 +1,9 @@
+{
+  "topic": "integrated-281",
+  "kind": "test",
+  "text": "Check aggregation, source digest and reading repeats on control runs",
+  "at": "2026-12-28T00:23:57.965897+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 1,
+  "elapsed_ms": 65
+}

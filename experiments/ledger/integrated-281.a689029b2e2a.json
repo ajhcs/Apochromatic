@@ -1,0 +1,9 @@
+{
+  "topic": "integrated-281",
+  "kind": "test",
+  "text": "Compare the entire release compilation input tree with the prototype",
+  "at": "2026-12-28T00:25:28.736167+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 1769
+}

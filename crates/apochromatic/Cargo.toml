@@ -36,7 +36,6 @@ scramble-ui.workspace = true
 # The interface's text, from i18n/<language>/apochromatic.ftl (Project Fluent).
 i18n-embed = { version = "0.16", features = ["desktop-requester", "fluent-system"] }
 i18n-embed-fl = "0.10"
-rust-embed = { version = "8", features = ["debug-embed"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
 log = "0.4"
 raw-window-handle = "0.6"
@@ -67,6 +66,10 @@ smithay-clipboard = "0.7"
 # iced's own winit, for the keyboard layout it reads (patched, see
 # vendor/PATCHES.md).
 winit = { version = "0.30", default-features = false, features = ["wayland", "x11"] }
+
+# Return unused document buffers to the operating system.
+[target.'cfg(all(target_os = "linux", target_env = "gnu"))'.dependencies]
+libc = "0.2"
 
 # Test desktop portals on a private bus.
 [target.'cfg(target_os = "linux")'.dev-dependencies]

@@ -128,6 +128,9 @@ pub enum Message {
     InspectorResized(Drag),
     AutosaveDue(u64),
     Saved(u64, Result<(), String>),
+    DiscardChanges(bool),
+    RetryReview,
+    DismissReview(bool),
     ToggleMarkupBar,
     Overflow(Option<Bar>),
     Menu(Option<Menu>),
@@ -164,8 +167,9 @@ pub enum Message {
     ConfirmRedactions(bool),
     /// Copies every mark, as instructions for a model.
     CopyMarks,
+    CopyAfterEdit,
     /// Their message and how many there are.
-    MarksCopied(Result<(String, usize), String>),
+    MarksCopied((u64, u64), Result<(String, usize), String>),
     DroppedPdfs(drag_ui::PdfDropChoice),
     /// An image annotation let go over the sidebar, rendered: where among
     /// the pages it goes, its page and id, and whether it moves there.
@@ -196,7 +200,10 @@ pub enum Message {
     /// An area dragged out of the document, rendered.
     AreaDragReady(Result<apochromatic_pdf::engine::Bitmap, String>),
     /// Pages dragged out of the window, as a PDF.
-    PagesDragReady(Vec<usize>, Result<Vec<u8>, String>),
+    PagesDragReady(Vec<usize>, u64, Result<Vec<u8>, String>),
+    /// The specific insertion and write that complete a cross-window move.
+    MoveInserted(iced::window::Id, drag_ui::OutgoingPages, Box<PdfMessage>),
+    MoveSaved(iced::window::Id, drag_ui::OutgoingPages, u64),
     /// An image file dropped on a page, decoded, and where it goes.
     DroppedImage(Option<apochromatic_pdf::engine::Bitmap>, Option<(f32, f32)>),
 }
@@ -231,6 +238,7 @@ pub enum Effect {
     Quit,
     Open(Vec<PathBuf>),
     ToSidebar(apochromatic_pdf::engine::Bitmap),
+    PagesMoved(iced::window::Id, drag_ui::OutgoingPages),
     /// Show the text the pages are made of, in the text editor.
     ShowSource,
     /// The same, because there are no pages to show.
@@ -290,6 +298,12 @@ pub struct PdfWindow {
     effects: Vec<Effect>,
     save_generation: u64,
     saved_generation: u64,
+    saving: usize,
+    // A close or quit may arrive before the worker has returned the
+    // annotation it just added. Finish that edit and save before closing.
+    waiting_to_close: Option<bool>,
+    failed_close: Option<String>,
+    review_issue: Option<String>,
     /// When to save, while a timer runs for it.
     autosave_due: Option<Instant>,
     original_kept: bool,
@@ -397,6 +411,10 @@ impl PdfWindow {
             effects: Vec::new(),
             save_generation: 0,
             saved_generation: 0,
+            saving: 0,
+            waiting_to_close: None,
+            failed_close: None,
+            review_issue: None,
             autosave_due: None,
             original_kept: false,
             markup_bar: false,
@@ -680,8 +698,29 @@ impl PdfWindow {
         if matches!(message, PdfMessage::Press { .. }) {
             self.pages_focus = false;
         }
+        if viewer.edit.tool == super::markup::Tool::Comment
+            && matches!(
+                message,
+                PdfMessage::Press { .. }
+                    | PdfMessage::Editing(EditMessage::SetTool(_) | EditMessage::Deselect)
+            )
+            && self
+                .notice
+                .as_ref()
+                .is_some_and(|notice| *notice == crate::fl!("markup-comments-help"))
+        {
+            self.notice = None;
+        }
         let page_before = viewer.current;
-        let text_before = viewer.edit.text.is_some();
+        let editor = |viewer: &PdfViewer| {
+            viewer
+                .edit
+                .text
+                .as_ref()
+                .filter(|entry| entry.destination(&viewer.edit).is_some())
+                .map(|entry| entry.annotation.id.clone())
+        };
+        let text_before = editor(viewer);
         let field_before = viewer.edit.field.as_ref().map(|field| field.field.id);
         let mut task = viewer.update(message).map(Message::Viewer);
         if self.outline_waits && viewer.is_shown() {
@@ -691,7 +730,7 @@ impl PdfWindow {
             return task;
         };
         let mut focus = Vec::new();
-        if !text_before && viewer.edit.text.is_some() {
+        if viewer.edit.text.is_some() && text_before != editor(viewer) {
             focus.push(operation::focus(self.text_editor_id.clone()));
         }
         let field_after = viewer.edit.field.as_ref().map(|field| field.field.id);
@@ -781,6 +820,9 @@ impl PdfWindow {
                 Task::batch([notes, self.autosave_later(due)])
             }
             Request::Notice(notice) => {
+                // A failed edit must leave its explanation and any recovered
+                // draft on screen even if Close followed the edit at once.
+                self.waiting_to_close = None;
                 self.notice = Some(notice);
                 Task::none()
             }
@@ -822,6 +864,45 @@ impl PdfWindow {
         !self.image_mode && !self.read_only
     }
 
+    /// Returns work that must finish before the app can close this window.
+    /// A nonempty comment draft needs its own explicit Save or Cancel.
+    pub fn before_close(&mut self, quitting: bool) -> Option<Task<Message>> {
+        if !self.may_write() {
+            return None;
+        }
+        let State::Ready(viewer) = &self.state else {
+            return None;
+        };
+        if viewer.edit.has_draft() {
+            self.waiting_to_close = None;
+            self.notice = Some(crate::fl!("markup-finish-comment"));
+            return Some(Task::none());
+        }
+        if self.saving != 0 || viewer.edit.awaiting_changes() || self.failed_close.is_some() {
+            self.waiting_to_close = Some(quitting);
+            return Some(Task::none());
+        }
+        if let Some(error) = viewer.edit.comments.save_error() {
+            self.review_issue = Some(error);
+            self.waiting_to_close = Some(quitting);
+            return Some(Task::none());
+        }
+        let save = self.flush()?;
+        self.waiting_to_close = Some(quitting);
+        Some(save)
+    }
+
+    pub fn resume_close(&mut self) -> Option<bool> {
+        if self.saving != 0
+            || self.failed_close.is_some()
+            || self.review_issue.is_some()
+            || matches!(&self.state, State::Ready(viewer) if viewer.edit.awaiting_changes())
+        {
+            return None;
+        }
+        self.waiting_to_close.take()
+    }
+
     /// Saves edits the autosave has not written yet, for a closing window.
     pub fn flush(&mut self) -> Option<Task<Message>> {
         (self.may_write() && self.save_generation > self.saved_generation).then(|| {
@@ -842,7 +923,10 @@ impl PdfWindow {
     /// Writes the document with its edits in place, keeping the original
     /// as a version the first time.
     fn autosave(&mut self, generation: u64) -> Task<Message> {
-        if !self.may_write() || generation != self.save_generation {
+        if !self.may_write()
+            || generation != self.save_generation
+            || generation <= self.saved_generation
+        {
             return Task::none();
         }
         let State::Ready(viewer) = &self.state else {
@@ -850,8 +934,16 @@ impl PdfWindow {
         };
         let path = self.path.clone();
         let keep_original = !self.original_kept;
+        self.saving += 1;
+        let check = viewer.edit.comments.check_review();
+        let saved = viewer.edit.comments.after_save(viewer.page_count());
         let receiver = viewer.handle.save(Box::new(move |bytes| {
-            write_document(&path, bytes, keep_original)
+            check()?;
+            write_document(&path, bytes, keep_original)?;
+            if let Some(update_review) = saved {
+                update_review();
+            }
+            Ok(())
         }));
         Task::perform(
             async move {
@@ -866,6 +958,15 @@ impl PdfWindow {
 
     pub fn update(&mut self, message: Message) -> Task<Message> {
         if self.read_only && edits(&message) {
+            return Task::none();
+        }
+        if matches!(
+            message,
+            Message::Pasted(_) | Message::PastedText(_) | Message::DroppedImage(..)
+        ) && matches!(&self.state, State::Ready(viewer) if viewer.edit.commenting())
+        {
+            // No document paste while choosing where a comment belongs,
+            // even for a clipboard reply that was already on its way.
             return Task::none();
         }
         match message {
@@ -966,6 +1067,12 @@ impl PdfWindow {
             }
             Message::OutlineDue => self.load_outline(),
             Message::OutlineLoaded(outline) => {
+                // Give back scratch memory from opening the document, even
+                // when page one is the only page the reader ever visits.
+                #[cfg(all(target_os = "linux", target_env = "gnu"))]
+                if !self.outline_loaded && !self.image_mode {
+                    crate::rest::heap::trim_later();
+                }
                 // A document still being laid out loads its outline again,
                 // which must not bring back a sidebar closed since.
                 let again = std::mem::replace(&mut self.outline_loaded, true) && self.read_only;
@@ -1011,6 +1118,10 @@ impl PdfWindow {
                     None => print,
                 }
             }
+            Message::AutosaveDue(_) if self.waiting_to_close.is_some() => {
+                self.autosave_due = None;
+                Task::none()
+            }
             Message::AutosaveDue(generation) => match self.autosave_due.take() {
                 // More was changed since, which starts the wait again.
                 Some(due) if generation != self.save_generation => {
@@ -1021,7 +1132,20 @@ impl PdfWindow {
             },
             Message::Pasted(result) => self.pasted(result),
             Message::AreaDragReady(result) => self.area_drag_ready(result),
-            Message::PagesDragReady(pages, result) => self.pages_drag_ready(pages, result),
+            Message::PagesDragReady(pages, generation, result) => {
+                self.pages_drag_ready(pages, generation, result)
+            }
+            Message::MoveInserted(source, pages, inserted) => {
+                self.save_move(source, pages, *inserted)
+            }
+            Message::MoveSaved(source, pages, generation) => {
+                let task = self.update(Message::Saved(generation, Ok(())));
+                if pages.local {
+                    self.notice = Some(crate::fl!("pages-local-copy"));
+                }
+                self.effects.push(Effect::PagesMoved(source, pages));
+                task
+            }
             Message::DroppedImage(image, at) => self.dropped_image(image, at),
             Message::PastedText(Some(text)) if !text.trim().is_empty() => {
                 self.viewer_update(PdfMessage::Editing(EditMessage::PasteText(text, None)))
@@ -1030,13 +1154,56 @@ impl PdfWindow {
                 self.notice = Some(crate::fl!("pdf-nothing-to-paste"));
                 Task::none()
             }
+            Message::RetryReview => {
+                if let State::Ready(viewer) = &self.state {
+                    self.review_issue = viewer.edit.comments.check_review()().err();
+                }
+                Task::none()
+            }
+            Message::DismissReview(close) => {
+                if self.review_issue.take().is_some() && close && self.waiting_to_close.is_some() {
+                    if let State::Ready(viewer) = &mut self.state {
+                        viewer.edit.comments.detach();
+                    }
+                } else {
+                    self.waiting_to_close = None;
+                }
+                Task::none()
+            }
+            Message::DiscardChanges(discard) => {
+                if self.failed_close.take().is_some() && discard {
+                    self.saved_generation = self.save_generation;
+                } else {
+                    self.waiting_to_close = None;
+                }
+                Task::none()
+            }
             Message::Saved(generation, result) => {
+                self.saving = self.saving.saturating_sub(1);
                 match result {
                     Ok(()) => {
                         self.original_kept = true;
                         self.saved_generation = self.saved_generation.max(generation);
+                        if let State::Ready(viewer) = &self.state
+                            && let Some(error) = viewer.edit.comments.save_error()
+                        {
+                            self.review_issue = Some(error);
+                        }
                     }
-                    Err(error) => self.notice = Some(crate::fl!("pdf-save-failed", error = error)),
+                    Err(error) => {
+                        if let State::Ready(viewer) = &self.state
+                            && let Some(reason) = viewer.edit.comments.save_error()
+                        {
+                            self.review_issue = Some(reason);
+                            return Task::none();
+                        }
+                        let notice = crate::fl!("pdf-save-failed", error = error);
+                        if self.waiting_to_close.is_some() {
+                            self.failed_close = Some(notice);
+                        } else {
+                            self.notice = Some(notice);
+                        }
+                    }
                 }
                 Task::none()
             }
@@ -1113,7 +1280,20 @@ impl PdfWindow {
             Message::ThumbnailsReleased => self.thumbnails_released(),
             Message::Export(message) => self.export_update(message),
             Message::CopyMarks => self.copy_marks(),
-            Message::MarksCopied(copied) => {
+            Message::CopyAfterEdit => {
+                if matches!(&self.state, State::Ready(viewer) if viewer.edit.text.is_none()) {
+                    return self.copy_marks();
+                }
+                Task::none()
+            }
+            Message::MarksCopied(revision, copied) => {
+                if !matches!(&self.state, State::Ready(viewer)
+                    if !viewer.edit.awaiting_changes() && !viewer.edit.has_draft()
+                    && (self.save_generation, viewer.edit.comments.revision) == revision)
+                {
+                    self.notice = Some(crate::fl!("markup-copy-pending"));
+                    return Task::none();
+                }
                 let (task, notice) = match copied {
                     Ok((_, 0)) => (Task::none(), crate::fl!("markup-no-marks")),
                     Ok((message, count)) => (
@@ -1213,6 +1393,14 @@ impl PdfWindow {
         };
         let mut viewer = PdfViewer::new(handle, info, render_pool());
         viewer.edit.flat = self.image_mode;
+        if self.image_mode {
+            viewer.edit.comments.destination = Some(super::viewer::editing::Destination::Pdf);
+        } else if !self.read_only {
+            let pages = viewer.page_count();
+            if let Some(error) = viewer.edit.comments.open(&self.path, pages) {
+                self.notice = Some(error);
+            }
+        }
         self.state = State::Ready(Box::new(viewer));
         let scale = self.device_scale;
         let bench = match &mut self.bench {
@@ -1329,6 +1517,7 @@ impl PdfWindow {
                     | Action::Crop
                     | Action::Paste
                     | Action::ShowMarkup
+                    | Action::Comment
                     | Action::Undo
                     | Action::Redo
             )
@@ -1358,6 +1547,7 @@ impl PdfWindow {
         };
         let task = match action {
             Action::Copy if self.pages_focus => self.page_action(PageAction::Copy),
+            Action::Paste if viewer.edit.commenting() => Task::none(),
             Action::Paste => self.paste(),
             Action::SelectAll if self.pages_focus => self.page_action(PageAction::SelectAll),
             Action::RotateLeft => self.page_action(PageAction::RotateLeft),
@@ -1365,6 +1555,12 @@ impl PdfWindow {
             Action::Crop => self.page_action(PageAction::Crop),
             Action::Export => self.page_action(PageAction::Export),
             Action::Inspector => self.toggle_inspector(),
+            Action::Escape if self.review_issue.is_some() => {
+                self.update(Message::DismissReview(false))
+            }
+            Action::Escape if self.failed_close.is_some() => {
+                self.update(Message::DiscardChanges(false))
+            }
             Action::Escape if self.export_dialog.is_some() => {
                 self.export_dialog = None;
                 Task::none()
@@ -1399,6 +1595,15 @@ impl PdfWindow {
             Action::BookmarksSidebar => self.update(Message::ShowSidebar(Some(Sidebar::Bookmarks))),
             Action::NotesSidebar => self.update(Message::ShowSidebar(Some(Sidebar::Notes))),
             Action::ShowMarkup => self.update(Message::ToggleMarkupBar),
+            Action::Comment
+                if self.slideshow.is_none()
+                    && viewer.edit.text.is_none()
+                    && viewer.edit.field.is_none() =>
+            {
+                self.update(Message::Edit(EditMessage::SetTool(
+                    super::markup::Tool::Comment,
+                )))
+            }
             Action::CopyMarks => self.copy_marks(),
             Action::Undo
                 if viewer.edit.can_undo()
@@ -1435,6 +1640,13 @@ impl PdfWindow {
             }
             Action::Escape if self.menu.is_some() => self.update(Message::Menu(None)),
             Action::Escape if self.overflow.is_some() => self.update(Message::Overflow(None)),
+            Action::Escape
+                if viewer.edit.text.as_ref().is_some_and(|entry| {
+                    entry.annotation.kind != apochromatic_pdf::annotation::Kind::FreeText
+                }) =>
+            {
+                self.update(Message::Edit(EditMessage::CancelText))
+            }
             Action::Escape
                 if viewer.edit.text.is_some()
                     || viewer.edit.field.is_some()
@@ -1546,6 +1758,10 @@ impl PdfWindow {
         let State::Ready(viewer) = &self.state else {
             return None;
         };
+        // In particular, Space must not turn the page under a storage choice.
+        if viewer.edit.commenting() {
+            return Some(Task::none());
+        }
         // A notation keeps its keys, and slides change with the arrows.
         if modifiers.shift()
             && self.slideshow.is_none()
@@ -1706,7 +1922,47 @@ impl PdfWindow {
             ),
             None => space().into(),
         };
-        let dialog: Element<'_, Message> = if self.signature_dialog.is_some() {
+        let dialog: Element<'_, Message> = if let Some(reason) = &self.review_issue {
+            let mut choices = vec![
+                ui::button(Kind::Outlined, crate::fl!("common-cancel"))
+                    .on_press(Message::DismissReview(false))
+                    .into(),
+            ];
+            if self.waiting_to_close.is_some() {
+                choices.push(
+                    ui::button(Kind::Outlined, crate::fl!("image-close-anyway"))
+                        .on_press(Message::DismissReview(true))
+                        .into(),
+                );
+            }
+            choices.push(
+                ui::button(Kind::Filled, crate::fl!("markup-retry"))
+                    .on_press(Message::RetryReview)
+                    .into(),
+            );
+            component::dialog(
+                full(),
+                Some(Icon::ChatBubble),
+                crate::fl!("markup-comments-local"),
+                format!("{}\n\n{reason}", crate::fl!("markup-review-unsaved")),
+                choices,
+            )
+        } else if let Some(reason) = &self.failed_close {
+            component::dialog(
+                full(),
+                Some(Icon::EditDocument),
+                crate::fl!("pdf-close-unsaved"),
+                reason.clone(),
+                vec![
+                    ui::button(Kind::Outlined, crate::fl!("common-cancel"))
+                        .on_press(Message::DiscardChanges(false))
+                        .into(),
+                    ui::button(Kind::Filled, crate::fl!("image-close-anyway"))
+                        .on_press(Message::DiscardChanges(true))
+                        .into(),
+                ],
+            )
+        } else if self.signature_dialog.is_some() {
             self.signature_dialog_view(full())
         } else if self.redact_confirm {
             self.redact_dialog(full())
@@ -1983,15 +2239,50 @@ impl PdfWindow {
                 self.markup_bar,
                 (
                     crate::fl!("pdf-undo"),
-                    viewer
-                        .edit
-                        .can_undo()
+                    (viewer.edit.can_undo() && !viewer.edit.has_draft())
                         .then(|| Message::Edit(EditMessage::Undo)),
                 ),
                 (
                     crate::fl!("pdf-redo"),
-                    history.can_redo().then(|| Message::Edit(EditMessage::Redo)),
+                    (history.can_redo() && !viewer.edit.has_draft())
+                        .then(|| Message::Edit(EditMessage::Redo)),
                 ),
+            );
+            // Offer Copy from the reading toolbar without scanning the
+            // document for annotations each time the window opens.
+            if !self.markup_bar {
+                let local = !viewer.edit.comments.pages.is_empty();
+                let label = if local {
+                    crate::fl!("markup-copy-combined")
+                } else {
+                    crate::fl!("markup-copy-marks")
+                };
+                let copy = Tool::new(Icon::ContentCopy, label, Some(Message::CopyMarks));
+                if local
+                    || viewer
+                        .markup
+                        .get(&viewer.current)
+                        .is_some_and(|page| page.annotations.iter().any(marks::is_mark))
+                {
+                    bar.tool(copy, Priority::Edit);
+                } else {
+                    bar.in_more([copy]);
+                }
+            }
+            let comment = super::markup::Tool::Comment;
+            let active = viewer.edit.tool == comment;
+            let choose = if active {
+                super::markup::Tool::Select
+            } else {
+                comment
+            };
+            bar.edit_tool(
+                Tool::new(
+                    Icon::ChatBubble,
+                    crate::fl!("markup-tool-note"),
+                    Some(Message::Edit(EditMessage::SetTool(choose))),
+                )
+                .selected(active),
             );
             bar.edit(
                 crate::fl!("pdf-markup"),
@@ -2532,6 +2823,7 @@ mod tests {
             Action::Crop,
             Action::Paste,
             Action::ShowMarkup,
+            Action::Comment,
             Action::Undo,
             Action::Redo,
         ] {
@@ -2547,6 +2839,124 @@ mod tests {
         viewer.texts.remove(&1);
         window.state = State::Ready(Box::new(viewer));
         window
+    }
+
+    fn choose_comment(window: &mut PdfWindow) {
+        let State::Ready(viewer) = &mut window.state else {
+            unreachable!()
+        };
+        viewer.edit.area = Some((
+            0,
+            apochromatic_pdf::geometry::Rect::new(50., 50., 240., 96.),
+        ));
+        let _ = window.update(Message::Edit(EditMessage::SetTool(Tool::Comment)));
+    }
+
+    #[test]
+    fn leaving_comment_mode_retires_its_hint_and_keeps_other_notices() {
+        let mut window = text_window();
+        let _ = window.shortcut(Action::Comment);
+        assert_eq!(window.notice, Some(crate::fl!("markup-comments-help")));
+        let _ = window.shortcut(Action::Escape);
+        assert!(window.notice.is_none());
+        let _ = window.shortcut(Action::Comment);
+        window.notice = Some("Save failed".to_owned());
+        let _ = window.update(Message::Edit(EditMessage::SetTool(Tool::Select)));
+        assert_eq!(window.notice.as_deref(), Some("Save failed"));
+    }
+
+    #[test]
+    fn storage_choice_cannot_paste_into_the_pdf_and_escape_leaves_it_untouched() {
+        let mut window = text_window();
+        choose_comment(&mut window);
+        assert_eq!(window.shortcut(Action::Paste).unwrap().units(), 0);
+        for late in [
+            Message::Pasted(Ok(crate::paste::Clip::Text("unexpected".into()))),
+            Message::PastedText(Some("unexpected".into())),
+            Message::Edit(EditMessage::PasteText("unexpected".into(), None)),
+        ] {
+            let _ = window.update(late);
+        }
+        let State::Ready(viewer) = &window.state else {
+            unreachable!()
+        };
+        assert!(viewer.edit.text.as_ref().unwrap().is_new_comment());
+        assert!(!viewer.edit.history.can_undo());
+        let _ = window.shortcut(Action::Escape);
+        assert!(window.before_close(false).is_none());
+        assert_eq!(window.edits(), 0);
+    }
+
+    #[test]
+    fn a_dirty_comment_survives_undo_page_changes_and_a_close_request() {
+        use crate::pdf::viewer::editing::Destination;
+        use iced::widget::text_editor::{Action as Input, Edit};
+        let mut window = text_window();
+        choose_comment(&mut window);
+        let _ = window.update(Message::Edit(EditMessage::ChooseDestination(Some(
+            Destination::Pdf,
+        ))));
+        let _ = window.update(Message::Edit(EditMessage::TextAction(Input::Edit(
+            Edit::Paste(Arc::new("review".into())),
+        ))));
+        let _ = window.update(Message::Edit(EditMessage::Undo));
+        let _ = window.update(Message::PageAction(PageAction::RotateRight));
+        assert!(window.before_close(true).is_some());
+        assert_eq!(window.resume_close(), None);
+        let State::Ready(viewer) = &window.state else {
+            unreachable!()
+        };
+        assert!(viewer.edit.has_draft());
+        assert!(!viewer.edit.history.can_undo());
+        let _ = window.update(Message::Edit(EditMessage::CommitText));
+        assert!(window.before_close(false).is_some());
+        assert_eq!(window.resume_close(), None, "document edit still in flight");
+        let _ = window.update(Message::Viewer(PdfMessage::Commented(Err("failed".into()))));
+        assert_eq!(window.resume_close(), None, "the failure must stay visible");
+        let State::Ready(viewer) = &window.state else {
+            unreachable!()
+        };
+        assert!(viewer.edit.has_draft());
+        assert_eq!(
+            viewer.edit.text.as_ref().unwrap().content.text().trim(),
+            "review"
+        );
+        assert!(!viewer.edit.history.can_undo());
+    }
+
+    #[test]
+    fn copy_marks_rejects_results_from_before_a_pdf_or_local_edit() {
+        let mut window = text_window();
+        for revision in [(0, 1), (1, 0)] {
+            let stale = Message::MarksCopied(revision, Ok(("stale".into(), 1)));
+            assert_eq!(window.update(stale).units(), 0);
+            assert!(window.notice.take().is_some());
+        }
+        let _ = window.update(Message::PageAction(PageAction::RotateRight));
+        assert_eq!(window.update(Message::CopyMarks).units(), 0);
+        assert!(window.notice.take().is_some());
+        let _ = window.update(Message::Edit(EditMessage::OpenNote));
+        let State::Ready(viewer) = &window.state else {
+            unreachable!()
+        };
+        assert!(viewer.edit.text.is_none());
+    }
+
+    #[test]
+    fn a_close_waits_for_the_pdf_save_and_allows_cancelling_if_it_fails() {
+        let mut window = text_window();
+        window.save_generation = 1;
+        assert!(window.before_close(false).is_some());
+        assert_eq!(window.resume_close(), None);
+        let _ = window.update(Message::Saved(1, Err("read-only file".into())));
+        assert!(window.failed_close.is_some());
+        assert_eq!(window.resume_close(), None);
+        let _ = window.update(Message::DiscardChanges(false));
+        assert_eq!(window.resume_close(), None);
+        assert!(window.before_close(true).is_some());
+        let _ = window.update(Message::Saved(1, Ok(())));
+        assert_eq!(window.resume_close(), Some(true));
+        assert!(window.before_close(true).is_none());
     }
 
     #[test]

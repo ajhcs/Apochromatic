@@ -1,0 +1,8 @@
+{
+  "topic": "slides-walk-281",
+  "kind": "idea",
+  "text": "Cross-check the PDF working set experiments in decks. Does every slide still render, can one go back, do all outlines survive and what stays after eight seconds idle?",
+  "at": "2026-12-27T23:19:35.260106+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "parent": "pdf-rolling-tiles"
+}

@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-rolling-tiles",
+  "kind": "test",
+  "text": "Text-only, five cycles of 22 Down and 22 Up at 50ms",
+  "at": "2026-12-27T23:38:11.213365+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 14597
+}

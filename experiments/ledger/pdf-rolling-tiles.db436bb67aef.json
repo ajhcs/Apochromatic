@@ -1,0 +1,12 @@
+{
+  "topic": "pdf-rolling-tiles",
+  "kind": "keep",
+  "text": "Keep text eviction and the selection safeguards only. The smaller tile cap was rejected separately.",
+  "at": "2026-12-27T23:41:27.729747+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "Linux x86-64 1060x760 Xvfb. One warm run for each input pace. 60 keys at 300 ms, 200 at 35 ms, five cycles of 22 Down + 22 Up at 50 ms. Bounded text preserves pending operations. Shared host, directional timing.",
+  "evidence": "inline",
+  "speed": "Quick base / text-only median ms to sharp for 300, 35, 50-ms reverse = 10.32/9.91, 9.05/8.73, 4.99/5.12. First reverse presentation sharp on 110/110 each. First visible 57/52 and 53/52 ms in forward trials.",
+  "formats": "Unicode pixels matched at both paces and on reversal. WGPU llvmpipe copied all lines of a 25-page PDF after reaching page 13. All 25 pages redacted. Poppler and MuPDF report no text, decoded streams lack specimen token.",
+  "resources": "Sampled median active RSS MiB base/text-only at 300 ms = 153.67/151.90, 35 ms = 230.34/225.84, reverse = 127.45/128.42. Corresponding CPU seconds 1.30/1.22, 3.50/3.40, 1.43/1.50. RSS idle after 600 keys depends on allocator."
+}

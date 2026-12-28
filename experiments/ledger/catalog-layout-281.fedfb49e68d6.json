@@ -1,0 +1,9 @@
+{
+  "topic": "catalog-layout-281",
+  "kind": "test",
+  "text": "Compare all 38 language interfaces and two fallback cases with the settings-only control",
+  "at": "2026-12-27T23:57:19.415750+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 32887
+}

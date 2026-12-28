@@ -61,7 +61,21 @@ markup-notation-circle = Circle
 markup-notation-box = Box
 markup-tool-shapes = Shapes
 markup-tool-text-box = Text box
-markup-tool-note = Note
+markup-tool-note = Comment
+markup-comments-help = Click to pin, drag around an area or select text first.
+markup-comments-place = Where should comments go?
+markup-comments-local = Local file
+markup-comments-local-help = Keep the PDF unchanged. Reopen here.
+markup-comments-pdf = In the PDF
+markup-comments-pdf-help = Anyone with the PDF can read them.
+markup-review-failed = Could not use local comments. { $error }
+markup-finish-comment = Save or cancel your comment first.
+pdf-close-unsaved = Close without saving your changes?
+markup-copy-combined = Copy PDF marks and local comments
+markup-copy-pending = Marks changed. Try copying again in a moment.
+markup-review-unsaved = The PDF was saved, but the comments file could not be updated. Retry before closing to keep your local comments available.
+markup-retry = Retry
+pages-local-copy = Copied the pages. Their local comments stay with the original PDF.
 # Opens the menu of saved signatures (a verb).
 markup-tool-sign = Sign
 # A verb: the tool that marks areas to black out.
@@ -129,7 +143,7 @@ markup-kind-shape = Shape
 # Tooltips on a note being edited.
 markup-note-delete = Delete note
 markup-note-done = Done
-markup-note-placeholder = Type a note
+markup-note-placeholder = Add a comment…
 markup-notes-empty = No highlights or notes
 markup-notes-empty-hint = Highlights, notes and text boxes appear here.
 # Above each entry in the notes sidebar; $page is the page's label, such as 3 or iv.

@@ -1,0 +1,12 @@
+{
+  "topic": "slides-walk-281",
+  "kind": "mixed",
+  "text": "Lossless packing cut memory through a slide walk. On a multithreaded run one slide differed at a tile boundary, entirely within the values already observed across unmodified controls.",
+  "at": "2026-12-27T23:55:07.064628+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "Linux quick base vs pdf-packed, 1060x760 Xvfb. serial.py and slides.py verified all counters and Home. edge.py compared hash and per-pixel alternatives from separate base runs. Read 45, 48, 28 slides respectively.",
+  "evidence": ".local/lab-281/results/slides/heap-packed",
+  "speed": "One worker at a time for deterministic fidelity, normal workers for memory. These reads do not measure launch speed.",
+  "formats": "One worker matched 157/157 views in 9 decks. Normal workers matched 126/127 on three long decks. The remaining geometry slide 9 differed by 56 pixels, maximum delta 4, all colors in the unmodified references at those coordinates.",
+  "resources": "Arabic, geometry and refactoring decks, 1 run each. Base to packed after Home live 135/154/76 to 111/113/49 MiB. After 8 s idle RSS 193/209/142 to 177/177/123 MiB. CPU 1.38/1.44/0.71 to 1.29/1.44/0.70 s."
+}

@@ -15,7 +15,7 @@ use futures_channel::{mpsc as stream, oneshot};
 use crate::annotation::{Annotation, Field, Removed, StampContent};
 use crate::engine::{
     Bitmap, CropBox, Document, Engine, Error, ExportOptions, Form, Growth, Lifted, Link, Metadata,
-    OutlineItem, PageDisplay, RemovedPage, Result,
+    OutlineItem, PageDisplay, RemovedPage, Result, SearchHit,
 };
 use crate::geometry::{PixelRect, Quad, Rect, Size};
 use crate::reading::PageText;
@@ -288,6 +288,19 @@ pub enum SearchEvent {
     Finished,
 }
 
+/// Find in the viewer navigates whole words and wrapped phrases. It can
+/// display a new match immediately and needs no updates for empty pages.
+#[derive(Debug, Clone, PartialEq)]
+pub enum FindEvent {
+    Matches { page: usize, hits: Vec<SearchHit> },
+    Finished,
+}
+
+enum SearchOutput {
+    Quads(stream::UnboundedSender<SearchEvent>),
+    Hits(stream::UnboundedSender<FindEvent>),
+}
+
 /// A change to a page's annotations or form fields.
 #[derive(Debug, Clone)]
 pub enum Edit {
@@ -379,6 +392,17 @@ pub type Writer = Box<dyn FnOnce(&[u8]) -> std::result::Result<(), String> + Sen
 /// Annotations of every page that has any.
 pub type DocumentAnnotations = Vec<(usize, Vec<Annotation>)>;
 
+/// One comment may target a selection on many pages. Only the pages on
+/// screen will need new display lists after the change.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CommentAction {
+    Add,
+    Remove,
+    Update,
+}
+
+pub type CommentTargets = Arc<[(usize, Annotation)]>;
+
 /// A page's annotations and form fields.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct PageMarkup {
@@ -390,6 +414,7 @@ enum Request {
     Markup(usize, oneshot::Sender<Result<PageMarkup>>),
     AllAnnotations(oneshot::Sender<Result<DocumentAnnotations>>),
     Edit(usize, Box<Edit>, oneshot::Sender<Result<Edited>>),
+    Comments(CommentAction, CommentTargets, oneshot::Sender<Result<()>>),
     Save(Writer, oneshot::Sender<Result<()>>),
     Pages(PageEdit, oneshot::Sender<Result<Restructured>>),
     Extract(Vec<usize>, oneshot::Sender<Result<Vec<u8>>>),
@@ -412,7 +437,7 @@ enum Request {
     Search {
         needle: String,
         ticket: Ticket,
-        events: stream::UnboundedSender<SearchEvent>,
+        events: SearchOutput,
     },
 }
 
@@ -516,6 +541,15 @@ impl DocumentHandle {
         self.request(|sender| Request::Edit(page, Box::new(edit), sender))
     }
 
+    /// Applies all targets in one turn, so a save cannot capture half a comment.
+    pub fn comments(
+        &self,
+        action: CommentAction,
+        targets: CommentTargets,
+    ) -> oneshot::Receiver<Result<()>> {
+        self.request(|sender| Request::Comments(action, targets, sender))
+    }
+
     /// Saves every edit so far: `write` puts the bytes in place, then the
     /// document is opened again from its file, so later saves build on
     /// what is on disk.
@@ -573,7 +607,18 @@ impl DocumentHandle {
         let _ = self.requests.send(Request::Search {
             needle,
             ticket,
-            events,
+            events: SearchOutput::Quads(events),
+        });
+        receiver
+    }
+
+    /// Like `search`, with one hit per occurrence and no progress messages.
+    pub fn find(&self, needle: String, ticket: Ticket) -> stream::UnboundedReceiver<FindEvent> {
+        let (events, receiver) = stream::unbounded();
+        let _ = self.requests.send(Request::Search {
+            needle,
+            ticket,
+            events: SearchOutput::Hits(events),
         });
         receiver
     }
@@ -582,8 +627,18 @@ impl DocumentHandle {
 struct ActiveSearch {
     needle: String,
     ticket: Ticket,
-    events: stream::UnboundedSender<SearchEvent>,
+    events: SearchOutput,
     next_page: usize,
+}
+
+impl ActiveSearch {
+    fn cancelled(&self) -> bool {
+        self.ticket.is_cancelled()
+            || match &self.events {
+                SearchOutput::Quads(sender) => sender.is_closed(),
+                SearchOutput::Hits(sender) => sender.is_closed(),
+            }
+    }
 }
 
 /// Who hears of new pages, and how many they know of.
@@ -701,6 +756,39 @@ impl DocumentThread {
             fields,
             removed,
         })
+    }
+
+    fn comments(&mut self, action: CommentAction, targets: &[(usize, Annotation)]) -> Result<()> {
+        if action == CommentAction::Update && targets.len() != 1 {
+            return Err(Error::Engine("Expected one comment to update".into()));
+        }
+        let mut removed = Vec::new();
+        for (index, (page, mark)) in targets.iter().enumerate() {
+            self.displays.remove(page);
+            self.recent.retain(|recent| recent != page);
+            let result = match action {
+                CommentAction::Add => self.document.add_annotation(*page, mark, None),
+                CommentAction::Remove => self
+                    .document
+                    .remove_annotation(*page, &mark.id)
+                    .map(|item| removed.push((*page, item))),
+                CommentAction::Update => self.document.update_annotation(*page, mark, None),
+            };
+            if let Err(error) = result {
+                // Restore the prefix in reverse order. On failure the viewer
+                // keeps the draft and no change goes onto the undo stack.
+                if action == CommentAction::Add {
+                    for (previous, added) in targets[..index].iter().rev() {
+                        self.document.remove_annotation(*previous, &added.id)?;
+                    }
+                }
+                for (previous, item) in removed.iter().rev() {
+                    self.document.restore_annotation(*previous, item)?;
+                }
+                return Err(error);
+            }
+        }
+        Ok(())
     }
 
     /// MuPDF's incremental saves assume the output is appended to the file
@@ -991,6 +1079,9 @@ impl DocumentThread {
             Request::Edit(page, edit, reply) => {
                 let _ = reply.send(self.edit(page, *edit));
             }
+            Request::Comments(action, targets, reply) => {
+                let _ = reply.send(self.comments(action, &targets));
+            }
             Request::Save(write, reply) => {
                 let _ = reply.send(self.save(write));
             }
@@ -1037,29 +1128,65 @@ impl DocumentThread {
         let Some(mut search) = self.search.take() else {
             return;
         };
-        if search.ticket.is_cancelled() || search.events.is_closed() {
+        if search.cancelled() {
             return;
         }
         let total = self.document.page_count().unwrap_or(0);
         if search.next_page >= total {
-            let _ = search.events.unbounded_send(SearchEvent::Finished);
+            match search.events {
+                SearchOutput::Quads(sender) => {
+                    let _ = sender.unbounded_send(SearchEvent::Finished);
+                }
+                SearchOutput::Hits(sender) => {
+                    let _ = sender.unbounded_send(FindEvent::Finished);
+                }
+            }
             return;
         }
         let page = search.next_page;
         search.next_page += 1;
-        let quads = self
-            .display(page)
-            .and_then(|display| display.search(&search.needle))
-            .unwrap_or_default();
-        if !quads.is_empty() {
-            let _ = search
-                .events
-                .unbounded_send(SearchEvent::Matches { page, quads });
+        // A full scan longer than the cache would evict the reader's
+        // pages. Reuse them without retaining search-only display lists.
+        // Keep preparing slides and caching short documents as usual.
+        let display = if total > DISPLAY_CACHE_PAGES && !self.document.prefetches() {
+            self.displays
+                .get(&page)
+                .cloned()
+                .map_or_else(|| self.document.display(page), Ok)
+        } else {
+            self.display(page)
+        };
+        if search.cancelled() {
+            return;
         }
-        let _ = search.events.unbounded_send(SearchEvent::Progress {
-            searched: search.next_page,
-            total,
-        });
+        match &search.events {
+            SearchOutput::Hits(sender) => {
+                let hits = display
+                    .and_then(|display| display.search_hits(&search.needle))
+                    .unwrap_or_default();
+                if search.cancelled() {
+                    return;
+                }
+                if !hits.is_empty() {
+                    let _ = sender.unbounded_send(FindEvent::Matches { page, hits });
+                }
+            }
+            SearchOutput::Quads(sender) => {
+                let quads = display
+                    .and_then(|display| display.search(&search.needle))
+                    .unwrap_or_default();
+                if search.cancelled() {
+                    return;
+                }
+                if !quads.is_empty() {
+                    let _ = sender.unbounded_send(SearchEvent::Matches { page, quads });
+                }
+                let _ = sender.unbounded_send(SearchEvent::Progress {
+                    searched: search.next_page,
+                    total,
+                });
+            }
+        }
         self.search = Some(search);
     }
 }

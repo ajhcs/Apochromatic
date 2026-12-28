@@ -57,7 +57,29 @@ markup-notation-circle = Kreis
 markup-notation-box = Rahmen
 markup-tool-shapes = Formen
 markup-tool-text-box = Textfeld
-markup-tool-note = Notiz
+markup-tool-note = Kommentieren
+markup-comments-help = Zum Anheften klicken, einen Bereich aufziehen oder zuerst Text auswählen.
+markup-comments-place = Wo Kommentare speichern?
+markup-comments-local = Lokale Datei
+markup-comments-local-help = PDF bleibt gleich. Hier erneut öffnen.
+markup-comments-pdf = Im PDF
+markup-comments-pdf-help = Wer die PDF-Datei hat, kann sie lesen.
+markup-review-failed = Lokale Kommentare können nicht verwendet werden. { $error }
+markup-finish-comment = Speichern Sie zuerst Ihren Kommentar oder brechen Sie die Eingabe ab.
+pdf-close-unsaved = Schließen, ohne die Änderungen zu speichern?
+markup-copy-combined = PDF-Markierungen und lokale Kommentare kopieren
+markup-copy-pending = Die Markierungen haben sich geändert. Versuchen Sie gleich erneut, sie zu kopieren.
+markup-review-unsaved = Die PDF-Datei wurde gespeichert. Die Kommentardatei konnte jedoch nicht aktualisiert werden. Versuchen Sie es vor dem Schließen erneut, damit Ihre lokalen Kommentare verfügbar bleiben.
+markup-retry = Erneut versuchen
+pages-local-copy = Seiten kopiert. Lokale Kommentare bleiben mit der ursprünglichen PDF-Datei verknüpft.
+markup-copy-marks = Markierungen kopieren
+markup-marks-copied = { $count ->
+    [one] { $count } Markierung kopiert
+   *[other] { $count } Markierungen kopiert
+}
+markup-no-marks = Keine Markierungen zum Kopieren vorhanden
+markup-marks-failed = Die Markierungen konnten nicht gelesen werden
+pages-redact-marking = Der ausgewählte Text wird noch markiert. Versuchen Sie es gleich noch einmal.
 # Opens the menu of saved signatures (a verb).
 markup-tool-sign = Signieren
 # A verb: the tool that marks areas to black out.
@@ -116,7 +138,7 @@ markup-kind-shape = Form
 # Tooltips on a note being edited.
 markup-note-delete = Notiz löschen
 markup-note-done = Fertig
-markup-note-placeholder = Notiz eingeben
+markup-note-placeholder = Kommentar hinzufügen…
 markup-notes-empty = Keine Hervorhebungen oder Notizen
 markup-notes-empty-hint = Hervorhebungen, Notizen und Textfelder erscheinen hier.
 # Above each entry in the notes sidebar; $page is the page's label, such as 3 or iv.

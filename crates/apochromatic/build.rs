@@ -52,6 +52,35 @@ fn built_at() -> String {
     )
 }
 
+/// Keep the language names together. Selecting a language reads the
+/// complete list, but needs only the requested catalogs and English.
+fn translations() -> std::io::Result<()> {
+    use std::fs;
+    use std::path::PathBuf;
+
+    let root = PathBuf::from("../../i18n");
+    let out = PathBuf::from(std::env::var_os("OUT_DIR").expect("Cargo output folder"));
+    let mut names = Vec::new();
+    for entry in fs::read_dir(&root)? {
+        let folder = entry?;
+        if folder.path().is_dir() && folder.path().join("apochromatic.ftl").try_exists()? {
+            let tag = folder.file_name().into_string().expect("language tag");
+            names.push(format!("{tag}/apochromatic.ftl"));
+        }
+    }
+    names.sort();
+    let mut index = String::from("&[\n");
+    let mut data = Vec::new();
+    for name in names {
+        let start = data.len();
+        data.extend(fs::read(root.join(&name))?);
+        index.push_str(&format!("({name:?}, {start}..{}),\n", data.len()));
+    }
+    index.push(']');
+    fs::write(out.join("translations.rs"), index)?;
+    fs::write(out.join("translations.ftl"), data)
+}
+
 fn main() {
     println!("cargo:rustc-env=APOCHROMATIC_COMMIT={}", commit());
     println!("cargo:rustc-env=APOCHROMATIC_BUILT={}", built_at());
@@ -70,6 +99,7 @@ fn main() {
     // The translations are embedded when Apochromatic compiles; a new or changed
     // language file must rebuild it.
     println!("cargo:rerun-if-changed=../../i18n");
+    translations().expect("embed translations");
     let windows = std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows");
     let msvc = std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc");
     if !(windows && msvc) {

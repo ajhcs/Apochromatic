@@ -1,0 +1,9 @@
+{
+  "topic": "glibc-large-images",
+  "kind": "test",
+  "text": "Quick candidate with 1 MiB fixed threshold and no trim",
+  "at": "2026-12-27T23:53:26.839876+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 10808
+}

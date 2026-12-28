@@ -1,0 +1,12 @@
+{
+  "topic": "x11-compose-281",
+  "kind": "mixed",
+  "text": "Opt-in shell launcher using Xlib's compiled Compose cache helps subsequent X11 starts. Leave it experimental. No app or environment change, no evidence for Wayland/other desktops or other Xlib versions.",
+  "at": "2026-12-27T23:27:30.115089+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "compare.py wrapper-uploads initially flagged a 19-pixel text cursor blink. verify-uploads.py confirmed wrapped frames matched direct hashes. compose-test.py verified custom and system Compose. Xvfb, software rendering.",
+  "evidence": ".local/lab-281/results/startup/{xcompose,wrapper-uploads/runs.jsonl,wrapper-probe,compose-typing/runs.jsonl,verify-uploads.py}",
+  "speed": "2.8.0 on Xvfb, 15 uploads, one pair per profile. Retained profiles improved 15/15, median 26.3 to 20.6 ms, paired -5.62. Event loop 8.6 to 2.7. No material first-run difference (paired -0.3 ms).",
+  "formats": "All 60 screens match direct controls. Eight keyboard tests saved default and custom composed text on fresh and reused profiles. Explicit overrides, no DISPLAY and Wayland variables left intact.",
+  "resources": "Paired retained profile CPU -5.40 ms, RSS -0.38 MiB. Xlib created a 371672-byte cache in its private profile. First-run event loop +0.1 ms paired."
+}

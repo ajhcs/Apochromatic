@@ -57,7 +57,31 @@ markup-notation-circle = Okrąg
 markup-notation-box = Ramka
 markup-tool-shapes = Kształty
 markup-tool-text-box = Pole tekstowe
-markup-tool-note = Notatka
+markup-tool-note = Komentarz
+markup-comments-help = Kliknij, by przypiąć, przeciągnij, by wybrać obszar, lub najpierw zaznacz tekst.
+markup-comments-place = Gdzie zapisywać komentarze?
+markup-comments-local = Plik lokalny
+markup-comments-local-help = PDF bez zmian. Otwórz go tu ponownie.
+markup-comments-pdf = W pliku PDF
+markup-comments-pdf-help = Każdy, kto ma PDF, może je przeczytać.
+markup-review-failed = Nie można użyć lokalnych komentarzy. { $error }
+markup-finish-comment = Najpierw zapisz lub anuluj komentarz.
+pdf-close-unsaved = Zamknąć bez zapisywania zmian?
+markup-copy-combined = Kopiuj oznaczenia z PDF i lokalne komentarze
+markup-copy-pending = Oznaczenia się zmieniły. Za chwilę spróbuj skopiować je ponownie.
+markup-review-unsaved = Plik PDF został zapisany, ale nie udało się zaktualizować pliku komentarzy. Spróbuj ponownie przed zamknięciem, aby zachować dostęp do lokalnych komentarzy.
+markup-retry = Spróbuj ponownie
+pages-local-copy = Skopiowano strony. Lokalne komentarze pozostają powiązane z oryginalnym plikiem PDF.
+markup-copy-marks = Kopiuj oznaczenia
+markup-marks-copied = { $count ->
+    [one] Skopiowano { $count } oznaczenie
+    [few] Skopiowano { $count } oznaczenia
+    [many] Skopiowano { $count } oznaczeń
+   *[other] Skopiowano { $count } oznaczenia
+}
+markup-no-marks = Brak oznaczeń do skopiowania
+markup-marks-failed = Nie udało się odczytać oznaczeń
+pages-redact-marking = Trwa oznaczanie wybranego tekstu. Spróbuj ponownie za chwilę.
 # Opens the menu of saved signatures (a verb).
 markup-tool-sign = Podpisz
 # A verb: the tool that marks areas to black out.
@@ -116,7 +140,7 @@ markup-kind-shape = Kształt
 # Tooltips on a note being edited.
 markup-note-delete = Usuń notatkę
 markup-note-done = Gotowe
-markup-note-placeholder = Wpisz notatkę
+markup-note-placeholder = Dodaj komentarz…
 markup-notes-empty = Brak wyróżnień i notatek
 markup-notes-empty-hint = Tutaj pojawią się wyróżnienia, notatki i pola tekstowe.
 # Above each entry in the notes sidebar; $page is the page's label, such as 3 or iv.

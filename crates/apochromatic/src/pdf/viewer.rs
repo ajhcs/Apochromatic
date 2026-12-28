@@ -5,20 +5,22 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use apochromatic_pdf::engine::{Bitmap, Link, LinkTarget, PageDisplay};
-use apochromatic_pdf::geometry::{PixelRect, Point, Quad, Rect, Size};
+use apochromatic_pdf::engine::{Bitmap, Link, LinkTarget, PageDisplay, SearchHit};
+use apochromatic_pdf::geometry::{PixelRect, Point, Rect, Size};
 use apochromatic_pdf::reading::PageText;
 use apochromatic_pdf::worker::{
-    DocumentHandle, DocumentInfo, Grown, RenderPool, SearchEvent, Ticket,
+    DocumentHandle, DocumentInfo, FindEvent, Grown, RenderPool, Ticket,
 };
 use iced::Task;
 use iced::widget::image::Handle;
 
 use super::layout::{self, Area, Fit, Layout, ViewMode};
 use apochromatic_pdf::worker::{Edited, PageMarkup, Restructured};
+use packed::Tile;
 pub use pages::Pick;
 
 pub mod editing;
+mod packed;
 pub mod pages;
 pub mod selection;
 pub use editing::{Editing, FieldEdit, TextEdit};
@@ -136,11 +138,12 @@ pub enum PdfMessage {
     Command(bool),
     /// A pan by dragging started or ended.
     Panning(bool),
-    MarkupReady(usize, Option<PageMarkup>),
+    MarkupReady(usize, u32, Option<PageMarkup>),
+    Commented(Result<(), String>),
     Edited(editing::Sent, Result<Edited, String>),
     Editing(editing::EditMessage),
     SearchChanged(String),
-    SearchEvent(u64, SearchEvent),
+    SearchEvent(u64, FindEvent),
     /// More of the document has been laid out.
     Grown(Grown),
     LastPage,
@@ -196,9 +199,8 @@ pub struct SearchState {
     generation: u64,
     ticket: Option<Ticket>,
     /// Matches in document order.
-    pub matches: Vec<(usize, Quad)>,
+    pub matches: Vec<(usize, SearchHit)>,
     pub current: Option<usize>,
-    pub searched: usize,
     pub finished: bool,
 }
 
@@ -230,7 +232,8 @@ pub struct PdfViewer {
     thumbnails_waiting: HashSet<usize>,
     /// The first and last page the sidebar last showed.
     thumbnails_shown: Option<(usize, usize)>,
-    tiles: HashMap<TileKey, (Handle, usize, u64)>,
+    tiles: HashMap<TileKey, (Tile, usize, u64)>,
+    /// Count unpacked pixels so turning back reaches as far as before.
     tile_bytes: usize,
     /// When the view last needed something.
     active_at: Instant,
@@ -413,7 +416,7 @@ impl PdfViewer {
                 };
                 self.tiles.get(&previous)
             })
-            .map(|(handle, _, _)| handle)
+            .map(|(tile, _, _)| tile.image())
     }
 
     /// Tiles of `page` at the nearest other zooms with their device pixels per point, nearest last.
@@ -427,7 +430,8 @@ impl PdfViewer {
             .filter(|(key, _)| {
                 key.page == page && key.generation == generation && key.scale != scale
             })
-            .filter_map(|(key, (handle, _, _))| {
+            .filter_map(|(key, (tile, _, _))| {
+                let handle = tile.image();
                 let Handle::Rgba { width, height, .. } = handle else {
                     return None;
                 };
@@ -529,6 +533,11 @@ impl PdfViewer {
     }
 
     pub fn update(&mut self, message: PdfMessage) -> Task<PdfMessage> {
+        if (self.edit.pages_pending || self.edit.comments.busy())
+            && matches!(message, PdfMessage::Press { .. } | PdfMessage::Editing(_))
+        {
+            return Task::none();
+        }
         match message {
             PdfMessage::ViewChanged(view, insets) => {
                 let resized = (view.width, view.height) != (self.view.width, self.view.height);
@@ -570,6 +579,9 @@ impl PdfViewer {
                 if self.rests_in().is_zero() {
                     // The next thing the view needs starts the clock again.
                     self.let_go_of_tiles();
+                    self.let_go_of_pages();
+                    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+                    crate::rest::heap::trim_later();
                     return Task::none();
                 }
                 self.rest_later()
@@ -633,7 +645,13 @@ impl PdfViewer {
                     }
                     self.use_clock += 1;
                     self.tile_bytes += bytes;
-                    self.tiles.insert(key, (handle, bytes, self.use_clock));
+                    // A cancelled render can finish after its replacement.
+                    if let Some((_, old_bytes, _)) = self
+                        .tiles
+                        .insert(key, (Tile::New(handle), bytes, self.use_clock))
+                    {
+                        self.tile_bytes -= old_bytes;
+                    }
                     self.evict_tiles();
                 }
                 self.settle_lift();
@@ -705,7 +723,10 @@ impl PdfViewer {
                 self.panning = panning;
                 Task::none()
             }
-            PdfMessage::MarkupReady(page, markup) => {
+            PdfMessage::MarkupReady(page, generation, markup) => {
+                if generation != self.generations.get(&page).copied().unwrap_or(0) {
+                    return Task::none();
+                }
                 match markup {
                     Some(markup) => {
                         self.markup.insert(page, markup);
@@ -717,6 +738,7 @@ impl PdfViewer {
                 Task::none()
             }
             PdfMessage::Edited(sent, result) => self.edited(sent, result),
+            PdfMessage::Commented(result) => self.commented(result),
             PdfMessage::Editing(message) => self.editing(message),
             PdfMessage::SearchChanged(query) => self.start_search(query),
             PdfMessage::SearchEvent(generation, event) => {
@@ -734,7 +756,14 @@ impl PdfViewer {
             PdfMessage::NextMatch => self.step_match(1),
             PdfMessage::PreviousMatch => self.step_match(-1),
             PdfMessage::Fresh(epoch, message) if epoch == self.epoch => self.update(*message),
-            PdfMessage::Fresh(..) => Task::none(),
+            PdfMessage::Fresh(_, stale) => {
+                // A page change made this reply too old to display, but
+                // its edit has finished and is included in the page save.
+                if matches!(*stale, PdfMessage::Edited(..)) {
+                    self.edit.pending = self.edit.pending.saturating_sub(1);
+                }
+                Task::none()
+            }
             PdfMessage::Restructured(sent, result) => self.restructured(sent, result),
         }
     }
@@ -1186,8 +1215,9 @@ impl PdfViewer {
             return Task::none();
         }
         let receiver = self.handle.markup(page);
+        let generation = self.generations.get(&page).copied().unwrap_or(0);
         self.current(receiver, move |result| {
-            PdfMessage::MarkupReady(page, result.ok().and_then(Result::ok))
+            PdfMessage::MarkupReady(page, generation, result.ok().and_then(Result::ok))
         })
     }
 
@@ -1261,6 +1291,16 @@ impl PdfViewer {
         let mut shown = self.layout.visible_pages(&self.painted_area());
         shown.push(self.current);
         let shown = shown.iter().min().copied().zip(shown.iter().max().copied());
+        // Keep two pages to either side ready to reverse direction. Pack
+        // older tiles losslessly and unpack only when drawing them again.
+        if let Some((first, last)) = shown {
+            let near = first.saturating_sub(2)..=last + 2;
+            for (key, (tile, ..)) in &mut self.tiles {
+                if !near.contains(&key.page) {
+                    tile.put_away();
+                }
+            }
+        }
         let ranges = [shown, self.thumbnails_shown];
         // Copying an area or changing an annotation takes its page, however
         // far away that is by then.
@@ -1274,6 +1314,7 @@ impl PdfViewer {
                     (first.saturating_sub(PAGES_AROUND)..=last + PAGES_AROUND).contains(&page)
                 })
         };
+        self.let_go_of_text(keep);
         let requested = &mut self.displays_requested;
         self.displays.retain(|&page, _| {
             let keep = keep(page);
@@ -1421,28 +1462,27 @@ impl PdfViewer {
         }
         let ticket = Ticket::new();
         self.search.ticket = Some(ticket.clone());
-        let events = self.handle.search(query, ticket);
+        let events = self.handle.find(query, ticket);
         Task::run(events, move |event| {
             PdfMessage::SearchEvent(generation, event)
         })
     }
 
-    fn search_event(&mut self, generation: u64, event: SearchEvent) {
+    fn search_event(&mut self, generation: u64, event: FindEvent) {
         if generation != self.search.generation {
             return;
         }
         match event {
-            SearchEvent::Matches { page, quads } => {
-                let first_match = self.search.matches.is_empty();
+            FindEvent::Matches { page, hits } => {
+                let first_match = self.search.matches.is_empty() && !hits.is_empty();
                 self.search
                     .matches
-                    .extend(quads.into_iter().map(|quad| (page, quad)));
+                    .extend(hits.into_iter().map(|hit| (page, hit)));
                 if first_match {
                     self.select_match(0);
                 }
             }
-            SearchEvent::Progress { searched, .. } => self.search.searched = searched,
-            SearchEvent::Finished => self.search.finished = true,
+            FindEvent::Finished => self.search.finished = true,
         }
     }
 
@@ -1461,32 +1501,46 @@ impl PdfViewer {
 
     fn select_match(&mut self, index: usize) {
         self.search.current = Some(index);
-        let (page, quad) = self.search.matches[index];
+        let page = self.search.matches[index].0;
         if self.mode != ViewMode::Continuous && self.current != page {
             self.current = page;
             self.relayout();
         }
-        let bounds = quad.bounds();
+        // Show the entire match when it fits, otherwise start at its first line.
+        let hit = &self.search.matches[index].1;
+        let mut bounds = hit.rest.iter().fold(hit.first, |r, next| r.union(next));
+        let scale = layout::points_to_pixels(self.layout.zoom);
+        if bounds.width() * scale > self.view.width || bounds.height() * scale > self.view.height {
+            bounds = hit.first;
+        }
         let Some((x, y)) = self
             .layout
             .to_document(page, Point::new(bounds.x0, bounds.y0))
         else {
             return;
         };
-        let visible = self.view.contains(x, y) && self.view.contains(x, y + 20.0);
-        if !visible {
-            self.scroll_to(x - self.view.width / 3.0, y - self.view.height / 3.0);
+        let width = (bounds.width() * scale).min(self.view.width);
+        let height = (bounds.height() * scale).min(self.view.height);
+        if !self.view.contains(x, y) || !self.view.contains(x + width, y + height) {
+            self.scroll_to(
+                x - (self.view.width / 3.0).min(self.view.width - width),
+                y - (self.view.height / 3.0).min(self.view.height - height),
+            );
         }
     }
 
-    /// Search matches on `page`, with whether each is the current one.
+    /// All highlights on `page`, with every part of the current match selected.
     pub fn page_matches(&self, page: usize) -> impl Iterator<Item = (Rect, bool)> + '_ {
-        self.search
-            .matches
+        let matches = &self.search.matches;
+        let start = matches.partition_point(|(p, _)| *p < page);
+        matches[start..]
             .iter()
+            .take_while(move |(p, _)| *p == page)
             .enumerate()
-            .filter(move |(_, (match_page, _))| *match_page == page)
-            .map(|(index, (_, quad))| (quad.bounds(), self.search.current == Some(index)))
+            .flat_map(move |(i, (_, hit))| {
+                let current = self.search.current == Some(start + i);
+                hit.rectangles().map(move |rect| (rect, current))
+            })
     }
 }
 
@@ -1505,6 +1559,7 @@ fn to_handle(bitmap: Bitmap) -> (Handle, usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use apochromatic_pdf::geometry::Quad;
 
     pub(super) const PAGE: Size = Size::new(432.0, 648.0);
 
@@ -1531,6 +1586,83 @@ mod tests {
             has_outline: false,
         };
         PdfViewer::new(handle, info, RenderPool::new(1))
+    }
+
+    #[test]
+    fn search_reports_results_and_completion_without_page_counts() {
+        use apochromatic_pdf::mupdf_engine::MupdfEngine;
+        use apochromatic_pdf::worker::Opened;
+        use iced::futures::StreamExt;
+        use iced::futures::executor::block_on;
+
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("practice.pdf");
+        std::fs::write(&path, include_bytes!("../../assets/Markup playground.pdf")).unwrap();
+        let (handle, opened) = DocumentHandle::open(Arc::new(MupdfEngine), path);
+        let Ok(Ok(Opened::Ready(info))) = block_on(opened) else {
+            panic!("the practice document does not open");
+        };
+        let mut viewer = PdfViewer::new(handle, info, RenderPool::new(1));
+        for (needle, found) in [("Find a star.", true), ("qxjzx", false)] {
+            let task = viewer.start_search(needle.into());
+            let mut stream = iced_runtime::task::into_stream(task).unwrap();
+            let mut events = 0;
+            while let Some(action) = block_on(stream.next()) {
+                if let iced_runtime::Action::Output(PdfMessage::SearchEvent(generation, event)) =
+                    action
+                {
+                    events += 1;
+                    viewer.search_event(generation, event);
+                }
+            }
+            assert_eq!(viewer.search.current.is_some(), found);
+            assert!(viewer.search.finished);
+            if !found {
+                assert_eq!(events, 1, "only the completion needs a redraw");
+            }
+        }
+    }
+
+    #[test]
+    fn search_steps_over_both_lines_of_a_wrapped_match_together() {
+        let mut viewer = viewer(3);
+        let _ = viewer.update(PdfMessage::SetMode(ViewMode::SinglePage));
+        let first = Rect::new(310.0, 250.0, 365.0, 265.0);
+        let second = Rect::new(40.0, 270.0, 80.0, 285.0);
+        let wrapped = FindEvent::Matches {
+            page: 1,
+            hits: vec![SearchHit {
+                first,
+                rest: Box::new([second]),
+            }],
+        };
+        viewer.search.generation = 1;
+        viewer.search_event(0, wrapped.clone());
+        assert!(viewer.search.matches.is_empty());
+        viewer.search_event(1, wrapped);
+        viewer.search_event(
+            1,
+            FindEvent::Matches {
+                page: 2,
+                hits: vec![SearchHit {
+                    first,
+                    rest: Box::default(),
+                }],
+            },
+        );
+        assert_eq!(viewer.search.matches.len(), 2);
+        assert_eq!(viewer.current, 1);
+        assert_eq!(
+            viewer.page_matches(1).collect::<Vec<_>>(),
+            [(first, true), (second, true)]
+        );
+        let _ = viewer.step_match(1);
+        assert_eq!(viewer.current, 2);
+        assert!(viewer.page_matches(1).all(|(_, current)| !current));
+        assert_eq!(viewer.page_matches(2).collect::<Vec<_>>(), [(first, true)]);
+        let _ = viewer.step_match(-1);
+        assert_eq!(viewer.current, 1);
+        assert_eq!(viewer.search.current, Some(0));
     }
 
     fn grow(viewer: &mut PdfViewer, sizes: Vec<Size>, finished: bool) {
@@ -1715,16 +1847,46 @@ mod tests {
     #[test]
     fn a_long_read_keeps_only_the_pages_nearby() {
         let mut viewer = viewer(300);
+        let text = selection::tests::text(&["A page"]);
         for page in 0..300 {
             visit(&mut viewer, page);
+            viewer.texts_requested.insert(page);
+            let _ = viewer.update(PdfMessage::TextReady(page, Some(text.clone())));
             assert!(viewer.previews.len() <= 2 * PAGES_AROUND + 4);
             assert!(viewer.displays.len() <= 2 * PAGES_AROUND + 4);
+            assert!(viewer.texts.len() <= 2 * PAGES_AROUND + 4);
         }
         assert!(viewer.previews.contains_key(&299));
+        assert!(viewer.texts.contains_key(&299));
         assert!(!viewer.previews.contains_key(&0));
+        assert!(!viewer.texts.contains_key(&0));
         // They can be asked for again.
         assert!(!viewer.displays_requested.contains(&0));
         assert!(!viewer.previews_requested.contains(&0));
+        assert!(!viewer.texts_requested.contains(&0));
+        (viewer.scale_known, viewer.view_known) = (true, true);
+        visit(&mut viewer, 0);
+        assert!(viewer.texts_requested.contains(&0));
+    }
+
+    #[test]
+    fn selected_and_copied_text_stays_even_when_scrolled_away() {
+        let mut viewer = viewer(300);
+        viewer.selection = Some(across(0, 2));
+        viewer.texts.insert(1, selection::tests::text(&["middle"]));
+        visit(&mut viewer, 100);
+        assert!(viewer.texts.contains_key(&1));
+        let _ = viewer.copy_selection();
+        viewer.selection = None;
+        visit(&mut viewer, 200);
+        assert!(viewer.texts.contains_key(&1));
+        for page in [0, 2] {
+            let text = selection::tests::text(&["end"]);
+            let _ = viewer.update(PdfMessage::TextReady(page, Some(text)));
+        }
+        assert!(viewer.copying.is_none());
+        visit(&mut viewer, 299);
+        assert!(!viewer.texts.contains_key(&1));
     }
 
     #[test]
@@ -1749,6 +1911,41 @@ mod tests {
         let _ = viewer.ensure_display(0);
         let _ = viewer.go_to(200, None);
         assert!(viewer.displays_requested.contains(&0));
+    }
+
+    #[test]
+    fn returning_to_an_old_page_keeps_the_same_sharp_pixels() {
+        let mut viewer = viewer(60);
+        let key = TileKey {
+            page: 0,
+            generation: 0,
+            scale: scale_key(viewer.render_scale()),
+            x: 0,
+            y: 0,
+        };
+        let data = [61, 61, 61, 255].repeat(200 * 200);
+        let handle = Handle::from_rgba(200, 200, data.clone());
+        let _ = viewer.update(PdfMessage::TileReady(key, Some((handle, data.len()))));
+        for _ in 0..2 {
+            visit(&mut viewer, 35);
+            assert!(
+                matches!(&viewer.tiles[&key].0, Tile::Packed { image, .. } if image.get().is_none())
+            );
+            assert_eq!(viewer.tile_bytes, data.len());
+            visit(&mut viewer, 0);
+            let Some(Handle::Rgba { pixels, .. }) = viewer.tile(&key) else {
+                panic!()
+            };
+            assert_eq!(pixels.as_ref(), data.as_slice());
+        }
+    }
+
+    #[test]
+    fn repeated_tile_results_count_only_the_current_picture() {
+        let mut viewer = viewer(2);
+        let key = draw(&mut viewer, 0, 1234);
+        let _ = viewer.update(PdfMessage::TileReady(key, Some((picture(), 40))));
+        assert_eq!(viewer.tile_bytes, 40);
     }
 
     #[test]

@@ -1,0 +1,9 @@
+{
+  "topic": "slides-281",
+  "kind": "test",
+  "text": "Check if all observed window hashes also occur on unmodified controls",
+  "at": "2026-12-27T23:54:31.512321+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 251
+}

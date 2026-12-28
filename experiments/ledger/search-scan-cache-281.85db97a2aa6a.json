@@ -1,0 +1,9 @@
+{
+  "topic": "search-scan-cache-281",
+  "kind": "test",
+  "text": "cache retention and search cancellation tests",
+  "at": "2026-12-27T23:38:56.152858+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 869327
+}

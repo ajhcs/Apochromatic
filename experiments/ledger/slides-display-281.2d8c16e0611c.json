@@ -1,0 +1,12 @@
+{
+  "topic": "slides-display-281",
+  "kind": "drop",
+  "text": "Limiting worker display lists from 48 to 14 on decks reduced working memory, but redrawing evicted pages cost too much CPU on the return trip.",
+  "at": "2026-12-28T00:09:44.634737+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "Linux quick slides-v1 and slides-slim. 100 ms per key, pause 7 s before reverse. All 236 intervals had a sharp frame on base and v1. Both complete shorter-cache walks had one in all 182 intervals.",
+  "evidence": ".local/lab-281/results/slides/walk-slim",
+  "speed": "Warm visible / whole in ms on 45 and 48 slides, v1 to slim 66.4/68.1 to 67.7/68.9 and 49.2/55.2 to 57.4/58.8. One walk each. Reverse p95 on the first rose 9.58 to 16.58 ms.",
+  "formats": "Long PPTX files. All 127 frames matched in the fidelity pass. The paced 28-slide deck differed on return, stopping the run before idle sampling. All six captured endpoints matched known original images and counters.",
+  "resources": "Live after return and 7 s idle, 63.2 to 34.6 and 67.4 to 39.6 MiB. RSS 197.5 to 179.9 and 214.9 to 197.2 MiB. Reverse CPU 783 to 1130 and 879 to 1287 ms respectively."
+}

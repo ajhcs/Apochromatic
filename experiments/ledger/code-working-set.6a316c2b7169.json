@@ -1,0 +1,9 @@
+{
+  "topic": "code-working-set",
+  "kind": "test",
+  "text": "Compare independent synthetic profile symbol membership and ordering",
+  "at": "2026-12-28T00:11:56.193266+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 189
+}

@@ -313,10 +313,13 @@ impl<'a, Message: Clone + 'a> Toolbar<'a, Message> {
     }
 
     pub fn edit(&mut self, label: String, active: bool, toggle: Option<Message>) {
+        self.edit_tool(Tool::new(Icon::EditDocument, label, toggle).selected(active));
+    }
+
+    pub fn edit_tool(&mut self, tool: Tool<Message>) {
         // Label, side padding, icon and gap. In narrow windows and for long
         // translations, retain the icon and a full tooltip.
-        let width = font::measure(&label, Type::LabelLarge).ceil() + 18.0 + 27.0 + 1.0;
-        let tool = Tool::new(Icon::EditDocument, label, toggle).selected(active);
+        let width = font::measure(&tool.label, Type::LabelLarge).ceil() + 18.0 + 27.0 + 1.0;
         if width <= self.width * 0.17 {
             self.slot(Content::Named(tool), width, Priority::Edit);
         } else {

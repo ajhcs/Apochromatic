@@ -1,0 +1,9 @@
+{
+  "topic": "comment-locales",
+  "kind": "test",
+  "text": "Check localized keys, variables, patch scope and UK English fallback",
+  "at": "2026-12-27T23:18:28.827245+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 75
+}

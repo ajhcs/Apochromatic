@@ -1,0 +1,9 @@
+{
+  "topic": "slides-display-281",
+  "kind": "test",
+  "text": "Compare completed 48-display and 14-display rounds with explicit separate reverse CPU",
+  "at": "2026-12-28T00:09:33.650545+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 61
+}

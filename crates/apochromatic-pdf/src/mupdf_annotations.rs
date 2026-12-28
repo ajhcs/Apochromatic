@@ -726,8 +726,8 @@ fn set_stamp_appearance(
     set_appearance(document, page, annot, rect, &stream, resources)
 }
 
-/// The note editor's folded corner and glint, drawn on a 24 point grid.
-/// PDF coordinates rise from the bottom so the curl is at lower right.
+/// A speech bubble for new comments and the original folded corner for
+/// legacy notes. Both are standard PDF text annotations with an appearance.
 fn set_note_appearance(
     document: &mut PdfDocument,
     page: &PdfPage,
@@ -764,6 +764,20 @@ fn set_note_appearance(
         blue: b,
     } = tint;
     let light = 0.21 * r + 0.72 * g + 0.07 * b > 0.55;
+    if annotation.is_comment() {
+        stream.push_str(&format!(
+            "1 j 1 w 1 G {r} {g} {b} rg 0.5 1 m 0.5 18 l 0.5 21 2 23.5 6 23.5 c \
+             18 23.5 l 22 23.5 23.5 21 23.5 18 c 23.5 10 l 23.5 6 22 4.5 18 4.5 c \
+             7 4.5 l h B {} g ",
+            if light { 0.2 } else { 1. }
+        ));
+        for x in [6.7, 12., 17.3] {
+            stream.push_str(&ellipse_path(x - 1.4, 12.7, 2.8, 2.8));
+            stream.push_str(" f ");
+        }
+        stream.push('Q');
+        return set_appearance(document, page, annot, rect, &stream, resources);
+    }
     let paper = |c: f32| if light { 0.52 + 0.48 * c } else { c };
     let edge = |c: f32| if light { 0.79 * c } else { 0.36 + 0.64 * c };
     let star = if light { "0.424 0.306 0.765 rg" } else { "1 g" };

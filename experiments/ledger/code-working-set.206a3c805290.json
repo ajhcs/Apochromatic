@@ -1,0 +1,9 @@
+{
+  "topic": "code-working-set",
+  "kind": "test",
+  "text": "Verify scratch-only Ubuntu user-mode tracing tool against signed local archive metadata",
+  "at": "2026-12-27T23:21:28.217903+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 589
+}

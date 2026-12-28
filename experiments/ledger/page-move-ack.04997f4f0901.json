@@ -1,0 +1,9 @@
+{
+  "topic": "page-move-ack",
+  "kind": "test",
+  "text": "Check candidate with latest edits and fallback drop handling",
+  "at": "2026-12-27T23:52:54.256114+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 2
+}

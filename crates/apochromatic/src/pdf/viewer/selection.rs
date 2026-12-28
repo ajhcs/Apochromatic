@@ -146,6 +146,27 @@ impl End {
 }
 
 impl PdfViewer {
+    /// The positions of every letter can outweigh the pictures of a long
+    /// document. Let them go with their page unless still in use.
+    pub(super) fn let_go_of_text(&mut self, nearby: impl Fn(usize) -> bool) {
+        // A copy or a mark may still need a previous selection. A key
+        // crossing blank pages retries from the same end as each arrives.
+        if self.copying.is_some() || self.is_marking() || self.selecting.waiting.is_some() {
+            return;
+        }
+        let selected = self.selection.as_ref().map(TextSelection::pages);
+        let clicked = self.selecting.clicked.map(|end| end.page);
+        self.texts.retain(|&page, _| {
+            let keep = nearby(page)
+                || Some(page) == clicked
+                || selected.as_ref().is_some_and(|pages| pages.contains(&page));
+            if !keep {
+                self.texts_requested.remove(&page);
+            }
+            keep
+        });
+    }
+
     /// The text of `page` looks different now.
     pub(super) fn outdate_selection(&mut self, page: usize) {
         self.selecting.outdate(page);
@@ -969,6 +990,22 @@ pub(in crate::pdf) mod tests {
             extend(&mut viewer, Step::Word { forward: true }),
             "first line"
         );
+    }
+
+    #[test]
+    fn a_key_crossing_empty_pages_keeps_its_place() {
+        let mut viewer = reader(&[PROSE, &[], PROSE]);
+        let missing = viewer.texts.remove(&2);
+        let at = spot(&viewer, 0, 2, 9.0);
+        click(&mut viewer, at, 1);
+        viewer.let_go_of_text(|page| page == 1);
+        assert!(viewer.texts.contains_key(&0));
+        let _ = extend(&mut viewer, Step::Line { down: true });
+        assert!(viewer.selecting.waiting.is_some());
+        viewer.let_go_of_text(|_| false);
+        let _ = viewer.update(PdfMessage::TextReady(2, missing));
+        assert!(viewer.selecting.waiting.is_none());
+        assert_eq!(viewer.selection.unwrap().focus.page, 2);
     }
 
     #[test]

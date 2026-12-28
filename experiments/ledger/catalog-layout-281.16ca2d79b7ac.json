@@ -1,0 +1,9 @@
+{
+  "topic": "catalog-layout-281",
+  "kind": "test",
+  "text": "Recheck the six-file comparison with zero recorded compiler CPU for each individual launch",
+  "at": "2026-12-27T23:59:49.559146+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 51
+}

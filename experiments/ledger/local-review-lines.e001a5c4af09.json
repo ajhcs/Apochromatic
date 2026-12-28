@@ -1,0 +1,12 @@
+{
+  "topic": "local-review-lines",
+  "kind": "mixed",
+  "text": "The isolated compact build passed all 39 store tests. Clippy then rejected a constant-size chunks_exact_mut loop. Use the matching typed slice API and rerun.",
+  "at": "2026-12-27T23:56:13.467664+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "Linux cargo test -p apochromatic-store passed including 12 new review tests. Clippy 1.99 chunks_exact_to_as_chunks exited 101.",
+  "evidence": "inline",
+  "speed": "unmeasured",
+  "formats": "unmeasured",
+  "resources": "unmeasured"
+}

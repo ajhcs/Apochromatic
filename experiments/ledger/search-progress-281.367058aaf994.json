@@ -1,0 +1,12 @@
+{
+  "topic": "search-progress-281",
+  "kind": "keep",
+  "text": "Filter unused page counts before dispatching PDF viewer events. Keep worker progress available to other clients. All matches still arrive live, including on pages with many results.",
+  "at": "2026-12-28T00:31:40.108759+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "Two viewer tests passed. Two reversed GUI pairs plus one untraced pair, no build overlap during queries. Format fixed and rechecked. Build wait exited 143 before compilation and retry succeeded.",
+  "evidence": ".local/lab-281/results/search/progress-methods.md",
+  "speed": "Linux quick build, two pairs reversed. Warm open 51.3 to 49.7 ms. Cuneiform first hit 51 to 52 ms, Next 69 to 70 ms, finish 1380 to 1388 ms. No clear opening or scan speed change.",
+  "formats": "Unicode 17 PDF, 1243 pages. Identical toolbar and page pixels for 90 hits with early navigation, no hits, 220625 hits and replacement during a scan ending with 199 hits. Bundled practice PDF hit and miss passed.",
+  "resources": "Cuneiform 689 to 47 frames, CPU 2430 to 1491 ms, RSS 83.0 to 82.6 MiB. Miss 640.5 to 12 frames, CPU 2375 to 1348 ms. Dense pages still update. Without tracing cuneiform CPU 2595 to 1545 ms on one pair."
+}

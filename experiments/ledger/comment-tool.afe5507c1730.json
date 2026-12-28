@@ -1,0 +1,9 @@
+{
+  "topic": "comment-tool",
+  "kind": "test",
+  "text": "Exercise pointer-driven pin and drag, text selection and escape with the markup strip closed",
+  "at": "2026-12-27T23:56:13.035714+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 5255
+}

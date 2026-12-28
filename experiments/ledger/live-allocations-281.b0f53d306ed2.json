@@ -1,0 +1,9 @@
+{
+  "topic": "live-allocations-281",
+  "kind": "test",
+  "text": "Resolve live quick allocations in the synthetic PDF versus the exact LLD map",
+  "at": "2026-12-28T00:43:20.057319+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 399
+}

@@ -1,0 +1,9 @@
+{
+  "topic": "slides-display-281",
+  "kind": "test",
+  "text": "Verify both paced walk endpoints and all 236 complete-frame intervals on base and v1",
+  "at": "2026-12-28T00:04:15.644083+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 195
+}

@@ -1,0 +1,8 @@
+{
+  "topic": "page-key-demand-281",
+  "kind": "idea",
+  "text": "Page Up and Page Down update once per key. Reserve eager GPU startup for continuous input or auto-repeat and keep the four-frame fallback. Exercise 4K draws, wheel and zoom controls and direct renderer selection independently.",
+  "at": "2026-12-28T00:50:04.103299+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "parent": "paging-without-card"
+}

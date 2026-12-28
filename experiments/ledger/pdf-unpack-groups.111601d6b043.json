@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-unpack-groups",
+  "kind": "test",
+  "text": "Separate CPU and sharp latency on 120 return keys in both orders",
+  "at": "2026-12-28T00:11:41.804176+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 47
+}

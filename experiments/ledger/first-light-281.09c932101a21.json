@@ -1,0 +1,12 @@
+{
+  "topic": "first-light-281",
+  "kind": "keep",
+  "text": "Write only missing defaults concurrently with first open. Existing/legacy files load synchronously. Join before a settings view, newer save or exit. Keep all atomic replacement and durability steps.",
+  "at": "2026-12-27T23:39:36.452304+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "Private Xvfb launches with warm files. Injected sync delays and I/O errors. Immediate quit waited for both syncs. A toolbar change during the first flush survived exit and reload. Repeated initial harness failures.",
+  "evidence": ".local/lab-281/results/startup/{README.md,first-save.patch,audit-v1,settings-first,startup-v1-quit,startup-v1-toolbar,already-running-stable,release-280-contributions.csv}",
+  "speed": "Exploratory quick builds, Xvfb. Forced CPU fresh 15 uploads 44.4 to 27.7 ms, all faster. 14 others auto 50.85 to 24.55. Five test.pdf pairs fresh 51.2 to 21.4, reused 21.3 to 20.9. An open 2.8.0 process took 14.0 ms for uploads.",
+  "formats": "43 screen and settings pairs matched exactly, covering all 29 files and four WGPU software Vulkan pairs. 13 localization or settings profiles matched. Rechecked baseline rendering variants, socket length and window races.",
+  "resources": "Median paired CPU -0.32 ms, RSS +0.25 MiB for 15 uploads. Other 14 CPU -1.55 ms, RSS -0.01 MiB. Speed comes from overlapping the two first-run flushes. No demonstrated median RAM win from the settings change."
+}

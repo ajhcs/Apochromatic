@@ -238,7 +238,11 @@ fn search_streams_matches_per_page() {
     let pages: Vec<usize> = events
         .iter()
         .filter_map(|event| match event {
-            SearchEvent::Matches { page, .. } => Some(*page),
+            SearchEvent::Matches { page, quads } => {
+                let original: &[Quad] = quads;
+                assert!(!original.is_empty());
+                Some(*page)
+            }
             _ => None,
         })
         .collect();
@@ -248,6 +252,40 @@ fn search_streams_matches_per_page() {
         searched: 3,
         total: 3
     }));
+}
+
+#[test]
+fn grouped_find_and_quad_search_agree_but_only_search_reports_page_counts() {
+    use apochromatic_pdf::worker::FindEvent;
+    let dir = tempfile::tempdir().unwrap();
+    let (handle, _) = open_ready(&dir);
+    let flat = block_on(
+        handle
+            .search("page".into(), Ticket::new())
+            .collect::<Vec<_>>(),
+    );
+    let grouped = block_on(
+        handle
+            .find("page".into(), Ticket::new())
+            .collect::<Vec<_>>(),
+    );
+    assert_eq!(grouped.last(), Some(&FindEvent::Finished));
+    assert_eq!(grouped.len(), 3);
+    let mut groups = grouped.iter();
+    for event in flat {
+        if let SearchEvent::Matches { page, quads } = event {
+            let Some(FindEvent::Matches { page: found, hits }) = groups.next() else {
+                panic!("missing matching page");
+            };
+            assert_eq!(page, *found);
+            assert_eq!(
+                quads.iter().map(|q| q.bounds()).collect::<Vec<_>>(),
+                hits.iter().flat_map(|h| h.rectangles()).collect::<Vec<_>>()
+            );
+        }
+    }
+    assert_eq!(groups.next(), Some(&FindEvent::Finished));
+    assert_eq!(groups.next(), None);
 }
 
 #[test]
@@ -329,6 +367,33 @@ fn assert_xref_chain_intact(bytes: &[u8]) {
             "offset {offset} points at {at:?}"
         );
     }
+}
+
+#[test]
+fn failed_comment_batches_restore_every_earlier_page() {
+    use apochromatic_pdf::annotation::{Annotation, Kind, new_id};
+    use apochromatic_pdf::geometry::Rect;
+    use apochromatic_pdf::worker::CommentAction;
+    let dir = tempfile::tempdir().unwrap();
+    let (handle, _) = open_ready(&dir);
+    let note = || Annotation::new(new_id(), Kind::Note, Rect::new(52., 74., 72., 94.));
+    let a = note();
+    let b = note();
+    let all = || flatten(block_on(handle.all_annotations())).unwrap();
+    let before = all();
+    let send = |action, last| {
+        let changes = vec![(0, a.clone()), (last, b.clone())];
+        flatten(block_on(handle.comments(action, changes.into())))
+    };
+    assert!(send(CommentAction::Add, 8).is_err());
+    assert_eq!(all(), before);
+    send(CommentAction::Add, 2).unwrap();
+    let saved = all();
+    assert_ne!(saved, before);
+    assert!(send(CommentAction::Remove, 8).is_err());
+    assert_eq!(all(), saved);
+    send(CommentAction::Remove, 2).unwrap();
+    assert_eq!(all(), before);
 }
 
 #[test]
@@ -785,6 +850,35 @@ mod scheduling {
         flatten(block_on(page)).unwrap();
         assert_eq!(entries(&log)[..2], ["grow", "display 1"]);
         flatten(block_on(export)).unwrap();
+    }
+
+    #[test]
+    fn search_cancelled_while_opening_a_page_sends_no_stale_results() {
+        let (handle, log, gate) = open(false);
+        let ticket = Ticket::new();
+        let mut events = handle.search("word".into(), ticket.clone());
+        wait_for(&log, "display 0");
+        ticket.cancel();
+        gate.open();
+        assert_eq!(block_on(events.next()), None);
+        assert!(!entries(&log).contains(&"display 1".to_owned()));
+    }
+
+    #[test]
+    fn search_of_a_long_document_reuses_and_keeps_the_readers_page() {
+        let (handle, log, gate) = open_growing(false, (100, 100));
+        gate.open();
+        let first = flatten(block_on(handle.display(0))).unwrap();
+        let search = handle.search("word".into(), Ticket::new());
+        let events: Vec<_> = block_on(search.collect());
+        assert_eq!(events.last(), Some(&SearchEvent::Finished));
+        let again = flatten(block_on(handle.display(0))).unwrap();
+        assert!(Arc::ptr_eq(&first, &again));
+        let opened = entries(&log)
+            .into_iter()
+            .filter(|line| line == "display 0")
+            .count();
+        assert_eq!(opened, 1);
     }
 
     #[test]

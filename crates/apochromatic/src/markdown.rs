@@ -450,7 +450,7 @@ pub enum Effect {
 pub struct MarkdownWindow {
     path: PathBuf,
     kind: Kind,
-    /// The file's text as last read.
+    /// The text as last read, until the editor takes over.
     text: Arc<str>,
     /// Only the start of the document is here yet, so it can't be edited.
     loading: bool,
@@ -1114,7 +1114,9 @@ impl MarkdownWindow {
                 }
                 let task = self.show(&text, true);
                 self.resync();
-                self.text = text;
+                if self.source.is_none() {
+                    self.text = text;
+                }
                 Task::batch([task, self.load_versions()])
             }
             Message::Reverted(Err(error)) => {
@@ -1401,21 +1403,18 @@ impl MarkdownWindow {
             self.source = made.take();
             self.loading = false;
             self.put(drawing);
-            self.text = text;
             return Task::none();
         }
         match &mut self.source {
             Some(source) => {
                 let own = source.written.as_deref() == Some(&*text);
                 if own || text == source.text() {
-                    self.text = text;
                     return Task::none();
                 }
                 if source.unsaved() {
                     // The edits win over a change made elsewhere, which is kept for Revert To.
                     source.kept = false;
                     self.notice = Some(crate::fl!("editor-changed-elsewhere"));
-                    self.text = text;
                     return Task::none();
                 }
                 source.reload(&text);
@@ -1432,7 +1431,9 @@ impl MarkdownWindow {
         self.loading = false;
         let task = self.show_drawing(drawing, true);
         self.resync();
-        self.text = text;
+        if self.source.is_none() {
+            self.text = text;
+        }
         Task::batch([task, focus])
     }
 
@@ -1638,6 +1639,15 @@ impl MarkdownWindow {
         )
     }
 
+    /// Once created, the editor stays with the document even while hidden.
+    /// Its lines own the text, so release the original input buffer.
+    fn ensure_source(&mut self) {
+        if self.source.is_none() {
+            let text = std::mem::take(&mut self.text);
+            self.source = Some(source::Source::new(&text, self.editing.vim));
+        }
+    }
+
     /// Shows or hides the Markdown's source; hiding it saves and draws the edits at once.
     fn toggle_source(&mut self) -> Task<Message> {
         if !self.kind.laid_out() || self.loading {
@@ -1649,9 +1659,7 @@ impl MarkdownWindow {
         self.current = None;
         self.search();
         if self.source_shown {
-            if self.source.is_none() {
-                self.source = Some(source::Source::new(&self.text, self.editing.vim));
-            }
+            self.ensure_source();
             // A caret in the document keeps the keyboard.
             let focus = if self.inline.is_some() {
                 Task::none()
@@ -1872,9 +1880,7 @@ impl MarkdownWindow {
         if !self.editable() {
             return Task::none();
         }
-        if self.source.is_none() {
-            self.source = Some(source::Source::new(&self.text, self.editing.vim));
-        }
+        self.ensure_source();
         let task = if self
             .inline
             .as_ref()
@@ -1897,9 +1903,7 @@ impl MarkdownWindow {
         if !self.editable() {
             return Task::none();
         }
-        if self.source.is_none() {
-            self.source = Some(source::Source::new(&self.text, self.editing.vim));
-        }
+        self.ensure_source();
         let markdown = self.markdown();
         let tasks = block::tasks(&markdown);
         let Some((range, done)) = tasks.get(nth).filter(|_| tasks.len() == count).cloned() else {
@@ -2366,9 +2370,7 @@ impl MarkdownWindow {
         {
             return Task::none();
         }
-        if self.source.is_none() {
-            self.source = Some(source::Source::new(&self.text, self.editing.vim));
-        }
+        self.ensure_source();
         self.enter(index, |leaf| offset.min(leaf.text.len()), None)
     }
 
@@ -4532,6 +4534,77 @@ mod tests {
         let source = "![one](a.png)\n\n> ![two](b.png)\n\n- item\n\n  ![three](c.svg)\n";
         let page = Page::new(commonmark::parse(source), page::slug);
         assert_eq!(page.pictures, ["a.png", "b.png", "c.svg"]);
+    }
+
+    #[test]
+    fn text_editor_releases_the_input_and_preserves_the_file() {
+        use iced::widget::text_editor::{Action, Edit};
+
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("sample.txt");
+        let (mut window, _) = MarkdownWindow::open(path.clone(), Kind::Text, Editing::default());
+        let contents = "Café\r\n日本語, العربية\r\n";
+        let complete = |text: &str| Opened {
+            text: text.into(),
+            drawing: Drawing::of(text, Kind::Text, &path),
+            source: Some(source::Source::new(text, false)),
+            part: false,
+        };
+        let _ = window.loaded(Opened {
+            source: Some(source::Source::head("Café", false)),
+            part: true,
+            ..complete("Café")
+        });
+        assert!(window.loading);
+        let file = complete(contents);
+        let input = Arc::downgrade(&file.text);
+        let _ = window.loaded(file);
+        assert!(!window.loading);
+        assert!(input.upgrade().is_none());
+        assert_eq!(&*window.markdown(), contents);
+        let _ = window.update(Message::Source(source_editor::Message::Action(
+            Action::Edit(Edit::Insert('!')),
+        )));
+        window.flush_now();
+        let saved = format!("!{contents}");
+        assert_eq!(std::fs::read(&path).unwrap(), saved.as_bytes());
+        let saved_again = opened(&saved);
+        let duplicate = Arc::downgrade(&saved_again.text);
+        let _ = window.loaded(saved_again);
+        assert!(duplicate.upgrade().is_none());
+        assert_eq!(&*window.markdown(), saved);
+        let _ = window.loaded(opened("changed elsewhere\r\n"));
+        assert_eq!(&*window.markdown(), "changed elsewhere\r\n");
+        // Restoring an earlier save externally has to replace the newer text too.
+        let _ = window.loaded(opened(&saved));
+        assert_eq!(&*window.markdown(), saved);
+        let _ = window.update(Message::Reverted(Ok(contents.to_owned())));
+        assert_eq!(&*window.markdown(), contents);
+        assert!(window.text.is_empty());
+    }
+
+    #[test]
+    fn switching_between_document_and_source_preserves_the_text() {
+        for kind in [Kind::Markdown, Kind::Rst, Kind::Asciidoc] {
+            let folder = tempfile::tempdir().unwrap();
+            let path = folder.path().join("notes");
+            let (mut window, _) = MarkdownWindow::open(path.clone(), kind, Editing::default());
+            let contents = "Café\n\nGreek Ελληνικά\n";
+            let file = Opened {
+                drawing: Drawing::of(contents, kind, &path),
+                ..opened(contents)
+            };
+            let input = Arc::downgrade(&file.text);
+            let _ = window.loaded(file);
+            assert!(input.upgrade().is_some());
+            assert_eq!(&*window.markdown(), contents);
+            for showing in [true, false, true] {
+                let _ = window.update(Message::ToggleSource);
+                assert_eq!(window.source_shown, showing);
+                assert!(input.upgrade().is_none());
+                assert_eq!(window.markdown().as_bytes(), contents.as_bytes());
+            }
+        }
     }
 
     #[test]

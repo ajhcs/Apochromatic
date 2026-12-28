@@ -1,0 +1,12 @@
+{
+  "topic": "pdf-lossless-tiles",
+  "kind": "keep",
+  "text": "Pack old tiles losslessly with two neighboring pages warm. The original 128 MiB logical capacity preserves return quality. Use bounded text. Further trials test smaller hot sets.",
+  "at": "2026-12-28T00:02:50.676761+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "Linux Xvfb 1060x760, Unicode 17, 600 Page Downs at 100ms +14s rest. 53 viewer tests passed. First packed build installed, then helper exited 2 after concurrent helper edit. Repeat succeeded. Earlier test fixture issue repaired.",
+  "evidence": "inline",
+  "speed": "Quick base/packed content 64/44 ms, sharp 68/47. Median 600-key to sharp 7.80/7.69, p95 11.51/11.07 ms. Reverse 4.99/5.00 ms. First presentation sharp 110/110 each. Single shared-host pairs, no speedup claim.",
+  "formats": "Unicode page 338 and three opening/zoom captures identical by pixel hash. WGPU Vulkan llvmpipe reverse and zoom passed 4/4. Gray, white, alpha, arbitrary color and short tile edges round-trip. No drawing resolution or zoom changes.",
+  "resources": "Median active RSS 248.64/121.04 MiB, peak 272.73/125.54, idle 267.59/120.07. Manual trim 128.37/89.37. CPU 9.16/8.90 s, reverse 1.43/1.46 s. Packed with mmap 1 MiB, trim at 6s: active 115.86, idle 86.27, CPU 9.57 s."
+}

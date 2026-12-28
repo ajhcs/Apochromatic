@@ -1,0 +1,9 @@
+{
+  "topic": "slides-281",
+  "kind": "test",
+  "text": "Check formatting and forward and reverse application of the selected three-file patch",
+  "at": "2026-12-28T00:02:15.052115+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 35
+}

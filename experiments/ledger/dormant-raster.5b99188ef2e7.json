@@ -1,0 +1,9 @@
+{
+  "topic": "dormant-raster",
+  "kind": "test",
+  "text": "Verify exact PNGs against the original campaign after one short-control mismatch",
+  "at": "2026-12-27T23:53:22.233453+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 36
+}

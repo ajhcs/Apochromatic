@@ -1,0 +1,9 @@
+{
+  "topic": "first-light-281",
+  "kind": "test",
+  "text": "Check both blinking cursor states in unchanged installed release against the three varying text captures",
+  "at": "2026-12-27T23:55:45.155282+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 11762
+}

@@ -1,0 +1,9 @@
+{
+  "topic": "glibc-large-images",
+  "kind": "test",
+  "text": "Quick RGBA candidate with dynamic glibc plus trim only after every closure group",
+  "at": "2026-12-27T23:52:33.561643+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 10873
+}

@@ -1,0 +1,12 @@
+{
+  "topic": "pdf-rolling-tiles",
+  "kind": "mixed",
+  "text": "Bounded text alone saves 37 MiB live. The 128 KiB glibc mmap trial reaches the idle target but costs CPU. Tile budgets tested separately.",
+  "at": "2026-12-27T23:21:33.055432+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "Linux x86-64 Xvfb 1060x760, quick a8a1ce1 variants with glibc probe. One warm run each, 600 Page Downs at 100 ms. Read-only 14,151,539-byte Unicode 17 PDF. Earlier 200-key installed smoke at 40 ms reached 221.48 MiB before manual trim.",
+  "evidence": "inline",
+  "speed": "Base / text / text+mmap first content 64/128/57 ms, first sharp 68/135/59 ms with other jobs. Median key to sharp 7.80/7.79/8.11 ms, all 600 within 100 ms.",
+  "formats": "1,243-page Unicode PDF. All three settled at the same page 338 pixels. Text and base also identical at open and both zooms. No format code changed.",
+  "resources": "Base / text / text+mmap at 14 s idle: RSS 267.59/222.94/96.45 MiB. After diagnostic trim 128.37/84.22/87.82. Live 89.29/51.93/48.74 MiB. CPU through idle 9.25/9.14/9.81 s."
+}

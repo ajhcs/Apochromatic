@@ -1,0 +1,9 @@
+{
+  "topic": "code-working-set",
+  "kind": "test",
+  "text": "Check guest instruction capture in the baseline empty window using the standard test profile",
+  "at": "2026-12-27T23:22:23.624268+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 1514
+}

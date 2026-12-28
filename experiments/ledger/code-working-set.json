@@ -1,0 +1,8 @@
+{
+  "topic": "code-working-set",
+  "kind": "idea",
+  "text": "Can packing the code reached at startup materially reduce the executable working set without an opening latency or format penalty?",
+  "at": "2026-12-27T23:09:15.708727+00:00",
+  "rev": "a8a1ce1239a8",
+  "parent": "resident-map"
+}

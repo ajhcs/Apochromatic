@@ -31,6 +31,18 @@ pub(crate) enum External {
 static EXTERNAL_EVENTS: Mutex<Option<UnboundedReceiver<External>>> = Mutex::new(None);
 
 fn main() -> iced::Result {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    if apochromatic::rest::heap::enabled() {
+        // Keep large previews individually releasable. Left to itself, glibc
+        // raises this threshold after the first large pictures. A 510 × 510
+        // RGBA page tile still fits in the heap for reuse while paging.
+        #[allow(unsafe_code)]
+        // SAFETY: integer arguments only, once at startup before any workers.
+        // A rejected hint leaves glibc's normal allocation policy in place.
+        unsafe {
+            libc::mallopt(libc::M_MMAP_THRESHOLD, 1024 * 1024);
+        }
+    }
     apochromatic::startup::listen();
     apochromatic::startup::mark("main started");
     #[cfg(windows)]

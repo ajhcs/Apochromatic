@@ -1,0 +1,9 @@
+{
+  "topic": "find-stream-281",
+  "kind": "test",
+  "text": "Check the grouped and flat search wiring and record the combined source identity",
+  "at": "2026-12-28T00:33:50.952894+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 298
+}

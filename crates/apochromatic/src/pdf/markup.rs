@@ -97,7 +97,7 @@ pub enum Tool {
     Notation(super::notation::Notation),
     TextBox,
     Highlight(TextMarkup),
-    Note,
+    Comment,
     /// Marks areas for redaction.
     Redact,
 }
@@ -143,6 +143,7 @@ pub const NOTE_ICON: f32 = 16.0;
 pub fn frame(annotation: &Annotation) -> Rect {
     let rect = annotation.rect;
     match annotation.kind {
+        Kind::Note if annotation.is_comment() => rect,
         Kind::Note => Rect::new(
             rect.x0,
             rect.y0,
@@ -180,6 +181,17 @@ pub fn hits(annotation: &Annotation, point: Point, slop: f32) -> bool {
         return false;
     }
     match &annotation.kind {
+        // A comment spanning short lines should not block unrelated words
+        // between those lines, nor a diagram's links inside a large box.
+        Kind::Markup { quads, .. } if annotation.is_comment() => quads
+            .iter()
+            .any(|q| expand(q.bounds(), reach).contains(point)),
+        Kind::Square if annotation.is_comment() => {
+            point.x <= annotation.rect.x0 + reach
+                || point.x >= annotation.rect.x1 - reach
+                || point.y <= annotation.rect.y0 + reach
+                || point.y >= annotation.rect.y1 - reach
+        }
         Kind::Ink(strokes) => strokes.iter().any(|stroke| {
             stroke
                 .windows(2)
@@ -236,6 +248,9 @@ pub fn hit_handle(annotation: &Annotation, point: Point, handle: f32) -> Option<
         && let Some(edge) = hit_edge(frame(annotation), point, handle)
     {
         return Some(edge);
+    }
+    if annotation.is_comment() {
+        return hits(annotation, point, handle / 2.).then_some(Handle::Body);
     }
     expand(frame(annotation), handle / 2.0)
         .contains(point)

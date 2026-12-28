@@ -1,0 +1,12 @@
+{
+  "topic": "slides-281",
+  "kind": "keep",
+  "text": "Defer title collection in decks until after initial paint. Reuse cached parts and let go of unseen XML. It helps long decks, especially expensive vector slides. It does little to the median retained across small decks.",
+  "at": "2026-12-28T00:02:29.736360+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "Linux Ryzen 9 9900X, Xvfb 1060x760, quick a8a1ce1 vs slides-v1, new profiles. Other runs showed existing worker variation including thumbnails. 469 tests passed, 2 ignored. Rustfmt, patch forward and reverse dry runs passed.",
+  "evidence": ".local/lab-281/results/slides/summary-v1/summary.csv",
+  "speed": "8 uploads, warm two paired rounds per file, median visible 54.48 to 50.58 ms, whole 55.60 to 52.20. For 28 slides with 6.28 MiB of XML visible 89.10 to 45.75 and whole 96.75 to 46.15. Shared host load including builds limits precision.",
+  "formats": "36/36 full opening images matched within this sample of nine PPTX, PPSX and POTX files. 157/157 serial and default-worker navigation frames matched original controls. Contents, cross-slide search and immediate navigation matched.",
+  "resources": "Median RSS at 1.25 s 57.09 to 56.89 MiB, CPU 68.88 to 69.72 ms for eight uploads. Vector-heavy deck RSS 74.78 to 68.53 MiB, peak 78.19 to 74.64 MiB, CPU 168.92 to 136.88 ms. Full walks still cache all viewed parts."
+}

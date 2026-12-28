@@ -1,0 +1,9 @@
+{
+  "topic": "integrated-281",
+  "kind": "test",
+  "text": "Prepare integrated fat LTO comparison and check pending compile inputs",
+  "at": "2026-12-28T00:00:37.243589+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 1369
+}

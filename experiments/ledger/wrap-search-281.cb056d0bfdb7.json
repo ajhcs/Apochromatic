@@ -1,0 +1,9 @@
+{
+  "topic": "wrap-search-281",
+  "kind": "test",
+  "text": "baseline synthetic wrap failures",
+  "at": "2026-12-27T23:11:13.399556+00:00",
+  "rev": "a8a1ce1239a8",
+  "exit": 101,
+  "elapsed_ms": 274887
+}

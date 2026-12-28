@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-rolling-tiles",
+  "kind": "test",
+  "text": "Release reference, 200 turns at 40 ms, heap and zoom",
+  "at": "2026-12-27T23:11:32.830338+00:00",
+  "rev": "a8a1ce1239a8",
+  "exit": 0,
+  "elapsed_ms": 20638
+}

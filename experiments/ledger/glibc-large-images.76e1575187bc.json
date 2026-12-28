@@ -1,0 +1,9 @@
+{
+  "topic": "glibc-large-images",
+  "kind": "test",
+  "text": "Clippy on GNU heap options, rest callbacks and candidate executable",
+  "at": "2026-12-27T23:57:28.485020+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 74193
+}

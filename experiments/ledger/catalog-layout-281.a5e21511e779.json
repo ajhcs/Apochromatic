@@ -1,0 +1,12 @@
+{
+  "topic": "catalog-layout-281",
+  "kind": "mixed",
+  "text": "Separate the 38 locale names from the unmodified catalog bytes. Quick builds already avoid paging in most translations. Recheck the optimized release before deciding whether to keep the change.",
+  "at": "2026-12-28T00:00:06.378019+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "Unit and format checks passed. A rebuild after a helper edit matched except time and build ID. Released queued GUI waiter. Reran only compiler-overlap file on private display. No compiler CPU in retained sample.",
+  "evidence": ".local/lab-281/results/startup/{README.md,catalogs.patch,catalogs-40,v2-locales,audit-v2-filtered}",
+  "speed": "Quick settings worker vs worker plus index, six files one pair each, fresh 27.53 to 29.87 ms, reused 26.91 to 27.07 ms. Across 40 language trials test.pdf median 22.45 to 22.50 ms.",
+  "formats": "All catalog bytes, 38 localized interfaces, 2 fallbacks, 13 profile tests and 12 paired screens matched. Quick checks include PDF, PPTX, PNG, Markdown and XLSX.",
+  "resources": "Quick six files paired RSS -0.09 MiB fresh, +0.14 reused, CPU +2.64 and -0.33 ms. Five locales, 2.8.0 all 1.61 MiB of catalogs mapped. Quick control 0.17 to 0.30 MiB, candidate 0.17 to 0.29."
+}

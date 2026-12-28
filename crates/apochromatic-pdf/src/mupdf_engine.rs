@@ -5,7 +5,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use mupdf::pdf::{PdfDocument, PdfObject};
-use mupdf::text_page::{TextBlockType, TextCharFlags, TextPageFlags};
+use mupdf::text_page::{SearchHitResponse, TextBlockType, TextCharFlags, TextPageFlags};
 use mupdf::{
     Colorspace, DestinationKind, Device, DisplayList, IRect, Matrix, MetadataName, Pixmap,
 };
@@ -13,13 +13,13 @@ use mupdf::{
 use crate::annotation::{Annotation, Field, Removed, StampContent};
 use crate::engine::{
     Bitmap, CropBox, Document, Engine, Error, ExportOptions, Lifted, Link, LinkTarget, Metadata,
-    OutlineItem, PageDisplay, RemovedPage, Result,
+    OutlineItem, PageDisplay, RemovedPage, Result, SearchHit,
 };
 use crate::geometry::{PixelRect, Point, Quad, Rect, Size};
 use crate::text::{TextChar, TextLayout, TextLine};
 use crate::{mupdf_annotations, mupdf_pages, tex_fonts};
 
-const MAX_SEARCH_HITS: u32 = 10_000;
+const MAX_SEARCH_QUADS: usize = 10_000;
 
 pub(crate) fn engine_error(error: mupdf::Error) -> Error {
     Error::Engine(error.to_string())
@@ -604,6 +604,35 @@ const DRAWN: TextCharFlags = TextCharFlags::FILLED
 const RULE: (f32, f32) = (2.5, 2.0);
 
 impl MupdfPage {
+    fn visit_matches(&self, needle: &str, visit: impl FnMut(&[mupdf::Quad])) -> Result<()> {
+        if needle.trim().is_empty() {
+            return Ok(());
+        }
+        // MuPDF marks line-end hyphens during text extraction. Keep them
+        // searchable when explicitly typed, and don't splice numeric ranges.
+        let flags = if needle.chars().any(char::is_alphabetic)
+            && !needle.contains(['-', '\u{ad}', '\u{2010}', '\u{2011}'])
+        {
+            TextPageFlags::DEHYPHENATE
+        } else {
+            TextPageFlags::empty()
+        };
+        let page = self.list.to_text_page(flags).map_err(engine_error)?;
+        // Keep the original per-page limit, without returning half a word.
+        let mut state = (MAX_SEARCH_QUADS, visit);
+        page.search_cb(needle, &mut state, |(left, visit), quads| {
+            if quads.len() > *left {
+                *left = 0;
+                return SearchHitResponse::AbortSearch;
+            }
+            *left -= quads.len();
+            visit(quads);
+            SearchHitResponse::ContinueSearch
+        })
+        .map_err(engine_error)?;
+        Ok(())
+    }
+
     fn text_layout(&self, flags: TextPageFlags) -> Result<TextLayout> {
         let page = self.list.to_text_page(flags).map_err(engine_error)?;
         let mut lines = Vec::new();
@@ -711,17 +740,25 @@ impl PageDisplay for MupdfPage {
     }
 
     fn search(&self, needle: &str) -> Result<Vec<Quad>> {
-        if needle.trim().is_empty() {
-            return Ok(Vec::new());
-        }
-        let hits = self
-            .list
-            .search(needle, MAX_SEARCH_HITS)
-            .map_err(engine_error)?;
-        Ok(hits
-            .iter()
-            .map(|quad| offset_quad(quad.clone(), &self.bounds))
-            .collect())
+        let mut hits = Vec::new();
+        self.visit_matches(needle, |quads| {
+            hits.extend(quads.iter().map(|q| offset_quad(q.clone(), &self.bounds)));
+        })?;
+        Ok(hits)
+    }
+
+    fn search_hits(&self, needle: &str) -> Result<Vec<SearchHit>> {
+        let mut hits = Vec::new();
+        let rect = |q: &mupdf::Quad| offset_quad(q.clone(), &self.bounds).bounds();
+        self.visit_matches(needle, |quads| {
+            if let Some((first, rest)) = quads.split_first() {
+                hits.push(SearchHit {
+                    first: rect(first),
+                    rest: rest.iter().map(rect).collect(),
+                });
+            }
+        })?;
+        Ok(hits)
     }
 }
 

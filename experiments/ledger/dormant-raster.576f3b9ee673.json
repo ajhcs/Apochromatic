@@ -1,0 +1,12 @@
+{
+  "topic": "dormant-raster",
+  "kind": "keep",
+  "text": "Validate resident RGBA buffers without converting them in another window. Keep this with the direct blit. Deferral alone delayed the 8K JPEG by about 4 ms. The two changes together remove the duplicate and speed the first picture.",
+  "at": "2026-12-28T00:25:14.636395+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "All 23 isolated Tiny Skia tests passed. Read-only review checked alpha and aligned storage, 16.84 million channel and weight combinations, and 431060 nonopaque raw fixture blocks. No hardware GPU or Windows run.",
+  "evidence": ".local/lab-281/results/memory/README.md",
+  "speed": "Eight paired JPEG rounds per setting. Existing profile 40.45 ms base, 45.15 deferred alone, 37.15 with direct blit, 36.70 with direct blit and a 1 MiB threshold. Fresh 69.45 to 67.20 ms with both and cutoff.",
+  "formats": "96 JPEG frames identical. Six full-run captures matched, including PDF, PPTX, TXT and CSV. Two llvmpipe frames matched. A short control differed by 11 shadow pixels of one gray level, both variants present in baseline captures.",
+  "resources": "Quick Linux glibc assigned 61.88 to 12.43 MiB after five mixed closes without heap tuning. After 25 JPEG closes 10.76 from 10.44 MiB with cutoff and trims. Direct blit plus cutoff JPEG CPU 105.32 to 101.58 ms, RSS 58.32 to 47.58 MiB."
+}

@@ -1,0 +1,9 @@
+{
+  "topic": "integrated-281",
+  "kind": "test",
+  "text": "Run the integrated opt-in code layout tests and validate updated ledger entries",
+  "at": "2026-12-28T00:29:26.703566+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 127
+}

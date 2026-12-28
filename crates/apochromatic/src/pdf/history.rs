@@ -9,6 +9,7 @@ use apochromatic_pdf::engine::{CropBox, RemovedPage};
 use apochromatic_pdf::geometry::{Rect, Size};
 use apochromatic_pdf::pages;
 use apochromatic_pdf::worker::{Edit, PageEdit, PageOutcome};
+use apochromatic_store::reviews::Comment;
 
 /// A change to the document's pages, with what undoing it needs.
 #[derive(Debug, Clone)]
@@ -128,6 +129,8 @@ impl PageChange {
 pub enum Step {
     Annotation(usize, Box<Edit>),
     Pages(PageEdit),
+    Local(Vec<Comment>, Vec<Comment>),
+    Comments(Vec<(usize, Annotation)>),
 }
 
 #[derive(Debug, Clone)]
@@ -157,14 +160,24 @@ pub enum Change {
         before: String,
         after: String,
     },
-    Pages(PageChange),
+    /// The previous local review, if any, is exchanged on undo and redo
+    /// so deleted pages and cropped-away targets can be restored exactly.
+    Pages(PageChange, Option<Vec<Comment>>),
+    Local {
+        before: Vec<Comment>,
+        after: Vec<Comment>,
+    },
+    /// One command on a selection that may span many pages.
+    Comments(Vec<(usize, Annotation)>),
 }
 
 impl Change {
     /// The step that makes this change (again).
     pub fn forward_step(&self) -> Step {
         match self {
-            Change::Pages(change) => Step::Pages(change.forward()),
+            Change::Pages(change, _) => Step::Pages(change.forward()),
+            Change::Local { before, after } => Step::Local(before.clone(), after.clone()),
+            Change::Comments(targets) => Step::Comments(targets.clone()),
             Change::Added { page, .. }
             | Change::Removed { page, .. }
             | Change::Updated { page, .. }
@@ -174,7 +187,9 @@ impl Change {
 
     pub fn backward_step(&self) -> Option<Step> {
         match self {
-            Change::Pages(change) => change.backward().map(Step::Pages),
+            Change::Pages(change, _) => change.backward().map(Step::Pages),
+            Change::Local { before, after } => Some(Step::Local(after.clone(), before.clone())),
+            Change::Comments(targets) => Some(Step::Comments(targets.clone())),
             Change::Added { page, .. }
             | Change::Removed { page, .. }
             | Change::Updated { page, .. }
@@ -206,7 +221,9 @@ impl Change {
                 id: *id,
                 value: after.clone(),
             },
-            Change::Pages(_) => unreachable!("page changes have page edits"),
+            Change::Pages(..) | Change::Local { .. } | Change::Comments(_) => {
+                unreachable!("not a single annotation edit")
+            }
         }
     }
 
@@ -229,7 +246,9 @@ impl Change {
                 id: *id,
                 value: before.clone(),
             },
-            Change::Pages(_) => unreachable!("page changes have page edits"),
+            Change::Pages(..) | Change::Local { .. } | Change::Comments(_) => {
+                unreachable!("not a single annotation edit")
+            }
         }
     }
 
@@ -239,7 +258,11 @@ impl Change {
             Change::Added { removed, .. } | Change::Removed { removed, .. } => {
                 *removed = Some(token)
             }
-            Change::Updated { .. } | Change::Field { .. } | Change::Pages(_) => {}
+            Change::Updated { .. }
+            | Change::Field { .. }
+            | Change::Pages(..)
+            | Change::Local { .. }
+            | Change::Comments(_) => {}
         }
     }
 }
@@ -294,14 +317,21 @@ impl History {
 
     /// Stores what a page edit answered on the change last moved to
     /// `stack`.
-    pub fn page_outcome(&mut self, stack: Stack, outcome: &PageOutcome) {
+    pub fn page_outcome(
+        &mut self,
+        stack: Stack,
+        outcome: &PageOutcome,
+        current: Vec<Comment>,
+    ) -> Option<Vec<Comment>> {
         let list = match stack {
             Stack::Done => &mut self.done,
             Stack::Undone => &mut self.undone,
         };
-        if let Some(Change::Pages(change)) = list.last_mut() {
+        if let Some(Change::Pages(change, review)) = list.last_mut() {
             change.set_outcome(outcome);
+            return review.replace(current);
         }
+        None
     }
 
     /// Drops the change last moved to `stack`, whose edit failed.
@@ -381,12 +411,15 @@ mod tests {
     #[test]
     fn page_changes_wait_for_their_outcome() {
         let mut history = History::default();
-        history.record(Change::Pages(PageChange::Removed {
-            pages: vec![1],
-            removed: None,
-        }));
+        history.record(Change::Pages(
+            PageChange::Removed {
+                pages: vec![1],
+                removed: None,
+            },
+            None,
+        ));
         assert!(history.undo().is_none(), "nothing to put back yet");
-        history.page_outcome(Stack::Done, &PageOutcome::Removed(Vec::new()));
+        history.page_outcome(Stack::Done, &PageOutcome::Removed(Vec::new()), Vec::new());
         assert!(matches!(
             history.undo(),
             Some(Step::Pages(PageEdit::Restore(_)))

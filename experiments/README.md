@@ -44,3 +44,9 @@ branches merge. The tool never stages or pushes. `at` is UTC recording time.
 uncommitted variants and separate binaries in your evidence. Records marked
 `prior` summarize earlier local studies. Their report hashes identify the
 untracked originals, which may be absent from other checkouts.
+
+
+## Desktop experiments
+
+- [Desktop comment checks](desktop-comments/README.md) exercise the PDF review tools in an isolated Linux window with generated pages.
+- [Link layout](link-layout/README.md) compares Linux startup code placement on the same compiler inputs.

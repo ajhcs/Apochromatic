@@ -1,0 +1,9 @@
+{
+  "topic": "live-allocations-281",
+  "kind": "test",
+  "text": "Attribute retained memory on the synthetic PDF in the renderer and editor build",
+  "at": "2026-12-28T00:42:38.207110+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 2792
+}

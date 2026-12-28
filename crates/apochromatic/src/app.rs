@@ -25,6 +25,7 @@ use crate::External;
 
 #[cfg(test)]
 mod bar_contrast_test;
+mod first_save;
 #[cfg(test)]
 mod icon_sheet_test;
 #[cfg(test)]
@@ -57,6 +58,7 @@ pub struct Apochromatic {
     windows: BTreeMap<window::Id, Window>,
     settings: Settings,
     settings_path: Option<PathBuf>,
+    first_save: first_save::FirstSave,
     settings_error: Option<String>,
     omarchy_dir: Option<PathBuf>,
     omarchy: Option<omarchy::Palette>,
@@ -392,14 +394,15 @@ impl Apochromatic {
         let legacy = settings::legacy_path();
         let loaded = settings_path
             .as_deref()
-            .map(|path| Settings::load_or_create(path, legacy.as_deref()));
-        let (settings, settings_error) = match loaded {
-            Some(Ok(settings)) => (settings, None),
+            .map(|path| first_save::FirstSave::load(path, legacy.as_deref()));
+        let (settings, first_save, settings_error) = match loaded {
+            Some(Ok((settings, first))) => (settings, first, None),
             Some(Err(error)) => (
                 Settings::default(),
+                Default::default(),
                 Some(apochromatic::i18n::Describe::describe(&error)),
             ),
-            None => (Settings::default(), None),
+            None => (Settings::default(), Default::default(), None),
         };
         // Shortcuts the settings change, before the menu bar shows them.
         let key_problems = shortcuts::configure(&settings.keys);
@@ -418,6 +421,7 @@ impl Apochromatic {
             windows: BTreeMap::new(),
             settings,
             settings_path,
+            first_save,
             settings_error,
             omarchy_dir,
             system_accent: None,
@@ -729,6 +733,7 @@ impl Apochromatic {
             return Task::none();
         };
         let task = run(pdf).map(move |message| Message::Pdf(id, message));
+        let closing = pdf.resume_close();
         let started = pdf.take_drag_started();
         let effects = pdf.take_effects();
         if started {
@@ -742,11 +747,23 @@ impl Apochromatic {
                 Effect::Quit => quit(),
                 Effect::Open(paths) => self.open_paths_if_any(paths),
                 Effect::ToSidebar(_) => Task::none(),
+                Effect::PagesMoved(source, pages) => self
+                    .pdf_mut(source)
+                    .map(|pdf| {
+                        pdf.remove_moved_pages(pages)
+                            .map(move |msg| Message::Pdf(source, msg))
+                    })
+                    .unwrap_or_else(Task::none),
                 Effect::ShowSource => self.show_source(id, true, false),
                 Effect::NoPages => self.show_source(id, true, true),
             })
             .collect();
-        Task::batch(std::iter::once(task).chain(effect_tasks))
+        let finish = match closing {
+            Some(true) => self.ask_to_quit(),
+            Some(false) => self.update(Message::CloseRequested(id)),
+            None => Task::none(),
+        };
+        Task::batch([task, finish].into_iter().chain(effect_tasks))
     }
 
     fn window_showing(&self, path: &Path) -> Option<window::Id> {
@@ -823,6 +840,14 @@ impl Apochromatic {
     /// asks first.
     fn ask_to_quit(&mut self) -> Task<Message> {
         let ids: Vec<window::Id> = self.windows.keys().copied().collect();
+        for &id in &ids {
+            if let Some(task) = self.pdf_mut(id).and_then(|pdf| pdf.before_close(true)) {
+                return Task::batch([
+                    window::gain_focus(id),
+                    task.map(move |message| Message::Pdf(id, message)),
+                ]);
+            }
+        }
         let asking: Vec<window::Id> = ids
             .into_iter()
             .filter(|id| {
@@ -1179,13 +1204,16 @@ impl Apochromatic {
             }
             Message::WindowClosed(id) => {
                 let closed = self.windows.remove(&id);
-                if matches!(&closed, Some(window) if window.is_document())
-                    && !self.windows.values().any(Window::is_document)
-                {
-                    apochromatic::rest::begin();
-                    #[cfg(windows)]
-                    {
-                        self.used = true;
+                if closed.as_ref().is_some_and(Window::is_document) {
+                    if self.windows.values().any(Window::is_document) {
+                        #[cfg(all(target_os = "linux", target_env = "gnu"))]
+                        apochromatic::rest::heap::trim_later();
+                    } else {
+                        apochromatic::rest::begin();
+                        #[cfg(windows)]
+                        {
+                            self.used = true;
+                        }
                     }
                 }
                 let flush = closed.and_then(|window| match window.content {
@@ -1268,6 +1296,9 @@ impl Apochromatic {
                 self.drop_in(id, x, y, action, dropped, to_panel)
             }
             Message::CloseRequested(id) => {
+                if let Some(task) = self.pdf_mut(id).and_then(|pdf| pdf.before_close(false)) {
+                    return task.map(move |message| Message::Pdf(id, message));
+                }
                 if self
                     .images_mut(id)
                     .is_some_and(|images| !images.request_close())
@@ -1637,6 +1668,22 @@ impl Apochromatic {
             | DragEvent::Dropped { surface, .. } => surface,
             DragEvent::SourceEnded { .. } => return Task::none(),
         };
+        // Claim the pages before SourceEnded, even if the destination
+        // closed while the desktop was delivering the drop. A reorder
+        // stays entirely within the source window.
+        let outgoing = self.drag_origin.and_then(|source| {
+            let DragEvent::Dropped { mime, .. } = &event else {
+                return None;
+            };
+            if mime == apochromatic::paste::PAGES_TYPE
+                && self.windows.get(&source)?.surface == Some(surface)
+            {
+                return None;
+            }
+            self.pdf_mut(source)?
+                .take_pages()
+                .map(|pages| (source, pages))
+        });
         let Some((&id, window)) = self
             .windows
             .iter_mut()
@@ -1687,6 +1734,20 @@ impl Apochromatic {
                     }) => images.takes_files(x, to_panel),
                     _ => false,
                 };
+                // Page bytes need no background decoding. Route the drop
+                // now, before the desktop can finish a same-window drag.
+                if mime == apochromatic::paste::PAGES_TYPE {
+                    let pages = apochromatic::drag::decode(&mime, data);
+                    if action == apochromatic::drag::Action::Move
+                        && let Some((source, outgoing)) = outgoing
+                        && self.pdf_mut(id).is_some()
+                    {
+                        return self.with_pdf(id, |pdf| {
+                            pdf.accept_move(x, y, pages, to_panel, source, outgoing)
+                        });
+                    }
+                    return self.drop_in(id, x, y, action, pages, to_panel);
+                }
                 return Task::perform(
                     apochromatic::image::editor::spawn(move || {
                         if as_file {
@@ -1806,6 +1867,11 @@ impl Apochromatic {
             Action::CloseWindow => self.update(Message::CloseRequested(id)),
             Action::Quit => self.ask_to_quit(),
             Action::Settings => {
+                if let Err(error) = self.first_save.finish() {
+                    self.settings_error = Some(apochromatic::i18n::Describe::describe(
+                        &settings::LoadError::Io(error),
+                    ));
+                }
                 self.reset_storage_drafts();
                 self.editor_fonts = ui::source_editor::fonts::families();
                 self.document_fonts = ui::source_editor::fonts::all_families();
@@ -1840,6 +1906,8 @@ impl Apochromatic {
     }
 
     fn save_settings(&mut self) {
+        // The newer save takes precedence, including any error it reports.
+        let _ = self.first_save.finish();
         self.settings_error =
             match &self.settings_path {
                 Some(path) => self.settings.save_to(path).err().map(|error| {

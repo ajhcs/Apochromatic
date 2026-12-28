@@ -1,0 +1,8 @@
+{
+  "topic": "comment-locales",
+  "kind": "idea",
+  "text": "Can concise localized labels distinguish local comments from embedded PDF annotations in the compact editor without introducing translation gaps or breaking Fluent variables?",
+  "at": "2026-12-27T23:15:39.092043+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "parent": "comment-tool"
+}

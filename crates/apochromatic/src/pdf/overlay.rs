@@ -229,6 +229,29 @@ pub fn paint(frame: &mut Frame, annotation: &Annotation, mapping: &Mapping, devi
                 }
             }
         }
+        Kind::Note if annotation.is_comment() => {
+            let (at, size) = mapping.rect(annotation.rect);
+            let p = |x, y| iced::Point::new(at.x + x * size.width, at.y + y * size.height);
+            let bubble = Path::new(|path| {
+                path.move_to(p(0., 1.));
+                path.line_to(p(0., 0.24));
+                path.quadratic_curve_to(p(0., 0.), p(0.24, 0.));
+                path.line_to(p(0.76, 0.));
+                path.quadratic_curve_to(p(1., 0.), p(1., 0.24));
+                path.line_to(p(1., 0.57));
+                path.quadratic_curve_to(p(1., 0.81), p(0.76, 0.81));
+                path.line_to(p(0.28, 0.81));
+                path.close();
+            });
+            frame.stroke(
+                &bubble,
+                Stroke::default().with_width(2.).with_color(Color::WHITE),
+            );
+            frame.fill(&bubble, color(Rgb::IRIS, 1.));
+            for x in [0.28, 0.5, 0.72] {
+                frame.fill(&Path::circle(p(x, 0.41), size.width * 0.06), Color::WHITE);
+            }
+        }
         Kind::FreeText | Kind::Note | Kind::Stamp | Kind::Other(_) => {
             let (origin, size) = mapping.rect(annotation.rect);
             frame.stroke(

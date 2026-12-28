@@ -1,0 +1,9 @@
+{
+  "topic": "comment-locales",
+  "kind": "test",
+  "text": "Validate six-key patch with short Copy marks label against integrated localized files",
+  "at": "2026-12-27T23:47:54.346761+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 6
+}

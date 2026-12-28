@@ -1,0 +1,9 @@
+{
+  "topic": "text-rows",
+  "kind": "test",
+  "text": "Confirm independent memory, raster and compact text patches reproduce the queued quick candidate",
+  "at": "2026-12-27T23:45:34.686486+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 42
+}

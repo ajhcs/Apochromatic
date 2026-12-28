@@ -1,0 +1,9 @@
+{
+  "topic": "dormant-raster",
+  "kind": "test",
+  "text": "Quick candidate with glibc hints disabled by heap probe for direct RGBA lifetime measurement",
+  "at": "2026-12-27T23:52:17.315734+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 14059
+}

@@ -1,0 +1,9 @@
+{
+  "topic": "integrated-281",
+  "kind": "test",
+  "text": "Verify Rust formatting, benchmark tool, locked sources, desktop metadata and ledger tests",
+  "at": "2026-12-28T00:35:58.233250+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 1759
+}

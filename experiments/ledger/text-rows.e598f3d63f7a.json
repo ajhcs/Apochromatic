@@ -1,0 +1,9 @@
+{
+  "topic": "text-rows",
+  "kind": "test",
+  "text": "Check the settled body timing probe on both supplied Markdown and both text uploads in baseline",
+  "at": "2026-12-27T23:31:00.376804+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 11758
+}

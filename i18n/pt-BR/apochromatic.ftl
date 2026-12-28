@@ -57,7 +57,30 @@ markup-notation-circle = Círculo
 markup-notation-box = Moldura
 markup-tool-shapes = Formas
 markup-tool-text-box = Caixa de texto
-markup-tool-note = Nota
+markup-tool-note = Comentar
+markup-comments-help = Clique para fixar, arraste para delimitar uma área ou selecione o texto primeiro.
+markup-comments-place = Onde salvar os comentários?
+markup-comments-local = Arquivo local
+markup-comments-local-help = O PDF não muda. Abra-o aqui de novo.
+markup-comments-pdf = No PDF
+markup-comments-pdf-help = Quem tiver o PDF poderá lê-los.
+markup-review-failed = Não foi possível usar os comentários locais. { $error }
+markup-finish-comment = Primeiro, salve ou cancele seu comentário.
+pdf-close-unsaved = Fechar sem salvar as alterações?
+markup-copy-combined = Copiar marcações do PDF e comentários locais
+markup-copy-pending = As marcações mudaram. Tente copiá-las novamente em instantes.
+markup-review-unsaved = O PDF foi salvo, mas não foi possível atualizar o arquivo de comentários. Tente novamente antes de fechar para manter o acesso aos seus comentários locais.
+markup-retry = Tentar novamente
+pages-local-copy = Páginas copiadas. Os comentários locais continuam vinculados ao PDF original.
+markup-copy-marks = Copiar marcações
+markup-marks-copied = { $count ->
+    [one] { $count } marcação copiada
+    [many] { $count } marcações copiadas
+   *[other] { $count } marcações copiadas
+}
+markup-no-marks = Não há marcações para copiar
+markup-marks-failed = Não foi possível ler as marcações
+pages-redact-marking = O texto selecionado ainda está sendo marcado. Tente novamente em instantes.
 # Opens the menu of saved signatures (a verb).
 markup-tool-sign = Assinar
 # A verb: the tool that marks areas to black out.
@@ -116,7 +139,7 @@ markup-kind-shape = Forma
 # Tooltips on a note being edited.
 markup-note-delete = Apagar nota
 markup-note-done = OK
-markup-note-placeholder = Digite uma nota
+markup-note-placeholder = Adicione um comentário…
 markup-notes-empty = Nenhum realce ou nota
 markup-notes-empty-hint = Realces, notas e caixas de texto aparecem aqui.
 # Above each entry in the notes sidebar; $page is the page's label, such as 3 or iv.

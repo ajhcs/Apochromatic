@@ -1,0 +1,9 @@
+{
+  "topic": "comment-tool",
+  "kind": "test",
+  "text": "Verify native WGPU area targeting, cancel, undo, redo and edit on reopen",
+  "at": "2026-12-28T00:01:47.187332+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 11589
+}

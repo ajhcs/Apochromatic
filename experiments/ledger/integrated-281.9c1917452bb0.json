@@ -1,0 +1,9 @@
+{
+  "topic": "integrated-281",
+  "kind": "test",
+  "text": "Compile a matched 2.8.0 control using exactly the local release toolchain and optimization settings",
+  "at": "2026-12-28T00:25:50.844299+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 1541642
+}

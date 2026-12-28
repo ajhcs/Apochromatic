@@ -1,0 +1,12 @@
+{
+  "topic": "desktop-regression-runner",
+  "kind": "keep",
+  "text": "Standalone runner separates app defects from harness errors. The early build misplaces saved local pins, areas and text by 16 px on CPU as well as WGPU, and inserts edits at the start. No current candidate tested.",
+  "at": "2026-12-28T00:51:15.492603+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "early sha256 e26b0371919f, 30 cases x 2 renderers: 50 pass, 10 app defects, 0 harness errors. Detector self-test 37/37 including the shifted WGPU control. Relocated copy reproduced 3 cases x 2",
+  "evidence": "inline",
+  "speed": "unmeasured",
+  "formats": "Generated PDF only: local comments, PDF annotations in two readers, highlights and 12-page redaction in three readers pass",
+  "resources": "Full suite 7 min wall, two software renderers"
+}

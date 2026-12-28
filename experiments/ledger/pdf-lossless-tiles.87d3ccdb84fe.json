@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-lossless-tiles",
+  "kind": "test",
+  "text": "Copy all and redact after packing then revisit first page with WGPU",
+  "at": "2026-12-28T00:15:16.087925+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 18437
+}

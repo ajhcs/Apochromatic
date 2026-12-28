@@ -1,0 +1,9 @@
+{
+  "topic": "dormant-raster",
+  "kind": "test",
+  "text": "Compare each differing slide-edge pixel and check for unchanged baseline captures",
+  "at": "2026-12-27T23:54:04.757441+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 124
+}

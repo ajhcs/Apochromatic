@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-lossless-tiles",
+  "kind": "test",
+  "text": "Packed 2210 rapid Page Downs through the Unicode document, 1 MiB and timed trim",
+  "at": "2026-12-28T00:03:17.577147+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 106590
+}

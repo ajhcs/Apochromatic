@@ -57,7 +57,31 @@ markup-notation-circle = Коло
 markup-notation-box = Рамка
 markup-tool-shapes = Фігури
 markup-tool-text-box = Текстове поле
-markup-tool-note = Нотатка
+markup-tool-note = Коментар
+markup-comments-help = Клацніть, щоб закріпити, обведіть ділянку або спершу виділіть текст.
+markup-comments-place = Де зберігати коментарі?
+markup-comments-local = Локальний файл
+markup-comments-local-help = PDF без змін. Відкрийте його тут знову.
+markup-comments-pdf = У PDF
+markup-comments-pdf-help = Їх прочитають усі, хто має PDF.
+markup-review-failed = Не вдалося використати локальні коментарі. { $error }
+markup-finish-comment = Спочатку збережіть коментар або скасуйте введення.
+pdf-close-unsaved = Закрити без збереження змін?
+markup-copy-combined = Скопіювати позначки PDF і локальні коментарі
+markup-copy-pending = Позначки змінилися. За мить спробуйте скопіювати їх ще раз.
+markup-review-unsaved = PDF збережено, але не вдалося оновити файл коментарів. Повторіть спробу перед закриттям, щоб зберегти доступ до локальних коментарів.
+markup-retry = Повторити
+pages-local-copy = Сторінки скопійовано. Локальні коментарі залишаються пов’язаними з оригінальним PDF.
+markup-copy-marks = Скопіювати позначки
+markup-marks-copied = { $count ->
+    [one] Скопійовано { $count } позначку
+    [few] Скопійовано { $count } позначки
+    [many] Скопійовано { $count } позначок
+   *[other] Скопійовано { $count } позначки
+}
+markup-no-marks = Немає позначок для копіювання
+markup-marks-failed = Не вдалося прочитати позначки
+pages-redact-marking = Позначення виділеного тексту ще триває. За мить спробуйте ще раз.
 # Opens the menu of saved signatures (a verb).
 markup-tool-sign = Підписати
 # A verb: the tool that marks areas to black out.
@@ -116,7 +140,7 @@ markup-kind-shape = Фігура
 # Tooltips on a note being edited.
 markup-note-delete = Видалити нотатку
 markup-note-done = Готово
-markup-note-placeholder = Введіть нотатку
+markup-note-placeholder = Додайте коментар…
 markup-notes-empty = Немає виділень і нотаток
 markup-notes-empty-hint = Тут з’являться виділення, нотатки й текстові поля.
 # Above each entry in the notes sidebar; $page is the page's label, such as 3 or iv.

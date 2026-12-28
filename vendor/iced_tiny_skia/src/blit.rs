@@ -22,6 +22,8 @@ pub struct Picture<'a> {
     pub width: usize,
     /// No pixel lets anything through.
     pub opaque: bool,
+    /// Opaque RGBA data from a handle, instead of converted BGRA.
+    pub rgba: bool,
 }
 
 /// Where a pixel along one axis comes from: two pixels of the picture and
@@ -117,7 +119,13 @@ fn draw_rows(
             && let Some(row) = in_a_row(first, columns.samples)
             && (picture.opaque || row.iter().all(|color| color >> 24 == 255))
         {
-            out.copy_from_slice(row);
+            if picture.rgba {
+                for (out, &color) in out.iter_mut().zip(row) {
+                    *out = swap_rb(color);
+                }
+            } else {
+                out.copy_from_slice(row);
+            }
             continue;
         }
         for (&(left, right, across), out) in columns.samples.iter().zip(out) {
@@ -130,9 +138,19 @@ fn draw_rows(
                     down,
                 )
             };
-            *out = over(color, *out);
+            // The channels mix independently. Swap only the final pixel.
+            *out = if picture.rgba {
+                swap_rb(color)
+            } else {
+                over(color, *out)
+            };
         }
     }
+}
+
+fn swap_rb(color: u32) -> u32 {
+    let [r, g, b, a] = color.to_ne_bytes();
+    u32::from_ne_bytes([b, g, r, a])
 }
 
 /// The pixels of `line` that `samples` copies, when they follow each other.
@@ -254,6 +272,7 @@ mod tests {
             pixels,
             width,
             opaque: false,
+            rgba: false,
         };
         draw(picture, bounds, clip, true, &mut target, 4);
         target
@@ -355,8 +374,56 @@ mod tests {
             pixels: &picture,
             width: 10,
             opaque: true,
+            rgba: false,
         };
         draw(picture, bounds, bounds, true, &mut target, width);
         assert!(target.iter().all(|&pixel| pixel == 0xffff_ffff));
+    }
+
+    #[test]
+    fn converting_opaque_channels_on_output_matches_converting_ahead() {
+        let rgba: Vec<u32> = (0..16u8)
+            .map(|i| u32::from_ne_bytes([i * 11, 255 - i * 5, 77 + i, 255]))
+            .collect();
+        let bgra: Vec<u32> = rgba.iter().copied().map(swap_rb).collect();
+        for bounds in [
+            WHOLE,
+            Rectangle {
+                x: -1.0,
+                y: -0.3,
+                width: 7.0,
+                height: 9.0,
+            },
+            Rectangle {
+                x: 1.0,
+                y: 0.7,
+                width: 2.0,
+                height: 3.0,
+            },
+        ] {
+            for smooth in [true, false] {
+                for clip in [
+                    WHOLE,
+                    Rectangle {
+                        x: 1.0,
+                        width: 2.0,
+                        ..WHOLE
+                    },
+                ] {
+                    let rendered = |pixels: &[u32], rgba| {
+                        let mut output = [0xff04_0513; 16];
+                        let pic = Picture {
+                            pixels,
+                            width: 4,
+                            opaque: true,
+                            rgba,
+                        };
+                        draw(pic, bounds, clip, smooth, &mut output, 4);
+                        output
+                    };
+                    assert_eq!(rendered(&rgba, true), rendered(&bgra, false));
+                }
+            }
+        }
     }
 }

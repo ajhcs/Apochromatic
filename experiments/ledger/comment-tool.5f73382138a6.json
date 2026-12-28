@@ -1,0 +1,9 @@
+{
+  "topic": "comment-tool",
+  "kind": "test",
+  "text": "Isolate light and dark scaling on cropped rotated documents with gesture captures",
+  "at": "2026-12-28T00:56:15.465019+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 1,
+  "elapsed_ms": 4793
+}

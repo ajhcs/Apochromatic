@@ -1,0 +1,8 @@
+{
+  "topic": "wrap-search-281",
+  "kind": "idea",
+  "text": "Can search find words split by line-end hyphens and navigate both halves as one match, without losing literal hits or adding a second per-page scan?",
+  "at": "2026-12-27T23:06:23.486603+00:00",
+  "rev": "a8a1ce1239a8",
+  "parent": "desktop-280"
+}

@@ -1,0 +1,12 @@
+{
+  "topic": "slides-walk-281",
+  "kind": "mixed",
+  "text": "Six-view tiles lowered peak and retained RSS on slides. Two concurrent renders differed at tile boundaries. A single render worker matched all 127 frame hashes. The separate PDF paging experiment decides reversal cost.",
+  "at": "2026-12-27T23:42:30.166373+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "Linux quick a8a1ce1 base vs pdf-tiles, Xvfb 1060x760. Extra unchanged controls for two variable images. Serial test pinned one CPU for the app and test only. Decks in prior order.",
+  "evidence": ".local/lab-281/results/slides/",
+  "speed": "Base to candidate first content 68.2/57.9/103.3 to 52.3/39.7/96.1 ms. First sharp 69.6/59.4/103.3 to 53.6/45.5/102.3. Varying load. No speed conclusion.",
+  "formats": "PPTX 121 slides, three Contents and three Home. Concurrently 125/127 matched a stock frame. All pixels on slide 41 also occurred in stock variants, 23 new values on slide 9. One-worker controls matched 127/127.",
+  "resources": "At 8 s idle RSS 193/209/142 to 140/150/112 MiB. Through Home CPU 1.37/1.44/0.71 to 1.36/1.54/0.74 s. One run each."
+}

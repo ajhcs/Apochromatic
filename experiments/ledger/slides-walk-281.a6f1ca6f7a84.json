@@ -1,0 +1,9 @@
+{
+  "topic": "slides-walk-281",
+  "kind": "test",
+  "text": "Baseline 141 slides with one render worker to isolate tile order variation",
+  "at": "2026-12-27T23:41:17.064162+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 33607
+}

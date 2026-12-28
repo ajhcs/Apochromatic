@@ -1,0 +1,9 @@
+{
+  "topic": "x11-compose-281",
+  "kind": "test",
+  "text": "Xvfb typing default and custom Compose sequences and respecting desktops and input choices",
+  "at": "2026-12-27T23:24:30.316242+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 12408
+}

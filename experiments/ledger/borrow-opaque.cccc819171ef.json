@@ -1,0 +1,12 @@
+{
+  "topic": "borrow-opaque",
+  "kind": "keep",
+  "text": "Share aligned opaque RGBA data on upright Tiny Skia blits and swap channels at output. Preserve premultiplication for alpha, unaligned storage and transformed paths. Trial includes deferred allocation and compact editor rows.",
+  "at": "2026-12-28T00:02:22.886868+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "Linux x86-64 Xvfb 1060x760, a8a1ce1 quick vs resident-opaque. Build succeeded with hash verified after wrapper ended with syntax error. Text timing spike retested. One Markdown baseline partly reclaimed code pages.",
+  "evidence": ".local/lab-281/results/resident/README.md and opaque.patch",
+  "speed": "15 paired warm quick launches, median issued-to-content 47.3 to 45.4 ms. Median sharp on whole-page events 58.4 to 54.8. One pass under load, mixed per-file changes.",
+  "formats": "19/19 held-out and control windows match reference pixels. 17 exact pairs, two candidate hashes match other base and 2.8.0 runs. 8/8 before and after paging and zoom images identical. 27 Tiny Skia tests pass.",
+  "resources": "15 upload median RSS 57.2 to 54.4 MiB, CPU 63.9 to 68.4 ms in noisy first pass. RSS after zoom 8K JPEG 141 to 105 MiB, plans 211 to 196. Two-second interaction CPU lower in 3/4, ten PDF keys 215 to 221 ms."
+}

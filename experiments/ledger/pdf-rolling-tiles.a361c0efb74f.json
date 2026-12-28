@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-rolling-tiles",
+  "kind": "test",
+  "text": "Active memory in 60 paced Page Downs at 300ms, base vs bounded text",
+  "at": "2026-12-27T23:39:41.187547+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 43103
+}

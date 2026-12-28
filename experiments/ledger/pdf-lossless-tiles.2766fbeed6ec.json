@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-lossless-tiles",
+  "kind": "test",
+  "text": "Tiny Skia read, reverse and zoom verified packed tiles vs baseline",
+  "at": "2026-12-28T00:02:42.135411+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 19486
+}

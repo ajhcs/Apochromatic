@@ -1,0 +1,9 @@
+{
+  "topic": "local-review-lines",
+  "kind": "test",
+  "text": "paired store format and source patch checks on clean baseline",
+  "at": "2026-12-27T23:47:57.581874+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 17
+}

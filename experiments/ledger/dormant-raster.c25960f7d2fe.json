@@ -1,0 +1,9 @@
+{
+  "topic": "dormant-raster",
+  "kind": "test",
+  "text": "Matched quick baseline heap profile on five mixed groups",
+  "at": "2026-12-27T23:53:51.563475+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 11063
+}

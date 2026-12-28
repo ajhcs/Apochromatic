@@ -1,0 +1,12 @@
+{
+  "topic": "comment-locales",
+  "kind": "keep",
+  "text": "Added the two prompts for finishing a comment and closing without saving. All 36 non-English packs now have all 12 Comment messages. British English inherits the source text.",
+  "at": "2026-12-27T23:29:02.852250+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "Exact two-line insertion after markup-review-detached, no unwanted placeholders or unrelated changes, checked application against integrated catalogs with strict whitespace. No independent native review.",
+  "evidence": "inline",
+  "speed": "See integrated build for opening times.",
+  "formats": "72 extra messages in 36 Fluent catalogs, 432 total with the first patch. No changes to document formats.",
+  "resources": "The two prompts add 5,442 UTF-8 bytes, bringing the 36 catalog changes to 28,965 bytes. Process RSS and CPU unmeasured."
+}

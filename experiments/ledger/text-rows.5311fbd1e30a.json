@@ -1,0 +1,12 @@
+{
+  "topic": "text-rows",
+  "kind": "keep",
+  "text": "Use shared copy-on-write attributes and lazy shape, layout and metadata storage for unseen lines. The text files use about 8 and 13 MiB less. Measurements include the combined Tiny Skia changes.",
+  "at": "2026-12-28T00:02:22.931287+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "Linux x86-64 Xvfb quick base and resident-opaque. Unmodified copies of 2,175,362 and 3,359,610 bytes with 40,116 and 66,041 line feeds. Temp copies for keyboard editing. References and all extra pixels verified.",
+  "evidence": ".local/lab-281/results/resident/README.md and rows.patch",
+  "speed": "Three warm pairs per file. Median first exact settled body pixels 54.35 to 51.62 ms and 55.33 to 48.07 ms. One higher outlier on the latter. The repeated Markdown control went 48.03 to 52.59 ms, no general speed claim.",
+  "formats": "5/5 cosmic-text tests. Input style edits detach and cache validity follows resets. Three byte-exact save and undo trials at both ends of LF, CRLF and multilingual samples. All nine text screenshots identical.",
+  "resources": "Median RSS 49.25 to 40.98 and 57.22 to 44.35 MiB. CPU time 36.35 to 31.74 ms (3 s window) and 49.99 to 44.18 ms (4 s). Three paired observations each."
+}

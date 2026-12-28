@@ -1,0 +1,12 @@
+{
+  "topic": "office-xml-281",
+  "kind": "drop",
+  "text": "Keep the smaller title deferral. Borrowing XML, discarding raw relationship text and tracking expanded sizes incrementally added little on these uploads for a much larger shared Office change.",
+  "at": "2026-12-28T00:06:01.914582+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "Linux quick on Ryzen 9 9900X. Two balanced warm pairs, new profiles and shared build load. The direct three-way synthetic comparison used a separate window at 1.5 s. Startup timings vary, so the small incremental shifts are inconclusive.",
+  "evidence": ".local/lab-281/results/slides/long-v2",
+  "speed": "8 uploads x 2 pairs, original to v2 visible 61.98 to 55.63 ms and whole 65.15 to 58.88. On a synthetic 2048-slide deck, original / v1 / v2 visible and whole 110.65 / 69.10 / 72.85 ms.",
+  "formats": "9/9 deck openings and one DOCX matched known originals. Concurrent rendering flagged a thumbnail in the 28-slide deck, reproduced exactly on unmodified controls. Contents, search and advancing immediately were correct.",
+  "resources": "Median uploaded RSS at 1.25 s original 56.88 vs v2 56.91 MiB, CPU 67.89 vs 67.60 ms. On the synthetic case live heap original / v1 / v2 32.92 / 27.39 / 27.11 MiB, CPU 154.6 / 130.5 / 123.6 ms."
+}

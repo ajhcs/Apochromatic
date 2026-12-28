@@ -386,6 +386,25 @@ impl PdfWindow {
                     self.menu = None;
                     self.overflow = None;
                 }
+                if let EditMessage::OpenLocal(page, ref id) = message {
+                    let State::Ready(viewer) = &self.state else {
+                        return Task::none();
+                    };
+                    let point = viewer
+                        .edit
+                        .comments
+                        .pages
+                        .get(&page)
+                        .and_then(|entries| entries.iter().find(|e| e.id == *id))
+                        .map(|entry| {
+                            apochromatic_pdf::geometry::Point::new(
+                                0.,
+                                (entry.rect.y0 - 72.).max(0.),
+                            )
+                        });
+                    let jump = self.viewer_update(PdfMessage::GoTo { page, point });
+                    return Task::batch([jump, self.viewer_update(PdfMessage::Editing(message))]);
+                }
                 self.viewer_update(PdfMessage::Editing(message))
             }
             Message::NotesLoaded(notes) => {
@@ -396,9 +415,13 @@ impl PdfWindow {
                 Task::none()
             }
             Message::ShowAnnotation(page, id) => {
+                let commit = self.viewer_update(PdfMessage::Editing(EditMessage::CommitText));
                 let State::Ready(viewer) = &mut self.state else {
-                    return Task::none();
+                    return commit;
                 };
+                if viewer.edit.text.is_some() {
+                    return commit;
+                }
                 let point = viewer.annotation(page, &id).map(|annotation| {
                     apochromatic_pdf::geometry::Point::new(
                         0.0,
@@ -406,7 +429,7 @@ impl PdfWindow {
                     )
                 });
                 viewer.edit.selected = Some((page, id));
-                self.viewer_update(PdfMessage::GoTo { page, point })
+                Task::batch([commit, self.viewer_update(PdfMessage::GoTo { page, point })])
             }
             Message::SignaturesLoaded(signatures) => {
                 self.signatures = signatures;
@@ -663,18 +686,29 @@ impl PdfWindow {
 
     /// How many marks there are to copy, from the notes list.
     fn mark_count(&self) -> usize {
-        (self.notes.iter())
-            .flat_map(|(_, annotations)| annotations)
-            .filter(|annotation| marks::is_mark(annotation))
-            .count()
+        let local = match &self.state {
+            State::Ready(viewer) => viewer.edit.comments.pages.values().map(Vec::len).sum(),
+            _ => 0,
+        };
+        local
+            + (self.notes.iter())
+                .flat_map(|(_, annotations)| annotations)
+                .filter(|annotation| marks::is_mark(annotation))
+                .count()
     }
 
     /// Puts every mark into one message on the clipboard, with the note
     /// being typed.
     pub(super) fn copy_marks(&mut self) -> Task<Message> {
-        if matches!(&self.state, State::Ready(viewer) if viewer.is_marking()) {
+        if let State::Ready(viewer) = &self.state
+            && viewer.edit.awaiting_changes()
+        {
             // Those still on their way would be left out.
-            self.notice = Some(crate::fl!("pages-redact-marking"));
+            self.notice = Some(if viewer.is_marking() {
+                crate::fl!("pages-redact-marking")
+            } else {
+                crate::fl!("markup-copy-pending")
+            });
             return Task::none();
         }
         // Sent to the document first, so what is read back has it.
@@ -682,9 +716,21 @@ impl PdfWindow {
         let State::Ready(viewer) = &self.state else {
             return commit;
         };
+        if viewer.edit.text.is_some() {
+            return commit;
+        }
+        if viewer.edit.awaiting_changes() {
+            return commit.chain(Task::done(Message::CopyAfterEdit));
+        }
+        let revision = (self.save_generation, viewer.edit.comments.revision);
         let file = self.path.file_name().unwrap_or_default();
         let gathered = viewer.gather_marks(file.to_string_lossy().into_owned());
-        Task::batch([commit, Task::perform(gathered, Message::MarksCopied)])
+        Task::batch([
+            commit,
+            Task::perform(gathered, move |result| {
+                Message::MarksCopied(revision, result)
+            }),
+        ])
     }
 
     pub(super) fn markup_toolbar<'a>(&'a self, viewer: &'a PdfViewer) -> Element<'a, Message> {
@@ -744,14 +790,11 @@ impl PdfWindow {
             let editor = text_editor(&edit.content)
                 .id(self.text_editor_id.clone())
                 .on_action(|action| Message::Edit(EditMessage::TextAction(action)));
-            if marks::takes_note(annotation) {
+            if annotation.kind != Kind::FreeText {
                 let card =
-                    notes::mark_position(&viewer.layout, viewer.view, edit.page, annotation.rect);
-                let page = card
-                    .offscreen
-                    .then(|| crate::fl!("markup-notes-page", page = viewer.page_label(edit.page)));
+                    notes::mark_position(&viewer.layout, viewer.view, edit.page, edit.keep_clear);
                 return Some(placed(
-                    note_card(editor, &edit.about, annotation, page),
+                    note_card(editor, viewer, edit, card.offscreen),
                     card.at,
                 ));
             }
@@ -759,7 +802,7 @@ impl PdfWindow {
                 edit.page,
                 apochromatic_pdf::geometry::Point::new(annotation.rect.x0, annotation.rect.y0),
             )?;
-            if annotation.kind == Kind::FreeText {
+            {
                 let face = page_face(annotation.style.font);
                 let font = face.font;
                 let text_color = to_color(annotation.style.text_color);
@@ -842,14 +885,6 @@ impl PdfWindow {
                 );
                 return Some(stack![placed(field.into(), at), placed(text_run_bar(), bar)].into());
             }
-            return Some(placed(
-                note_card(editor, &edit.about, annotation, None),
-                notes::card_position(
-                    viewer,
-                    origin,
-                    crate::pdf::markup::frame(annotation).width() * scale,
-                ),
-            ));
         }
         if let Some(edit) = &viewer.edit.field {
             let field = &edit.field;
@@ -918,10 +953,23 @@ impl PdfWindow {
     }
 
     pub(super) fn notes_view<'a>(&'a self, viewer: &'a PdfViewer) -> Element<'a, Message> {
-        let entries: Vec<Element<'a, Message>> = self
+        let mut pages: Vec<_> = self
             .notes
             .iter()
-            .flat_map(|(page, annotations)| {
+            .map(|(page, annotations)| (*page, annotations, false))
+            .chain(
+                viewer
+                    .edit
+                    .comments
+                    .pages
+                    .iter()
+                    .map(|(&page, annotations)| (page, annotations, true)),
+            )
+            .collect();
+        pages.sort_by_key(|(page, _, _)| *page);
+        let entries: Vec<Element<'a, Message>> = pages
+            .into_iter()
+            .flat_map(|(page, annotations, local)| {
                 annotations
                     .iter()
                     .filter(|annotation| {
@@ -929,7 +977,7 @@ impl PdfWindow {
                             && (!annotation.contents.trim().is_empty()
                                 || matches!(annotation.kind, Kind::Markup { .. } | Kind::Note))
                     })
-                    .map(move |annotation| note_entry(viewer, *page, annotation))
+                    .map(move |annotation| note_entry(viewer, page, annotation, local))
             })
             .collect();
         if entries.is_empty() {

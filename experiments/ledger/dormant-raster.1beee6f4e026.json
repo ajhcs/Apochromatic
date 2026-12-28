@@ -1,0 +1,9 @@
+{
+  "topic": "dormant-raster",
+  "kind": "test",
+  "text": "Independent full-cycle window counts and swap checks for unmodified quick baseline",
+  "at": "2026-12-27T23:27:10.526530+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 32
+}

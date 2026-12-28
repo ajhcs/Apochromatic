@@ -1,0 +1,9 @@
+{
+  "topic": "slides-281",
+  "kind": "test",
+  "text": "Compare all 141 slides under normal renderer concurrency",
+  "at": "2026-12-27T23:52:27.154125+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 32680
+}

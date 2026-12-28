@@ -1,0 +1,12 @@
+{
+  "topic": "integrated-281",
+  "kind": "failed",
+  "text": "Combined build caught an obsolete sidebar call after isolating app-owned comment targets. It was corrected. The next LTO attempt ended with signal 15 while waiting on the job lock, before compilation or ledger write.",
+  "at": "2026-12-28T00:33:50.908618+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "First integrated queue attempt deferred at the host limit, status 75. The subsequent quick, LTO and workspace compiles all stopped with E0425. Retry uses the same guard and an independent test target.",
+  "evidence": "inline",
+  "speed": "unmeasured",
+  "formats": "unmeasured",
+  "resources": "unmeasured"
+}

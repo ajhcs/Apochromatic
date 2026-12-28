@@ -157,6 +157,8 @@ impl Source {
     pub fn reload(&mut self, text: &str) {
         self.editor.reload(text);
         self.text.take();
+        // A later external restore of our old bytes is a new change.
+        self.written = None;
         self.saved = self.editor.revision();
         self.saving = None;
         self.matched = None;

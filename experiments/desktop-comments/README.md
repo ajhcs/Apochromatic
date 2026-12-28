@@ -1,0 +1,64 @@
+# Desktop regression runner
+
+Checks PDF comments, geometry, persistence, privacy, highlights and redaction in any Linux
+build of Apochromatic that supports Comment. It uses a fresh private Xvfb display, its own clipboard, a temporary
+profile per case and a generated 12-page PDF. It opens no user files.
+
+From the repository root, use a new ledger topic or a topic you already opened for this change.
+
+```bash
+python3 -B experiments/lab.py find desktop-regression-runner
+python3 -B experiments/lab.py idea my-comment-check "Do local and embedded comments survive the changes?" --from desktop-regression-runner
+python3 -B experiments/lab.py test my-comment-check "Desktop comment checks" -- \
+  experiments/desktop-comments/run.sh /path/to/Apochromatic
+```
+
+Record the outcome with `python3 -B experiments/lab.py result` and verify it with
+`python3 -B experiments/lab.py check`. Keep raw evidence local.
+
+Results and evidence go to a new `runs/<time>/` folder, or to `--out NEW_DIR`. The full suite takes
+about 7 minutes. `--renderers cpu` halves it. `--only area-outline,redaction` runs named cases, and
+`--only geometry`, `editing` or `formats` runs a group.
+
+## Reading the result
+
+`result.json` has the binary's SHA-256, the renderer actually detected, totals and one row per case
+with its message, measurements (`facts`) and evidence folder. Each folder has screenshots, app
+output, the PDF and the local review. Failures also have a screenshot and `traceback.txt`.
+
+| Status | Meaning | Exit |
+|---|---|---|
+| `pass` | Every expectation held | 0 if all pass |
+| `app_defect` | The app did something observable that contradicts an expectation | 1 |
+| `harness_error` | The runner could not drive or observe the app. Says nothing about the app | 2 |
+| `unsupported` | The build does not react to the Comment shortcut | 2 |
+
+Exit 2 wins over 1. Every run first tests its own detectors, including the real shifted WGPU
+screenshots in `evidence/controls`, which must be rejected. If that fails nothing else runs.
+
+Both renderers are checked against the intended location before they are compared. WGPU runs on llvmpipe, which is software Vulkan and is reported as such.
+
+"Timed out waiting for one comment card" deserves a look at the failure screenshot before blaming
+the app. The detector needs the whole card to lie on the page.
+
+## Dependencies
+
+- Python 3.12 with tkinter, Pillow, NumPy, SciPy, PyMuPDF and pypdf. Set `APOCHECK_PYTHON` to another
+  interpreter if needed. The default is the first `python3` on PATH.
+- `xvfb-run`, `xwininfo`, `xprop`, `libX11`, `libXtst`, and Mesa's `lvp_icd` for WGPU.
+- Optional: `pdftotext` beside the interpreter or on PATH as a third text reader, and `python-job`
+  for the memory guard. Both are used when present.
+- `APOCHECK_SCRATCH` sets the scratch root. Keep it short, because the app's socket path is limited
+  to 107 bytes. The default is `TMPDIR` or `/tmp`.
+
+## Layout
+
+`run.sh` makes the display, `run.py` runs cases and writes results, `apocheck/core.py` drives the
+app, `outline.py` measures marks on screen, `readers.py` reads files independently of the app, and
+`cases/` holds the checks. A new `cases/NAME.py` with a `CASES` list is picked up automatically.
+
+## Not covered
+
+Hardware GPU, Wayland, window managers, Windows, dark theme, scale factors other than 1, other
+languages, rotated, cropped or reordered pages, retry after a locked review file, and private text
+written outside the profile. Toolbar positions assume the English 1060 by 760 window.

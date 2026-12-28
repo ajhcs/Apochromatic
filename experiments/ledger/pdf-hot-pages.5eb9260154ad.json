@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-hot-pages",
+  "kind": "test",
+  "text": "Build lossless packing beyond one neighboring page",
+  "at": "2026-12-27T23:57:44.360340+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 79848
+}

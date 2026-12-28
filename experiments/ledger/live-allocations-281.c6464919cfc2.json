@@ -1,0 +1,9 @@
+{
+  "topic": "live-allocations-281",
+  "kind": "test",
+  "text": "Check the Ubuntu heap profiler against the local signed distribution index without installing",
+  "at": "2026-12-28T00:42:10.944210+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 579
+}

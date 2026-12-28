@@ -1,0 +1,9 @@
+{
+  "topic": "text-rows",
+  "kind": "test",
+  "text": "Confirm all fourteen additional windows exactly match reference pixels including historical variations",
+  "at": "2026-12-28T00:02:05.463457+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 130
+}

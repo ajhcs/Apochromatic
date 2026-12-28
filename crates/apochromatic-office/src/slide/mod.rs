@@ -131,7 +131,7 @@ impl Presentation {
 
     /// The text of the slide's title, if it has one.
     pub fn slide_title(&self, index: usize) -> Option<String> {
-        let text = self.package.text(self.slides.get(index)?)?;
+        let text = self.package.peek_text(self.slides.get(index)?)?;
         let document = package::parse(&text)?;
         let tree = child(child(document.root_element(), "cSld")?, "spTree")?;
         let title = tree.descendants().find(|node| {

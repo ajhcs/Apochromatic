@@ -1,0 +1,9 @@
+{
+  "topic": "catalog-layout-281",
+  "kind": "test",
+  "text": "Measure resident pages by locale for settings worker control and compact catalogs",
+  "at": "2026-12-27T23:54:24.669783+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 4396
+}

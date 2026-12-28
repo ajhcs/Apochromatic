@@ -30,7 +30,7 @@ More than 140 file extensions, read by the app itself. No Office, no browser eng
 
 | Kind | Formats | What you can do |
 | --- | --- | --- |
-| **PDF** | `pdf` | View, search, mark up, sign, redact, arrange pages, export |
+| **PDF** | `pdf` | View, search, [comment locally or in the PDF](docs/GUIDE.md#comment-on-a-pdf), mark up, sign, redact, arrange pages, export |
 | **Presentations** | PowerPoint `pptx` `pptm` `ppsx` `ppsm` `potx` `potm`<br>Keynote `key` | View, search, print, export |
 | **Documents** | Word `docx` `docm` `dotx` `dotm`<br>Pages `pages` | View, search, print, export |
 | **Spreadsheets** | Excel `xlsx` `xlsm` `xltx` `xltm` `xlsb` `xls`<br>Numbers `numbers`<br>Delimited text `csv` `tsv` `tab` | View, search, export as CSV |

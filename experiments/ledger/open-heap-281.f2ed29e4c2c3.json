@@ -1,0 +1,12 @@
+{
+  "topic": "open-heap-281",
+  "kind": "mixed",
+  "text": "The first window keeps live contents as well as free heap. A diagnostic trim helps most on presentations. Follow with a measured, one-time trim after first display.",
+  "at": "2026-12-28T00:17:49.990478+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "First probe expected a picture event for text. Corrected to presented frame, checked all 19. Diagnostic instrumentation only.",
+  "evidence": "inline",
+  "speed": "unmeasured",
+  "formats": "Linux 2.8.0 CPU, 15 uploads plus a PDF, JPEG, CSV and welcome. 19/19 viewports identical before and after trim.",
+  "resources": "Median upload RSS 53.91 to 48.45 MiB, median live glibc 17.20 MiB. Single trim CPU under 0.3 ms per case. RSS includes shared memory."
+}

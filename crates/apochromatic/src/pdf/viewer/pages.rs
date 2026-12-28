@@ -114,8 +114,27 @@ impl PdfViewer {
         self.selected_pages = (0..self.page_count()).collect();
     }
 
+    fn page_edit_blocked(&mut self) -> bool {
+        let notice = if self.edit.has_draft() {
+            crate::fl!("markup-finish-comment")
+        } else if self.edit.pages_pending || self.edit.comments.busy() {
+            crate::fl!("image-mark-up-wait")
+        } else {
+            return false;
+        };
+        self.requests.push(Request::Notice(notice));
+        true
+    }
+
     /// Records a page change and makes it.
     pub fn change_pages(&mut self, change: PageChange) -> Task<PdfMessage> {
+        if self.edit.rotating && matches!(change, PageChange::Rotated { .. }) {
+            self.edit.page_queue.push_back(change);
+            return Task::none();
+        }
+        if self.page_edit_blocked() {
+            return Task::none();
+        }
         let select = match &change {
             PageChange::Rotated { pages, .. } | PageChange::Cropped { pages, .. } => {
                 Some(pages.clone())
@@ -123,7 +142,7 @@ impl PdfViewer {
             _ => None,
         };
         let edit = change.forward();
-        self.edit.history.record(Change::Pages(change));
+        self.edit.history.record(Change::Pages(change, None));
         self.send_pages(edit, Some(Stack::Done), select)
     }
 
@@ -151,6 +170,9 @@ impl PdfViewer {
     /// Moves `moving` to the gap before page `to` (`page_count` for the
     /// end).
     pub fn move_pages(&mut self, moving: &[usize], to: usize) -> Task<PdfMessage> {
+        if self.page_edit_blocked() {
+            return Task::none();
+        }
         let order = pages::moved_order(self.page_count(), moving, to);
         if pages::is_identity(&order) {
             return Task::none();
@@ -164,7 +186,7 @@ impl PdfViewer {
         select.sort_unstable();
         self.edit
             .history
-            .record(Change::Pages(PageChange::Reordered(order.clone())));
+            .record(Change::Pages(PageChange::Reordered(order.clone()), None));
         self.send_pages(PageEdit::Reorder(order), Some(Stack::Done), Some(select))
     }
 
@@ -200,6 +222,28 @@ impl PdfViewer {
         })
     }
 
+    /// The last file goes in first so every insertion uses the same index.
+    /// Wait for each remap before recording the next page change.
+    pub fn insert_documents(&mut self, at: usize, documents: Vec<Vec<u8>>) -> Task<PdfMessage> {
+        if self.page_edit_blocked() {
+            return Task::none();
+        }
+        let mut files = documents.into_iter().rev();
+        let Some(first) = files.next() else {
+            return Task::none();
+        };
+        let at = at.min(self.page_count());
+        self.edit
+            .page_queue
+            .extend(files.map(|bytes| PageChange::Inserted {
+                at,
+                count: 0,
+                source: Insertion::Document(Arc::new(bytes)),
+                removed: None,
+            }));
+        self.insert_document(at, Arc::new(first))
+    }
+
     /// Crops to the rectangular selection: every selected page when the
     /// selection's page is one of them, otherwise that page.
     pub fn crop_to_area(&mut self) -> Task<PdfMessage> {
@@ -224,6 +268,9 @@ impl PdfViewer {
     /// Applies every redaction mark for good. The history is cleared: what
     /// was removed cannot come back.
     pub fn apply_redactions(&mut self) -> Task<PdfMessage> {
+        if self.page_edit_blocked() {
+            return Task::none();
+        }
         self.edit.history.clear();
         self.send_pages(PageEdit::ApplyRedactions, None, None)
     }
@@ -242,6 +289,10 @@ impl PdfViewer {
         // may have other numbers by then.
         self.drop_marks();
         self.selection = None;
+        // An untouched composer still refers to the old page numbers.
+        self.edit.text = None;
+        self.edit.pages_pending = true;
+        self.edit.rotating = matches!(edit, PageEdit::Rotate { .. });
         let receiver = self.handle.pages(edit.clone());
         let sent = PagesSent {
             edit,
@@ -263,9 +314,12 @@ impl PdfViewer {
         sent: PagesSent,
         result: Result<Restructured, String>,
     ) -> Task<PdfMessage> {
+        self.edit.pages_pending = false;
+        self.edit.rotating = false;
         let restructured = match result {
             Ok(restructured) => restructured,
             Err(error) => {
+                self.edit.page_queue.clear();
                 if let Some(stack) = sent.stack {
                     self.edit.history.discard(stack);
                 }
@@ -276,9 +330,13 @@ impl PdfViewer {
                 return Task::none();
             }
         };
-        if let Some(stack) = sent.stack {
-            self.edit.history.page_outcome(stack, &restructured.outcome);
-        }
+        let restore_review = sent.stack.and_then(|stack| {
+            self.edit.history.page_outcome(
+                stack,
+                &restructured.outcome,
+                self.edit.comments.entries(),
+            )
+        });
         if let PageOutcome::Redacted(count) = restructured.outcome {
             self.requests.push(Request::Notice(match count {
                 0 => crate::fl!("pages-no-redactions"),
@@ -290,6 +348,14 @@ impl PdfViewer {
         let slots = slots(&sent.edit, &restructured.outcome, count);
         let changed: HashSet<usize> = changed(&sent.edit, count).into_iter().collect();
         let new_of = self.remap(&slots, &changed);
+        if !matches!(sent.edit, PageEdit::ApplyRedactions) {
+            self.edit.comments.restructure(
+                &sent.edit,
+                &new_of,
+                &self.info.page_sizes,
+                restore_review,
+            );
+        }
         self.info = restructured.info;
         let mut follow = sent
             .select
@@ -341,7 +407,12 @@ impl PdfViewer {
         } else {
             self.start_search(self.search.query.clone())
         };
-        Task::batch([follow, search, self.schedule()])
+        let next = self
+            .edit
+            .page_queue
+            .pop_front()
+            .map_or_else(Task::none, |change| self.change_pages(change));
+        Task::batch([follow, search, self.schedule(), next])
     }
 
     /// Takes back the marks that still wait for text, and says so.
@@ -475,8 +546,6 @@ mod tests {
 
     #[test]
     fn marks_that_wait_do_not_land_on_other_pages() {
-        let mut viewer = reader(&[PROSE, PROSE, PROSE]);
-        let missing = viewer.texts.remove(&2);
         let redact = || PdfMessage::Editing(EditMessage::SetTool(Tool::Redact));
         let notices = |viewer: &mut PdfViewer| {
             let requests = viewer.take_requests();
@@ -485,6 +554,8 @@ mod tests {
         };
         // Asked for before the edit was sent, and before it was made.
         for sent in [false, true] {
+            let mut viewer = reader(&[PROSE, PROSE, PROSE]);
+            let missing = viewer.texts.remove(&2);
             viewer.select_all();
             let _ = viewer.update(redact());
             assert!(viewer.is_marking());
@@ -495,9 +566,16 @@ mod tests {
             }
             assert_eq!(notices(&mut viewer), 1);
             assert_eq!(viewer.selection, None);
-            let _ = viewer.update(PdfMessage::TextReady(2, missing.clone()));
+            let _ = viewer.update(PdfMessage::TextReady(2, missing));
             assert!(!viewer.edit.history.can_undo());
-            viewer.texts.remove(&2);
+            if !sent {
+                // A second redaction must wait for the new page mapping.
+                viewer.select_all();
+                let _ = viewer.update(redact());
+                assert!(!viewer.is_marking() && !viewer.edit.history.can_undo());
+                let _ = viewer.rotate_pages(1);
+                assert!(viewer.edit.page_queue.is_empty());
+            }
         }
     }
 }

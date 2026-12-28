@@ -1,0 +1,12 @@
+{
+  "topic": "search-scan-cache-281",
+  "kind": "keep",
+  "text": "Reuse but do not retain search-only pages on long, non-prefetching documents. This preserves the reader's cache and reduced resting RSS in all four pairs.",
+  "at": "2026-12-28T00:12:07.277868+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "Linux quick builds, two paired runs per PDF, reversed order. One Unicode pair overlapped builds. Worker checks 5/5. Shell exited 2 after successful build, then verified executable hashes and visible windows.",
+  "evidence": ".local/lab-281/results/search/cache-methods.md",
+  "speed": "Warm open Unicode 57.9 to 59.1 ms, NASA 84.5 to 82.9 ms. Repeat search 1384 to 1318 and 170 to 171 ms. Navigation CPU 146 to 141 and 211 to 212 ms.",
+  "formats": "Two PDFs (1243 and 200 pages). Five result labels and returned-page pixels matched for each. Prefetching decks and short documents keep their prior path.",
+  "resources": "Resting RSS after 5.5 s Unicode 98.1 to 89.4 MiB, NASA 132.4 to 129.0. Peaks 109.0 to 103.4 and 132.4 to 129.0. Repeated-query CPU 2378 to 2266 and 220 to 225 ms."
+}

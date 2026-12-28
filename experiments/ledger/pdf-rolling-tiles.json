@@ -1,0 +1,8 @@
+{
+  "topic": "pdf-rolling-tiles",
+  "kind": "idea",
+  "text": "Can a screen-sized working set and prompt release of off-view text keep a long read near 100 MiB, without losing zoom stand-ins, annotation or selection behavior?",
+  "at": "2026-12-27T23:07:01.991015+00:00",
+  "rev": "a8a1ce1239a8",
+  "parent": "rest-pages-tiles"
+}

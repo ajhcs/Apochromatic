@@ -447,7 +447,7 @@ fn shape_run_cached(
         default_attrs: AttrsOwned::new(&attrs_list.defaults()),
         attrs_spans: Vec::new(),
     };
-    for (attrs_range, attrs) in attrs_list.spans.overlapping(&run_range) {
+    for (attrs_range, attrs) in attrs_list.span_map().overlapping(&run_range) {
         if attrs == &key.default_attrs {
             // Skip if attrs matches default attrs
             continue;

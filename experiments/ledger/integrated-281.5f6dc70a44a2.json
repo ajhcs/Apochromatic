@@ -1,0 +1,9 @@
+{
+  "topic": "integrated-281",
+  "kind": "test",
+  "text": "Freeze the combined sources after resolving the remaining annotation method call",
+  "at": "2026-12-28T00:28:31.719962+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 279
+}

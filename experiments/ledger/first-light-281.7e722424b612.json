@@ -1,0 +1,9 @@
+{
+  "topic": "first-light-281",
+  "kind": "test",
+  "text": "First write waits for delayed data sync on immediate exit and reports write failures identically",
+  "at": "2026-12-27T23:28:18.662645+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 2971
+}

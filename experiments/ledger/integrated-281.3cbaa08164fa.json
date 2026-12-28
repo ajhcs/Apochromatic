@@ -1,0 +1,9 @@
+{
+  "topic": "integrated-281",
+  "kind": "test",
+  "text": "Validate Linux desktop entries with the Ubuntu validator in private scratch, without installation",
+  "at": "2026-12-28T00:36:57.854907+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 652
+}

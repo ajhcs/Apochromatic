@@ -156,12 +156,24 @@ impl Package {
 
     /// An XML part, kept once read: masters are used by every slide.
     pub fn text(&self, part: &str) -> Option<Arc<str>> {
+        self.read_text(part, true)
+    }
+
+    /// Use an already loaded part if possible. Reading titles should not
+    /// keep the expanded XML of every slide for the lifetime of the deck.
+    pub fn peek_text(&self, part: &str) -> Option<Arc<str>> {
+        self.read_text(part, false)
+    }
+
+    fn read_text(&self, part: &str, keep: bool) -> Option<Arc<str>> {
         let key = normalize(part);
         if let Some(found) = lock(&self.texts).get(&key) {
             return found.clone();
         }
         let text = self.bytes(part).map(|bytes| decode_text(&bytes));
-        lock(&self.texts).insert(key, text.clone());
+        if keep {
+            lock(&self.texts).insert(key, text.clone());
+        }
         text
     }
 
@@ -460,6 +472,17 @@ mod tests {
             zip.write_all(text.as_bytes()).unwrap();
         }
         zip.finish().unwrap().into_inner()
+    }
+
+    #[test]
+    fn peeking_reuses_loaded_parts_without_retaining_new_ones() {
+        let package = Package::open(package_of("unused")).unwrap();
+        let part = "ppt/presentation.xml";
+        assert_eq!(package.peek_text(part).as_deref(), Some("<p/>"));
+        assert!(lock(&package.texts).is_empty());
+        let held = package.text(part).unwrap();
+        assert!(Arc::ptr_eq(&held, &package.peek_text(part).unwrap()));
+        assert_eq!(lock(&package.expanded).len(), 1);
     }
 
     #[test]

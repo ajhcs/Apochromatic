@@ -1,0 +1,8 @@
+{
+  "topic": "slides-display-281",
+  "kind": "idea",
+  "text": "Can the worker retain only the deck slides it needs while the thumbnails and cached pages stay visually identical and backward navigation remains fast?",
+  "at": "2026-12-27T23:20:58.062618+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "parent": "slides-walk-281"
+}

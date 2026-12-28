@@ -682,11 +682,13 @@ impl Buffer {
         alignment: Option<Align>,
     ) {
         self.lines.clear();
+        // Apochromatic: share the defaults across all unstyled lines.
+        let defaults = AttrsList::new(attrs);
         for (range, ending) in LineIter::new(text) {
             self.lines.push(BufferLine::new(
                 &text[range],
                 ending,
-                AttrsList::new(attrs),
+                defaults.clone(),
                 shaping,
             ));
         }
@@ -699,12 +701,8 @@ impl Buffer {
             .unwrap_or_default()
             != LineEnding::None
         {
-            self.lines.push(BufferLine::new(
-                "",
-                LineEnding::None,
-                AttrsList::new(attrs),
-                shaping,
-            ));
+            self.lines
+                .push(BufferLine::new("", LineEnding::None, defaults, shaping));
         }
 
         if alignment.is_some() {

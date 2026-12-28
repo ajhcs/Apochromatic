@@ -287,6 +287,20 @@ impl Reduce {
     };
 }
 
+/// One stop in Find. Keep a single highlight inline, with extra rectangles
+/// only for matches that span lines or text runs.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SearchHit {
+    pub first: Rect,
+    pub rest: Box<[Rect]>,
+}
+
+impl SearchHit {
+    pub fn rectangles(&self) -> impl Iterator<Item = Rect> + '_ {
+        std::iter::once(self.first).chain(self.rest.iter().copied())
+    }
+}
+
 /// A parsed page, safe to share with render threads.
 pub trait PageDisplay: Send + Sync {
     /// Page bounds in points; the origin is the page's top-left.
@@ -294,8 +308,19 @@ pub trait PageDisplay: Send + Sync {
     /// Renders `area` of the page at `scale` device pixels per point.
     fn render(&self, scale: f32, area: PixelRect) -> Result<Bitmap>;
     fn text(&self) -> Result<TextLayout>;
-    /// Every match of `needle`, ignoring case, in reading order.
+    /// All highlighted quads in reading order, ignoring case.
     fn search(&self, needle: &str) -> Result<Vec<Quad>>;
+    /// Group the highlights of each occurrence for navigation.
+    fn search_hits(&self, needle: &str) -> Result<Vec<SearchHit>> {
+        Ok(self
+            .search(needle)?
+            .into_iter()
+            .map(|quad| SearchHit {
+                first: quad.bounds(),
+                rest: Box::default(),
+            })
+            .collect())
+    }
 }
 
 /// An RGBA image, 8 bits per channel, not premultiplied.

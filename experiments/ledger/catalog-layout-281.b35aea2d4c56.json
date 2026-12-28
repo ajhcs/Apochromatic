@@ -1,0 +1,9 @@
+{
+  "topic": "catalog-layout-281",
+  "kind": "test",
+  "text": "Check formatting on each source touched in the catalog and first-save patches",
+  "at": "2026-12-27T23:55:59.630887+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 33
+}

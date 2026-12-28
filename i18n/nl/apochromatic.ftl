@@ -57,7 +57,29 @@ markup-notation-circle = Cirkel
 markup-notation-box = Kader
 markup-tool-shapes = Vormen
 markup-tool-text-box = Tekstvak
-markup-tool-note = Notitie
+markup-tool-note = Opmerking
+markup-comments-help = Klik om vast te zetten, sleep om een gebied te kiezen of selecteer eerst tekst.
+markup-comments-place = Waar sla je opmerkingen op?
+markup-comments-local = Lokaal bestand
+markup-comments-local-help = De pdf blijft intact. Open hem hier weer.
+markup-comments-pdf = In de pdf
+markup-comments-pdf-help = Iedereen met de pdf kan ze lezen.
+markup-review-failed = Lokale opmerkingen konden niet worden gebruikt. { $error }
+markup-finish-comment = Sla eerst je opmerking op of annuleer deze.
+pdf-close-unsaved = Sluiten zonder de wijzigingen op te slaan?
+markup-copy-combined = Kopieer pdf-annotaties en lokale opmerkingen
+markup-copy-pending = De annotaties zijn gewijzigd. Probeer ze straks opnieuw te kopiëren.
+markup-review-unsaved = De pdf is opgeslagen, maar het bestand met opmerkingen kon niet worden bijgewerkt. Probeer het vóór het sluiten opnieuw om toegang te houden tot je lokale opmerkingen.
+markup-retry = Opnieuw proberen
+pages-local-copy = Pagina’s gekopieerd. Lokale opmerkingen blijven gekoppeld aan de oorspronkelijke pdf.
+markup-copy-marks = Kopieer annotaties
+markup-marks-copied = { $count ->
+    [one] { $count } annotatie gekopieerd
+   *[other] { $count } annotaties gekopieerd
+}
+markup-no-marks = Er zijn geen annotaties om te kopiëren
+markup-marks-failed = De annotaties konden niet worden gelezen
+pages-redact-marking = De geselecteerde tekst wordt nog gemarkeerd. Probeer het zo opnieuw.
 # Opens the menu of saved signatures (a verb).
 markup-tool-sign = Ondertekenen
 # A verb: the tool that marks areas to black out.
@@ -116,7 +138,7 @@ markup-kind-shape = Vorm
 # Tooltips on a note being edited.
 markup-note-delete = Notitie verwijderen
 markup-note-done = Gereed
-markup-note-placeholder = Typ een notitie
+markup-note-placeholder = Voeg een opmerking toe…
 markup-notes-empty = Geen markeringen of notities
 markup-notes-empty-hint = Markeringen, notities en tekstvakken verschijnen hier.
 # Above each entry in the notes sidebar; $page is the page's label, such as 3 or iv.

@@ -1,0 +1,12 @@
+{
+  "topic": "slides-281",
+  "kind": "keep",
+  "text": "The early window work dominates the typical deck. Large XML-heavy decks have a distinct delay after the first window, addressed by the smaller title deferral.",
+  "at": "2026-12-28T00:05:35.554298+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "Linux quick a8a1ce1, slides-v1 and slides-v2. Cross-check timestamps against phases.py and startup-stages/stages.csv. Original median event loop to settings read was 30.7 ms in a second series. One original run reached 544 ms there.",
+  "evidence": ".local/lab-281/results/slides/startup-stages/stages.csv",
+  "speed": "Across individual launches of 8 files x 2 reps, original median first frame took 63% of time to visible content. Event loop to settings read was 18.75 ms. On 28 slides post-frame to first content was 55.80 to 15.25 ms with title deferral.",
+  "formats": "All 72 launch traces across two series parsed and matched their frame timestamps. Extra opening checks with concurrent workers showed pre-existing variation.",
+  "resources": "Per-file RSS and CPU remain as reported above. Timings are wall intervals and may include waiting for other work."
+}

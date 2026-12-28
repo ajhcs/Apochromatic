@@ -65,7 +65,29 @@ markup-notation-circle = वृत्त
 markup-notation-box = बॉक्स
 markup-tool-shapes = आकृतियाँ
 markup-tool-text-box = टेक्स्ट बॉक्स
-markup-tool-note = नोट
+markup-tool-note = टिप्पणी करें
+markup-comments-help = पिन करने के लिए क्लिक करें, हिस्सा चुनने के लिए खींचें या पहले टेक्स्ट चुनें।
+markup-comments-place = टिप्पणियाँ कहाँ सहेजें?
+markup-comments-local = स्थानीय फ़ाइल
+markup-comments-local-help = PDF नहीं बदलेगी। इसे यहीं दोबारा खोलें।
+markup-comments-pdf = PDF में
+markup-comments-pdf-help = जिसके पास PDF है, वह इन्हें पढ़ सकता है।
+markup-review-failed = स्थानीय टिप्पणियों का उपयोग नहीं हो सका। { $error }
+markup-finish-comment = पहले अपनी टिप्पणी सहेजें या रद्द करें।
+pdf-close-unsaved = बदलाव सहेजे बिना बंद करें?
+markup-copy-combined = PDF के निशान और स्थानीय टिप्पणियाँ कॉपी करें
+markup-copy-pending = निशान बदल गए हैं। थोड़ी देर में फिर से कॉपी करके देखें।
+markup-review-unsaved = PDF सहेज ली गई है, लेकिन टिप्पणियों की फ़ाइल अपडेट नहीं हो सकी। स्थानीय टिप्पणियाँ बाद में भी उपलब्ध रहें, इसके लिए बंद करने से पहले फिर से कोशिश करें।
+markup-retry = फिर से कोशिश करें
+pages-local-copy = पेज कॉपी हो गए हैं। उनकी स्थानीय टिप्पणियाँ मूल PDF से ही जुड़ी रहेंगी।
+markup-copy-marks = निशान कॉपी करें
+markup-marks-copied = { $count ->
+    [one] { $count } निशान कॉपी किया गया
+   *[other] { $count } निशान कॉपी किए गए
+}
+markup-no-marks = कॉपी करने के लिए कोई निशान नहीं है
+markup-marks-failed = निशान पढ़े नहीं जा सके
+pages-redact-marking = चुने हुए टेक्स्ट पर अभी निशान लगाए जा रहे हैं। थोड़ी देर में फिर से कोशिश करें।
 # Opens the menu of saved signatures (a verb).
 markup-tool-sign = हस्ताक्षर करें
 # A verb: the tool that marks areas to black out.
@@ -124,7 +146,7 @@ markup-kind-shape = आकृति
 # Tooltips on a note being edited.
 markup-note-delete = नोट हटाएँ
 markup-note-done = हो गया
-markup-note-placeholder = नोट लिखें
+markup-note-placeholder = टिप्पणी जोड़ें…
 markup-notes-empty = कोई हाइलाइट या नोट नहीं
 markup-notes-empty-hint = हाइलाइट, नोट और टेक्स्ट बॉक्स यहाँ दिखाई देते हैं।
 # Above each entry in the notes sidebar; $page is the page's label, such as 3 or iv.

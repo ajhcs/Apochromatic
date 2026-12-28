@@ -1,0 +1,9 @@
+{
+  "topic": "integrated-281",
+  "kind": "test",
+  "text": "Verify the integrated checkout with a clean target and the source-checked PDF corpus",
+  "at": "2026-12-28T00:13:29.493256+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 101,
+  "elapsed_ms": 852799
+}

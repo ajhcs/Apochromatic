@@ -1,0 +1,12 @@
+{
+  "topic": "pdf-hot-pages",
+  "kind": "drop",
+  "text": "Keep two neighboring pages ready. One saved less than 1 MiB of active RSS on the target read. The optional 16-display trial was withdrawn before compiling so other builds could use the queue. No claim for the worker change.",
+  "at": "2026-12-28T00:22:07.082878+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "1060x760 Xvfb, 600 keys at 100 ms, mmap 1 MiB and trim at 6 s. Two 60 Down and 60 Up cycles at 50 ms. Both queued worker commands exited 143 on releasing the waiting helpers. Kept source matches the tested two-page patch.",
+  "evidence": "inline",
+  "speed": "Two neighbors vs one opened in 42/57 ms and sharp at 46/61. Median key to sharp was 8.40/8.26 ms. For 120 returns the medians were 5.55/5.40 ms. Single shared-host pairs.",
+  "formats": "Unicode 17, 600 Page Downs and zoom. Both matched the original four captures. All 120 immediate reverse frames were sharp and no keys missed a sharp frame in the rapid trial. The worker proposal remains untested.",
+  "resources": "Two vs one median active RSS 115.86/114.95 MiB, peak 120.55/120.58, idle after trim 86.27/87.38, CPU 9.57/9.39 s. Deep reverse active 117.98/113.13. Mask estimates were small relative to complexity."
+}

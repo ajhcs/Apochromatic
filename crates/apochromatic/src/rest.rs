@@ -8,6 +8,9 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+pub mod heap;
+
 /// How long after the window closes: threads of the document still end, and
 /// whoever opens the next one at once has everything ready.
 const SOON: Duration = Duration::from_secs(2);
@@ -44,6 +47,8 @@ pub fn begin() {
                 return;
             }
             release();
+            #[cfg(all(target_os = "linux", target_env = "gnu"))]
+            heap::trim_now();
             #[cfg(windows)]
             {
                 compact();

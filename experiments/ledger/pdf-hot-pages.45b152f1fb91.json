@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-hot-pages",
+  "kind": "test",
+  "text": "One-page neighbor, 600 turns with 1 MiB and timed trim",
+  "at": "2026-12-27T23:59:15.092217+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 79364
+}

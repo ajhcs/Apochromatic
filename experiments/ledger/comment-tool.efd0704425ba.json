@@ -1,0 +1,9 @@
+{
+  "topic": "comment-tool",
+  "kind": "test",
+  "text": "Simulate a review refresh conflict after the PDF save and inspect its recovery actions",
+  "at": "2026-12-28T00:19:52.977060+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 1,
+  "elapsed_ms": 21050
+}

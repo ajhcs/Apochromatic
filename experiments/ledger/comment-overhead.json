@@ -1,0 +1,8 @@
+{
+  "topic": "comment-overhead",
+  "kind": "idea",
+  "text": "How much does the local comment workflow cost in a real PDF window? Check from Save to visible durable file, clipboard turnaround, CPU time, retained RSS and exact reopening on generated data.",
+  "at": "2026-12-28T00:31:12.721798+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "parent": "comment-tool"
+}
