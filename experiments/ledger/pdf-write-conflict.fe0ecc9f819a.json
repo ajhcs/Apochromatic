@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-write-conflict",
+  "kind": "test",
+  "text": "Earlier 66e9a706 control, same failed PDF save then close with and without replacement on both renderers",
+  "at": "2026-12-28T13:40:55.023770+00:00",
+  "rev": "e6c6614ec719",
+  "exit": 1,
+  "elapsed_ms": 21440
+}

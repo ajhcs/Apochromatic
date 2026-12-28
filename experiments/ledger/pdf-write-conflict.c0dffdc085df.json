@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-write-conflict",
+  "kind": "test",
+  "text": "Replacement during a paused but successful autosave on 7334e329, CPU and software WGPU",
+  "at": "2026-12-28T13:41:50.767796+00:00",
+  "rev": "e6c6614ec719",
+  "exit": 1,
+  "elapsed_ms": 10065
+}

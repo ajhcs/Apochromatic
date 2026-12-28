@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-write-conflict",
+  "kind": "test",
+  "text": "With runner self-tests included, compare failed save then close with and without replacement on both renderers, 7334e329",
+  "at": "2026-12-28T13:40:41.104690+00:00",
+  "rev": "e6c6614ec719",
+  "exit": 1,
+  "elapsed_ms": 17813
+}
