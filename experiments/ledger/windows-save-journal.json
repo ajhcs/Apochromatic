@@ -1,0 +1,8 @@
+{
+  "topic": "windows-save-journal",
+  "kind": "idea",
+  "text": "A note on disk per exchange lets the next start or open finish or undo a save that a crash cut off on Windows",
+  "at": "2026-12-28T21:56:00.643946+00:00",
+  "rev": "2f7892f69b03-dirty",
+  "parent": "windows-recovery-checks"
+}

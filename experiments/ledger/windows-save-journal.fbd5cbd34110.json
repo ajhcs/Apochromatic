@@ -1,0 +1,12 @@
+{
+  "topic": "windows-save-journal",
+  "kind": "keep",
+  "text": "A note per save, held open by the saver, let every killed save be finished or undone. Untested: real power cuts, FAT, network drives, OneDrive",
+  "at": "2026-12-28T22:18:18.715737+00:00",
+  "rev": "abf0b1e30e07-dirty",
+  "tests": "Child killed at 28 steps of saves (7 left no PDF under its name) and 34 of recoveries, all recovered; with recovery off the tests fail; 5000 races 0 lost",
+  "evidence": "inline",
+  "speed": "Median save 11.3 to 14.5 ms for 100 KB, 104.8 to 107.0 ms for 24 MB; looking with none left 0.03 to 0.2 ms",
+  "formats": "unmeasured",
+  "resources": "unmeasured"
+}

@@ -1,0 +1,9 @@
+{
+  "topic": "windows-save-journal",
+  "kind": "test",
+  "text": "Saves and recoveries cut off at every step by killing a child, with recovery",
+  "at": "2026-12-28T21:56:07.119392+00:00",
+  "rev": "2f7892f69b03-dirty",
+  "exit": 0,
+  "elapsed_ms": 6206
+}

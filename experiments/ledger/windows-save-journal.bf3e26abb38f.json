@@ -1,0 +1,9 @@
+{
+  "topic": "windows-save-journal",
+  "kind": "test",
+  "text": "Cost of a save with and without a note, nothing else running",
+  "at": "2026-12-28T22:02:49.654001+00:00",
+  "rev": "abf0b1e30e07-dirty",
+  "exit": 0,
+  "elapsed_ms": 91932
+}

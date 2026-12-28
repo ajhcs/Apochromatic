@@ -1,0 +1,9 @@
+{
+  "topic": "windows-save-journal",
+  "kind": "test",
+  "text": "5000 races of a save with a rename by another program, with notes",
+  "at": "2026-12-28T21:56:36.258435+00:00",
+  "rev": "2f7892f69b03-dirty",
+  "exit": 0,
+  "elapsed_ms": 167152
+}

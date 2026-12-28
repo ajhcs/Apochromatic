@@ -1,0 +1,9 @@
+{
+  "topic": "windows-save-journal",
+  "kind": "test",
+  "text": "Opening a PDF that lost its name in a cut-off save",
+  "at": "2026-12-28T22:00:18.538348+00:00",
+  "rev": "2f7892f69b03-dirty",
+  "exit": 0,
+  "elapsed_ms": 50548
+}
