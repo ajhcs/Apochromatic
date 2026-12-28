@@ -1,0 +1,9 @@
+{
+  "topic": "comment-save-wait",
+  "kind": "test",
+  "text": "Save cases on the reviewed binary, WGPU",
+  "at": "2026-12-28T07:57:39.348052+00:00",
+  "rev": "4a375244de49",
+  "exit": 1,
+  "elapsed_ms": 101292
+}

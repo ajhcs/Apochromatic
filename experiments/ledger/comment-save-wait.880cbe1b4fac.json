@@ -1,0 +1,9 @@
+{
+  "topic": "comment-save-wait",
+  "kind": "test",
+  "text": "Release build save-wait-lto",
+  "at": "2026-12-28T07:40:23.520988+00:00",
+  "rev": "4a375244de49",
+  "exit": 0,
+  "elapsed_ms": 241265
+}
