@@ -428,8 +428,8 @@ pub struct Restructured {
 /// Writes a saved document's bytes to its file.
 pub type Writer = Box<dyn FnOnce(&[u8]) -> std::result::Result<(), String> + Send>;
 
-/// Whether the file is still as the [`Writer`] left it.
-pub type Confirm = Box<dyn FnOnce() -> bool + Send>;
+/// Fails unless the file is still as the [`Writer`] left it.
+pub type Confirm = Box<dyn FnOnce() -> std::result::Result<(), String> + Send>;
 
 /// Annotations of every page that has any.
 pub type DocumentAnnotations = Vec<(usize, Vec<Annotation>)>;
@@ -619,12 +619,12 @@ impl DocumentHandle {
     /// document goes on from a private copy of them, for later saves to
     /// build on.
     pub fn save(&self, write: Writer) -> oneshot::Receiver<Result<()>> {
-        self.save_confirmed(write, Box::new(|| true))
+        self.save_confirmed(write, Box::new(|| Ok(())))
     }
 
     /// Like `save`, for a file other programs may replace: `confirm` is
-    /// asked right after. If it is another version by
-    /// then, the save failed and the edits wait as after a failed write.
+    /// asked right after. If it is another version by then, or nobody can
+    /// tell, the save failed and the edits wait as after a failed write.
     pub fn save_confirmed(&self, write: Writer, confirm: Confirm) -> oneshot::Receiver<Result<()>> {
         self.request(|sender| Request::Save(write, confirm, sender))
     }
@@ -990,10 +990,7 @@ impl DocumentThread {
             self.unwritten = Some(bytes);
             return Err(error);
         }
-        let written = write(&bytes).and_then(|()| {
-            let same = confirm();
-            same.then_some(()).ok_or("the file was replaced".into())
-        });
+        let written = write(&bytes).and_then(|()| confirm());
         self.unwritten = written.is_err().then_some(bytes);
         written.map_err(Error::Write)
     }

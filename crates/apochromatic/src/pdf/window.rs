@@ -1077,7 +1077,10 @@ impl PdfWindow {
         let original = Arc::clone(&self.original);
         let confirm = {
             let (path, original) = (path.clone(), Arc::clone(&original));
-            move || lock(&original).check(&path).is_ok()
+            move || {
+                let same = lock(&original).check(&path);
+                same.map_err(|error| error.to_string())
+            }
         };
         let write = {
             let original = Arc::clone(&original);

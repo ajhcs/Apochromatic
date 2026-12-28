@@ -569,7 +569,12 @@ fn a_version_saved_over_ours_leaves_the_edits_for_a_copy() {
         std::fs::remove_file(&theirs.0).unwrap();
         std::fs::write(&theirs.0, &theirs.1).map_err(|error| error.to_string())
     });
-    assert!(flatten(block_on(handle.save_confirmed(write, Box::new(|| false)))).is_err());
+    assert!(
+        flatten(block_on(
+            handle.save_confirmed(write, Box::new(|| Err("replaced".into())))
+        ))
+        .is_err()
+    );
     // Later edits build on ours, not on theirs.
     flatten(block_on(handle.edit(0, Edit::Add(note("later"), None)))).unwrap();
     flatten(block_on(handle.save_copy(write_to(&copy)))).unwrap();
@@ -769,6 +774,53 @@ fn a_version_replaced_or_renamed_before_the_first_edit_still_takes_it() {
         let copy = MupdfEngine.open(&copy).unwrap();
         assert_eq!(copy.page_count().unwrap(), 3);
     }
+}
+
+/// Only Windows lets a program keep others out of a file.
+#[cfg(windows)]
+#[test]
+fn a_file_held_right_after_the_write_is_not_called_replaced() {
+    use apochromatic_pdf::worker::Edit;
+    use std::os::windows::fs::OpenOptionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let (handle, _) = open_ready(&dir);
+    let path = dir.path().join("fixture.pdf");
+    let original = handle.original();
+    let holder = Arc::new(std::sync::Mutex::new(None));
+    let save = |hold: bool| {
+        let (target, known) = (path.clone(), Arc::clone(&original));
+        let write: apochromatic_pdf::worker::Writer = Box::new(move |bytes| {
+            let replaced = known.lock().unwrap().replace(&target, bytes);
+            replaced.map_err(|error| error.to_string())
+        });
+        let (target, known, holder) = (path.clone(), Arc::clone(&original), Arc::clone(&holder));
+        let confirm = move || {
+            if hold {
+                let mut alone = std::fs::File::options();
+                let file = alone.read(true).share_mode(0).open(&target);
+                *holder.lock().unwrap() = Some(file.unwrap());
+            }
+            let same = known.lock().unwrap().check(&target);
+            same.map_err(|error| error.to_string())
+        };
+        flatten(block_on(
+            handle.save_confirmed(Box::new(write), Box::new(confirm)),
+        ))
+    };
+    flatten(block_on(handle.edit(0, Edit::Add(note("inside"), None)))).unwrap();
+    let Err(Error::Write(reason)) = save(true) else {
+        panic!("nobody could look");
+    };
+    assert!(!reason.contains("replaced"), "{reason}");
+    assert_eq!(original.lock().unwrap().changed(), None);
+    // The edits wait for the next try, which finds its own version.
+    *holder.lock().unwrap() = None;
+    save(false).unwrap();
+    assert_eq!(notes(&path, None), ["inside"]);
+    flatten(block_on(handle.edit(0, Edit::Add(note("later"), None)))).unwrap();
+    save(false).unwrap();
+    assert_eq!(notes(&path, None), ["inside", "later"]);
+    assert_xref_chain_intact(&std::fs::read(&path).unwrap());
 }
 
 #[test]
