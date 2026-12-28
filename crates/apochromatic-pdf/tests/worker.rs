@@ -453,6 +453,51 @@ fn repeated_saves_stay_valid_and_keep_every_edit() {
     );
 }
 
+/// The file keeps its bytes when a write fails. The next save writes the
+/// change once, whether or not there was another edit in between.
+#[test]
+fn a_failed_write_loses_nothing_and_leaves_a_valid_file_after_the_next_save() {
+    use apochromatic_pdf::annotation::{Annotation, Kind, new_id};
+    use apochromatic_pdf::geometry::Rect;
+    use apochromatic_pdf::worker::Edit;
+    for edits in 0..3 {
+        let dir = tempfile::tempdir().unwrap();
+        let (handle, _) = open_ready(&dir);
+        let path = dir.path().join("fixture.pdf");
+        let original = std::fs::read(&path).unwrap();
+        let mut note = Annotation::new(new_id(), Kind::Note, Rect::new(20.0, 20.0, 40.0, 40.0));
+        note.contents = "first".into();
+        flatten(block_on(handle.edit(0, Edit::Add(note.clone(), None)))).unwrap();
+        let fail = || flatten(block_on(handle.save(Box::new(|_| Err("full".into())))));
+        assert!(fail().is_err());
+        for edit in 0..edits {
+            note.contents = format!("revised {edit}");
+            flatten(block_on(handle.edit(0, Edit::Update(note.clone(), None)))).unwrap();
+            assert!(fail().is_err());
+        }
+        assert!(fail().is_err(), "a save that never succeeded is not done");
+        assert_eq!(std::fs::read(&path).unwrap(), original);
+        for _ in 0..2 {
+            let target = path.clone();
+            flatten(block_on(handle.save(Box::new(move |bytes| {
+                std::fs::write(&target, bytes).map_err(|error| error.to_string())
+            }))))
+            .unwrap();
+            let saved = std::fs::read(&path).unwrap();
+            assert!(saved.starts_with(&original), "saved incrementally");
+            assert_xref_chain_intact(&saved);
+            let found = MupdfEngine.open(&path).unwrap().annotations(0).unwrap();
+            let found: Vec<_> = found.iter().filter(|mark| mark.id == note.id).collect();
+            assert_eq!(found.len(), 1);
+            assert_eq!(found[0].contents, note.contents);
+        }
+        flatten(block_on(
+            handle.save(Box::new(|_| panic!("nothing to save"))),
+        ))
+        .unwrap();
+    }
+}
+
 #[test]
 fn removals_undo_after_a_save() {
     use apochromatic_pdf::annotation::{Annotation, Kind, new_id};
@@ -563,6 +608,9 @@ mod scheduling {
                 prefetches: self.prefetches,
                 pages: self.pages,
             }))
+        }
+        fn open_bytes(&self, _: &[u8]) -> Result<Box<dyn Document>> {
+            refused()
         }
     }
 

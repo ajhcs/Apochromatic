@@ -707,6 +707,8 @@ struct DocumentThread {
     path: PathBuf,
     /// The password that unlocked the document, to open it again.
     password: Option<String>,
+    /// The document as last saved, if writing it failed.
+    unwritten: Option<Vec<u8>>,
     displays: HashMap<usize, Arc<dyn PageDisplay>>,
     recent: VecDeque<usize>,
     search: Option<ActiveSearch>,
@@ -730,6 +732,7 @@ impl DocumentThread {
             engine,
             path,
             password: None,
+            unwritten: None,
             displays: HashMap::new(),
             recent: VecDeque::new(),
             search: None,
@@ -844,21 +847,36 @@ impl DocumentThread {
     }
 
     /// MuPDF's incremental saves assume the output is appended to the file
-    /// it opened, so after writing, reopen from that file.
+    /// it opened, so after writing, reopen from that file. A failed write
+    /// has no such file, and MuPDF counts the changes as saved all the same.
+    /// Keep the output for the next save and go on from it, or that save
+    /// would write nothing or a damaged file.
     fn save(&mut self, write: Writer) -> Result<()> {
-        if !self.document.has_changes() {
+        let bytes = if self.document.has_changes() {
+            self.document.save()?
+        } else if let Some(bytes) = self.unwritten.take() {
+            bytes
+        } else {
             return Ok(());
+        };
+        if let Err(error) = write(&bytes) {
+            let reopened = self.engine.open_bytes(&bytes);
+            self.unwritten = Some(bytes);
+            self.document = self.unlocked(reopened?)?;
+            return Err(Error::Write(error));
         }
-        let bytes = self.document.save()?;
-        write(&bytes).map_err(Error::Write)?;
-        let mut reopened = self.engine.open(&self.path)?;
+        self.unwritten = None;
+        self.document = self.unlocked(self.engine.open(&self.path)?)?;
+        Ok(())
+    }
+
+    fn unlocked(&self, mut document: Box<dyn Document>) -> Result<Box<dyn Document>> {
         if let Some(password) = &self.password
-            && !reopened.authenticate(password)
+            && !document.authenticate(password)
         {
             return Err(Error::SavedUnreadable);
         }
-        self.document = reopened;
-        Ok(())
+        Ok(document)
     }
 
     fn page_edit(&mut self, edit: PageEdit) -> Result<Restructured> {

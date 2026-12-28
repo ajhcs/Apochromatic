@@ -43,11 +43,13 @@ impl Engine for MupdfEngine {
         #[cfg(not(windows))]
         let document = PdfDocument::open(path.as_os_str());
         let document = document.map_err(|error| Error::Open(error.to_string()))?;
-        Ok(Box::new(MupdfDocument {
-            document,
-            rewrite: false,
-            draft: None,
-        }))
+        Ok(Box::new(MupdfDocument::new(document)))
+    }
+
+    fn open_bytes(&self, bytes: &[u8]) -> Result<Box<dyn Document>> {
+        let document = PdfDocument::from_bytes(bytes);
+        let document = document.map_err(|error| Error::Open(error.to_string()))?;
+        Ok(Box::new(MupdfDocument::new(document)))
     }
 }
 
@@ -62,6 +64,14 @@ struct MupdfDocument {
 }
 
 impl MupdfDocument {
+    fn new(document: PdfDocument) -> Self {
+        Self {
+            document,
+            rewrite: false,
+            draft: None,
+        }
+    }
+
     fn load_pdf_page(&self, index: usize) -> Result<mupdf::pdf::PdfPage> {
         if index >= self.page_count()? {
             return Err(Error::PageOutOfRange(index));

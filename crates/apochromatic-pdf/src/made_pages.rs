@@ -841,6 +841,10 @@ mod tests {
         fn open(&self, _: &Path) -> Result<Box<dyn Document>> {
             Ok(Box::new(document(Fake::new())))
         }
+
+        fn open_bytes(&self, _: &[u8]) -> Result<Box<dyn Document>> {
+            Ok(Box::new(document(Fake::new())))
+        }
     }
 
     #[test]

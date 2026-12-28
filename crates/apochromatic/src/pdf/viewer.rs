@@ -1593,6 +1593,13 @@ mod tests {
             {
                 Err(apochromatic_pdf::engine::Error::NoPages)
             }
+            fn open_bytes(
+                &self,
+                _: &[u8],
+            ) -> apochromatic_pdf::engine::Result<Box<dyn apochromatic_pdf::engine::Document>>
+            {
+                Err(apochromatic_pdf::engine::Error::NoPages)
+            }
         }
         let (handle, _) = DocumentHandle::open(Arc::new(Nothing), "book".into());
         let info = DocumentInfo {
