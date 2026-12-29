@@ -1,4 +1,4 @@
-.TH APOCHROMATIC 1 "2026-12-27" "Apochromatic 2.8.0" "User Commands"
+.TH APOCHROMATIC 1 "2026-12-29" "Apochromatic 2.9.0" "User Commands"
 .SH NAME
 Apochromatic \- universal file viewer
 .SH SYNOPSIS
@@ -20,6 +20,15 @@ again opens the files in the running instance and exits.
 Edits to PDFs and images are saved in place a moment after they are
 made. Before the first save, the original is kept in the version
 history, from which the image inspector's Revert To restores it.
+.PP
+Use Ctrl+Alt+M to comment on selected PDF text, a point or an area.
+Choose Local file to keep comments on this computer or In the PDF to
+write them into the document. Ctrl+Enter saves a comment and Escape
+cancels it. Ctrl+Shift+M copies both local comments and PDF marks to
+the clipboard.
+.PP
+If another program changes the PDF, choose Save a Copy to keep your
+edits in a separate file in the same directory.
 .SH OPTIONS
 .TP
 .BR \-h ", " \-\-help
@@ -40,6 +49,9 @@ Saved signatures.
 .TP
 .I ~/.local/share/Apochromatic/versions
 Earlier versions of edited files.
+.TP
+.I ~/.local/share/Apochromatic/reviews
+Local comments, linked to the path of the PDF.
 .TP
 .I ~/.local/share/Apochromatic/bookmarks.toml
 PDF bookmarks.

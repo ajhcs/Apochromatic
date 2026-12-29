@@ -6,6 +6,41 @@ up to 2.5.0. Versions follow
 
 ## [Unreleased]
 
+## [2.9.0] - 2026-12-29
+
+### Comment on a PDF without changing it
+
+- Choose **Comment** (Ctrl+Alt+M) to drop a pin, draw a box around an
+  area or comment on selected words. A passage can span several pages.
+  Press **Ctrl+Enter** to save or **Escape** to cancel.
+- Choose **Local file** to keep comments on this computer. Reopen the PDF
+  at the same path to see them. Choose **In the PDF** to share standard
+  annotations with anyone who receives the document.
+- Highlights and drawings no longer open a note automatically. Double-click
+  a PDF mark to add a note. Drawing, highlighting and redacting still
+  change the original PDF.
+- **Copy marks** (Ctrl+Shift+M) includes local comments as well as PDF
+  marks, with page numbers, selected words and nearby text. Check the
+  message on the clipboard before sharing it.
+
+### Keep both versions of a PDF
+
+- If another program changes the PDF while you edit it, **Save a Copy**
+  puts your edits beside it, for example as `Plans (edited).pdf`.
+- If a save fails while closing, you can fix the problem and **Retry**,
+  save a separate copy or cancel closing and keep working.
+- On Windows and Linux, reopening a PDF after an interrupted save can
+  finish a complete write. If the original has changed, look for a
+  separate file such as `Plans (recovered).pdf`.
+
+### Reading and search
+
+- Long documents use less memory as you page through them. In a Linux
+  comparison with 2.8.0, peak memory over 600 Page Downs in a 1,243-page
+  PDF fell from 273 to 96 MiB (median of three runs per build).
+- **Find** shows the first matching page as soon as it is ready, then
+  groups updates to cut down on redraws when a word occurs many times.
+
 ## [2.8.0] - 2026-12-27
 
 **If you used 2.7.0 to redact text across several PDF pages, recheck the
@@ -750,6 +785,7 @@ The first release.
 - Material 3 design, light and dark, with colors from the desktop theme,
   an optional floating toolbar, and reduced motion.
 
+[2.9.0]: https://github.com/ajhcs/Apochromatic/releases/tag/v2.9.0
 [2.8.0]: https://github.com/ajhcs/Apochromatic/releases/tag/v2.8.0
 [2.7.0]: https://github.com/ajhcs/Apochromatic/releases/tag/v2.7.0
 [2.5.0]: https://github.com/scrambletools/prev/releases/tag/v2.5.0

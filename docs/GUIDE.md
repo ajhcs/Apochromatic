@@ -36,6 +36,14 @@ Apochromatic stores your comments and their page positions as plain text in a sm
 
 Keep the PDF at the same path. Moving or renaming it breaks the link. If the file changes outside Apochromatic, the app can decline to load the review to avoid pointing at the wrong words. The comments file stays on disk. Keep a backup of it if your review is important.
 
+## If a PDF cannot be saved
+
+If another app changes the PDF, choose **Save a Copy** to keep your edits in the same folder. For example, if you were working on `Plans.pdf`, look for `Plans (edited).pdf`. The other app's version keeps the original name.
+
+If a save fails while closing, fix the problem and choose **Retry** when available, or choose **Save a Copy**. **Cancel** keeps the window open with your edits. **Close Anyway** discards unsaved changes.
+
+After an interruption during a save on Windows or Linux, reopen the PDF in Apochromatic. If a complete edit was written, the app can finish the save or put that edit beside a newer version as `Plans (recovered).pdf`. Check the message when the file opens. Keep backups of important originals.
+
 ## Preview formats
 
 | Files | What you see |
