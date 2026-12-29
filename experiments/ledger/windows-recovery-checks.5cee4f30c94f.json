@@ -1,0 +1,12 @@
+{
+  "topic": "windows-recovery-checks",
+  "kind": "keep",
+  "text": "All suites pass on the Windows fixes combined with review/recovery-followup 1a98bfb.",
+  "at": "2026-12-29T00:02:51.551019+00:00",
+  "rev": "bf8b1793e8c0",
+  "tests": "bf8b179 on Windows: formatting, strict Clippy, workspace 1297 passed and 11 ignored, vendored crates 339, tools/bench 19, release build. Render regression skips itself without its files. Linux and macOS not built.",
+  "evidence": "experiments/windows-recovery/README.md",
+  "speed": "unmeasured",
+  "formats": "unmeasured",
+  "resources": "unmeasured"
+}

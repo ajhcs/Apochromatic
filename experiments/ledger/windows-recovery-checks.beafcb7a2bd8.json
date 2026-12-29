@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-checks",
+  "kind": "test",
+  "text": "Combined source: format of tools/bench",
+  "at": "2026-12-28T23:26:00.901149+00:00",
+  "rev": "bf8b1793e8c0",
+  "exit": 0,
+  "elapsed_ms": 182
+}

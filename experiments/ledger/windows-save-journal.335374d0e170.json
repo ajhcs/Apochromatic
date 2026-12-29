@@ -1,0 +1,12 @@
+{
+  "topic": "windows-save-journal",
+  "kind": "keep",
+  "text": "PDFs come back after the real app is killed in a save. If it ends before the note is written, the PDF is untouched, but a hidden staged file with the edit stays beside it.",
+  "at": "2026-12-29T00:03:02.275637+00:00",
+  "rev": "008862ab9466",
+  "tests": "Release build of bf8b179, visible and hidden: 32 kills, 14 left no PDF under its name, all whole after the next start, 0 outside versions lost, 9 staged files left. Not tested: power loss, FAT, network, OneDrive.",
+  "evidence": "experiments/windows-recovery/README.md",
+  "speed": "unmeasured",
+  "formats": "unmeasured",
+  "resources": "unmeasured"
+}

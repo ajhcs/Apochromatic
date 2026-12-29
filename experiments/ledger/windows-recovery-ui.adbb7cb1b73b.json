@@ -1,0 +1,12 @@
+{
+  "topic": "windows-recovery-ui",
+  "kind": "keep",
+  "text": "The missing error notice was an app bug on both renderers: the timer of an earlier notice took down a later one with the same words. bf8b179 fixes it.",
+  "at": "2026-12-29T00:03:02.023817+00:00",
+  "rev": "008862ab9466",
+  "tests": "held-for-reading, hidden, GPU, four at once: notice missing in 16 of 72 without the fix, 0 of 72 with it. 4 of the latter failed from a driver fault, fixed since.",
+  "evidence": "experiments/windows-recovery/README.md",
+  "speed": "unmeasured",
+  "formats": "unmeasured",
+  "resources": "unmeasured"
+}
