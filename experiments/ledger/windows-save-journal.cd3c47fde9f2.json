@@ -1,0 +1,9 @@
+{
+  "topic": "windows-save-journal",
+  "kind": "test",
+  "text": "Note before staging: 5000 aimed races in the store test",
+  "at": "2026-12-29T00:05:50.919481+00:00",
+  "rev": "f6800816e8f4-dirty",
+  "exit": 0,
+  "elapsed_ms": 182291
+}

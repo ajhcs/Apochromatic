@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-ui",
+  "kind": "test",
+  "text": "Control: strict crash case on bf8b179, whose note comes after staging; has to fail",
+  "at": "2026-12-29T00:09:03.761422+00:00",
+  "rev": "f6800816e8f4-dirty",
+  "exit": 127,
+  "elapsed_ms": 26
+}
