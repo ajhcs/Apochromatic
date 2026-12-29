@@ -1,0 +1,9 @@
+{
+  "topic": "linux-safe-exchange",
+  "kind": "test",
+  "text": "Release on ext4, before and after final check, rename and same-size in-place, each renderer",
+  "at": "2026-12-29T22:41:21.310027+00:00",
+  "rev": "3fbd4deb20ac",
+  "exit": 0,
+  "elapsed_ms": 45039
+}

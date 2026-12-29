@@ -1,0 +1,12 @@
+{
+  "topic": "linux-safe-exchange",
+  "kind": "keep",
+  "text": "On 3fbd4de the outside PDF survived all 16 forced save timings on ext4 and mergerfs. Each edit was in its own copy. The earlier app overwrote all four late controls on ext4. Recovery covers process interruption.",
+  "at": "2026-12-29T23:09:34.511008+00:00",
+  "rev": "3fbd4deb20ac",
+  "tests": "Linux 1301 workspace passed, 10 ignored, 337 vendor passed. 67 store tests per drive, 400 races lost none. Desktop 174/174 plus 16 pooled checks. The failed directory sync caused two false conflicts on fe4b9a7, fixed on both renderers.",
+  "evidence": "experiments/pdf-last-check/README.md",
+  "speed": "CPU, 24 paired warm opens per PDF. Complete page medians 17.25 to 17.60 ms small, 18.65 to 19.10 ms large. Four pairs per size for saves. Large first and second save +22 and +84 ms including autosave delay.",
+  "formats": "No format changes. 21 render fixtures required. Synthetic PDFs and embedded notes checked in PyMuPDF and pypdf. Outside PDF hashes and copy contents checked on CPU and llvmpipe.",
+  "resources": "210 MB PDF, 4 runs each, edit peak RSS 506.75 to 507 MiB, settled after two saves 53 to 49.8 MiB. App CPU for those saves 360 and 325 to 425 and 340 ms. A high edit peak remains."
+}

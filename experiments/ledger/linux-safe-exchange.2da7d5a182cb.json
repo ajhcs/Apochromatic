@@ -1,0 +1,9 @@
+{
+  "topic": "linux-safe-exchange",
+  "kind": "test",
+  "text": "Full Linux desktop suite after detecting own-save conflict under failed directory sync, 87 CPU and 87 software Vulkan",
+  "at": "2026-12-29T22:44:33.371356+00:00",
+  "rev": "3fbd4deb20ac",
+  "exit": 0,
+  "elapsed_ms": 1469896
+}

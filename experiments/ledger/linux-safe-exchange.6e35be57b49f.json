@@ -1,0 +1,9 @@
+{
+  "topic": "linux-safe-exchange",
+  "kind": "test",
+  "text": "Same paired release tests on pooled drive without exchange, each renderer",
+  "at": "2026-12-29T22:42:07.073044+00:00",
+  "rev": "3fbd4deb20ac",
+  "exit": 0,
+  "elapsed_ms": 45069
+}

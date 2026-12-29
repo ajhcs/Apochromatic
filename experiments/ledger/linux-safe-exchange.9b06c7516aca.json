@@ -1,0 +1,9 @@
+{
+  "topic": "linux-safe-exchange",
+  "kind": "test",
+  "text": "Full Linux desktop suite at fe4b9a7 with frozen inputs verified, CPU and software Vulkan, follow-up changes Windows-only",
+  "at": "2026-12-29T21:55:25.187443+00:00",
+  "rev": "fe4b9a768e81-dirty",
+  "exit": 1,
+  "elapsed_ms": 1495269
+}
