@@ -60,8 +60,8 @@ apochromatic-store.workspace = true
 # in each module that uses them.
 [target.'cfg(target_os = "linux")'.dependencies]
 ashpd = { version = "0.14.3", default-features = false, features = ["async-io", "file_chooser", "open_uri", "print", "settings"] }
-# PreparePrint uses D-Bus directly. 6.9.0 fixes RUSTSEC-2026-0724.
-zbus = { version = "6.9.0", default-features = false, features = ["default-rt", "proxy"] }
+# PreparePrint uses D-Bus directly. Keep the fix for RUSTSEC-2026-0740.
+zbus = { version = "6.10.0", default-features = false, features = ["default-rt", "proxy"] }
 smithay-clipboard = "0.7"
 # iced's own winit, for the keyboard layout it reads (patched, see
 # vendor/PATCHES.md).
@@ -73,7 +73,7 @@ libc = "0.2"
 
 # Test desktop portals on a private bus.
 [target.'cfg(target_os = "linux")'.dev-dependencies]
-zbus = { version = "6.9.0", default-features = false, features = ["service"] }
+zbus = { version = "6.10.0", default-features = false, features = ["service"] }
 
 # The pasteboard, and later the app delegate and printing.
 [target.'cfg(target_os = "macos")'.dependencies]

@@ -41,6 +41,12 @@ up to 2.5.0. Versions follow
 - **Find** shows the first matching page as soon as it is ready, then
   groups updates to cut down on redraws when a word occurs many times.
 
+### Linux
+
+- Updated zbus to 6.10.0 for [RUSTSEC-2026-0740](https://rustsec.org/advisories/RUSTSEC-2026-0740.html).
+  A malformed message from a local program could interrupt access to
+  desktop services such as file dialogs and printing.
+
 ## [2.8.0] - 2026-12-27
 
 **If you used 2.7.0 to redact text across several PDF pages, recheck the

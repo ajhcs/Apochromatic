@@ -600,9 +600,9 @@ Rust programs are built from packages called crates. These are all the ones in A
 | [xmlwriter](https://github.com/RazrFalcon/xmlwriter) | 0.1.0 | MIT | Evgeniy Reizner |
 | [yaml-rust](https://github.com/chyh1990/yaml-rust) | 0.4.5 | MIT/Apache-2.0 | Yuheng Chen |
 | [yazi](https://github.com/dfrg/yazi) | 0.2.1 | Apache-2.0 OR MIT | Chad Brokaw |
-| [zbus](https://github.com/z-galaxy/zbus/) | 6.9.0 | MIT | Zeeshan Ali Khan |
-| [zbus_macros](https://github.com/z-galaxy/zbus/) | 6.9.0 | MIT | Marc-André Lureau, Zeeshan Ali Khan |
-| [zbus_utils](https://github.com/z-galaxy/zbus/) | 6.2.0 | MIT | Zeeshan Ali Khan, turbocooler |
+| [zbus](https://github.com/z-galaxy/zbus/) | 6.10.0 | MIT | Zeeshan Ali Khan |
+| [zbus_macros](https://github.com/z-galaxy/zbus/) | 6.10.0 | MIT | Marc-André Lureau, Zeeshan Ali Khan |
+| [zbus_utils](https://github.com/z-galaxy/zbus/) | 6.2.1 | MIT | Zeeshan Ali Khan, turbocooler |
 | [zcheapstr](https://github.com/z-galaxy/zcheapstr/) | 1.4.0 | MIT | Zeeshan Ali Khan |
 | [zeno](https://github.com/dfrg/zeno) | 0.3.3 | Apache-2.0 OR MIT | Chad Brokaw |
 | [zerocopy](https://github.com/google/zerocopy) | 0.8.59 | BSD-2-Clause OR Apache-2.0 OR MIT |  |
@@ -613,7 +613,7 @@ Rust programs are built from packages called crates. These are all the ones in A
 | [zlib-rs](https://github.com/trifectatechfoundation/zlib-rs) | 0.6.8 | Zlib |  |
 | [zmij](https://github.com/dtolnay/zmij) | 1.0.23 | MIT | David Tolnay |
 | [zocket](https://github.com/z-galaxy/zocket) | 0.2.2 | MIT | Zeeshan Ali Khan |
-| [zruntime](https://github.com/z-galaxy/zruntime) | 0.2.5 | MIT | Zeeshan Ali Khan |
+| [zruntime](https://github.com/z-galaxy/zruntime) | 0.3.0 | MIT | Zeeshan Ali Khan |
 | [zune-core](https://github.com/etemesi254/zune-image) | 0.5.0 | MIT OR Apache-2.0 OR Zlib |  |
 | [zune-inflate](https://github.com/etemesi254/zune-image/tree/main/zune-inflate) | 0.2.54 | MIT OR Apache-2.0 OR Zlib |  |
 | [zune-jpeg](https://github.com/etemesi254/zune-image/tree/dev/crates/zune-jpeg) | 0.5.8 | MIT OR Apache-2.0 OR Zlib | caleb |

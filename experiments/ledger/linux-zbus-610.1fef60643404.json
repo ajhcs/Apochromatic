@@ -1,0 +1,9 @@
+{
+  "topic": "linux-zbus-610",
+  "kind": "test",
+  "text": "Require a single patched zbus 6 for the Linux app, ashpd and test service",
+  "at": "2026-12-29T23:25:22.402618+00:00",
+  "rev": "620e911625ec",
+  "exit": 1,
+  "elapsed_ms": 78
+}

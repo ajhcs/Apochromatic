@@ -1,0 +1,9 @@
+{
+  "topic": "linux-zbus-610",
+  "kind": "test",
+  "text": "Match checksums in Cargo.lock, downloaded archives and Flatpak source pairs for the four updated crates",
+  "at": "2026-12-29T23:27:05.520037+00:00",
+  "rev": "620e911625ec-dirty",
+  "exit": 0,
+  "elapsed_ms": 47
+}
