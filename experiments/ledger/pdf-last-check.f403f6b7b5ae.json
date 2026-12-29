@@ -1,0 +1,12 @@
+{
+  "topic": "pdf-last-check",
+  "kind": "failed",
+  "text": "Linux overwrote another writer's file after the final check. Outside edits before the check survived. The previous Linux build also loses the late replacement on CPU and software WGPU.",
+  "at": "2026-12-29T01:52:20.715094+00:00",
+  "rev": "5ac7dbb283ea",
+  "tests": "5ac7dbb ext4 store hook with replacement and in-place writes at Staged or Checked. Earlier 5603f3c enter-lto on a generated PDF. Both desktop runs passed early and lost late on both renderers. Forced timing gives no incidence estimate.",
+  "evidence": "experiments/pdf-last-check/README.md",
+  "speed": "unmeasured",
+  "formats": "PyMuPDF and pypdf found only the outside annotation before resuming the rename and only the inside annotation afterwards. The earlier intervention preserved both versions.",
+  "resources": "unmeasured"
+}

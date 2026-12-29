@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-last-check",
+  "kind": "test",
+  "text": "Paired desktop test with identical checks before and after, previous Linux enter-lto, CPU and software WGPU",
+  "at": "2026-12-29T01:39:37.622977+00:00",
+  "rev": "5ac7dbb283ea",
+  "exit": 1,
+  "elapsed_ms": 37287
+}
