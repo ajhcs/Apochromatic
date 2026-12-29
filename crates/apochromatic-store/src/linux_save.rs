@@ -336,7 +336,7 @@ pub(super) fn replace(
     contents: &[u8],
     sum: u64,
     at: &mut dyn FnMut(Step),
-) -> io::Result<Stamp> {
+) -> io::Result<()> {
     let known = Version::known(original)?;
     let process = std::process::id();
     let number = temp_number();
@@ -397,8 +397,8 @@ pub(super) fn replace(
             return Err(io::Error::other("another program changed the file"));
         }
         let stamp = Stamp::new(&new.file.as_ref().expect("staged file").metadata()?);
-        fs::remove_file(displaced)?;
-        Ok(stamp)
+        original.installed(stamp, sum);
+        fs::remove_file(displaced)
     })();
     if let Err(error) = &result {
         if !moved && error.kind() == io::ErrorKind::NotFound && !exists(&f.path)? {
@@ -424,8 +424,7 @@ pub(super) fn replace(
             }
         }
     }
-    let finished = f.finish(&save, &note);
-    result.and_then(|stamp| finished.map(|()| stamp))
+    result.and(f.finish(&save, &note))
 }
 
 #[cfg(not(test))]
@@ -589,8 +588,16 @@ impl Files {
         fs::remove_file(save.marker(self))?;
         // Succeeds only if all displaced versions have been dealt with.
         fs::remove_dir(&self.folder)?;
-        sync_folder(parent(&self.path))?;
-        fs::remove_file(note)
+        // No files remain in the transaction directory. Report a failed
+        // sync, but don't leave a note pointing to a missing directory.
+        let synced = sync_folder(parent(&self.path));
+        #[cfg(test)]
+        let synced = if tests::FAIL_PARENT_SYNC.replace(false) {
+            Err(io::Error::other("simulated folder sync error"))
+        } else {
+            synced
+        };
+        synced.and(fs::remove_file(note))
     }
 
     fn aside(&self, file: &Path, label: &str) -> io::Result<PathBuf> {

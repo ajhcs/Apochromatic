@@ -1,0 +1,9 @@
+{
+  "topic": "linux-safe-exchange",
+  "kind": "test",
+  "text": "Frozen Linux release build with matched source manifest",
+  "at": "2026-12-29T21:42:12.922909+00:00",
+  "rev": "fe4b9a768e81",
+  "exit": 0,
+  "elapsed_ms": 267242
+}

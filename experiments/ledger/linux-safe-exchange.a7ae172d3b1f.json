@@ -1,0 +1,9 @@
+{
+  "topic": "linux-safe-exchange",
+  "kind": "test",
+  "text": "Committed source with required render corpus, ledger, formatting, strict Clippy, workspace, four vendor crates and Flatpak manifests",
+  "at": "2026-12-29T21:40:17.752160+00:00",
+  "rev": "fe4b9a768e81",
+  "exit": 0,
+  "elapsed_ms": 100238
+}

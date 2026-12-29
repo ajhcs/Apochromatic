@@ -17,6 +17,8 @@ thread_local! {
 pub(super) enum Fault {
     Write,
     Sync,
+    Claim,
+    SyncClaim,
     Shorten,
     SyncRefusal,
 }
@@ -111,7 +113,21 @@ fn crashing_child() {
     if scene == "again" {
         original.replace(&path, b"before").unwrap();
     }
+    let rival = matches!(scene, "foreign" | "empty").then(|| {
+        let names = Names::of(&path, 7, [1, 2, 3, 4]);
+        let sibling = names.new.clone();
+        FIRST.set(Some(names));
+        sibling
+    });
     let _ = original.replace_while(&path, b"inside", &mut |step| match step {
+        Step::Moved if rival.is_some() => {
+            fs::write(
+                rival.as_ref().unwrap(),
+                if scene == "empty" { "" } else { "x" },
+            )
+            .unwrap();
+            wait();
+        }
         Step::Checked if matches!(scene, "outside" | "third") => outside(&path, "theirs"),
         Step::Checked => {}
         Step::PuttingBack if scene == "third" => {
@@ -199,8 +215,54 @@ fn no_staging_or_move_without_a_durable_note() {
         assert_eq!(files(&folder()), []);
         recover(None);
         original.replace(&path, b"inside").unwrap();
+        assert_eq!(
+            fs::metadata(&path).unwrap().file_attributes() & FILE_ATTRIBUTE_TEMPORARY,
+            0
+        );
         assert_eq!(files(dir.path()), named(&[("doc.pdf", "inside")]));
         assert_eq!(files(&folder()), []);
+    }
+}
+
+#[test]
+fn a_failed_claim_leaves_no_stub_and_never_writes_the_edit() {
+    for fault in [Fault::Claim, Fault::SyncClaim] {
+        let dir = new_file();
+        let path = dir.path().join("doc.pdf");
+        use_folder(&dir.path().join(FOLDER));
+        let mut original = Original::of(&path);
+        original.read(fs::read(&path).unwrap());
+        FAIL.set(Some(fault));
+        let error = original
+            .replace_while(&path, b"inside", &mut |step| {
+                assert_eq!(step, Step::Moved);
+            })
+            .unwrap_err();
+        assert!(FAIL.get().is_none());
+        assert!(error.to_string().contains("recovery note"), "{error}");
+        recover(None);
+        assert_eq!(files(dir.path()), named(&[("doc.pdf", "opened")]));
+        assert_eq!(files(&folder()), []);
+    }
+}
+
+#[test]
+fn a_crash_before_exclusive_create_leaves_the_winning_file_alone() {
+    for (scene, contents) in [("foreign", "x"), ("empty", "")] {
+        let dir = new_file();
+        let dir = dir.path();
+        let path = dir.join("doc.pdf");
+        let sibling = Names::of(&path, 7, [1, 2, 3, 4]).new;
+        use_folder(&dir.join(FOLDER));
+        assert!(crash(dir, scene, 0));
+        assert_eq!(fs::read_to_string(&sibling).unwrap(), contents);
+        for _ in 0..2 {
+            recover(None);
+            assert_eq!(fs::read_to_string(&sibling).unwrap(), contents);
+            assert_eq!(fs::read(&path).unwrap(), b"opened");
+            assert_eq!(files(dir).len(), 2);
+            assert_eq!(files(&folder()), []);
+        }
     }
 }
 
@@ -334,6 +396,7 @@ fn left(dir: &Path, files: [Option<&str>; 5]) -> (PathBuf, Names) {
     }
     use_folder(&dir.join(FOLDER));
     let entry = Entry::record(&path, &names, version("opened"), version("inside")).unwrap();
+    entry.claim().unwrap();
     drop(entry.file);
     (path, names)
 }
@@ -523,6 +586,7 @@ fn older_notes_and_incomplete_pending_markers() {
         let cut = &new[..refused.len() + n];
         assert!(Save::of(cut).unwrap().refused);
     }
+    let refused = refused.strip_prefix("# claimed=1\n").unwrap();
     let old = refused.replace("refused = true", "refused = false");
     assert!(!Save::of(&old).unwrap().refused);
     let oldest = refused.replace("refused = true", "");
@@ -590,6 +654,7 @@ fn a_save_under_way_is_left_alone() {
     let (path, names) = left(dir.path(), there);
     remove(&only_note());
     let entry = Entry::record(&path, &names, version("opened"), version("inside")).unwrap();
+    entry.claim().unwrap();
     let before = files(dir.path());
     for only in [None, Some(path.as_path())] {
         recover(only);

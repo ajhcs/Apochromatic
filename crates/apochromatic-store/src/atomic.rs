@@ -401,27 +401,35 @@ impl Original {
         self.aside = false;
         self.check(path)?;
         let sum = checksum(contents);
-        #[cfg(windows)]
-        let stamp = self.exchange(path, contents, sum, at)?;
         #[cfg(target_os = "linux")]
-        let stamp = linux::replace(self, path, contents, sum, at)?;
-        #[cfg(not(any(windows, target_os = "linux")))]
-        let stamp = {
-            let new = Staged::new(path, temp_sibling(path), contents, false)?;
-            at(Step::Staged);
-            self.check(path)?;
-            at(Step::Checked);
-            new.place(path)?
-        };
+        {
+            linux::replace(self, path, contents, sum, at)
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            #[cfg(windows)]
+            let stamp = self.exchange(path, contents, sum, at)?;
+            #[cfg(not(windows))]
+            let stamp = {
+                let new = Staged::new(path, temp_sibling(path), contents, false)?;
+                at(Step::Staged);
+                self.check(path)?;
+                at(Step::Checked);
+                new.place(path)?
+            };
+            self.installed(stamp, sum);
+            sync_folder(parent(path))
+        }
+    }
+
+    /// Once our version is in place, a retry must compare against it even
+    /// if syncing the directory or cleaning up fails afterwards.
+    fn installed(&mut self, stamp: Stamp, sum: u64) {
         self.stamp = Some(stamp);
         self.sum = Some(sum);
         self.reading = None;
         self.settled = false;
         self.file = None;
-        // Linux already synced the directory before removing its recovery record.
-        #[cfg(not(target_os = "linux"))]
-        sync_folder(parent(path))?;
-        Ok(())
     }
 
     /// Puts `contents` in place of the version last checked, with a note of
@@ -453,19 +461,28 @@ impl Original {
         })?;
         at(Step::Moved);
         let names = &entry.names;
-        let mut acquired = false;
-        let new = Staged::filled(path, names.new.clone(), false, |file| {
-            acquired = true;
-            file.write_all(contents)
-        });
-        if !acquired && let Err(error) = new {
-            entry.abandon();
-            return Err(error);
-        }
-        let mut staged = None;
-        let placed = new.and_then(|new| {
-            self.exchange_noted(path, staged.insert(new), names, (known, ours), at)
-        });
+        let mode = fs::metadata(path).ok().map(|meta| meta.permissions());
+        let mut staged = match entry.create_stage() {
+            Ok(file) => Staged {
+                temp: names.new.clone(),
+                file: Some(file),
+            },
+            Err(error) => {
+                entry.abandon();
+                return Err(error);
+            }
+        };
+        at(Step::Moved);
+        let placed = (|| {
+            let file = staged.file.as_mut().expect("just created");
+            entry.activate(file)?;
+            file.write_all(contents)?;
+            if let Some(mode) = mode {
+                file.set_permissions(mode)?;
+            }
+            file.sync_all()?;
+            self.exchange_noted(path, &mut staged, names, (known, ours), at)
+        })();
         // Record a refusal before even trying to remove a held file. The
         // attempt can take long enough for the app to be closed meanwhile.
         if let Err(error) = entry.finish(placed.is_err(), || drop(staged), at) {

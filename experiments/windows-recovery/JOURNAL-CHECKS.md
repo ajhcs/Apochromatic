@@ -7,6 +7,7 @@ At `5ac7dbb` an unavailable recovery folder could leave the PDF without a name a
 ```powershell
 cargo test --locked -p apochromatic-store
 cargo test --locked -p apochromatic-pdf --test interrupted_save
+cargo test --locked --release -p apochromatic-store --lib journal::tests::cost_of_saves -- --ignored --nocapture
 cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace --no-fail-fast
 cargo build --release --locked -p apochromatic --bin Apochromatic
@@ -31,3 +32,7 @@ The store tests hold the staged file through cleanup and stop a child at each re
 ## Temporary names
 
 The tests place a one-byte file under a prospective temporary name, both before choosing names and after writing the note. The first save must choose another set. The second must abandon the note if exclusive creation fails. Restarting must preserve the unrelated file in both cases.
+
+The note starts unclaimed. The save creates an empty file with the temporary attribute, records ownership in the note and syncs it before writing PDF data. Check the child-process tests that stop after another program creates an empty file or writes one byte, before our exclusive create. Both files must survive two restarts. Also stop just after our own exclusive create. Only an empty temporary file at that reserved name can be removed at this step. Confirm the finished PDF has no temporary attribute.
+
+Measure the extra note sync on the same Windows machine as the control. Check a volume that lacks temporary attributes if available. Such a volume could leave an empty file after a crash at creation or refuse a save if it cannot update the attribute. An unrelated empty file with that exact attribute and randomized name is indistinguishable during this interval.

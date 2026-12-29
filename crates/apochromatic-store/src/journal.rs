@@ -10,11 +10,17 @@
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Seek, Write};
-use std::os::windows::fs::OpenOptionsExt;
+use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
+use std::os::windows::io::AsRawHandle;
 use std::path::{Component, Path, PathBuf, Prefix};
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
+use windows_sys::Win32::Storage::FileSystem::{
+    DELETE, FILE_ATTRIBUTE_NORMAL, FILE_ATTRIBUTE_TEMPORARY, FILE_BASIC_INFO,
+    FILE_DISPOSITION_INFO, FILE_FLAG_OPEN_REPARSE_POINT, FILE_READ_ATTRIBUTES, FILE_SHARE_READ,
+    FileBasicInfo, FileDispositionInfo, SetFileInformationByHandle,
+};
 
 use crate::atomic::{Step, checksum, parent, patiently, temp_number};
 use crate::private::check_folder;
@@ -33,6 +39,9 @@ const LONGEST: u64 = 256 * 1024;
 /// this exact tail allows a restart to finish a pending save. Shortening
 /// it, even by a single byte, leaves a valid note and revokes that right.
 const PENDING: &str = "\n# finish-on-restart=1";
+/// Put this first so even a short but parseable initial write cannot
+/// claim an unrelated file. Only an empty, tagged stub could be ours.
+const PREPARING: &str = "# claimed=0\n";
 /// The exclusive create lost a race. None of the sibling names is ours.
 const UNOWNED: &str = "\n# finish-on-restart=x";
 
@@ -131,7 +140,8 @@ impl Entry {
             ours: Contents::of(ours),
             refused: true,
         };
-        let mut text = toml::to_string(&note).map_err(io::Error::other)?;
+        let mut text = String::from(PREPARING);
+        text.push_str(&toml::to_string(&note).map_err(io::Error::other)?);
         text.push_str(PENDING);
         if text.len() as u64 > LONGEST || !recoverable(&path) {
             return Err(io::ErrorKind::InvalidInput.into());
@@ -178,6 +188,61 @@ impl Entry {
         let mut file = &self.file;
         file.seek(io::SeekFrom::Start(self.marker))?;
         file.write_all(&[byte])
+    }
+
+    pub fn create_stage(&self) -> io::Result<File> {
+        File::options()
+            .write(true)
+            .create_new(true)
+            .share_mode(FILE_SHARE_READ)
+            .attributes(FILE_ATTRIBUTE_TEMPORARY)
+            .open(&self.names.new)
+    }
+
+    fn claim(&self) -> io::Result<()> {
+        let mut file = &self.file;
+        file.seek(io::SeekFrom::Start((PREPARING.len() - 2) as u64))?;
+        #[cfg(test)]
+        tests::inject(tests::Fault::Claim)?;
+        file.write_all(b"1")?;
+        #[cfg(test)]
+        tests::inject(tests::Fault::SyncClaim)?;
+        file.sync_all()
+    }
+
+    /// Activate only after exclusive creation and before the first byte.
+    /// Clear the temporary attribute before writing or promoting the file.
+    #[allow(unsafe_code)]
+    pub fn activate(&self, file: &File) -> io::Result<()> {
+        self.claim().map_err(|error| {
+            io::Error::other(format!("could not activate the recovery note: {error}"))
+        })?;
+        let attrs = file.metadata()?.file_attributes();
+        if attrs & FILE_ATTRIBUTE_TEMPORARY == 0 {
+            return Ok(());
+        }
+        let remaining = attrs & !FILE_ATTRIBUTE_TEMPORARY;
+        let basic = FILE_BASIC_INFO {
+            FileAttributes: if remaining == 0 {
+                FILE_ATTRIBUTE_NORMAL
+            } else {
+                remaining
+            },
+            ..Default::default()
+        };
+        // SAFETY: the file remains open and basic matches FileBasicInfo.
+        let done = unsafe {
+            SetFileInformationByHandle(
+                file.as_raw_handle(),
+                FileBasicInfo,
+                (&raw const basic).cast(),
+                std::mem::size_of_val(&basic) as u32,
+            )
+        };
+        if done == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(())
     }
 
     /// No file was created. Even if removing the note is delayed, a
@@ -328,7 +393,11 @@ fn recover_in(folder: &Path, only: Option<&Path>, at: &mut dyn FnMut(Step)) {
         if only.is_some_and(|only| !same(only, &save.path)) {
             continue;
         }
-        if text.ends_with(UNOWNED) {
+        let abandoned = text.ends_with(UNOWNED);
+        if abandoned || text.starts_with(PREPARING) {
+            if !abandoned && tidy_stub(&save.names.new).is_err() {
+                continue;
+            }
             drop(file);
             remove(&place);
             continue;
@@ -344,6 +413,44 @@ fn recover_in(folder: &Path, only: Option<&Path>, at: &mut dyn FnMut(Step)) {
             remove(&place);
         }
     }
+}
+
+/// Never follow a link or delete by name after checking a different file.
+/// Deny writers and renames while inspecting the same handle we remove.
+#[allow(unsafe_code)]
+fn tidy_stub(path: &Path) -> io::Result<()> {
+    let stub = |meta: &fs::Metadata| {
+        meta.is_file() && meta.len() == 0 && meta.file_attributes() & FILE_ATTRIBUTE_TEMPORARY != 0
+    };
+    match fs::symlink_metadata(path) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(error),
+        Ok(meta) if !stub(&meta) => return Ok(()),
+        Ok(_) => {}
+    }
+    let file = File::options()
+        .read(true)
+        .access_mode(DELETE | FILE_READ_ATTRIBUTES)
+        .share_mode(FILE_SHARE_READ)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+        .open(path)?;
+    if !stub(&file.metadata()?) {
+        return Ok(());
+    }
+    let dispose = FILE_DISPOSITION_INFO { DeleteFile: true };
+    // SAFETY: file stays open and dispose matches FileDispositionInfo.
+    let done = unsafe {
+        SetFileInformationByHandle(
+            file.as_raw_handle(),
+            FileDispositionInfo,
+            (&raw const dispose).cast(),
+            std::mem::size_of_val(&dispose) as u32,
+        )
+    };
+    if done == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(())
 }
 
 fn is_entry(name: &std::ffi::OsStr) -> bool {
@@ -401,7 +508,7 @@ impl Save {
             names: Names::of(&path, note.process, note.numbers),
             path,
             versions,
-            refused: note.refused && !text.ends_with(PENDING),
+            refused: text.starts_with(PREPARING) || (note.refused && !text.ends_with(PENDING)),
         })
     }
 

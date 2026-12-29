@@ -6,6 +6,7 @@ use crate::atomic::checksum;
 
 thread_local! {
     pub(super) static NO_FLAGS: Cell<bool> = const { Cell::new(false) };
+    pub(super) static FAIL_PARENT_SYNC: Cell<bool> = const { Cell::new(false) };
 }
 
 pub(super) const JOURNAL: &str = "APOCHROMATIC_LINUX_TEST_JOURNAL";
@@ -204,6 +205,33 @@ fn a_writer_in_the_fallback_gap_keeps_the_name() {
         b"theirs"
     );
     assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 3);
+}
+
+#[test]
+fn a_retry_recognizes_our_install_even_when_the_folder_sync_failed() {
+    for outside in [false, true] {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("doc.pdf");
+        fs::write(&path, b"opened").unwrap();
+        let mut original = Original::of(&path);
+        original.replace(&path, b"first!").unwrap();
+        FAIL_PARENT_SYNC.set(true);
+        let error = original.replace(&path, b"second").unwrap_err();
+        assert!(error.to_string().contains("folder sync"));
+        assert_eq!(original.changed(), None);
+        assert_eq!(fs::read(&path).unwrap(), b"second");
+        assert_eq!(fs::read_dir(directory().unwrap()).unwrap().count(), 0);
+        if outside {
+            fs::write(&path, b"theirs").unwrap();
+            assert!(original.replace(&path, b"third!").is_err());
+            assert_eq!(original.changed(), Some(Changed::Modified));
+            assert_eq!(fs::read(&path).unwrap(), b"theirs");
+        } else {
+            original.replace(&path, b"third!").unwrap();
+            assert_eq!(fs::read(&path).unwrap(), b"third!");
+        }
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
 }
 
 #[test]
