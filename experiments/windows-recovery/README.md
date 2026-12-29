@@ -2,6 +2,8 @@
 
 [tools/recovery](../../tools/recovery) edits generated PDFs in the real app while it plays another program that changes the file. It checks what is on disk afterwards. The Linux cases are in [conflict.py](../desktop-comments/apocheck/cases/conflict.py).
 
+On pull requests from `release/*` branches, the `windows-recovery` CI job runs the driver against the executable and DLLs from the Windows packaging job. Check the adapter in the log before counting a hardware GPU run. Failed runs keep screenshots and startup logs for seven days. To run locally, use a new output directory each time.
+
 ```powershell
 cargo build --release --locked --manifest-path tools\recovery\Cargo.toml --target-dir .local\recovery-target
 .local\recovery-target\release\apo-recovery.exe --exe PATH\Apochromatic.exe --out .local\recovery\NEW-FOLDER
