@@ -23,3 +23,16 @@ python3 -B experiments/lab.py test my-save-check "Two save timings on CPU and so
 Use `experiments/lab.py result` to record the outcome and `experiments/lab.py check` to validate the ledger. The runner uses a temporary copy of the desktop driver and extends its simulated disk for this experiment only. It returns 0 for a clean pass, 1 for an observed defect and 2 for an incomplete run. If the save implementation changes system calls, the test must first demonstrate that it can still stop the app at the intended operation.
 
 The timing is deliberate. This test establishes whether an overwrite can happen. It cannot estimate its frequency. Results from the two renderers describe the same file operation.
+
+## Observations on Linux
+
+The application source at `5ac7dbb` produced release-profile binary SHA-256 `1d85e311909cbf00a20feb93bdd091520998556dc4aca802d94ed406e9cd6fcf`. The earlier `5603f3c` control was `245ae069048de8648818a9d0e3b1265e7f4195f3195abfda88ece1b39ee77956`.
+
+Both builds gave the same result on ext4 with 1060 × 760 Xvfb windows. Each of the four combinations of build and renderer ran once per timing. CPU used tiny-skia and WGPU used Vulkan llvmpipe. The runner reported no harness errors.
+
+| Intervention | Outcome on both builds and both renderers |
+| --- | --- |
+| Before the final check | The PDF matched the outside version byte for byte. Cancel kept the draft and Save a Copy preserved it separately. |
+| After the final check | Only the inside comment remained. No sibling matched the outside version. |
+
+A separate Linux store test on `5ac7dbb` used the [existing step hook](../../crates/apochromatic-store/src/atomic.rs) in `Original::replace_while`. With equal-length `opened`, `theirs` and `inside` byte strings, both replacement by rename and an in-place write at `Step::Staged` returned a conflict and kept `theirs`. Both at `Step::Checked` returned success and left only `inside`. The desktop cases above exercise replacement by rename in the unmodified executable.
