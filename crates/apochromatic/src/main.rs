@@ -176,7 +176,7 @@ fn main() -> iced::Result {
 
     // Aside, as a file may be on a drive that takes long to answer. One that
     // is opened meanwhile is seen to first.
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     std::thread::spawn(|| apochromatic_store::journal::recover(None));
 
     apochromatic::startup::mark("instance claimed");

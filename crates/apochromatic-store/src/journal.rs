@@ -29,6 +29,12 @@ const FORMAT: u32 = 1;
 const RECOVERED: &str = "recovered";
 /// More than any path needs.
 const LONGEST: u64 = 256 * 1024;
+/// The complete note defaults to keeping a stranded edit separately. Only
+/// this exact tail allows a restart to finish a pending save. Shortening
+/// it, even by a single byte, leaves a valid note and revokes that right.
+const PENDING: &str = "\n# finish-on-restart=1";
+/// The exclusive create lost a race. None of the sibling names is ours.
+const UNOWNED: &str = "\n# finish-on-restart=x";
 
 #[derive(Serialize, Deserialize)]
 struct Note {
@@ -39,7 +45,7 @@ struct Note {
     numbers: [u32; 4],
     known: Contents,
     ours: Contents,
-    /// The app went on without this save, but could not remove its contents.
+    /// Older notes had no tail and only set this after a refusal.
     #[serde(default)]
     refused: bool,
 }
@@ -90,13 +96,30 @@ fn open(options: &mut OpenOptions, path: &Path) -> io::Result<File> {
 pub(crate) struct Entry {
     file: File,
     path: PathBuf,
-    names: Names,
-    note: Note,
+    pub names: Names,
+    /// Offset of the final byte of PENDING, outside the record itself.
+    marker: u64,
 }
 
 impl Entry {
     /// On disk once this returns.
-    pub fn new(path: &Path, names: &Names, known: Version, ours: Version) -> io::Result<Self> {
+    pub fn new(path: &Path, mut names: Names, known: Version, ours: Version) -> io::Result<Self> {
+        #[cfg(test)]
+        if let Some(first) = tests::FIRST.take() {
+            names = first;
+        }
+        // A previous save may still need these names. Ignore no type of
+        // obstruction, including dangling links, or error inspecting them.
+        for _ in 0..100 {
+            if unused(&names)? {
+                return Self::record(path, &names, known, ours);
+            }
+            names = Names::beside(path);
+        }
+        Err(io::ErrorKind::AlreadyExists.into())
+    }
+
+    fn record(path: &Path, names: &Names, known: Version, ours: Version) -> io::Result<Self> {
         let path = std::path::absolute(path)?;
         let note = Note {
             format: FORMAT,
@@ -106,8 +129,13 @@ impl Entry {
             numbers: names.numbers,
             known: Contents::of(known),
             ours: Contents::of(ours),
-            refused: false,
+            refused: true,
         };
+        let mut text = toml::to_string(&note).map_err(io::Error::other)?;
+        text.push_str(PENDING);
+        if text.len() as u64 > LONGEST || !recoverable(&path) {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
         let folder = folder().ok_or(io::ErrorKind::NotFound)?;
         fs::create_dir_all(&folder)?;
         check_folder(&folder)?;
@@ -128,42 +156,83 @@ impl Entry {
             file,
             path,
             names: names.clone(),
-            note,
+            marker: text.len() as u64 - 1,
         };
-        if let Err(error) = entry.write() {
+        if let Err(error) = entry.write(&text) {
             entry.remove();
             return Err(error);
         }
         Ok(entry)
     }
 
-    fn write(&self) -> io::Result<()> {
-        let note = toml::to_string(&self.note).map_err(io::Error::other)?;
+    fn write(&self, text: &str) -> io::Result<()> {
+        #[cfg(test)]
+        tests::inject(tests::Fault::Write)?;
+        (&self.file).write_all(text.as_bytes())?;
+        #[cfg(test)]
+        tests::inject(tests::Fault::Sync)?;
+        self.file.sync_all()
+    }
+
+    fn mark(&self, byte: u8) -> io::Result<()> {
         let mut file = &self.file;
-        file.set_len(0)?;
-        file.rewind()?;
-        file.write_all(note.as_bytes())?;
-        file.sync_all()
+        file.seek(io::SeekFrom::Start(self.marker))?;
+        file.write_all(&[byte])
+    }
+
+    /// No file was created. Even if removing the note is delayed, a
+    /// restart must leave any file that took the name entirely alone.
+    pub fn abandon(self) {
+        let _ = self.mark(b'x').and_then(|()| self.file.sync_all());
+        self.remove();
+    }
+
+    /// Never rewrite or remove the record. Neither way of revoking a
+    /// pending save needs another byte of space in the recovery folder.
+    fn refuse(&self, at: &mut dyn FnMut(Step)) -> io::Result<()> {
+        let shorten = || {
+            #[cfg(test)]
+            tests::inject(tests::Fault::Shorten)?;
+            self.file.set_len(self.marker)
+        };
+        if shorten().is_err() {
+            self.mark(b'0')?;
+        }
+        at(Step::Moved);
+        let sync = || {
+            #[cfg(test)]
+            tests::inject(tests::Fault::SyncRefusal)?;
+            self.file.sync_all()
+        };
+        sync().or_else(|_| self.file.sync_all())?;
+        at(Step::Moved);
+        Ok(())
     }
 
     /// After the exchange. If that had to leave a file under a name nobody
     /// would look for, the note stays for the next [`recover`].
-    pub fn finish(mut self) {
-        let Names {
-            new,
-            old,
-            out,
-            older,
-            ..
-        } = &self.names;
-        // The edits may be saved otherwise by then, or given up.
-        self.note.refused = is_file(new);
-        if self.note.refused && self.write().is_err() {
-            // Better a file left there than a save nobody wants any more.
+    pub fn finish(
+        self,
+        refused: bool,
+        tidy: impl FnOnce(),
+        at: &mut dyn FnMut(Step),
+    ) -> io::Result<()> {
+        let recorded = if refused && !tidied(&self.names) {
+            self.refuse(at)
+        } else {
+            Ok(())
+        };
+        tidy();
+        at(Step::Moved);
+        if tidied(&self.names) {
             self.remove();
-        } else if ![new, old, out, older].into_iter().any(|file| is_file(file)) {
-            self.remove();
+            return Ok(());
         }
+        recorded.map_err(|error| {
+            io::Error::other(format!(
+                "could not record the interruption. Restarting may still finish this save: {error}"
+            ))
+        })
     }
 
     fn remove(self) {
@@ -179,6 +248,22 @@ fn remove(note: &Path) {
 /// A file itself, not a link to one.
 fn is_file(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_file())
+}
+
+/// An inaccessible file may still be in use. Keep its note for another try.
+fn tidied(names: &Names) -> bool {
+    unused(names).unwrap_or(false)
+}
+
+fn unused(names: &Names) -> io::Result<bool> {
+    for file in [&names.new, &names.old, &names.out, &names.older] {
+        match fs::symlink_metadata(file) {
+            Ok(_) => return Ok(false),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(true)
 }
 
 /// What became of a save that had ended early.
@@ -243,6 +328,11 @@ fn recover_in(folder: &Path, only: Option<&Path>, at: &mut dyn FnMut(Step)) {
         if only.is_some_and(|only| !same(only, &save.path)) {
             continue;
         }
+        if text.ends_with(UNOWNED) {
+            drop(file);
+            remove(&place);
+            continue;
+        }
         let mut done = Recovered::default();
         let ended = save.end(&mut done, at);
         if done != Recovered::default() {
@@ -285,17 +375,22 @@ struct Save {
     refused: bool,
 }
 
-impl Save {
-    fn of(text: &str) -> Option<Self> {
-        let note: Note = toml::from_str(text).ok()?;
-        let path = PathBuf::from(&note.path);
-        let plain = path.components().all(|part| match part {
+fn recoverable(path: &Path) -> bool {
+    path.is_absolute()
+        && path.file_name().is_some()
+        && path.components().all(|part| match part {
             Component::Prefix(prefix) => !matches!(prefix.kind(), Prefix::DeviceNS(_)),
             Component::RootDir => true,
             Component::Normal(name) => !name.to_string_lossy().contains([':', '/', '\0']),
             Component::CurDir | Component::ParentDir => false,
-        });
-        if !path.is_absolute() || !plain || path.file_name().is_none() {
+        })
+}
+
+impl Save {
+    fn of(text: &str) -> Option<Self> {
+        let note: Note = toml::from_str(text).ok()?;
+        let path = PathBuf::from(&note.path);
+        if !recoverable(&path) {
             return None;
         }
         let mut versions = note.known.version().zip(note.ours.version());
@@ -306,7 +401,7 @@ impl Save {
             names: Names::of(&path, note.process, note.numbers),
             path,
             versions,
-            refused: note.refused,
+            refused: note.refused && !text.ends_with(PENDING),
         })
     }
 
@@ -346,8 +441,9 @@ impl Save {
                 && is_file(file)
             {
                 // Only the app writes under this name.
-                let part = what == What::Other && self.versions.is_some();
-                if file == &names.new && (part || self.refused) {
+                let incomplete =
+                    file == &names.new && what == What::Other && self.versions.is_some();
+                if incomplete || self.refused && (file == &names.new || what == What::Ours) {
                     what = What::Unfit;
                 }
                 left.push((file, what));
@@ -402,8 +498,7 @@ impl Save {
             at(Step::Moved);
         }
         fs::read_dir(parent(path))?;
-        let all = [&names.new, &names.old, &names.out, &names.older];
-        if all.into_iter().any(|file| is_file(file)) {
+        if !tidied(names) {
             return Err(io::ErrorKind::ResourceBusy.into());
         }
         Ok(())

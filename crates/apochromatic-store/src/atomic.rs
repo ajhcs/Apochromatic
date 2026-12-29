@@ -10,6 +10,12 @@ use std::time::{Duration, SystemTime};
 
 use crate::private::PrivateFile;
 
+#[cfg(target_os = "linux")]
+#[path = "linux_save.rs"]
+mod linux;
+#[cfg(target_os = "linux")]
+pub use linux::{Recovered, recover, recovered};
+
 static TEMP_COUNTER: AtomicU32 = AtomicU32::new(0);
 
 /// Replaces `path` with `contents` so readers see either the old or the new
@@ -203,13 +209,13 @@ pub(crate) enum Step {
     /// The file was looked at for the last time.
     Checked,
     /// The new contents took the place of another version.
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     Swapped,
     /// That version is about to be put back.
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     PuttingBack,
     /// The exchange is noted, or a file got or lost a name.
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     Moved,
 }
 
@@ -354,15 +360,23 @@ impl Original {
         if let Some(reading) = self.reading.take() {
             self.sum = reading.join().ok();
         }
-        let settled = cfg!(unix) && now.unsettled().is_none();
+        #[cfg(target_os = "linux")]
+        if let (Some(sum), Some(known)) = (self.sum, known)
+            && let Some(verified) = linux::verified(path, known.size, sum)?
+        {
+            self.settled = verified.unsettled().is_none();
+            self.stamp = Some(verified);
+            return Ok(());
+        }
+        #[cfg(not(target_os = "linux"))]
         if self.sum.is_some()
             && now.regular
             && known.is_some_and(|known| known.size == now.size)
             && sum_of_file(path)? == self.sum
             && Stamp::of(path)? == now
         {
+            self.settled = cfg!(unix) && now.unsettled().is_none();
             self.stamp = Some(now);
-            self.settled = settled;
             return Ok(());
         }
         self.changed = Some(Changed::Modified);
@@ -372,9 +386,8 @@ impl Original {
     /// Replaces `path` as [`write`] does, if it still holds this version
     /// once the new contents are on disk. They are then this version. A
     /// change between that last look and the rename right after it can still
-    /// be missed, except on Windows, which keeps what was replaced: if that
-    /// is another version, it is put back and this fails. For a moment the
-    /// file has no name there; `journal.rs` is for when the app ends then.
+    /// be missed on platforms other than Windows and Linux. On these two,
+    /// what was displaced is checked and another version is put back.
     pub fn replace(&mut self, path: &Path, contents: &[u8]) -> io::Result<()> {
         self.replace_while(path, contents, &mut |_| {})
     }
@@ -390,7 +403,9 @@ impl Original {
         let sum = checksum(contents);
         #[cfg(windows)]
         let stamp = self.exchange(path, contents, sum, at)?;
-        #[cfg(not(windows))]
+        #[cfg(target_os = "linux")]
+        let stamp = linux::replace(self, path, contents, sum, at)?;
+        #[cfg(not(any(windows, target_os = "linux")))]
         let stamp = {
             let new = Staged::new(path, temp_sibling(path), contents, false)?;
             at(Step::Staged);
@@ -403,7 +418,10 @@ impl Original {
         self.reading = None;
         self.settled = false;
         self.file = None;
-        sync_folder(parent(path))
+        // Linux already synced the directory before removing its recovery record.
+        #[cfg(not(target_os = "linux"))]
+        sync_folder(parent(path))?;
+        Ok(())
     }
 
     /// Puts `contents` in place of the version last checked, with a note of
@@ -428,40 +446,53 @@ impl Original {
             size: contents.len() as u64,
             sum,
         };
-        let names = Names::beside(path);
-        // Without room for the entry the save is as good as it was before
-        // there were any, and refusing it would lose more.
-        let entry = Entry::new(path, &names, known, ours).ok();
+        // The first move will leave the PDF without its name. Do not even
+        // stage the edit until a restart can put everything back.
+        let entry = Entry::new(path, Names::beside(path), known, ours).map_err(|error| {
+            io::Error::other(format!("could not create the recovery note: {error}"))
+        })?;
         at(Step::Moved);
-        let placed = self.exchange_noted(path, contents, &names, (known, ours), at);
-        at(Step::Moved);
-        if let Some(entry) = entry {
-            entry.finish();
+        let names = &entry.names;
+        let mut acquired = false;
+        let new = Staged::filled(path, names.new.clone(), false, |file| {
+            acquired = true;
+            file.write_all(contents)
+        });
+        if !acquired && let Err(error) = new {
+            entry.abandon();
+            return Err(error);
+        }
+        let mut staged = None;
+        let placed = new.and_then(|new| {
+            self.exchange_noted(path, staged.insert(new), names, (known, ours), at)
+        });
+        // Record a refusal before even trying to remove a held file. The
+        // attempt can take long enough for the app to be closed meanwhile.
+        if let Err(error) = entry.finish(placed.is_err(), || drop(staged), at) {
+            // Show the uncertain outcome even in a conflict dialog.
+            self.aside = true;
+            return Err(error);
         }
         placed
     }
 
-    /// Leaves nothing it has written unless that is in place.
+    /// The caller keeps the staged file until the exchange is accounted for.
     #[cfg(windows)]
     fn exchange_noted(
         &mut self,
         path: &Path,
-        contents: &[u8],
+        new: &mut Staged,
         names: &crate::swap::Names,
         (known, ours): (crate::swap::Version, crate::swap::Version),
         at: &mut dyn FnMut(Step),
     ) -> io::Result<Stamp> {
         use crate::swap::{Refused, exchange};
         let changed = || io::Error::other("another program changed the file");
-        let mut new = Staged::new(path, names.new.clone(), contents, false)?;
         at(Step::Staged);
         self.check(path)?;
         at(Step::Checked);
         let stamp = Stamp::new(&new.close()?);
-        let exchanged = exchange(names, path, known, ours, at);
-        // Still there if refused.
-        drop(new);
-        let refused = match exchanged {
+        let refused = match exchange(names, path, known, ours, at) {
             Ok(()) => return Ok(stamp),
             Err(refused) => refused,
         };
@@ -496,6 +527,7 @@ pub(crate) fn checksum(contents: &[u8]) -> u64 {
     sum.finish()
 }
 
+#[cfg(not(target_os = "linux"))]
 fn sum_of_file(path: &Path) -> io::Result<Option<u64>> {
     #[cfg(windows)]
     let mut file = patiently(|| File::open(path))?;
@@ -1012,7 +1044,7 @@ mod tests {
     }
 
     /// What another program does to the file.
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     fn meddle(path: &Path, how: usize, contents: &[u8]) {
         match how {
             0 => outside(path, contents, false),
@@ -1026,7 +1058,7 @@ mod tests {
         }
     }
 
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     #[test]
     fn a_change_after_the_last_look_is_put_back() {
         for (saves, how) in [0, 1, 2]
@@ -1064,7 +1096,7 @@ mod tests {
     }
 
     /// Both versions of others are somewhere, the later one in place.
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     #[test]
     fn a_third_version_while_putting_back_is_kept_too() {
         for when in [Step::Swapped, Step::PuttingBack] {
@@ -1156,12 +1188,14 @@ mod tests {
     }
 
     /// A rename at any moment of a save, with nothing to say when.
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     #[test]
     fn a_race_loses_no_version_of_another_program() {
         let rounds =
             std::env::var("APOCHROMATIC_RACES").map_or(200, |count| count.parse().unwrap());
+        #[cfg(windows)]
         let notes = tempfile::tempdir().unwrap();
+        #[cfg(windows)]
         crate::journal::tests::use_folder(notes.path());
         let (mut lost, mut refused, mut aside, mut failed) = (0, 0, 0, 0);
         for round in 0..rounds {
@@ -1201,6 +1235,7 @@ mod tests {
             "{rounds} rounds: {lost} lost, {refused} refused, {aside} aside, {failed} not made"
         );
         assert_eq!(lost, 0);
+        #[cfg(windows)]
         assert_eq!(names(notes.path()), 0);
     }
 }

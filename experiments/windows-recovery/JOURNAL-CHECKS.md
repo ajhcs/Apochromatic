@@ -1,19 +1,33 @@
-# When the recovery note cannot be written
+# Windows checks for an interrupted recovery note
 
-These checks are proposed for Windows at `5ac7dbb`. The earlier [crash tests](README.md) exercised moves and a held staged file. They do not force a failure inside the journal write. The cases below come from code review and need native Windows results.
+At `5ac7dbb` an unavailable recovery folder could leave the PDF without a name after a crash. A failed rewrite of a refused save could also destroy the only record of a stranded edit. The cases below exercise the new behavior. Run them on Windows with generated documents in fresh test profiles. A Linux cross-check only verifies compilation.
+
+## Run the checks
+
+```powershell
+cargo test --locked -p apochromatic-store
+cargo test --locked -p apochromatic-pdf --test interrupted_save
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo test --locked --workspace --no-fail-fast
+cargo build --release --locked -p apochromatic --bin Apochromatic
+cargo build --release --locked --manifest-path tools\recovery\Cargo.toml --target-dir .local\recovery-target
+.local\recovery-target\release\apo-recovery.exe --exe target\release\Apochromatic.exe --out .local\recovery\NEW-FOLDER
+```
+
+Use the actual app output path if the build uses a different target directory. The [desktop driver](README.md) defaults to a private desktop. Run all 19 cases on each renderer, including the crash rounds. Record the revision, binary hashes, actual adapters, DPI, counts, skipped checks and any leftover siblings or notes. Use a new output folder for each run. Record the results under `windows-journal-io` in the [experiment ledger](../README.md).
 
 ## A writable PDF with an unavailable recovery folder
 
-[Original::exchange](../../crates/apochromatic-store/src/atomic.rs) discards errors from `Entry::new` and proceeds. [swap](../../crates/apochromatic-store/src/swap.rs) moves the existing PDF to another name before putting the new version in its place. Termination between those moves can leave the normal name empty and no record for startup to follow.
+The [store tests](../../crates/apochromatic-store/src/journal_test.rs) block the recovery directory with a file and inject write and sync failures. [Saving](../../crates/apochromatic-store/src/atomic.rs) must stop before staging the edit or moving the original. After repair the same draft must save.
 
-In [journal_test.rs](../../crates/apochromatic-store/src/journal_test.rs), give `use_folder` the path of a regular file in an isolated test profile. Keep the PDF folder writable. Initialize `Original` with the bytes that were read. Also inject initial note write and sync failures. Confirm the control can reach the first move. Stop the child there, restart with a working journal folder, and inspect the original name and all siblings.
-
-A safe save must preserve the original under its name if recovery cannot be guaranteed. Verify a useful save failure, the draft still present, Save a Copy during the failure, and a successful retry after repair. Reopen each outcome in another reader.
+The desktop cases `journal-retry` and `journal-copy` check that the notice explains the failure, version history contains the original bytes and Close offers both ways to keep the edit. Retry after repair should save once. Save a Copy must succeed with the folder still blocked. Both cases check the saved PDF with independent readers and compare the original with the expected bytes.
 
 ## A held, refused edit
 
-In [Entry::finish](../../crates/apochromatic-store/src/journal.rs), recording a refusal truncates the only note before writing its replacement. A failed write removes the note, and startup skips a truncated note it cannot parse. The existing held-file case lets that update complete.
+[The note](../../crates/apochromatic-store/src/journal.rs) defaults to keeping a stranded edit separately. Only the complete pending marker permits finishing a save in place. The refusal path removes the marker's final byte or changes that byte if shortening fails. It keeps the rest of the note intact. Older notes remain readable.
 
-Hold the staged file beyond the deletion retry. Interrupt or fail the refusal update around truncation, writing and syncing. Include a competing PDF, a destination back at the original bytes and a pre-existing recovered copy. Release the lock, restart twice, and check all versions by content. A refused edit must never be installed over the PDF. A complete stranded edit belongs in a separate file with a free name. After recovery there should be no orphaned temporary files, duplicate copies or pending notes.
+The store tests hold the staged file through cleanup and stop a child at each refusal step. They also inject failure when shortening or syncing the marker. They restore the original bytes in some cases, reserve a recovered filename and restart twice. A refused edit belongs in a distinct free name. Repeated recovery must leave no extra copies. A failure of both ways to mark a refusal together with an undeletable stage remains an uncertain outcome. The app warns that restart may finish that save.
 
-Retain the successful early-crash cases too. Identify the precise interruption reached and distinguish a simulated write error from a process termination. Record the controls and final results under `windows-journal-io` in the experiment ledger.
+## Temporary names
+
+The tests place a one-byte file under a prospective temporary name, both before choosing names and after writing the note. The first save must choose another set. The second must abandon the note if exclusive creation fails. Restarting must preserve the unrelated file in both cases.

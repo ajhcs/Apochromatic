@@ -47,6 +47,12 @@ restart and the original PDF must stay byte-for-byte identical.
 
 The `saving` cases hold or fail `fsync` through a small preloaded library, `apocheck/slowdisk.c`. They show
 what the app does while a save is slow or fails. The delay is simulated and says nothing about real disks.
+Run `--only failed-pdf-retry,failed-pdf-copy` to fail an embedded comment save and the automatic retry on
+Close. Both cases require the two-row dialog before clicking. Retry must write the comment once after the
+disk recovers. Save a Copy must work while writes to the original still fail and leave the original intact.
+The `failed-journal-retry` and `failed-journal-copy` cases instead fail the recovery note sync
+before the PDF can be staged. The tests also check for abandoned notes.
+An ambiguous button layout produces a harness error and a `save-choices.png` capture.
 
 The `conflict` cases save the PDF from a second program while the app has edits for it: before a retry, during
 `fsync`, with the same length and time, deleted and with a password. They also write into the open file itself: a

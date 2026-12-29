@@ -11,6 +11,9 @@ use crate::{Result, said, win};
 
 const NO_CONSOLE: u32 = 0x0800_0000;
 
+/// The app can use either profile, depending on how it was built.
+pub const PROFILES: [&str; 2] = ["Apochromatic", "Apochromatic-dev"];
+
 /// Shortcuts without Ctrl, which a posted message cannot hold, one colour
 /// for everybody, and no notification area to stay in.
 const SETTINGS: &str = r##"appearance = "light"
@@ -78,7 +81,7 @@ impl View {
 
     fn launch(exe: &Path, folder: &Path, pdf: Option<&Path>, renderer: Renderer) -> Result<Self> {
         let home = folder.join("profile");
-        for name in ["Apochromatic", "Apochromatic-dev"] {
+        for name in PROFILES {
             let settings = home.join(name).join(format!("{name}.toml"));
             if !settings.exists() {
                 fs::create_dir_all(home.join(name)).map_err(said)?;

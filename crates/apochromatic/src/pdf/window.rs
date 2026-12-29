@@ -194,6 +194,7 @@ pub enum Message {
     InspectorResized(Drag),
     AutosaveDue(u64),
     Saved(u64, Result<(), SaveError>),
+    RetrySave,
     SaveCopy,
     CopySaved(u64, Result<PathBuf, String>),
     DiscardChanges(bool),
@@ -457,7 +458,7 @@ pub struct MarkupParts<'a> {
 }
 
 /// What became of a save the app did not live to finish.
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 fn recovery_notice(done: &apochromatic_store::journal::Recovered) -> String {
     let names = done.aside.iter().filter_map(|file| file.file_name());
     let names: Vec<_> = names.map(|name| name.to_string_lossy()).collect();
@@ -1146,7 +1147,10 @@ impl PdfWindow {
         let State::Ready(viewer) = &self.state else {
             return Task::none();
         };
-        if self.copying || self.conflict.is_none() {
+        if self.copying
+            || self.saving != 0
+            || (self.conflict.is_none() && self.failed_close.is_none())
+        {
             return Task::none();
         }
         // The copy has to have everything, and this window closes after it.
@@ -1159,6 +1163,7 @@ impl PdfWindow {
         };
         if unfinished.is_some() {
             self.conflict = None;
+            self.failed_close = None;
             self.waiting_to_close = None;
             self.notice = unfinished;
             return Task::none();
@@ -1190,6 +1195,7 @@ impl PdfWindow {
             }
         };
         let conflict = self.conflict.take();
+        self.failed_close = None;
         let complete = generation == self.save_generation
             && matches!(&self.state, State::Ready(viewer)
                 if !viewer.edit.has_draft() && !viewer.edit.awaiting_changes());
@@ -1439,6 +1445,19 @@ impl PdfWindow {
                     }
                 }
                 Task::none()
+            }
+            Message::RetrySave => {
+                if self.copying || self.saving != 0 || self.conflict.is_some() {
+                    return Task::none();
+                }
+                let Some(quitting) = self.waiting_to_close else {
+                    return Task::none();
+                };
+                if self.failed_close.take().is_none() {
+                    return Task::none();
+                }
+                self.copy_error = None;
+                self.before_close(quitting).unwrap_or_else(Task::none)
             }
             Message::SaveCopy => self.save_copy(),
             Message::CopySaved(generation, result) => {
@@ -1691,7 +1710,7 @@ impl PdfWindow {
                 self.notice = Some(error);
             }
         }
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "linux"))]
         if let Some(done) = apochromatic_store::journal::recovered(&self.path) {
             let before = self.notice.take().map(|notice| notice + "\n");
             self.notice = Some(before.unwrap_or_default() + &recovery_notice(&done));
@@ -2245,19 +2264,46 @@ impl PdfWindow {
         } else if let Some(conflict) = self.conflict {
             self.conflict_dialog(full(), conflict)
         } else if let Some(reason) = &self.failed_close {
+            let reason = match &self.copy_error {
+                Some(error) => format!("{reason}\n\n{error}"),
+                None => reason.clone(),
+            };
+            let choice = |kind, label, message| {
+                ui::button(kind, label)
+                    .on_press_maybe((!self.copying && self.saving == 0).then_some(message))
+            };
+            let choices = column![
+                row![
+                    choice(
+                        Kind::Outlined,
+                        crate::fl!("image-close-anyway"),
+                        Message::DiscardChanges(true),
+                    ),
+                    choice(
+                        Kind::Outlined,
+                        crate::fl!("common-cancel"),
+                        Message::DiscardChanges(false),
+                    ),
+                ]
+                .spacing(8),
+                row![
+                    choice(
+                        Kind::Outlined,
+                        crate::fl!("pdf-save-copy"),
+                        Message::SaveCopy
+                    ),
+                    choice(Kind::Filled, crate::fl!("markup-retry"), Message::RetrySave),
+                ]
+                .spacing(8),
+            ]
+            .spacing(8)
+            .align_x(ui::dir::end());
             component::dialog(
                 full(),
                 Some(Icon::EditDocument),
-                crate::fl!("pdf-close-unsaved"),
-                reason.clone(),
-                vec![
-                    ui::button(Kind::Outlined, crate::fl!("common-cancel"))
-                        .on_press(Message::DiscardChanges(false))
-                        .into(),
-                    ui::button(Kind::Filled, crate::fl!("image-close-anyway"))
-                        .on_press(Message::DiscardChanges(true))
-                        .into(),
-                ],
+                crate::fl!("pdf-conflict-title"),
+                reason,
+                vec![choices.into()],
             )
         } else if self.signature_dialog.is_some() {
             self.signature_dialog_view(full())
@@ -3492,6 +3538,66 @@ mod tests {
             reason: "read-only file".into(),
             conflict,
         }
+    }
+
+    #[test]
+    fn retry_after_a_failed_close_waits_for_the_new_save() {
+        let mut window = text_window();
+        window.save_generation = 1;
+        assert!(window.before_close(true).is_some());
+        let _ = window.update(Message::Saved(1, Err(failure(None))));
+        for _ in 0..2 {
+            let _ = window.update(Message::RetrySave);
+            assert!(window.failed_close.is_none());
+            assert_eq!(window.saving, 1);
+            assert_eq!(window.update(Message::RetrySave).units(), 0);
+            assert_eq!(window.resume_close(), None);
+            let _ = window.update(Message::Saved(1, Err(failure(None))));
+            assert!(window.failed_close.is_some());
+            assert_eq!(window.saved_generation, 0);
+        }
+        let _ = window.update(Message::RetrySave);
+        let _ = window.update(Message::Saved(1, Ok(())));
+        assert_eq!(window.resume_close(), Some(true));
+        assert_eq!(window.saved_generation, 1);
+    }
+
+    #[test]
+    fn a_failed_close_can_keep_the_edits_in_a_copy() {
+        let mut window = text_window();
+        window.save_generation = 1;
+        assert!(window.before_close(false).is_some());
+        let _ = window.update(Message::Saved(1, Err(failure(None))));
+        let _ = window.update(Message::SaveCopy);
+        assert!(window.copying);
+        assert_eq!(window.update(Message::RetrySave).units(), 0);
+        let _ = window.update(Message::DiscardChanges(true));
+        assert_eq!(window.resume_close(), None);
+        let _ = window.update(Message::CopySaved(1, Err("disk full".into())));
+        assert!(window.failed_close.is_some() && window.copy_error.is_some());
+        assert_eq!(window.resume_close(), None);
+        assert_eq!(window.saved_generation, 0);
+        let _ = window.update(Message::SaveCopy);
+        assert!(window.copying && window.copy_error.is_none());
+        let _ = window.update(Message::CopySaved(1, Ok("other.pdf".into())));
+        assert_eq!(window.resume_close(), Some(false));
+        assert_eq!(window.saved_generation, 1);
+        assert!(window.take_effects().is_empty());
+    }
+
+    #[test]
+    fn retry_cannot_overwrite_an_outside_change() {
+        let mut window = text_window();
+        window.save_generation = 1;
+        assert!(window.before_close(false).is_some());
+        let _ = window.update(Message::Saved(1, Err(failure(None))));
+        let _ = window.update(Message::RetrySave);
+        let _ = window.update(Message::Saved(1, Err(failure(Some(Conflict::Changed)))));
+        assert_eq!(window.update(Message::RetrySave).units(), 0);
+        assert_eq!(window.saving, 0);
+        assert_eq!(window.resume_close(), None);
+        assert_eq!(window.conflict, Some(Conflict::Changed));
+        assert!(window.failed_close.is_none());
     }
 
     #[test]

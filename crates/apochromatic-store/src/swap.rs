@@ -7,10 +7,12 @@
 //! the file's name or one beside it.
 
 use std::fs::{self, File, OpenOptions};
+use std::hash::{BuildHasher, RandomState};
 use std::io;
 use std::os::windows::ffi::OsStrExt;
 use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 use windows_sys::Win32::Storage::FileSystem::{
     FILE_SHARE_DELETE, FILE_SHARE_READ, MOVEFILE_WRITE_THROUGH, MoveFileExW,
@@ -73,7 +75,11 @@ pub(crate) struct Names {
 
 impl Names {
     pub fn beside(path: &Path) -> Self {
-        let numbers = [(); 4].map(|()| temp_number());
+        // A later process can be given the same PID. Start its sequence
+        // elsewhere, while keeping the numbers distinct within one run.
+        static OFFSET: OnceLock<u32> = OnceLock::new();
+        let offset = OFFSET.get_or_init(|| RandomState::new().hash_one(std::process::id()) as u32);
+        let numbers = [(); 4].map(|()| temp_number() ^ *offset);
         Self::of(path, std::process::id(), numbers)
     }
 

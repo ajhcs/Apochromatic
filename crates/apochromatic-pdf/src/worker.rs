@@ -516,7 +516,7 @@ impl DocumentHandle {
         std::thread::Builder::new()
             .name(format!("doc-{name}"))
             .spawn(move || {
-                #[cfg(windows)]
+                #[cfg(any(windows, target_os = "linux"))]
                 apochromatic_store::journal::recover(Some(&path));
                 *lock(&known) = Original::of(&path);
                 let document = match engine.open(&path) {

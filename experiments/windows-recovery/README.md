@@ -17,6 +17,7 @@ Input is posted to windows of processes the driver started. It does not touch th
 | `same-length-first`, `same-length-later` | An edit in place that keeps length and time, before the first edit and after two saves |
 | `replaced-while-saving` | Another version is renamed over the PDF while an autosave is staged. The output says how often that came before the app's own rename |
 | `held-exclusive`, `held-for-reading` | The PDF is open elsewhere: error, Close, Cancel, then saving with the next edit and with Close |
+| `journal-retry`, `journal-copy` | A file blocks the recovery folder. Retry after repair saves the draft into the PDF. Save a Copy works while the folder is still blocked and leaves the original unchanged. |
 | `close`, `copy`, `copy-in-window` | Close, Quit and Cancel over a conflict; a copy with every kind of edit under a free name; going on in the copy |
 | `draft`, `local` | A comment being typed when the conflict comes; comments kept outside the PDF |
 | `save-in-a-stall` | Ctrl+Enter in an empty card, with the text on screen, and with text the app gets in one go with it, as after a stall |
@@ -25,6 +26,8 @@ Input is posted to windows of processes the driver started. It does not touch th
 | `checks-can-fail`, `run-can-fail` | Damaged results, and an outside edit that never came, have to be noticed |
 
 lopdf and hayro-syntax both read each result and have to agree. Windows' own PDF reader draws the pages for comparison. Windows' text recognition reads the app's window, so an English recognizer has to be installed.
+
+Use `--only journal-retry,journal-copy` for the [unavailable journal checks](JOURNAL-CHECKS.md). Each case blocks only the `saving` directory in its own profile. It verifies that version history contains the original bytes before checking the choices on Close. The interrupted refusal and failed sync cases need the store tests.
 
 On Windows the app reads the whole PDF on opening. A change by another program before the first edit therefore does not refuse the edit, as on Linux, but shows on saving.
 

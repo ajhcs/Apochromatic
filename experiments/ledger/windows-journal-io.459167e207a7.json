@@ -1,0 +1,9 @@
+{
+  "topic": "windows-journal-io",
+  "kind": "test",
+  "text": "Linux window state tests, Retry and Save a Copy after a blocked save",
+  "at": "2026-12-29T21:28:57.867357+00:00",
+  "rev": "cbc8b9ffd160-dirty",
+  "exit": 0,
+  "elapsed_ms": 11291
+}

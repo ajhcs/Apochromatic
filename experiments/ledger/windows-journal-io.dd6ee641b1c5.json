@@ -1,0 +1,9 @@
+{
+  "topic": "windows-journal-io",
+  "kind": "test",
+  "text": "Cross-target Windows store and native tests, MSVC all targets Clippy after note guard and refusal marker",
+  "at": "2026-12-29T21:27:41.719378+00:00",
+  "rev": "cbc8b9ffd160-dirty",
+  "exit": 101,
+  "elapsed_ms": 2557
+}

@@ -1,0 +1,9 @@
+{
+  "topic": "windows-journal-io",
+  "kind": "test",
+  "text": "MSVC target strict Clippy on final driver and both journal cases",
+  "at": "2026-12-29T21:37:13.616864+00:00",
+  "rev": "cbc8b9ffd160-dirty",
+  "exit": 0,
+  "elapsed_ms": 107
+}

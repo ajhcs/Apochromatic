@@ -1,0 +1,9 @@
+{
+  "topic": "linux-safe-exchange",
+  "kind": "test",
+  "text": "Earlier combined-5ac7dbb release, CPU and WGPU, early and late rename and in-place outside edits on ext4",
+  "at": "2026-12-29T21:24:23.998033+00:00",
+  "rev": "cbc8b9ffd160-dirty",
+  "exit": 1,
+  "elapsed_ms": 73084
+}

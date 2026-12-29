@@ -546,7 +546,7 @@ impl Apochromatic {
         let mut images = Vec::new();
         for path in paths {
             // A save that was cut off may have left it under another name.
-            #[cfg(windows)]
+            #[cfg(any(windows, target_os = "linux"))]
             if matches!(path.try_exists(), Ok(false)) {
                 apochromatic_store::journal::recover(Some(&path));
             }

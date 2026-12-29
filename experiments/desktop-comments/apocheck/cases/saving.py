@@ -367,7 +367,77 @@ def failed_pdf_close(t):
     em.content_intact(t, original)
 
 
+def recovery_buttons(image):
+    """Find the two lower buttons only on the two-row English save dialog."""
+    level = pixels(image).max(2)
+    labels, _ = ndimage.label(level < 253, structure=np.ones((3, 3)))
+    boxes = []
+    for ys, xs in ndimage.find_objects(labels):
+        w, h = xs.stop - xs.start, ys.stop - ys.start
+        if 38 <= w <= 145 and 28 <= h <= 36 and 320 < xs.start < xs.stop < 740 and ys.start > 300:
+            boxes.append((xs.start, ys.start, xs.stop, ys.stop))
+    # The older single-row dialog also had a dark button, Close Anyway.
+    if level[400, 5] > 200 or len(boxes) != 4:
+        raise HarnessError(f'Cannot identify both rows of save choices: {boxes}')
+    top, bottom = boxes[:2], boxes[2:]    # components in scan order
+    close, cancel = sorted(top)
+    copy, retry = sorted(bottom)
+    for left, right in [(close, cancel), (copy, retry)]:
+        if abs(left[1] - right[1]) > 2 or not 4 <= right[0] - left[2] <= 12:
+            raise HarnessError(f'Misaligned save choices: {boxes}')
+    filled = [box for box in boxes if (level[box[1]:box[3], box[0]:box[2]] < 60).mean() > .5]
+    if (filled != [retry] or retry[2] - retry[0] > 74 or copy[2] - copy[0] < 78
+            or abs(cancel[2] - retry[2]) > 2 or not 4 <= retry[1] - cancel[3] <= 12):
+        raise HarnessError(f'Ambiguous Retry or Save a Copy target: {boxes}, filled {filled}')
+    return {key: ((x + u) // 2, (y + w) // 2) for key, (x, y, u, w) in [('copy', copy), ('retry', retry)]}
+
+
+def recover_on_close(t, action, failing=DOCUMENT):
+    """Both the comment save and the automatic retry on Close must fail."""
+    from . import conflict   # conflict also uses the simulated disk
+
+    original, disk = conflict.drawn(t.pdf), Disk(t)
+    with t.view() as v:
+        pdf_comment(v, ed.PIN, 'inside')
+        disk.fail(failing)
+        v.save()
+        wait_for(lambda: disk.log('failed'), f'the initial sync of {failing} to fail', error=HarnessError)
+        wait_for(lambda: ed.notice_showing(v), 'the failed write to be reported')
+        t.unchanged()
+        failed = disk.log('failed')
+        v.key('Control_L', 'w')
+        wait_for(lambda: disk.log('failed') > failed or not v.running(),
+                 'the write on Close to fail', error=HarnessError)
+        check(v.running(), 'The window closed before resolving the failed save')
+        v.settle()
+        t.unchanged()
+        check(not conflict.copies(t), 'The app made a copy before being asked')
+        targets = recovery_buttons(v.snap('save-choices'))
+        t.notes.update(failing=failing, failed_syncs=disk.log('failed'), buttons=targets, choice=action)
+        if action == 'retry':
+            disk.work()
+        v.click(*targets[action])
+        v.wait_exit()
+
+    if action == 'retry':
+        saved = t.pdf
+        check(conflict.notes(saved) == ['inside'], 'Retry closed without saving the comment exactly once')
+        check(not conflict.copies(t), 'Retry made a copy')
+    else:
+        t.unchanged()
+        saved = conflict.one_copy(t, 'inside')
+        check(conflict.copies(t) == [saved], 'Save a Copy made extra copies')
+    conflict.pages_intact(original, saved)
+    conflict.no_leftovers(t)
+    check(not list(t.profile.glob('**/saving-linux/*')), 'A recovery note stayed after the failed save')
+    check(not t.review_files(), 'An embedded comment became a local review')
+
+
 CASES = [('wait-local', wait_local), ('failed-new', failed_new), ('failed-edit', failed_edit),
          ('failed-elsewhere', failed_elsewhere), ('close-during', close_during),
          ('wait-pdf', wait_pdf), ('failed-pdf', failed_pdf),
-         ('failed-pdf-close', failed_pdf_close)]
+         ('failed-pdf-close', failed_pdf_close),
+         ('failed-pdf-retry', lambda t: recover_on_close(t, 'retry')),
+         ('failed-pdf-copy', lambda t: recover_on_close(t, 'copy')),
+         ('failed-journal-retry', lambda t: recover_on_close(t, 'retry', '/saving-linux/')),
+         ('failed-journal-copy', lambda t: recover_on_close(t, 'copy', '/saving-linux/'))]

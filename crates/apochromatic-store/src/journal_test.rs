@@ -1,4 +1,4 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::io::BufRead;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -9,6 +9,24 @@ use crate::atomic::Original;
 thread_local! {
     static OWN: tempfile::TempDir = tempfile::tempdir().unwrap();
     static SET: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
+    static FAIL: Cell<Option<Fault>> = const { Cell::new(None) };
+    pub(super) static FIRST: RefCell<Option<Names>> = const { RefCell::new(None) };
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Fault {
+    Write,
+    Sync,
+    Shorten,
+    SyncRefusal,
+}
+
+pub(super) fn inject(point: Fault) -> io::Result<()> {
+    if FAIL.get() == Some(point) {
+        FAIL.set(None);
+        return Err(io::Error::other(format!("simulated {point:?} failure")));
+    }
+    Ok(())
 }
 
 /// Each test has its own, never the user's.
@@ -80,6 +98,13 @@ fn crashing_child() {
         recover_in(&dir.join(FOLDER), None, &mut |_| wait());
         return;
     }
+    if matches!(scene, "refusal" | "refusal-fallback") {
+        if scene == "refusal-fallback" {
+            FAIL.set(Some(Fault::Shorten));
+        }
+        let _held = refuse_while_held(&dir, wait);
+        return;
+    }
     use_folder(&dir.join(FOLDER));
     let mut original = Original::of(&path);
     original.read(fs::read(&path).unwrap());
@@ -143,6 +168,100 @@ fn new_file() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     fs::write(dir.path().join("doc.pdf"), "opened").unwrap();
     dir
+}
+
+#[test]
+fn no_staging_or_move_without_a_durable_note() {
+    for fault in [None, Some(Fault::Write), Some(Fault::Sync)] {
+        let dir = new_file();
+        let path = dir.path().join("doc.pdf");
+        let blocked = dir.path().join(FOLDER);
+        use_folder(&blocked);
+        if fault.is_none() {
+            fs::write(&blocked, b"file, not a directory").unwrap();
+        }
+        FAIL.set(fault);
+        let mut original = Original::of(&path);
+        original.read(fs::read(&path).unwrap());
+        let error = original
+            .replace_while(&path, b"inside", &mut |step| {
+                panic!("unexpected {step:?} after {fault:?}");
+            })
+            .unwrap_err();
+        assert!(FAIL.get().is_none(), "fault not reached");
+        assert!(error.to_string().contains("recovery note"), "{error}");
+        assert_eq!(original.changed(), None);
+        if fault.is_none() {
+            assert_eq!(fs::read(&blocked).unwrap(), b"file, not a directory");
+            fs::remove_file(&blocked).unwrap();
+        }
+        assert_eq!(files(dir.path()), named(&[("doc.pdf", "opened")]));
+        assert_eq!(files(&folder()), []);
+        recover(None);
+        original.replace(&path, b"inside").unwrap();
+        assert_eq!(files(dir.path()), named(&[("doc.pdf", "inside")]));
+        assert_eq!(files(&folder()), []);
+    }
+}
+
+#[test]
+fn a_reused_name_never_makes_a_foreign_file_ours() {
+    for late in [false, true] {
+        let dir = new_file();
+        let dir = dir.path();
+        use_folder(&dir.join(FOLDER));
+        let path = dir.join("doc.pdf");
+        let names = Names::beside(&path);
+        let sibling = names.new.clone();
+        FIRST.set(Some(names));
+        let mut original = Original::of(&path);
+        original.read(fs::read(&path).unwrap());
+        if !late {
+            fs::write(&sibling, "x").unwrap();
+        }
+        let mut after_note = false;
+        let result = original.replace_while(&path, b"inside", &mut |step| {
+            if late && !after_note && step == Step::Moved {
+                after_note = true;
+                fs::write(&sibling, "x").unwrap();
+            }
+        });
+        assert_eq!(after_note, late);
+        assert_eq!(result.is_err(), late);
+        for _ in 0..2 {
+            recover(None);
+            assert_eq!(fs::read(&sibling).unwrap(), b"x");
+            let expected = if late { b"opened" } else { b"inside" };
+            assert_eq!(fs::read(&path).unwrap(), expected);
+            assert_eq!(files(dir).len(), 2);
+            assert_eq!(files(&folder()), []);
+        }
+    }
+}
+
+#[test]
+fn an_abandoned_note_never_claims_a_sibling() {
+    let dir = new_file();
+    let dir = dir.path();
+    let path = dir.join("doc.pdf");
+    use_folder(&dir.join(FOLDER));
+    let entry = Entry::new(
+        &path,
+        Names::beside(&path),
+        version("opened"),
+        version("inside"),
+    )
+    .unwrap();
+    let sibling = entry.names.new.clone();
+    fs::write(&sibling, "x").unwrap();
+    // The process ends before it can remove the cancelled note.
+    entry.mark(b'x').unwrap();
+    entry.file.sync_all().unwrap();
+    drop(entry);
+    recover(None);
+    assert_eq!(fs::read(sibling).unwrap(), b"x");
+    assert_eq!(fs::read(path).unwrap(), b"opened");
+    assert_eq!(files(&folder()), []);
 }
 
 const SCENES: [&str; 4] = ["save", "again", "outside", "third"];
@@ -214,7 +333,7 @@ fn left(dir: &Path, files: [Option<&str>; 5]) -> (PathBuf, Names) {
         }
     }
     use_folder(&dir.join(FOLDER));
-    let entry = Entry::new(&path, &names, version("opened"), version("inside")).unwrap();
+    let entry = Entry::record(&path, &names, version("opened"), version("inside")).unwrap();
     drop(entry.file);
     (path, names)
 }
@@ -306,6 +425,110 @@ fn half_written_contents_never_get_a_name_of_a_pdf() {
     }
 }
 
+/// Refuse an actual outside edit while a scanner holds the staged file.
+/// Pause just after revocation, after its sync, and after cleanup failed.
+fn refuse_while_held(dir: &Path, mut wait: impl FnMut()) -> File {
+    use_folder(&dir.join(FOLDER));
+    let path = dir.join("doc.pdf");
+    let mut original = Original::of(&path);
+    original.read(fs::read(&path).unwrap());
+    let mut held = None;
+    let result = original.replace_while(&path, b"inside", &mut |step| match step {
+        Step::Staged => {
+            let staged = fs::read_dir(dir)
+                .unwrap()
+                .map(|entry| entry.unwrap().path())
+                .find(|path| path.extension().is_some_and(|end| end == "tmp"))
+                .unwrap();
+            held = Some(
+                File::options()
+                    .read(true)
+                    .share_mode(3)
+                    .open(staged)
+                    .unwrap(),
+            );
+            outside(&path, "theirs");
+        }
+        Step::Moved if held.is_some() => wait(),
+        _ => {}
+    });
+    assert!(result.is_err());
+    assert!(FAIL.get().is_none(), "fault not reached");
+    held.unwrap()
+}
+
+fn check_refusal(dir: &Path, restore: bool) {
+    let path = dir.join("doc.pdf");
+    use_folder(&dir.join(FOLDER));
+    let note = fs::read_to_string(only_note()).unwrap();
+    assert!(Save::of(&note).unwrap().refused);
+    assert_eq!(fs::read(&path).unwrap(), b"theirs");
+    if restore {
+        // Even a reader that restores the original bytes has not asked
+        // for a refused edit to be silently applied.
+        outside(&path, "opened");
+    }
+    fs::write(dir.join("doc (recovered).pdf"), "existing").unwrap();
+    let expected = named(&[
+        ("doc (recovered 2).pdf", "inside"),
+        ("doc (recovered).pdf", "existing"),
+        ("doc.pdf", if restore { "opened" } else { "theirs" }),
+    ]);
+    for _ in 0..2 {
+        recover(None);
+        assert_eq!(files(dir), expected);
+        assert_eq!(files(&folder()), []);
+    }
+    let done = recovered(&path).unwrap();
+    assert!(!done.finished);
+    assert_eq!(done.aside, [dir.join("doc (recovered 2).pdf")]);
+    assert_eq!(recovered(&path), None);
+}
+
+#[test]
+fn interrupted_refusal_keeps_a_readable_note() {
+    for scene in ["refusal", "refusal-fallback"] {
+        for step in 0..3 {
+            let dir = new_file();
+            assert!(crash(dir.path(), scene, step), "{scene} {step}");
+            check_refusal(dir.path(), true);
+        }
+    }
+}
+
+#[test]
+fn refused_save_survives_a_note_io_error_and_a_failed_cleanup() {
+    for fault in [Fault::Shorten, Fault::SyncRefusal] {
+        let dir = new_file();
+        FAIL.set(Some(fault));
+        let held = refuse_while_held(dir.path(), || {});
+        recover(None);
+        assert!(only_note().exists());
+        drop(held);
+        check_refusal(dir.path(), fault == Fault::Shorten);
+    }
+}
+
+#[test]
+fn older_notes_and_incomplete_pending_markers() {
+    let dir = new_file();
+    left(
+        dir.path(),
+        [Some("opened"), Some("inside"), None, None, None],
+    );
+    let new = fs::read_to_string(only_note()).unwrap();
+    assert!(!Save::of(&new).unwrap().refused);
+    let refused = new.strip_suffix(PENDING).unwrap();
+    for n in 0..PENDING.len() {
+        let cut = &new[..refused.len() + n];
+        assert!(Save::of(cut).unwrap().refused);
+    }
+    let old = refused.replace("refused = true", "refused = false");
+    assert!(!Save::of(&old).unwrap().refused);
+    let oldest = refused.replace("refused = true", "");
+    assert!(!Save::of(&oldest).unwrap().refused);
+}
+
 /// As a virus scanner does it, which lets nobody remove the file meanwhile.
 #[test]
 fn refused_contents_that_are_held_are_kept_aside_but_never_saved() {
@@ -366,7 +589,7 @@ fn a_save_under_way_is_left_alone() {
     let there = [None, Some("inside"), Some("opened"), None, None];
     let (path, names) = left(dir.path(), there);
     remove(&only_note());
-    let entry = Entry::new(&path, &names, version("opened"), version("inside")).unwrap();
+    let entry = Entry::record(&path, &names, version("opened"), version("inside")).unwrap();
     let before = files(dir.path());
     for only in [None, Some(path.as_path())] {
         recover(only);
@@ -487,24 +710,18 @@ fn cost_of_saves() {
     }
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("doc.pdf");
-    // Where no folder can be made there is no note.
-    fs::write(dir.path().join("file"), "").unwrap();
-    let places = [
-        dir.path().join("file").join(FOLDER),
-        dir.path().join(FOLDER),
-    ];
+    // A save without a recovery note is now refused before any PDF write.
+    use_folder(&dir.path().join(FOLDER));
     for (size, rounds) in [(100_000, 200), (24_000_000, 40)] {
-        let mut times = [Vec::new(), Vec::new()];
+        let mut times = Vec::new();
         fs::write(&path, vec![0; size]).unwrap();
         let mut original = Original::of(&path);
         original.read(vec![0; size]);
-        for round in 0..rounds * 2 {
-            use_folder(&places[round % 2]);
+        for round in 0..rounds {
             let contents = vec![round as u8; size];
-            times[round % 2].push(time(|| original.replace(&path, &contents).unwrap()));
+            times.push(time(|| original.replace(&path, &contents).unwrap()));
         }
-        let [without, with] = times.map(median);
-        println!("{size} bytes: {without:?} without a note, {with:?} with one");
+        println!("{size} bytes: {:?} with a recovery note", median(times));
     }
     for (place, what) in [("none", "no folder"), (FOLDER, "an empty folder")] {
         use_folder(&dir.path().join(place));

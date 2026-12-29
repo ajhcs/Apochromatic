@@ -14,7 +14,7 @@ use crate::checks::{Want, check, ours, theirs};
 use crate::fixture::{self, OURS};
 use crate::hand::{self, Hand};
 use crate::read::{self, Contents};
-use crate::view::{Renderer, View, until};
+use crate::view::{PROFILES, Renderer, View, until};
 use crate::{Result, said, win};
 
 /// Blank places on page 1, in the window as it opens.
@@ -38,7 +38,7 @@ pub struct Case<'a> {
 
 pub type Run = fn(&mut Case<'_>) -> Result<()>;
 
-pub const ALL: [(&str, Run); 17] = [
+pub const ALL: [(&str, Run); 19] = [
     ("control", control),
     ("touched", touched),
     ("same-length-first", same_length_first),
@@ -47,6 +47,8 @@ pub const ALL: [(&str, Run); 17] = [
     ("crash-while-saving", crash_while_saving),
     ("held-exclusive", |t| held(t, 0)),
     ("held-for-reading", |t| held(t, 1)),
+    ("journal-retry", |t| blocked_journal(t, true)),
+    ("journal-copy", |t| blocked_journal(t, false)),
     ("second-notice", second_notice),
     ("close", close),
     ("copy", copy),
@@ -692,6 +694,93 @@ fn crash(t: &mut Case<'_>, aim: Aim, outside: bool, without: bool, seen: &mut Se
     } else {
         check(end.len() == 1, format!("more than the PDF: {end:?}"))
     }
+}
+
+/// The first edit must have made it past keeping a version of the original.
+fn check_backup(versions: &Path, before: &[u8]) -> Result<()> {
+    for entry in fs::read_dir(versions).map_err(said)? {
+        let folder = entry.map_err(said)?.path();
+        if !folder.join("index.toml").is_file() {
+            continue;
+        }
+        for item in fs::read_dir(folder).map_err(said)? {
+            let file = item.map_err(said)?.path();
+            if file.extension().is_some_and(|ext| ext == "pdf")
+                && fs::read(file).map_err(said)? == before
+            {
+                return Ok(());
+            }
+        }
+    }
+    Err("the original was not kept in version history".into())
+}
+
+/// A regular file occupies only the journal directory. Close offers both a
+/// retry after repair and an independent copy while the journal is blocked.
+fn blocked_journal(t: &mut Case<'_>, retry: bool) -> Result<()> {
+    let mut v = t.start()?;
+    let before = t.bytes()?;
+    let profile = t.folder.join("profile");
+    let journals = PROFILES.map(|name| profile.join(name).join("saving"));
+    for journal in &journals {
+        File::create_new(journal).map_err(said)?;
+    }
+    comment(&mut v, 0, "inside")?;
+    let notice = v.wait_for("Could not save", 10.0);
+    check(t.bytes()? == before, "the PDF changed without a journal")?;
+    let lines = notice?;
+    v.snap("journal-blocked")?;
+    let message = lines
+        .iter()
+        .map(|line| line.text.as_str())
+        .collect::<Vec<_>>()
+        .join(" ");
+    check(
+        message.to_lowercase().contains("recovery note"),
+        "the notice did not explain the journal failure",
+    )?;
+    let journal = journals
+        .iter()
+        .find(|path| path.with_file_name("versions").is_dir())
+        .ok_or("no version history in the private profile")?;
+    check_backup(&journal.with_file_name("versions"), &before)?;
+    v.hand.close()?;
+    v.wait_for("Close Anyway", 10.0)?;
+    v.snap("closing-without-journal")?;
+    for label in ["Cancel", "Retry", ASKED] {
+        check(v.says(label)?, format!("no {label} on Close"))?;
+    }
+    check(t.bytes()? == before, "Close changed the PDF")?;
+    check(t.copies()?.is_empty(), "an unrequested copy was made")?;
+    t.no_leftovers()?;
+    if retry {
+        fs::remove_file(journal).map_err(said)?;
+        v.press("Retry")?;
+    } else {
+        v.press(ASKED)?;
+    }
+    v.wait_exit(10.0)?;
+    let status = v.child.try_wait().map_err(said)?;
+    check(
+        status.is_some_and(|exit| exit.success()),
+        "the app did not exit cleanly after saving",
+    )?;
+    let want = Want::notes(&["earlier", "inside"]);
+    if retry {
+        check(journal.is_dir(), "Retry bypassed the journal")?;
+        check(t.copies()?.is_empty(), "Retry made a copy")?;
+        ours(&t.bytes()?, &want)?;
+    } else {
+        check(journal.is_file(), "Save a Copy removed the obstruction")?;
+        check(t.bytes()? == before, "Save a Copy changed the original")?;
+        check(t.copies()? == [COPY], "expected one edited copy")?;
+        ours(&fs::read(t.folder.join(COPY)).map_err(said)?, &want)?;
+    }
+    check(
+        profile_files(&t.folder, "saving").is_empty(),
+        "a recovery note stayed",
+    )?;
+    t.no_leftovers()
 }
 
 /// Another program holds the PDF: the save fails and says so, Close asks,

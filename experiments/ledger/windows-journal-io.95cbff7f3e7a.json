@@ -1,0 +1,9 @@
+{
+  "topic": "windows-journal-io",
+  "kind": "test",
+  "text": "Failed save on close, Retry and Save a Copy on Linux CPU and software WGPU",
+  "at": "2026-12-29T21:38:10.410036+00:00",
+  "rev": "cbc8b9ffd160-dirty",
+  "exit": 0,
+  "elapsed_ms": 21154
+}
