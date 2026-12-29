@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-checks",
+  "kind": "test",
+  "text": "Staged file fix: tools/bench tests",
+  "at": "2026-12-29T00:15:27.168405+00:00",
+  "rev": "f9b57b7af90b",
+  "exit": 0,
+  "elapsed_ms": 218
+}

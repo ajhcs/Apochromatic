@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-ui",
+  "kind": "test",
+  "text": "Staged file fix, release build, hidden desktop, both renderers, 16 rounds",
+  "at": "2026-12-29T00:26:20.501541+00:00",
+  "rev": "f9b57b7af90b",
+  "exit": 1,
+  "elapsed_ms": 830677
+}

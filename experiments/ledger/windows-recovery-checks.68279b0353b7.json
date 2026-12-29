@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-checks",
+  "kind": "test",
+  "text": "Staged file fix: strict Clippy",
+  "at": "2026-12-29T00:11:50.031262+00:00",
+  "rev": "f9b57b7af90b",
+  "exit": 0,
+  "elapsed_ms": 10455
+}
