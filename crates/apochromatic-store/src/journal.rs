@@ -9,7 +9,7 @@
 //! says, nothing but such files can be moved or removed.
 
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, Read, Write};
+use std::io::{self, Read, Seek, Write};
 use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Component, Path, PathBuf, Prefix};
 use std::sync::Mutex;
@@ -39,6 +39,9 @@ struct Note {
     numbers: [u32; 4],
     known: Contents,
     ours: Contents,
+    /// The app went on without this save, but could not remove its contents.
+    #[serde(default)]
+    refused: bool,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -88,6 +91,7 @@ pub(crate) struct Entry {
     file: File,
     path: PathBuf,
     names: Names,
+    note: Note,
 }
 
 impl Entry {
@@ -102,8 +106,8 @@ impl Entry {
             numbers: names.numbers,
             known: Contents::of(known),
             ours: Contents::of(ours),
+            refused: false,
         };
-        let note = toml::to_string(&note).map_err(io::Error::other)?;
         let folder = folder().ok_or(io::ErrorKind::NotFound)?;
         fs::create_dir_all(&folder)?;
         check_folder(&folder)?;
@@ -124,24 +128,40 @@ impl Entry {
             file,
             path,
             names: names.clone(),
+            note,
         };
-        let written = (&entry.file)
-            .write_all(note.as_bytes())
-            .and_then(|()| entry.file.sync_all());
-        if let Err(error) = written {
+        if let Err(error) = entry.write() {
             entry.remove();
             return Err(error);
         }
         Ok(entry)
     }
 
+    fn write(&self) -> io::Result<()> {
+        let note = toml::to_string(&self.note).map_err(io::Error::other)?;
+        let mut file = &self.file;
+        file.set_len(0)?;
+        file.rewind()?;
+        file.write_all(note.as_bytes())?;
+        file.sync_all()
+    }
+
     /// After the exchange. If that had to leave a file under a name nobody
     /// would look for, the note stays for the next [`recover`].
-    pub fn finish(self) {
+    pub fn finish(mut self) {
         let Names {
-            old, out, older, ..
+            new,
+            old,
+            out,
+            older,
+            ..
         } = &self.names;
-        if ![old, out, older].into_iter().any(|file| is_file(file)) {
+        // The edits may be saved otherwise by then, or given up.
+        self.note.refused = is_file(new);
+        if self.note.refused && self.write().is_err() {
+            // Better a file left there than a save nobody wants any more.
+            self.remove();
+        } else if ![new, old, out, older].into_iter().any(|file| is_file(file)) {
             self.remove();
         }
     }
@@ -251,8 +271,9 @@ enum What {
     Other,
     Ours,
     Known,
-    /// New contents that are not whole. They never take the name.
-    Broken,
+    /// New contents that are not whole, or of a refused save. They never take
+    /// the name.
+    Unfit,
 }
 
 /// A save that ended early.
@@ -261,6 +282,7 @@ struct Save {
     names: Names,
     /// Known and ours, if sums still mean the same.
     versions: Option<(Version, Version)>,
+    refused: bool,
 }
 
 impl Save {
@@ -284,6 +306,7 @@ impl Save {
             names: Names::of(&path, note.process, note.numbers),
             path,
             versions,
+            refused: note.refused,
         })
     }
 
@@ -323,15 +346,16 @@ impl Save {
                 && is_file(file)
             {
                 // Only the app writes under this name.
-                if file == &names.new && what == What::Other && self.versions.is_some() {
-                    what = What::Broken;
+                let part = what == What::Other && self.versions.is_some();
+                if file == &names.new && (part || self.refused) {
+                    what = What::Unfit;
                 }
                 left.push((file, what));
             }
         }
         if place.is_none()
             && let Some(first) = (0..left.len()).min_by_key(|&index| left[index].1)
-            && left[first].1 != What::Broken
+            && left[first].1 != What::Unfit
         {
             let (file, what) = left.remove(first);
             move_free(file, path)?;
@@ -350,7 +374,7 @@ impl Save {
                 | (What::Ours, Some(What::Ours), Some((_, version))) => {
                     version.remove_from(file)?;
                 }
-                (What::Broken, _, Some((_, whole))) if fs::metadata(file)?.len() < whole.size => {
+                (What::Unfit, _, Some((_, whole))) if fs::metadata(file)?.len() < whole.size => {
                     patiently(|| fs::remove_file(file))?;
                 }
                 _ => {
@@ -387,7 +411,7 @@ impl Save {
 
     /// If sums do not say so, the name does.
     fn is_ours(&self, file: &Path, what: What) -> bool {
-        matches!(what, What::Ours | What::Broken)
+        matches!(what, What::Ours | What::Unfit)
             || self.versions.is_none() && file == self.names.new
     }
 

@@ -123,6 +123,9 @@ impl Drop for Staged {
     fn drop(&mut self) {
         self.file = None;
         if !self.temp.as_os_str().is_empty() {
+            #[cfg(windows)]
+            let _ = patiently(|| fs::remove_file(&self.temp));
+            #[cfg(not(windows))]
             let _ = fs::remove_file(&self.temp);
         }
     }

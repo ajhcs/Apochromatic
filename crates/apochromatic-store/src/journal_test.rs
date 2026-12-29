@@ -306,6 +306,60 @@ fn half_written_contents_never_get_a_name_of_a_pdf() {
     }
 }
 
+/// As a virus scanner does it, which lets nobody remove the file meanwhile.
+#[test]
+fn refused_contents_that_are_held_are_kept_aside_but_never_saved() {
+    let staged = |dir: &Path| {
+        let mut all = fs::read_dir(dir).unwrap().flatten().map(|file| file.path());
+        all.find(|path| path.extension().is_some_and(|end| end == "tmp"))
+    };
+    for (theirs, shortly) in [(true, false), (false, false), (true, true)] {
+        let dir = new_file();
+        let dir = dir.path();
+        let path = dir.join("doc.pdf");
+        use_folder(&dir.join(FOLDER));
+        let mut original = Original::of(&path);
+        original.read(fs::read(&path).unwrap());
+        let (mut holder, mut other) = (None, None);
+        let refused = original.replace_while(&path, b"inside", &mut |step| {
+            let hold = |path: &Path| {
+                let mut options = OpenOptions::new();
+                options.read(true).share_mode(1).open(path).unwrap()
+            };
+            match step {
+                Step::Staged if theirs => outside(&path, "theirs"),
+                Step::Staged => other = Some(hold(&path)),
+                _ => return,
+            }
+            // Windows lets a file be read with this while it is written.
+            let mut options = OpenOptions::new();
+            let file = options.read(true).share_mode(3).open(staged(dir).unwrap());
+            if shortly {
+                std::thread::spawn(|| {
+                    std::thread::sleep(Duration::from_millis(150));
+                    drop(file);
+                });
+            } else {
+                holder = Some(file.unwrap());
+            }
+        });
+        assert!(refused.is_err());
+        drop((holder, other));
+        let doc = ("doc.pdf", if theirs { "theirs" } else { "opened" });
+        if shortly {
+            assert_eq!(files(dir), named(&[doc]));
+            assert_eq!(files(&folder()), []);
+            continue;
+        }
+        assert!(staged(dir).is_some());
+        recover(Some(&path));
+        let expected = [("doc (recovered).pdf", "inside"), doc];
+        assert_eq!(files(dir), named(&expected));
+        assert_eq!(files(&folder()), []);
+        assert!(!recovered(&path).unwrap().finished);
+    }
+}
+
 #[test]
 fn a_save_under_way_is_left_alone() {
     let dir = tempfile::tempdir().unwrap();
