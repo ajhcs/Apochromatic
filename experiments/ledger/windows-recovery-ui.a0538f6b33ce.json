@@ -1,0 +1,12 @@
+{
+  "topic": "windows-recovery-ui",
+  "kind": "keep",
+  "text": "All 34 UI runs pass with the staged file fixes. The first try, f9b57b7, failed 1 of 34: a refused save left contents that were held. 9cab0ff fixes that.",
+  "at": "2026-12-29T01:19:35.955309+00:00",
+  "rev": "d1ead0c7e2be",
+  "tests": "Release build of d1ead0c, 17 cases on CPU and RTX 4070, hidden, 16 rounds, 828 s. The visible run was on bf8b179 and was not repeated.",
+  "evidence": "experiments/windows-recovery/README.md",
+  "speed": "unmeasured",
+  "formats": "unmeasured",
+  "resources": "unmeasured"
+}

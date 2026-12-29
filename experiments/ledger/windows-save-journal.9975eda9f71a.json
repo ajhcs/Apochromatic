@@ -1,0 +1,12 @@
+{
+  "topic": "windows-save-journal",
+  "kind": "keep",
+  "text": "No staged file stays behind now: the note comes before the new contents, and a refused save whose contents are held keeps its note. The edit survives an early crash too.",
+  "at": "2026-12-29T01:19:35.596681+00:00",
+  "rev": "d1ead0c7e2be",
+  "tests": "Release build of d1ead0c, hidden: 104 kills, 37 left no PDF under its name, 65 a staged file; all whole and tidy after the next start. On bf8b179 early kills fail this case. 5000 races on f262ce7: 0 lost.",
+  "evidence": "experiments/windows-recovery/README.md",
+  "speed": "unmeasured",
+  "formats": "unmeasured",
+  "resources": "unmeasured"
+}

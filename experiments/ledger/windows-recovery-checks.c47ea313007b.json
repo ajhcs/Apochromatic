@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-checks",
+  "kind": "test",
+  "text": "Staged file fixes: release build",
+  "at": "2026-12-29T00:45:24.831318+00:00",
+  "rev": "d1ead0c7e2be",
+  "exit": 0,
+  "elapsed_ms": 675305
+}
