@@ -87,7 +87,6 @@ fn crashing_child() {
         original.replace(&path, b"before").unwrap();
     }
     let _ = original.replace_while(&path, b"inside", &mut |step| match step {
-        Step::Staged => {}
         Step::Checked if matches!(scene, "outside" | "third") => outside(&path, "theirs"),
         Step::Checked => {}
         Step::PuttingBack if scene == "third" => {
@@ -127,7 +126,11 @@ fn assert_recovered(dir: &Path, scene: &str, before: &Files, when: &str) {
     for text in ["inside", "theirs", "third!"] {
         assert_eq!(has(&now, text), has(before, text), "{when}: {now:?}");
     }
-    if matches!(scene, "save" | "again") {
+    if !has(before, "inside") && !has(before, "theirs") {
+        // Nothing was written yet.
+        let known = if scene == "again" { "before" } else { "opened" };
+        assert_eq!(now, named(&[("doc.pdf", known)]), "{when}");
+    } else if matches!(scene, "save" | "again") {
         assert_eq!(now, named(&[("doc.pdf", "inside")]), "{when}");
     } else {
         assert!(!["opened", "before"].contains(&place.as_str()), "{when}");
@@ -271,6 +274,35 @@ fn versions_go_where_they_belong() {
         let told = recovered(&spelled).unwrap_or_default();
         assert_eq!((told.finished, told.aside.len()), (finished, aside));
         assert_eq!(recovered(&path), None);
+    }
+}
+
+/// Only the new contents can be there in part.
+#[test]
+fn half_written_contents_never_get_a_name_of_a_pdf() {
+    let (o, t, half) = (Some("opened"), Some("theirs"), Some("ins"));
+    for (there, expected) in [
+        ([o, half, None, None, None], vec![("doc.pdf", "opened")]),
+        ([o, Some(""), None, None, None], vec![("doc.pdf", "opened")]),
+        ([t, half, None, None, None], vec![("doc.pdf", "theirs")]),
+        // The user removed the PDF since.
+        ([None, half, None, None, None], vec![]),
+        // As long as it should be, so it may be of use. A power cut does that.
+        (
+            [o, Some("ins\0\0\0"), None, None, None],
+            vec![("doc (recovered).pdf", "ins\0\0\0"), ("doc.pdf", "opened")],
+        ),
+        (
+            [None, Some("ins\0\0\0"), None, None, None],
+            vec![("doc (recovered).pdf", "ins\0\0\0")],
+        ),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let (path, _) = left(dir.path(), there);
+        recover(Some(&path));
+        assert_eq!(files(dir.path()), named(&expected), "{there:?}");
+        assert_eq!(files(&folder()), [], "{there:?}");
+        assert!(!recovered(&path).unwrap_or_default().finished);
     }
 }
 

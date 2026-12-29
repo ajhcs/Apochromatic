@@ -1,6 +1,7 @@
-//! Notes each exchange of a file on Windows while it lasts. For a moment
-//! nothing has the file's name then. If the app or the computer stops just
-//! there, the note says which files to put back or finish with.
+//! Notes each save over a file on Windows, from before the new contents are
+//! written until they are in place. For a moment nothing has the file's name
+//! then. If the app or the computer stops meanwhile, the note says which files
+//! to put back, finish with or remove.
 //!
 //! The app that saves holds its note open and shares it with nobody, so a
 //! note that opens belongs to a save that ended early. A note names a file
@@ -250,6 +251,8 @@ enum What {
     Other,
     Ours,
     Known,
+    /// New contents that are not whole. They never take the name.
+    Broken,
 }
 
 /// A save that ended early.
@@ -316,14 +319,19 @@ impl Save {
         let mut left = Vec::new();
         // The latest version of others first.
         for file in [&names.out, &names.older, &names.old, &names.new] {
-            if let Some(what) = self.look(file)?
+            if let Some(mut what) = self.look(file)?
                 && is_file(file)
             {
+                // Only the app writes under this name.
+                if file == &names.new && what == What::Other && self.versions.is_some() {
+                    what = What::Broken;
+                }
                 left.push((file, what));
             }
         }
         if place.is_none()
             && let Some(first) = (0..left.len()).min_by_key(|&index| left[index].1)
+            && left[first].1 != What::Broken
         {
             let (file, what) = left.remove(first);
             move_free(file, path)?;
@@ -341,6 +349,9 @@ impl Save {
                 (What::Known, _, Some((version, _)))
                 | (What::Ours, Some(What::Ours), Some((_, version))) => {
                     version.remove_from(file)?;
+                }
+                (What::Broken, _, Some((_, whole))) if fs::metadata(file)?.len() < whole.size => {
+                    patiently(|| fs::remove_file(file))?;
                 }
                 _ => {
                     let ours = self.is_ours(file, what);
@@ -376,7 +387,8 @@ impl Save {
 
     /// If sums do not say so, the name does.
     fn is_ours(&self, file: &Path, what: What) -> bool {
-        what == What::Ours || self.versions.is_none() && file == self.names.new
+        matches!(what, What::Ours | What::Broken)
+            || self.versions.is_none() && file == self.names.new
     }
 
     fn set_aside(&self, file: &Path, what: &str, done: &mut Recovered) -> io::Result<()> {

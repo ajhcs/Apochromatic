@@ -550,7 +550,6 @@ fn end_while_saving(
 #[derive(Default)]
 struct Seen {
     nameless: usize,
-    stray: usize,
     missed: usize,
 }
 
@@ -577,9 +576,8 @@ fn crash_while_saving(t: &mut Case<'_>) -> Result<()> {
     }
     t.folder = top;
     t.facts.push(format!(
-        "of {} rounds, {} left no file under the name of the PDF, {} left a STRAY staged file for good beside \
-         a whole PDF, and in {} the save was over too soon to end the app",
-        t.rounds, seen.nameless, seen.stray, seen.missed
+        "of {} rounds, {} left no file under the name of the PDF, and in {} the save was over too soon to end the app",
+        t.rounds, seen.nameless, seen.missed
     ));
     check(wrong.is_empty(), format!("rounds {wrong:?} failed"))
 }
@@ -673,13 +671,6 @@ fn crash(t: &mut Case<'_>, aim: Aim, outside: bool, without: bool, seen: &mut Se
     }
     let end = state()?;
     drop(again);
-    // Ended before the app noted what it was about to move, it leaves what it
-    // had staged. The PDF was not touched then, so that is untidy, not a loss.
-    let untouched = left.iter().any(|(name, _)| name == "Review.pdf") && left.len() == 2;
-    if tidied.is_err() && untouched && end == left {
-        seen.stray += 1;
-        return Ok(());
-    }
     tidied.map_err(|error| format!("{error}: {end:?}"))?;
     let allowed: &[&str] = if outside {
         &["before", "with the edit", "outside"]
@@ -689,6 +680,11 @@ fn crash(t: &mut Case<'_>, aim: Aim, outside: bool, without: bool, seen: &mut Se
     check(
         end.iter().all(|(_, what)| allowed.contains(what)),
         format!("other contents: {end:?}"),
+    )?;
+    let edited = |all: &[(String, &str)]| all.iter().any(|(_, what)| *what == "with the edit");
+    check(
+        edited(&end) || !edited(&left),
+        format!("the edit was on disk and is gone: {end:?}"),
     )?;
     if outside {
         let kept = end.iter().any(|(_, what)| *what == "outside") || other.exists();

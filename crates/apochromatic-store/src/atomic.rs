@@ -25,7 +25,7 @@ pub(crate) fn write_private(path: &Path, contents: &[u8]) -> io::Result<()> {
 }
 
 fn replace_contents(path: &Path, contents: &[u8], private: bool) -> io::Result<()> {
-    Staged::new(path, contents, private)?.place(path)?;
+    Staged::new(path, temp_sibling(path), contents, private)?.place(path)?;
     sync_folder(parent(path))
 }
 
@@ -37,7 +37,7 @@ pub(crate) fn copy(
     verify: impl FnOnce() -> io::Result<()>,
 ) -> io::Result<u64> {
     let mut size = 0;
-    let staged = Staged::filled(path, false, |file| {
+    let staged = Staged::filled(path, temp_sibling(path), false, |file| {
         size = io::copy(&mut File::open(from)?, file)?;
         Ok(())
     })?;
@@ -57,19 +57,17 @@ pub(crate) fn parent(path: &Path) -> &Path {
 /// unless they take its place.
 struct Staged {
     temp: PathBuf,
-    /// Of `temp`, see [`temp_named`].
-    #[cfg(windows)]
-    number: u32,
     file: Option<File>,
 }
 
 impl Staged {
-    fn new(path: &Path, contents: &[u8], private: bool) -> io::Result<Self> {
-        Self::filled(path, private, |file| file.write_all(contents))
+    fn new(path: &Path, temp: PathBuf, contents: &[u8], private: bool) -> io::Result<Self> {
+        Self::filled(path, temp, private, |file| file.write_all(contents))
     }
 
     fn filled(
         path: &Path,
+        temp: PathBuf,
         private: bool,
         fill: impl FnOnce(&mut File) -> io::Result<()>,
     ) -> io::Result<Self> {
@@ -80,8 +78,6 @@ impl Staged {
                 .ok()
                 .map(|metadata| metadata.permissions())
         };
-        let number = temp_number();
-        let temp = temp_named(path, std::process::id(), number);
         let mut options = OpenOptions::new();
         options.write(true).create_new(true);
         #[cfg(unix)]
@@ -97,8 +93,6 @@ impl Staged {
         })();
         let staged = Self {
             temp,
-            #[cfg(windows)]
-            number,
             file: Some(file),
         };
         written.map(|()| staged)
@@ -391,14 +385,16 @@ impl Original {
         self.aside = false;
         self.check(path)?;
         let sum = checksum(contents);
-        let new = Staged::new(path, contents, false)?;
-        at(Step::Staged);
-        self.check(path)?;
-        at(Step::Checked);
         #[cfg(windows)]
-        let stamp = self.exchange(path, new, sum, at)?;
+        let stamp = self.exchange(path, contents, sum, at)?;
         #[cfg(not(windows))]
-        let stamp = new.place(path)?;
+        let stamp = {
+            let new = Staged::new(path, temp_sibling(path), contents, false)?;
+            at(Step::Staged);
+            self.check(path)?;
+            at(Step::Checked);
+            new.place(path)?
+        };
         self.stamp = Some(stamp);
         self.sum = Some(sum);
         self.reading = None;
@@ -407,41 +403,61 @@ impl Original {
         sync_folder(parent(path))
     }
 
-    /// Puts `new` in place of the version last checked, or of none.
+    /// Puts `contents` in place of the version last checked, with a note of
+    /// that from before anything is written until all is done.
     #[cfg(windows)]
     fn exchange(
         &mut self,
         path: &Path,
-        mut new: Staged,
+        contents: &[u8],
         sum: u64,
         at: &mut dyn FnMut(Step),
     ) -> io::Result<Stamp> {
         use crate::journal::Entry;
-        use crate::swap::{Names, Refused, Version, exchange};
-        let changed = || io::Error::other("another program changed the file");
+        use crate::swap::{Names, Version};
         let known = self.stamp.as_ref().zip(self.sum);
         let known = known.map(|(stamp, sum)| Version {
             size: stamp.size,
             sum,
         });
-        let known = known.ok_or_else(changed)?;
-        let stamp = Stamp::new(&new.close()?);
+        let known = known.ok_or_else(|| io::Error::other("the file was never read"))?;
         let ours = Version {
-            size: stamp.size,
+            size: contents.len() as u64,
             sum,
         };
-        let names = Names::beside(path, new.number);
+        let names = Names::beside(path);
         // Without room for the entry the save is as good as it was before
         // there were any, and refusing it would lose more.
         let entry = Entry::new(path, &names, known, ours).ok();
         at(Step::Moved);
-        let exchanged = exchange(&names, path, known, ours, at);
-        // Still there if refused.
-        drop(new);
+        let placed = self.exchange_noted(path, contents, &names, (known, ours), at);
         at(Step::Moved);
         if let Some(entry) = entry {
             entry.finish();
         }
+        placed
+    }
+
+    /// Leaves nothing it has written unless that is in place.
+    #[cfg(windows)]
+    fn exchange_noted(
+        &mut self,
+        path: &Path,
+        contents: &[u8],
+        names: &crate::swap::Names,
+        (known, ours): (crate::swap::Version, crate::swap::Version),
+        at: &mut dyn FnMut(Step),
+    ) -> io::Result<Stamp> {
+        use crate::swap::{Refused, exchange};
+        let changed = || io::Error::other("another program changed the file");
+        let mut new = Staged::new(path, names.new.clone(), contents, false)?;
+        at(Step::Staged);
+        self.check(path)?;
+        at(Step::Checked);
+        let stamp = Stamp::new(&new.close()?);
+        let exchanged = exchange(names, path, known, ours, at);
+        // Still there if refused.
+        drop(new);
         let refused = match exchanged {
             Ok(()) => return Ok(stamp),
             Err(refused) => refused,
@@ -1163,11 +1179,8 @@ mod tests {
                 // As an editor does that has no patience.
                 fs::rename(other, to).is_ok()
             });
-            // Writing the note takes longer than most of these waits.
-            let mut from = Some([Step::Checked, Step::Moved][round as usize / 100 % 2]);
             let saved = original.replace_while(&path, b"inside", &mut |step| {
-                if from == Some(step) {
-                    from = None;
+                if step == Step::Checked {
                     go.send(()).unwrap();
                 }
             });

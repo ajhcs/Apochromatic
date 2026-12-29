@@ -72,8 +72,8 @@ pub(crate) struct Names {
 }
 
 impl Names {
-    pub fn beside(path: &Path, new: u32) -> Self {
-        let numbers = [new, temp_number(), temp_number(), temp_number()];
+    pub fn beside(path: &Path) -> Self {
+        let numbers = [(); 4].map(|()| temp_number());
         Self::of(path, std::process::id(), numbers)
     }
 
@@ -351,7 +351,7 @@ mod tests {
             for taken in [false, true] {
                 let dir = tempfile::tempdir().unwrap();
                 let path = dir.path().join("doc.pdf");
-                let names = Names::beside(&path, 0);
+                let names = Names::beside(&path);
                 let away = &names.old;
                 fs::write(away, old).unwrap();
                 if taken {
@@ -380,7 +380,7 @@ mod tests {
         use std::io::Write;
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("doc.pdf");
-        let names = Names::beside(&path, 0);
+        let names = Names::beside(&path);
         let old = &names.old;
         fs::write(&path, b"inside").unwrap();
         fs::write(old, b"opened").unwrap();
@@ -397,7 +397,7 @@ mod tests {
     fn the_only_version_left_is_never_removed() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("doc.pdf");
-        let names = Names::beside(&path, 0);
+        let names = Names::beside(&path);
         let old = &names.old;
         fs::write(old, b"opened").unwrap();
         let mut options = OpenOptions::new();

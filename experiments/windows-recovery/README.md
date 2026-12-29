@@ -30,7 +30,7 @@ On Windows the app reads the whole PDF on opening. A change by another program b
 
 `replaced-while-saving` fails when the app wrote over the outside version. The app used to check the PDF a last time and then rename its own over it, which lost a replacement between the two without a notice. On Windows it now keeps what it replaces and puts another version back (`swap.rs` in apochromatic-store), so any loss is a new problem. In the short time until that is done the outside version has another name in the same folder.
 
-`crash-while-saving` ends the app when its staged file appears, a little later, or once the PDF has no file under its name, which it has to have again after the next start. The output says what each end left behind. If the app ends before it has noted what it is about to move, the PDF is untouched but the staged file stays in the folder for good. The run counts these as `STRAY` and does not fail for them.
+`crash-while-saving` ends the app when its staged file appears, a little later, or once the PDF has no file under its name, which it has to have again after the next start. The output says what each end left behind. The next start has to remove or use every staged file, and an edit that was on disk in full has to be in the PDF, or beside it if another program changed the PDF.
 
 "Could not save" was missing at times in `held-for-reading`, and so was the hint after a later F6. The timer of an earlier message with the same words took down the new one. `second-notice` shows this every time in a build without the fix. If a text comes only after a paint or a pointer move, the driver prints `LATE` and the case still fails.
 
