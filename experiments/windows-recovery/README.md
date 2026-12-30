@@ -8,7 +8,9 @@ The cases use a 1060 × 760 window at 96 DPI. A private desktop can have a small
 
 Windows OCR sometimes reads the blinking caret as a letter. For comment input only, the driver first reads the original frame. If the words are missing, it removes the narrow caret from a copy and reads the input line at a larger size. The [two original captures](controls) from [the first full run](https://github.com/ajhcs/Apochromatic/actions/runs/52642743779/job/162919865904) serve as controls. Each must contain its own phrase and reject the other one. Button labels and save notices always use the original pixels.
 
-On Microsoft's software renderer, individual frames in that run took 450–700 ms. Form, drawing and page-move actions wait for a longer pause between frames. The repeated-notice test still checks the time of the second edit and reads the notice at 12 seconds.
+On Microsoft's Basic Render Driver (WARP), individual frames in that run took 450–700 ms. The driver allows 20 seconds for dialogs and tool changes, waits for form and page edits to settle, and keeps Ctrl held while the app receives a stalled shortcut. It queues a checkbox click and the next draft together to get both to the app before autosave.
+
+For `second-notice`, opening a second comment card took 13.4 seconds on WARP. The driver uses a single checkbox click for that edit on WARP and a second comment elsewhere. Both must trigger the same failed save. The edit must still arrive within eight seconds and the notice must still be on screen at 12 seconds.
 
 ```powershell
 cargo build --release --locked --manifest-path tools\recovery\Cargo.toml --target-dir .local\recovery-target

@@ -19,6 +19,7 @@ use crate::{Result, said, win};
 
 /// Blank places on page 1, in the window as it opens.
 const PLACES: [(i32, i32); 4] = [(355, 160), (640, 600), (500, 520), (720, 170)];
+const CHECKBOX: (i32, i32) = (605, 413);
 
 /// What the button and the message about the other version say.
 const ASKED: &str = "Save a Copy";
@@ -217,7 +218,8 @@ fn post(v: &mut View) -> Result<()> {
 
 fn no_card(v: &View) -> Result<()> {
     // The card names where the comment goes.
-    until("end of the card", 5.0, || {
+    let seconds = if v.warp()? { 20.0 } else { 5.0 };
+    until("end of the card", seconds, || {
         Ok((!v.says("In the PDF")? && !v.says("Local file")?).then_some(()))
     })
 }
@@ -228,17 +230,19 @@ fn comment(v: &mut View, at: usize, text: &str) -> Result<()> {
     post(v)
 }
 
-fn fill_form(v: &View) -> Result<()> {
+fn fill_name(v: &View) -> Result<()> {
     v.hand.click((186, 417))?;
     v.after_edit()?;
     v.hand.key(hand::END)?;
     (0.."before".len()).try_for_each(|_| v.hand.key(hand::BACK))?;
     v.hand.text("after")?;
     v.hand.key(hand::TAB)?;
-    // Keep both edits within the autosave interval in the draft case.
-    v.hand.still()?;
-    v.hand.click((605, 413))?;
-    Ok(())
+    v.hand.still().map(drop)
+}
+
+fn fill_form(v: &View) -> Result<()> {
+    fill_name(v)?;
+    v.hand.click(CHECKBOX)
 }
 
 fn draw(v: &View) -> Result<()> {
@@ -857,9 +861,17 @@ fn second_notice(t: &mut Case<'_>) -> Result<()> {
     let at = |seconds: f64| {
         sleep(Duration::from_secs_f64(seconds).saturating_sub(first.elapsed()));
     };
-    type_comment(&mut v, 1, "two", None)?;
-    at(7.0);
-    v.hand.text_and_save("")?;
+    if v.warp()? {
+        // A second edit must reach the app before the first timer fires.
+        // Opening and reading a second card took 13 s on WARP. The checkbox
+        // uses the same save path and needs just one click.
+        at(5.0);
+        v.hand.click(CHECKBOX)?;
+    } else {
+        type_comment(&mut v, 1, "two", None)?;
+        at(7.0);
+        v.text_and_save("")?;
+    }
     let edited = first.elapsed().as_secs_f64();
     // Autosave and its tries take 2 s, and a message stays for 10.
     at(12.0);
@@ -886,7 +898,7 @@ fn close(t: &mut Case<'_>) -> Result<()> {
             _ => v.hand.close()?,
         }
         asked(&mut v, &format!("asked-{round}"))?;
-        check(v.says("Close Anyway")?, "there is no Close Anyway")?;
+        v.wait_for("Close Anyway", 5.0)?;
         t.untouched(&external, &[COPY])?;
         cancel(&mut v)?;
         check(v.running(), "Cancel closed the window")?;
@@ -995,13 +1007,21 @@ fn draft(t: &mut Case<'_>) -> Result<()> {
     comment(&mut v, 0, "one")?;
     t.noted(&["earlier", "one"])?;
     let external = fixture::unrelated();
-    t.write_in_place(&external)?;
-    fill_form(&v)?;
-    // The autosave comes 1.5 s after the last edit, so there is no time to
-    // look between these.
-    v.hand.key(hand::F6)?;
-    v.hand.click(PLACES[1])?;
-    v.hand.text("draft")?;
+    if v.warp()? {
+        fill_name(&v)?;
+        t.stored("the new name", |all| all.form["name"] == "after")?;
+        v.after_edit()?;
+        t.write_in_place(&external)?;
+        v.hand.edit_then_draft(CHECKBOX, PLACES[1])?;
+    } else {
+        t.write_in_place(&external)?;
+        fill_form(&v)?;
+        // The autosave comes 1.5 s after the last edit, so there is no time to
+        // look between these.
+        v.hand.key(hand::F6)?;
+        v.hand.click(PLACES[1])?;
+        v.hand.text("draft")?;
+    }
     asked(&mut v, "asked-over-draft")?;
     v.press(ASKED)?;
     v.wait_for("Save or cancel your comment first", 5.0)?;
@@ -1032,18 +1052,18 @@ fn save_in_a_stall(t: &mut Case<'_>) -> Result<()> {
     let mut notes = vec!["earlier"];
     for (at, text) in ["one", "more"].into_iter().enumerate() {
         open_card(&mut v, at, (at == 0).then_some("In the PDF"))?;
-        v.hand.text_and_save("")?;
+        v.text_and_save("")?;
         v.hand.still()?;
         v.snap("empty-card")?;
         check(v.says("Save")?, "Ctrl+Enter closed an empty card")?;
-        v.hand.text_and_save(text)?;
+        v.text_and_save(text)?;
         no_card(&v).inspect_err(|_| drop(v.snap("card-stayed")))?;
         notes.push(text);
         notes.sort();
         t.noted(&notes)?;
     }
     type_comment(&mut v, 2, "zebra", None)?;
-    v.hand.text_and_save("")?;
+    v.text_and_save("")?;
     no_card(&v)?;
     notes.push("zebra");
     notes.sort();

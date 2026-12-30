@@ -391,7 +391,7 @@ impl Hand {
 
     /// Text and Ctrl+Enter that the app finds together, as after a stall. It
     /// handles all of its input before it draws again.
-    pub fn text_and_save(self, text: &str) -> Result<()> {
+    pub fn text_and_save(self, text: &str, hold: Duration) -> Result<()> {
         let ctrl = Modifiers::new(self, true)?;
         let thread = Halted::new(self)?;
         let enter = 1 | (0x1C << 16);
@@ -400,11 +400,36 @@ impl Hand {
             .and_then(|()| self.post(WM_KEYDOWN, ENTER, enter))
             .and_then(|()| self.post(WM_KEYUP, ENTER, enter | (3 << 30)));
         drop(thread);
-        sleep(Duration::from_millis(200));
+        // PostMessage does not carry the Ctrl state. Keep it attached
+        // while the app finishes the current frame and takes the keys.
+        sleep(hold);
         drop(ctrl);
         sent?;
         // Any message has the app look at its modifiers again.
         self.nudge()
+    }
+
+    // Queue the checkbox edit and the start of the next comment together.
+    // Waiting for a frame between them can outlast the autosave interval.
+    pub fn edit_then_draft(self, field: (i32, i32), pin: (i32, i32)) -> Result<()> {
+        let _modifiers = Modifiers::new(self, false)?;
+        let _halt = Halted::new(self)?;
+        let click = |at| {
+            let pos = self.spot(at);
+            self.post(WM_MOUSEMOVE, 0, pos + 1)?;
+            self.post(WM_MOUSEMOVE, 0, pos)?;
+            self.post(WM_LBUTTONDOWN, 1, pos)?;
+            self.post(WM_LBUTTONUP, 0, pos)?;
+            self.paint()
+        };
+        click(field)?;
+        let scan = unsafe { MapVirtualKeyW(F6 as u32, 0) };
+        let down = 1 | ((scan as LPARAM) << 16);
+        self.post(WM_KEYDOWN, F6, down)?;
+        self.post(WM_KEYUP, F6, down | (3 << 30))?;
+        self.paint()?;
+        click(pin)?;
+        b"draft".iter().try_for_each(|&letter| self.letter(letter))
     }
 
     /// Asks for a paint and nothing else.

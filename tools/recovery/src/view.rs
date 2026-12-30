@@ -207,10 +207,19 @@ impl View {
         Ok(places(&self.lines()?, text).next().is_some())
     }
 
+    pub fn warp(&self) -> Result<bool> {
+        Ok(self.log()?.contains("Microsoft Basic Render Driver"))
+    }
+
+    pub fn text_and_save(&self, text: &str) -> Result<()> {
+        let hold = if self.warp()? { 3000 } else { 200 };
+        self.hand.text_and_save(text, Duration::from_millis(hold))
+    }
+
     /// On WARP a single frame took 450–700 ms in CI. A quarter second of
     /// unchanged pixels can still be the frame before a form or toolbar edit.
     pub fn after_edit(&self) -> Result<()> {
-        if self.log()?.contains("Microsoft Basic Render Driver") {
+        if self.warp()? {
             self.hand.still_for(Duration::from_millis(1500))?;
         } else {
             self.hand.still()?;
@@ -233,6 +242,13 @@ impl View {
     }
 
     pub fn wait_for(&mut self, text: &str, seconds: f64) -> Result<Vec<Line>> {
+        // Leave the duration tests and their clocks alone. A posted click
+        // may have to wait behind several frames before a dialog opens.
+        let seconds = if self.warp()? && text != "Could not save" {
+            seconds.max(20.0)
+        } else {
+            seconds
+        };
         let found = until(&format!("“{text}” on screen"), seconds, || {
             if !self.running() {
                 return Err(format!("the app ended instead of saying “{text}”"));

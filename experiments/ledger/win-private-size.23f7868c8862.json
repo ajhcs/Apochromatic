@@ -1,0 +1,12 @@
+{
+  "topic": "win-private-size",
+  "kind": "mixed",
+  "text": "Both screenshot controls and all 19 CPU cases passed. On WARP, queue the draft with the edit, keep Ctrl held through slow frames and use a checkbox to trigger the second failure within eight seconds.",
+  "at": "2026-12-30T02:25:22.253174+00:00",
+  "rev": "a6df1e65838a-dirty",
+  "tests": "a6df1e6 passed 11 of 19 WARP cases. Two hints, three dialogs and Close appeared late. Ctrl released early and the repeated notice case missed its window. Windows-target strict Clippy passed with the new input pacing.",
+  "evidence": "https://github.com/ajhcs/Apochromatic/actions/runs/52653954297/job/162958516270",
+  "speed": "Opening and reading the second card took 13.4 s. No app change.",
+  "formats": "Six-page PDF. All six crash and six replacement rounds passed on each renderer. Both journal recovery choices passed.",
+  "resources": "Microsoft Basic Render Driver, software DX12 at 1060 by 760 and 96 DPI. No RAM comparison."
+}
