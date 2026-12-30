@@ -66,17 +66,28 @@ pub struct View {
 
 impl View {
     /// `folder` has the profile and gets the logs and pictures.
-    pub fn open(exe: &Path, folder: &Path, pdf: &Path, renderer: Renderer) -> Result<Self> {
+    pub fn open(
+        exe: &Path,
+        folder: &Path,
+        pdf: &Path,
+        renderer: Renderer,
+        visible: bool,
+    ) -> Result<Self> {
         let view = Self::launch(exe, folder, Some(pdf), renderer)?;
         until("first page", 25.0, || {
             Ok(view.log()?.contains("pages whole").then_some(()))
         })?;
-        view.settled()
+        view.settled(visible)
     }
 
     /// The same without a document.
-    pub fn open_empty(exe: &Path, folder: &Path, renderer: Renderer) -> Result<Self> {
-        Self::launch(exe, folder, None, renderer)?.settled()
+    pub fn open_empty(
+        exe: &Path,
+        folder: &Path,
+        renderer: Renderer,
+        visible: bool,
+    ) -> Result<Self> {
+        Self::launch(exe, folder, None, renderer)?.settled(visible)
     }
 
     fn launch(exe: &Path, folder: &Path, pdf: Option<&Path>, renderer: Renderer) -> Result<Self> {
@@ -135,9 +146,9 @@ impl View {
     }
 
     /// At the size of the cases, and still.
-    fn settled(self) -> Result<Self> {
+    fn settled(self, visible: bool) -> Result<Self> {
         let hand = self.hand;
-        hand.place()?;
+        hand.place(visible)?;
         let size = hand.fit();
         let want = |n: i32| (n * hand.dpi() as i32 + 48) / 96;
         if size != (want(crate::hand::SIZE.0), want(crate::hand::SIZE.1)) {

@@ -36,6 +36,30 @@ const F13: usize = 0x7C;
 /// The size the coordinates of the cases are for, at 96 dots an inch.
 pub const SIZE: (i32, i32) = (1060, 760);
 
+// PrintWindow captures the whole client on the private desktop, even on a
+// smaller runner display. Keep the case coordinates and full client size.
+fn offset(
+    (wide, high): (i32, i32),
+    (width, height): (i32, i32),
+    visible: bool,
+) -> Result<(i32, i32)> {
+    if visible && (width > wide || height > high) {
+        return Err(format!(
+            "{width}x{height} do not fit the main display, {wide}x{high}"
+        ));
+    }
+    Ok(((wide - width).max(0) / 2, (high - height).max(0) / 2))
+}
+
+#[test]
+fn small_desktops_allow_only_private_runs() {
+    assert_eq!(offset((1024, 720), SIZE, false), Ok((0, 0)));
+    assert!(offset((1024, 720), SIZE, true).is_err());
+    for visible in [false, true] {
+        assert_eq!(offset((1280, 960), SIZE, visible), Ok((110, 100)));
+    }
+}
+
 /// A line of text on screen and where it is, in the coordinates of the cases.
 #[derive(Debug, Clone)]
 pub struct Line {
@@ -202,7 +226,7 @@ impl Hand {
 
     /// To the middle of the main display, without the focus. Goes before
     /// [`fit`](Self::fit), as displays may differ in their dots an inch.
-    pub fn place(self) -> Result<()> {
+    pub fn place(self, visible: bool) -> Result<()> {
         let mut area = RECT::default();
         let (at, keep) = (SPI_GETWORKAREA, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
         if unsafe { SystemParametersInfoW(at, 0, (&raw mut area).cast(), 0) } == 0 {
@@ -214,16 +238,9 @@ impl Hand {
         };
         move_to(area.left, area.top);
         sleep(Duration::from_millis(200));
-        let (width, height) = (self.pixels(SIZE.0), self.pixels(SIZE.1));
-        if width > wide || height > high {
-            return Err(format!(
-                "{width}x{height} do not fit the main display, {wide}x{high}"
-            ));
-        }
-        move_to(
-            area.left + (wide - width) / 2,
-            area.top + (high - height) / 2,
-        );
+        let size = (self.pixels(SIZE.0), self.pixels(SIZE.1));
+        let (x, y) = offset((wide, high), size, visible)?;
+        move_to(area.left + x, area.top + y);
         Ok(())
     }
 

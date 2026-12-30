@@ -4,6 +4,8 @@
 
 On pull requests from `release/*` branches, the `windows-recovery` CI job runs the driver against the executable and DLLs from the Windows packaging job. Check the adapter in the log before counting a hardware GPU run. Failed runs keep screenshots and startup logs for seven days. To run locally, use a new output directory each time.
 
+The cases use a 1060 × 760 window at 96 DPI. A private desktop can have a smaller work area, as on GitHub's Windows runner. The driver requests the full window, checks its client dimensions and captures it directly with `PrintWindow`. A visible run still requires enough room on the screen.
+
 ```powershell
 cargo build --release --locked --manifest-path tools\recovery\Cargo.toml --target-dir .local\recovery-target
 .local\recovery-target\release\apo-recovery.exe --exe PATH\Apochromatic.exe --out .local\recovery\NEW-FOLDER

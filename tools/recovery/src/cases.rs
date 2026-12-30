@@ -28,6 +28,7 @@ const COPY: &str = "Review (edited).pdf";
 pub struct Case<'a> {
     pub exe: &'a Path,
     pub renderer: Renderer,
+    pub visible: bool,
     /// Its PDF, profile, logs and pictures.
     pub folder: PathBuf,
     pub rounds: usize,
@@ -70,7 +71,13 @@ impl Case<'_> {
     }
 
     fn open(&mut self) -> Result<View> {
-        let view = View::open(self.exe, &self.folder, &self.pdf(), self.renderer)?;
+        let view = View::open(
+            self.exe,
+            &self.folder,
+            &self.pdf(),
+            self.renderer,
+            self.visible,
+        )?;
         let ((width, height), dpi) = (view.hand.window.size(), view.hand.dpi());
         self.drawn = format!(
             "{}, {width}x{height} at {dpi} DPI",
@@ -657,7 +664,7 @@ fn crash(t: &mut Case<'_>, aim: Aim, outside: bool, without: bool, seen: &mut Se
         Ok(pdf.exists() && clean && notes == 0)
     };
     let mut again = if without {
-        View::open_empty(t.exe, &t.folder, t.renderer)?
+        View::open_empty(t.exe, &t.folder, t.renderer, t.visible)?
     } else {
         t.open()?
     };
@@ -920,7 +927,13 @@ fn copy(t: &mut Case<'_>) -> Result<()> {
     let external = edited_copy(t)?;
     t.both(&external, &[COPY], &all_edits())?;
     // It opens again as it was left.
-    let mut v = View::open(t.exe, &t.folder, &t.folder.join(COPY), t.renderer)?;
+    let mut v = View::open(
+        t.exe,
+        &t.folder,
+        &t.folder.join(COPY),
+        t.renderer,
+        t.visible,
+    )?;
     v.snap("copy-reopened")?;
     check(v.says("Chapter 02")?, "the copy does not begin with page 2")
 }

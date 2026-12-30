@@ -121,6 +121,7 @@ fn run(options: &Options) -> Result<()> {
             let mut state = Case {
                 exe,
                 renderer,
+                visible: options.visible,
                 folder,
                 rounds,
                 drawn: "nothing drawn".into(),
