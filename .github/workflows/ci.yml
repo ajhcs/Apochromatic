@@ -147,11 +147,28 @@ jobs:
           name: Apochromatic-windows-packages
           path: packages/*
 
+  # Test the screenshot reader independently of the application build.
+  windows-recovery-driver:
+    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'release/')
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tools/recovery -> target
+      - run: cargo test --release --locked --manifest-path tools/recovery/Cargo.toml
+      - run: cargo build --release --locked --manifest-path tools/recovery/Cargo.toml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows-recovery-driver
+          path: tools/recovery/target/release/apo-recovery.exe
+          retention-days: 7
+
   # Exercise the same executable and DLLs we just packaged. The driver
   # creates its own desktop, profiles and documents on the Windows runner.
   windows-recovery:
-    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'release/')
-    needs: windows
+    needs: [windows, windows-recovery-driver]
     runs-on: windows-2025
     timeout-minutes: 45
     strategy:
@@ -159,21 +176,18 @@ jobs:
       matrix:
         renderer: [cpu, wgpu]
     steps:
-      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: Apochromatic-windows
           path: dist
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: actions/download-artifact@v4
         with:
-          workspaces: tools/recovery -> target
-      - run: cargo test --release --locked --manifest-path tools/recovery/Cargo.toml
-      - run: cargo build --release --locked --manifest-path tools/recovery/Cargo.toml
+          name: Windows-recovery-driver
+          path: driver
       - name: Check PDF recovery on a private desktop
         shell: pwsh
         run: |
-          $driver = 'tools\recovery\target\release\apo-recovery.exe'
+          $driver = 'driver\apo-recovery.exe'
           Get-FileHash -Algorithm SHA256 $driver, 'dist\Apochromatic.exe' | Format-List
           & $driver --exe dist\Apochromatic.exe --out recovery --renderer ${{ matrix.renderer }}
       - uses: actions/upload-artifact@v4

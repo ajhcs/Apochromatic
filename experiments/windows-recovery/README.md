@@ -6,7 +6,7 @@ On pull requests from `release/*` branches, the `windows-recovery` CI job runs t
 
 The cases use a 1060 × 760 window at 96 DPI. A private desktop can have a smaller work area, as on GitHub's Windows runner. The driver requests the full window, checks its client dimensions and captures it directly with `PrintWindow`. A visible run still requires enough room on the screen.
 
-Windows OCR sometimes reads the blinking caret as a letter. For comment input only, the driver first reads the original frame. If the words are missing, it tries the same frame with the narrow caret removed. The [two original captures](controls) from [the first full run](https://github.com/ajhcs/Apochromatic/actions/runs/52642743779/job/162919865904) serve as controls. Each must contain its own phrase and reject the other one. Button labels and save notices always use the original pixels.
+Windows OCR sometimes reads the blinking caret as a letter. For comment input only, the driver first reads the original frame. If the words are missing, it removes the narrow caret from a copy and reads the input line at a larger size. The [two original captures](controls) from [the first full run](https://github.com/ajhcs/Apochromatic/actions/runs/52642743779/job/162919865904) serve as controls. Each must contain its own phrase and reject the other one. Button labels and save notices always use the original pixels.
 
 On Microsoft's software renderer, individual frames in that run took 450–700 ms. Form, drawing and page-move actions wait for a longer pause between frames. The repeated-notice test still checks the time of the second edit and reads the notice at 12 seconds.
 

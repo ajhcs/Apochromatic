@@ -78,7 +78,7 @@ impl Shot {
     /// Windows OCR can read the caret as part of a word. Only retry on
     /// an input field, on a copy of the capture. A caret is one logical
     /// pixel wide (sometimes split across two columns) and a full line tall.
-    fn clear_caret(&mut self, scale: f64) {
+    fn clear_caret(&mut self, scale: f64) -> Option<(usize, usize)> {
         let (w, h) = (self.width as usize, self.height as usize);
         let height = (20.0 * scale).round() as usize;
         let margin = scale.ceil() as usize + 1;
@@ -102,10 +102,42 @@ impl Shot {
                 }
             }
         }
+        let first = *bars.first()?;
         for i in bars {
             for row in 0..height {
                 pixels[i + row * w] = [255; 4];
             }
+        }
+        Some((first % w, first / w))
+    }
+
+    // Three-letter notes at 96 DPI can be too small for Windows OCR. Read
+    // a larger copy of the input line, leaving the original capture intact.
+    fn input_line(&self, (x, y): (usize, usize), scale: f64, zoom: usize) -> Self {
+        let (w, h) = (self.width as usize, self.height as usize);
+        let radius = (160.0 * scale).round() as usize;
+        let pad = (10.0 * scale).round() as usize;
+        let (left, right) = (x.saturating_sub(radius), w.min(x + radius));
+        let (top, bottom) = (y.saturating_sub(pad), h.min(y + 3 * pad));
+        let width = (right - left) * zoom;
+        let height = (bottom - top) * zoom;
+        let mut pixels = Vec::with_capacity(width * height * 4);
+        for row in top..bottom {
+            let start = pixels.len();
+            for col in left..right {
+                let i = (row * w + col) * 4;
+                for _ in 0..zoom {
+                    pixels.extend_from_slice(&self.pixels[i..i + 4]);
+                }
+            }
+            for _ in 1..zoom {
+                pixels.extend_from_within(start..start + width * 4);
+            }
+        }
+        Self {
+            width: width as i32,
+            height: height as i32,
+            pixels,
         }
     }
 
@@ -436,14 +468,25 @@ impl Hand {
 impl Shot {
     fn entry(mut self, text: &str, scale: f64) -> Result<bool> {
         let found = |shot: &Self| -> Result<bool> {
-            Ok(crate::view::places(&shot.lines(scale)?, text)
-                .next()
-                .is_some())
+            let lines = shot.lines(scale)?;
+            #[cfg(test)]
+            println!(
+                "{}x{} looking for {text:?} in {lines:?}",
+                shot.width, shot.height
+            );
+            Ok(crate::view::places(&lines, text).next().is_some())
         };
         if found(&self)? {
             return Ok(true);
         }
-        self.clear_caret(scale);
+        let Some(caret) = self.clear_caret(scale) else {
+            return Ok(false);
+        };
+        for zoom in [3, 2] {
+            if found(&self.input_line(caret, scale, zoom))? {
+                return Ok(true);
+            }
+        }
         found(&self)
     }
 
@@ -510,8 +553,8 @@ mod tests {
             (two.as_slice(), "two", "Add a comment"),
             (empty.as_slice(), "Add a comment", "two"),
         ] {
-            assert!(capture(bytes).entry(yes, 1.0).unwrap());
-            assert!(!capture(bytes).entry(no, 1.0).unwrap());
+            assert!(capture(bytes).entry(yes, 1.0).unwrap(), "missing {yes:?}");
+            assert!(!capture(bytes).entry(no, 1.0).unwrap(), "unexpected {no:?}");
         }
     }
 }
