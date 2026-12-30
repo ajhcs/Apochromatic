@@ -1,0 +1,8 @@
+{
+  "topic": "dormant-raster",
+  "kind": "idea",
+  "text": "Will avoiding RGBA cache entries until actual drawing prevent preview pixels for other windows accumulating in an idle Tiny Skia renderer?",
+  "at": "2026-12-27T23:11:22.680363+00:00",
+  "rev": "a8a1ce1239a8",
+  "parent": "memory-arenas"
+}

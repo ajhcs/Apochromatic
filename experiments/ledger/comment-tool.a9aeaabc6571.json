@@ -1,0 +1,9 @@
+{
+  "topic": "comment-tool",
+  "kind": "test",
+  "text": "Simulate a locked comment file and retry the very same draft without editing the PDF",
+  "at": "2026-12-28T00:19:33.168482+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 10964
+}

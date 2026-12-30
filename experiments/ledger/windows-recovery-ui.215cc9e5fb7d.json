@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-ui",
+  "kind": "test",
+  "text": "control: a second failed save just before the first message expires, 2f7892f with tracing",
+  "at": "2026-12-28T21:59:00.036344+00:00",
+  "rev": "2f7892f69b03-dirty",
+  "exit": 1,
+  "elapsed_ms": 35659
+}

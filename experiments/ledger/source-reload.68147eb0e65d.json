@@ -1,0 +1,9 @@
+{
+  "topic": "source-reload",
+  "kind": "test",
+  "text": "Format the external restoration regression and clear stale saved bytes on reload",
+  "at": "2026-12-28T00:18:30.685863+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 150
+}

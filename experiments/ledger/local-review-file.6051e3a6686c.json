@@ -1,0 +1,9 @@
+{
+  "topic": "local-review-file",
+  "kind": "test",
+  "text": "optimized warm review open and save microbenchmark",
+  "at": "2026-12-27T23:18:42.516194+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 1952287
+}

@@ -57,7 +57,27 @@ markup-notation-circle = 円
 markup-notation-box = 枠
 markup-tool-shapes = 図形
 markup-tool-text-box = テキストボックス
-markup-tool-note = メモ
+markup-tool-note = コメント
+markup-comments-help = クリックでピン留め、ドラッグで範囲指定、または先にテキストを選択。
+markup-comments-place = コメントの保存先
+markup-comments-local = ローカルファイル
+markup-comments-local-help = PDF はそのまま。ここで再度開けます。
+markup-comments-pdf = PDF 内
+markup-comments-pdf-help = PDF を持つ全員が読めます。
+markup-review-failed = ローカルのコメントを使用できませんでした。{ $error }
+markup-finish-comment = 先にコメントを保存するか、キャンセルしてください。
+markup-comment-saving = コメントを保存しています。このまま読み続けられます。編集は保存が終わると再開できます。
+pdf-close-unsaved = 変更を保存せずに閉じますか？
+markup-copy-combined = PDF のマークとローカルのコメントをコピー
+markup-copy-pending = マークが変更されました。少し待ってからもう一度コピーしてください。
+markup-review-unsaved = PDF は保存されましたが、コメントファイルを更新できませんでした。ローカルのコメントを引き続き表示できるよう、閉じる前にもう一度お試しください。
+markup-retry = 再試行
+pages-local-copy = ページをコピーしました。ローカルのコメントは元の PDF に紐付いたままです。
+markup-copy-marks = マークをコピー
+markup-marks-copied = マークを{ $count }件コピーしました
+markup-no-marks = コピーするマークがありません
+markup-marks-failed = マークを読み取れませんでした
+pages-redact-marking = 選択したテキストにマークを付けています。少し待ってからもう一度お試しください。
 # Opens the menu of saved signatures (a verb).
 markup-tool-sign = 署名
 # A verb: the tool that marks areas to black out.
@@ -116,7 +136,7 @@ markup-kind-shape = 図形
 # Tooltips on a note being edited.
 markup-note-delete = メモを削除
 markup-note-done = 完了
-markup-note-placeholder = メモを入力
+markup-note-placeholder = コメントを追加…
 markup-notes-empty = ハイライトやメモはありません
 markup-notes-empty-hint = ハイライト、メモ、テキストボックスがここに表示されます。
 # Above each entry in the notes sidebar; $page is the page's label, such as 3 or iv.

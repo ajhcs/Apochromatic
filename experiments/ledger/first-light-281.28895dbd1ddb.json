@@ -1,0 +1,9 @@
+{
+  "topic": "first-light-281",
+  "kind": "test",
+  "text": "Recheck installed rendering variability on plans and slides with 1300ms settle",
+  "at": "2026-12-27T23:17:34.067532+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 1,
+  "elapsed_ms": 16088
+}

@@ -1,0 +1,12 @@
+{
+  "topic": "local-review-lines",
+  "kind": "keep",
+  "text": "Exact decimal rows for text boxes reduced memory and accepted all 59664 synthetic text lines. Preserve both points for axis-aligned boxes and four for rotated text.",
+  "at": "2026-12-27T23:58:52.703546+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "Linux Ryzen 9900X. Same paired run as local-review-file.6051e3a6686c, Unicode 14.15 MB fixture, Cargo quick profile, 8192/2048/128/32 opens. Clean store 39/39 tests, rustfmt and Clippy pass after typed chunk fix.",
+  "evidence": "inline",
+  "speed": "Warm store-only median on 0/1/100/1000 comments: 2.505/17.904/256.651/2550 us. 1243 x 48 stress in 17.14 ms once. Durable save medians at 1/100/1000 comments: 15.2/26.6/29.7 ms over 11 calls.",
+  "formats": "Pins, areas, text, rotated targets and Unicode comments preserve exact values. Stress saved 2334733 bytes inside 4 MiB. Stale PDF, conflicting writer and malformed files rejected. Windows untested.",
+  "resources": "1 pin 288 B. At 1000 comments 267138 to 218853 B, mean open CPU 3.31 to 2.59 ms, cumulative isolated probe RSS +8348 to +2168 KiB. Unmarked PDFs add no document reads or files."
+}

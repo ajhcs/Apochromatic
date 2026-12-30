@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-checks",
+  "kind": "test",
+  "text": "Staged file fixes: renderer and other vendored tests",
+  "at": "2026-12-29T00:44:45.130249+00:00",
+  "rev": "d1ead0c7e2be",
+  "exit": 0,
+  "elapsed_ms": 39105
+}

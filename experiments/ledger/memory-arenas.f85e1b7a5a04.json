@@ -1,0 +1,9 @@
+{
+  "topic": "memory-arenas",
+  "kind": "test",
+  "text": "Unicode 600 pages at one key per 100 ms with 128 KiB mapping threshold and one final trim",
+  "at": "2026-12-27T23:13:52.501538+00:00",
+  "rev": "a8a1ce1239a8",
+  "exit": 0,
+  "elapsed_ms": 76178
+}

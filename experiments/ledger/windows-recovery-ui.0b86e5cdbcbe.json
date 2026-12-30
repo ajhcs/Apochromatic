@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-ui",
+  "kind": "test",
+  "text": "first trial of the driver, CPU, quick build of 0620460",
+  "at": "2026-12-28T19:23:33.487982+00:00",
+  "rev": "cf6981618605-dirty",
+  "exit": 1,
+  "elapsed_ms": 211150
+}

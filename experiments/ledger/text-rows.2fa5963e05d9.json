@@ -1,0 +1,9 @@
+{
+  "topic": "text-rows",
+  "kind": "test",
+  "text": "Verify exact edit, save and undo on scratch copies of both large text inputs using the original quick build",
+  "at": "2026-12-27T23:28:10.554779+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 20167
+}

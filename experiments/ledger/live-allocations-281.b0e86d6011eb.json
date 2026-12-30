@@ -1,0 +1,12 @@
+{
+  "topic": "live-allocations-281",
+  "kind": "keep",
+  "text": "A single large PDF retained 1,353 layouts for the contents panel. Pursue their lifetime separately. Profiles for slides also show compressed images and preview tiles. No code from the profiler enters the viewer.",
+  "at": "2026-12-28T01:00:16.567396+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "Linux, quick resident-opaque. Verified Ubuntu libheaptrack against the signed package index, sampled before close, decoded with the matching LLD map. Fixed a first attempt that expected a document on Welcome.",
+  "evidence": ".local/lab-281/results/root/live-3",
+  "speed": "Instrumentation changes timing. Use the native comparisons for first content and sharp frames.",
+  "formats": "One instrumented open per upload plus the Welcome window and a synthetic PDF. No format changes.",
+  "resources": "The median of live allocations on 15 uploads was 10.51 MiB. In the Unicode PDF 14.45 of 26.71 MiB had cosmic-text in their stack. Allocation sizes exclude executable pages and allocator overhead."
+}

@@ -24,13 +24,28 @@ One app and one set of tools, whatever the file. A slide deck, a CSV with millio
   <img alt="A slide deck, a Word report, a spreadsheet and a photo, each in its own window with the same toolbar" src="docs/screenshots/formats-light.png" width="100%">
 </picture>
 
+## Review a PDF in 2.9
+
+Open a PDF or choose **Try markup** to practice on a sample. Select a passage and press **Ctrl+Alt+M** to comment on the exact words, even across pages. For a diagram, choose **Comment** first, then click to drop a pin or drag a box around the part you mean.
+
+Before your first comment, choose where it goes.
+
+| Choose | What happens when you save |
+| --- | --- |
+| **Local file** | The PDF stays unchanged. Reopen it at the same path on this computer to see your comments. Printing or sharing the PDF leaves them out. |
+| **In the PDF** | The note becomes a standard annotation in the original PDF. It travels with the file. |
+
+Press **Ctrl+Enter** to save or **Escape** to cancel. Drawing and highlighting still edit the PDF directly. Double-click a mark to add a note when you want one.
+
+**Copy marks** (**Ctrl+Shift+M**) copies a numbered list of page references, marked passages and notes, ready to paste into a message or a prompt. It includes local comments, so check the list before sharing. Nothing is sent automatically. [Learn how comments are stored](docs/GUIDE.md#where-local-comments-live).
+
 ## What opens today
 
 More than 140 file extensions, read by the app itself. No Office, no browser engine and no converter runs in the background.
 
 | Kind | Formats | What you can do |
 | --- | --- | --- |
-| **PDF** | `pdf` | View, search, mark up, sign, redact, arrange pages, export |
+| **PDF** | `pdf` | View, search, [comment locally or in the PDF](docs/GUIDE.md#comment-on-a-pdf), mark up, sign, redact, arrange pages, export |
 | **Presentations** | PowerPoint `pptx` `pptm` `ppsx` `ppsm` `potx` `potm`<br>Keynote `key` | View, search, print, export |
 | **Documents** | Word `docx` `docm` `dotx` `dotm`<br>Pages `pages` | View, search, print, export |
 | **Spreadsheets** | Excel `xlsx` `xlsm` `xltx` `xltm` `xlsb` `xls`<br>Numbers `numbers`<br>Delimited text `csv` `tsv` `tab` | View, search, export as CSV |
@@ -50,7 +65,9 @@ Office, Apple, book and data files are view only and are never written to. Older
 
 ## Speed
 
-Time until the file is sharp on screen, in milliseconds, on a Windows 11 laptop. Medians of 8 and 10 runs.
+In a [Linux comparison with 2.8.0](experiments/ledger/review-candidate-281.d2a3811eaea4.json), peak memory during 600 Page Downs in a 1,243-page PDF fell from **273 to 96 MiB**. Across 15 files, median memory after opening fell from **54 to 45 MiB**. These measurements used a development build on a virtual display.
+
+The earlier Windows 11 measurements below show the time until a file is sharp on screen, in milliseconds. Medians of 8 and 10 runs.
 
 | File | Opened from the start window | Opened by starting the app |
 |---|---:|---:|
@@ -90,7 +107,7 @@ There is no download for **macOS** yet. [Build it yourself](docs/BUILDING.md#mac
 
 Drop a file into the window or choose **Try markup** to experiment on a sample PDF. You can annotate and sign PDFs, crop and convert images, and edit Markdown and text.
 
-PDF, image, and text edits save in place, a moment after you stop. The original is kept in the version folder before the first change. Keep your own copy of important files.
+PDF, image and text edits normally save in place a moment after you stop. Keep your own copy of important files. If another app changes a PDF while you edit it, choose **Save a Copy** to [keep both versions](docs/GUIDE.md#if-a-pdf-cannot-be-saved).
 
 ## Built on
 

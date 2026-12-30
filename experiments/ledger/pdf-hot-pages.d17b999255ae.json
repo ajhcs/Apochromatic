@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-hot-pages",
+  "kind": "test",
+  "text": "Deep reverse twice over 60 turns each way, 1 MiB, base vs two and one neighbors",
+  "at": "2026-12-28T00:05:42.153665+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 46469
+}

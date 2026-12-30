@@ -1,0 +1,9 @@
+{
+  "topic": "page-move-ack",
+  "kind": "test",
+  "text": "Four isolated Rust files after normalizing existing formatting in both comparison snapshots",
+  "at": "2026-12-27T23:53:36.664294+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 53
+}

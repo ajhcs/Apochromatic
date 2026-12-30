@@ -1,0 +1,12 @@
+{
+  "topic": "windows-journal-io",
+  "kind": "mixed",
+  "text": "3fbd4de requires a durable note and exclusive stage ownership. Interrupted refusal preserves the note. Shared UI offers Retry and Save a Copy. Native Windows validation of locks, new file attributes and process termination is pending.",
+  "at": "2026-12-29T23:09:34.555564+00:00",
+  "rev": "3fbd4deb20ac",
+  "tests": "MSVC target all-targets strict Clippy passed on storage tests and 19-case driver with Rust 1.98.1. On Linux the PDF and note sync failures passed on CPU and software WGPU on both mounts. Native Windows tests have not run on this revision.",
+  "evidence": "experiments/windows-recovery/JOURNAL-CHECKS.md",
+  "speed": "Windows launch and additional claim sync unmeasured. Run the release cost_of_saves test on Windows.",
+  "formats": "No format changes. Same application UI validated with generated PDFs on Linux. Native Windows output unverified.",
+  "resources": "Windows CPU and memory unmeasured."
+}

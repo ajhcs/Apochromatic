@@ -1,0 +1,9 @@
+{
+  "topic": "integrated-281",
+  "kind": "test",
+  "text": "Retry combined CPU and WGPU trial with page-aligned local overlays after budget deferral",
+  "at": "2026-12-28T00:12:01.023276+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 101,
+  "elapsed_ms": 899524
+}

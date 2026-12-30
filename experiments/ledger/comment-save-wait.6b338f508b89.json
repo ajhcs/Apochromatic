@@ -1,0 +1,9 @@
+{
+  "topic": "comment-save-wait",
+  "kind": "test",
+  "text": "All desktop comment cases on save-wait-lto, both renderers",
+  "at": "2026-12-28T07:45:36.901467+00:00",
+  "rev": "4a375244de49",
+  "exit": 0,
+  "elapsed_ms": 705019
+}

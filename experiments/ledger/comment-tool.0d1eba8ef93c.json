@@ -1,0 +1,9 @@
+{
+  "topic": "comment-tool",
+  "kind": "test",
+  "text": "Isolate local edit append failure with complete assertion output",
+  "at": "2026-12-28T00:12:32.204054+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 101,
+  "elapsed_ms": 68
+}

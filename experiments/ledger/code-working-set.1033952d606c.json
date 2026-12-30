@@ -1,0 +1,9 @@
+{
+  "topic": "code-working-set",
+  "kind": "test",
+  "text": "Verify CPU paging and zoom on long PDF, plans, slides and 8K JPEG across native full LTO links",
+  "at": "2026-12-28T01:24:52.464934+00:00",
+  "rev": "b3136054a424-dirty",
+  "exit": 0,
+  "elapsed_ms": 61091
+}

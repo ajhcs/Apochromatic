@@ -1,0 +1,9 @@
+{
+  "topic": "slides-display-281",
+  "kind": "test",
+  "text": "Build release of distant slide display data at rest only",
+  "at": "2026-12-27T23:58:51.817434+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 69218
+}

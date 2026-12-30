@@ -1,0 +1,9 @@
+{
+  "topic": "dormant-raster",
+  "kind": "test",
+  "text": "Uninstrumented quick base repeated close sequence with 15 groups and 25s at rest",
+  "at": "2026-12-27T23:15:49.872812+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 87712
+}

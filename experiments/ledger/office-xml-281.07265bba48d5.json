@@ -1,0 +1,9 @@
+{
+  "topic": "office-xml-281",
+  "kind": "test",
+  "text": "Synthetic 2048 slide baseline after fixing timing parser variable",
+  "at": "2026-12-27T23:27:36.008246+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 4631
+}

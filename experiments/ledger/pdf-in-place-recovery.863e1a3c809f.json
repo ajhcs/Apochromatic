@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-in-place-recovery",
+  "kind": "test",
+  "text": "Check edit helpers with no outside program, and repaired in-place cases, on the control",
+  "at": "2026-12-28T17:19:26.947257+00:00",
+  "rev": "1c4392755925-dirty",
+  "exit": 2,
+  "elapsed_ms": 277
+}

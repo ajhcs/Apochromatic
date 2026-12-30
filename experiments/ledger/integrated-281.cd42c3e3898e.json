@@ -1,0 +1,9 @@
+{
+  "topic": "integrated-281",
+  "kind": "test",
+  "text": "Recreate the Windows source handoff from an untouched 2.8.0 archive and verify all source files",
+  "at": "2026-12-28T00:35:08.173457+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 362
+}

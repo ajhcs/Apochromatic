@@ -1,0 +1,12 @@
+{
+  "topic": "glibc-large-images",
+  "kind": "keep",
+  "text": "Keep the 1 MiB allocation cutoff with deferred trim on GNU/Linux. Skip both for custom heap settings, preloads and auditors. The integrated five-group control shows that manual trim alone left substantially more memory resident.",
+  "at": "2026-12-28T01:16:50.900606+00:00",
+  "rev": "d2ae3c74bd03-dirty",
+  "tests": "Settings, font cleanup, Clippy, exact settled frames and 600 Page Downs plus 64 up and back passed. Wrapper exit 2 after build was verified by hash and version. Short capture mismatch logged and resolved with 1.65 s hold.",
+  "evidence": ".local/lab-281/results/memory/README.md",
+  "speed": "56 quick launches of seven files, median first content 56.02 to 54.74 ms fresh and 24.07 to 24.26 existing. Mixed 15-group CPU 13.91 to 14.27 s. More minor faults, revisit CPU 1.71 to 1.91 s after paging. Shared Linux host.",
+  "formats": "PDF, PPTX, JPEG, CSV, TXT and Markdown matched across 56 launches. Six mixed screenshots matched after settling. One short control differed in provisional CSV row count and 11 PPTX shadow pixels. No Windows or hardware GPU test.",
+  "resources": "Quick base to image and heap fixes after 15 groups and 25 s idle 491.9 to 64.7 MiB RSS. Same integrated binary after five groups 210.9 both off, 148.2 diagnostic trim only, 99.0 cutoff only, 67.1 both. No viewer swap."
+}

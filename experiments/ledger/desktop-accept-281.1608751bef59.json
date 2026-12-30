@@ -1,0 +1,9 @@
+{
+  "topic": "desktop-accept-281",
+  "kind": "test",
+  "text": "Check old and compact pin percentages and retain negative controls for displaced targets",
+  "at": "2026-12-28T01:18:33.375711+00:00",
+  "rev": "d2ae3c74bd03-dirty",
+  "exit": 1,
+  "elapsed_ms": 2724
+}

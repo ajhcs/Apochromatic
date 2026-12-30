@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-ui",
+  "kind": "test",
+  "text": "Combined release build, VISIBLE on the screen, both renderers, 8 rounds",
+  "at": "2026-12-28T23:51:17.878769+00:00",
+  "rev": "bf8b1793e8c0",
+  "exit": 0,
+  "elapsed_ms": 663678
+}

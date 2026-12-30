@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-checks",
+  "kind": "test",
+  "text": "Control: files held open by another program, before waiting for them",
+  "at": "2026-12-28T19:13:52.403311+00:00",
+  "rev": "49edd2a2370c-dirty",
+  "exit": 101,
+  "elapsed_ms": 6246
+}

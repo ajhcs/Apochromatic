@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-recovery-followup",
+  "kind": "test",
+  "text": "Two windows on mergerfs, cleanup-pool-3-2",
+  "at": "2026-12-28T19:27:25.164740+00:00",
+  "rev": "15ff31c71eae",
+  "exit": 0,
+  "elapsed_ms": 76925
+}

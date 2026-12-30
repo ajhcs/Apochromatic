@@ -1,0 +1,9 @@
+{
+  "topic": "code-working-set",
+  "kind": "test",
+  "text": "Synthetic empty-window user-mode profile of the unmodified quick build",
+  "at": "2026-12-27T23:22:04.597422+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 1,
+  "elapsed_ms": 1488
+}

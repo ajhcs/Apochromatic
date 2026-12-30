@@ -1,0 +1,9 @@
+{
+  "topic": "review-candidate-281",
+  "kind": "test",
+  "text": "All desktop cases on the frozen release binary, both renderers",
+  "at": "2026-12-28T02:30:19.914254+00:00",
+  "rev": "8266837c0a51",
+  "exit": 0,
+  "elapsed_ms": 564303
+}

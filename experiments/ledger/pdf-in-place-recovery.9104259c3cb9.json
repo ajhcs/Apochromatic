@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-in-place-recovery",
+  "kind": "test",
+  "text": "All conflict cases and undisturbed edits on the control, both renderers, repaired text check",
+  "at": "2026-12-28T17:24:00.634717+00:00",
+  "rev": "015e30fe1b5d-dirty",
+  "exit": 1,
+  "elapsed_ms": 577372
+}

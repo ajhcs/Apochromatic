@@ -1,0 +1,8 @@
+{
+  "topic": "pdf-unpack-groups",
+  "kind": "idea",
+  "text": "Does restoring a full group of sixteen gray pixels at once reduce the cost of deep returns through packed tiles?",
+  "at": "2026-12-28T00:07:39.774407+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "parent": "pdf-lossless-tiles"
+}

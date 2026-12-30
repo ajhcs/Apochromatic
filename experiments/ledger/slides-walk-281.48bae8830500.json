@@ -1,0 +1,9 @@
+{
+  "topic": "slides-walk-281",
+  "kind": "test",
+  "text": "Compare rolling text cache on 121 slides with all pixels, titles and idle RSS",
+  "at": "2026-12-27T23:19:41.435635+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 1,
+  "elapsed_ms": 40970
+}

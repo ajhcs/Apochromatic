@@ -1,0 +1,12 @@
+{
+  "topic": "pdf-write-conflict",
+  "kind": "failed",
+  "text": "Closing after a failed write and ordinary autosave can silently replace a newer PDF. Both builds overwrote it on close. Keep the fix for unchanged files and detect conflicts before replacement.",
+  "at": "2026-12-28T13:42:30.680007+00:00",
+  "rev": "e6c6614ec719",
+  "tests": "Linux CPU and software WGPU. Replace the PDF after a failed fsync before Ctrl+W, or during held fsync then release. 7334e329 lost outside edits 4/4. Unchanged close passed 2/2. Initial setup lacked self-tests. All 42 passed on reruns.",
+  "evidence": "Extend failed-pdf-close in experiments/desktop-comments/apocheck/cases/saving.py with a second editor's atomic replacement. Local captures in .local/claude-281/conflict-review/{control,candidate-2,staged}.",
+  "speed": "unmeasured",
+  "formats": "12-page synthetic PDF. PyMuPDF and pypdf saw only the outside note before and only the inside note after on 7334e329. On 66e9a706 MuPDF could not read the output pages although pypdf found the inside note.",
+  "resources": "unmeasured"
+}

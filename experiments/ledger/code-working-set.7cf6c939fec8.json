@@ -1,0 +1,12 @@
+{
+  "topic": "code-working-set",
+  "kind": "failed",
+  "text": "The first tracing harness expected host executable permissions on guest code and used an overlong XDG runtime path. Correct the guest address range and use the benchmark profile path.",
+  "at": "2026-12-27T23:22:21.296396+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "Tracing tool passed signed Ubuntu archive metadata verification. Tracing experiment retried separately.",
+  "evidence": ".local/lab-281/results/resident/trace-empty/",
+  "speed": "Traces only, no timings.",
+  "formats": "Empty quick window appeared. No document tested in this run.",
+  "resources": "Prior paging probe covered 19 windows (15 uploads plus 4 controls). Its test label incorrectly said 28."
+}

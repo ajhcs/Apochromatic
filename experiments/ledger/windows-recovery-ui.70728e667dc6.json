@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-ui",
+  "kind": "test",
+  "text": "driver control: Ctrl counts as held during clicks",
+  "at": "2026-12-28T23:11:02.842555+00:00",
+  "rev": "50dd2d90a2f5-dirty",
+  "exit": 1,
+  "elapsed_ms": 21070
+}

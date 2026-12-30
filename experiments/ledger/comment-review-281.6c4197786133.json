@@ -1,0 +1,9 @@
+{
+  "topic": "comment-review-281",
+  "kind": "test",
+  "text": "Patched runner, six embedded cases on CPU",
+  "at": "2026-12-28T02:14:34.309064+00:00",
+  "rev": "d11c203847c4",
+  "exit": 0,
+  "elapsed_ms": 98382
+}

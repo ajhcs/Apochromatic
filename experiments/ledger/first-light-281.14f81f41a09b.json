@@ -1,0 +1,12 @@
+{
+  "topic": "first-light-281",
+  "kind": "keep",
+  "text": "Additional default-mode checks preserve settings and content. Retain the concurrent first write, with synchronous migration and ordered subsequent saves.",
+  "at": "2026-12-27T23:57:34.958616+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "A failed screen check led to sampling both cursor states in both text files. Verified the changed area was 1 by 19 pixels. Audited all 60 captured launches against that control and the configuration hashes.",
+  "evidence": ".local/lab-281/results/startup/{audit-v1-auto,cursor-controls,README.md}",
+  "speed": "Under competing builds, fresh uploads 49.8 to 36.3 ms and reused 30.6 to 30.38 ms. Single pair per document per profile, exploratory only.",
+  "formats": "15 uploads, 30 pairs, 28 exact matches. Both remaining pairs differed only on the blinking cursor. The installed release independently reproduced all text hashes.",
+  "resources": "Fresh median paired CPU -0.88 ms and RSS +0.09 MiB. Reopened CPU -0.04 ms and RSS +0.12 MiB. No meaningful retained-settings change."
+}

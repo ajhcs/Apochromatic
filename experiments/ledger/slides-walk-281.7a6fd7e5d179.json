@@ -1,0 +1,12 @@
+{
+  "topic": "slides-walk-281",
+  "kind": "mixed",
+  "text": "Correction to the prior timing range. These are the exact opening times in the six retained heap traces. Other prior walk, CPU and pixel measurements stand.",
+  "at": "2026-12-27T23:27:33.898679+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "Linux Xvfb 1060x760, quick a8a1ce1 base vs pdf-text. Arabic and French, Custom geometry, How We Refactor. Recorded logs heap-before and heap-text.",
+  "evidence": ".local/lab-281/results/slides/",
+  "speed": "First content 68.2/57.9/103.3 to 68.9/51.9/99.0 ms. First sharp 69.6/59.4/103.3 to 70.1/56.4/101.9 ms. Varying machine load.",
+  "formats": "121 slides and 6 other frames matched. Two slides vary between unmodified runs.",
+  "resources": "8 s idle RSS 193.4/209.0/142.5 to 194.0/210.4/140.0 MiB. One warm run each, glibc live down 1.49/0.84/0.35 MiB."
+}

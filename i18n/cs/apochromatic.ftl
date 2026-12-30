@@ -56,7 +56,32 @@ markup-notation-circle = Kruh
 markup-notation-box = Rámeček
 markup-tool-shapes = Tvary
 markup-tool-text-box = Textové pole
-markup-tool-note = Poznámka
+markup-tool-note = Komentovat
+markup-comments-help = Kliknutím připněte komentář, tažením označte oblast nebo nejprve vyberte text.
+markup-comments-place = Kam uložit komentáře?
+markup-comments-local = Místní soubor
+markup-comments-local-help = PDF se nezmění. Otevřete ho znovu zde.
+markup-comments-pdf = V PDF
+markup-comments-pdf-help = Přečte si je každý, kdo má PDF.
+markup-review-failed = Místní komentáře nelze použít. { $error }
+markup-finish-comment = Nejprve komentář uložte nebo zrušte.
+markup-comment-saving = Komentář se stále ukládá. Můžete číst dál. Úpravy budou opět možné po dokončení.
+pdf-close-unsaved = Zavřít bez uložení změn?
+markup-copy-combined = Kopírovat anotace z PDF a místní komentáře
+markup-copy-pending = Anotace se změnily. Zkuste je za chvíli zkopírovat znovu.
+markup-review-unsaved = PDF se uložilo, ale soubor komentářů se nepodařilo aktualizovat. Aby místní komentáře zůstaly dostupné, zkuste to před zavřením znovu.
+markup-retry = Zkusit znovu
+pages-local-copy = Stránky byly zkopírovány. Místní komentáře zůstávají u původního PDF.
+markup-copy-marks = Kopírovat anotace
+markup-marks-copied = { $count ->
+    [one] Zkopírována { $count } anotace
+    [few] Zkopírovány { $count } anotace
+    [many] Zkopírováno { $count } anotace
+   *[other] Zkopírováno { $count } anotací
+}
+markup-no-marks = Žádné anotace ke kopírování
+markup-marks-failed = Anotace se nepodařilo přečíst
+pages-redact-marking = Vybraný text se stále označuje. Zkuste to za chvíli znovu.
 markup-tool-sign = Podepsat
 markup-tool-redact = Začernit
 markup-apply = Použít
@@ -104,7 +129,7 @@ markup-kind-redaction = Začernění
 markup-kind-shape = Tvar
 markup-note-delete = Smazat poznámku
 markup-note-done = Hotovo
-markup-note-placeholder = Napište poznámku
+markup-note-placeholder = Přidejte komentář…
 markup-notes-empty = Žádná zvýraznění ani poznámky
 markup-notes-empty-hint = Zde se zobrazí zvýraznění, poznámky a textová pole.
 markup-notes-page = Stránka { $page }

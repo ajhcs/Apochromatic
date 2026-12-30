@@ -1,0 +1,12 @@
+{
+  "topic": "local-review-file",
+  "kind": "mixed",
+  "text": "First patch check found the parent had already copied the active review module. Checking exactly the 2.8.0 snapshot applied cleanly.",
+  "at": "2026-12-27T23:19:21.916690+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "git apply --check on edited checkout exited 1, then --directory=.local/lab-281/edits/base passed. Rust tests and measurements queued.",
+  "evidence": "inline",
+  "speed": "unmeasured",
+  "formats": "unmeasured",
+  "resources": "unmeasured"
+}

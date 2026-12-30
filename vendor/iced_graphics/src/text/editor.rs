@@ -663,10 +663,12 @@ impl editor::Editor for Editor {
             if new_font != internal.font {
                 log::trace!("Updating font of `Editor`...");
 
+                // Apochromatic: every line starts with the same font.
+                let defaults = cosmic_text::AttrsList::new(
+                    &text::to_attributes(new_font),
+                );
                 for line in buffer.lines.iter_mut() {
-                    let _ = line.set_attrs_list(cosmic_text::AttrsList::new(
-                        &text::to_attributes(new_font),
-                    ));
+                    let _ = line.set_attrs_list(defaults.clone());
                 }
 
                 internal.font = new_font;
@@ -771,11 +773,12 @@ impl editor::Editor for Editor {
             text::font_system().write().expect("Write font system");
 
         let attributes = text::to_attributes(font);
+        let defaults = cosmic_text::AttrsList::new(&attributes);
 
         for line in &mut buffer_mut_from_editor(&mut internal.editor).lines
             [current_line..=last_visible_line]
         {
-            let mut list = cosmic_text::AttrsList::new(&attributes);
+            let mut list = defaults.clone();
 
             for (range, highlight) in highlighter.highlight_line(line.text()) {
                 let format = format_highlight(&highlight);

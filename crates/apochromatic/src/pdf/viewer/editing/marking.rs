@@ -21,6 +21,7 @@ pub(super) enum Marker {
     Redact,
     /// One mark per page.
     Highlight(TextMarkup, Rgb),
+    Comment,
     Notation(Notation, Style),
 }
 
@@ -42,10 +43,20 @@ impl Marker {
         let rects = text.rects(range);
         match self {
             Marker::Redact => rects.into_iter().map(redaction).collect(),
-            Marker::Highlight(style, color) => {
+            Marker::Comment | Marker::Highlight(..) => {
                 let quads: Vec<Quad> = rects.into_iter().map(Quad::from).collect();
                 let Some(rect) = quads.iter().map(Quad::bounds).reduce(|a, b| a.union(&b)) else {
                     return Vec::new();
+                };
+                let Marker::Highlight(style, color) = self else {
+                    return vec![super::comments::target(
+                        &new_id(),
+                        Kind::Markup {
+                            style: TextMarkup::Highlight,
+                            quads,
+                        },
+                        rect,
+                    )];
                 };
                 let mut annotation = Annotation::new(new_id(), Kind::Markup { style, quads }, rect);
                 annotation.style.color = Some(color);
@@ -133,6 +144,12 @@ impl PdfViewer {
         !self.edit.waiting.is_empty()
     }
 
+    pub(super) fn cancel_pending_comments(&mut self) {
+        self.edit
+            .waiting
+            .retain(|pending| pending.marker != Marker::Comment);
+    }
+
     /// Takes back the marks that are not made yet. Returns whether there
     /// were any.
     pub fn cancel_marks(&mut self) -> bool {
@@ -152,12 +169,30 @@ impl PdfViewer {
             };
             marks.extend((marker.marks(&text, range).into_iter()).map(|mark| (page, mark)));
         }
-        // The last one asks for its note, unless something else was selected
-        // while the marks waited.
-        let noted = marker != Marker::Redact && self.selection == Some(selection);
-        let last = marks.len();
-        let tasks: Vec<_> = (marks.into_iter().zip(1..))
-            .map(|((page, mark), nth)| self.add(page, mark, None, noted && nth == last))
+        // Only an explicit Comment opens a composer. It is still a draft
+        // and should not interrupt someone who selected something else.
+        if marker == Marker::Comment {
+            if self.selection == Some(selection)
+                && self.edit.text.is_none()
+                && self.edit.drag.is_none()
+            {
+                let unread = self.unread(&selection);
+                if !unread.is_empty() {
+                    self.requests.push(Request::Notice(crate::fl!(
+                        "markup-text-unread",
+                        count = unread.len(),
+                        pages = self.page_names(&unread)
+                    )));
+                } else {
+                    self.selection = None;
+                    self.begin_comment(marks);
+                }
+            }
+            return Task::none();
+        }
+        let tasks: Vec<_> = marks
+            .into_iter()
+            .map(|(page, mark)| self.add(page, mark, None, false))
             .collect();
         let unread = self.unread(&selection);
         if !unread.is_empty() {
@@ -332,6 +367,8 @@ mod tests {
         assert_eq!(viewer.selection, None);
         drag(&mut viewer, from, to, 1);
         assert_eq!(selected(&viewer), "first");
+        // Even if page 2 has left the view, the pending redaction needs it.
+        viewer.let_go_of_text(|page| page == 0);
         let _ = viewer.update(PdfMessage::TextReady(1, Some(missing)));
         assert_eq!(selected(&viewer), "first");
         assert_eq!(marks(&mut viewer), [0, 0, 0, 1, 1, 1, 2, 2, 2]);
@@ -344,6 +381,7 @@ mod tests {
         let _ = viewer.update(PdfMessage::ViewChanged(viewer.view, (0.0, 0.0)));
         let highlighter = Tool::Highlight(TextMarkup::Highlight);
         let _ = choose(&mut viewer, highlighter);
+        let _ = viewer.update(PdfMessage::Secured(Ok(())));
         for (from, to) in [(0, 1), (2, 3)] {
             let (from, to) = (spot(&viewer, from, 0, 2.0), spot(&viewer, to, 1, 9.0));
             drag(&mut viewer, from, to, 1);
@@ -362,6 +400,7 @@ mod tests {
         let mut viewer = reader(&[PROSE]);
         viewer.texts.clear();
         let _ = choose(&mut viewer, Tool::Highlight(TextMarkup::Highlight));
+        let _ = viewer.update(PdfMessage::Secured(Ok(())));
         let at = spot(&viewer, 0, 0, 2.0);
         click(&mut viewer, at, 1);
         assert!(!viewer.is_marking());
@@ -499,10 +538,10 @@ mod tests {
         Running::new(PdfViewer::new(handle, info, RenderPool::new(2)))
     }
 
-    /// The last mark is the one whose note opens, also when it had to wait
-    /// for pages that were never on screen.
+    /// Completing an ordinary mark must not open a composer, even when
+    /// its last page had to be read in the background.
     #[test]
-    fn the_note_of_the_last_mark_opens_once_the_pages_were_read() {
+    fn marking_without_commenting_leaves_the_editor_closed() {
         let folder = tempfile::tempdir().unwrap();
         for (tool, _) in TOOLS {
             let mut running = opened(&folder, 3, 2);
@@ -517,13 +556,110 @@ mod tests {
                     markup.is_some_and(|markup| markup.annotations.len() == made)
                 })
             });
-            let note = running.viewer.edit.text.as_ref();
-            assert_eq!(
-                note.map(|note| (note.page, note.is_untouched())),
-                (tool != Tool::Redact).then_some((2, true)),
-                "{tool:?}"
-            );
+            assert!(running.viewer.edit.text.is_none(), "{tool:?}");
         }
+    }
+
+    #[test]
+    fn a_comment_waits_for_every_page_then_opens_one_unsaved_draft() {
+        let (mut viewer, missing) = unseen_page();
+        let _ = choose(&mut viewer, Tool::Comment);
+        assert!(viewer.is_marking());
+        assert!(viewer.edit.text.is_none());
+        let _ = viewer.update(PdfMessage::TextReady(1, Some(missing)));
+        let entry = viewer.edit.text.as_ref().unwrap();
+        assert!(entry.is_new_comment());
+        assert_eq!(entry.destination(&viewer.edit), None);
+        assert_eq!(entry.last_page(), 2);
+        for page in 0..3 {
+            let annotation = entry.draft_on(page).unwrap();
+            assert!(matches!(&annotation.kind, Kind::Markup { quads, .. } if quads.len() == 3));
+            assert!(annotation.contents.is_empty());
+        }
+        assert!(!viewer.edit.history.can_undo());
+        assert!(!viewer.is_marking());
+    }
+
+    #[test]
+    fn a_late_comment_never_overwrites_a_newer_selection_or_partially_anchors() {
+        for changed in [true, false] {
+            let (mut viewer, missing) = unseen_page();
+            let _ = choose(&mut viewer, Tool::Comment);
+            if changed {
+                viewer.selection = None;
+            }
+            let _ = viewer.update(PdfMessage::TextReady(1, changed.then_some(missing)));
+            assert!(viewer.edit.text.is_none());
+            assert!(!viewer.edit.history.can_undo());
+            if !changed {
+                assert!(!notices(&mut viewer).is_empty());
+                assert!(viewer.selection.is_some());
+            }
+        }
+    }
+
+    #[test]
+    fn an_embedded_comment_groups_pages_through_undo_and_redo() {
+        use super::super::Destination;
+        use iced::widget::text_editor::{Action, Edit};
+        let folder = tempfile::tempdir().unwrap();
+        let mut running = opened(&folder, 3, 2);
+        running.viewer.select_all();
+        running.update(PdfMessage::Editing(EditMessage::SetTool(Tool::Comment)));
+        running.until(|viewer| viewer.edit.text.is_some());
+        assert!(!running.viewer.edit.history.can_undo());
+        for action in [
+            EditMessage::ChooseDestination(Some(Destination::Pdf)),
+            EditMessage::TextAction(Action::Edit(Edit::Paste(Arc::new("New text".into())))),
+            EditMessage::CommitText,
+        ] {
+            running.update(PdfMessage::Editing(action));
+        }
+        let comments = |running: &mut Running| {
+            running.until(|viewer| !viewer.edit.awaiting_changes());
+            block_on(running.viewer.handle.all_annotations())
+                .unwrap()
+                .unwrap()
+        };
+        let added = comments(&mut running);
+        assert_eq!(added.len(), 3);
+        for (page, entries) in &added {
+            assert!(*page < 3);
+            assert_eq!(entries.len(), 1);
+            assert_eq!(entries[0].contents, "New text");
+        }
+        assert_eq!(running.viewer.edit.history.changes(), 1);
+        running.update(PdfMessage::Editing(EditMessage::Undo));
+        assert!(comments(&mut running).is_empty());
+        running.update(PdfMessage::Editing(EditMessage::Redo));
+        assert_eq!(comments(&mut running), added);
+    }
+
+    #[test]
+    fn inserting_three_documents_preserves_order_and_one_undo_per_file() {
+        let folder = tempfile::tempdir().unwrap();
+        let mut running = opened(&folder, 1, 1);
+        let files = vec![secrets(1, 2), secrets(1, 3), secrets(1, 4)];
+        let task = running.viewer.insert_documents(1, files);
+        running.start(task);
+        let check = |running: &mut Running, expected: &[usize]| {
+            running.until(|viewer| !viewer.edit.awaiting_changes());
+            let lines: Vec<_> = (0..running.viewer.page_count())
+                .map(|page| {
+                    let display = block_on(running.viewer.handle.display(page))
+                        .unwrap()
+                        .unwrap();
+                    display.text().unwrap().lines.len()
+                })
+                .collect();
+            assert_eq!(lines, expected);
+        };
+        check(&mut running, &[1, 2, 3, 4]);
+        assert_eq!(running.viewer.edit.history.changes(), 3);
+        running.update(PdfMessage::Editing(EditMessage::Undo));
+        check(&mut running, &[1, 3, 4]);
+        running.update(PdfMessage::Editing(EditMessage::Redo));
+        check(&mut running, &[1, 2, 3, 4]);
     }
 
     /// Somebody who went on to something else is not interrupted.

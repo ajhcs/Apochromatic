@@ -1,0 +1,9 @@
+{
+  "topic": "code-working-set",
+  "kind": "test",
+  "text": "Measure memory and verify held-out frames under the tested ten-example quick recipe",
+  "at": "2026-12-28T00:28:41.465407+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 64933
+}

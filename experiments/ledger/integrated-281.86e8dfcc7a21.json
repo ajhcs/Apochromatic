@@ -1,0 +1,12 @@
+{
+  "topic": "integrated-281",
+  "kind": "mixed",
+  "text": "Review handoff. The tested sidebar build b313605 passed all local checks below. The subsequent first-hit fix has focused coverage. Final measurements and cross-platform checks remain open.",
+  "at": "2026-12-28T01:30:04.838203+00:00",
+  "rev": "b3136054a424-dirty",
+  "tests": "b313605 passed 1240 workspace tests with 10 ignored, 337 vendor tests, required render corpus and Clippy. 60 desktop passes and 2 extra lock passes. d2ae3c7 Linux CI passed. First-hit fixes passed 19 focused viewer tests.",
+  "evidence": "inline",
+  "speed": "The batches and release measurements need a single final source revision.",
+  "formats": "CPU and software Vulkan. WGPU preview gathering was interrupted after 30 images, 48 CPU images passed. This supplemental preview run is incomplete.",
+  "resources": "Final RSS, opening cost and CPU comparison pending. Measurements on d2ae3c7 are preliminary."
+}

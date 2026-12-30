@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-in-place-recovery",
+  "kind": "test",
+  "text": "Release build inplace-lto",
+  "at": "2026-12-28T17:43:18.876489+00:00",
+  "rev": "015e30fe1b5d-dirty",
+  "exit": 0,
+  "elapsed_ms": 257117
+}

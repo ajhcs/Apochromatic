@@ -31,6 +31,18 @@ pub(crate) enum External {
 static EXTERNAL_EVENTS: Mutex<Option<UnboundedReceiver<External>>> = Mutex::new(None);
 
 fn main() -> iced::Result {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    if apochromatic::rest::heap::enabled() {
+        // Keep large previews individually releasable. Left to itself, glibc
+        // raises this threshold after the first large pictures. A 510 × 510
+        // RGBA page tile still fits in the heap for reuse while paging.
+        #[allow(unsafe_code)]
+        // SAFETY: integer arguments only, once at startup before any workers.
+        // A rejected hint leaves glibc's normal allocation policy in place.
+        unsafe {
+            libc::mallopt(libc::M_MMAP_THRESHOLD, 1024 * 1024);
+        }
+    }
     apochromatic::startup::listen();
     apochromatic::startup::mark("main started");
     #[cfg(windows)]
@@ -161,6 +173,11 @@ fn main() -> iced::Result {
         let menu = sender.clone();
         apochromatic::menu_macos::set_handler(move |action| send(&menu, External::Menu(action)));
     }
+
+    // Aside, as a file may be on a drive that takes long to answer. One that
+    // is opened meanwhile is seen to first.
+    #[cfg(any(windows, target_os = "linux"))]
+    std::thread::spawn(|| apochromatic_store::journal::recover(None));
 
     apochromatic::startup::mark("instance claimed");
     apochromatic::startup::load_fonts(!paths.is_empty());

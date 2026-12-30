@@ -1,0 +1,12 @@
+{
+  "topic": "slides-281",
+  "kind": "mixed",
+  "text": "Guarded build installed the candidate and printed its version before an EOF in a helper edited while queued. Rechecked syntax, SHA256 and version, then launched it successfully.",
+  "at": "2026-12-27T23:55:06.997297+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "Linux quick a8a1ce1 vs slides-v1, 469 unit tests passed and 2 ignored. A 579 pixel difference in the 28-slide deck thumbnail occurred in baseline itself. 4/8 more baseline windows matched the full candidate hash exactly.",
+  "evidence": ".local/lab-281/results/slides/heaps-v1",
+  "speed": "One heap probe run on the 28-slide deck had first visible / whole at 94.5 / 98.2 ms originally, 40.0 / 42.5 ms deferred. Awaiting balanced starts.",
+  "formats": "PPTX, POTX and PPSX. 141/141 slides plus 9 Contents and 7 Home matched baseline in both worker configurations. Navigation and search to the second of 70 matches matched.",
+  "resources": "At 1.25 s in that run live heap fell 21.17 to 15.89 MiB and RSS 72.69 to 68.27 MiB, CPU 176.7 to 135.2 ms."
+}

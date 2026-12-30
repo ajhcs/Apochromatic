@@ -1,0 +1,9 @@
+{
+  "topic": "raw-source-copy",
+  "kind": "test",
+  "text": "Exercise text saves, undo and line-end preservation in the integrated full LTO viewer",
+  "at": "2026-12-28T01:23:38.150388+00:00",
+  "rev": "d2ae3c74bd03-dirty",
+  "exit": 0,
+  "elapsed_ms": 27788
+}

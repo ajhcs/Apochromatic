@@ -1,0 +1,9 @@
+{
+  "topic": "desktop-regression-runner",
+  "kind": "test",
+  "text": "Full suite on the early comment-v1 binary, CPU and software WGPU",
+  "at": "2026-12-28T00:43:18.642985+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 1,
+  "elapsed_ms": 412548
+}

@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-write-conflict",
+  "kind": "test",
+  "text": "Close after a failed PDF write with and without external replacement, CPU and software WGPU, 7334e329",
+  "at": "2026-12-28T13:40:30.902274+00:00",
+  "rev": "e6c6614ec719",
+  "exit": 2,
+  "elapsed_ms": 440
+}

@@ -1,0 +1,9 @@
+{
+  "topic": "comment-tool",
+  "kind": "test",
+  "text": "Verify local pin, reopening and exact clipboard with no PDF change by clicking Comment",
+  "at": "2026-12-27T23:59:13.573412+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 6989
+}

@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-last-check",
+  "kind": "test",
+  "text": "Injected external edit after staging or after the final check on ext4, current Linux store",
+  "at": "2026-12-29T01:34:47.944676+00:00",
+  "rev": "5ac7dbb283ea",
+  "exit": 101,
+  "elapsed_ms": 3864
+}

@@ -1,0 +1,8 @@
+{
+  "topic": "desktop-accept-281",
+  "kind": "idea",
+  "text": "Can a fresh checkout drive a supplied Linux binary and catch both placement and caret errors without private test files or absolute development paths?",
+  "at": "2026-12-28T01:01:48.521603+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "parent": "desktop-regression-runner"
+}

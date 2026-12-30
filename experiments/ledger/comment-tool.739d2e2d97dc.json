@@ -1,0 +1,9 @@
+{
+  "topic": "comment-tool",
+  "kind": "test",
+  "text": "Compile first native comment candidate and check markup units",
+  "at": "2026-12-27T23:20:54.936332+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 101,
+  "elapsed_ms": 1829813
+}

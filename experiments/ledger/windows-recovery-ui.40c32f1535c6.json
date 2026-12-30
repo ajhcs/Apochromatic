@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-ui",
+  "kind": "test",
+  "text": "local comments again, with a picture of what is missing",
+  "at": "2026-12-28T19:28:11.543491+00:00",
+  "rev": "cf6981618605-dirty",
+  "exit": 1,
+  "elapsed_ms": 12796
+}

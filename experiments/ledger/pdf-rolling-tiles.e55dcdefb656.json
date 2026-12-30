@@ -1,0 +1,12 @@
+{
+  "topic": "pdf-rolling-tiles",
+  "kind": "mixed",
+  "text": "Keep off-view text eviction separately. Drop the six-view tile cap because turning back often needs a second frame, even though final pixels match.",
+  "at": "2026-12-27T23:37:58.217918+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "Linux Xvfb 1060x760, quick, same PDF, 600 Page Downs at 100 ms then 14 s, five 22 Down/22 Up cycles at 50 ms separately. Viewer tests blocked by missing packaging/windows/apochromatic.wxs in build snapshot. Retry on retained code.",
+  "evidence": "inline",
+  "speed": "Quick base vs capped first content 64/43 ms, first sharp 68/43, 600-key median 7.80/8.21. Reverse median 4.99/8.10 ms. First draw sharp on 110/110 vs 29/110 Page Ups. Shared host, single runs.",
+  "formats": "Same final Unicode page and reverse pixels. Text-only Tiny Skia and WGPU Vulkan llvmpipe each passed 4/4 paired pixel checks at open, reverse, zoom in and out. All 49 keys sharp by next input in each run.",
+  "resources": "Base vs capped median active RSS 248.64/109.56, peak 272.73/114.16, idle 267.59/111.31, diagnostic trim 128.37/88.81 MiB. Paging CPU 9.16/9.35 s. Reverse CPU 1.43/2.98 s."
+}

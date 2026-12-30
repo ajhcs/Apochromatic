@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-recovery-followup",
+  "kind": "test",
+  "text": "Local save and starting programs, repeated with the lock fix",
+  "at": "2026-12-28T19:29:14.424026+00:00",
+  "rev": "15ff31c71eae-dirty",
+  "exit": 0,
+  "elapsed_ms": 6156
+}

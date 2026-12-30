@@ -1,0 +1,9 @@
+{
+  "topic": "comment-tool",
+  "kind": "test",
+  "text": "Verify ordinary highlight has per-page undo and redo in the original app with automatic notes dismissed",
+  "at": "2026-12-28T00:16:27.825003+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 10872
+}

@@ -1,0 +1,9 @@
+{
+  "topic": "desktop-accept-281",
+  "kind": "test",
+  "text": "Test lock refusal private Unix modes under umask 022 recovery and reopen in two renderers",
+  "at": "2026-12-28T01:27:39.334558+00:00",
+  "rev": "b3136054a424-dirty",
+  "exit": 0,
+  "elapsed_ms": 18106
+}

@@ -1,0 +1,9 @@
+{
+  "topic": "comment-tool",
+  "kind": "test",
+  "text": "Check embedded areas on rotated cropped PDFs under dark and light at two scales and both renderers",
+  "at": "2026-12-28T01:25:28.222727+00:00",
+  "rev": "b3136054a424-dirty",
+  "exit": 0,
+  "elapsed_ms": 29496
+}

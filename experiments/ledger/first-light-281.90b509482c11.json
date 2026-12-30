@@ -1,0 +1,9 @@
+{
+  "topic": "first-light-281",
+  "kind": "test",
+  "text": "Probe unchanged 2.8.0 with isolated optional Xlib compose cache paired sessions",
+  "at": "2026-12-27T23:22:22.233859+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 4258
+}

@@ -1,0 +1,9 @@
+{
+  "topic": "code-working-set",
+  "kind": "test",
+  "text": "Check exact catalog bytes and resident translation data on stock and two candidate LTO links",
+  "at": "2026-12-28T01:23:55.077747+00:00",
+  "rev": "d2ae3c74bd03-dirty",
+  "exit": 0,
+  "elapsed_ms": 11845
+}

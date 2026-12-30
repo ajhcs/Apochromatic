@@ -1,0 +1,9 @@
+{
+  "topic": "code-working-set",
+  "kind": "test",
+  "text": "Audit reordered LTO dependencies, ABI declarations and absence of user or training tool names",
+  "at": "2026-12-28T01:23:52.536166+00:00",
+  "rev": "d2ae3c74bd03-dirty",
+  "exit": 0,
+  "elapsed_ms": 392
+}

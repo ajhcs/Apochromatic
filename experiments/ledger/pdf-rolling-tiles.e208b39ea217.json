@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-rolling-tiles",
+  "kind": "test",
+  "text": "Text-only on a synthetic 25-page PDF, full-copy and redaction after 26 Page Downs",
+  "at": "2026-12-27T23:33:20.717721+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 1192617
+}

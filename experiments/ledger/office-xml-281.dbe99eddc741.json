@@ -1,0 +1,12 @@
+{
+  "topic": "office-xml-281",
+  "kind": "mixed",
+  "text": "A single full-window hash is unreliable for multithreaded slide previews. Fixed workers and repeated controls separated presentation changes from existing image scheduling variation.",
+  "at": "2026-12-28T00:02:29.803292+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "471 unit tests passed and 2 ignored. The varied CPU control initially failed. With 140 more unmodified starts all 30 trial windows had exact references. A separate v1 thumbnail differed by 120 pixels, all seen in unmodified controls.",
+  "evidence": ".local/lab-281/results/slides/worker-opens",
+  "speed": "Fidelity controls used varied CPU counts, no opening time inference.",
+  "formats": "141 slide views, 9 Contents and 7 Home actions exactly matched with one worker. Default workers matched 156/157. All pixels in the remaining geometry image matched colors on the same coordinates from other original runs. DOCX matched.",
+  "resources": "Three long decks plus DOCX in heap probes showed v2 within 0.05 MiB of v1 live at 1.25 s. No significant incremental saving on these inputs."
+}

@@ -1,0 +1,8 @@
+{
+  "topic": "pdf-last-check",
+  "kind": "idea",
+  "text": "Does Linux preserve another writer’s version after the final content check, as the Windows exchange intends to do?",
+  "at": "2026-12-29T01:30:59.048990+00:00",
+  "rev": "5ac7dbb283ea",
+  "parent": "combined-recovery"
+}

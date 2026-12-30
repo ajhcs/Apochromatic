@@ -1,0 +1,12 @@
+{
+  "topic": "wrap-search-281",
+  "kind": "keep",
+  "text": "Find 90 occurrences of cuneiform across 94 rectangles. Use the native line-end join and select both lines together. Four literal U+2010 words now navigate as four, not eight.",
+  "at": "2026-12-28T00:13:11.805443+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "Linux quick 2.8.0, targeted tests 9 passed incl real PDF, stale events and cancellation. Old synthetic test failed as expected. Formatting corrected. Four lock waits stopped before launch and rerun through serialized GUI lane.",
+  "evidence": ".local/lab-281/results/search/methods.md",
+  "speed": "Unicode PDF warm open 62 to 62 ms, cuneiform scan 1370 to 1363, UTF-8 1385 to 1377, e 1716 to 1696. No scan speed claim. Two reversed pairs per query. Two of six pairs overlapped builds.",
+  "formats": "All 1243 PDF pages. Four recovered words at 329, 548, 550, 553. Split highlights within 0.0005 pt of glyphs. Seven unchanged document frame checks. CPU and WGPU Lavapipe visible windows.",
+  "resources": "Cuneiform 5.95 s sample CPU 2746 to 2756 ms, RSS 91.4 to 92.4 MiB, peak 92 to 93. Navigating 60 times across 220625 hits used 340 to 291 ms CPU in 4 s with identical pixels."
+}

@@ -1,0 +1,9 @@
+{
+  "topic": "combined-recovery",
+  "kind": "test",
+  "text": "Independent readback of binary hash, test totals and adapters, paired outside, saved and final PDF file hashes",
+  "at": "2026-12-29T02:30:25.388058+00:00",
+  "rev": "4303853acd16",
+  "exit": 0,
+  "elapsed_ms": 333
+}

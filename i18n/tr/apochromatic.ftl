@@ -57,7 +57,27 @@ markup-notation-circle = Daire
 markup-notation-box = Çerçeve
 markup-tool-shapes = Şekiller
 markup-tool-text-box = Metin kutusu
-markup-tool-note = Not
+markup-tool-note = Yorum
+markup-comments-help = Sabitlemek için tıklayın, bir alan seçmek için sürükleyin veya önce metni seçin.
+markup-comments-place = Yorumlar nereye kaydedilsin?
+markup-comments-local = Yerel dosya
+markup-comments-local-help = PDF değişmez. Burada yeniden açın.
+markup-comments-pdf = PDF’ye
+markup-comments-pdf-help = PDF’yi alan herkes okuyabilir.
+markup-review-failed = Yerel yorumlar kullanılamadı. { $error }
+markup-finish-comment = Önce yorumunuzu kaydedin veya yorumdan vazgeçin.
+markup-comment-saving = Yorumunuz hâlâ kaydediliyor. Okumaya devam edebilirsiniz. Kaydetme bitince yeniden düzenleyebilirsiniz.
+pdf-close-unsaved = Değişiklikler kaydedilmeden kapatılsın mı?
+markup-copy-combined = PDF işaretlerini ve yerel yorumları kopyala
+markup-copy-pending = İşaretler değişti. Biraz sonra yeniden kopyalamayı deneyin.
+markup-review-unsaved = PDF kaydedildi ancak yorum dosyası güncellenemedi. Yerel yorumlarınıza erişimi korumak için kapatmadan önce yeniden deneyin.
+markup-retry = Yeniden dene
+pages-local-copy = Sayfalar kopyalandı. Yerel yorumlar özgün PDF’ye bağlı kalır.
+markup-copy-marks = İşaretleri kopyala
+markup-marks-copied = { $count } işaret kopyalandı
+markup-no-marks = Kopyalanacak işaret yok
+markup-marks-failed = İşaretler okunamadı
+pages-redact-marking = Seçili metin hâlâ işaretleniyor. Biraz sonra yeniden deneyin.
 # Opens the menu of saved signatures (a verb).
 markup-tool-sign = İmzala
 # A verb: the tool that marks areas to black out.
@@ -116,7 +136,7 @@ markup-kind-shape = Şekil
 # Tooltips on a note being edited.
 markup-note-delete = Notu sil
 markup-note-done = Bitti
-markup-note-placeholder = Not yazın
+markup-note-placeholder = Yorum ekleyin…
 markup-notes-empty = Vurgu veya not yok
 markup-notes-empty-hint = Vurgular, notlar ve metin kutuları burada görünür.
 # Above each entry in the notes sidebar; $page is the page's label, such as 3 or iv.

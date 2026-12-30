@@ -1,0 +1,9 @@
+{
+  "topic": "find-review-281",
+  "kind": "test",
+  "text": "Count expected Find occurrences with Poppler and PyMuPDF",
+  "at": "2026-12-28T01:55:46.655922+00:00",
+  "rev": "d11c203847c4",
+  "exit": 0,
+  "elapsed_ms": 341292
+}

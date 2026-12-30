@@ -1,0 +1,12 @@
+{
+  "topic": "combined-recovery",
+  "kind": "mixed",
+  "text": "Linux release and standard checks passed. The separate pdf-last-check experiment reproduced a late overwrite on both renderers. The Windows note failure cases need native tests. Hold the merge.",
+  "at": "2026-12-29T02:30:52.226086+00:00",
+  "rev": "4303853acd16",
+  "tests": "5ac7dbb source. 1288 workspace passed, 10 ignored. 337 vendor passed. Clippy, fmt, package metadata and release build passed. Xvfb 83/83 each on tiny-skia and Vulkan llvmpipe. First guard setup exited 75 before testing.",
+  "evidence": "experiments/pdf-last-check/README.md and experiments/windows-recovery/JOURNAL-CHECKS.md",
+  "speed": "unmeasured",
+  "formats": "21-file render corpus required. Generated PDFs in 166 desktop cases. All 19 geometry comparisons agreed. Two late outside saves overwritten in four additional paired tests on this build.",
+  "resources": "unmeasured"
+}

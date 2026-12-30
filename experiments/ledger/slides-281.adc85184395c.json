@@ -1,0 +1,9 @@
+{
+  "topic": "slides-281",
+  "kind": "test",
+  "text": "Retest immediate Page Down eight times per build on synthetic 2048-slide stress case",
+  "at": "2026-12-28T00:01:49.778491+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 610901
+}

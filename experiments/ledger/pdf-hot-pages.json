@@ -1,0 +1,8 @@
+{
+  "topic": "pdf-hot-pages",
+  "kind": "idea",
+  "text": "Can keeping only one neighboring page unpacked and fewer worker display lists reduce active PDF reading RSS without losing immediately sharp returns or slowing search?",
+  "at": "2026-12-27T23:57:22.004161+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "parent": "pdf-lossless-tiles"
+}

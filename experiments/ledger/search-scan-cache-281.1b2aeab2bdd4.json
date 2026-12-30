@@ -1,0 +1,9 @@
+{
+  "topic": "search-scan-cache-281",
+  "kind": "test",
+  "text": "separate opening and first-query latencies in cache summaries",
+  "at": "2026-12-28T00:11:43.169502+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 63
+}

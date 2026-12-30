@@ -1,0 +1,12 @@
+{
+  "topic": "desktop-280",
+  "kind": "mixed",
+  "text": "Installed 2.8.0 opened faster and used less RAM and CPU here. Most startup gains came from renderer selection. Long reading stayed lighter on Tiny Skia. Closing files retained memory. Both releases missed split words.",
+  "at": "2026-12-27T22:48:09.348473+00:00",
+  "rev": "a8a1ce1239a8",
+  "tests": "Linux Ryzen 9 9900X private Xvfb. 240 balanced launches plus 36 renderer controls and 32 cache launches. Excluded import failure, pilot and interrupted EPUB pair, repeated both sides. No physical GPU. Verified 15 originals unchanged.",
+  "evidence": ".local/bench-280/report.html, README.md, comparison.csv and per-run evidence",
+  "speed": "2.7.0 to 2.8.0 median content over 29 files 305.1 to 46.9 ms with automatic software renderers and fresh caches. Forcing Tiny Skia on six files gave 49.8 to 46.3 ms.",
+  "formats": "29/29 files displayed on both releases, including 15 uploads. Matched 36 actions. Saved 12 highlights and verified 12 redacted pages. Both found 86 literal hits and missed 4 line splits.",
+  "resources": "Median launch RSS 218.6 to 50.7 MiB, CPU 464.6 to 50.5 ms over matched 1.25 to 4 s. Unicode PDF 600 Page Downs then 14 s rest 659 to 257 MiB, fixed CPU renderer 498 to 255 MiB."
+}

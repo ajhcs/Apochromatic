@@ -1,0 +1,9 @@
+{
+  "topic": "comment-save-wait",
+  "kind": "test",
+  "text": "Embedded cases with exact page pixels, reviewed binary",
+  "at": "2026-12-28T04:45:16.372139+00:00",
+  "rev": "54537757c1d8-dirty",
+  "exit": 0,
+  "elapsed_ms": 144339
+}

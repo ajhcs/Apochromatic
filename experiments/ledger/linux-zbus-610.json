@@ -1,0 +1,8 @@
+{
+  "topic": "linux-zbus-610",
+  "kind": "idea",
+  "text": "Update the Linux desktop portal client to zbus 6.10 for RUSTSEC-2026-0740. Keep the same theme, file picker and print paths, including offline Flatpak builds.",
+  "at": "2026-12-29T23:25:16.615421+00:00",
+  "rev": "620e911625ec",
+  "parent": "linux-zbus-6"
+}

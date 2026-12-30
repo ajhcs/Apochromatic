@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-ui",
+  "kind": "test",
+  "text": "app ended while saving: abf0b1e with recovery, notice fix",
+  "at": "2026-12-28T22:14:05.490764+00:00",
+  "rev": "abf0b1e30e07-dirty",
+  "exit": 1,
+  "elapsed_ms": 113777
+}

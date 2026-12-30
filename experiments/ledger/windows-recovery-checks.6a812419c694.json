@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-checks",
+  "kind": "test",
+  "text": "Store tests with the private file shared for reading instead of locked",
+  "at": "2026-12-28T19:03:29.803917+00:00",
+  "rev": "daf8180c7ce0-dirty",
+  "exit": 0,
+  "elapsed_ms": 5557
+}

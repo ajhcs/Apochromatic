@@ -1,0 +1,12 @@
+{
+  "topic": "comment-locales",
+  "kind": "keep",
+  "text": "Localized ten Comment messages for all 36 non-English packs. British English inherits US wording. The choice distinguishes a local review from comments visible to PDF recipients.",
+  "at": "2026-12-27T23:21:10.166722+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "Static and patch checks passed. First width probe lacked fallback fonts. With explicit fonts, Pango estimated heading 208/240 px, helper text 224/238, footer 230/280. No Iced or independent native review in this check.",
+  "evidence": "inline",
+  "speed": "App timings delegated to the combined build. This check measured labels only.",
+  "formats": "360/360 localized Fluent messages matched the source keys and variables. No changes to PDF or local file formats.",
+  "resources": "23,523 more UTF-8 bytes across 36 catalogs. Process RSS and CPU unmeasured."
+}

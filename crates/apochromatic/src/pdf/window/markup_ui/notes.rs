@@ -1,29 +1,15 @@
-//! A small sheet of stationery over the page. Only the editor and sidebar
-//! use this artwork. The underlying document keeps a standard PDF note.
+//! A compact comment composer positioned by its target on the page.
 use super::*;
 use crate::column;
+use crate::pdf::viewer::{TextEdit, editing::Destination};
 use apochromatic_pdf::annotation::Annotation;
 use apochromatic_pdf::geometry::Rect;
-use iced::widget::{canvas, opaque};
+use iced::widget::opaque;
 use iced::{Point, Rectangle};
 
-const WIDTH: f32 = 260.;
-const HEIGHT: f32 = 196.;
+const WIDTH: f32 = 304.;
+const HEIGHT: f32 = 156.;
 const GAP: f32 = 8.;
-
-/// Open to the left of markers near the right edge, and slide upwards if
-/// necessary to keep the editor and both actions in the viewport.
-pub(super) fn card_position(
-    viewer: &PdfViewer,
-    origin: (f32, f32),
-    marker_width: f32,
-) -> (f32, f32) {
-    place_card(
-        (viewer.view.width, viewer.view.height),
-        origin,
-        marker_width,
-    )
-}
 
 fn place_card((width, height): (f32, f32), origin: (f32, f32), marker_width: f32) -> (f32, f32) {
     let (x, y) = origin;
@@ -119,202 +105,171 @@ fn heading(about: &str) -> String {
     format!("“{}…{}”", start.trim_end(), end.trim_start())
 }
 
-fn ink(theme: &Theme) -> Color {
-    if Scheme::of(theme).dark {
-        Color::from_rgb8(249, 248, 244)
-    } else {
-        Color::from_rgb8(43, 43, 45)
-    }
-}
-
-/// Keep the fold in the margin, outside the editor's scrollable text.
-struct Paper;
-
-impl canvas::Program<Message> for Paper {
-    type State = ();
-
-    fn draw(
-        &self,
-        _: &(),
-        renderer: &iced::Renderer,
-        theme: &Theme,
-        bounds: Rectangle,
-        _: iced::mouse::Cursor,
-    ) -> Vec<canvas::Geometry> {
-        use canvas::gradient::Linear;
-        use canvas::{Frame, Path, Stroke};
-        let mut frame = Frame::new(renderer, bounds.size());
-        let (w, h) = (bounds.width, bounds.height);
-        if w < 56. || h < 56. {
-            return Vec::new();
-        }
-        let dark = Scheme::of(theme).dark;
-        let rgb = Color::from_rgb8;
-        let (top, bottom, fold, star) = if dark {
-            (
-                rgb(47, 47, 53),
-                rgb(36, 36, 43),
-                rgb(119, 118, 131),
-                rgb(224, 196, 141),
-            )
-        } else {
-            (
-                rgb(255, 254, 249),
-                rgb(248, 246, 235),
-                rgb(219, 211, 188),
-                rgb(139, 112, 59),
-            )
-        };
-        let p = Point::new;
-        let (x, y) = (w - 21., h - 21.);
-        let sheet = Path::new(|b| {
-            b.move_to(p(16., 0.));
-            b.line_to(p(w - 16., 0.));
-            b.quadratic_curve_to(p(w, 0.), p(w, 16.));
-            b.line_to(p(w, y));
-            b.line_to(p(x, h));
-            b.line_to(p(16., h));
-            b.quadratic_curve_to(p(0., h), p(0., h - 16.));
-            b.line_to(p(0., 16.));
-            b.quadratic_curve_to(p(0., 0.), p(16., 0.));
-            b.close();
-        });
-        frame.fill(
-            &sheet,
-            Linear::new(p(0., 0.), p(w * 0.42, h))
-                .add_stop(0., top)
-                .add_stop(1., bottom),
-        );
-        frame.stroke(&sheet, Stroke::default().with_color(ui::faded(fold, 0.55)));
-        let curl = Path::new(|b| {
-            b.move_to(p(w, y));
-            b.quadratic_curve_to(p(x - 5., y - 5.), p(x, h));
-            b.close();
-        });
-        frame.fill(
-            &curl,
-            Linear::new(p(x, y), p(x + 11., y + 11.))
-                .add_stop(0., top)
-                .add_stop(1., fold),
-        );
-        // Keep the small gold star on the leading side of the heading.
-        let x = if ui::dir::mirrored() { w - 21. } else { 21. };
-        let (y, r) = (26., 6.);
-        let glint = Path::new(|b| {
-            b.move_to(p(x, y - r));
-            for tip in [p(x + r, y), p(x, y + r), p(x - r, y), p(x, y - r)] {
-                b.quadratic_curve_to(p(x, y), tip);
-            }
-            b.close();
-        });
-        frame.fill(&glint, star);
-        frame.stroke(
-            &Path::line(p(15., 48.), p(w - 15., 48.)),
-            Stroke::default().with_color(ui::faded(ink(theme), 0.12)),
-        );
-        vec![frame.into_geometry()]
-    }
-}
-
 fn note_button(glyph: Icon, message: Message, label: String) -> Element<'static, Message> {
     component::tip_above(ui::icon_button(glyph).on_press(message), label)
 }
 
-pub(super) fn note_card<'a>(
-    editor: iced::widget::TextEditor<'a, iced::advanced::text::highlighter::PlainText, Message>,
-    about: &str,
-    annotation: &'a Annotation,
-    page: Option<String>,
-) -> Element<'a, Message> {
-    let title = annotation
-        .author
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(str::to_owned)
-        .or_else(|| (!about.is_empty()).then(|| heading(about)))
-        .unwrap_or_else(|| crate::fl!("markup-kind-note"));
-    let title = match page {
-        Some(page) => text(format!("{page}\n{title}"))
-            .size(13)
-            .line_height(text::LineHeight::Absolute(iced::Pixels(15.))),
-        None => text(title).size(15),
-    };
-    let heading = container(
-        title
-            .font(ui::font::TEXT)
-            .shaping(text::Shaping::Advanced)
-            .wrapping(text::Wrapping::None),
+fn cancel() -> Element<'static, Message> {
+    note_button(
+        Icon::Close,
+        edit(EditMessage::CancelText),
+        crate::fl!("common-cancel"),
     )
-    .width(Fill)
-    .align_x(ui::dir::horizontal_start())
-    .center_y(30)
-    .clip(true);
-    let head = row![
-        space().width(15),
-        heading,
-        note_button(
-            Icon::Delete,
-            edit(EditMessage::Delete),
-            crate::fl!("markup-note-delete")
-        ),
-        note_button(
-            Icon::Check,
-            edit(EditMessage::CommitText),
-            crate::fl!("markup-note-done")
+}
+
+fn choose(destination: Destination, enabled: bool) -> Element<'static, Message> {
+    let (glyph, detail) = match destination {
+        Destination::Local => (Icon::FolderOpen, crate::fl!("markup-comments-local-help")),
+        Destination::Pdf => (Icon::EditDocument, crate::fl!("markup-comments-pdf-help")),
+    };
+    let labels = column![
+        ui::aligned(ui::styled(destination.label(), Type::LabelLarge)),
+        ui::aligned(
+            ui::styled(detail, Type::BodySmall)
+                .line_height(text::LineHeight::Absolute(iced::Pixels(15.)))
+                .style(style::on_surface_variant)
         ),
     ]
-    .spacing(6)
+    .width(Fill);
+    button::custom(
+        ButtonKind::Row,
+        row![ui::icon::symbol(glyph, 20.), labels]
+            .spacing(10)
+            .align_y(Center),
+    )
+    .width(Fill)
+    .height(52.)
+    .on_press_maybe(enabled.then(|| edit(EditMessage::ChooseDestination(Some(destination)))))
+    .into()
+}
+
+fn storage_choice(local: bool) -> Element<'static, Message> {
+    let title = ui::styled(crate::fl!("markup-comments-place"), Type::TitleSmall);
+    let head = row![
+        container(ui::aligned(title)).width(Fill).padding([0, 8]),
+        cancel()
+    ]
     .align_y(Center);
+    opaque(
+        container(column![
+            head,
+            choose(Destination::Local, local),
+            choose(Destination::Pdf, true)
+        ])
+        .width(WIDTH)
+        .height(HEIGHT)
+        .padding(8)
+        .style(style::menu),
+    )
+}
+
+pub(super) fn note_card<'a>(
+    editor: iced::widget::TextEditor<'a, iced::advanced::text::highlighter::PlainText, Message>,
+    viewer: &'a PdfViewer,
+    entry: &'a TextEdit,
+    offscreen: bool,
+) -> Element<'a, Message> {
+    let Some(destination) = entry.destination(&viewer.edit) else {
+        return storage_choice(viewer.edit.comments.can_save_local());
+    };
+    let annotation = &entry.annotation;
+    let last = entry.last_page();
+    let title = if last != entry.page {
+        crate::fl!(
+            "markup-notes-page",
+            page = format!(
+                "{}–{}",
+                viewer.page_label(entry.page),
+                viewer.page_label(last)
+            )
+        )
+    } else if offscreen {
+        crate::fl!("markup-notes-page", page = viewer.page_label(entry.page))
+    } else {
+        annotation
+            .author
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned)
+            .or_else(|| (!entry.about.is_empty()).then(|| heading(&entry.about)))
+            .unwrap_or_else(|| crate::fl!("markup-tool-note"))
+    };
+    let title = container(ui::styled(title, Type::LabelLarge).wrapping(text::Wrapping::None))
+        .width(Fill)
+        .align_x(ui::dir::horizontal_start())
+        .clip(true);
+    let head = row![ui::icon::symbol(Icon::ChatBubble, 18.), title, cancel()]
+        .spacing(7)
+        .align_y(Center);
+    let can_save = entry.can_save();
     let body = editor
-        .key_binding(|press| {
+        .key_binding(move |press| {
             use iced::keyboard::{Key, key::Named};
             use text_editor::Binding;
-            // Escape, or Ctrl+Enter as where messages are sent, is done
-            // with the note; one press, not one to leave the text first.
             match press.key.as_ref() {
-                Key::Named(Named::Escape) => Some(Binding::Custom(edit(EditMessage::CommitText))),
+                Key::Named(Named::Escape) => Some(Binding::Custom(edit(EditMessage::CancelText))),
+                // What was just typed may not have been drawn yet, so whether
+                // there is something to save is not known here.
                 Key::Named(Named::Enter) if press.modifiers.command() => {
-                    Some(Binding::Custom(edit(EditMessage::CommitText)))
+                    Some(Binding::Custom(edit(EditMessage::SaveComment)))
                 }
                 _ => Binding::from_key_press(press),
             }
         })
         .height(Fill)
-        .font(iced::Font::with_name("Patrick Hand"))
-        .size(18)
-        .line_height(text::LineHeight::Absolute(iced::Pixels(23.)))
-        .padding([0, 2])
+        .font(ui::font::TEXT)
+        .size(15)
+        .line_height(text::LineHeight::Absolute(iced::Pixels(20.)))
+        .padding([3, 0])
         .placeholder(crate::fl!("markup-note-placeholder"))
-        .style(|theme: &Theme, _| text_editor::Style {
-            background: Color::TRANSPARENT.into(),
-            border: iced::Border::default(),
-            placeholder: ui::faded(ink(theme), 0.69),
-            value: ink(theme),
-            selection: ui::faded(Scheme::of(theme).primary, 0.18),
+        .style(|theme: &Theme, _| {
+            let scheme = Scheme::of(theme);
+            text_editor::Style {
+                background: Color::TRANSPARENT.into(),
+                border: iced::Border::default(),
+                placeholder: scheme.on_surface_variant,
+                value: scheme.on_surface,
+                selection: ui::faded(scheme.primary, 0.2),
+            }
         });
-    let content = column![head, body]
-        .spacing(14)
-        .height(Fill)
-        .padding(iced::Padding {
-            top: 10.,
-            right: 14.,
-            bottom: 20.,
-            left: 14.,
-        });
+    let mut actions = crate::line![].spacing(4).align_y(Center);
+    if !entry.is_new_comment() {
+        actions = actions.push(note_button(
+            Icon::Delete,
+            edit(EditMessage::Delete),
+            crate::fl!("markup-delete"),
+        ));
+    }
+    if !viewer.edit.flat {
+        if entry.is_new_comment() {
+            let picker = row![
+                ui::styled(destination.label(), Type::LabelMedium),
+                ui::icon::symbol(Icon::KeyboardArrowDown, 15.)
+            ]
+            .spacing(4)
+            .align_y(Center);
+            actions = actions.push(
+                button::custom(ButtonKind::Plain, picker)
+                    .on_press(edit(EditMessage::ChooseDestination(None))),
+            );
+        } else {
+            actions = actions.push(
+                ui::styled(destination.label(), Type::LabelMedium).style(style::on_surface_variant),
+            );
+        }
+    }
+    actions = actions.push(space().width(Fill)).push(
+        button::button(ButtonKind::Filled, crate::fl!("common-save"))
+            .on_press_maybe(can_save.then(|| edit(EditMessage::CommitText))),
+    );
+    let contents = column![head, body, actions].spacing(4);
     opaque(
-        container(stack![canvas(Paper).width(WIDTH).height(HEIGHT), content]).style(
-            |theme: &Theme| container::Style {
-                text_color: Some(ink(theme)),
-                border: iced::border::rounded(16),
-                shadow: iced::Shadow {
-                    color: Color::from_rgba8(19, 18, 23, 0.14),
-                    offset: iced::Vector::new(0., 4.),
-                    blur_radius: 13.,
-                },
-                ..Default::default()
-            },
-        ),
+        container(contents)
+            .width(WIDTH)
+            .height(HEIGHT)
+            .padding([8, 12])
+            .style(style::menu),
     )
 }
 
@@ -322,6 +277,7 @@ pub(super) fn note_entry<'a>(
     viewer: &'a PdfViewer,
     page: usize,
     annotation: &'a Annotation,
+    local: bool,
 ) -> Element<'a, Message> {
     let (glyph, fallback) = match &annotation.kind {
         Kind::Markup { style, .. } => {
@@ -333,6 +289,11 @@ pub(super) fn note_entry<'a>(
         Kind::Stamp => (Icon::Signature, crate::fl!("markup-kind-stamp")),
         Kind::Redact => (Icon::RemoveSelection, crate::fl!("markup-kind-redaction")),
         _ => (Icon::Shapes, crate::fl!("markup-kind-shape")),
+    };
+    let glyph = if local || annotation.is_comment() {
+        Icon::ChatBubble
+    } else {
+        glyph
     };
     let color = annotation.style.color.map(to_color);
     let marker = container(ui::icon::symbol(glyph, 20.))
@@ -356,17 +317,23 @@ pub(super) fn note_entry<'a>(
             snippet.push('…');
         }
     }
-    let selected = viewer
-        .edit
-        .selected
-        .as_ref()
-        .is_some_and(|(selected_page, id)| *selected_page == page && *id == annotation.id);
-    let page_label = ui::styled(
-        crate::fl!("markup-notes-page", page = viewer.page_label(page)),
-        Type::LabelSmall,
-    )
-    .wrapping(text::Wrapping::None)
-    .style(style::on_surface_variant);
+    let selected = if let Some(entry) = viewer.edit.text.as_ref() {
+        entry.is_local() == local && entry.page == page && entry.annotation.id == annotation.id
+    } else {
+        !local
+            && viewer
+                .edit
+                .selected
+                .as_ref()
+                .is_some_and(|(selected_page, id)| *selected_page == page && *id == annotation.id)
+    };
+    let mut label = crate::fl!("markup-notes-page", page = viewer.page_label(page));
+    if local {
+        label = format!("{} · {}", label, Destination::Local.label());
+    }
+    let page_label = ui::styled(label, Type::LabelSmall)
+        .wrapping(text::Wrapping::None)
+        .style(style::on_surface_variant);
     let preview = ui::styled(snippet, Type::BodyMedium)
         .line_height(text::LineHeight::Absolute(iced::Pixels(18.)));
     let labels = column![
@@ -382,7 +349,11 @@ pub(super) fn note_entry<'a>(
     .selected(selected)
     .height(64.0)
     .width(Fill)
-    .on_press(Message::ShowAnnotation(page, annotation.id.clone()))
+    .on_press(if local {
+        edit(EditMessage::OpenLocal(page, annotation.id.clone()))
+    } else {
+        Message::ShowAnnotation(page, annotation.id.clone())
+    })
     .into()
 }
 
@@ -447,18 +418,19 @@ mod tests {
 
     #[test]
     fn a_marks_card_leaves_its_words_in_view() {
-        let mark = Rectangle::new(Point::new(300., 200.), iced::Size::new(400., 20.));
+        let mark = Rectangle::new(Point::new(340., 200.), iced::Size::new(400., 20.));
         let covers = |(x, y): (f32, f32)| {
             Rectangle::new(Point::new(x, y), iced::Size::new(WIDTH, HEIGHT)).intersects(&mark)
         };
         // Room beside the page on the right, on the left, and on neither.
         let at = |width, page| card_beside((width, 600.), mark, page);
         assert_eq!(at(1400., (250., 1000.)), (1000. + GAP, 200.));
-        assert_eq!(at(1200., (300., 1190.)), (300. - GAP - WIDTH, 200.));
-        assert_eq!(at(1000., (10., 990.)), (300., 220. + GAP));
+        assert_eq!(at(1200., (320., 1190.)), (320. - GAP - WIDTH, 200.));
+        assert_eq!(at(1200., (300., 1190.)), (340., 220. + GAP));
+        assert_eq!(at(1000., (10., 990.)), (340., 220. + GAP));
         let low = Rectangle { y: 500., ..mark };
         let over = card_beside((1000., 600.), low, (10., 990.));
-        assert_eq!(over, (300., 500. - HEIGHT - GAP));
+        assert_eq!(over, (340., 500. - HEIGHT - GAP));
         assert!(!covers(at(1400., (250., 1000.))) && !covers(at(1000., (10., 990.))));
     }
 

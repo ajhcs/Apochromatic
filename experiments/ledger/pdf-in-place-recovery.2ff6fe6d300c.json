@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-in-place-recovery",
+  "kind": "test",
+  "text": "Workspace tests, strict Clippy and vendor tests on inplace-lto3",
+  "at": "2026-12-28T18:01:12.487417+00:00",
+  "rev": "0d31e6130903",
+  "exit": 101,
+  "elapsed_ms": 56881
+}

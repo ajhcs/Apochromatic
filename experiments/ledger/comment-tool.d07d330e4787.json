@@ -1,0 +1,9 @@
+{
+  "topic": "comment-tool",
+  "kind": "test",
+  "text": "Retest review worker failures, key modifiers, layout and native movement with one source tree",
+  "at": "2026-12-27T23:59:05.394697+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 101,
+  "elapsed_ms": 785496
+}

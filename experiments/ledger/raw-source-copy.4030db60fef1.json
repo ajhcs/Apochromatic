@@ -1,0 +1,9 @@
+{
+  "topic": "raw-source-copy",
+  "kind": "test",
+  "text": "Compare warm open and resting memory for both supplied text files with integrated editor ownership",
+  "at": "2026-12-28T01:17:52.019994+00:00",
+  "rev": "d2ae3c74bd03-dirty",
+  "exit": 0,
+  "elapsed_ms": 14360
+}

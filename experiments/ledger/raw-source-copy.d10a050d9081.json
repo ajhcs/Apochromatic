@@ -1,0 +1,9 @@
+{
+  "topic": "raw-source-copy",
+  "kind": "test",
+  "text": "Check exact Markdown save and undo bytes through repeated source toggles on the integrated quick viewer",
+  "at": "2026-12-28T01:16:18.683860+00:00",
+  "rev": "d2ae3c74bd03-dirty",
+  "exit": 0,
+  "elapsed_ms": 22229
+}

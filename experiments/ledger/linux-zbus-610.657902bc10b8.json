@@ -1,0 +1,12 @@
+{
+  "topic": "linux-zbus-610",
+  "kind": "keep",
+  "text": "Use one zbus 6.10.0 in Linux production and test builds. Matching macros and zruntime 0.3.0 keep one zocket. Check the packaged app and CI separately before merging.",
+  "at": "2026-12-29T23:31:53.487498+00:00",
+  "rev": "620e911625ec-dirty",
+  "tests": "CI job 162886212607 and version control failed on 6.9.0. The 6.10.0 graph, four archive hashes and Flatpak list passed. Six pre-change portal tests passed. The local build queue deferred both validation attempts before compilation.",
+  "evidence": "https://github.com/ajhcs/Apochromatic/pull/11",
+  "speed": "Not timed for this dependency update.",
+  "formats": "No reader or writer changes. Desktop portal behavior and render corpus covered by release CI.",
+  "resources": "Four crate versions change. No additional crates in Cargo.lock. No memory measurement."
+}

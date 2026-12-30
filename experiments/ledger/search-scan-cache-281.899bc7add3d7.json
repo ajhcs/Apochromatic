@@ -1,0 +1,9 @@
+{
+  "topic": "search-scan-cache-281",
+  "kind": "test",
+  "text": "transient scan quick build",
+  "at": "2026-12-27T23:39:02.331405+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 2,
+  "elapsed_ms": 884920
+}

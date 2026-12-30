@@ -1,0 +1,9 @@
+{
+  "topic": "comment-locales",
+  "kind": "test",
+  "text": "Check width of shortened prompts in all scripts",
+  "at": "2026-12-27T23:19:42.484513+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 62
+}

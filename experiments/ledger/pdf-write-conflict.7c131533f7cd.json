@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-write-conflict",
+  "kind": "test",
+  "text": "Focused tests, edits kept when the open file is written over",
+  "at": "2026-12-28T15:59:37.038938+00:00",
+  "rev": "560b1f14b3d4-dirty",
+  "exit": 101,
+  "elapsed_ms": 16169
+}

@@ -1,0 +1,9 @@
+{
+  "topic": "page-move-ack",
+  "kind": "test",
+  "text": "Closed-target path and malformed drop patch check",
+  "at": "2026-12-27T23:54:51.515119+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 1,
+  "elapsed_ms": 2
+}

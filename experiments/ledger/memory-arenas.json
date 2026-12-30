@@ -1,0 +1,8 @@
+{
+  "topic": "memory-arenas",
+  "kind": "idea",
+  "text": "Does glibc keep free pages after repeated window closes? Compare runtime heap statistics, large allocation policy, and targeted page release with live application memory.",
+  "at": "2026-12-27T23:06:32.807169+00:00",
+  "rev": "a8a1ce1239a8",
+  "parent": "desktop-280-retention"
+}

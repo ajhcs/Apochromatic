@@ -1,0 +1,8 @@
+{
+  "topic": "linux-safe-exchange",
+  "kind": "idea",
+  "text": "Can Linux preserve a late save from another editor at replacement, including when another version appears during recovery, without slowing reading?",
+  "at": "2026-12-29T21:21:37.547028+00:00",
+  "rev": "cbc8b9ffd160",
+  "parent": "pdf-last-check"
+}

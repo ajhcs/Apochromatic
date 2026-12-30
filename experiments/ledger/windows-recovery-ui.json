@@ -1,0 +1,8 @@
+{
+  "topic": "windows-recovery-ui",
+  "kind": "idea",
+  "text": "Do outside PDF changes on Windows leave both versions intact, driven through the real window on the CPU and the GPU?",
+  "at": "2026-12-28T19:09:09.805791+00:00",
+  "rev": "b5f94cff3d84-dirty",
+  "parent": "pdf-in-place-recovery"
+}

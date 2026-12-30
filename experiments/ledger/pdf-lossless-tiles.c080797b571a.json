@@ -1,0 +1,12 @@
+{
+  "topic": "pdf-lossless-tiles",
+  "kind": "keep",
+  "text": "Packed tiles also preserve redaction after a long selection, on both renderers. Per-page photos benefit less than text. Preserve the exact decoder and two neighboring pages.",
+  "at": "2026-12-28T00:17:26.979561+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "1060x760 Xvfb, Vulkan llvmpipe and Tiny Skia, 25 generated pages and 26 turns. Ctrl-Home left page 13 and failed a screenshot check. Plain Home returned to page 1 with the same solid redaction as a fresh render.",
+  "evidence": "inline",
+  "speed": "Quick NASA first image 84.9 to 78.5 ms, sharp 106.3 to 99.9, median Down sharp 9.44 to 8.53. Single observations. All 2210 Unicode turns reached sharp before next key, median 7.77 ms.",
+  "formats": "NASA 4/4 identical. Plan 890 edge pixels differed, then repeated stock and one-worker pair each matched 4/4. Cached redaction region matched CPU and WGPU before and after. All 25 pages copied and redacted, verified with Poppler and MuPDF.",
+  "resources": "NASA median active RSS 159 to 142 MiB, peak 185 to 169, CPU 1.05 to 1.02 s. Unicode to final page, active 125, peak 129, idle 88.56 after one manual trim at 6 s and mmap 1 MiB. CPU 32.69 s."
+}

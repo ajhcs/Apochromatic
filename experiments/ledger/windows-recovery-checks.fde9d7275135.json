@@ -1,0 +1,12 @@
+{
+  "topic": "windows-recovery-checks",
+  "kind": "keep",
+  "text": "On 11075c1 all Windows suites pass. A stuck swap could still remove the only version left; fixed with a test that failed first",
+  "at": "2026-12-28T21:36:04.385293+00:00",
+  "rev": "11075c10a798",
+  "tests": "Windows 11, workspace 1279 passed and 10 ignored, vendored 339, tools/bench 19, strict Clippy, formats, release build. Render corpus, Linux and macOS not run",
+  "evidence": "experiments/windows-recovery/README.md",
+  "speed": "unmeasured",
+  "formats": "unmeasured",
+  "resources": "unmeasured"
+}

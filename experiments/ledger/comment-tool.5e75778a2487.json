@@ -1,0 +1,9 @@
+{
+  "topic": "comment-tool",
+  "kind": "test",
+  "text": "Check twelve-page redaction confirmation and content removal using two PDF readers",
+  "at": "2026-12-28T00:13:20.123812+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 6120
+}

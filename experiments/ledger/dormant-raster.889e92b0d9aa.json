@@ -1,0 +1,9 @@
+{
+  "topic": "dormant-raster",
+  "kind": "test",
+  "text": "Inspect matching PNGs and assigned-memory stability on both short image-fix trials",
+  "at": "2026-12-27T23:53:10.035612+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 1,
+  "elapsed_ms": 66
+}

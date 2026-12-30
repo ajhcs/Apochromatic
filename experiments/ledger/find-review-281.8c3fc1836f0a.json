@@ -1,0 +1,12 @@
+{
+  "topic": "find-review-281",
+  "kind": "keep",
+  "text": "Batch dense Find updates. batch-nav-1 missed the count because it stopped at 2.8 s under build load. Its page content was correct.",
+  "at": "2026-12-28T02:22:59.277225+00:00",
+  "rev": "d11c203847c4",
+  "tests": "Linux quick builds, 1243 pages, 4 alternated windows per build, term and renderer. Load 1 to 3. Two probe runs failed on screen reading. No hardware GPU, Windows or release build.",
+  "evidence": "inline",
+  "speed": "Dense e scan 1687 to 1560 ms on Tiny Skia, 1883 to 1591 ms on software WGPU. First, Next, Previous 25/50/75 to 25/49/73 ms on Tiny Skia.",
+  "formats": "220625 matches agree with Poppler. Builds identical in 20/20 window cases on both renderers. Generated cover regression fails on 2.8.0 and comment-v3, passes on both new builds.",
+  "resources": "Dense CPU 2584 to 1632 ms, 1208 to 97 redraws on Tiny Skia. 6954 to 4870 ms, 149 to 97 on WGPU. Peak RSS unchanged, 66 and 231 MiB."
+}

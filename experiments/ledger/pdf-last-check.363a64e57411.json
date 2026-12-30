@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-last-check",
+  "kind": "test",
+  "text": "Paired desktop before and after the final check, Linux combined-5ac7dbb on ext4, CPU and software WGPU",
+  "at": "2026-12-29T02:05:20.830413+00:00",
+  "rev": "c4305e6b99ca",
+  "exit": 1,
+  "elapsed_ms": 39305
+}

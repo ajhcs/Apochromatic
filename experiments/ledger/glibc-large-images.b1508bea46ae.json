@@ -1,0 +1,9 @@
+{
+  "topic": "glibc-large-images",
+  "kind": "test",
+  "text": "Matched fresh and existing profile launches of PDF, JPEG, PPTX, Markdown, text and large CSV",
+  "at": "2026-12-27T23:56:35.524967+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 382398
+}

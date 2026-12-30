@@ -1,0 +1,9 @@
+{
+  "topic": "comment-tool",
+  "kind": "test",
+  "text": "Immediate Ctrl W after posting a selected text comment and independent PDF reopen",
+  "at": "2026-12-28T00:00:15.675629+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 5325
+}

@@ -4,18 +4,21 @@
 
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap, VecDeque};
+use std::io::Write;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
+use apochromatic_store::atomic::Original;
+use apochromatic_store::private::PrivateFile;
 use futures_channel::{mpsc as stream, oneshot};
 
 use crate::annotation::{Annotation, Field, Removed, StampContent};
 use crate::engine::{
     Bitmap, CropBox, Document, Engine, Error, ExportOptions, Form, Growth, Lifted, Link, Metadata,
-    OutlineItem, PageDisplay, RemovedPage, Result,
+    OutlineItem, PageDisplay, RemovedPage, Result, SearchHit,
 };
 use crate::geometry::{PixelRect, Quad, Rect, Size};
 use crate::reading::PageText;
@@ -288,6 +291,55 @@ pub enum SearchEvent {
     Finished,
 }
 
+/// Find in the viewer navigates whole words and wrapped phrases. It can
+/// display a new match immediately and needs no updates for empty pages.
+#[derive(Debug, Clone, PartialEq)]
+pub enum FindEvent {
+    Matches { page: usize, hits: Vec<SearchHit> },
+    Finished,
+}
+
+enum SearchOutput {
+    Quads(stream::UnboundedSender<SearchEvent>),
+    Hits(stream::UnboundedSender<FindEvent>),
+    Batches(stream::UnboundedSender<Vec<FindEvent>>, FindBatch),
+}
+
+/// Send the first two matching pages immediately so Next works at once.
+/// Thereafter update at most once per frame unless 32 pages are waiting.
+#[derive(Default)]
+struct FindBatch {
+    pending: Vec<FindEvent>,
+    sent: usize,
+    last: Option<Instant>,
+}
+
+impl FindBatch {
+    fn page(&mut self, page: usize, hits: Vec<SearchHit>, now: Instant) -> Option<Vec<FindEvent>> {
+        if !hits.is_empty() {
+            self.pending.push(FindEvent::Matches { page, hits });
+        }
+        // Check the deadline even on pages with no results.
+        if self.pending.is_empty()
+            || (self.sent >= 2
+                && self.pending.len() < 32
+                && self
+                    .last
+                    .is_some_and(|last| now - last < Duration::from_millis(16)))
+        {
+            return None;
+        }
+        self.last = Some(now);
+        self.sent += 1;
+        Some(std::mem::take(&mut self.pending))
+    }
+
+    fn finish(mut self) -> Vec<FindEvent> {
+        self.pending.push(FindEvent::Finished);
+        self.pending
+    }
+}
+
 /// A change to a page's annotations or form fields.
 #[derive(Debug, Clone)]
 pub enum Edit {
@@ -376,8 +428,22 @@ pub struct Restructured {
 /// Writes a saved document's bytes to its file.
 pub type Writer = Box<dyn FnOnce(&[u8]) -> std::result::Result<(), String> + Send>;
 
+/// Fails unless the file is still as the [`Writer`] left it.
+pub type Confirm = Box<dyn FnOnce() -> std::result::Result<(), String> + Send>;
+
 /// Annotations of every page that has any.
 pub type DocumentAnnotations = Vec<(usize, Vec<Annotation>)>;
+
+/// One comment may target a selection on many pages. Only the pages on
+/// screen will need new display lists after the change.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CommentAction {
+    Add,
+    Remove,
+    Update,
+}
+
+pub type CommentTargets = Arc<[(usize, Annotation)]>;
 
 /// A page's annotations and form fields.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -389,8 +455,11 @@ pub struct PageMarkup {
 enum Request {
     Markup(usize, oneshot::Sender<Result<PageMarkup>>),
     AllAnnotations(oneshot::Sender<Result<DocumentAnnotations>>),
+    Secure(oneshot::Sender<Result<()>>),
     Edit(usize, Box<Edit>, oneshot::Sender<Result<Edited>>),
-    Save(Writer, oneshot::Sender<Result<()>>),
+    Comments(CommentAction, CommentTargets, oneshot::Sender<Result<()>>),
+    Save(Writer, Confirm, oneshot::Sender<Result<()>>),
+    SaveCopy(Writer, oneshot::Sender<Result<()>>),
     Pages(PageEdit, oneshot::Sender<Result<Restructured>>),
     Extract(Vec<usize>, oneshot::Sender<Result<Vec<u8>>>),
     Lift(usize, String, oneshot::Sender<Result<Lifted>>),
@@ -412,7 +481,7 @@ enum Request {
     Search {
         needle: String,
         ticket: Ticket,
-        events: stream::UnboundedSender<SearchEvent>,
+        events: SearchOutput,
     },
 }
 
@@ -421,6 +490,7 @@ enum Request {
 #[derive(Clone)]
 pub struct DocumentHandle {
     requests: mpsc::Sender<Request>,
+    original: Arc<Mutex<Original>>,
 }
 
 impl std::fmt::Debug for DocumentHandle {
@@ -437,6 +507,8 @@ impl DocumentHandle {
     ) -> (Self, oneshot::Receiver<Result<Opened>>) {
         let (requests, receiver) = mpsc::channel();
         let (opened_sender, opened) = oneshot::channel();
+        let original = Arc::new(Mutex::new(Original::default()));
+        let known = Arc::clone(&original);
         let name = path
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
@@ -444,23 +516,37 @@ impl DocumentHandle {
         std::thread::Builder::new()
             .name(format!("doc-{name}"))
             .spawn(move || {
+                #[cfg(any(windows, target_os = "linux"))]
+                apochromatic_store::journal::recover(Some(&path));
+                *lock(&known) = Original::of(&path);
                 let document = match engine.open(&path) {
-                    Ok(document) => document,
+                    Ok(mut document) => {
+                        if let Some(contents) = document.take_source() {
+                            lock(&known).read(contents);
+                        }
+                        document
+                    }
                     Err(error) => {
                         let _ = opened_sender.send(Err(error));
                         return;
                     }
                 };
-                let mut thread = DocumentThread::new(document, engine, path);
+                let mut thread = DocumentThread::new(document, engine, path, known);
                 let _ = opened_sender.send(if thread.document.needs_password() {
                     Ok(Opened::NeedsPassword)
                 } else {
                     thread.info().map(Opened::Ready)
                 });
+                apochromatic_store::private::clean_up();
                 thread.run(receiver);
             })
             .expect("spawn document thread");
-        (Self { requests }, opened)
+        (Self { requests, original }, opened)
+    }
+
+    /// The version of the file that was opened, or written since.
+    pub fn original(&self) -> Arc<Mutex<Original>> {
+        Arc::clone(&self.original)
     }
 
     fn request<T>(&self, make: impl FnOnce(oneshot::Sender<T>) -> Request) -> oneshot::Receiver<T> {
@@ -511,16 +597,44 @@ impl DocumentHandle {
         self.request(Request::AllAnnotations)
     }
 
+    /// Gets ready for edits, which takes a private copy of the document. The
+    /// first edit does so too, but by then something may have been typed.
+    pub fn secure(&self) -> oneshot::Receiver<Result<()>> {
+        self.request(Request::Secure)
+    }
+
     /// Applies an edit and re-parses the page.
     pub fn edit(&self, page: usize, edit: Edit) -> oneshot::Receiver<Result<Edited>> {
         self.request(|sender| Request::Edit(page, Box::new(edit), sender))
     }
 
-    /// Saves every edit so far: `write` puts the bytes in place, then the
-    /// document is opened again from its file, so later saves build on
-    /// what is on disk.
+    /// Applies all targets in one turn, so a save cannot capture half a comment.
+    pub fn comments(
+        &self,
+        action: CommentAction,
+        targets: CommentTargets,
+    ) -> oneshot::Receiver<Result<()>> {
+        self.request(|sender| Request::Comments(action, targets, sender))
+    }
+
+    /// Saves every edit so far: `write` puts the bytes in place. The
+    /// document goes on from a private copy of them, for later saves to
+    /// build on.
     pub fn save(&self, write: Writer) -> oneshot::Receiver<Result<()>> {
-        self.request(|sender| Request::Save(write, sender))
+        self.save_confirmed(write, Box::new(|| Ok(())))
+    }
+
+    /// Like `save`, for a file other programs may replace: `confirm` is
+    /// asked right after. If it is another version by then, or nobody can
+    /// tell, the save failed and the edits wait as after a failed write.
+    pub fn save_confirmed(&self, write: Writer, confirm: Confirm) -> oneshot::Receiver<Result<()>> {
+        self.request(|sender| Request::Save(write, confirm, sender))
+    }
+
+    /// Writes the document with every edit so far somewhere else. For the
+    /// file it came from, the edits stay unsaved.
+    pub fn save_copy(&self, write: Writer) -> oneshot::Receiver<Result<()>> {
+        self.request(|sender| Request::SaveCopy(write, sender))
     }
 
     /// Changes the pages. Every page's display and markup must be fetched
@@ -573,7 +687,33 @@ impl DocumentHandle {
         let _ = self.requests.send(Request::Search {
             needle,
             ticket,
-            events,
+            events: SearchOutput::Quads(events),
+        });
+        receiver
+    }
+
+    /// Like `search`, with one hit per occurrence and no progress messages.
+    pub fn find(&self, needle: String, ticket: Ticket) -> stream::UnboundedReceiver<FindEvent> {
+        let (events, receiver) = stream::unbounded();
+        let _ = self.requests.send(Request::Search {
+            needle,
+            ticket,
+            events: SearchOutput::Hits(events),
+        });
+        receiver
+    }
+
+    /// Like `find`, grouping frequent updates to avoid a redraw per page.
+    pub fn find_batches(
+        &self,
+        needle: String,
+        ticket: Ticket,
+    ) -> stream::UnboundedReceiver<Vec<FindEvent>> {
+        let (events, receiver) = stream::unbounded();
+        let _ = self.requests.send(Request::Search {
+            needle,
+            ticket,
+            events: SearchOutput::Batches(events, FindBatch::default()),
         });
         receiver
     }
@@ -582,8 +722,19 @@ impl DocumentHandle {
 struct ActiveSearch {
     needle: String,
     ticket: Ticket,
-    events: stream::UnboundedSender<SearchEvent>,
+    events: SearchOutput,
     next_page: usize,
+}
+
+impl ActiveSearch {
+    fn cancelled(&self) -> bool {
+        self.ticket.is_cancelled()
+            || match &self.events {
+                SearchOutput::Quads(sender) => sender.is_closed(),
+                SearchOutput::Hits(sender) => sender.is_closed(),
+                SearchOutput::Batches(sender, _) => sender.is_closed(),
+            }
+    }
 }
 
 /// Who hears of new pages, and how many they know of.
@@ -594,12 +745,24 @@ struct Watcher {
     told: Option<Instant>,
 }
 
+fn lock(original: &Mutex<Original>) -> MutexGuard<'_, Original> {
+    original.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 struct DocumentThread {
     document: Box<dyn Document>,
     engine: Arc<dyn Engine>,
     path: PathBuf,
+    original: Arc<Mutex<Original>>,
+    /// What `document` reads from once it has been edited.
+    base: Option<PrivateFile>,
     /// The password that unlocked the document, to open it again.
     password: Option<String>,
+    /// The document as last saved, if writing it failed.
+    unwritten: Option<Vec<u8>>,
+    /// The document as last saved does not open. `document` is no longer
+    /// what a save can build on, so nothing more is changed or written.
+    unreadable: bool,
     displays: HashMap<usize, Arc<dyn PageDisplay>>,
     recent: VecDeque<usize>,
     search: Option<ActiveSearch>,
@@ -614,7 +777,12 @@ struct DocumentThread {
 }
 
 impl DocumentThread {
-    fn new(document: Box<dyn Document>, engine: Arc<dyn Engine>, path: PathBuf) -> Self {
+    fn new(
+        document: Box<dyn Document>,
+        engine: Arc<dyn Engine>,
+        path: PathBuf,
+        original: Arc<Mutex<Original>>,
+    ) -> Self {
         Self {
             growing: document.read_only(),
             changed: Vec::new(),
@@ -622,7 +790,11 @@ impl DocumentThread {
             document,
             engine,
             path,
+            original,
+            base: None,
             password: None,
+            unwritten: None,
+            unreadable: false,
             displays: HashMap::new(),
             recent: VecDeque::new(),
             search: None,
@@ -672,6 +844,7 @@ impl DocumentThread {
     }
 
     fn edit(&mut self, page: usize, edit: Edit) -> Result<Edited> {
+        self.editable()?;
         let mut removed = None;
         match &edit {
             Edit::Add(annotation, content) => {
@@ -703,25 +876,158 @@ impl DocumentThread {
         })
     }
 
-    /// MuPDF's incremental saves assume the output is appended to the file
-    /// it opened, so after writing, reopen from that file.
-    fn save(&mut self, write: Writer) -> Result<()> {
-        if !self.document.has_changes() {
-            return Ok(());
+    fn comments(&mut self, action: CommentAction, targets: &[(usize, Annotation)]) -> Result<()> {
+        self.editable()?;
+        if action == CommentAction::Update && targets.len() != 1 {
+            return Err(Error::Engine("Expected one comment to update".into()));
         }
-        let bytes = self.document.save()?;
-        write(&bytes).map_err(Error::Write)?;
-        let mut reopened = self.engine.open(&self.path)?;
-        if let Some(password) = &self.password
-            && !reopened.authenticate(password)
-        {
-            return Err(Error::SavedUnreadable);
+        let mut removed = Vec::new();
+        for (index, (page, mark)) in targets.iter().enumerate() {
+            self.displays.remove(page);
+            self.recent.retain(|recent| recent != page);
+            let result = match action {
+                CommentAction::Add => self.document.add_annotation(*page, mark, None),
+                CommentAction::Remove => self
+                    .document
+                    .remove_annotation(*page, &mark.id)
+                    .map(|item| removed.push((*page, item))),
+                CommentAction::Update => self.document.update_annotation(*page, mark, None),
+            };
+            if let Err(error) = result {
+                // Restore the prefix in reverse order. On failure the viewer
+                // keeps the draft and no change goes onto the undo stack.
+                if action == CommentAction::Add {
+                    for (previous, added) in targets[..index].iter().rev() {
+                        self.document.remove_annotation(*previous, &added.id)?;
+                    }
+                }
+                for (previous, item) in removed.iter().rev() {
+                    self.document.restore_annotation(*previous, item)?;
+                }
+                return Err(error);
+            }
         }
-        self.document = reopened;
         Ok(())
     }
 
+    /// Gives `document` a file of its own to read from before anything in it
+    /// changes. MuPDF reads as it goes and builds each save on what it read,
+    /// and other programs may write into the file on disk at any time.
+    fn secure(&mut self) -> Result<()> {
+        if self.base.is_some() || !self.document.reads_file() {
+            return Ok(());
+        }
+        let mut original = lock(&self.original);
+        let base = original.private_copy(&self.path);
+        let base = base.map_err(|error| match original.changed() {
+            Some(_) => Error::Overwritten,
+            None => Error::Unprotected(error.to_string()),
+        })?;
+        drop(original);
+        let document = self.engine.open_copy(base.path())?;
+        self.document = self.unlocked(document)?;
+        self.base = Some(base);
+        // These may still read from the file on disk.
+        self.displays.clear();
+        self.recent.clear();
+        Ok(())
+    }
+
+    /// Goes on from what a save made, which the next save has to build on:
+    /// MuPDF counts the changes as saved whether or not they get written.
+    /// `added` tells that the base is still what `bytes` start with.
+    fn go_on_from(&mut self, bytes: &[u8], added: bool) -> Result<()> {
+        // A new file when nothing of the old may stay, as after redacting.
+        let renewed = match &mut self.base {
+            Some(base) if added => {
+                let length = usize::try_from(base.len()).unwrap_or(usize::MAX);
+                bytes.get(length..).is_some_and(|new| {
+                    debug_assert!(base.read().is_ok_and(|old| bytes.starts_with(&old)));
+                    base.append(new).is_ok()
+                })
+            }
+            Some(base) => PrivateFile::new(&self.path, |file| file.write_all(bytes))
+                .map(|new| *base = new)
+                .is_ok(),
+            None => false,
+        };
+        let copy = self.base.as_ref().filter(|_| renewed);
+        let copy = copy.and_then(|base| self.engine.open_copy(base.path()).ok());
+        // Without the room for a file there is still memory.
+        let in_memory = copy.is_none();
+        let document = match copy {
+            Some(document) => Ok(document),
+            None => self.engine.open_bytes(bytes),
+        };
+        match document.and_then(|document| self.unlocked(document)) {
+            Ok(document) => {
+                self.document = document;
+                if in_memory {
+                    self.base = None;
+                }
+                Ok(())
+            }
+            Err(_) => {
+                self.unreadable = true;
+                Err(Error::SavedUnreadable)
+            }
+        }
+    }
+
+    fn save(&mut self, write: Writer, confirm: Confirm) -> Result<()> {
+        if self.unreadable {
+            return Err(Error::SavedUnreadable);
+        }
+        let changes = self.document.has_changes();
+        let added = self.document.is_sound();
+        let bytes = if changes {
+            self.document.save()?
+        } else if let Some(bytes) = self.unwritten.take() {
+            bytes
+        } else {
+            return Ok(());
+        };
+        // What does not open again never replaces the file.
+        if changes && let Err(error) = self.go_on_from(&bytes, added) {
+            self.unwritten = Some(bytes);
+            return Err(error);
+        }
+        let written = write(&bytes).and_then(|()| confirm());
+        self.unwritten = written.is_err().then_some(bytes);
+        written.map_err(Error::Write)
+    }
+
+    fn save_copy(&mut self, write: Writer) -> Result<()> {
+        if !self.unreadable && (self.unwritten.is_none() || self.document.has_changes()) {
+            self.secure()?;
+            let added = self.document.is_sound();
+            let bytes = self.document.save()?;
+            // What does not open is still worth a copy.
+            let _ = self.go_on_from(&bytes, added);
+            self.unwritten = Some(bytes);
+        }
+        let bytes = self.unwritten.as_deref().ok_or(Error::SavedUnreadable)?;
+        write(bytes).map_err(Error::Write)
+    }
+
+    fn editable(&mut self) -> Result<()> {
+        if self.unreadable {
+            return Err(Error::SavedUnreadable);
+        }
+        self.secure()
+    }
+
+    fn unlocked(&self, mut document: Box<dyn Document>) -> Result<Box<dyn Document>> {
+        if let Some(password) = &self.password
+            && !document.authenticate(password)
+        {
+            return Err(Error::SavedUnreadable);
+        }
+        Ok(document)
+    }
+
     fn page_edit(&mut self, edit: PageEdit) -> Result<Restructured> {
+        self.editable()?;
         // Page numbers change, so nothing cached by number holds.
         self.prefetch = None;
         self.displays.clear();
@@ -988,11 +1294,20 @@ impl DocumentThread {
                 });
                 let _ = reply.send(result);
             }
+            Request::Secure(reply) => {
+                let _ = reply.send(self.editable());
+            }
             Request::Edit(page, edit, reply) => {
                 let _ = reply.send(self.edit(page, *edit));
             }
-            Request::Save(write, reply) => {
-                let _ = reply.send(self.save(write));
+            Request::Comments(action, targets, reply) => {
+                let _ = reply.send(self.comments(action, &targets));
+            }
+            Request::Save(write, confirm, reply) => {
+                let _ = reply.send(self.save(write, confirm));
+            }
+            Request::SaveCopy(write, reply) => {
+                let _ = reply.send(self.save_copy(write));
             }
             Request::Pages(edit, reply) => {
                 let _ = reply.send(self.page_edit(edit));
@@ -1037,29 +1352,74 @@ impl DocumentThread {
         let Some(mut search) = self.search.take() else {
             return;
         };
-        if search.ticket.is_cancelled() || search.events.is_closed() {
+        if search.cancelled() {
             return;
         }
         let total = self.document.page_count().unwrap_or(0);
         if search.next_page >= total {
-            let _ = search.events.unbounded_send(SearchEvent::Finished);
+            match search.events {
+                SearchOutput::Quads(sender) => {
+                    let _ = sender.unbounded_send(SearchEvent::Finished);
+                }
+                SearchOutput::Hits(sender) => {
+                    let _ = sender.unbounded_send(FindEvent::Finished);
+                }
+                SearchOutput::Batches(sender, batch) => {
+                    let _ = sender.unbounded_send(batch.finish());
+                }
+            }
             return;
         }
         let page = search.next_page;
         search.next_page += 1;
-        let quads = self
-            .display(page)
-            .and_then(|display| display.search(&search.needle))
-            .unwrap_or_default();
-        if !quads.is_empty() {
-            let _ = search
-                .events
-                .unbounded_send(SearchEvent::Matches { page, quads });
+        // A full scan longer than the cache would evict the reader's
+        // pages. Reuse them without retaining search-only display lists.
+        // Keep preparing slides and caching short documents as usual.
+        let display = if total > DISPLAY_CACHE_PAGES && !self.document.prefetches() {
+            self.displays
+                .get(&page)
+                .cloned()
+                .map_or_else(|| self.document.display(page), Ok)
+        } else {
+            self.display(page)
+        };
+        if search.cancelled() {
+            return;
         }
-        let _ = search.events.unbounded_send(SearchEvent::Progress {
-            searched: search.next_page,
-            total,
-        });
+        match &search.events {
+            SearchOutput::Hits(_) | SearchOutput::Batches(..) => {
+                let hits = display
+                    .and_then(|display| display.search_hits(&search.needle))
+                    .unwrap_or_default();
+                if search.cancelled() {
+                    return;
+                }
+                if let SearchOutput::Batches(sender, batch) = &mut search.events {
+                    if let Some(updates) = batch.page(page, hits, Instant::now()) {
+                        let _ = sender.unbounded_send(updates);
+                    }
+                } else if !hits.is_empty()
+                    && let SearchOutput::Hits(sender) = &search.events
+                {
+                    let _ = sender.unbounded_send(FindEvent::Matches { page, hits });
+                }
+            }
+            SearchOutput::Quads(sender) => {
+                let quads = display
+                    .and_then(|display| display.search(&search.needle))
+                    .unwrap_or_default();
+                if search.cancelled() {
+                    return;
+                }
+                if !quads.is_empty() {
+                    let _ = sender.unbounded_send(SearchEvent::Matches { page, quads });
+                }
+                let _ = sender.unbounded_send(SearchEvent::Progress {
+                    searched: search.next_page,
+                    total,
+                });
+            }
+        }
         self.search = Some(search);
     }
 }
@@ -1116,6 +1476,37 @@ pub fn flatten<T>(result: std::result::Result<Result<T>, Canceled>) -> Result<T>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn find_batches_send_the_first_two_pages_then_flush_in_order_on_empty_pages_and_finish() {
+        let hits = || {
+            vec![SearchHit {
+                first: Rect::new(1.0, 1.0, 2.0, 2.0),
+                rest: Box::default(),
+            }]
+        };
+        let event = |page| FindEvent::Matches { page, hits: hits() };
+        let mut batch = FindBatch::default();
+        let now = Instant::now();
+        assert_eq!(batch.page(0, vec![], now), None);
+        for page in [1, 2] {
+            assert_eq!(batch.page(page, hits(), now), Some(vec![event(page)]));
+        }
+        assert_eq!(batch.page(3, hits(), now), None);
+        assert_eq!(batch.page(4, hits(), now), None);
+        let later = now + Duration::from_millis(16);
+        assert_eq!(batch.page(5, vec![], later), Some(vec![event(3), event(4)]));
+        for page in 6..37 {
+            assert_eq!(batch.page(page, hits(), later), None);
+        }
+        assert_eq!(
+            batch.page(37, hits(), later),
+            Some((6..=37).map(event).collect())
+        );
+        assert_eq!(batch.page(38, hits(), later), None);
+        assert_eq!(batch.page(39, vec![], later), None);
+        assert_eq!(batch.finish(), [event(38), FindEvent::Finished]);
+    }
 
     #[test]
     fn the_pool_rests_once_after_its_last_job() {

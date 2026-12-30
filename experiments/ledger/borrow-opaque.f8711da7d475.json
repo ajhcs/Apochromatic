@@ -1,0 +1,9 @@
+{
+  "topic": "borrow-opaque",
+  "kind": "test",
+  "text": "Tiny Skia shared opaque image regressions and full renderer suite",
+  "at": "2026-12-27T23:11:15.559152+00:00",
+  "rev": "a8a1ce1239a8",
+  "exit": 0,
+  "elapsed_ms": 999547
+}

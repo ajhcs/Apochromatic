@@ -1,0 +1,9 @@
+{
+  "topic": "comment-tool",
+  "kind": "test",
+  "text": "Inspect PDF pin in external readers after closing immediately",
+  "at": "2026-12-28T01:25:35.839901+00:00",
+  "rev": "b3136054a424-dirty",
+  "exit": 0,
+  "elapsed_ms": 3772
+}

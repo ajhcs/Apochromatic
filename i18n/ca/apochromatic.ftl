@@ -56,7 +56,31 @@ markup-notation-circle = Cercle
 markup-notation-box = Marc
 markup-tool-shapes = Formes
 markup-tool-text-box = Quadre de text
-markup-tool-note = Nota
+markup-tool-note = Comenta
+markup-comments-help = Fes clic per fixar un comentari, arrossega per triar una zona o selecciona primer el text.
+markup-comments-place = On vols desar els comentaris?
+markup-comments-local = Fitxer local
+markup-comments-local-help = El PDF no canvia. Torna'l a obrir aquí.
+markup-comments-pdf = Al PDF
+markup-comments-pdf-help = Qui tingui el PDF els podrà llegir.
+markup-review-failed = No s'han pogut utilitzar els comentaris locals. { $error }
+markup-finish-comment = Primer desa el comentari o cancel·la’l.
+markup-comment-saving = El comentari encara s’està desant. Pots continuar llegint. Podràs tornar a editar quan acabi.
+pdf-close-unsaved = Vols tancar sense desar els canvis?
+markup-copy-combined = Copia les marques del PDF i els comentaris locals
+markup-copy-pending = Les marques han canviat. Torna a provar de copiar-les d’aquí a un moment.
+markup-review-unsaved = S’ha desat el PDF, però no s’ha pogut actualitzar el fitxer de comentaris. Torna-ho a provar abans de tancar perquè els comentaris locals continuïn disponibles.
+markup-retry = Torna-ho a provar
+pages-local-copy = S'han copiat les pàgines. Els comentaris locals continuen vinculats al PDF original.
+markup-copy-marks = Copia les marques
+markup-marks-copied = { $count ->
+    [one] S'ha copiat { $count } marca
+    [many] S'han copiat { $count } marques
+   *[other] S'han copiat { $count } marques
+}
+markup-no-marks = No hi ha marques per copiar
+markup-marks-failed = No s'han pogut llegir les marques
+pages-redact-marking = Encara s'està marcant el text seleccionat. Torna-ho a provar d'aquí a un moment.
 markup-tool-sign = Signa
 markup-tool-redact = Censura
 markup-apply = Aplica
@@ -104,7 +128,7 @@ markup-kind-redaction = Censura
 markup-kind-shape = Forma
 markup-note-delete = Suprimeix la nota
 markup-note-done = Fet
-markup-note-placeholder = Escriu una nota
+markup-note-placeholder = Afegeix un comentari…
 markup-notes-empty = No hi ha ressaltats ni notes
 markup-notes-empty-hint = Els ressaltats, les notes i els quadres de text apareixen aquí.
 markup-notes-page = Pàgina { $page }

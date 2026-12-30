@@ -1,0 +1,8 @@
+{
+  "topic": "pdf-lossless-tiles",
+  "kind": "idea",
+  "text": "Could old tiles use less memory with lossless blocks of white and grayscale pixels, preserving sharp rereads at the original cache depth?",
+  "at": "2026-12-27T23:17:50.625823+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "parent": "pdf-rolling-tiles"
+}

@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-checks",
+  "kind": "test",
+  "text": "Final: hidden UI run, 24 races, both renderers",
+  "at": "2026-12-28T20:21:02.888933+00:00",
+  "rev": "ea458c8269b6",
+  "exit": 1,
+  "elapsed_ms": 439926
+}

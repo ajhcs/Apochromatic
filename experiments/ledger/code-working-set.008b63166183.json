@@ -1,0 +1,9 @@
+{
+  "topic": "code-working-set",
+  "kind": "test",
+  "text": "Check paired full LTO plan images with single-worker rendering",
+  "at": "2026-12-28T01:26:59.816706+00:00",
+  "rev": "b3136054a424-dirty",
+  "exit": 1,
+  "elapsed_ms": 61
+}

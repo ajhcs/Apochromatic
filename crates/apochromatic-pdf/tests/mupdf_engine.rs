@@ -187,6 +187,92 @@ fn text_layout_selection_and_search() {
     assert!(page.search("  ").unwrap().is_empty());
 }
 
+/// Map ~ to U+2010 and ^ to a soft hyphen independently of installed fonts.
+fn open_search_text(source: &[u8]) -> (tempfile::TempDir, Box<dyn Document>) {
+    let cmap = b"begincmap
+        1 begincodespacerange <00> <ff> endcodespacerange
+        2 beginbfchar <7e> <2010> <5e> <00ad> endbfchar
+        endcmap";
+    let bytes = common::assemble_pdf(&[
+        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R \
+        /Resources << /Font << /F 5 0 R >> >> >>"
+            .to_vec(),
+        common::stream_object("", source),
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica \
+        /Encoding /WinAnsiEncoding /ToUnicode 6 0 R >>"
+            .to_vec(),
+        common::stream_object("", cmap),
+    ]);
+    let dir = tempfile::tempdir().unwrap();
+    let path = write_fixture(&dir, "wrapped.pdf", &bytes);
+    let document = MupdfEngine.open(&path).unwrap();
+    (dir, document)
+}
+
+#[test]
+fn search_finds_words_split_on_different_hyphens_without_changing_literal_queries() {
+    let (_dir, document) = open_search_text(
+        br"BT /F 18 Tf 72 700 Td 24 TL
+        (Cuneiform) Tj T*
+        (cunei-) Tj T* (form) Tj T*
+        (CUNEI~) Tj T* (FORM) Tj T*
+        (Cunei^) Tj T* (form) Tj T*
+        (cunei-form) Tj T*
+        (caf\351) Tj T* (12-) Tj T* (34) Tj T*
+        (na^) Tj T* (\357ve) Tj T* (co^operate) Tj ET",
+    );
+    let page = document.display(0).unwrap();
+    let lines = page.text().unwrap().lines;
+    assert_eq!(lines[3].chars.last().unwrap().character, '\u{2010}');
+    assert_eq!(lines[5].chars.last().unwrap().character, '\u{ad}');
+    let hits = page.search("cuneiform").unwrap();
+    assert_eq!(hits.len(), 7, "one whole word and three pairs of halves");
+    for (quad, line) in hits.iter().zip(&lines) {
+        assert!(line.bounds.contains(quad.bounds().center()));
+    }
+    let matches = page.search_hits("CUNEIFORM").unwrap();
+    assert_eq!(matches.len(), 4);
+    assert_eq!(matches[0].rest.len(), 0);
+    for hit in &matches[1..] {
+        assert_eq!(hit.rest.len(), 1);
+        assert!(hit.first.center().y < hit.rest[0].center().y);
+    }
+    assert!(
+        matches
+            .iter()
+            .flat_map(|hit| hit.rectangles())
+            .eq(hits.iter().map(|q| q.bounds()))
+    );
+    assert_eq!(page.search_hits("cunei-form").unwrap().len(), 2);
+    assert_eq!(page.search_hits("cunei\u{2010}form").unwrap().len(), 1);
+    assert_eq!(page.search("cunei-form").unwrap().len(), 3);
+    assert_eq!(page.search("cunei\u{2010}form").unwrap().len(), 2);
+    assert_eq!(page.search("-").unwrap().len(), 3);
+    assert_eq!(page.search("\u{2010}").unwrap().len(), 1);
+    assert_eq!(page.search_hits("12-34").unwrap().len(), 1);
+    assert_eq!(page.search("CAFÉ").unwrap().len(), 1);
+    assert_eq!(page.search("NAÏVE").unwrap().len(), 2);
+    assert_eq!(page.search_hits("cooperate").unwrap().len(), 1);
+    assert!(page.search("1234").unwrap().is_empty());
+}
+
+#[test]
+fn search_limits_dense_pages_without_returning_half_a_wrapped_hit() {
+    let line = format!("({}) Tj T* ", "ab".repeat(100));
+    let source = format!(
+        "BT /F 3 Tf 30 740 Td 4 TL {}({}a-) Tj T* (b ab) Tj ET",
+        line.repeat(99),
+        "ab".repeat(99)
+    );
+    let (_dir, document) = open_search_text(source.as_bytes());
+    let page = document.display(0).unwrap();
+    assert_eq!(page.search("a").unwrap().len(), 10_000);
+    // Only one rectangle fits after the first 9,999 complete occurrences.
+    assert_eq!(page.search_hits("ab").unwrap().len(), 9_999);
+}
+
 #[test]
 fn rotated_page_text_is_in_rotated_space() {
     let (_dir, document) = open_navigation();

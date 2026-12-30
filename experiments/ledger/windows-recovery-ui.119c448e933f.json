@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-ui",
+  "kind": "test",
+  "text": "control without the notice fix: second-notice",
+  "at": "2026-12-28T22:09:25.602617+00:00",
+  "rev": "abf0b1e30e07-dirty",
+  "exit": 1,
+  "elapsed_ms": 102252
+}

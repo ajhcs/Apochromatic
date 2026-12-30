@@ -1,0 +1,9 @@
+{
+  "topic": "dormant-raster",
+  "kind": "test",
+  "text": "Check other-window RGBA allocation and validation test coverage",
+  "at": "2026-12-27T23:13:15.877804+00:00",
+  "rev": "a8a1ce1239a8",
+  "exit": 0,
+  "elapsed_ms": 880318
+}

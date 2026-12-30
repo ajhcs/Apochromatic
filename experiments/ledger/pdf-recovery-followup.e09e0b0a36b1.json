@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-recovery-followup",
+  "kind": "test",
+  "text": "Steps of the early run that lost text, verbatim and repeated, inplace-lto3",
+  "at": "2026-12-28T19:07:53.797568+00:00",
+  "rev": "40e1f4366b88",
+  "exit": 0,
+  "elapsed_ms": 362337
+}

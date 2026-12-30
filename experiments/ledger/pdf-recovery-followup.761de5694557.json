@@ -1,0 +1,12 @@
+{
+  "topic": "pdf-recovery-followup",
+  "kind": "keep",
+  "text": "Marks wait for the private copy instead of being drawn and lost. Only the app's own stale copies are cleared. A review's lock no longer outlives its save while a program is being started.",
+  "at": "2026-12-28T20:45:03.104998+00:00",
+  "rev": "caac2a1ff1ee",
+  "tests": "963ee86: 164 of 164 desktop runs, 1283 workspace and 337 vendor tests, Clippy, fmt. mergerfs: 72 of 72 runs. Control fails 6 mark and 3 cleanup cases. Lock reproducer 0 of 300, control 162 of 600. Windows, macOS untested",
+  "evidence": ".local/claude-281/recovery-followup/REPORT.md",
+  "speed": "First edit as before: 210 MB private copy 55 ms, 235 ms uncached, then 1.5 ms",
+  "formats": "PDF",
+  "resources": "No new memory or disk use"
+}

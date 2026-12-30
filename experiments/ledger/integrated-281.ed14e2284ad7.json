@@ -1,0 +1,9 @@
+{
+  "topic": "integrated-281",
+  "kind": "test",
+  "text": "Check long read input, reverse navigation and unchanged file on installed 2.8.0",
+  "at": "2026-12-27T23:49:10.174567+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 37198
+}

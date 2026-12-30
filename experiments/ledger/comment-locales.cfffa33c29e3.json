@@ -1,0 +1,9 @@
+{
+  "topic": "comment-locales",
+  "kind": "test",
+  "text": "Double-check integer count labels with Babel 2.18 CLDR",
+  "at": "2026-12-27T23:49:55.489241+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 158
+}

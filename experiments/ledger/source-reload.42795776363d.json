@@ -1,0 +1,9 @@
+{
+  "topic": "source-reload",
+  "kind": "test",
+  "text": "Test exact external replacement and restore in integrated full LTO viewer",
+  "at": "2026-12-28T01:22:18.336627+00:00",
+  "rev": "d2ae3c74bd03-dirty",
+  "exit": 0,
+  "elapsed_ms": 10526
+}

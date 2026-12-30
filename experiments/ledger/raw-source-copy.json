@@ -1,0 +1,8 @@
+{
+  "topic": "raw-source-copy",
+  "kind": "idea",
+  "text": "Can a plain text window release the input buffer after its editor takes ownership while preserving save, reload, source switching and exact bytes?",
+  "at": "2026-12-28T00:14:14.321893+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "parent": "text-rows"
+}

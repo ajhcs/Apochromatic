@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-write-conflict",
+  "kind": "test",
+  "text": "Focused tests with edits inside one file-clock step",
+  "at": "2026-12-28T15:49:59.845189+00:00",
+  "rev": "560b1f14b3d4-dirty",
+  "exit": 101,
+  "elapsed_ms": 39635
+}

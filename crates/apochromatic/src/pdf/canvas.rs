@@ -61,8 +61,29 @@ struct State {
     /// How many presses in a row the last click makes, up to 4: a click by
     /// itself starts over after 3.
     clicks: u8,
-    modifiers: Modifiers,
+    modifiers: Option<Modifiers>,
     reported_view: Option<(Area, (f32, f32))>,
+}
+
+impl State {
+    /// Iced can deliver a press and release before either message has
+    /// reached the viewer. Keep both edges of a quick shortcut.
+    fn modifiers_changed(
+        &mut self,
+        modifiers: Modifiers,
+        (shift, command): (bool, bool),
+        mut publish: impl FnMut(PdfMessage),
+    ) {
+        let previous = self.modifiers.replace(modifiers);
+        if shift != modifiers.shift() || previous.is_some_and(|m| m.shift() != modifiers.shift()) {
+            publish(PdfMessage::Shift(modifiers.shift()));
+        }
+        if command != modifiers.command()
+            || previous.is_some_and(|m| m.command() != modifiers.command())
+        {
+            publish(PdfMessage::Command(modifiers.command()));
+        }
+    }
 }
 
 /// The part of the canvas shown by the enclosing scrollable, in document space.
@@ -97,6 +118,9 @@ impl<Message> PageCanvas<'_, Message> {
         let viewer = self.viewer;
         if self.backdrop.is_some() {
             return None;
+        }
+        if viewer.edit.is_waiting_to_edit() {
+            return Some(mouse::Interaction::Progress);
         }
         match viewer.edit.tool {
             Tool::Select => {}
@@ -138,8 +162,11 @@ impl<Message> PageCanvas<'_, Message> {
             }
         }
         let (page, point) = viewer.layout.hit(x, y)?;
-        let markup = viewer.markup.get(&page)?;
         let slop = markup::HIT_SLOP * per_pixel.max(1.0);
+        if viewer.edit.comments.hit(page, point, slop).is_some() {
+            return Some(mouse::Interaction::Pointer);
+        }
+        let markup = viewer.markup.get(&page)?;
         if markup::hit_annotation(&markup.annotations, point, slop).is_some() {
             return Some(mouse::Interaction::Idle);
         }
@@ -215,23 +242,19 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
         let to_document = |point: iced::Point| (point.x - bounds.x, point.y - bounds.y);
         match event {
             Event::Keyboard(keyboard::Event::ModifiersChanged(modifiers)) => {
-                // Always sent: this widget's state is new whenever the
-                // layout around it changes, so it cannot tell what changed.
-                if modifiers.shift() != self.viewer.shift() {
-                    shell.publish((self.on_message)(PdfMessage::Shift(modifiers.shift())));
-                }
-                // With the command key, a drag pans and the pointer stays
-                // the plain arrow over text.
-                if modifiers.command() != self.viewer.command() {
-                    shell.publish((self.on_message)(PdfMessage::Command(modifiers.command())));
-                }
-                state.modifiers = *modifiers
+                state.modifiers_changed(
+                    *modifiers,
+                    (self.viewer.shift(), self.viewer.command()),
+                    |message| shell.publish((self.on_message)(message)),
+                );
             }
             // With the command key (Ctrl, ⌘ on macOS), dragging moves the
             // view around whatever tool is chosen. The middle button
             // scrolls as in a browser, which the scrollable does.
             Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left))
-                if self.viewer.command() =>
+                if state
+                    .modifiers
+                    .map_or_else(|| self.viewer.command(), |m| m.command()) =>
             {
                 if cursor.position_over(*viewport).is_some() {
                     state.pan_from = None;
@@ -293,7 +316,11 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
                 let (x, y) = cursor.land().position().map_or((0.0, 0.0), to_document);
                 shell.publish((self.on_message)(PdfMessage::Release { x, y }));
             }
-            Event::Mouse(mouse::Event::WheelScrolled { delta }) if state.modifiers.command() => {
+            Event::Mouse(mouse::Event::WheelScrolled { delta })
+                if state
+                    .modifiers
+                    .map_or_else(|| self.viewer.command(), |m| m.command()) =>
+            {
                 let Some(position) = cursor.position_over(*viewport) else {
                     return;
                 };
@@ -628,9 +655,41 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
         // Redaction marks have no outline of their own; the selected one
         // gets its handles with it below.
         let selected = viewer.selected_annotation();
-        for (page, _) in pages.iter() {
-            let (Some(markup), Some(mapping)) = (viewer.markup.get(page), mapping_for(*page))
-            else {
+        for (page, page_rect) in pages.iter() {
+            let Some(mapping) = mapping_for(*page) else {
+                continue;
+            };
+            if let Some(local) = viewer.edit.comments.pages.get(page)
+                && let Some(clip) = page_rect.intersection(viewport)
+            {
+                let size = viewer.info.page_sizes[*page];
+                // Clipping must not move the origin. Reuse the draft's
+                // viewport mapping, including the margins between pages.
+                let mut layer = iced::widget::canvas::Frame::new(renderer, viewport.size());
+                for mark in local {
+                    if super::viewer::editing::Comments::visible(mark, size) {
+                        overlay::paint(&mut layer, mark, &mapping, viewer.device_scale);
+                    }
+                }
+                let geometry = layer.into_geometry();
+                renderer.with_layer(clip, |renderer| {
+                    renderer.with_translation(
+                        iced::Vector::new(viewport.x, viewport.y),
+                        |renderer| {
+                            renderer.draw_geometry(geometry);
+                        },
+                    );
+                });
+            }
+            if let Some(mark) = viewer
+                .edit
+                .text
+                .as_ref()
+                .and_then(|entry| entry.draft_on(*page))
+            {
+                overlay::paint(&mut frame, mark, &mapping, viewer.device_scale);
+            }
+            let Some(markup) = viewer.markup.get(page) else {
                 continue;
             };
             for mark in &markup.annotations {
@@ -728,6 +787,23 @@ fn snapped_page(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn batched_shortcut_does_not_leave_the_next_click_panning_or_extending() {
+        let mut state = State::default();
+        let mut held = (false, false);
+        for keys in [
+            Modifiers::COMMAND | Modifiers::ALT | Modifiers::SHIFT,
+            Modifiers::empty(),
+        ] {
+            state.modifiers_changed(keys, (false, false), |message| match message {
+                PdfMessage::Shift(shift) => held.0 = shift,
+                PdfMessage::Command(command) => held.1 = command,
+                _ => unreachable!(),
+            });
+            assert_eq!(held, (keys.shift(), keys.command()));
+        }
+    }
 
     #[test]
     fn pages_scroll_by_the_same_whole_pixels() {

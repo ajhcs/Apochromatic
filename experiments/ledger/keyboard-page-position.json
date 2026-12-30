@@ -1,0 +1,8 @@
+{
+  "topic": "keyboard-page-position",
+  "kind": "idea",
+  "text": "At 2720 by 1664, eight Page Downs move the document in 2.8.0 but the counter still shows page one. Track the nearest visible page for each key advance even when the scroll destination is exact.",
+  "at": "2026-12-28T00:52:51.354217+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "parent": "page-key-demand-281"
+}

@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-checks",
+  "kind": "test",
+  "text": "PDF worker tests again; the new test had the wrong page count",
+  "at": "2026-12-28T19:13:31.054860+00:00",
+  "rev": "b5f94cff3d84-dirty",
+  "exit": 101,
+  "elapsed_ms": 18671
+}

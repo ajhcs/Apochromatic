@@ -1,0 +1,9 @@
+{
+  "topic": "slides-walk-281",
+  "kind": "test",
+  "text": "Recheck text cache pixels with the identical build baseline alternatives on two slides",
+  "at": "2026-12-27T23:21:24.947509+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 205
+}

@@ -1,0 +1,9 @@
+{
+  "topic": "integrated-281",
+  "kind": "test",
+  "text": "Capture optimized integrated build and exact Linux link inputs for layout trial",
+  "at": "2026-12-28T00:00:47.515319+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 101,
+  "elapsed_ms": 1547663
+}

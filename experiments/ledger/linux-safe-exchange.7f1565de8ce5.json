@@ -1,0 +1,9 @@
+{
+  "topic": "linux-safe-exchange",
+  "kind": "test",
+  "text": "Independent readback of all timing PDFs and hashes, old controls, per-renderer outcomes, saved drafts, input manifest, memory and Rust totals",
+  "at": "2026-12-29T23:09:10.605011+00:00",
+  "rev": "3fbd4deb20ac",
+  "exit": 0,
+  "elapsed_ms": 840
+}

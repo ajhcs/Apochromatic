@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-in-place-recovery",
+  "kind": "test",
+  "text": "Private copy and first edit latency",
+  "at": "2026-12-28T18:38:46.411973+00:00",
+  "rev": "0d31e6130903",
+  "exit": 0,
+  "elapsed_ms": 6134
+}

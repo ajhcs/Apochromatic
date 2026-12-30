@@ -1,0 +1,12 @@
+{
+  "topic": "pdf-recovery-followup",
+  "kind": "keep",
+  "text": "Corrects the mergerfs count of the result before. All else in it stands.",
+  "at": "2026-12-28T20:45:29.862848+00:00",
+  "rev": "c37430521d3a",
+  "tests": "mergerfs: 35 cases on both renderers, 70 passes. 58 at first; the 12 waiting mark runs stopped on a test hook fault and passed once it was fixed (final-pooled, final-pooled-pending)",
+  "evidence": ".local/claude-281/recovery-followup/REPORT.md",
+  "speed": "unmeasured",
+  "formats": "PDF",
+  "resources": "unmeasured"
+}

@@ -6,6 +6,11 @@ A copy of [scramble-ui](https://github.com/scrambletools/scramble-ui) with this 
 
 The icons are this app's own drawings instead of Material Symbols, so the two icon fonts are gone. `src/icon.rs` holds the drawings as path data and `src/symbol.rs` reads and paints them. `cargo test --bin Apochromatic icon_sheet -- --ignored` draws them all on a sheet.
 
+PDF contents rows in `src/component.rs` keep the regular button and its
+keyboard focus. Their fixed height lets layout skip shaping titles until
+they enter the visible part of the sidebar. The text operation remains
+available even for a title that has never been drawn.
+
 Both the app and scramble-ui enable iced's defaults except
 `linux-theme-detection`, which pulls in zbus 5 through mundy. The app reads
 the initial color scheme and watches for changes in `crates/apochromatic/src/portal.rs` using
@@ -128,6 +133,8 @@ Also for starting quickly, see docs/PREVIEW-PERFORMANCE.md:
 
 For holding less memory, with the copy of cosmic-text below:
 
+- `iced_graphics/src/text/editor.rs` shares the font settings among lines
+  when changing the editor font or highlighting text.
 - `iced_graphics/src/text.rs`: on Windows the installed fonts are listed once
   text needs one. `read_installed` reads them ahead without holding the font
   system, and `FontSystem::installed` is the list with all of them; code that
@@ -146,6 +153,10 @@ none of them.
 
 **Change**, marked `Apochromatic:` in the source:
 
+- `src/attrs.rs`, `src/buffer.rs` and `src/shape.rs` let lines share styles.
+  Editing the spans of one line leaves the others alone.
+- `src/buffer_line.rs` allocates its shape, layout and metadata storage
+  when one of them is needed. Unseen lines in the editor stay small.
 - `src/font/system.rs`: `FontSystem::new_listing_later` starts with the given
   fonts alone. The installed ones are added when text asks for a family, or a
   weight of one, that is not among them. Fonts keep their IDs, so text laid
@@ -174,7 +185,9 @@ eligible for acceleration with `Renderer::want_primary`. The paired
 compositor in `src/fallback.rs` measures software presentation per window.
 One paint of at least 8 ms starts the graphics thread in `src/warming.rs` at
 once while the user scrolls or zooms, which `scramble-ui/src/smooth.rs`
-reports. Without that it takes four consecutive ones with gaps of at most
+reports. A single Page Up or Page Down jumps directly to the destination.
+Only auto-repeat on those keys asks for the one-frame threshold.
+Otherwise it takes four consecutive slow paints with gaps of at most
 80 ms. Frames that change nothing are not counted. A static document, or one
 that is quick to paint, can remain on the CPU indefinitely. The window switches
 once the new renderer holds its pictures. The last user releases the
@@ -199,6 +212,10 @@ continues to support software adapters and unusual device layouts.
 
 The crates.io release with these changes, marked `Apochromatic:` in the source:
 
+- `src/raster.rs` validates decoded RGBA pixels when explicitly allocated and
+  caches them only in windows that draw them. iced sends the allocation to
+  the first open window even when a different window will show the image.
+  An idle window could keep other windows' image previews until its next paint.
 - `src/layer.rs` repaints text at both its previous and current positions
   when the group transform changes. Inserting **Copy marks** before a toolbar
   icon used to put the label's repaint area outside the window.
@@ -217,7 +234,10 @@ The crates.io release with these changes, marked `Apochromatic:` in the source:
   are filled directly. Every upright picture takes the way of `src/blit.rs`,
   whether it asks for whole pixels or not.
 - `src/blit.rs`, `src/raster.rs`: opaque pictures are taken over a row at a
-  time when they are drawn in their own size.
+  time when they are drawn in their own size. For aligned opaque pictures
+  the upright path shares the original RGBA pixels, swapping red and blue
+  as it writes to the window. Transformed pictures still use tiny-skia's
+  premultiplied pixmap.
 - `src/text.rs`: glyphs without a picture, such as spaces, are remembered.
   They were looked up again each time they were drawn, which in the hinted
   fonts of a spreadsheet took most of a frame.

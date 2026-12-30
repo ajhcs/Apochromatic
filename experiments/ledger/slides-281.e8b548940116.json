@@ -1,0 +1,9 @@
+{
+  "topic": "slides-281",
+  "kind": "test",
+  "text": "Decompose all 72 warm launch traces by main, fonts, event loop, settings, window and picture",
+  "at": "2026-12-28T00:05:10.039560+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 64
+}

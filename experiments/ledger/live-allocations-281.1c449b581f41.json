@@ -1,0 +1,9 @@
+{
+  "topic": "live-allocations-281",
+  "kind": "test",
+  "text": "Count retained bytes and objects by stack before closing the 16 quick windows",
+  "at": "2026-12-28T00:44:26.573164+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 3300
+}

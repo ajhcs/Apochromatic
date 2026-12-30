@@ -1,0 +1,8 @@
+{
+  "topic": "search-progress-281",
+  "kind": "idea",
+  "text": "Can filtering unused per-page progress before the PDF window updates reduce CPU while preserving live result navigation, completion and cancellation?",
+  "at": "2026-12-28T00:01:22.862388+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "parent": "search-scan-cache-281"
+}

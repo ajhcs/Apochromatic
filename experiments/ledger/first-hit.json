@@ -1,0 +1,8 @@
+{
+  "topic": "first-hit",
+  "kind": "idea",
+  "text": "The first search result can show only rectangles when a jump to a whole pixel needs no scroll callback. Select its page and request the new visible tiles immediately.",
+  "at": "2026-12-28T01:21:57.846844+00:00",
+  "rev": "d2ae3c74bd03-dirty",
+  "parent": "find-stream-281"
+}

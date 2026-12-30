@@ -1,0 +1,9 @@
+{
+  "topic": "glibc-large-images",
+  "kind": "test",
+  "text": "Inspect differing integrated captures and full pixel differences for every nonidentical frame",
+  "at": "2026-12-28T01:15:20.365233+00:00",
+  "rev": "d2ae3c74bd03-dirty",
+  "exit": 0,
+  "elapsed_ms": 813
+}

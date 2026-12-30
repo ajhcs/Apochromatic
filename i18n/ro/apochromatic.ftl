@@ -56,7 +56,31 @@ markup-notation-circle = Cerc
 markup-notation-box = Chenar
 markup-tool-shapes = Forme
 markup-tool-text-box = Casetă de text
-markup-tool-note = Notă
+markup-tool-note = Comentează
+markup-comments-help = Dă clic pentru fixare, trage pentru a marca o zonă sau selectează întâi textul.
+markup-comments-place = Unde salvezi comentariile?
+markup-comments-local = Fișier local
+markup-comments-local-help = PDF-ul rămâne intact. Redeschide-l aici.
+markup-comments-pdf = În PDF
+markup-comments-pdf-help = Oricine are PDF-ul le poate citi.
+markup-review-failed = Nu se pot folosi comentariile locale. { $error }
+markup-finish-comment = Mai întâi salvează sau anulează comentariul.
+markup-comment-saving = Comentariul încă se salvează. Poți continua să citești. Vei putea edita din nou după finalizare.
+pdf-close-unsaved = Închizi fără să salvezi modificările?
+markup-copy-combined = Copiază marcajele PDF și comentariile locale
+markup-copy-pending = Marcajele s-au schimbat. Încearcă să le copiezi din nou peste câteva clipe.
+markup-review-unsaved = PDF-ul a fost salvat, dar fișierul de comentarii nu a putut fi actualizat. Încearcă din nou înainte de a închide pentru a păstra accesul la comentariile locale.
+markup-retry = Încearcă din nou
+pages-local-copy = Paginile au fost copiate. Comentariile locale rămân asociate PDF-ului original.
+markup-copy-marks = Copiază marcajele
+markup-marks-copied = { $count ->
+    [one] S-a copiat { $count } marcaj
+    [few] S-au copiat { $count } marcaje
+   *[other] S-au copiat { $count } de marcaje
+}
+markup-no-marks = Nu există marcaje de copiat
+markup-marks-failed = Nu s-au putut citi marcajele
+pages-redact-marking = Textul selectat este încă în curs de marcare. Încearcă din nou peste câteva clipe.
 markup-tool-sign = Semnează
 markup-tool-redact = Înnegrește
 markup-apply = Aplică
@@ -104,7 +128,7 @@ markup-kind-redaction = Înnegrire
 markup-kind-shape = Formă
 markup-note-delete = Șterge nota
 markup-note-done = Gata
-markup-note-placeholder = Scrie o notă
+markup-note-placeholder = Adaugă un comentariu…
 markup-notes-empty = Nicio evidențiere sau notă
 markup-notes-empty-hint = Evidențierile, notele și casetele de text apar aici.
 markup-notes-page = Pagina { $page }

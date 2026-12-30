@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-checks",
+  "kind": "test",
+  "text": "Store tests with the only version left kept",
+  "at": "2026-12-28T21:02:50.078305+00:00",
+  "rev": "1fcc301a2291-dirty",
+  "exit": 0,
+  "elapsed_ms": 9214
+}

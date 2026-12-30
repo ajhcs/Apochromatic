@@ -1,0 +1,12 @@
+{
+  "topic": "pdf-write-conflict",
+  "kind": "keep",
+  "text": "An outside version of an open PDF stays, edits go to a copy. After a full overwrite in place they stay in the window only",
+  "at": "2026-12-28T17:03:59.705599+00:00",
+  "rev": "c5c1eebe92b9",
+  "tests": "116/116 desktop runs on both renderers, 1267 workspace, 337 vendor, strict Clippy. Old binary fails all 9 outside-change cases",
+  "evidence": ".local/claude-281/conflict-fix/REPORT.md",
+  "speed": "open 17.2 to 17.0 ms small, 18.6 to 18.7 ms at 210 MB",
+  "formats": "unmeasured",
+  "resources": "peak RSS saving 210 MB 508 to 509 MiB"
+}

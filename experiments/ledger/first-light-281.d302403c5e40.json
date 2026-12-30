@@ -1,0 +1,9 @@
+{
+  "topic": "first-light-281",
+  "kind": "test",
+  "text": "Short runtime socket path rerun of quick-profile locale and migration controls",
+  "at": "2026-12-27T23:20:30.352165+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 15513
+}

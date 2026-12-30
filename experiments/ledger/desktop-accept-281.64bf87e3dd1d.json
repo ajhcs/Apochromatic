@@ -1,0 +1,9 @@
+{
+  "topic": "desktop-accept-281",
+  "kind": "test",
+  "text": "Require the portable copy to detect both known early defects on both desktop backends",
+  "at": "2026-12-28T01:01:57.287691+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 1,
+  "elapsed_ms": 21008
+}

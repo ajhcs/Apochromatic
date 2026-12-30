@@ -1,0 +1,9 @@
+{
+  "topic": "catalog-layout-281",
+  "kind": "test",
+  "text": "Verify error handling and translated windows after catalog changes",
+  "at": "2026-12-27T23:54:27.773091+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 33618
+}

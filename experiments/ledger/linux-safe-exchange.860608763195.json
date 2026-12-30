@@ -1,0 +1,9 @@
+{
+  "topic": "linux-safe-exchange",
+  "kind": "test",
+  "text": "Both Linux mounts after bounded metadata retry, fallback preflight and recovery marker changes",
+  "at": "2026-12-29T21:34:00.937119+00:00",
+  "rev": "cbc8b9ffd160-dirty",
+  "exit": 0,
+  "elapsed_ms": 17160
+}

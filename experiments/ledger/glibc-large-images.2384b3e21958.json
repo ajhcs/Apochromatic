@@ -1,0 +1,9 @@
+{
+  "topic": "glibc-large-images",
+  "kind": "test",
+  "text": "Verify all window counts, swap and frame match totals for the four integrated conditions",
+  "at": "2026-12-28T01:15:21.223714+00:00",
+  "rev": "d2ae3c74bd03-dirty",
+  "exit": 0,
+  "elapsed_ms": 36
+}

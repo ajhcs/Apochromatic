@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-lossless-tiles",
+  "kind": "test",
+  "text": "Use plain Home after Ctrl-Home left the viewport on page 13 CPU",
+  "at": "2026-12-28T00:14:51.854196+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 18373
+}

@@ -1,0 +1,12 @@
+{
+  "topic": "windows-recovery-checks",
+  "kind": "mixed",
+  "text": "On the GPU the notice of a failed save is now and then missing from the picture of the hidden window, though the app has set it. Edits stay pending. Cause unknown",
+  "at": "2026-12-28T21:01:44.123216+00:00",
+  "rev": "ea458c8269b6",
+  "tests": "held-for-reading on the GPU, ea458c8: missing in 3 of 7 runs, then 0 of 14, as 0 of 14 for 4985d3c. With a log added, 1 of 19: refused correctly, notice not dismissed. Another run missed a text earlier",
+  "evidence": "inline",
+  "speed": "unmeasured",
+  "formats": "unmeasured",
+  "resources": "unmeasured"
+}

@@ -1,0 +1,9 @@
+{
+  "topic": "office-xml-281",
+  "kind": "test",
+  "text": "Check every paired opening window against existing captures of the original binary",
+  "at": "2026-12-28T00:05:06.875300+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 2883
+}

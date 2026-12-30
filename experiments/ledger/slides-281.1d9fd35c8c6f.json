@@ -1,0 +1,12 @@
+{
+  "topic": "slides-281",
+  "kind": "keep",
+  "text": "Keep only deferred slide titles with temporary XML reads. This reduces large title scans. On small decks most resident memory belongs to file-backed pages, led by the executable.",
+  "at": "2026-12-28T00:13:04.875567+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "Linux quick a8a1ce1 vs slides-v1, Ryzen 9 9900X software 1060x760. One smaps and heap probe per case and binary. File-backed pages may be shared. Live glibc estimate 11.97 MiB median on v1 overlaps these figures. See README and anon-pair.",
+  "evidence": ".local/lab-281/results/slides/README.md",
+  "speed": "Two warm pairs per file on eight uploads, median visible 54.48 to 50.58 ms and whole 55.60 to 52.20. The 28-slide deck went from 89.10 to 45.75 ms visible and 96.75 to 46.15 ms whole.",
+  "formats": "9/9 decks, 141/141 slides, 9 Contents and 7 Home checks passed against known frames. Both directions showed a sharp frame on each of 236 paced intervals. Malformed middle slide and recovery matched.",
+  "resources": "Separate probe at 1.25 s, eight medians original to v1 MiB. RSS 57.02 to 56.95, anon 19.53 both, executable 30.18 to 30.35, other non-anon 7.89 to 7.87. On 28 slides anon 34.45 to 30.02. CPU for that deck 169 to 137 ms in paired launches."
+}

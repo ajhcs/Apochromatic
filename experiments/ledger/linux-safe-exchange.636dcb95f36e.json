@@ -1,0 +1,9 @@
+{
+  "topic": "linux-safe-exchange",
+  "kind": "test",
+  "text": "Repeat alternating CPU save measurements on final code. Two embedded comments per launch on synthetic 12 and 100 page PDFs, 4 per size per build",
+  "at": "2026-12-29T22:38:27.280937+00:00",
+  "rev": "3fbd4deb20ac",
+  "exit": 0,
+  "elapsed_ms": 172296
+}

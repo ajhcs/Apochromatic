@@ -1,0 +1,9 @@
+{
+  "topic": "linux-safe-exchange",
+  "kind": "test",
+  "text": "Check exchange and no-replace behavior with temporary siblings on ext4 and mergerfs",
+  "at": "2026-12-29T21:22:31.976052+00:00",
+  "rev": "cbc8b9ffd160",
+  "exit": 0,
+  "elapsed_ms": 31
+}

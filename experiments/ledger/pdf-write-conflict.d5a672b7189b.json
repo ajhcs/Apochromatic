@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-write-conflict",
+  "kind": "test",
+  "text": "Release build conflict-lto",
+  "at": "2026-12-28T16:17:47.290942+00:00",
+  "rev": "eeb58d9b04a2",
+  "exit": 0,
+  "elapsed_ms": 259246
+}

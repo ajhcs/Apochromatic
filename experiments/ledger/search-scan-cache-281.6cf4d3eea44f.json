@@ -1,0 +1,9 @@
+{
+  "topic": "search-scan-cache-281",
+  "kind": "test",
+  "text": "post-build helper syntax and installed candidate hashes",
+  "at": "2026-12-27T23:54:08.183445+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 294
+}

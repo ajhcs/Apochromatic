@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-in-place-recovery",
+  "kind": "test",
+  "text": "Drawing as the last edit and simulated lack of space above the renderer's memory, inplace-1",
+  "at": "2026-12-28T17:44:34.064574+00:00",
+  "rev": "015e30fe1b5d-dirty",
+  "exit": 0,
+  "elapsed_ms": 85616
+}

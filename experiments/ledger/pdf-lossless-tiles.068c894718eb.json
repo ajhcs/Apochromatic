@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-lossless-tiles",
+  "kind": "test",
+  "text": "Original-depth packed tiles, Unicode x600, heap trim and zoom",
+  "at": "2026-12-27T23:53:49.180075+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 79367
+}

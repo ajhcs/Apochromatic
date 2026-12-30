@@ -1,0 +1,9 @@
+{
+  "topic": "borrow-opaque",
+  "kind": "test",
+  "text": "Paired 15-file launch, memory and full-window pixel checks with the combined candidate",
+  "at": "2026-12-27T23:51:12.658065+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 281578
+}

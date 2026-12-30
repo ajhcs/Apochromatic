@@ -1,0 +1,9 @@
+{
+  "topic": "memory-arenas",
+  "kind": "test",
+  "text": "Threshold sweep 4096 KiB over five mixed close cycles with final heap trim",
+  "at": "2026-12-27T23:15:30.538382+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 11014
+}

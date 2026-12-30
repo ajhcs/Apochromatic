@@ -1,0 +1,12 @@
+{
+  "topic": "comment-locales",
+  "kind": "keep",
+  "text": "Added essential copy, retry, local review recovery and copied-page messages. The page notice says local comments stay linked to the original. This patch also translates the short Copy marks command.",
+  "at": "2026-12-27T23:48:19.378455+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "Checked key scope, UTF-8 text direction, expected PDF references, glyphs and patch applicability. Largest 14 px Pango estimate 353 px for combined copy, 142 px for short copy and 114 px for Retry. No native or in-app review in this check.",
+  "evidence": "inline",
+  "speed": "App timing delegated to the combined build.",
+  "formats": "216 additions across 36 packs with identical keys. No file format changes.",
+  "resources": "Additional 21,678 UTF-8 bytes, bringing the 36 catalog deltas to 50,643 bytes. Process RSS and CPU unmeasured separately."
+}

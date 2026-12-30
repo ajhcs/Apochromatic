@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use apochromatic_pdf::engine::Bitmap;
+use apochromatic_pdf::worker::PageOutcome;
 use iced::Task;
 
 use super::{Message, PdfWindow, State};
@@ -15,11 +16,12 @@ use crate::pdf::viewer::PdfMessage;
 use crate::pdf::viewer::editing::{EditMessage, Outgoing};
 
 /// Pages this window is dragging out, until the drag ends.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OutgoingPages {
     pages: Vec<usize>,
-    /// Dropped back on this window, which moved or copied them itself.
-    handled: bool,
+    /// The exact revision from which these pages were extracted.
+    generation: u64,
+    pub(super) local: bool,
 }
 
 impl PdfWindow {
@@ -91,13 +93,15 @@ impl PdfWindow {
                     if to_pages { gap } else { None }.unwrap_or_else(|| viewer.insertion_point());
                 // Pages of this window, dragged out and back: moved or
                 // copied here.
-                if let Some(outgoing) = self.outgoing_pages.as_mut() {
-                    outgoing.handled = true;
-                    if action == Action::Move {
-                        let pages = outgoing.pages.clone();
-                        let task = viewer.move_pages(&pages, gap);
-                        return (self.viewer_task(task), Vec::new());
+                if let Some(outgoing) = self.outgoing_pages.take()
+                    && action == Action::Move
+                {
+                    if outgoing.generation != self.save_generation {
+                        self.notice = Some(crate::fl!("image-mark-up-wait"));
+                        return (Task::none(), Vec::new());
                     }
+                    let task = viewer.move_pages(&outgoing.pages, gap);
+                    return (self.viewer_task(task), Vec::new());
                 }
                 let task = viewer.insert_document(gap, bytes);
                 (self.viewer_task(task), Vec::new())
@@ -359,6 +363,7 @@ impl PdfWindow {
     pub(super) fn pages_drag_ready(
         &mut self,
         pages: Vec<usize>,
+        generation: u64,
         result: Result<Vec<u8>, String>,
     ) -> Task<Message> {
         let bytes = match result {
@@ -371,6 +376,13 @@ impl PdfWindow {
         let State::Ready(viewer) = &self.state else {
             return Task::none();
         };
+        if self.save_generation != generation || viewer.edit.awaiting_changes() {
+            self.notice = Some(crate::fl!("image-mark-up-wait"));
+            return Task::none();
+        }
+        let local = pages
+            .iter()
+            .any(|page| viewer.edit.comments.pages.contains_key(page));
         let stem = self
             .path
             .file_stem()
@@ -404,7 +416,8 @@ impl PdfWindow {
         if self.start_drag(data, icon, !self.read_only) {
             self.outgoing_pages = Some(OutgoingPages {
                 pages,
-                handled: false,
+                generation,
+                local,
             });
         }
         Task::none()
@@ -431,18 +444,92 @@ impl PdfWindow {
         std::mem::take(&mut self.drag_started)
     }
 
-    /// A drag this window started ended. Pages moved to another window or
-    /// app are removed here.
+    /// An internal move takes ownership before the desktop ends the drag.
+    pub fn take_pages(&mut self) -> Option<OutgoingPages> {
+        self.outgoing_pages.take()
+    }
+
+    /// Only an external move still has pages for SourceEnded to remove.
     pub fn drag_ended(&mut self, action: Option<Action>) -> Task<Message> {
-        let Some(outgoing) = self.outgoing_pages.take() else {
+        let Some(outgoing) = self.take_pages() else {
             return Task::none();
         };
-        if action != Some(Action::Move) || outgoing.handled || self.read_only {
+        if action == Some(Action::Move) {
+            self.remove_moved_pages(outgoing)
+        } else {
+            Task::none()
+        }
+    }
+
+    /// Preserve the source when a drop is refused, the worker rejects the
+    /// insertion, or only some of the intended pages were inserted.
+    pub fn accept_move(
+        &mut self,
+        x: f32,
+        y: f32,
+        dropped: Dropped,
+        to_panel: bool,
+        source: iced::window::Id,
+        pages: OutgoingPages,
+    ) -> Task<Message> {
+        let (task, _) = self.drop_in(x, y, dropped, Action::Copy, to_panel);
+        task.map(move |message| match message {
+            Message::Viewer(reply) if matches!(
+                &reply,
+                PdfMessage::Restructured(_, Ok(result))
+                    if matches!(result.outcome, PageOutcome::Inserted { count, .. } if count == pages.pages.len())
+            ) => Message::MoveInserted(source, pages.clone(), Box::new(reply)),
+            other => other,
+        })
+    }
+
+    /// Write the accepted insertion now. A later, unrelated successful
+    /// autosave cannot authorize this move if this particular write failed.
+    pub(super) fn save_move(
+        &mut self,
+        source: iced::window::Id,
+        pages: OutgoingPages,
+        reply: PdfMessage,
+    ) -> Task<Message> {
+        let update = self.viewer_update(reply);
+        let Some(save) = self.flush() else {
+            return update;
+        };
+        let finish = save.map(move |message| match message {
+            Message::Saved(generation, Ok(())) => {
+                Message::MoveSaved(source, pages.clone(), generation)
+            }
+            other => other,
+        });
+        Task::batch([update, finish])
+    }
+
+    /// A local review is not part of the PDF transfer. Leave its original
+    /// pages intact. Also never delete pages by index after another edit.
+    pub fn remove_moved_pages(&mut self, outgoing: OutgoingPages) -> Task<Message> {
+        if self.read_only {
             return Task::none();
         }
         let State::Ready(viewer) = &mut self.state else {
             return Task::none();
         };
+        if outgoing.local
+            || outgoing
+                .pages
+                .iter()
+                .any(|page| viewer.edit.comments.pages.contains_key(page))
+        {
+            self.notice = Some(crate::fl!("pages-local-copy"));
+            return Task::none();
+        }
+        if self.save_generation != outgoing.generation
+            || viewer.edit.awaiting_changes()
+            || viewer.edit.text.is_some()
+            || viewer.edit.field.is_some()
+        {
+            self.notice = Some(crate::fl!("pages-copied", count = outgoing.pages.len()));
+            return Task::none();
+        }
         viewer.selected_pages = outgoing.pages.into_iter().collect();
         let task = viewer.remove_pages();
         self.viewer_task(task)
@@ -472,5 +559,209 @@ fn dropped_files(dropped: Dropped) -> Vec<PathBuf> {
     match dropped {
         Dropped::Files(paths) => paths,
         _ => Vec::new(),
+    }
+}
+
+#[cfg(test)]
+mod page_moves {
+    use super::*;
+    use crate::pdf::viewer::editing::Destination;
+    use crate::pdf::window::Effect;
+    use apochromatic_pdf::annotation::{Annotation, Kind};
+    use apochromatic_pdf::engine::Engine;
+    use apochromatic_pdf::geometry::{Rect, Size};
+    use apochromatic_pdf::mupdf_engine::MupdfEngine;
+    use iced::futures::{StreamExt, executor::block_on};
+    use iced::widget::text_editor;
+    use iced::window::Id;
+
+    // Only drive the actual worker replies involved in the move. No window,
+    // native drag, user PDF, clipboard, or version history is needed.
+    fn reply(task: Task<Message>) -> Message {
+        let mut messages = iced_runtime::task::into_stream(task).expect("worker task");
+        block_on(async {
+            while let Some(action) = messages.next().await {
+                if let iced_runtime::Action::Output(message) = action
+                    && matches!(
+                        message,
+                        Message::Opened(..)
+                            | Message::Viewer(PdfMessage::Restructured(..))
+                            | Message::MoveInserted(..)
+                            | Message::MoveSaved(..)
+                            | Message::Saved(..)
+                    )
+                {
+                    return message;
+                }
+            }
+            panic!("no worker reply")
+        })
+    }
+
+    fn document(folder: &tempfile::TempDir, name: &str) -> PdfWindow {
+        let path = folder.path().join(name);
+        let mut pdf = apochromatic_pdf::PictureDocument::new();
+        let image = Bitmap {
+            width: 1,
+            height: 1,
+            pixels: vec![90, 0, 0, 255],
+        };
+        for width in [120., 240.] {
+            pdf.add(
+                &image,
+                Size::new(width, 320.),
+                Rect::new(0., 0., width, 320.),
+            )
+            .unwrap();
+        }
+        std::fs::write(&path, pdf.finish().unwrap()).unwrap();
+        let (mut window, open) = PdfWindow::open(path);
+        let _ = window.update(reply(open));
+        window.original_kept = true;
+        assert_eq!(window.viewer().unwrap().page_count(), 2);
+        window
+    }
+
+    fn begin(window: &mut PdfWindow, local: bool) -> Dropped {
+        let viewer = window.viewer_mut().unwrap();
+        if local {
+            let mut note = Annotation::new("a".to_owned(), Kind::Note, Rect::new(1., 2., 25., 26.));
+            note.contents = "private".to_owned();
+            viewer.edit.comments.pages.insert(0, vec![note]);
+        }
+        let pages = vec![0];
+        let bytes = block_on(viewer.handle.extract(pages.clone()))
+            .unwrap()
+            .unwrap();
+        window.outgoing_pages = Some(OutgoingPages {
+            pages,
+            generation: window.save_generation,
+            local,
+        });
+        Dropped::Pages(Arc::new(bytes))
+    }
+
+    #[test]
+    fn only_a_saved_insertion_can_remove_pages_from_the_source() {
+        for local in [false, true] {
+            let dir = tempfile::tempdir().unwrap();
+            let mut source = document(&dir, "from.pdf");
+            let mut target = document(&dir, "to.pdf");
+            let id = Id::unique();
+            let bytes = begin(&mut source, local);
+            let pages = source.take_pages().unwrap();
+            let insert = target.accept_move(0., 0., bytes, true, id, pages);
+            // The desktop can finish before the very first worker reply.
+            assert_eq!(source.drag_ended(Some(Action::Move)).units(), 0);
+            assert!(!source.viewer().unwrap().edit.awaiting_changes());
+            let write = target.update(reply(insert));
+            assert!(target.take_effects().is_empty());
+            let _ = target.update(reply(write));
+            let saved = MupdfEngine.open(&target.path).unwrap();
+            assert_eq!(saved.page_count().unwrap(), 3);
+            assert!(saved.annotations(2).unwrap().is_empty());
+            let [Effect::PagesMoved(origin, moved)] = &target.take_effects()[..] else {
+                panic!("missing receipt");
+            };
+            assert_eq!(*origin, id);
+            let removal = source.remove_moved_pages(moved.clone());
+            if local {
+                assert_eq!(removal.units(), 0);
+                assert!(
+                    source
+                        .viewer()
+                        .unwrap()
+                        .edit
+                        .comments
+                        .pages
+                        .contains_key(&0)
+                );
+                assert!(source.notice.is_some() && target.notice.is_some());
+                assert_eq!(source.viewer().unwrap().page_count(), 2);
+            } else {
+                let _ = source.update(reply(removal));
+                let saved = reply(source.flush().unwrap());
+                let _ = source.update(saved);
+                let original = MupdfEngine.open(&source.path).unwrap();
+                assert_eq!(original.page_count().unwrap(), 1);
+                assert_eq!(original.page_size(0).unwrap().width, 240.);
+            }
+        }
+    }
+
+    #[test]
+    fn refused_insert_and_failed_write_never_authorize_deletion() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut source = document(&dir, "from.pdf");
+        let mut target = document(&dir, "to.pdf");
+        let id = Id::unique();
+        target.viewer_mut().unwrap().edit.area = Some((0, Rect::new(1., 2., 50., 50.)));
+        for message in [
+            EditMessage::SetTool(crate::pdf::markup::Tool::Comment),
+            EditMessage::ChooseDestination(Some(Destination::Pdf)),
+            EditMessage::TextAction(text_editor::Action::Edit(text_editor::Edit::Insert('X'))),
+        ] {
+            let _ = target.update(Message::Edit(message));
+        }
+        let dropped = begin(&mut source, false);
+        let pages = source.take_pages().unwrap();
+        let _ = target.accept_move(0., 0., dropped, true, id, pages);
+        assert!(target.viewer().unwrap().edit.has_draft());
+        assert!(!target.viewer().unwrap().edit.awaiting_changes());
+        assert_eq!(source.drag_ended(Some(Action::Move)).units(), 0);
+        assert!(target.take_effects().is_empty());
+        let _ = target.update(Message::Edit(EditMessage::CancelText));
+        let _ = begin(&mut source, false);
+        let pages = source.take_pages().unwrap();
+        let broken = Dropped::Pages(Arc::new(b"bad PDF".to_vec()));
+        let failure = reply(target.accept_move(0., 0., broken, true, id, pages));
+        assert!(matches!(
+            failure,
+            Message::Viewer(PdfMessage::Restructured(_, Err(_)))
+        ));
+        let _ = target.update(failure);
+        assert!(target.take_effects().is_empty());
+        assert_eq!(source.drag_ended(Some(Action::Move)).units(), 0);
+        let dropped = begin(&mut source, false);
+        let pages = source.take_pages().unwrap();
+        let insert = target.accept_move(0., 0., dropped, true, id, pages);
+        target.path = dir.path().join("absent/to.pdf");
+        let write = target.update(reply(insert));
+        let failed = reply(write);
+        assert!(matches!(failed, Message::Saved(_, Err(_))));
+        let _ = target.update(failed);
+        assert!(target.take_effects().is_empty());
+        assert_eq!(source.drag_ended(Some(Action::Move)).units(), 0);
+        assert!(!source.viewer().unwrap().edit.awaiting_changes());
+    }
+
+    #[test]
+    fn a_returning_drag_reorders_once_with_its_local_comment() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut window = document(&dir, "from.pdf");
+        let dropped = begin(&mut window, true);
+        let (reorder, _) = window.drop_in(0., 0., dropped, Action::Move, true);
+        assert_eq!(window.drag_ended(Some(Action::Move)).units(), 0);
+        let _ = window.update(reply(reorder));
+        let viewer = window.viewer().unwrap();
+        assert_eq!(viewer.page_count(), 2);
+        assert_eq!(viewer.info.page_sizes[1].width, 120.);
+        assert_eq!(viewer.edit.comments.pages[&1][0].contents, "private");
+        assert_eq!(viewer.edit.history.changes(), 1);
+    }
+
+    #[test]
+    fn stale_source_indices_are_never_deleted_and_external_moves_still_work() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut window = document(&dir, "from.pdf");
+        let _ = begin(&mut window, false);
+        window.save_generation += 1;
+        assert_eq!(window.drag_ended(Some(Action::Move)).units(), 0);
+        let _ = begin(&mut window, false);
+        assert_eq!(window.drag_ended(Some(Action::Copy)).units(), 0);
+        let _ = begin(&mut window, false);
+        let moved = window.drag_ended(Some(Action::Move));
+        let _ = window.update(reply(moved));
+        assert_eq!(window.viewer().unwrap().page_count(), 1);
     }
 }

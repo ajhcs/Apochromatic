@@ -1,0 +1,9 @@
+{
+  "topic": "integrated-281",
+  "kind": "test",
+  "text": "Validate launch and pixel sampler on original desktop and development builds",
+  "at": "2026-12-27T23:32:57.536311+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 1,
+  "elapsed_ms": 142
+}

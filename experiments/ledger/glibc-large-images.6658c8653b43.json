@@ -1,0 +1,9 @@
+{
+  "topic": "glibc-large-images",
+  "kind": "test",
+  "text": "Independent Unicode screenshot, swap and page milestone equality for five allocator configurations",
+  "at": "2026-12-27T23:27:10.449216+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 32
+}

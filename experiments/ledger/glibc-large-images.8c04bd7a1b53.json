@@ -1,0 +1,9 @@
+{
+  "topic": "glibc-large-images",
+  "kind": "test",
+  "text": "Quick candidate 1 MiB threshold and coalesced trim using source changes",
+  "at": "2026-12-27T23:52:46.834077+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 10997
+}

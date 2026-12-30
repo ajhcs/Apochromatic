@@ -1,0 +1,12 @@
+{
+  "topic": "memory-arenas",
+  "kind": "mixed",
+  "text": "Two kinds of retention. Only JPEG accumulated live bytes per close. Redrawing the first PDF window released them. Fixing the glibc mmap threshold lowered freed heap retention. Trimming alone and arena limits left substantial RSS.",
+  "at": "2026-12-27T23:19:21.916614+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "Ryzen 9900X, installed 2.8.0, process-only mallinfo2 and trim probe. Three opens per file, five per mixed condition, one 600-key read at 100 ms intervals. Each candidate ran once per condition. No system policy changed.",
+  "evidence": ".local/lab-281/results/memory/README.md",
+  "speed": "Linux warm files, fresh viewer. First PDF 51.7 to 38.6 ms with 128 KiB. Six windows mapped in median 8.2 vs 8.6 ms. Single probes during other work, no speed claim.",
+  "formats": "Mixed PDF, PPTX, TXT, JPEG, CSV group each opened and closed with a PDF left idle. Separate 600 Page Down Unicode PDF final screenshots matched. Linux CPU renderer under Xvfb.",
+  "resources": "After 5 groups 300.8 MiB RSS, 61.9 allocated and 209.8 free in glibc arenas. Trim left 249.0. Fixed 128 KiB left 127.7 before trim. CPU 3.10 vs 3.43 s. Three 8K JPEG closes added 29.8 MiB allocated. Other formats each added under 1.5."
+}

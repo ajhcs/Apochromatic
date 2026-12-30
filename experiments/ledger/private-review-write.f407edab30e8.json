@@ -1,0 +1,12 @@
+{
+  "topic": "private-review-write",
+  "kind": "keep",
+  "text": "Create private local review and lock files with user-only Unix permissions even during atomic replacement. Ordinary document permissions still follow existing policy.",
+  "at": "2026-12-28T01:24:01.873295+00:00",
+  "rev": "d2ae3c74bd03-dirty",
+  "tests": "Workspace passes including Unix directory, file, lock and rewrite modes and normal atomic file tests. New paths are cleaned up only after successful exclusive creation.",
+  "evidence": "inline",
+  "speed": "No review written at launch.",
+  "formats": "Reopen test covers private notes and replacement of an older broadly readable review on Unix.",
+  "resources": "No extra file copy. Isolated process cost unmeasured."
+}

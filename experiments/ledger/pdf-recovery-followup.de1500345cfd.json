@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-recovery-followup",
+  "kind": "test",
+  "text": "flake: review lock test without unlock, must fail",
+  "at": "2026-12-28T19:09:45.239368+00:00",
+  "rev": "40e1f4366b88",
+  "exit": 101,
+  "elapsed_ms": 11305
+}

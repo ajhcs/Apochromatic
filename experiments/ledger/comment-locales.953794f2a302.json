@@ -1,0 +1,9 @@
+{
+  "topic": "comment-locales",
+  "kind": "test",
+  "text": "Recheck separate four-notice patch after Hebrew CLDR adjustment",
+  "at": "2026-12-27T23:49:55.693448+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 6
+}

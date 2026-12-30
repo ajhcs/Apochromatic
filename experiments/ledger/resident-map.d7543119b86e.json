@@ -1,0 +1,12 @@
+{
+  "topic": "resident-map",
+  "kind": "mixed",
+  "text": "The installed app maps more executable pages than the target median. Reduce fixed code and graphics storage as well as per-document caches.",
+  "at": "2026-12-27T23:09:15.514817+00:00",
+  "rev": "a8a1ce1239a8",
+  "tests": "2.8.0 installed Linux binary, one classification run each. Xvfb, Tiny Skia. /proc child smaps after 1.25 to 4 s depending on file.",
+  "evidence": ".local/lab-281/results/resident/installed-smaps/runs.jsonl",
+  "speed": "Profiling only. First frame 32 ms with no file, opening cost under concurrent probes is not comparable.",
+  "formats": "Captured 15/15 representative files plus PDF, JPEG, XLSX and welcome. X11 1060 x 760 for files.",
+  "resources": "Median RSS 54.06 MiB. Medians by component: executable-backed 26.14, libs 4.54, X11 buffer 3.07, fonts 0.18, anonymous and heap 17.51 MiB. CPU recorded per launch."
+}

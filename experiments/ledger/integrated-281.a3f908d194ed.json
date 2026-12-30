@@ -1,0 +1,9 @@
+{
+  "topic": "integrated-281",
+  "kind": "test",
+  "text": "Verify the 15 originals and the unchanged 29 working documents at handoff",
+  "at": "2026-12-28T01:30:17.105819+00:00",
+  "rev": "b3136054a424-dirty",
+  "exit": 0,
+  "elapsed_ms": 2784
+}

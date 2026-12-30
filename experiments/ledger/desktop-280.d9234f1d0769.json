@@ -1,0 +1,9 @@
+{
+  "topic": "desktop-280",
+  "kind": "test",
+  "text": "Same-renderer opening control with six files three pairs",
+  "at": "2026-12-27T22:38:21.176366+00:00",
+  "rev": "a8a1ce1239a8",
+  "exit": 0,
+  "elapsed_ms": 51004
+}

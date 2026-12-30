@@ -57,7 +57,34 @@ markup-notation-circle = دائرة
 markup-notation-box = إطار
 markup-tool-shapes = الأشكال
 markup-tool-text-box = مربع نص
-markup-tool-note = ملاحظة
+markup-tool-note = تعليق
+markup-comments-help = انقر لتثبيت تعليق، أو اسحب لتحديد منطقة، أو حدّد النص أولًا.
+markup-comments-place = أين تُحفظ التعليقات؟
+markup-comments-local = ملف محلي
+markup-comments-local-help = يبقى ملف PDF كما هو. افتحه مجددًا هنا.
+markup-comments-pdf = داخل ملف PDF
+markup-comments-pdf-help = كل من لديه ملف PDF يمكنه قراءتها.
+markup-review-failed = تعذّر استخدام التعليقات المحلية. { $error }
+markup-finish-comment = احفظ تعليقك أولًا أو ألغِه.
+markup-comment-saving = ما زال حفظ تعليقك جاريًا. يمكنك متابعة القراءة، وسيعود التعديل متاحًا عند انتهاء الحفظ.
+pdf-close-unsaved = هل تريد الإغلاق دون حفظ التغييرات؟
+markup-copy-combined = نسخ علامات ملف PDF والتعليقات المحلية
+markup-copy-pending = تغيّرت العلامات. حاول نسخها مجددًا بعد قليل.
+markup-review-unsaved = حُفظ ملف PDF وتعذّر تحديث ملف التعليقات. حاول مجددًا قبل الإغلاق لتبقى تعليقاتك المحلية متاحة.
+markup-retry = إعادة المحاولة
+pages-local-copy = نُسخت الصفحات. تبقى تعليقاتها المحلية مرتبطة بملف PDF الأصلي.
+markup-copy-marks = نسخ العلامات
+markup-marks-copied = { $count ->
+    [zero] لم تُنسخ أي علامة
+    [one] نُسخت علامة واحدة
+    [two] نُسخت علامتان
+    [few] نُسخت { $count } علامات
+    [many] نُسخت { $count } علامة
+   *[other] نُسخت { $count } علامة
+}
+markup-no-marks = لا توجد علامات لنسخها
+markup-marks-failed = تعذّرت قراءة العلامات
+pages-redact-marking = لا يزال وضع العلامات على النص المحدّد جاريًا. حاول مجددًا بعد قليل.
 # Opens the menu of saved signatures (a verb).
 markup-tool-sign = توقيع
 # A verb: the tool that marks areas to black out.
@@ -116,7 +143,7 @@ markup-kind-shape = شكل
 # Tooltips on a note being edited.
 markup-note-delete = حذف الملاحظة
 markup-note-done = تم
-markup-note-placeholder = اكتب ملاحظة
+markup-note-placeholder = أضف تعليقًا…
 markup-notes-empty = لا توجد تمييزات أو ملاحظات
 markup-notes-empty-hint = تظهر هنا التمييزات والملاحظات ومربعات النص.
 # Above each entry in the notes sidebar; $page is the page's label, such as 3 or iv.

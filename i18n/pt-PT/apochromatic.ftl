@@ -57,7 +57,31 @@ markup-notation-circle = Círculo
 markup-notation-box = Moldura
 markup-tool-shapes = Formas
 markup-tool-text-box = Caixa de texto
-markup-tool-note = Nota
+markup-tool-note = Comentar
+markup-comments-help = Clique para afixar, arraste para delimitar uma área ou selecione primeiro o texto.
+markup-comments-place = Onde guardar os comentários?
+markup-comments-local = Ficheiro local
+markup-comments-local-help = O PDF não muda. Volte a abri-lo aqui.
+markup-comments-pdf = No PDF
+markup-comments-pdf-help = Quem tiver o PDF pode lê-los.
+markup-review-failed = Não foi possível usar os comentários locais. { $error }
+markup-finish-comment = Primeiro, guarde ou cancele o seu comentário.
+markup-comment-saving = O seu comentário ainda está a ser guardado. Pode continuar a ler. Poderá voltar a editar quando terminar.
+pdf-close-unsaved = Fechar sem guardar as alterações?
+markup-copy-combined = Copiar marcações do PDF e comentários locais
+markup-copy-pending = As marcações mudaram. Tente copiá-las de novo dentro de momentos.
+markup-review-unsaved = O PDF foi guardado, mas não foi possível atualizar o ficheiro de comentários. Tente novamente antes de fechar para manter o acesso aos seus comentários locais.
+markup-retry = Tentar novamente
+pages-local-copy = Páginas copiadas. Os comentários locais continuam associados ao PDF original.
+markup-copy-marks = Copiar marcações
+markup-marks-copied = { $count ->
+    [one] { $count } marcação copiada
+    [many] { $count } marcações copiadas
+   *[other] { $count } marcações copiadas
+}
+markup-no-marks = Não há marcações para copiar
+markup-marks-failed = Não foi possível ler as marcações
+pages-redact-marking = O texto selecionado ainda está a ser marcado. Tente novamente dentro de momentos.
 markup-tool-sign = Assinar
 markup-tool-redact = Rasurar
 markup-apply = Aplicar
@@ -105,7 +129,7 @@ markup-kind-redaction = Rasura
 markup-kind-shape = Forma
 markup-note-delete = Eliminar nota
 markup-note-done = Concluído
-markup-note-placeholder = Escreva uma nota
+markup-note-placeholder = Adicione um comentário…
 markup-notes-empty = Sem realces nem notas
 markup-notes-empty-hint = Os realces, as notas e as caixas de texto aparecem aqui.
 markup-notes-page = Página { $page }

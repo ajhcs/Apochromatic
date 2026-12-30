@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-ui",
+  "kind": "test",
+  "text": "Final release build, hidden desktop, both renderers, 8 rounds",
+  "at": "2026-12-28T21:28:02.505033+00:00",
+  "rev": "11075c10a798",
+  "exit": 0,
+  "elapsed_ms": 434199
+}

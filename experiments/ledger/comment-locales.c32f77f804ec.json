@@ -1,0 +1,9 @@
+{
+  "topic": "comment-locales",
+  "kind": "test",
+  "text": "Check new More label, Retry and Copy marks widths and glyphs using explicit fallback fonts",
+  "at": "2026-12-27T23:47:54.194202+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 108
+}

@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-in-place-recovery",
+  "kind": "test",
+  "text": "Focused store, worker and window tests, private base",
+  "at": "2026-12-28T17:20:29.352919+00:00",
+  "rev": "1c4392755925-dirty",
+  "exit": 101,
+  "elapsed_ms": 2767
+}

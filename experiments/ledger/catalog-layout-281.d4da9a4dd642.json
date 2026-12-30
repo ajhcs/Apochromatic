@@ -1,0 +1,9 @@
+{
+  "topic": "catalog-layout-281",
+  "kind": "test",
+  "text": "Repeat six file launch scenarios in private display with build CPU recorded to avoid blocking the shared queue",
+  "at": "2026-12-27T23:59:01.050740+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 14626
+}

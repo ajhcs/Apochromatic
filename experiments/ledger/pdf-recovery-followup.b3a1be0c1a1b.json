@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-recovery-followup",
+  "kind": "test",
+  "text": "Typing and Ctrl+Enter reach a stalled window together, inplace-lto3",
+  "at": "2026-12-28T19:25:58.726874+00:00",
+  "rev": "40e1f4366b88",
+  "exit": 1,
+  "elapsed_ms": 22714
+}

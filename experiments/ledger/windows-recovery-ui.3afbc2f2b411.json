@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-ui",
+  "kind": "test",
+  "text": "Staged file fixes, release build, hidden, crash case alone, 36 rounds a renderer",
+  "at": "2026-12-29T01:10:29.335530+00:00",
+  "rev": "d1ead0c7e2be",
+  "exit": 0,
+  "elapsed_ms": 509734
+}

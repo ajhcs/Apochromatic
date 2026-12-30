@@ -1,0 +1,12 @@
+{
+  "topic": "slides-281",
+  "kind": "failed",
+  "text": "Two control checks needed correction. An earlier same-build comparison flagged two variable slide images. The navigation test sampled the query instead of the counter, which appeared at x=861.",
+  "at": "2026-12-27T23:29:01.798488+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "Xvfb Linux, stock quick base. Retain both failed checks and rerun the counter with the corrected bounds. See slides-walk-281 for six baseline variations.",
+  "evidence": ".local/lab-281/results/slides/actions-base/",
+  "speed": "No timing inference from the two failed controls.",
+  "formats": "The captured baseline did show 2 of 70 after Next, and the changed page was correct. The two variable slides separately reproduced in unchanged builds.",
+  "resources": "Peak sample while searching 84.4 MiB. See slides-walk-281 for the idle memory controls."
+}

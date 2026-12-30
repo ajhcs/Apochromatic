@@ -6,17 +6,35 @@
 //! other languages fall back to it for keys they lack. Adding a language
 //! is adding its folder; no code changes.
 
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::sync::{LazyLock, Mutex, PoisonError, RwLock};
 
 use i18n_embed::fluent::{FluentLanguageLoader, fluent_language_loader};
 use i18n_embed::unic_langid::{CharacterDirection, LanguageIdentifier};
-use i18n_embed::{DesktopLanguageRequester, LanguageLoader};
-use rust_embed::RustEmbed;
+use i18n_embed::{DesktopLanguageRequester, I18nAssets, LanguageLoader};
 
-#[derive(RustEmbed)]
-#[folder = "../../i18n/"]
 struct Localizations;
+
+/// The index is separate from the catalog bytes so listing languages
+/// does not page in the text of every one of them.
+const CATALOGS: &[(&str, std::ops::Range<usize>)] =
+    include!(concat!(env!("OUT_DIR"), "/translations.rs"));
+
+impl I18nAssets for Localizations {
+    fn filenames_iter(&self) -> Box<dyn Iterator<Item = String> + '_> {
+        Box::new(CATALOGS.iter().map(|(name, _)| (*name).to_owned()))
+    }
+
+    fn get_files(&self, path: &str) -> Vec<Cow<'_, [u8]>> {
+        let data = include_bytes!(concat!(env!("OUT_DIR"), "/translations.ftl"));
+        let path = path.replace('\\', "/");
+        match CATALOGS.binary_search_by_key(&path.as_str(), |(name, _)| *name) {
+            Ok(at) => vec![Cow::Borrowed(&data[CATALOGS[at].1.clone()])],
+            Err(_) => Vec::new(),
+        }
+    }
+}
 
 /// The loaded text, in the first language the user asks for that Apochromatic
 /// has, else English.
@@ -200,6 +218,10 @@ impl Describe for apochromatic_pdf::engine::Error {
             Error::CropOutsidePage => crate::fl!("error-pdf-crop-outside"),
             Error::Closed => crate::fl!("error-pdf-closed"),
             Error::SavedUnreadable => crate::fl!("error-pdf-saved-unreadable"),
+            Error::Overwritten => crate::fl!("error-pdf-overwritten"),
+            Error::Unprotected(detail) => {
+                crate::fl!("error-pdf-unprotected", detail = detail.as_str())
+            }
         }
     }
 }
@@ -360,6 +382,30 @@ mod tests {
     }
 
     #[test]
+    fn bundled_catalogs_match_every_translation_byte_for_byte() {
+        let mut names: Vec<_> = languages()
+            .into_iter()
+            .map(|tag| format!("{tag}/apochromatic.ftl"))
+            .collect();
+        names.sort();
+        assert_eq!(Localizations.filenames_iter().collect::<Vec<_>>(), names);
+        assert!(
+            Localizations
+                .get_files("unknown/apochromatic.ftl")
+                .is_empty()
+        );
+        for name in names {
+            let source = std::fs::read(root().join(&name)).unwrap();
+            let windows = name.replace('/', "\\");
+            for key in [&name, &windows] {
+                let files = Localizations.get_files(key);
+                assert_eq!(files.len(), 1, "{key}");
+                assert_eq!(files[0].as_ref(), source.as_slice(), "{key}");
+            }
+        }
+    }
+
+    #[test]
     fn every_language_loads() {
         for language in languages() {
             let id: LanguageIdentifier = language.parse().expect("folder names are language tags");
@@ -385,7 +431,13 @@ mod tests {
             loader.get_args(key, args)
         };
         for language in languages() {
-            for key in ["pages-copy", "pages-copied", "pages-delete", "pdf-page-of"] {
+            for key in [
+                "pages-copy",
+                "pages-copied",
+                "pages-delete",
+                "pdf-page-of",
+                "markup-marks-copied",
+            ] {
                 for count in [0, 1, 2, 5, 21] {
                     let text = render(&language, key, count);
                     assert!(

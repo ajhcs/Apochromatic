@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-write-conflict",
+  "kind": "test",
+  "text": "Reopened copy and editing cases on conflict-quick3",
+  "at": "2026-12-28T16:14:23.456015+00:00",
+  "rev": "560b1f14b3d4-dirty",
+  "exit": 0,
+  "elapsed_ms": 159034
+}

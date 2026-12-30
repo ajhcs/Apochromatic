@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-lossless-tiles",
+  "kind": "test",
+  "text": "Viewer regression retry with Windows packaging fixture, packed tiles and bounded text",
+  "at": "2026-12-27T23:39:21.409690+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 965462
+}

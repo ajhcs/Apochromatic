@@ -1,0 +1,9 @@
+{
+  "topic": "local-review-file",
+  "kind": "test",
+  "text": "candidate patch applies to unmodified store",
+  "at": "2026-12-27T23:19:04.474439+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 1,
+  "elapsed_ms": 1
+}

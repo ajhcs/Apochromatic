@@ -1,0 +1,8 @@
+{
+  "topic": "windows-journal-io",
+  "kind": "idea",
+  "text": "Can a PDF save survive an unavailable recovery folder, a failed note sync or a crash while a held refusal is recorded? Test both original bytes and recovery of the draft.",
+  "at": "2026-12-29T02:07:23.539332+00:00",
+  "rev": "c4305e6b99ca",
+  "parent": "windows-save-journal"
+}

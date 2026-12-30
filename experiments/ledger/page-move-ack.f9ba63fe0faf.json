@@ -1,0 +1,12 @@
+{
+  "topic": "page-move-ack",
+  "kind": "keep",
+  "text": "Remove pages after saving their destination. Preserve the original pages when they have local comments.",
+  "at": "2026-12-27T23:59:04.159267+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "Linux, cargo test --frozen -p apochromatic --lib --bin Apochromatic page_moves. 4/4 passed in 0.17 s after one memory deferral. Baseline formatting and a repeated patch check failed. Normalized format, delta and reverse checks passed.",
+  "evidence": "crates/apochromatic/src/pdf/window/drag_ui.rs, page_moves tests",
+  "speed": "Opening time unmeasured. The change runs during PDF drag and drop.",
+  "formats": "Generated two-page PDFs. Checked saved documents, local comments, reorder, refused and malformed drops, write failure, stale source, copies and external move completion. Native events were simulated.",
+  "resources": "CPU and memory unmeasured. The move retains page indices and a source revision until the destination replies."
+}

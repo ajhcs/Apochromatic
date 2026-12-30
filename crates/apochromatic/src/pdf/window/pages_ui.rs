@@ -308,14 +308,9 @@ impl PdfWindow {
         let Some(viewer) = self.viewer_mut() else {
             return Task::none();
         };
-        // Each goes in front of the next, so insert the last first.
         let at = insert_at.unwrap_or_else(|| viewer.insertion_point());
-        let tasks: Vec<_> = documents
-            .into_iter()
-            .rev()
-            .map(|bytes| viewer.insert_document(at, Arc::new(bytes)))
-            .collect();
-        self.viewer_task(Task::batch(tasks))
+        let insert = viewer.insert_documents(at, documents);
+        self.viewer_task(insert)
     }
 
     /// Whether a drop at `x` lands on the page thumbnails.
@@ -386,9 +381,14 @@ impl PdfWindow {
             return Task::none();
         };
         let pages = drag.pages;
+        let generation = self.save_generation;
         let receiver = viewer.handle.extract(pages.clone());
         Task::perform(receiver, move |result| {
-            Message::PagesDragReady(pages, flatten(result).map_err(|error| error.describe()))
+            Message::PagesDragReady(
+                pages,
+                generation,
+                flatten(result).map_err(|error| error.describe()),
+            )
         })
     }
 
@@ -561,7 +561,7 @@ impl PdfWindow {
     /// Asks before applying redactions. Not while marks are still on their
     /// way: what those are for would stay in the file.
     pub(super) fn confirm_redactions(&mut self) {
-        let marking = matches!(&self.state, State::Ready(viewer) if viewer.is_marking());
+        let marking = matches!(&self.state, State::Ready(viewer) if viewer.edit.awaiting_changes());
         if marking {
             self.notice = Some(crate::fl!("pages-redact-marking"));
         }
@@ -570,6 +570,16 @@ impl PdfWindow {
 
     pub(super) fn apply_redactions(&mut self) -> Task<Message> {
         self.redact_confirm = false;
+        if let State::Ready(viewer) = &self.state {
+            if viewer.edit.has_draft() {
+                self.notice = Some(crate::fl!("markup-finish-comment"));
+                return Task::none();
+            }
+            if viewer.edit.awaiting_changes() {
+                self.notice = Some(crate::fl!("pages-redact-marking"));
+                return Task::none();
+            }
+        }
         // The original must not survive as a version either.
         self.original_kept = true;
         if let Some(store) = apochromatic_store::versions::VersionStore::default_location()

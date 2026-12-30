@@ -57,7 +57,27 @@ markup-notation-circle = 圓圈
 markup-notation-box = 方框
 markup-tool-shapes = 形狀
 markup-tool-text-box = 文字框
-markup-tool-note = 附註
+markup-tool-note = 註解
+markup-comments-help = 按一下釘選註解，拖曳框選區域，也可以先選取文字。
+markup-comments-place = 要將註解儲存在哪裡？
+markup-comments-local = 本機檔案
+markup-comments-local-help = PDF 保持不變。在這裡重新開啟即可。
+markup-comments-pdf = 存入 PDF
+markup-comments-pdf-help = 拿到 PDF 的人都能看到註解。
+markup-review-failed = 無法使用本機註解。{ $error }
+markup-finish-comment = 請先儲存或取消註解。
+markup-comment-saving = 仍在儲存您的註解。您可以繼續閱讀，儲存完成後即可繼續編輯。
+pdf-close-unsaved = 要關閉而不儲存變更嗎？
+markup-copy-combined = 複製 PDF 標記與本機註解
+markup-copy-pending = 標記已變更。請稍後再試著複製。
+markup-review-unsaved = PDF 已儲存，但無法更新註解檔案。請在關閉前再試一次，以便繼續查看本機註解。
+markup-retry = 再試一次
+pages-local-copy = 已複製頁面。本機註解仍與原始 PDF 連結。
+markup-copy-marks = 複製標記
+markup-marks-copied = 已複製 { $count } 個標記
+markup-no-marks = 沒有可複製的標記
+markup-marks-failed = 無法讀取標記
+pages-redact-marking = 正在標記所選文字。請稍後再試。
 # Opens the menu of saved signatures (a verb).
 markup-tool-sign = 簽名
 # A verb: the tool that marks areas to black out.
@@ -116,7 +136,7 @@ markup-kind-shape = 形狀
 # Tooltips on a note being edited.
 markup-note-delete = 刪除附註
 markup-note-done = 完成
-markup-note-placeholder = 輸入附註
+markup-note-placeholder = 新增註解…
 markup-notes-empty = 沒有重點標示或附註
 markup-notes-empty-hint = 重點標示、附註和文字框會顯示在這裡。
 # Above each entry in the notes sidebar; $page is the page's label, such as 3 or iv.

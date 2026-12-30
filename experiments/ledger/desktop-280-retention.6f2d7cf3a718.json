@@ -1,0 +1,12 @@
+{
+  "topic": "desktop-280-retention",
+  "kind": "mixed",
+  "text": "With the same PDF left open, RSS rose after all 15 batches. Growth slowed, but 25 seconds idle did not restore the initial level. The cause is unresolved.",
+  "at": "2026-12-27T22:48:09.303525+00:00",
+  "rev": "a8a1ce1239a8",
+  "tests": "One process on Linux Tiny Skia, 15 rapid cycles of five additional files. Sample after ~1 s closed, then every 5 s for 25 s after last cycle. Exact input list and timings in local report.",
+  "evidence": ".local/bench-280/retention.csv and report.html",
+  "speed": "Time until six X windows existed, first five vs last five cycles median 8.83 vs 8.77 ms. This excludes waiting for content.",
+  "formats": "Each batch added PDF, PPTX, TXT, JPEG and CSV. Six windows present, then only the original PDF on all 15 cycles.",
+  "resources": "2.8.0 RSS 46.2 to 517.6 MiB, 510.8 private at end. 17 threads after every close, zero swap. Only 1.51 ms CPU over final 25 s idle."
+}

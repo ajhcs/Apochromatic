@@ -9,11 +9,40 @@ Open a file with **Ctrl+O** (**⌘O** on Mac) or drop it into the window. The sh
 - **PDFs.** Use the sidebar for thumbnails, bookmarks, and the table of contents. Search a document, fill out a form, sign it, or drag thumbnails to rearrange pages. Select several pages to copy, rotate, or export them together. Applying a redaction permanently removes the selected content.
 - **Selecting text.** Drag over text to select it, across pages if you like. The selection stays in its column, takes fractions and other math as a whole, and leaves out watermarks and page stamps. Two clicks select a word, three a line and four a paragraph, and a drag after them goes on by as much. Hold Shift and click to extend a selection, or move its end with the arrow keys. Copied text comes out in paragraphs, with the words that were divided at the end of a line whole again. Equations come out on one line, in the linear notation that Word uses for typing equations: `(a + b)/c`, `√(x² + 1)`, `∑_(k=1)^n`. The rows of a matrix are apart by semicolons: `(0 1; 1 0)`.
 - **Markup.** Choose **Markup** and open **Mark** to underline, circle, box, highlight, strike through, cross out, or bracket a passage. Drag over the page or start with a text selection. Hand-drawn marks are editable PDF ink. Image markup is drawn into the exported pixels.
-- **Marks as instructions.** In a PDF, a note opens as soon as you mark something, with the words it understood at the top. Say what should change, or carry on and leave it empty. Escape closes it, and a double click or Enter on a mark opens it again. **Copy marks** puts every mark and note into one numbered message to paste to an AI model: the page, the words marked, the words before and after them, and your note. Part of an equation comes with the whole of it. A mark on a picture or a scan without text gives its place on the page. Nothing is sent anywhere.
+- **Comments.** Choose **Comment** to pin a note, point out an area or comment on selected text. [Choose where your comments go](#comment-on-a-pdf) before writing the first one.
 - **Images.** Open several photos together to browse them in the sidebar. Crop, resize, adjust color, and export to another format. HEIC and AVIF need libheif. Camera RAW support depends on the camera models supported by [rawler](https://github.com/dnglab/dnglab).
 - **Text and Markdown.** Find text, edit source files, or work in a formatted Markdown view. reStructuredText and AsciiDoc files open laid out, with their source to edit a step away; TeX files open as source, with their headings as contents. Choose the editor font and enable Vim motions in Settings.
 - **Web pages.** An HTML file opens as pages. **Edit source** turns the window to its text, to edit it as before, and back to the pages.
 - **Inspector.** Press **Ctrl+I** outside a text box to see file details. Drag the panel’s left edge to resize it. Long paths and descriptions wrap below their labels.
+
+## Comment on a PDF
+
+Choose **Comment** or press **Ctrl+Alt+M**. Click to pin a comment or drag around an area. For a passage, select the words first, then choose **Comment**. A selection can cross pages.
+
+The first time you comment in a window, choose where to save it.
+
+- **Local file** keeps your comments on this computer. Reopen the same PDF in Apochromatic to see them. Sharing, printing or exporting the PDF leaves them out.
+- **In the PDF** writes standard annotations into the document. Anyone who receives that PDF can read them.
+
+Type the comment, then click **Save** or press **Ctrl+Enter**. Clicking elsewhere on the page also saves a nonempty comment. Press **Escape** or click **×** to cancel. Change the destination at the bottom of a new comment before saving. Existing comments stay where you saved them. Drawing, highlighting and redacting still edit the PDF directly and leave the comment box closed.
+
+Click a local comment to edit it. Double-click a PDF mark or press **Enter** with it selected to add or change its note. Open **Highlights and notes** with **Ctrl+Alt+4** to find entries by page.
+
+**Copy marks** (**Ctrl+Shift+M**) puts both local comments and PDF marks on the clipboard. The numbered message includes the page, marked text, surrounding words and your note. For a scan or picture without text, it gives the location on the page. Check the message before pasting it elsewhere. Apochromatic sends nothing automatically.
+
+### Where local comments live
+
+Apochromatic stores your comments and their page positions as plain text in a small file under `reviews` in the app’s data folder. The file holds up to 4 MiB. It leaves out the selected words from the PDF. The defaults are `~/.local/share/Apochromatic/reviews` on Linux, `%LOCALAPPDATA%\Apochromatic\reviews` on Windows and `~/Library/Application Support/Apochromatic/reviews` on macOS. Development builds use `Apochromatic-dev`.
+
+Keep the PDF at the same path. Moving or renaming it breaks the link. If the file changes outside Apochromatic, the app can decline to load the review to avoid pointing at the wrong words. The comments file stays on disk. Keep a backup of it if your review is important.
+
+## If a PDF cannot be saved
+
+If another app changes the PDF, choose **Save a Copy** to keep your edits in the same folder. For example, if you were working on `Plans.pdf`, look for `Plans (edited).pdf`. The other app's version keeps the original name.
+
+If a save fails while closing, fix the problem and choose **Retry** when available, or choose **Save a Copy**. **Cancel** keeps the window open with your edits. **Close Anyway** discards unsaved changes.
+
+After an interruption during a save on Windows or Linux, reopen the PDF in Apochromatic. If a complete edit was written, the app can finish the save or put that edit beside a newer version as `Plans (recovered).pdf`. Check the message when the file opens. Keep backups of important originals.
 
 ## Preview formats
 
@@ -61,6 +90,8 @@ lists each shortcut too.
 | Bookmark page | Ctrl+D |
 | Sidebar controls for hide, thumbnails, contents, highlights and notes, bookmarks | Ctrl+Alt+1, 2, 3, 4, 5 |
 | Show markup toolbar (PDFs and images) | Ctrl+Shift+A |
+| Comment on a point, area or selected text (PDFs) | Ctrl+Alt+M |
+| Save or cancel the open comment | Ctrl+Enter, Escape |
 | Copy marks and notes as instructions (PDFs) | Ctrl+Shift+M |
 | Delete the selected annotation or pages | Delete |
 | Paste an image or text from the clipboard | Ctrl+V |
@@ -111,7 +142,7 @@ character or one of `Esc`, `Enter`, `Tab`, `Space`, `Backspace`,
 open, close-window, quit, settings, print, full-screen, slideshow,
 copy, paste, select-all, find, find-next, find-previous, zoom-in,
 zoom-out, actual-size, zoom-to-fit, hide-sidebar, thumbnails, contents,
-notes, bookmarks, markup, copy-marks, bookmark, go-to-page, rotate-left,
+notes, bookmarks, markup, comment, copy-marks, bookmark, go-to-page, rotate-left,
 rotate-right, crop, undo, redo, adjust-color, inspector, export,
 next-page, previous-page, first-page, last-page.
 

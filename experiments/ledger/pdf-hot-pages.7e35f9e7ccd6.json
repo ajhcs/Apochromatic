@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-hot-pages",
+  "kind": "test",
+  "text": "Estimate extra mask compression on reference frames before coding",
+  "at": "2026-12-28T00:01:11.489705+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 123
+}

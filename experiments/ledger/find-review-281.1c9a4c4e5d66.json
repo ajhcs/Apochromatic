@@ -1,0 +1,9 @@
+{
+  "topic": "find-review-281",
+  "kind": "test",
+  "text": "Generated 40-page cover regression on builds with and without the fix",
+  "at": "2026-12-28T02:10:30.641455+00:00",
+  "rev": "d11c203847c4",
+  "exit": 1,
+  "elapsed_ms": 199165
+}

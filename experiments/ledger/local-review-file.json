@@ -1,0 +1,8 @@
+{
+  "topic": "local-review-file",
+  "kind": "idea",
+  "text": "Persist compact per-PDF pin, area and text comments under app data with document and conflicting-write checks, while adding no PDF read to opening an unmarked file.",
+  "at": "2026-12-27T23:13:20.220858+00:00",
+  "rev": "a8a1ce1239a8",
+  "parent": "comment-tool"
+}

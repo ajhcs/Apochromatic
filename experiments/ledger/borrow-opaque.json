@@ -1,0 +1,8 @@
+{
+  "topic": "borrow-opaque",
+  "kind": "idea",
+  "text": "Can Tiny Skia borrow upright opaque RGBA images on direct blits and reorder the channels at output, avoiding the converted duplicate without changing pixels?",
+  "at": "2026-12-27T23:09:15.655899+00:00",
+  "rev": "a8a1ce1239a8",
+  "parent": "resident-map"
+}

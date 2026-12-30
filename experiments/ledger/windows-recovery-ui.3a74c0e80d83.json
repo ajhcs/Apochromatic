@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-ui",
+  "kind": "test",
+  "text": "held-for-reading ten times on wgpu, after the notice fix (fix-b)",
+  "at": "2026-12-28T22:35:01.325136+00:00",
+  "rev": "50dd2d90a2f5-dirty",
+  "exit": 0,
+  "elapsed_ms": 206572
+}

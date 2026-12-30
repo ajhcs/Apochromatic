@@ -1,0 +1,8 @@
+{
+  "topic": "text-rows",
+  "kind": "idea",
+  "text": "Can sharing identical line defaults and allocating line caches only where text is shaped lower long text RAM without changing editing, search or font rendering?",
+  "at": "2026-12-27T23:18:16.671305+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "parent": "resident-map"
+}

@@ -1,0 +1,9 @@
+{
+  "topic": "code-working-set",
+  "kind": "test",
+  "text": "Cross-check resident executable pages with guest traces on the same three synthetic quick launches",
+  "at": "2026-12-27T23:25:07.619656+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 3983
+}

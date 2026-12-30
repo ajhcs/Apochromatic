@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-checks",
+  "kind": "test",
+  "text": "Final source: renderer and other vendored tests",
+  "at": "2026-12-28T21:12:32.218162+00:00",
+  "rev": "11075c10a798",
+  "exit": 0,
+  "elapsed_ms": 65589
+}

@@ -1,0 +1,12 @@
+{
+  "topic": "code-working-set",
+  "kind": "mixed",
+  "text": "A native LLD link grouping functions reached by three synthetic launches cut quick-profile RSS materially. Keep the alternative build opt-in until full-profile replay, held-out verification and platform checks.",
+  "at": "2026-12-28T00:21:52.980176+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "Byte-exact control replay. Two independent ten-sample profiles selected 99.982% of the same symbols. Fresh order varies. No uploaded files used in training. Earlier guest mapping diagnostic failed then was corrected.",
+  "evidence": "experiments/link-layout and .local/lab-281/results/resident/README.md",
+  "speed": "Single matched quick launches. Median visible content on 15 supplied files 60.22 to 58.50 ms. CPU 63.34 to 61.23 ms. Host shared.",
+  "formats": "17/19 exact native CPU pairs plus two exact alternate controls from prior baselines. Four software Vulkan paging captures matched. GLIBC and dependency declarations unchanged.",
+  "resources": "Median 54.30 to 40.36 MiB RSS. Code 22.69 to 9.82 MiB. Welcome RSS 31.95 to 20.87 MiB. The executable shrank by 64 bytes."
+}

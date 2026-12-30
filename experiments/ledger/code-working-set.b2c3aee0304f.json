@@ -1,0 +1,9 @@
+{
+  "topic": "code-working-set",
+  "kind": "test",
+  "text": "Check native dependencies, ABI declarations and absence of upload or tracing names from quick output",
+  "at": "2026-12-28T00:06:59.203029+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 453
+}

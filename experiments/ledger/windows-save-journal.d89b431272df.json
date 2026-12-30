@@ -1,0 +1,9 @@
+{
+  "topic": "windows-save-journal",
+  "kind": "test",
+  "text": "Final source: format of tools/bench",
+  "at": "2026-12-28T22:15:08.469718+00:00",
+  "rev": "abf0b1e30e07-dirty",
+  "exit": 0,
+  "elapsed_ms": 218
+}

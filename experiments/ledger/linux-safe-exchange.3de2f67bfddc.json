@@ -1,0 +1,9 @@
+{
+  "topic": "linux-safe-exchange",
+  "kind": "test",
+  "text": "CPU renderer, alternating control and release, 4 starts per build per size, 2 saves in each 12 and 100 page PDF, proc RSS and CPU",
+  "at": "2026-12-29T21:46:47.618462+00:00",
+  "rev": "fe4b9a768e81",
+  "exit": 0,
+  "elapsed_ms": 172629
+}

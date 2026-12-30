@@ -303,9 +303,12 @@ impl<S: PageSource> Document for MadeDocument<S> {
         Ok(guard(|| self.source.outline()).unwrap_or_default())
     }
 
-    // Read already, with the rest of the document.
+    // Decks open with thumbnails regardless of titles. Signal that an
+    // outline is possible, so it is requested after the first picture.
+    // Checking it here would read every slide twice before or during open.
     fn has_outline(&self) -> bool {
-        guard(|| !self.source.outline().is_empty()).unwrap_or(false)
+        guard(|| self.source.form() == Form::Slides || !self.source.outline().is_empty())
+            .unwrap_or(false)
     }
 
     fn links(&self, index: usize) -> Result<Vec<Link>> {
@@ -552,6 +555,8 @@ mod tests {
     /// fails on request.
     struct Fake {
         made: Cell<usize>,
+        outlines: Cell<usize>,
+        form: Form,
         fail: Option<usize>,
         panic_on: Option<usize>,
     }
@@ -560,6 +565,8 @@ mod tests {
         fn new() -> Self {
             Self {
                 made: Cell::new(0),
+                outlines: Cell::new(0),
+                form: Form::Paper,
                 fail: None,
                 panic_on: None,
             }
@@ -585,6 +592,15 @@ mod tests {
     impl PageSource for Fake {
         fn format(&self) -> &str {
             "Fake"
+        }
+
+        fn form(&self) -> Form {
+            self.form
+        }
+
+        fn outline(&self) -> Vec<OutlineItem> {
+            self.outlines.set(self.outlines.get() + 1);
+            Vec::new()
         }
 
         fn count(&self) -> usize {
@@ -635,6 +651,18 @@ mod tests {
 
     fn document(source: Fake) -> MadeDocument<Fake> {
         MadeDocument::new(source).unwrap()
+    }
+
+    #[test]
+    fn opening_a_deck_does_not_read_all_its_slide_titles() {
+        let mut deck = Fake::new();
+        deck.form = Form::Slides;
+        let deck = document(deck);
+        assert!(deck.has_outline());
+        assert_eq!(deck.source.outlines.get(), 0);
+        assert!(deck.outline().unwrap().is_empty());
+        assert_eq!(deck.source.outlines.get(), 1);
+        assert!(!document(Fake::new()).has_outline());
     }
 
     #[test]
@@ -811,6 +839,10 @@ mod tests {
 
     impl crate::engine::Engine for FakeEngine {
         fn open(&self, _: &Path) -> Result<Box<dyn Document>> {
+            Ok(Box::new(document(Fake::new())))
+        }
+
+        fn open_bytes(&self, _: &[u8]) -> Result<Box<dyn Document>> {
             Ok(Box::new(document(Fake::new())))
         }
     }

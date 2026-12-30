@@ -1,0 +1,9 @@
+{
+  "topic": "dormant-raster",
+  "kind": "test",
+  "text": "96 paired 8K JPEG launches isolate delayed conversion, 1 MiB cutoff and direct drawing",
+  "at": "2026-12-28T00:07:10.753533+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 41064
+}

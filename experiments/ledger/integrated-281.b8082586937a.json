@@ -1,0 +1,9 @@
+{
+  "topic": "integrated-281",
+  "kind": "test",
+  "text": "Verify pilot timing to its final sampled key and all stored frame hashes",
+  "at": "2026-12-28T00:24:13.873185+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 34
+}

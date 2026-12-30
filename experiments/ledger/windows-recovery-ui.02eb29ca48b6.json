@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-ui",
+  "kind": "test",
+  "text": "all cases on the CPU and the GPU, quick build of bb28ca8, race outcomes told apart",
+  "at": "2026-12-28T19:45:03.377878+00:00",
+  "rev": "bb28ca845fe6-dirty",
+  "exit": 1,
+  "elapsed_ms": 469261
+}

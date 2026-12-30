@@ -1,0 +1,9 @@
+{
+  "topic": "linux-safe-exchange",
+  "kind": "test",
+  "text": "Final storage tests after folder sync failure, ext4 and pooled, including crash restarts, 400 late writes and Clippy",
+  "at": "2026-12-29T22:31:30.827663+00:00",
+  "rev": "3fbd4deb20ac",
+  "exit": 0,
+  "elapsed_ms": 13700
+}

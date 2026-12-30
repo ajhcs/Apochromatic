@@ -1,0 +1,9 @@
+{
+  "topic": "comment-locales",
+  "kind": "test",
+  "text": "Verify separate four-notice patch after combined-copy localization",
+  "at": "2026-12-27T23:49:47.086825+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 6
+}

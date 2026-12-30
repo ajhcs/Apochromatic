@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-checks",
+  "kind": "test",
+  "text": "Control: 5000 aimed races with the plain rename",
+  "at": "2026-12-28T19:59:07.315541+00:00",
+  "rev": "4985d3c21461-dirty",
+  "exit": 1,
+  "elapsed_ms": 30
+}

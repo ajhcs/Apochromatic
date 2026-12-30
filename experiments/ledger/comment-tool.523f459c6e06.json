@@ -1,0 +1,9 @@
+{
+  "topic": "comment-tool",
+  "kind": "test",
+  "text": "Confirm per-page ordinary highlight undo, redo and reopening on the prototype",
+  "at": "2026-12-28T00:19:01.815821+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 11025
+}

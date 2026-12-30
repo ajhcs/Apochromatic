@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-ui",
+  "kind": "test",
+  "text": "all 17 cases on both renderers, final driver: abf0b1e with the notice fix, quick build",
+  "at": "2026-12-28T22:41:20.468413+00:00",
+  "rev": "50dd2d90a2f5-dirty",
+  "exit": 0,
+  "elapsed_ms": 578657
+}

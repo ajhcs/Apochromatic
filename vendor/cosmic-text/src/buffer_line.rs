@@ -1,3 +1,4 @@
+use alloc::boxed::Box;
 #[cfg(not(feature = "std"))]
 use alloc::{string::String, vec::Vec};
 use core::mem;
@@ -13,10 +14,28 @@ pub struct BufferLine {
     ending: LineEnding,
     attrs_list: AttrsList,
     align: Option<Align>,
-    shape_opt: Cached<ShapeLine>,
-    layout_opt: Cached<Vec<LayoutLine>>,
+    cache: Option<Box<LineCache>>,
     shaping: Shaping,
+}
+
+// Apochromatic: lines that have never been in view have neither shape
+// nor layout. Allocate the caches together when a line is shaped or
+// when the editor sets its metadata.
+#[derive(Clone, Debug)]
+struct LineCache {
+    shape: Cached<ShapeLine>,
+    layout: Cached<Vec<LayoutLine>>,
     metadata: Option<usize>,
+}
+
+impl Default for LineCache {
+    fn default() -> Self {
+        Self {
+            shape: Cached::Empty,
+            layout: Cached::Empty,
+            metadata: None,
+        }
+    }
 }
 
 impl BufferLine {
@@ -34,10 +53,8 @@ impl BufferLine {
             ending,
             attrs_list,
             align: None,
-            shape_opt: Cached::Empty,
-            layout_opt: Cached::Empty,
+            cache: None,
             shaping,
-            metadata: None,
         }
     }
 
@@ -55,10 +72,8 @@ impl BufferLine {
         self.ending = ending;
         self.attrs_list = attrs_list;
         self.align = None;
-        self.shape_opt.set_unused();
-        self.layout_opt.set_unused();
         self.shaping = shaping;
-        self.metadata = None;
+        self.reset();
     }
 
     /// Get current text
@@ -192,29 +207,33 @@ impl BufferLine {
 
     /// Reset shaping, layout, and metadata caches
     pub fn reset(&mut self) {
-        self.metadata = None;
+        if let Some(cache) = &mut self.cache {
+            cache.metadata = None;
+        }
         self.reset_shaping();
     }
 
     /// Reset shaping and layout caches
     pub fn reset_shaping(&mut self) {
-        self.shape_opt.set_unused();
-        self.reset_layout();
+        if let Some(cache) = &mut self.cache {
+            cache.shape.set_unused();
+            cache.layout.set_unused();
+        }
     }
 
     /// Reset only layout cache
     pub fn reset_layout(&mut self) {
-        self.layout_opt.set_unused();
+        if let Some(cache) = &mut self.cache {
+            cache.layout.set_unused();
+        }
     }
 
     /// Shape line, will cache results
     #[allow(clippy::missing_panics_doc)]
     pub fn shape(&mut self, font_system: &mut FontSystem, tab_width: u16) -> &ShapeLine {
-        if self.shape_opt.is_unused() {
-            let mut line = self
-                .shape_opt
-                .take_unused()
-                .unwrap_or_else(ShapeLine::empty);
+        let cache = self.cache.get_or_insert_default();
+        if cache.shape.is_unused() {
+            let mut line = cache.shape.take_unused().unwrap_or_else(ShapeLine::empty);
             line.build(
                 font_system,
                 &self.text,
@@ -222,15 +241,18 @@ impl BufferLine {
                 self.shaping,
                 tab_width,
             );
-            self.shape_opt.set_used(line);
-            self.layout_opt.set_unused();
+            cache.shape.set_used(line);
+            cache.layout.set_unused();
         }
-        self.shape_opt.get().expect("shape not found")
+        cache.shape.get().expect("shape not found")
     }
 
     /// Get line shaping cache
     pub const fn shape_opt(&self) -> Option<&ShapeLine> {
-        self.shape_opt.get()
+        match &self.cache {
+            Some(cache) => cache.shape.get(),
+            None => None,
+        }
     }
 
     /// Layout line, will cache results
@@ -244,11 +266,12 @@ impl BufferLine {
         match_mono_width: Option<f32>,
         tab_width: u16,
     ) -> &[LayoutLine] {
-        if self.layout_opt.is_unused() {
+        if self.layout_opt().is_none() {
             let align = self.align;
             let mut layout = self
-                .layout_opt
-                .take_unused()
+                .cache
+                .as_mut()
+                .and_then(|cache| cache.layout.take_unused())
                 .unwrap_or_else(|| Vec::with_capacity(1));
             let shape = self.shape(font_system, tab_width);
             shape.layout_to_buffer(
@@ -260,25 +283,35 @@ impl BufferLine {
                 &mut layout,
                 match_mono_width,
             );
-            self.layout_opt.set_used(layout);
+            self.cache
+                .as_mut()
+                .expect("shaped line")
+                .layout
+                .set_used(layout);
         }
-        self.layout_opt.get().expect("layout not found")
+        self.layout_opt().expect("layout not found")
     }
 
     /// Get line layout cache
     pub const fn layout_opt(&self) -> Option<&Vec<LayoutLine>> {
-        self.layout_opt.get()
+        match &self.cache {
+            Some(cache) => cache.layout.get(),
+            None => None,
+        }
     }
 
     /// Get line metadata. This will be None if [`BufferLine::set_metadata`] has not been called
     /// after the last reset of shaping and layout caches
     pub const fn metadata(&self) -> Option<usize> {
-        self.metadata
+        match &self.cache {
+            Some(cache) => cache.metadata,
+            None => None,
+        }
     }
 
     /// Set line metadata. This is stored until the next line reset
     pub fn set_metadata(&mut self, metadata: usize) {
-        self.metadata = Some(metadata);
+        self.cache.get_or_insert_default().metadata = Some(metadata);
     }
 
     /// Makes an empty buffer line.
@@ -290,10 +323,8 @@ impl BufferLine {
             ending: LineEnding::None,
             attrs_list: AttrsList::new(&Attrs::new()),
             align: None,
-            shape_opt: Cached::Empty,
-            layout_opt: Cached::Empty,
+            cache: None,
             shaping: Shaping::Advanced,
-            metadata: None,
         }
     }
 
@@ -311,5 +342,46 @@ impl BufferLine {
         let mut text = mem::take(&mut self.text);
         text.clear();
         text
+    }
+}
+
+#[cfg(test)]
+mod line_cache {
+    use super::*;
+
+    #[test]
+    fn shaping_is_lazy_and_only_layout_depends_on_alignment() {
+        let mut line = BufferLine::new(
+            "",
+            LineEnding::None,
+            AttrsList::new(&Attrs::new()),
+            Shaping::Advanced,
+        );
+        line.reset();
+        assert!(line.cache.is_none());
+        assert!(line.shape_opt().is_none());
+        assert!(line.layout_opt().is_none());
+        let mut fonts = FontSystem::new_with_locale_and_db(
+            String::from("en-US"),
+            crate::fontdb::Database::new(),
+        );
+        let _ = line.layout(&mut fonts, 12.0, None, Wrap::None, None, 4);
+        assert!(line.layout_opt().is_some());
+        line.set_metadata(123);
+        assert!(line.set_align(Some(Align::Center)));
+        assert_eq!(line.metadata(), Some(123));
+        assert!(line.shape_opt().is_some());
+        assert!(line.layout_opt().is_none());
+        let _ = line.layout(&mut fonts, 14.0, None, Wrap::None, None, 4);
+        assert!(line.layout_opt().is_some());
+        line.reset_shaping();
+        assert_eq!(line.metadata(), Some(123));
+        assert!(line.shape_opt().is_none());
+        assert!(line.layout_opt().is_none());
+        assert!(line.cache.is_some());
+        line.reset();
+        assert_eq!(line.metadata(), None);
+        let _ = line.layout(&mut fonts, 14.0, None, Wrap::None, None, 4);
+        assert!(line.layout_opt().is_some());
     }
 }

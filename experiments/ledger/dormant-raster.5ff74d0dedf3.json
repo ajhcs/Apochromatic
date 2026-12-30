@@ -1,0 +1,9 @@
+{
+  "topic": "dormant-raster",
+  "kind": "test",
+  "text": "Forced wgpu with Mesa software adapter quick candidate closes three 8K images",
+  "at": "2026-12-28T00:03:22.292284+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 10658
+}

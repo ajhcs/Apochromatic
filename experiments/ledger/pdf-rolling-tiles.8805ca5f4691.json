@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-rolling-tiles",
+  "kind": "test",
+  "text": "Forced CPU, quick base and bounded text, 29 down 20 back and zoom",
+  "at": "2026-12-27T23:26:36.278251+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 31611
+}

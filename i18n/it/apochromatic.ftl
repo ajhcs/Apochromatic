@@ -57,7 +57,31 @@ markup-notation-circle = Cerchio
 markup-notation-box = Riquadro
 markup-tool-shapes = Forme
 markup-tool-text-box = Casella di testo
-markup-tool-note = Nota
+markup-tool-note = Commenta
+markup-comments-help = Fai clic per fissare, trascina per delimitare un’area o seleziona prima il testo.
+markup-comments-place = Dove salvare i commenti?
+markup-comments-local = File locale
+markup-comments-local-help = Il PDF non cambia. Riaprilo qui.
+markup-comments-pdf = Nel PDF
+markup-comments-pdf-help = Chiunque abbia il PDF può leggerli.
+markup-review-failed = Impossibile usare i commenti locali. { $error }
+markup-finish-comment = Prima salva o annulla il commento.
+markup-comment-saving = Il commento è ancora in fase di salvataggio. Puoi continuare a leggere. Potrai modificare di nuovo al termine.
+pdf-close-unsaved = Chiudere senza salvare le modifiche?
+markup-copy-combined = Copia annotazioni del PDF e commenti locali
+markup-copy-pending = Le annotazioni sono cambiate. Riprova a copiarle tra poco.
+markup-review-unsaved = Il PDF è stato salvato, ma non è stato possibile aggiornare il file dei commenti. Riprova prima di chiudere per mantenere l’accesso ai commenti locali.
+markup-retry = Riprova
+pages-local-copy = Pagine copiate. I commenti locali restano associati al PDF originale.
+markup-copy-marks = Copia annotazioni
+markup-marks-copied = { $count ->
+    [one] { $count } annotazione copiata
+    [many] { $count } annotazioni copiate
+   *[other] { $count } annotazioni copiate
+}
+markup-no-marks = Nessuna annotazione da copiare
+markup-marks-failed = Impossibile leggere le annotazioni
+pages-redact-marking = L’annotazione del testo selezionato è ancora in corso. Riprova tra poco.
 # Opens the menu of saved signatures (a verb).
 markup-tool-sign = Firma
 # A verb: the tool that marks areas to black out.
@@ -116,7 +140,7 @@ markup-kind-shape = Forma
 # Tooltips on a note being edited.
 markup-note-delete = Elimina nota
 markup-note-done = Fine
-markup-note-placeholder = Scrivi una nota
+markup-note-placeholder = Aggiungi un commento…
 markup-notes-empty = Nessuna evidenziazione o nota
 markup-notes-empty-hint = Evidenziazioni, note e caselle di testo compaiono qui.
 # Above each entry in the notes sidebar; $page is the page's label, such as 3 or iv.

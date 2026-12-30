@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-lossless-tiles",
+  "kind": "test",
+  "text": "Rapid 200 Page Downs at 35ms, baseline vs packed across one and two neighbors",
+  "at": "2026-12-28T00:01:28.413137+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 32209
+}

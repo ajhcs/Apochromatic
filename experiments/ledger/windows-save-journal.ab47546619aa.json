@@ -1,0 +1,9 @@
+{
+  "topic": "windows-save-journal",
+  "kind": "test",
+  "text": "Control: opening without looking for a cut-off save",
+  "at": "2026-12-28T22:01:16.033193+00:00",
+  "rev": "2f7892f69b03-dirty",
+  "exit": 101,
+  "elapsed_ms": 44101
+}

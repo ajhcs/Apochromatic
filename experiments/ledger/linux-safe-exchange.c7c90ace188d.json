@@ -1,0 +1,9 @@
+{
+  "topic": "linux-safe-exchange",
+  "kind": "test",
+  "text": "Check hard links, flock and directory sync on both lab filesystems",
+  "at": "2026-12-29T21:23:23.477643+00:00",
+  "rev": "cbc8b9ffd160-dirty",
+  "exit": 0,
+  "elapsed_ms": 37
+}

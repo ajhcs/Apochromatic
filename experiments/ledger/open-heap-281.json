@@ -1,0 +1,8 @@
+{
+  "topic": "open-heap-281",
+  "kind": "idea",
+  "text": "How much first-document RSS is still-live data or reusable space? Measure the opening and idle heaps separately, then check measured reductions against the same window pixels and CPU.",
+  "at": "2026-12-28T00:09:32.148321+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "parent": "glibc-large-images"
+}

@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-recovery-followup",
+  "kind": "test",
+  "text": "flake: no interposition, review build, 8 threads",
+  "at": "2026-12-28T19:16:02.487833+00:00",
+  "rev": "40e1f4366b88",
+  "exit": 0,
+  "elapsed_ms": 64881
+}

@@ -222,6 +222,15 @@ pub struct Annotation {
 }
 
 impl Annotation {
+    /// Only our own targets use this subject. A generic "Comment" can
+    /// already belong to a highlight or drawing made by another reader.
+    pub const COMMENT_SUBJECT: &'static str = "Apochromatic Comment";
+
+    pub fn is_comment(&self) -> bool {
+        self.subject.as_deref() == Some(Self::COMMENT_SUBJECT)
+            && matches!(self.kind, Kind::Note | Kind::Square | Kind::Markup { .. })
+    }
+
     pub fn new(id: impl Into<String>, kind: Kind, rect: Rect) -> Self {
         Self {
             id: id.into(),
@@ -440,6 +449,17 @@ pub const REDACTION_SHADE: f32 = 0.35;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn foreign_comments_keep_their_ordinary_annotation_behavior() {
+        let mut mark = Annotation::new("other", Kind::Square, Rect::new(1., 2., 3., 4.));
+        mark.subject = Some("Comment".into());
+        assert!(!mark.is_comment());
+        mark.subject = Some(Annotation::COMMENT_SUBJECT.into());
+        assert!(mark.is_comment());
+        mark.kind = Kind::Redact;
+        assert!(!mark.is_comment());
+    }
 
     #[test]
     fn resizing_moves_geometry_with_the_rect() {

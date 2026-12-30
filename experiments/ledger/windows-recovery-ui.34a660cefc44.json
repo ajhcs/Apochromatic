@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-ui",
+  "kind": "test",
+  "text": "Ctrl+Enter with its text on abf0b1e with the notice fix",
+  "at": "2026-12-28T22:16:50.837130+00:00",
+  "rev": "abf0b1e30e07-dirty",
+  "exit": 0,
+  "elapsed_ms": 67008
+}

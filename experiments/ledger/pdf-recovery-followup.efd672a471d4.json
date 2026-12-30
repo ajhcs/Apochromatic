@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-recovery-followup",
+  "kind": "test",
+  "text": "Private copy cleanup, control on ext4",
+  "at": "2026-12-28T19:08:08.929528+00:00",
+  "rev": "40e1f4366b88",
+  "exit": 1,
+  "elapsed_ms": 453113
+}

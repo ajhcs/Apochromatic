@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-write-conflict",
+  "kind": "test",
+  "text": "Opening, memory and save time, conflict-lto2 against 7334e329",
+  "at": "2026-12-28T16:57:12.612356+00:00",
+  "rev": "c5c1eebe92b9",
+  "exit": 0,
+  "elapsed_ms": 262858
+}

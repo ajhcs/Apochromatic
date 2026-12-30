@@ -61,7 +61,22 @@ markup-notation-circle = Circle
 markup-notation-box = Box
 markup-tool-shapes = Shapes
 markup-tool-text-box = Text box
-markup-tool-note = Note
+markup-tool-note = Comment
+markup-comments-help = Click to pin, drag around an area or select text first.
+markup-comments-place = Where should comments go?
+markup-comments-local = Local file
+markup-comments-local-help = Keep the PDF unchanged. Reopen here.
+markup-comments-pdf = In the PDF
+markup-comments-pdf-help = Anyone with the PDF can read them.
+markup-review-failed = Could not use local comments. { $error }
+markup-finish-comment = Save or cancel your comment first.
+markup-comment-saving = Still saving your comment. You can keep reading. Editing resumes when this finishes.
+pdf-close-unsaved = Close without saving your changes?
+markup-copy-combined = Copy PDF marks and local comments
+markup-copy-pending = Marks changed. Try copying again in a moment.
+markup-review-unsaved = The PDF was saved, but the comments file could not be updated. Retry before closing to keep your local comments available.
+markup-retry = Retry
+pages-local-copy = Copied the pages. Their local comments stay with the original PDF.
 # Opens the menu of saved signatures (a verb).
 markup-tool-sign = Sign
 # A verb: the tool that marks areas to black out.
@@ -129,7 +144,7 @@ markup-kind-shape = Shape
 # Tooltips on a note being edited.
 markup-note-delete = Delete note
 markup-note-done = Done
-markup-note-placeholder = Type a note
+markup-note-placeholder = Add a comment…
 markup-notes-empty = No highlights or notes
 markup-notes-empty-hint = Highlights, notes and text boxes appear here.
 # Above each entry in the notes sidebar; $page is the page's label, such as 3 or iv.
@@ -138,6 +153,8 @@ markup-notes-page = Page { $page }
 ## Markup errors
 
 # $error is one of the lowercase reasons below, or a technical message.
+# For a drawing tool pressed, or a mark let go, before the PDF was ready.
+markup-preparing = Getting this PDF ready to edit. Try again in a moment.
 markup-change-failed = Could not change the document: { $error }
 markup-copy-area-failed = Could not copy the area: { $error }
 # The next two appear once the selected text was marked, but not on every
@@ -234,6 +251,21 @@ pdf-no-pages = The document has no pages.
 pdf-document-closed = the document closed
 pdf-keep-original-failed = could not keep the original version: { $error }
 pdf-save-failed = Could not save: { $error }
+# Shown on opening a PDF if Apochromatic or the computer stopped in the middle
+# of the last save.
+pdf-save-finished = Apochromatic was interrupted while saving this PDF. Your edits are saved now.
+# $names is one or more file names.
+pdf-save-aside = Apochromatic was interrupted while saving this PDF, and another program had changed it. There is another version in the same folder: { $names }
+# Title of a dialog when edits cannot go into the PDF they were made in.
+pdf-conflict-title = Your edits are not saved
+pdf-conflict-changed = Another program changed this PDF. Apochromatic left that version as it is. Save your edits in a separate copy in the same folder.
+pdf-conflict-missing = This PDF was moved or deleted. Save your edits in a separate copy in the folder it was in.
+pdf-conflict-unreadable = Apochromatic could not open the PDF it made with your edits, so it stopped saving to this file. A separate copy keeps the edits, but it may need repair.
+# Shown after the dialog was put off.
+pdf-conflict-waiting = Your edits are not saved. Close the window to save them in a copy.
+pdf-save-copy = Save a Copy
+# File name of that copy, before its extension.
+pdf-copy-name = { $name } (edited)
 pdf-nothing-to-paste = There is nothing to paste.
 # Appears when selected text was copied or dragged to another window.
 # $pages lists the pages left out, such as 3 or 2–4, 9; $count is how many
@@ -1023,6 +1055,8 @@ error-pdf-no-pages = no pages to extract
 error-pdf-crop-outside = the crop area is outside the page
 error-pdf-closed = document closed
 error-pdf-saved-unreadable = the saved document no longer opens
+error-pdf-overwritten = Another program changed this PDF after you opened it. Its version was left alone. Copy anything you typed, press Escape and open the file again.
+error-pdf-unprotected = Apochromatic needs a private copy of the PDF while you edit and could not make one ({ $detail }). Free some disk space and try again.
 error-image-read = cannot read the file: { $detail }
 error-image-invalid = the image is damaged or invalid: { $detail }
 # $library is a program name, such as libheif.

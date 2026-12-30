@@ -1,0 +1,9 @@
+{
+  "topic": "code-working-set",
+  "kind": "test",
+  "text": "Estimate layout savings with only three synthetic guest profiles before adding rarer workload paths",
+  "at": "2026-12-27T23:54:56.360187+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 4931
+}

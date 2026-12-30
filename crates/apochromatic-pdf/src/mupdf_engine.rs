@@ -5,7 +5,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use mupdf::pdf::{PdfDocument, PdfObject};
-use mupdf::text_page::{TextBlockType, TextCharFlags, TextPageFlags};
+use mupdf::text_page::{SearchHitResponse, TextBlockType, TextCharFlags, TextPageFlags};
 use mupdf::{
     Colorspace, DestinationKind, Device, DisplayList, IRect, Matrix, MetadataName, Pixmap,
 };
@@ -13,13 +13,13 @@ use mupdf::{
 use crate::annotation::{Annotation, Field, Removed, StampContent};
 use crate::engine::{
     Bitmap, CropBox, Document, Engine, Error, ExportOptions, Lifted, Link, LinkTarget, Metadata,
-    OutlineItem, PageDisplay, RemovedPage, Result,
+    OutlineItem, PageDisplay, RemovedPage, Result, SearchHit,
 };
 use crate::geometry::{PixelRect, Point, Quad, Rect, Size};
 use crate::text::{TextChar, TextLayout, TextLine};
 use crate::{mupdf_annotations, mupdf_pages, tex_fonts};
 
-const MAX_SEARCH_HITS: u32 = 10_000;
+const MAX_SEARCH_QUADS: usize = 10_000;
 
 pub(crate) fn engine_error(error: mupdf::Error) -> Error {
     Error::Engine(error.to_string())
@@ -33,21 +33,35 @@ impl Engine for MupdfEngine {
         if let Some(document) = crate::readers::open(path)? {
             return Ok(document);
         }
+        self.open_copy(path)
+    }
+
+    fn open_copy(&self, path: &Path) -> Result<Box<dyn Document>> {
         // Saving replaces the file, which Windows refuses while it is open,
         // so there MuPDF gets the file's contents rather than the file.
         #[cfg(windows)]
-        let document = {
+        {
             let bytes = std::fs::read(path).map_err(|error| Error::Open(error.to_string()))?;
-            PdfDocument::from_bytes(&bytes)
-        };
+            let document = PdfDocument::from_bytes(&bytes);
+            let document = document.map_err(|error| Error::Open(error.to_string()))?;
+            let mut document = MupdfDocument::new(document);
+            document.source = Some(bytes);
+            Ok(Box::new(document))
+        }
         #[cfg(not(windows))]
-        let document = PdfDocument::open(path.as_os_str());
+        {
+            let document = PdfDocument::open(path.as_os_str());
+            let document = document.map_err(|error| Error::Open(error.to_string()))?;
+            let mut document = MupdfDocument::new(document);
+            document.reads_file = true;
+            Ok(Box::new(document))
+        }
+    }
+
+    fn open_bytes(&self, bytes: &[u8]) -> Result<Box<dyn Document>> {
+        let document = PdfDocument::from_bytes(bytes);
         let document = document.map_err(|error| Error::Open(error.to_string()))?;
-        Ok(Box::new(MupdfDocument {
-            document,
-            rewrite: false,
-            draft: None,
-        }))
+        Ok(Box::new(MupdfDocument::new(document)))
     }
 }
 
@@ -56,12 +70,25 @@ struct MupdfDocument {
     /// Set by redaction: the next save must rewrite the whole file, so the
     /// removed content does not survive in an earlier revision.
     rewrite: bool,
+    /// MuPDF reads from the file as it goes.
+    reads_file: bool,
+    source: Option<Vec<u8>>,
     /// The page and id of the annotation being dragged, and a copy of the
     /// page with it alone, which each step of the drag changes.
     draft: Option<(usize, String, PdfDocument)>,
 }
 
 impl MupdfDocument {
+    fn new(document: PdfDocument) -> Self {
+        Self {
+            document,
+            rewrite: false,
+            reads_file: false,
+            source: None,
+            draft: None,
+        }
+    }
+
     fn load_pdf_page(&self, index: usize) -> Result<mupdf::pdf::PdfPage> {
         if index >= self.page_count()? {
             return Err(Error::PageOutOfRange(index));
@@ -290,6 +317,18 @@ impl Document for MupdfDocument {
 
     fn has_changes(&self) -> bool {
         self.document.has_unsaved_changes()
+    }
+
+    fn is_sound(&self) -> bool {
+        !self.rewrite && self.document.can_be_saved_incrementally()
+    }
+
+    fn reads_file(&self) -> bool {
+        self.reads_file
+    }
+
+    fn take_source(&mut self) -> Option<Vec<u8>> {
+        self.source.take()
     }
 
     fn save(&mut self) -> Result<Vec<u8>> {
@@ -604,6 +643,35 @@ const DRAWN: TextCharFlags = TextCharFlags::FILLED
 const RULE: (f32, f32) = (2.5, 2.0);
 
 impl MupdfPage {
+    fn visit_matches(&self, needle: &str, visit: impl FnMut(&[mupdf::Quad])) -> Result<()> {
+        if needle.trim().is_empty() {
+            return Ok(());
+        }
+        // MuPDF marks line-end hyphens during text extraction. Keep them
+        // searchable when explicitly typed, and don't splice numeric ranges.
+        let flags = if needle.chars().any(char::is_alphabetic)
+            && !needle.contains(['-', '\u{ad}', '\u{2010}', '\u{2011}'])
+        {
+            TextPageFlags::DEHYPHENATE
+        } else {
+            TextPageFlags::empty()
+        };
+        let page = self.list.to_text_page(flags).map_err(engine_error)?;
+        // Keep the original per-page limit, without returning half a word.
+        let mut state = (MAX_SEARCH_QUADS, visit);
+        page.search_cb(needle, &mut state, |(left, visit), quads| {
+            if quads.len() > *left {
+                *left = 0;
+                return SearchHitResponse::AbortSearch;
+            }
+            *left -= quads.len();
+            visit(quads);
+            SearchHitResponse::ContinueSearch
+        })
+        .map_err(engine_error)?;
+        Ok(())
+    }
+
     fn text_layout(&self, flags: TextPageFlags) -> Result<TextLayout> {
         let page = self.list.to_text_page(flags).map_err(engine_error)?;
         let mut lines = Vec::new();
@@ -711,17 +779,25 @@ impl PageDisplay for MupdfPage {
     }
 
     fn search(&self, needle: &str) -> Result<Vec<Quad>> {
-        if needle.trim().is_empty() {
-            return Ok(Vec::new());
-        }
-        let hits = self
-            .list
-            .search(needle, MAX_SEARCH_HITS)
-            .map_err(engine_error)?;
-        Ok(hits
-            .iter()
-            .map(|quad| offset_quad(quad.clone(), &self.bounds))
-            .collect())
+        let mut hits = Vec::new();
+        self.visit_matches(needle, |quads| {
+            hits.extend(quads.iter().map(|q| offset_quad(q.clone(), &self.bounds)));
+        })?;
+        Ok(hits)
+    }
+
+    fn search_hits(&self, needle: &str) -> Result<Vec<SearchHit>> {
+        let mut hits = Vec::new();
+        let rect = |q: &mupdf::Quad| offset_quad(q.clone(), &self.bounds).bounds();
+        self.visit_matches(needle, |quads| {
+            if let Some((first, rest)) = quads.split_first() {
+                hits.push(SearchHit {
+                    first: rect(first),
+                    rest: rest.iter().map(rect).collect(),
+                });
+            }
+        })?;
+        Ok(hits)
     }
 }
 

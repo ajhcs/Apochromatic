@@ -1,0 +1,8 @@
+{
+  "topic": "search-scan-cache-281",
+  "kind": "idea",
+  "text": "Will keeping search-only display lists out of the reading cache on long documents reduce retained RAM without slowing repeated searches, hit navigation, or cancellation?",
+  "at": "2026-12-27T23:26:06.863700+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "parent": "wrap-search-281"
+}

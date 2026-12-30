@@ -93,13 +93,16 @@ fn gpu_previews() {
 
     // A note is made only on this test's temporary copy of the practice PDF.
     for action in [
-        Edit(EditMessage::SetTool(Tool::Note)),
+        Edit(EditMessage::SetTool(Tool::Comment)),
         Viewer(PdfMessage::Press {
             x: 530.,
             y: 344.,
             clicks: 1,
         }),
         Viewer(PdfMessage::Release { x: 530., y: 344. }),
+        Edit(EditMessage::ChooseDestination(Some(
+            apochromatic::pdf::viewer::editing::Destination::Pdf,
+        ))),
         Edit(EditMessage::TextAction(
             iced::widget::text_editor::Action::Edit(iced::widget::text_editor::Edit::Paste(
                 std::sync::Arc::new("Bring the telescope!\nLook for Saturn’s rings.".into()),
@@ -110,7 +113,7 @@ fn gpu_previews() {
     }
     shots.both(pdf, "note", None);
 
-    // A mark opens its note, which goes along with the words when copied.
+    // An ordinary mark leaves the editor closed and joins the comment when copied.
     tell(&mut shots, Edit(EditMessage::Deselect));
     for action in [
         Edit(EditMessage::SetTool(Tool::Notation(

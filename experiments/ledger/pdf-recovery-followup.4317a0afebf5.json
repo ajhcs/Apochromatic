@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-recovery-followup",
+  "kind": "test",
+  "text": "Workspace tests, strict Clippy and vendor tests on enter-lto",
+  "at": "2026-12-28T20:55:14.261440+00:00",
+  "rev": "5603f3c71db9",
+  "exit": 0,
+  "elapsed_ms": 66135
+}

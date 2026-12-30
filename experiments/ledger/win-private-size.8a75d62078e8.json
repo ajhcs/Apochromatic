@@ -1,0 +1,12 @@
+{
+  "topic": "win-private-size",
+  "kind": "mixed",
+  "text": "Removing the caret alone did not make both controls legible. Retry with a larger view of the input line and run the native OCR checks before the app finishes building.",
+  "at": "2026-12-30T01:22:17.131812+00:00",
+  "rev": "baa9eabb9f4c-dirty",
+  "tests": "Both Windows jobs at baa9eab failed the positive text assertion before any desktop cases ran. Windows-target Clippy passed for the updated reader.",
+  "evidence": "https://github.com/ajhcs/Apochromatic/actions/runs/52649328823/job/162943776120",
+  "speed": "No app change.",
+  "formats": "The same original screenshots remain positive and negative controls.",
+  "resources": "Only the driver reads a magnified input line. No app RAM change."
+}

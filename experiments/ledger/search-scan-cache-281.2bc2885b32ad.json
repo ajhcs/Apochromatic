@@ -1,0 +1,9 @@
+{
+  "topic": "search-scan-cache-281",
+  "kind": "test",
+  "text": "paired cache frame equality and resource medians",
+  "at": "2026-12-28T00:11:34.382809+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 57
+}

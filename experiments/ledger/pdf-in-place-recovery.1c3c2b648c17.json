@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-in-place-recovery",
+  "kind": "test",
+  "text": "Drawing as the last edit with the repaired button finder, conflict-lto2",
+  "at": "2026-12-28T17:43:19.411718+00:00",
+  "rev": "015e30fe1b5d-dirty",
+  "exit": 1,
+  "elapsed_ms": 43079
+}

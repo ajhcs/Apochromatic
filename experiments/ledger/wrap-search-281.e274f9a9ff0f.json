@@ -1,0 +1,9 @@
+{
+  "topic": "wrap-search-281",
+  "kind": "test",
+  "text": "visible split word navigation on CPU and WGPU",
+  "at": "2026-12-27T23:36:35.132670+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 24265
+}

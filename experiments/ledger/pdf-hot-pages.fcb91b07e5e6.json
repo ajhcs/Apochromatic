@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-hot-pages",
+  "kind": "test",
+  "text": "Native PDF display lifetime test and worker regression suite",
+  "at": "2026-12-27T23:59:19.157484+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 143,
+  "elapsed_ms": 1336894
+}

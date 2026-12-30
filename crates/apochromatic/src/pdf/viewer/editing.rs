@@ -2,12 +2,15 @@
 //! annotations, the select tool moves and resizes them, and every change
 //! goes to the document thread and into the undo history.
 
+mod comments;
+use comments::Source as TextSource;
+pub use comments::{Comments, Destination};
 mod marking;
 mod rough;
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use apochromatic_pdf::annotation::{
     Align, Annotation, Field, FieldKind, Font, Kind, Rgb, StampContent, Style, TextMarkup, new_id,
@@ -56,7 +59,6 @@ pub const HIGHLIGHT_COLORS: [(Rgb, Rgb); 5] = [
 
 pub const LINE_WIDTHS: [f32; 7] = [0.5, 1.0, 1.5, 2.0, 3.0, 5.0, 8.0];
 pub const FONT_SIZES: [f32; 7] = [10.0, 12.0, 14.0, 16.0, 20.0, 24.0, 36.0];
-pub const NOTE_APRICOT: Rgb = Rgb::from_rgb8(255, 200, 122);
 
 /// A loupe magnifies its area this many times.
 const LOUPE_ZOOM: f32 = 2.0;
@@ -73,6 +75,7 @@ const CLICK_DISTANCE: f32 = 3.0;
 
 /// A FreeText box or note whose text is being typed.
 pub struct TextEdit {
+    source: TextSource,
     pub page: usize,
     pub annotation: Annotation,
     pub content: text_editor::Content,
@@ -86,13 +89,16 @@ pub struct TextEdit {
     /// The words on the page that the mark is about, so it can be seen
     /// that they are the ones meant; empty if there are none.
     pub about: String,
+    /// Vertical extent to leave visible with the composer open.
+    pub keep_clear: Rect,
 }
 
 impl TextEdit {
     /// Whether this is a new note nobody has typed in, which gives way to
     /// undoing the mark.
     pub fn is_untouched(&self) -> bool {
-        self.fresh
+        !self.is_new_comment()
+            && self.fresh
             && self.annotation.kind != Kind::FreeText
             && self.content.text().trim().is_empty()
     }
@@ -125,7 +131,13 @@ pub(super) enum Drag {
         handle: Handle,
         from: Point,
         current: Point,
+        /// Where the pointer has gone while the private copy is made. The
+        /// annotation stays where it is until then.
+        held: Option<Point>,
     },
+    /// A press from before the document could take a mark. Nothing comes of
+    /// it, not even a text selection or a click on a link.
+    TooSoon,
     /// A press on the chosen area, which becomes a drag to other windows
     /// and apps once the pointer moves.
     Out {
@@ -162,7 +174,7 @@ pub(super) enum Creation {
     Shape(Shape),
     Notation(Notation, u32, Instant),
     TextBox,
-    Note,
+    Comment,
     Area,
     Redact,
 }
@@ -177,6 +189,12 @@ pub struct Editing {
     pub selected: Option<(usize, String)>,
     pub(super) drag: Option<Drag>,
     pub history: History,
+    pub comments: Comments,
+    /// The document thread has not yet returned these edits to the window.
+    pub(super) pending: usize,
+    pub(super) pages_pending: bool,
+    pub(super) rotating: bool,
+    pub(super) page_queue: std::collections::VecDeque<crate::pdf::history::PageChange>,
     pub text: Option<TextEdit>,
     pub field: Option<FieldEdit>,
     /// A drop-down field whose choices are showing.
@@ -193,6 +211,10 @@ pub struct Editing {
     waiting: Vec<marking::Waiting>,
     /// The marks end up in a picture, which has no place for their notes.
     pub flat: bool,
+    pub(super) securing: Securing,
+    typed: Option<Typed>,
+    /// The document did not take what was typed, so it is open again.
+    refused: bool,
 }
 
 /// Images for moving one annotation: the page without it over where it
@@ -336,6 +358,47 @@ fn draft_margin(annotation: &Annotation) -> f32 {
 }
 
 impl Editing {
+    pub fn awaiting_changes(&self) -> bool {
+        self.pending != 0 || self.pages_pending || self.comments.busy() || !self.waiting.is_empty()
+    }
+
+    pub fn has_draft(&self) -> bool {
+        self.text.as_ref().is_some_and(TextEdit::unsaved_comment)
+            || self.refused && self.has_typing()
+    }
+
+    fn has_typing(&self) -> bool {
+        self.text.is_some() || self.field.is_some()
+    }
+
+    /// Whether something is under way that ends up in the document. Local
+    /// comments do not, nor does reading, searching or copying.
+    fn is_about_to_change_the_document(&self) -> bool {
+        let into_pdf = |destination| destination == Some(Destination::Pdf);
+        self.field.is_some()
+            || matches!(self.drag, Some(Drag::Move { held: Some(_), .. }))
+            || match &self.text {
+                Some(text) => into_pdf(text.destination(self)),
+                None => match self.tool {
+                    Tool::Comment => into_pdf(self.comments.destination),
+                    tool => tool.marks_the_document(),
+                },
+            }
+    }
+
+    /// Whether a drawing tool or a move has waited for the private copy long
+    /// enough to say so.
+    pub fn is_waiting_to_edit(&self) -> bool {
+        matches!(self.securing, Securing::Asked(since) if since.elapsed() >= WAIT_SHOWN)
+            && !self.has_typing()
+            && (self.tool.marks_the_document()
+                || matches!(self.drag, Some(Drag::Move { held: Some(_), .. })))
+    }
+
+    pub fn commenting(&self) -> bool {
+        self.text.as_ref().is_some_and(TextEdit::is_comment)
+    }
+
     /// Drops images kept for a drag, when page numbers change.
     pub(super) fn forget_kept_lift(&mut self) {
         self.lift_kept = None;
@@ -356,6 +419,11 @@ impl Default for Editing {
             selected: None,
             drag: None,
             history: History::default(),
+            comments: Comments::default(),
+            pending: 0,
+            pages_pending: false,
+            rotating: false,
+            page_queue: Default::default(),
             text: None,
             field: None,
             choice: None,
@@ -364,6 +432,9 @@ impl Default for Editing {
             lift_kept: None,
             waiting: Vec::new(),
             flat: false,
+            securing: Securing::default(),
+            typed: None,
+            refused: false,
         }
     }
 }
@@ -421,6 +492,12 @@ pub enum EditMessage {
     /// typed in.
     TextRun(apochromatic_pdf::rich::RunChange),
     CommitText,
+    /// The shortcut in a comment's card. Unlike [`Self::CommitText`], it
+    /// leaves a card alone that has nothing to save.
+    SaveComment,
+    CancelText,
+    ChooseDestination(Option<Destination>),
+    OpenLocal(usize, String),
     /// Opens the note of the selected mark.
     OpenNote,
     FieldInput(String),
@@ -452,6 +529,21 @@ pub enum EditMessage {
     DraftUploaded(Box<DraftRender>, Option<Allocation>),
 }
 
+impl EditMessage {
+    /// Whether the reader asked for it, rather than work reporting back.
+    pub fn is_input(&self) -> bool {
+        !matches!(
+            self,
+            Self::LoupeRendered(_)
+                | Self::Copied(_)
+                | Self::Lifted(..)
+                | Self::LiftUploaded(..)
+                | Self::Drafted(_)
+                | Self::DraftUploaded(..)
+        )
+    }
+}
+
 /// A loupe's magnified image, ready to add or replace.
 #[derive(Debug, Clone)]
 pub struct LoupeRender {
@@ -471,11 +563,37 @@ pub struct Sent {
     open_text: bool,
 }
 
+/// How far the document is with the private copy that edits need.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(super) enum Securing {
+    #[default]
+    Unasked,
+    Asked(Instant),
+    /// The document has one or needs none, for as long as it is open.
+    Done,
+    Refused,
+}
+
+/// Most copies are there before anyone can press, so waiting shows only
+/// after this.
+const WAIT_SHOWN: Duration = Duration::from_millis(150);
+
+/// Whether the pointer went too far for a click on a mark.
+fn is_move(from: Point, to: Point) -> bool {
+    (to.x - from.x).hypot(to.y - from.y) >= CLICK_DISTANCE / 2.0
+}
+
+/// What was typed and sent off, to have it back if the document refuses it.
+pub(super) enum Typed {
+    Text(Box<TextEdit>),
+    Field(FieldEdit),
+}
+
 impl Sent {
     fn plain(page: usize) -> Self {
         Self {
             page,
-            stack: None,
+            stack: Some(Stack::Done),
             select: None,
             open_text: false,
         }
@@ -513,9 +631,7 @@ impl PdfViewer {
     /// count as a move rather than a click.
     fn moving(&self) -> bool {
         match &self.edit.drag {
-            Some(Drag::Move { from, current, .. }) => {
-                (current.x - from.x).hypot(current.y - from.y) >= CLICK_DISTANCE / 2.0
-            }
+            Some(Drag::Move { from, current, .. }) => is_move(*from, *current),
             _ => false,
         }
     }
@@ -594,17 +710,28 @@ impl PdfViewer {
             }
             Drag::Create {
                 page,
+                creation: Creation::Comment,
+                start,
+                current,
+            } => Some((*page, self.comment_at(*page, *start, *current))),
+            Drag::Create {
+                page,
                 creation: Creation::Redact,
                 start,
                 current,
             } => Some((*page, redaction(markup::normalized(*start, *current)))),
-            Drag::Create { .. } | Drag::Out { .. } | Drag::Text { .. } | Drag::Area { .. } => None,
+            Drag::Create { .. }
+            | Drag::TooSoon
+            | Drag::Out { .. }
+            | Drag::Text { .. }
+            | Drag::Area { .. } => None,
             Drag::Move {
                 page,
                 original,
                 handle,
                 from,
                 current,
+                ..
             } => Some((
                 *page,
                 self.dragged(*page, original, *handle, *from, *current),
@@ -702,13 +829,24 @@ impl PdfViewer {
     /// `None` leaves it to text selection.
     pub(super) fn editing_press(&mut self, x: f32, y: f32, clicks: u8) -> Option<Task<PdfMessage>> {
         let mut tasks = Vec::new();
+        self.cancel_pending_comments();
         if self.edit.text.is_some() {
             tasks.push(self.commit_text());
+            if self.edit.text.is_some() || self.edit.comments.busy() {
+                return Some(Task::batch(tasks));
+            }
         }
         if self.edit.field.is_some() {
             tasks.push(self.commit_field());
         }
         self.edit.choice = None;
+        // A stroke must not be drawn only to be lost.
+        if self.edit.tool.marks_the_document() && self.edit.securing != Securing::Done {
+            self.edit.drag = Some(Drag::TooSoon);
+            self.requests
+                .push(Request::Notice(crate::fl!("markup-preparing")));
+            return Some(Task::batch(tasks));
+        }
         let hit = self.layout.hit(x, y);
         let create = |creation| {
             hit.map(|(page, point)| Drag::Create {
@@ -744,9 +882,9 @@ impl PdfViewer {
                 self.edit.drag = create(Creation::TextBox);
                 return Some(Task::batch(tasks));
             }
-            Tool::Note => {
+            Tool::Comment => {
                 self.edit.selected = None;
-                self.edit.drag = create(Creation::Note);
+                self.edit.drag = create(Creation::Comment);
                 return Some(Task::batch(tasks));
             }
             Tool::Area => {
@@ -797,7 +935,9 @@ impl PdfViewer {
         {
             let point = self.page_point(page, x, y);
             if let Some(handle) = markup::hit_handle(&annotation, point, handle_size) {
-                if clicks >= 2 && self.open_text(page, &annotation) {
+                if (clicks >= 2 || (annotation.is_comment() && !markup::movable(&annotation)))
+                    && self.open_text(page, &annotation)
+                {
                     return Some(Task::batch(tasks));
                 }
                 tasks.push(self.start_move(page, annotation, handle, point));
@@ -806,6 +946,10 @@ impl PdfViewer {
         }
         if let Some((page, point)) = hit {
             let slop = markup::HIT_SLOP * per_pixel.max(1.0);
+            if let Some(local) = self.edit.comments.hit(page, point, slop).cloned() {
+                self.open_local(page, &local);
+                return Some(Task::batch(tasks));
+            }
             let found = self.markup.get(&page).and_then(|markup| {
                 markup::hit_annotation(&markup.annotations, point, slop).cloned()
             });
@@ -814,7 +958,8 @@ impl PdfViewer {
                 // A note moves when dragged, and opens when clicked, once
                 // it is let go without moving.
                 let opens = clicks >= 2
-                    && (annotation.kind == Kind::FreeText || marks::takes_note(&annotation));
+                    && (annotation.kind == Kind::FreeText || marks::takes_note(&annotation))
+                    || (annotation.is_comment() && !markup::movable(&annotation));
                 if opens {
                     self.open_text(page, &annotation);
                 } else {
@@ -874,6 +1019,7 @@ impl PdfViewer {
             handle,
             from: point,
             current: point,
+            held: None,
         });
         task
     }
@@ -1011,7 +1157,7 @@ impl PdfViewer {
         match &self.edit.drag {
             Some(Drag::Stroke { .. } | Drag::Create { .. } | Drag::Area { .. }) => true,
             Some(Drag::Move { .. }) => self.moving(),
-            Some(Drag::Out { .. } | Drag::Text { .. }) => false,
+            Some(Drag::TooSoon | Drag::Out { .. } | Drag::Text { .. }) => false,
             None => self.drags_text(),
         }
     }
@@ -1309,7 +1455,7 @@ impl PdfViewer {
             Drag::Stroke { page, .. } | Drag::Create { page, .. } | Drag::Move { page, .. } => {
                 *page
             }
-            Drag::Area { .. } => return true,
+            Drag::TooSoon | Drag::Area { .. } => return true,
             Drag::Out { start, page, area } => {
                 // Past a small move, the drag leaves for other windows.
                 if (x - start.0).abs() + (y - start.1).abs() > 4.0 {
@@ -1328,14 +1474,23 @@ impl PdfViewer {
         let point = self.layout.to_page(page, x, y).unwrap_or_default();
         match drag {
             Drag::Stroke { points, .. } => points.push(point),
-            Drag::Create { current, .. } | Drag::Move { current, .. } => *current = point,
-            Drag::Out { .. } | Drag::Text { .. } | Drag::Area { .. } => {}
+            Drag::Create { current, .. } => *current = point,
+            Drag::Move { current, .. } if self.edit.securing == Securing::Done => *current = point,
+            Drag::Move { from, held, .. } => {
+                if held.is_some() || is_move(*from, point) {
+                    *held = Some(point);
+                }
+            }
+            Drag::TooSoon | Drag::Out { .. } | Drag::Text { .. } | Drag::Area { .. } => {}
         }
         true
     }
 
     pub(super) fn editing_release(&mut self, _x: f32, _y: f32) -> Option<Task<PdfMessage>> {
         let Some(drag) = self.edit.drag.take() else {
+            if self.edit.text.is_some() {
+                return Some(Task::none());
+            }
             if let Tool::Highlight(style) = self.edit.tool {
                 self.press = None;
                 return Some(self.highlight_selection(style));
@@ -1343,6 +1498,15 @@ impl PdfViewer {
             return None;
         };
         let task = match drag {
+            Drag::TooSoon => return Some(Task::none()),
+            // Let go before the document could take the move. That is no
+            // click either.
+            Drag::Move { held: Some(_), .. } => {
+                self.edit.lift = None;
+                self.requests
+                    .push(Request::Notice(crate::fl!("markup-preparing")));
+                return Some(Task::none());
+            }
             // A click on the selection: it goes, as any click clears it.
             Drag::Text {
                 start,
@@ -1384,9 +1548,10 @@ impl PdfViewer {
                 handle,
                 from,
                 current,
+                held: None,
             } => {
                 let moved = self.dragged(page, &original, handle, from, current);
-                let unmoved = (current.x - from.x).hypot(current.y - from.y) < CLICK_DISTANCE / 2.0;
+                let unmoved = !is_move(from, current);
                 match self.edit.lift.as_mut() {
                     // Keep showing it where it went until the page is drawn
                     // anew.
@@ -1418,7 +1583,9 @@ impl PdfViewer {
                 // the last draft.
                 let draft = self.request_draft();
                 if unmoved {
-                    if original.kind == Kind::Note && self.edit.text.is_none() {
+                    if (original.kind == Kind::Note || original.is_comment())
+                        && self.edit.text.is_none()
+                    {
                         self.open_text(page, &original);
                     }
                     Task::none()
@@ -1458,7 +1625,7 @@ impl PdfViewer {
             Creation::Notation(kind, seed, _) => {
                 // Always commit the entire mark, even during the draw-on preview.
                 let mark = kind.annotation(rough::drag_rect(start, current), self.edit.style, seed);
-                self.add(page, mark, None, true)
+                self.add(page, mark, None, false)
             }
             Creation::Shape(shape) => {
                 let (start, end) = if dragged {
@@ -1515,13 +1682,9 @@ impl PdfViewer {
                 let annotation = redaction(markup::normalized(start, current));
                 self.add(page, annotation, None, false)
             }
-            Creation::Note => {
-                let size = markup::NOTE_SIZE;
-                let rect = Rect::new(start.x, start.y - size, start.x + size, start.y);
-                let mut annotation = Annotation::new(new_id(), Kind::Note, rect);
-                annotation.style.color = Some(NOTE_APRICOT);
-                annotation.subject = Some("Note".into());
-                self.add(page, annotation, None, true)
+            Creation::Comment => {
+                self.begin_comment(vec![(page, self.comment_at(page, start, current))]);
+                Task::none()
             }
         }
     }
@@ -1591,7 +1754,61 @@ impl PdfViewer {
         let Some(edit) = self.edit.field.take() else {
             return Task::none();
         };
+        if edit.value == edit.field.value {
+            return Task::none();
+        }
+        self.edit.typed = Some(Typed::Field(edit.clone()));
         self.set_field(edit.page, &edit.field, edit.value)
+    }
+
+    /// Has the document make its private copy as soon as an edit begins, so
+    /// that whatever happens to the file meanwhile, the edit has the version
+    /// on screen to go into.
+    pub(super) fn secure_edits(&mut self) -> Option<Task<PdfMessage>> {
+        if !self.edit.is_about_to_change_the_document() {
+            if self.edit.securing == Securing::Refused {
+                self.edit.securing = Securing::Unasked;
+            }
+            return None;
+        }
+        if self.edit.securing != Securing::Unasked {
+            return None;
+        }
+        self.edit.securing = Securing::Asked(Instant::now());
+        Some(Task::perform(self.handle.secure(), |result| {
+            PdfMessage::Secured(match result {
+                Ok(result) => result.map_err(|error| error.describe()),
+                Err(_) => Err(crate::fl!("markup-document-closed")),
+            })
+        }))
+    }
+
+    pub(super) fn secured(&mut self, result: Result<(), String>) -> Task<PdfMessage> {
+        let Err(error) = result else {
+            self.edit.securing = Securing::Done;
+            // The button is still down, so the move goes on where the
+            // pointer is.
+            if let Some(Drag::Move { current, held, .. }) = &mut self.edit.drag
+                && let Some(point) = held.take()
+            {
+                *current = point;
+            }
+            return self.request_draft();
+        };
+        self.edit.securing = Securing::Refused;
+        // The rest of this press comes to nothing.
+        if let Some(Drag::Move { held: Some(_), .. }) = self.edit.drag {
+            self.edit.drag = Some(Drag::TooSoon);
+            self.edit.lift = None;
+        }
+        if self.edit.tool.marks_the_document() {
+            self.edit.tool = Tool::Select;
+        }
+        self.requests.push(Request::Notice(crate::fl!(
+            "markup-change-failed",
+            error = error
+        )));
+        Task::none()
     }
 
     /// Opens the text of a note or text box, or the note of a mark, for
@@ -1607,19 +1824,25 @@ impl PdfViewer {
         } else {
             annotation.contents.clone()
         };
-        let about = match text {
-            Some(text) if annotation.kind != Kind::FreeText => marks::words(annotation, text),
-            _ => String::new(),
+        let (about, keep_clear) = match text {
+            Some(text) if annotation.kind != Kind::FreeText => marks::caption(annotation, text),
+            _ => (String::new(), annotation.rect),
         };
+        let mut content = text_editor::Content::with_text(&shown);
+        if annotation.kind != Kind::FreeText && !shown.is_empty() {
+            content.perform(text_editor::Action::Move(text_editor::Motion::DocumentEnd));
+        }
         self.edit.selected = Some((page, annotation.id.clone()));
         self.edit.text = Some(TextEdit {
+            source: TextSource::Document,
             page,
             annotation: annotation.clone(),
-            content: text_editor::Content::with_text(&shown),
+            content,
             runs: annotation.runs.clone(),
             fresh: false,
             shown,
             about,
+            keep_clear,
         });
         true
     }
@@ -1629,7 +1852,16 @@ impl PdfViewer {
             return Task::none();
         };
         let text = edit.content.text().trim_end_matches('\n').to_owned();
-        let before = edit.annotation;
+        if !edit.is_new_comment() && !edit.can_save() && edit.unsaved_comment() {
+            self.edit.text = Some(edit);
+            self.requests
+                .push(Request::Notice(crate::fl!("markup-finish-comment")));
+            return Task::none();
+        }
+        if !matches!(edit.source, TextSource::Document) {
+            return self.save_comment(edit, text);
+        }
+        let before = edit.annotation.clone();
         let removes = match before.kind {
             Kind::FreeText => true,
             Kind::Note => edit.fresh,
@@ -1655,14 +1887,24 @@ impl PdfViewer {
         let mut after = before.clone();
         after.runs = runs;
         after.contents = text;
-        if after.contents.trim().is_empty() && matches!(after.kind, Kind::Markup { .. }) {
+        if after.contents.trim().is_empty()
+            && matches!(after.kind, Kind::Markup { .. })
+            && !after.is_comment()
+        {
             // Without a note, it has the words it is on again.
-            after.contents = edit.about;
+            after.contents.clone_from(&edit.about);
         }
         if after.kind == Kind::FreeText {
             after.rect = fit_text(&after);
+        } else if !self.edit.flat {
+            return self.pdf_comments(
+                vec![(edit.page, after)],
+                comments::Origin::Draft(Box::new(edit)),
+            );
         }
-        self.change(edit.page, before, after, None, None)
+        let page = edit.page;
+        self.edit.typed = Some(Typed::Text(Box::new(edit)));
+        self.change(page, before, after, None, None)
     }
 
     /// The page something pasted at `at`, in document space, goes on: the
@@ -1739,11 +1981,7 @@ impl PdfViewer {
             content_before,
             content_after: content_after.clone(),
         });
-        let sent = Sent {
-            select: Some(after.id.clone()),
-            ..Sent::plain(page)
-        };
-        self.send(page, Edit::Update(after, content_after), sent)
+        self.send(page, Edit::Update(after, content_after), Sent::plain(page))
     }
 
     fn remove(&mut self, page: usize, annotation: Annotation) -> Task<PdfMessage> {
@@ -1771,10 +2009,15 @@ impl PdfViewer {
                 self.send(page, *edit, sent)
             }
             Step::Pages(edit) => self.undo_pages(edit, stack),
+            Step::Local(remove, add) => {
+                self.save_local(remove, add, comments::Origin::History(stack))
+            }
+            Step::Comments(targets) => self.pdf_comments(targets, comments::Origin::History(stack)),
         }
     }
 
     fn send(&mut self, page: usize, edit: Edit, sent: Sent) -> Task<PdfMessage> {
+        self.edit.pending += 1;
         let receiver = self.handle.edit(page, edit);
         self.current(receiver, move |result| {
             let result = match result {
@@ -1791,16 +2034,35 @@ impl PdfViewer {
         sent: Sent,
         result: Result<Edited, String>,
     ) -> Task<PdfMessage> {
+        self.edit.pending = self.edit.pending.saturating_sub(1);
         let edited = match result {
             Ok(edited) => edited,
             Err(error) => {
+                if let Some(stack) = sent.stack {
+                    self.edit.history.discard(stack);
+                }
+                if self.edit.text.is_none() && self.edit.field.is_none() {
+                    match self.edit.typed.take() {
+                        Some(Typed::Text(text)) => self.edit.text = Some(*text),
+                        Some(Typed::Field(field)) => self.edit.field = Some(field),
+                        None => {}
+                    }
+                    self.edit.refused = self.edit.has_typing();
+                }
                 self.requests.push(Request::Notice(crate::fl!(
                     "markup-change-failed",
                     error = error
                 )));
-                return Task::none();
+                // A move shows before the document has it.
+                self.edit.lift = None;
+                return self.request_markup(sent.page);
             }
         };
+        self.edit.securing = Securing::Done;
+        if self.edit.pending == 0 {
+            self.edit.typed = None;
+            self.edit.refused = false;
+        }
         let page = edited.page;
         let display = Arc::clone(&edited.display);
         self.displays.insert(page, Arc::clone(&display));
@@ -2073,6 +2335,7 @@ impl PdfViewer {
             Arc::clone(&self.pool),
             self.info.page_labels.clone(),
             file,
+            self.edit.comments.on_pages(&self.info.page_sizes),
         )
     }
 
@@ -2103,11 +2366,50 @@ impl PdfViewer {
     }
 
     pub(super) fn editing(&mut self, message: EditMessage) -> Task<PdfMessage> {
+        if (self.edit.has_draft() || self.edit.pages_pending)
+            && matches!(message, EditMessage::Undo | EditMessage::Redo)
+        {
+            return Task::none();
+        }
+        if self.edit.commenting()
+            && matches!(
+                message,
+                EditMessage::PasteText(..)
+                    | EditMessage::PasteImage(..)
+                    | EditMessage::PlaceStamp { .. }
+            )
+        {
+            self.requests
+                .push(Request::Notice(crate::fl!("markup-finish-comment")));
+            return Task::none();
+        }
         match message {
             EditMessage::SetTool(tool) => {
+                self.cancel_pending_comments();
                 self.edit.drag = None;
+                if self.edit.securing == Securing::Refused {
+                    // Choosing a tool again is another try.
+                    self.edit.securing = Securing::Unasked;
+                }
                 let commit = self.commit_text();
+                if self.edit.text.is_some() || self.edit.comments.busy() {
+                    return commit;
+                }
                 self.edit.tool = tool;
+                if tool == Tool::Comment {
+                    self.edit.selected = None;
+                    if let Some((page, rect)) = self.edit.area.take() {
+                        self.selection = None;
+                        self.begin_comment(vec![(page, comments::target("", Kind::Square, rect))]);
+                        return commit;
+                    }
+                    if self.selection.is_some() {
+                        self.edit.tool = Tool::Select;
+                        return Task::batch([commit, self.mark_selection(Marker::Comment)]);
+                    }
+                    self.requests
+                        .push(Request::Notice(crate::fl!("markup-comments-help")));
+                }
                 if let Tool::Notation(kind) = tool
                     && (self.selection.is_some() || self.edit.area.is_some())
                 {
@@ -2186,18 +2488,40 @@ impl PdfViewer {
                 }
                 self.change(page, before, after, None, None)
             }
+            EditMessage::Delete
+                if self
+                    .edit
+                    .text
+                    .as_ref()
+                    .is_some_and(|edit| matches!(edit.source, TextSource::Local)) =>
+            {
+                let edit = self.edit.text.take().expect("local comment");
+                self.remove_local(edit)
+            }
             EditMessage::Delete => {
-                let Some((page, annotation)) = self
-                    .selected_annotation()
-                    .map(|(page, annotation)| (page, annotation.clone()))
-                else {
-                    return Task::none();
+                // A worker reply or sidebar click can change the selection
+                // after the editor opened. Delete the entry actually shown.
+                let target = if let Some(edit) = self.edit.text.take() {
+                    if edit.is_new_comment() {
+                        return Task::none();
+                    }
+                    Some((edit.page, edit.annotation))
+                } else {
+                    self.selected_annotation()
+                        .map(|(page, mark)| (page, mark.clone()))
                 };
                 self.edit.selected = None;
-                self.edit.text = None;
-                self.remove(page, annotation)
+                match target {
+                    Some((page, mark)) => self.remove(page, mark),
+                    None => Task::none(),
+                }
             }
             EditMessage::Deselect => {
+                if std::mem::take(&mut self.edit.refused) {
+                    // It stayed for the reader to copy.
+                    self.edit.text = None;
+                    self.edit.field = None;
+                }
                 let commit = self.commit_text();
                 let field = self.commit_field();
                 self.edit.selected = None;
@@ -2229,8 +2553,45 @@ impl PdfViewer {
                     None => Task::none(),
                 }
             }
+            EditMessage::ChooseDestination(destination) => {
+                if self
+                    .edit
+                    .text
+                    .as_ref()
+                    .is_some_and(TextEdit::is_new_comment)
+                    && (destination != Some(Destination::Local)
+                        || self.edit.comments.can_save_local())
+                {
+                    self.edit.comments.destination = destination;
+                }
+                Task::none()
+            }
+            EditMessage::CancelText => {
+                self.edit.text = None;
+                self.edit.selected = None;
+                self.edit.tool = Tool::Select;
+                Task::none()
+            }
+            EditMessage::OpenLocal(page, id) => {
+                let commit = self.commit_text();
+                if self.edit.text.is_none()
+                    && !self.edit.comments.busy()
+                    && let Some(mark) = self
+                        .edit
+                        .comments
+                        .pages
+                        .get(&page)
+                        .and_then(|marks| marks.iter().find(|mark| mark.id == id))
+                        .cloned()
+                {
+                    self.open_local(page, &mark);
+                }
+                commit
+            }
             EditMessage::TextAction(action) => {
-                if let Some(edit) = self.edit.text.as_mut() {
+                if let Some(edit) = self.edit.text.as_mut()
+                    && (!edit.is_new_comment() || self.edit.comments.destination.is_some())
+                {
                     let edits = action.is_edit();
                     edit.content.perform(action);
                     if edits {
@@ -2254,10 +2615,15 @@ impl PdfViewer {
                 Task::none()
             }
             EditMessage::CommitText => self.commit_text(),
+            EditMessage::SaveComment => match &self.edit.text {
+                Some(text) if text.can_save() => self.commit_text(),
+                _ => Task::none(),
+            },
             EditMessage::OpenNote => {
-                if let Some((page, annotation)) = self
-                    .selected_annotation()
-                    .map(|(page, annotation)| (page, annotation.clone()))
+                if self.edit.text.is_none()
+                    && let Some((page, annotation)) = self
+                        .selected_annotation()
+                        .map(|(page, annotation)| (page, annotation.clone()))
                 {
                     self.open_text(page, &annotation);
                 }
@@ -2544,6 +2910,7 @@ pub fn fit_text(annotation: &Annotation) -> Rect {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::pdf::viewer::selection::tests::{PROSE, notices, reader};
 
     #[test]
     fn new_marks_use_the_palette_and_keep_redaction_distinct() {
@@ -2561,5 +2928,191 @@ mod tests {
             assert_eq!(edit.markup_ink(TextMarkup::StrikeOut), ink);
             assert!(SWATCHES.iter().any(|&(color, _)| color == ink));
         }
+    }
+
+    #[test]
+    fn a_refused_entry_comes_back_until_it_is_dismissed() {
+        let mut viewer = reader(&[PROSE]);
+        let field = Field {
+            id: 1,
+            name: "name".into(),
+            kind: FieldKind::Text {
+                multiline: false,
+                password: false,
+            },
+            rect: Rect::default(),
+            value: String::new(),
+            on_value: None,
+            read_only: false,
+            font_size: 12.0,
+        };
+        let _ = viewer.press_field(0, field);
+        let _ = viewer.editing(EditMessage::FieldInput("Ada".into()));
+        for _ in 0..2 {
+            let _ = viewer.editing(EditMessage::CommitField);
+            assert!(viewer.edit.field.is_none() && viewer.edit.history.can_undo());
+            let _ = viewer.edited(Sent::plain(0), Err("changed".into()));
+            let entry = viewer.edit.field.as_ref().map(|edit| edit.value.as_str());
+            assert_eq!(entry, Some("Ada"));
+            assert!(viewer.edit.has_draft(), "closing asks first");
+            assert!(!viewer.edit.history.can_undo(), "nothing was changed");
+            assert_eq!(notices(&mut viewer).len(), 1);
+        }
+        let _ = viewer.editing(EditMessage::Deselect);
+        assert!(!viewer.edit.has_draft() && viewer.edit.field.is_none());
+    }
+
+    /// Presses at `from` on the first page, moves to `to` and may let go.
+    fn gesture(viewer: &mut PdfViewer, from: Point, to: Point, let_go: bool) {
+        let at = |viewer: &PdfViewer, point| viewer.layout.to_document(0, point).unwrap();
+        let ((x, y), (u, v)) = (at(viewer, from), at(viewer, to));
+        let _ = viewer.update(PdfMessage::Press { x, y, clicks: 1 });
+        let _ = viewer.update(PdfMessage::Drag { x: u, y: v });
+        if let_go {
+            let _ = viewer.update(PdfMessage::Release { x: u, y: v });
+        }
+    }
+
+    fn choose(viewer: &mut PdfViewer, tool: Tool) {
+        let _ = viewer.update(PdfMessage::Editing(EditMessage::SetTool(tool)));
+    }
+
+    const FROM: Point = Point { x: 100.0, y: 300.0 };
+    const TO: Point = Point { x: 200.0, y: 340.0 };
+
+    #[test]
+    fn no_drawing_tool_marks_a_page_before_the_copy_is_there() {
+        for tool in [
+            Tool::Draw,
+            Tool::Sketch,
+            Tool::Shape(Shape::Rectangle),
+            Tool::Shape(Shape::Loupe),
+            Tool::TextBox,
+            Tool::Notation(Notation::Underline),
+            Tool::Highlight(TextMarkup::Highlight),
+            Tool::Redact,
+        ] {
+            let mut viewer = reader(&[PROSE]);
+            choose(&mut viewer, tool);
+            assert!(matches!(viewer.edit.securing, Securing::Asked(_)));
+            for let_go in [false, true] {
+                gesture(&mut viewer, FROM, TO, let_go);
+                assert!(viewer.preview().is_none(), "{tool:?} shows a mark");
+            }
+            assert!(viewer.edit.drag.is_none() && viewer.selection.is_none());
+            assert!(!viewer.edit.history.can_undo() && viewer.edit.pending == 0);
+            assert_eq!(viewer.edit.tool, tool, "it stays chosen");
+            assert_eq!(notices(&mut viewer).len(), 2, "each press is answered");
+
+            // Pressed too soon, the rest of the press is no stroke either.
+            gesture(&mut viewer, FROM, TO, false);
+            let _ = viewer.update(PdfMessage::Secured(Ok(())));
+            let (x, y) = viewer.layout.to_document(0, TO).unwrap();
+            let _ = viewer.update(PdfMessage::Drag { x, y });
+            let _ = viewer.update(PdfMessage::Release { x, y });
+            assert!(!viewer.edit.history.can_undo() && viewer.edit.pending == 0);
+            assert_eq!(viewer.edit.tool, tool);
+
+            gesture(&mut viewer, FROM, TO, false);
+            let begun = viewer.edit.drag.is_some() || matches!(tool, Tool::Highlight(_));
+            assert!(begun && !matches!(viewer.edit.drag, Some(Drag::TooSoon)));
+        }
+    }
+
+    #[test]
+    fn a_failed_copy_puts_the_tool_down_and_the_next_try_asks_again() {
+        let mut viewer = reader(&[PROSE]);
+        choose(&mut viewer, Tool::Draw);
+        gesture(&mut viewer, FROM, TO, false);
+        let _ = notices(&mut viewer);
+        let _ = viewer.update(PdfMessage::Secured(Err("no room".into())));
+        assert_eq!(viewer.edit.tool, Tool::Select);
+        let said = notices(&mut viewer);
+        assert!(said.len() == 1 && said[0].contains("no room"), "{said:?}");
+        // The button is still down. That selects nothing.
+        let (x, y) = viewer.layout.to_document(0, FROM).unwrap();
+        let _ = viewer.update(PdfMessage::Drag { x, y });
+        let _ = viewer.update(PdfMessage::Release { x, y });
+        assert!(viewer.selection.is_none() && !viewer.edit.history.can_undo());
+        choose(&mut viewer, Tool::Draw);
+        assert!(matches!(viewer.edit.securing, Securing::Asked(_)));
+
+        // From a comment, whose tool stays, to a pen.
+        viewer.edit.comments.destination = Some(Destination::Pdf);
+        choose(&mut viewer, Tool::Comment);
+        let _ = viewer.update(PdfMessage::Secured(Err("no room".into())));
+        assert_eq!(viewer.edit.tool, Tool::Comment);
+        choose(&mut viewer, Tool::Draw);
+        assert!(matches!(viewer.edit.securing, Securing::Asked(_)));
+        let _ = viewer.update(PdfMessage::Secured(Ok(())));
+        gesture(&mut viewer, FROM, TO, true);
+        assert!(viewer.edit.history.can_undo());
+    }
+
+    /// A page with a rectangle to take hold of in the middle.
+    fn with_a_shape() -> (PdfViewer, Annotation) {
+        let mut viewer = reader(&[PROSE]);
+        let mut shape =
+            Annotation::new("shape", Kind::Square, Rect::new(80.0, 280.0, 160.0, 320.0));
+        shape.style.fill = Some(Rgb::IRIS);
+        let markup = PageMarkup {
+            annotations: vec![shape.clone()],
+            fields: Vec::new(),
+        };
+        viewer.markup.insert(0, markup);
+        (viewer, shape)
+    }
+
+    #[test]
+    fn a_mark_moves_only_once_the_copy_is_there() {
+        let moved = |viewer: &PdfViewer| viewer.markup[&0].annotations[0].rect;
+        let (mut viewer, shape) = with_a_shape();
+        // To choose a mark is to change nothing.
+        gesture(&mut viewer, FROM, FROM, true);
+        assert_eq!(viewer.edit.securing, Securing::Unasked);
+        assert_eq!(viewer.edit.selected, Some((0, "shape".into())));
+
+        gesture(&mut viewer, FROM, TO, true);
+        assert!(matches!(viewer.edit.securing, Securing::Asked(_)));
+        assert!(viewer.preview().is_none() && moved(&viewer) == shape.rect);
+        assert!(!viewer.edit.history.can_undo() && viewer.edit.text.is_none());
+        assert_eq!(notices(&mut viewer).len(), 1);
+
+        // Held until the copy is there, it is where the pointer is.
+        gesture(&mut viewer, FROM, TO, false);
+        assert!(viewer.preview().is_none());
+        let _ = viewer.update(PdfMessage::Secured(Ok(())));
+        // Without the images there is nothing to show yet.
+        let lift = viewer.edit.lift.as_mut().expect("it is lifted");
+        let image = || ImageHandle::from_rgba(1, 1, vec![0; 4]);
+        lift.images = Some((image(), image()));
+        let (_, shown) = viewer.preview().expect("the move goes on");
+        assert_eq!((shown.rect.x0, shown.rect.y0), (180.0, 320.0));
+        let (x, y) = viewer.layout.to_document(0, TO).unwrap();
+        let _ = viewer.update(PdfMessage::Release { x, y });
+        assert_eq!(moved(&viewer), shown.rect);
+        assert!(viewer.edit.history.can_undo() && notices(&mut viewer).is_empty());
+
+        // The document did not take it after all.
+        assert!(viewer.edit.lift.is_some());
+        let _ = viewer.edited(Sent::plain(0), Err("changed".into()));
+        assert!(viewer.edit.lift.is_none(), "it no longer shows there");
+    }
+
+    #[test]
+    fn a_failed_copy_ends_a_move_where_it_began() {
+        let (mut viewer, shape) = with_a_shape();
+        gesture(&mut viewer, FROM, TO, false);
+        let _ = viewer.update(PdfMessage::Secured(Err("changed".into())));
+        assert_eq!(notices(&mut viewer).len(), 1);
+        let (x, y) = viewer.layout.to_document(0, TO).unwrap();
+        let _ = viewer.update(PdfMessage::Drag { x, y });
+        let _ = viewer.update(PdfMessage::Release { x, y });
+        assert_eq!(viewer.markup[&0].annotations[0], shape);
+        assert!(viewer.edit.lift.is_none() && !viewer.edit.history.can_undo());
+        assert!(viewer.edit.text.is_none() && viewer.selection.is_none());
+        // The next one asks again.
+        gesture(&mut viewer, FROM, TO, false);
+        assert!(matches!(viewer.edit.securing, Securing::Asked(_)));
     }
 }

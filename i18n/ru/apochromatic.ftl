@@ -57,7 +57,32 @@ markup-notation-circle = Круг
 markup-notation-box = Рамка
 markup-tool-shapes = Фигуры
 markup-tool-text-box = Текстовое поле
-markup-tool-note = Заметка
+markup-tool-note = Комментарий
+markup-comments-help = Щёлкните, чтобы прикрепить, обведите область или сначала выделите текст.
+markup-comments-place = Где сохранять комментарии?
+markup-comments-local = Локальный файл
+markup-comments-local-help = PDF не изменится. Откройте тут снова.
+markup-comments-pdf = В PDF
+markup-comments-pdf-help = Их увидят все, у кого есть PDF.
+markup-review-failed = Не удалось использовать локальные комментарии. { $error }
+markup-finish-comment = Сначала сохраните комментарий или отмените ввод.
+markup-comment-saving = Комментарий ещё сохраняется. Можно читать дальше. Правка снова станет доступна после сохранения.
+pdf-close-unsaved = Закрыть без сохранения изменений?
+markup-copy-combined = Скопировать пометки PDF и локальные комментарии
+markup-copy-pending = Пометки изменились. Через мгновение попробуйте скопировать их снова.
+markup-review-unsaved = PDF сохранён, но обновить файл комментариев не удалось. Повторите попытку перед закрытием, чтобы сохранить доступ к локальным комментариям.
+markup-retry = Повторить
+pages-local-copy = Страницы скопированы. Локальные комментарии остаются привязаны к исходному PDF.
+markup-copy-marks = Скопировать пометки
+markup-marks-copied = { $count ->
+    [one] Скопирована { $count } пометка
+    [few] Скопированы { $count } пометки
+    [many] Скопировано { $count } пометок
+   *[other] Скопировано { $count } пометки
+}
+markup-no-marks = Нет пометок для копирования
+markup-marks-failed = Не удалось прочитать пометки
+pages-redact-marking = Выделенный текст ещё размечается. Повторите попытку через мгновение.
 # Opens the menu of saved signatures (a verb).
 markup-tool-sign = Подписать
 # A verb: the tool that marks areas to black out.
@@ -116,7 +141,7 @@ markup-kind-shape = Фигура
 # Tooltips on a note being edited.
 markup-note-delete = Удалить заметку
 markup-note-done = Готово
-markup-note-placeholder = Введите заметку
+markup-note-placeholder = Добавьте комментарий…
 markup-notes-empty = Нет выделений и заметок
 markup-notes-empty-hint = Здесь появятся выделения, заметки и текстовые поля.
 # Above each entry in the notes sidebar; $page is the page's label, such as 3 or iv.

@@ -57,7 +57,30 @@ markup-notation-circle = Cirkel
 markup-notation-box = Ramme
 markup-tool-shapes = Figurer
 markup-tool-text-box = Tekstfelt
-markup-tool-note = Note
+markup-tool-note = Kommentér
+markup-comments-help = Klik for at fastgøre, træk for at vælge et område, eller markér tekst først.
+markup-comments-place = Hvor gemmes kommentarer?
+markup-comments-local = Lokal fil
+markup-comments-local-help = PDF’en ændres ikke. Åbn den her igen.
+markup-comments-pdf = I PDF’en
+markup-comments-pdf-help = Alle med PDF’en kan læse dem.
+markup-review-failed = Lokale kommentarer kunne ikke bruges. { $error }
+markup-finish-comment = Gem eller annuller din kommentar først.
+markup-comment-saving = Din kommentar gemmes stadig. Du kan læse videre. Du kan redigere igen, når det er færdigt.
+pdf-close-unsaved = Luk uden at gemme ændringerne?
+markup-copy-combined = Kopier PDF-markeringer og lokale kommentarer
+markup-copy-pending = Markeringerne er ændret. Prøv at kopiere igen om lidt.
+markup-review-unsaved = PDF’en er gemt, men kommentarfilen kunne ikke opdateres. Prøv igen, før du lukker, så du stadig har adgang til dine lokale kommentarer.
+markup-retry = Prøv igen
+pages-local-copy = Siderne er kopieret. De lokale kommentarer hører fortsat til den oprindelige PDF.
+markup-copy-marks = Kopier markeringer
+markup-marks-copied = { $count ->
+    [one] { $count } markering kopieret
+   *[other] { $count } markeringer kopieret
+}
+markup-no-marks = Der er ingen markeringer at kopiere
+markup-marks-failed = Markeringerne kunne ikke læses
+pages-redact-marking = Den valgte tekst er stadig ved at blive markeret. Prøv igen om lidt.
 # Opens the menu of saved signatures (a verb).
 markup-tool-sign = Underskriv
 # A verb: the tool that marks areas to black out.
@@ -116,7 +139,7 @@ markup-kind-shape = Figur
 # Tooltips on a note being edited.
 markup-note-delete = Slet note
 markup-note-done = Færdig
-markup-note-placeholder = Skriv en note
+markup-note-placeholder = Tilføj en kommentar…
 markup-notes-empty = Ingen fremhævninger eller noter
 markup-notes-empty-hint = Fremhævninger, noter og tekstfelter vises her.
 # Above each entry in the notes sidebar; $page is the page's label, such as 3 or iv.

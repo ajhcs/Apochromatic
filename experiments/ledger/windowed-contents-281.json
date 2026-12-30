@@ -1,0 +1,8 @@
+{
+  "topic": "windowed-contents-281",
+  "kind": "idea",
+  "text": "A 1243-page document retains over 13 MiB in shaped sidebar titles. Can we draw only labels inside the actual scroll viewport, preserving wrapping, row positions, interactions and content while reclaiming the unused paragraphs?",
+  "at": "2026-12-28T00:44:49.998026+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "parent": "live-allocations-281"
+}

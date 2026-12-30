@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-checks",
+  "kind": "test",
+  "text": "Combined source: release build",
+  "at": "2026-12-28T23:30:18.391255+00:00",
+  "rev": "bf8b1793e8c0",
+  "exit": 0,
+  "elapsed_ms": 595758
+}

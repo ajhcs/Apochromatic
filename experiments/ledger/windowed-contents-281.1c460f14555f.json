@@ -1,0 +1,9 @@
+{
+  "topic": "windowed-contents-281",
+  "kind": "test",
+  "text": "Build the separate outline candidate with identical button states and on-demand label layout",
+  "at": "2026-12-28T00:47:12.641115+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 1730501
+}

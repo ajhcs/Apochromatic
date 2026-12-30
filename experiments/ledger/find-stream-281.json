@@ -1,0 +1,8 @@
+{
+  "topic": "find-stream-281",
+  "kind": "idea",
+  "text": "Preserve the flat SearchEvent API including exact quads and page progress. Give the viewer a separate grouped stream that skips page-count notifications at the source. Can we retain search quality, speed and cancellation?",
+  "at": "2026-12-28T00:32:42.190819+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "parent": "search-progress-281"
+}

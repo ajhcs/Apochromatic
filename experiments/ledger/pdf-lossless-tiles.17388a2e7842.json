@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-lossless-tiles",
+  "kind": "test",
+  "text": "Check renderer logs and compare all pixels in first-page redaction region",
+  "at": "2026-12-28T00:15:56.325563+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 49
+}

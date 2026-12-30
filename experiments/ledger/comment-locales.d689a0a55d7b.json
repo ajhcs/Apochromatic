@@ -1,0 +1,9 @@
+{
+  "topic": "comment-locales",
+  "kind": "test",
+  "text": "Validate revised gesture hints, privacy and reference to PDF",
+  "at": "2026-12-27T23:20:04.714425+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 76
+}

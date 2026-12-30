@@ -1,0 +1,9 @@
+{
+  "topic": "page-move-ack",
+  "kind": "test",
+  "text": "PDF move worker and editor regression tests v1",
+  "at": "2026-12-27T23:50:05.366351+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 75,
+  "elapsed_ms": 353380
+}

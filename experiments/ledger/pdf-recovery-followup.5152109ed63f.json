@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-recovery-followup",
+  "kind": "test",
+  "text": "Private copies, waiting marks and conflicts on mergerfs, followup-lto",
+  "at": "2026-12-28T20:24:42.114538+00:00",
+  "rev": "963ee8626720",
+  "exit": 2,
+  "elapsed_ms": 720385
+}

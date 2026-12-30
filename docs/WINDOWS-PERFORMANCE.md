@@ -1,17 +1,12 @@
 # Windows validation for adaptive rendering
 
-Compare the full viewer with the previous main build on the same Windows machine. The GPU access check is Linux-only. On Windows, look for delayed driver initialization, correct rendering during the switch to hardware, and memory returned after shrinking or closing a large window. The Linux memory numbers are not Windows acceptance thresholds.
+Compare two release-mode builds of the full viewer on the same Windows machine. The GPU access check is Linux-only. On Windows, look for delayed driver initialization, correct rendering during the switch to hardware, and memory returned after shrinking or closing a large window. Record Windows measurements separately from Linux results.
 
 ## Build the comparison
 
-Start in the root of the candidate checkout. Use a fresh PowerShell session, the [Windows build prerequisites](WINDOWS-DEV.md). Use the same Rust toolchain, Clang, DLLs and power mode for both builds. If using checkout-local Clang, set `LIBCLANG_PATH` and the header path as described in the setup guide so the baseline can find them too.
+Start in a clean candidate checkout with a fresh PowerShell session and the [Windows build prerequisites](WINDOWS-DEV.md). The control below is 2.8.0. Record the exact candidate commit before building. Use the same Rust toolchain, Clang, DLLs and power mode for both builds. If using checkout-local Clang, set `LIBCLANG_PATH` and the header path as described in the setup guide so the baseline can find them too. Supply the same optional runtime DLLs to both builds.
 
-| Revision | Purpose |
-|---|---|
-| `40ee6b9e1fa0ab2677f192df8097e3973cab3dc0` | Previous main, before all changes |
-| `247442e` | Optional second baseline with the Rust, image, CSV and full LTO changes |
-| `07cbc12` | Adaptive renderer and buffer reclamation |
-| `perf/adaptive-rendering` | Candidate including Linux hardware detection |
+For the earlier adaptive renderer study, the [original instructions](https://github.com/ajhcs/Apochromatic/blob/a8a1ce1239a8ba09db18d6094865c3574b0a4d28/docs/WINDOWS-PERFORMANCE.md) list the historical revisions.
 
 Use a new sibling worktree for the baseline and separate output directories. The commands assume the default x64 MSVC target. If Cargo prints a different executable path, use the printed path.
 
@@ -25,7 +20,7 @@ New-Item -ItemType Directory -Path $out | Out-Null
 git rev-parse HEAD
 rustc -Vv
 Get-CimInstance Win32_VideoController | Select-Object Name, DriverVersion
-git worktree add --detach $old 40ee6b9e1fa0ab2677f192df8097e3973cab3dc0
+git worktree add --detach $old a8a1ce1239a8ba09db18d6094865c3574b0a4d28
 if ($LASTEXITCODE) { throw 'Baseline checkout failed' }
 $env:CARGO_TARGET_DIR = Join-Path $out 'baseline'
 & "$old\scripts\windows-dev.ps1" Build -Release
@@ -79,6 +74,17 @@ A flat stretch of memory does not mean that all of it is back. A closed document
 
 Record the numbers above for each document. Report private working set separately from total working set. The launch CPU interval ends at first picture on Windows. The earlier Linux launch benchmark used a full second.
 
+## Reading, search and comments
+
+Run each experiment through [the ledger](../experiments/README.md). Keep raw data, captures and documents outside Git. Use the isolated profile below for each trial, replacing `$sheet` with the path to a disposable copy. Record which process owns the window before sending input. Log the actual renderer and adapter. WARP is a software control.
+
+- **Opening.** Use separate processes with fresh and reused settings, then test opening a second window in an existing process. Time the first visible content and the sharp page separately. Give each document equal weight by taking its median first. Keep the Welcome window separate.
+- **Reading.** At 1060 × 760 and again on a large display, send 600 separate Page Downs at 100 ms intervals on the 1,243-page Unicode PDF. Sample CPU time and working set before input, every 25 keys and after 14 seconds at rest. Page back 45 times and forward 45 times. Compare the page numbers and sharp content. Repeat with keys held down to check acceleration during continuous movement. Report the actual book and page count used.
+- **Page numbers.** At 100% scaling, send nine Page Downs then nine Page Ups at a client width of 1060 and heights of 754, 760 and 764. Check the page indicator against the document at each step. Try the wheel and zoom as separate controls.
+- **Retention.** Keep one PDF open. Open and close the same five other documents together 15 times. Count the windows and measure working set after each group closes, then after another 25 seconds at rest.
+- **Find.** Search for `cuneiform` in the Unicode PDF. Advance before the search finishes. Replace a frequent search such as `e` with `utf-8`. Check the final count, selected text and navigation, including the last match and a missing query.
+- **Comment.** On the candidate, press Ctrl+Alt+M. Try a pin, a dragged area and selected text. Save locally and check alignment after posting, reopening and changing zoom. Reopen a comment, type a suffix immediately and check that it appends. Check Ctrl+Shift+M and confirm the PDF hash is unchanged. Repeat in a fresh window with **In the PDF** on a new copy, verifying the saved annotations in another reader. Also try cancel, edit, delete, undo, redo and closing immediately after saving. See the [Linux checks](../experiments/desktop-comments/README.md) for the corresponding cases.
+
 ## Check the GPU under load
 
 Use a visible development viewer with a fresh profile for each run. The example launches one candidate. Use a unique label each time. Exit the test process, including its tray icon if present, before measuring the next configuration. Use copies of documents for editing tests.
@@ -110,6 +116,6 @@ Get-Process -Id $viewer.Id | Select-Object Id, CPU, WorkingSet64, PeakWorkingSet
 1. Compare the baseline and candidate on automatic selection, then the candidate with `$env:ICED_BACKEND = 'tiny-skia'` and `'wgpu'` as separate controls. Rotate their order across six rounds. Set the backend before launching. The automatic run is the primary measurement.
 2. Record screen resolution, DPI scale and actual client size in physical pixels. Aim for 5120 × 2880. If unavailable, report the largest size you can test. Scroll the CSV down by 100 wheel steps in one second, targeting only the test viewer. Identify manual or approximate input in the report. Sample process CPU seconds and working set just before input, after one second of settling and again after five seconds. Subtract the starting CPU reading and multiply by 1,000 for CPU milliseconds.
 3. Shrink the same window, wait 12 seconds and measure again. Open two document windows of different sizes, alternate scrolling them and close the large one. Check that the small one remains readable and responsive. Repeat zooming the PDF and PNG and compare screenshots at the same zoom and scroll position. Record any drift, blank frames, missing images, flicker, crashes or unusual memory retention.
-4. Inspect `startup.log` for `software compositor`, `requesting hardware acceleration`, `adapter found` and `switched to hardware acceleration`. Identify the selected adapter and backend. The candidate requests acceleration after one software presentation of at least 8 ms while the user scrolls or zooms, and otherwise after four in a row with gaps no longer than 80 ms. Presentations that change nothing are not counted. Software frames keep to the display's refresh rate, so many more than that each second are a defect. Fast or static windows can stay on the CPU. A forced wgpu launch tests adapter availability separately from automatic handoff.
+4. Inspect `startup.log` for `software compositor`, `requesting hardware acceleration`, `adapter found` and `switched to hardware acceleration`. Identify the selected adapter and backend. The candidate requests acceleration after one software presentation of at least 8 ms during a scroll, a held page key or a zoom. Other input, including a single Page Up or Page Down, needs four slow presentations in a row with gaps no longer than 80 ms. Presentations that change nothing are not counted. Software frames keep to the display's refresh rate, so many more than that each second are a defect. Fast or static windows can stay on the CPU. A forced wgpu launch tests adapter availability separately from automatic handoff.
 
 Return the tested commit IDs, Windows build, CPU, GPU and driver, display settings, raw measurements and medians by configuration, relevant log lines, screenshots and any failures. Keep test outputs outside tracked files. Once the baseline is no longer needed, verify it is clean with `git -C $old status --short` and remove only that worktree with `git worktree remove -- $old` from the candidate directory. Close the dedicated PowerShell session to discard its process-local environment.

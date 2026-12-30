@@ -66,7 +66,27 @@ markup-notation-circle = 원
 markup-notation-box = 사각 테두리
 markup-tool-shapes = 모양
 markup-tool-text-box = 텍스트 상자
-markup-tool-note = 메모
+markup-tool-note = 댓글
+markup-comments-help = 클릭하여 고정하거나 드래그하여 영역을 지정하세요. 텍스트를 먼저 선택해도 됩니다.
+markup-comments-place = 댓글을 어디에 저장할까요?
+markup-comments-local = 로컬 파일
+markup-comments-local-help = PDF는 그대로입니다. 여기서 다시 여세요.
+markup-comments-pdf = PDF에 저장
+markup-comments-pdf-help = PDF가 있으면 누구나 읽을 수 있습니다.
+markup-review-failed = 로컬 댓글을 사용할 수 없습니다. { $error }
+markup-finish-comment = 먼저 댓글을 저장하거나 취소하세요.
+markup-comment-saving = 댓글을 아직 저장하는 중입니다. 계속 읽을 수 있습니다. 저장이 끝나면 다시 편집할 수 있습니다.
+pdf-close-unsaved = 변경 사항을 저장하지 않고 닫겠습니까?
+markup-copy-combined = PDF 표시와 로컬 댓글 복사
+markup-copy-pending = 표시가 변경되었습니다. 잠시 후 다시 복사해 보세요.
+markup-review-unsaved = PDF는 저장했지만 댓글 파일을 업데이트할 수 없습니다. 로컬 댓글을 계속 볼 수 있도록 닫기 전에 다시 시도하세요.
+markup-retry = 다시 시도
+pages-local-copy = 페이지를 복사했습니다. 로컬 댓글은 원본 PDF에만 연결됩니다.
+markup-copy-marks = 표시 복사
+markup-marks-copied = 표시 { $count }개를 복사했습니다
+markup-no-marks = 복사할 표시가 없습니다
+markup-marks-failed = 표시를 읽을 수 없습니다
+pages-redact-marking = 선택한 텍스트에 표시를 추가하고 있습니다. 잠시 후 다시 시도하세요.
 # Opens the menu of saved signatures (a verb).
 markup-tool-sign = 서명
 # A verb: the tool that marks areas to black out.
@@ -125,7 +145,7 @@ markup-kind-shape = 모양
 # Tooltips on a note being edited.
 markup-note-delete = 메모 삭제
 markup-note-done = 완료
-markup-note-placeholder = 메모 입력
+markup-note-placeholder = 댓글 추가…
 markup-notes-empty = 하이라이트 또는 메모 없음
 markup-notes-empty-hint = 하이라이트, 메모 및 텍스트 상자가 여기에 표시됩니다.
 # Above each entry in the notes sidebar; $page is the page's label, such as 3 or iv.

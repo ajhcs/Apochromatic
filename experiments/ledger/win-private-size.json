@@ -1,0 +1,8 @@
+{
+  "topic": "win-private-size",
+  "kind": "idea",
+  "text": "Run all Windows recovery cases on a hosted private desktop. Preserve the full client, check input OCR against original captures and account for software rendering while keeping the notice timing and PDF checks.",
+  "at": "2026-12-30T00:50:12.997968+00:00",
+  "rev": "9112acd18477-dirty",
+  "parent": "windows-journal-io"
+}

@@ -326,7 +326,7 @@ impl Inspector {
                 Tool::Shape(_) | Tool::Sketch | Tool::Draw | Tool::Notation(_) => Self::Stroke,
                 Tool::TextBox => Self::Type,
                 Tool::Highlight(_) => Self::TextMark,
-                Tool::Note | Tool::Redact => return None,
+                Tool::Comment | Tool::Redact => return None,
             },
         };
         Some(match (inspector, open) {
@@ -491,17 +491,21 @@ impl PdfWindow {
             Priority::Edit,
         );
         bar.divided();
-        bar.group(
-            [
-                toggle(
-                    Icon::TextFields,
-                    crate::fl!("markup-tool-text-box"),
-                    Tool::TextBox,
-                ),
-                toggle(Icon::StickyNote, crate::fl!("markup-tool-note"), Tool::Note),
-            ],
-            Priority::Page,
-        );
+        let mut text = vec![toggle(
+            Icon::TextFields,
+            crate::fl!("markup-tool-text-box"),
+            Tool::TextBox,
+        )];
+        // PDFs offer Comment directly in the main toolbar. The image
+        // editor only has this strip.
+        if self.image_mode {
+            text.push(toggle(
+                Icon::ChatBubble,
+                crate::fl!("markup-tool-note"),
+                Tool::Comment,
+            ));
+        }
+        bar.group(text, Priority::Page);
 
         bar.push(
             self.picker(
@@ -543,20 +547,27 @@ impl PdfWindow {
 
         if !self.image_mode && self.mark_count() > 0 {
             let label = crate::fl!("markup-copy-marks");
+            let hint = if viewer.edit.comments.pages.is_empty() {
+                label.clone()
+            } else {
+                crate::fl!("markup-copy-combined")
+            };
             let named = ui::font::measure(&label, Type::LabelLarge).ceil() + 32.;
             // With its name while there is room, as what marks are for.
             if width >= 760. + named {
                 bar.push(
-                    ui::button(ButtonKind::Plain, label)
-                        .width(named)
-                        .on_press(Message::CopyMarks)
-                        .into(),
+                    self.hint(
+                        ui::button(ButtonKind::Plain, label)
+                            .width(named)
+                            .on_press(Message::CopyMarks),
+                        hint,
+                    ),
                     named,
                     Priority::Page,
                 );
             } else {
                 bar.tool(
-                    Command::new(Icon::ContentCopy, label, Some(Message::CopyMarks))
+                    Command::new(Icon::ContentCopy, hint, Some(Message::CopyMarks))
                         .untold(self.menu.is_some()),
                     Priority::Page,
                 );

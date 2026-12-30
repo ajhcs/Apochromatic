@@ -54,7 +54,32 @@ markup-notation-circle = עיגול
 markup-notation-box = מסגרת
 markup-tool-shapes = צורות
 markup-tool-text-box = תיבת טקסט
-markup-tool-note = פתק
+markup-tool-note = הערה
+markup-comments-help = אפשר לנעוץ הערה בלחיצה, לתחום אזור בגרירה או לבחור טקסט מראש.
+markup-comments-place = איפה לשמור את ההערות?
+markup-comments-local = קובץ מקומי
+markup-comments-local-help = ה־PDF לא ישתנה. אפשר לפתוח שוב כאן.
+markup-comments-pdf = בתוך ה־PDF
+markup-comments-pdf-help = כל מי שיש לו את ה־PDF יראה אותן.
+markup-review-failed = לא ניתן להשתמש בהערות המקומיות. { $error }
+markup-finish-comment = יש לשמור או לבטל את ההערה תחילה.
+markup-comment-saving = ההערה עדיין נשמרת. אפשר להמשיך לקרוא. העריכה תתאפשר שוב בסיום השמירה.
+pdf-close-unsaved = לסגור בלי לשמור את השינויים?
+markup-copy-combined = העתקת סימוני ה־PDF וההערות המקומיות
+markup-copy-pending = הסימונים השתנו. כדאי לנסות להעתיק אותם שוב בעוד רגע.
+markup-review-unsaved = קובץ ה־PDF נשמר, אך עדכון קובץ ההערות נכשל. כדי לשמור על הגישה להערות המקומיות, יש לנסות שוב לפני הסגירה.
+markup-retry = ניסיון חוזר
+pages-local-copy = הדפים הועתקו. ההערות המקומיות שלהם נשארות משויכות ל־PDF המקורי.
+markup-copy-marks = העתקת סימונים
+markup-marks-copied = { $count ->
+    [one] הועתק סימון אחד
+    [two] הועתקו שני סימונים
+    [many] הועתקו { $count } סימונים
+   *[other] הועתקו { $count } סימונים
+}
+markup-no-marks = אין סימונים להעתקה
+markup-marks-failed = לא ניתן לקרוא את הסימונים
+pages-redact-marking = סימון הטקסט שנבחר עדיין לא הסתיים. אפשר לנסות שוב בעוד רגע.
 markup-tool-sign = חתימה
 markup-tool-redact = השחרה
 markup-apply = החלה
@@ -102,7 +127,7 @@ markup-kind-redaction = השחרה
 markup-kind-shape = צורה
 markup-note-delete = מחיקת הפתק
 markup-note-done = סיום
-markup-note-placeholder = כאן כותבים פתק
+markup-note-placeholder = הוספת הערה…
 markup-notes-empty = אין הדגשות או פתקים
 markup-notes-empty-hint = הדגשות, פתקים ותיבות טקסט יופיעו כאן.
 markup-notes-page = עמוד { $page }

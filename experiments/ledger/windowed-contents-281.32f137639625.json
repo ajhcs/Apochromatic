@@ -1,0 +1,9 @@
+{
+  "topic": "windowed-contents-281",
+  "kind": "test",
+  "text": "Validate outline pointer, tab stops, scrolling and jump controls against stock 2.8.0",
+  "at": "2026-12-28T00:48:28.112535+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 20430
+}

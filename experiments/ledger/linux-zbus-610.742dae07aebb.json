@@ -1,0 +1,9 @@
+{
+  "topic": "linux-zbus-610",
+  "kind": "test",
+  "text": "Check the Flatpak offline crate list against the updated Cargo.lock",
+  "at": "2026-12-29T23:26:26.247248+00:00",
+  "rev": "620e911625ec-dirty",
+  "exit": 0,
+  "elapsed_ms": 40
+}

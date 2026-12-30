@@ -1,0 +1,9 @@
+{
+  "topic": "wrap-search-281",
+  "kind": "test",
+  "text": "patch against source without modifying checkout",
+  "at": "2026-12-27T23:30:36.476309+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 2
+}

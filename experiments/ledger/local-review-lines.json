@@ -1,0 +1,8 @@
+{
+  "topic": "local-review-lines",
+  "kind": "idea",
+  "text": "Can exact decimal text boxes stored one per line fit a comment across all 1,243 pages in 4 MiB while cutting open cost and preserving rotated text?",
+  "at": "2026-12-27T23:24:12.363708+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "parent": "local-review-file"
+}

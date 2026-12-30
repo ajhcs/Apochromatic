@@ -1,0 +1,12 @@
+{
+  "topic": "pdf-unpack-groups",
+  "kind": "drop",
+  "text": "Keep the current exact decoder. Screening found little to gain from a bulk gray unpack. The alternate routine was drafted only, with no claim for its speed.",
+  "at": "2026-12-28T00:12:38.301693+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "Two paired trials including reversed order. 2 cycles of 60 Down then 60 Up, 50 ms apart, 1060x760 Xvfb, mmap threshold 1 MiB. CPU sampled every 15 keys, including residual processing from the preceding input.",
+  "evidence": "inline",
+  "speed": "Base, text and packed opened in 58, 54 and 60 ms. Median reverse sharp 5.12, 5.01 and 5.14 ms. Packed differed from base by 0.66 ms in the other order. Shared host.",
+  "formats": "On Unicode, all 120 immediate reverse frames were sharp on every run. The screenshots before and after each sequence matched.",
+  "resources": "Base, text and packed median active RSS 206.9, 205.0 and 119.7 MiB. CPU over reverse segments 683, 757 and 770 ms. Packing added ~0.11 ms per key relative to text eviction in the three-way trial."
+}

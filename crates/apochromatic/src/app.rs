@@ -25,6 +25,7 @@ use crate::External;
 
 #[cfg(test)]
 mod bar_contrast_test;
+mod first_save;
 #[cfg(test)]
 mod icon_sheet_test;
 #[cfg(test)]
@@ -47,6 +48,43 @@ fn app_id() -> String {
 /// How long a notice shows before it goes away by itself.
 const NOTICE_TIME: std::time::Duration = std::time::Duration::from_secs(10);
 
+/// The notices on screen, each time one appears with a number of its own.
+#[derive(Default)]
+struct NoticesSeen {
+    windows: BTreeMap<window::Id, Vec<(String, u64)>>,
+    last: u64,
+}
+
+impl NoticesSeen {
+    /// Takes in what shows `now` and returns what was not there before.
+    fn update(&mut self, now: BTreeMap<window::Id, Vec<String>>) -> Vec<(window::Id, String, u64)> {
+        let before = std::mem::take(&mut self.windows);
+        let mut new = Vec::new();
+        for (id, notices) in now {
+            let seen = before.get(&id).map_or(&[][..], Vec::as_slice);
+            let mut numbered = Vec::new();
+            for notice in notices {
+                let number = match seen.iter().find(|(text, _)| *text == notice) {
+                    Some((_, number)) => *number,
+                    None => {
+                        self.last += 1;
+                        new.push((id, notice.clone(), self.last));
+                        self.last
+                    }
+                };
+                numbered.push((notice, number));
+            }
+            self.windows.insert(id, numbered);
+        }
+        new
+    }
+
+    fn shows(&self, id: window::Id, notice: &str, number: u64) -> bool {
+        let shown = self.windows.get(&id);
+        shown.is_some_and(|all| all.iter().any(|(text, n)| text == notice && *n == number))
+    }
+}
+
 pub struct Apochromatic {
     /// The window that started the drag under way, told how it ends.
     drag_origin: Option<window::Id>,
@@ -57,6 +95,7 @@ pub struct Apochromatic {
     windows: BTreeMap<window::Id, Window>,
     settings: Settings,
     settings_path: Option<PathBuf>,
+    first_save: first_save::FirstSave,
     settings_error: Option<String>,
     omarchy_dir: Option<PathBuf>,
     omarchy: Option<omarchy::Palette>,
@@ -86,7 +125,7 @@ pub struct Apochromatic {
     document_fonts: Vec<String>,
     /// The notices each window showed after the last update, so new ones
     /// get their timer.
-    notices_seen: BTreeMap<window::Id, Vec<String>>,
+    notices_seen: NoticesSeen,
     /// Storage paths as typed in the settings dialog, before applying.
     storage_drafts: [String; 3],
     /// Why a typed or chosen path was refused, per storage row.
@@ -303,8 +342,8 @@ pub enum Message {
     /// A file dropped through the windowing system rather than Apochromatic's own
     /// drag and drop: on Windows and X11.
     FileDropped(window::Id, PathBuf),
-    /// A notice has shown for NOTICE_TIME.
-    NoticeExpired(window::Id, String),
+    /// A notice has shown for NOTICE_TIME, the one with this number.
+    NoticeExpired(window::Id, String, u64),
     /// A drop was read: where it landed, what it brought, and whether Ctrl
     /// sent it to the sidebar.
     DropDecoded(
@@ -392,14 +431,15 @@ impl Apochromatic {
         let legacy = settings::legacy_path();
         let loaded = settings_path
             .as_deref()
-            .map(|path| Settings::load_or_create(path, legacy.as_deref()));
-        let (settings, settings_error) = match loaded {
-            Some(Ok(settings)) => (settings, None),
+            .map(|path| first_save::FirstSave::load(path, legacy.as_deref()));
+        let (settings, first_save, settings_error) = match loaded {
+            Some(Ok((settings, first))) => (settings, first, None),
             Some(Err(error)) => (
                 Settings::default(),
+                Default::default(),
                 Some(apochromatic::i18n::Describe::describe(&error)),
             ),
-            None => (Settings::default(), None),
+            None => (Settings::default(), Default::default(), None),
         };
         // Shortcuts the settings change, before the menu bar shows them.
         let key_problems = shortcuts::configure(&settings.keys);
@@ -418,6 +458,7 @@ impl Apochromatic {
             windows: BTreeMap::new(),
             settings,
             settings_path,
+            first_save,
             settings_error,
             omarchy_dir,
             system_accent: None,
@@ -438,7 +479,7 @@ impl Apochromatic {
             settings_tab: settings_view::SettingsTab::default(),
             editor_fonts: Vec::new(),
             document_fonts: Vec::new(),
-            notices_seen: BTreeMap::new(),
+            notices_seen: NoticesSeen::default(),
         };
         ui::component::set_floating_bars(prev.settings.auto_hide_toolbar);
         ui::shape::set_surface(prev.settings.corner_radius);
@@ -504,6 +545,11 @@ impl Apochromatic {
         let mut tasks = Vec::new();
         let mut images = Vec::new();
         for path in paths {
+            // A save that was cut off may have left it under another name.
+            #[cfg(any(windows, target_os = "linux"))]
+            if matches!(path.try_exists(), Ok(false)) {
+                apochromatic_store::journal::recover(Some(&path));
+            }
             let path = apochromatic_store::paths::canonical(&path);
             if let Some(id) = self.window_showing(&path) {
                 tasks.push(bring_forward(id));
@@ -729,6 +775,7 @@ impl Apochromatic {
             return Task::none();
         };
         let task = run(pdf).map(move |message| Message::Pdf(id, message));
+        let closing = pdf.resume_close();
         let started = pdf.take_drag_started();
         let effects = pdf.take_effects();
         if started {
@@ -742,11 +789,23 @@ impl Apochromatic {
                 Effect::Quit => quit(),
                 Effect::Open(paths) => self.open_paths_if_any(paths),
                 Effect::ToSidebar(_) => Task::none(),
+                Effect::PagesMoved(source, pages) => self
+                    .pdf_mut(source)
+                    .map(|pdf| {
+                        pdf.remove_moved_pages(pages)
+                            .map(move |msg| Message::Pdf(source, msg))
+                    })
+                    .unwrap_or_else(Task::none),
                 Effect::ShowSource => self.show_source(id, true, false),
                 Effect::NoPages => self.show_source(id, true, true),
             })
             .collect();
-        Task::batch(std::iter::once(task).chain(effect_tasks))
+        let finish = match closing {
+            Some(true) => self.ask_to_quit(),
+            Some(false) => self.update(Message::CloseRequested(id)),
+            None => Task::none(),
+        };
+        Task::batch([task, finish].into_iter().chain(effect_tasks))
     }
 
     fn window_showing(&self, path: &Path) -> Option<window::Id> {
@@ -823,6 +882,14 @@ impl Apochromatic {
     /// asks first.
     fn ask_to_quit(&mut self) -> Task<Message> {
         let ids: Vec<window::Id> = self.windows.keys().copied().collect();
+        for &id in &ids {
+            if let Some(task) = self.pdf_mut(id).and_then(|pdf| pdf.before_close(true)) {
+                return Task::batch([
+                    window::gain_focus(id),
+                    task.map(move |message| Message::Pdf(id, message)),
+                ]);
+            }
+        }
         let asking: Vec<window::Id> = ids
             .into_iter()
             .filter(|id| {
@@ -896,23 +963,13 @@ impl Apochromatic {
     /// Notices that have just appeared go away after NOTICE_TIME, unless
     /// they have been replaced or dismissed by then.
     fn time_notices(&mut self) -> Task<Message> {
-        let now = self.notices();
-        let mut timers = Vec::new();
-        for (id, notices) in &now {
-            let seen = self.notices_seen.get(id);
-            for notice in notices {
-                if seen.is_some_and(|seen| seen.contains(notice)) {
-                    continue;
-                }
-                let (id, notice) = (*id, notice.clone());
-                timers.push(Task::perform(
-                    apochromatic::image::editor::spawn(|| std::thread::sleep(NOTICE_TIME)),
-                    move |_| Message::NoticeExpired(id, notice.clone()),
-                ));
-            }
-        }
-        self.notices_seen = now;
-        Task::batch(timers)
+        let new = self.notices_seen.update(self.notices());
+        Task::batch(new.into_iter().map(|(id, notice, number)| {
+            Task::perform(
+                apochromatic::image::editor::spawn(|| std::thread::sleep(NOTICE_TIME)),
+                move |_| Message::NoticeExpired(id, notice.clone(), number),
+            )
+        }))
     }
 
     /// Clears `notice` from window `id`, wherever it still shows.
@@ -941,8 +998,11 @@ impl Apochromatic {
 
     fn update_inner(&mut self, message: Message) -> Task<Message> {
         match message {
-            Message::NoticeExpired(id, notice) => {
-                self.expire_notice(id, &notice);
+            Message::NoticeExpired(id, notice, number) => {
+                // The same words may be there again, for something later.
+                if self.notices_seen.shows(id, &notice, number) {
+                    self.expire_notice(id, &notice);
+                }
                 Task::none()
             }
             Message::External(External::OpenPaths(paths)) => self.open_paths(paths),
@@ -1179,13 +1239,16 @@ impl Apochromatic {
             }
             Message::WindowClosed(id) => {
                 let closed = self.windows.remove(&id);
-                if matches!(&closed, Some(window) if window.is_document())
-                    && !self.windows.values().any(Window::is_document)
-                {
-                    apochromatic::rest::begin();
-                    #[cfg(windows)]
-                    {
-                        self.used = true;
+                if closed.as_ref().is_some_and(Window::is_document) {
+                    if self.windows.values().any(Window::is_document) {
+                        #[cfg(all(target_os = "linux", target_env = "gnu"))]
+                        apochromatic::rest::heap::trim_later();
+                    } else {
+                        apochromatic::rest::begin();
+                        #[cfg(windows)]
+                        {
+                            self.used = true;
+                        }
                     }
                 }
                 let flush = closed.and_then(|window| match window.content {
@@ -1268,6 +1331,9 @@ impl Apochromatic {
                 self.drop_in(id, x, y, action, dropped, to_panel)
             }
             Message::CloseRequested(id) => {
+                if let Some(task) = self.pdf_mut(id).and_then(|pdf| pdf.before_close(false)) {
+                    return task.map(move |message| Message::Pdf(id, message));
+                }
                 if self
                     .images_mut(id)
                     .is_some_and(|images| !images.request_close())
@@ -1637,6 +1703,22 @@ impl Apochromatic {
             | DragEvent::Dropped { surface, .. } => surface,
             DragEvent::SourceEnded { .. } => return Task::none(),
         };
+        // Claim the pages before SourceEnded, even if the destination
+        // closed while the desktop was delivering the drop. A reorder
+        // stays entirely within the source window.
+        let outgoing = self.drag_origin.and_then(|source| {
+            let DragEvent::Dropped { mime, .. } = &event else {
+                return None;
+            };
+            if mime == apochromatic::paste::PAGES_TYPE
+                && self.windows.get(&source)?.surface == Some(surface)
+            {
+                return None;
+            }
+            self.pdf_mut(source)?
+                .take_pages()
+                .map(|pages| (source, pages))
+        });
         let Some((&id, window)) = self
             .windows
             .iter_mut()
@@ -1687,6 +1769,20 @@ impl Apochromatic {
                     }) => images.takes_files(x, to_panel),
                     _ => false,
                 };
+                // Page bytes need no background decoding. Route the drop
+                // now, before the desktop can finish a same-window drag.
+                if mime == apochromatic::paste::PAGES_TYPE {
+                    let pages = apochromatic::drag::decode(&mime, data);
+                    if action == apochromatic::drag::Action::Move
+                        && let Some((source, outgoing)) = outgoing
+                        && self.pdf_mut(id).is_some()
+                    {
+                        return self.with_pdf(id, |pdf| {
+                            pdf.accept_move(x, y, pages, to_panel, source, outgoing)
+                        });
+                    }
+                    return self.drop_in(id, x, y, action, pages, to_panel);
+                }
                 return Task::perform(
                     apochromatic::image::editor::spawn(move || {
                         if as_file {
@@ -1806,6 +1902,11 @@ impl Apochromatic {
             Action::CloseWindow => self.update(Message::CloseRequested(id)),
             Action::Quit => self.ask_to_quit(),
             Action::Settings => {
+                if let Err(error) = self.first_save.finish() {
+                    self.settings_error = Some(apochromatic::i18n::Describe::describe(
+                        &settings::LoadError::Io(error),
+                    ));
+                }
                 self.reset_storage_drafts();
                 self.editor_fonts = ui::source_editor::fonts::families();
                 self.document_fonts = ui::source_editor::fonts::all_families();
@@ -1840,6 +1941,8 @@ impl Apochromatic {
     }
 
     fn save_settings(&mut self) {
+        // The newer save takes precedence, including any error it reports.
+        let _ = self.first_save.finish();
         self.settings_error =
             match &self.settings_path {
                 Some(path) => self.settings.save_to(path).err().map(|error| {
@@ -2489,6 +2592,24 @@ mod tests {
             None,
             system_dark,
         )
+    }
+
+    #[test]
+    fn a_notice_that_comes_back_outlives_the_timer_of_the_first() {
+        let id = window::Id::unique();
+        let showing =
+            |text: &[&str]| BTreeMap::from([(id, text.iter().map(|t| (*t).to_owned()).collect())]);
+        let mut seen = NoticesSeen::default();
+        let first = seen.update(showing(&["failed"]));
+        assert_eq!(first, [(id, "failed".to_owned(), 1)]);
+        // Still the same one.
+        assert!(seen.update(showing(&["failed"])).is_empty());
+        assert!(seen.shows(id, "failed", 1));
+        seen.update(showing(&[]));
+        assert!(!seen.shows(id, "failed", 1));
+        let second = seen.update(showing(&["failed"]));
+        assert_eq!(second, [(id, "failed".to_owned(), 2)]);
+        assert!(!seen.shows(id, "failed", 1) && seen.shows(id, "failed", 2));
     }
 
     #[test]

@@ -1,0 +1,12 @@
+{
+  "topic": "comment-save-wait",
+  "kind": "keep",
+  "text": "Reviewed 66e9a706 fails 8/8 save cases on both renderers: silent wait, Find text in the draft, comment lost or xref damaged after a failed PDF write. 09f0df2 and 4a37524 fix all. Delay simulated at fsync.",
+  "at": "2026-12-28T07:59:52.556813+00:00",
+  "rev": "fc371f3bff8f",
+  "tests": "94/94 desktop runs, 1248 workspace and 337 vendor tests, strict Clippy",
+  "evidence": "experiments/desktop-comments/apocheck/cases/saving.py",
+  "speed": "unmeasured",
+  "formats": "unmeasured",
+  "resources": "unmeasured"
+}

@@ -1,0 +1,9 @@
+{
+  "topic": "comment-tool",
+  "kind": "test",
+  "text": "Retest native PDF app, review storage and worker changes after addressing both failures",
+  "at": "2026-12-27T23:52:11.504761+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 101,
+  "elapsed_ms": 234639
+}

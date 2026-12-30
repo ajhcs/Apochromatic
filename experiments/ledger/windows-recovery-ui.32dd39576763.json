@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-ui",
+  "kind": "test",
+  "text": "clicks without modifiers, whatever is held",
+  "at": "2026-12-28T23:11:26.966940+00:00",
+  "rev": "50dd2d90a2f5-dirty",
+  "exit": 0,
+  "elapsed_ms": 19252
+}

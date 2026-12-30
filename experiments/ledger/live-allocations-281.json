@@ -1,0 +1,8 @@
+{
+  "topic": "live-allocations-281",
+  "kind": "idea",
+  "text": "Which live buffers account for the gap to 25 MiB after layout and text changes? Profile only our local viewer, map allocations to the exact link, and check whether duplicates can be shared without quality or behavior changes.",
+  "at": "2026-12-28T00:41:59.701693+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "parent": "open-heap-281"
+}

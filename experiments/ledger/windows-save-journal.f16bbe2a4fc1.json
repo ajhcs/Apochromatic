@@ -1,0 +1,9 @@
+{
+  "topic": "windows-save-journal",
+  "kind": "test",
+  "text": "Cost of a save with and without a note, and of looking for notes",
+  "at": "2026-12-28T21:59:23.677433+00:00",
+  "rev": "2f7892f69b03-dirty",
+  "exit": 0,
+  "elapsed_ms": 48583
+}

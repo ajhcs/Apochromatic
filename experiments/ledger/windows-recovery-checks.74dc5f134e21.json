@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-checks",
+  "kind": "test",
+  "text": "Control: a file held right after the write is reported as replaced",
+  "at": "2026-12-28T19:14:48.748993+00:00",
+  "rev": "f8342f439855-dirty",
+  "exit": 101,
+  "elapsed_ms": 16471
+}

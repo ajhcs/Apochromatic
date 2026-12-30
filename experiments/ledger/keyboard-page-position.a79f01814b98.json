@@ -1,0 +1,9 @@
+{
+  "topic": "keyboard-page-position",
+  "kind": "test",
+  "text": "Reproduce exact-pixel page keys in unchanged stock windows using three neighboring heights",
+  "at": "2026-12-28T00:53:30.537092+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 41754
+}

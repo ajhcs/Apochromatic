@@ -1,0 +1,9 @@
+{
+  "topic": "desktop-280",
+  "kind": "test",
+  "text": "Verify originals and working copy hashes after all 29 workloads",
+  "at": "2026-12-27T22:46:43.934897+00:00",
+  "rev": "a8a1ce1239a8",
+  "exit": 0,
+  "elapsed_ms": 1391
+}

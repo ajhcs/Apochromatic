@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-checks",
+  "kind": "test",
+  "text": "Control: a change between the last check and the rename, with the plain rename",
+  "at": "2026-12-28T19:58:37.816713+00:00",
+  "rev": "4985d3c21461-dirty",
+  "exit": 101,
+  "elapsed_ms": 8470
+}

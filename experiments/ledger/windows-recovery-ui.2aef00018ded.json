@@ -1,0 +1,12 @@
+{
+  "topic": "windows-recovery-ui",
+  "kind": "keep",
+  "text": "The combined branch passes every UI case on CPU and RTX 4070, in visible windows and hidden.",
+  "at": "2026-12-29T00:03:01.743405+00:00",
+  "rev": "008862ab9466",
+  "tests": "Release build of bf8b179, 17 cases a renderer, 168 DPI: 34 of 34 visible in 664 s, 34 of 34 hidden in 645 s. Input is posted and pictures come from PrintWindow: no real keyboard, mouse or display output.",
+  "evidence": "experiments/windows-recovery/README.md",
+  "speed": "unmeasured",
+  "formats": "unmeasured",
+  "resources": "unmeasured"
+}

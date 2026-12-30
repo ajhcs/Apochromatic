@@ -1,0 +1,12 @@
+{
+  "topic": "pdf-recovery-followup",
+  "kind": "keep",
+  "text": "Ctrl+Enter in a comment card decides on the text there when it arrives, so it also saves after a stall. An empty card stays open.",
+  "at": "2026-12-28T21:23:38.048338+00:00",
+  "rev": "5603f3c71db9",
+  "tests": "5603f3c: 166 of 166 desktop runs, 1284 workspace and 337 vendor tests, Clippy, fmt; 22 of 22 mergerfs runs. Control fails save-in-a-stall on both renderers. Windows, macOS untested",
+  "evidence": ".local/claude-281/recovery-followup/REPORT.md",
+  "speed": "unmeasured",
+  "formats": "PDF",
+  "resources": "unmeasured"
+}

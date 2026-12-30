@@ -1,0 +1,9 @@
+{
+  "topic": "slides-walk-281",
+  "kind": "test",
+  "text": "Verify six-view tile candidate on all 121 long-deck slides plus idle and diagnostic trim",
+  "at": "2026-12-27T23:38:37.987914+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 1,
+  "elapsed_ms": 41131
+}

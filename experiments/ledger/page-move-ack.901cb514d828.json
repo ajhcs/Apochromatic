@@ -1,0 +1,9 @@
+{
+  "topic": "page-move-ack",
+  "kind": "test",
+  "text": "Check isolated page move diff against current checkout v1",
+  "at": "2026-12-27T23:51:29.009834+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 3
+}

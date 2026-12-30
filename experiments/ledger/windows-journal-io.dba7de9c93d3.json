@@ -1,0 +1,9 @@
+{
+  "topic": "windows-journal-io",
+  "kind": "test",
+  "text": "Windows MSVC strict Clippy and tests compiled for pending ownership and the post-create crash point",
+  "at": "2026-12-29T22:03:22.375375+00:00",
+  "rev": "fe4b9a768e81-dirty",
+  "exit": 0,
+  "elapsed_ms": 3271
+}

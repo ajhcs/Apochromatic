@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
+use alloc::sync::Arc;
 #[cfg(not(feature = "std"))]
 use alloc::vec::Vec;
 use core::hash::{Hash, Hasher};
@@ -408,22 +409,36 @@ impl AttrsOwned {
 //TODO: have this clean up the spans when changes are made
 #[derive(Debug, Clone, Eq, PartialEq)]
 pub struct AttrsList {
+    // Apochromatic: unstyled lines in a document share one set of
+    // attributes. Adding a span to a line gives it a private copy.
+    data: Arc<Attributes>,
+}
+
+#[derive(Debug, Clone, Eq, PartialEq)]
+struct Attributes {
     defaults: AttrsOwned,
-    pub(crate) spans: RangeMap<usize, AttrsOwned>,
+    spans: RangeMap<usize, AttrsOwned>,
 }
 
 impl AttrsList {
     /// Create a new attributes list with a set of default [Attrs]
     pub fn new(defaults: &Attrs) -> Self {
         Self {
-            defaults: AttrsOwned::new(defaults),
-            spans: RangeMap::new(),
+            data: Arc::new(Attributes {
+                defaults: AttrsOwned::new(defaults),
+                spans: RangeMap::new(),
+            }),
         }
+    }
+
+    #[cfg(feature = "shape-run-cache")]
+    pub(crate) fn span_map(&self) -> &RangeMap<usize, AttrsOwned> {
+        &self.data.spans
     }
 
     /// Get the default [Attrs]
     pub fn defaults(&self) -> Attrs<'_> {
-        self.defaults.as_attrs()
+        self.data.defaults.as_attrs()
     }
 
     /// Get the current attribute spans
@@ -433,12 +448,14 @@ impl AttrsList {
 
     /// Get an iterator over the current attribute spans
     pub fn spans_iter(&self) -> impl Iterator<Item = (&Range<usize>, &AttrsOwned)> + '_ {
-        self.spans.iter()
+        self.data.spans.iter()
     }
 
     /// Clear the current attribute spans
     pub fn clear_spans(&mut self) {
-        self.spans.clear();
+        if !self.data.spans.is_empty() {
+            Arc::make_mut(&mut self.data).spans.clear();
+        }
     }
 
     /// Add an attribute span, removes any previous matching parts of spans
@@ -448,27 +465,35 @@ impl AttrsList {
             return;
         }
 
-        self.spans.insert(range, AttrsOwned::new(attrs));
+        Arc::make_mut(&mut self.data)
+            .spans
+            .insert(range, AttrsOwned::new(attrs));
     }
 
     /// Get the attribute span for an index
     ///
     /// This returns a span that contains the index
     pub fn get_span(&self, index: usize) -> Attrs<'_> {
-        self.spans
+        self.data
+            .spans
             .get(&index)
             .map(|v| v.as_attrs())
-            .unwrap_or(self.defaults.as_attrs())
+            .unwrap_or(self.data.defaults.as_attrs())
     }
 
     /// Split attributes list at an offset
     #[allow(clippy::missing_panics_doc)]
     pub fn split_off(&mut self, index: usize) -> Self {
-        let mut new = Self::new(&self.defaults.as_attrs());
+        if self.data.spans.is_empty() {
+            return self.clone();
+        }
+        let mut new = Self::new(&self.data.defaults.as_attrs());
+        let spans = &mut Arc::make_mut(&mut self.data).spans;
+        let other = &mut Arc::make_mut(&mut new.data).spans;
         let mut removes = Vec::new();
 
         //get the keys we need to remove or fix.
-        for span in self.spans.iter() {
+        for span in spans.iter() {
             if span.0.end <= index {
                 continue;
             }
@@ -481,19 +506,17 @@ impl AttrsList {
         }
 
         for (key, resize) in removes {
-            let (range, attrs) = self
-                .spans
+            let (range, attrs) = spans
                 .get_key_value(&key.start)
                 .map(|v| (v.0.clone(), v.1.clone()))
                 .expect("attrs span not found");
-            self.spans.remove(key);
+            spans.remove(key);
 
             if resize {
-                new.spans.insert(0..range.end - index, attrs.clone());
-                self.spans.insert(range.start..index, attrs);
+                other.insert(0..range.end - index, attrs.clone());
+                spans.insert(range.start..index, attrs);
             } else {
-                new.spans
-                    .insert(range.start - index..range.end - index, attrs);
+                other.insert(range.start - index..range.end - index, attrs);
             }
         }
         new
@@ -501,8 +524,46 @@ impl AttrsList {
 
     /// Resets the attributes with new defaults.
     pub(crate) fn reset(mut self, default: &Attrs) -> Self {
-        self.defaults = AttrsOwned::new(default);
-        self.spans.clear();
-        self
+        if let Some(data) = Arc::get_mut(&mut self.data) {
+            data.defaults = AttrsOwned::new(default);
+            data.spans.clear();
+            self
+        } else {
+            Self::new(default)
+        }
+    }
+}
+
+#[cfg(test)]
+mod line_attributes {
+    use super::*;
+
+    #[test]
+    fn changing_one_line_keeps_the_other_lines_style() {
+        let attrs = Attrs::new().family(Family::Monospace);
+        let mut line = AttrsList::new(&attrs);
+        let other = line.clone();
+        assert!(Arc::ptr_eq(&line.data, &other.data));
+        let bold = attrs.clone().weight(Weight::BOLD);
+        line.add_span(1..4, &bold);
+        let original = line.clone();
+        let tail = line.split_off(2);
+        assert_eq!(original.get_span(3), bold);
+        assert_eq!(line.get_span(3), attrs);
+        assert!(!Arc::ptr_eq(&line.data, &other.data));
+        let mut sibling = line.clone();
+        sibling.clear_spans();
+        assert_eq!(sibling.get_span(1), attrs);
+        assert_eq!(line.get_span(1), bold);
+        assert_eq!(tail.get_span(0), bold);
+        assert_eq!(tail.get_span(2), attrs);
+        assert_eq!(other.get_span(1), attrs);
+        let unchanged = tail.clone();
+        let changed = tail.reset(&bold);
+        assert_eq!(unchanged.defaults(), attrs);
+        assert!(changed.spans().is_empty());
+        assert_eq!(changed.defaults(), bold);
+        assert_eq!(line.defaults(), attrs);
+        assert_eq!(other.defaults(), attrs);
     }
 }

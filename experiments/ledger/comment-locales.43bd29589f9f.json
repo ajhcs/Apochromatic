@@ -1,0 +1,12 @@
+{
+  "topic": "comment-locales",
+  "kind": "keep",
+  "text": "All four legacy Copy marks notices localized, including selection in progress, empty and unreadable marks, and copied counts. 24 use explicit count forms, 12 invariant labels.",
+  "at": "2026-12-27T23:50:08.992305+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "First CLDR probe needed Hebrew many. Added it and passed 7,488 integer samples each with system Babel and Babel 2.18, including zero, Arabic dual and Slavic forms. Keys, scope and patch clean. Native Fluent tested separately.",
+  "evidence": "inline",
+  "speed": "Opening speed measured in the integrated build only.",
+  "formats": "144 additional localized messages. PDF reading and saving formats unaffected.",
+  "resources": "13,701 bytes added, 64,344 total extra UTF-8 bytes across 36 non-English catalogs for all four patches. Runtime memory not isolated."
+}

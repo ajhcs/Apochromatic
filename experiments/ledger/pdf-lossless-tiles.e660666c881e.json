@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-lossless-tiles",
+  "kind": "test",
+  "text": "Find if stock renders repeat the plan tile-boundary difference",
+  "at": "2026-12-28T00:16:52.074868+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 5281
+}

@@ -1,0 +1,9 @@
+{
+  "topic": "slides-display-281",
+  "kind": "test",
+  "text": "Control live bytes after 8 seconds idle on deferred titles with 48 cached displays",
+  "at": "2026-12-27T23:56:40.082322+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 41066
+}

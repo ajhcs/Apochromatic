@@ -1,0 +1,9 @@
+{
+  "topic": "live-allocations-281",
+  "kind": "test",
+  "text": "Use the displayed Welcome frame and actual content for text, trace the control and 15 files",
+  "at": "2026-12-28T00:43:40.343677+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 46153
+}

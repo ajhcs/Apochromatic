@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-write-conflict",
+  "kind": "test",
+  "text": "Focused tests, draft test opens a real draft",
+  "at": "2026-12-28T15:50:57.693918+00:00",
+  "rev": "560b1f14b3d4-dirty",
+  "exit": 0,
+  "elapsed_ms": 39887
+}

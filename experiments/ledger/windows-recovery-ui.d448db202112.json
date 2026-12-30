@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-ui",
+  "kind": "test",
+  "text": "held-for-reading 40 times on wgpu, four at once, final driver, with the notice fix",
+  "at": "2026-12-28T23:21:28.802352+00:00",
+  "rev": "50dd2d90a2f5-dirty",
+  "exit": 0,
+  "elapsed_ms": 208666
+}

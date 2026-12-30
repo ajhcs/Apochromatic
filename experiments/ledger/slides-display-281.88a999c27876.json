@@ -1,0 +1,12 @@
+{
+  "topic": "slides-display-281",
+  "kind": "drop",
+  "text": "Releasing distant displays only at rest also cost CPU on reverse, with almost no benefit to resident memory before forcing a separate allocator trim. Preserve all 48 display slots.",
+  "at": "2026-12-28T00:10:24.207541+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "tests": "Linux quick slides-v1 vs slides-dim, originally 48 displays, test trims to 8 after 2.5 s with no requests. Page Down at 100 ms per key then rest 7 s and reverse. Both complete walks had one sharp frame in each of 182 intervals.",
+  "evidence": ".local/lab-281/results/slides/walk-dim",
+  "speed": "Visible / whole on 45 and 48 slides 62.1/62.1 and 57.1/58.6 ms in one warm walk each. Compared with v1, reverse p95 rose from 9.58/11.02 to 18.21/14.24 ms.",
+  "formats": "127/127 expected frames in three long PPTX files matched in fidelity walk. Ending the paced 28-slide return changed image hash before the last idle sample. All six endpoints matched known unmodified frames and counters.",
+  "resources": "After 7 s idle, live 63.2 to 34.3 and 67.4 to 38.4 MiB. RSS 197.5 to 199.3 and 214.9 to 216.4 MiB. Reverse CPU 783 to 1092 and 879 to 1261 ms."
+}

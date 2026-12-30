@@ -704,17 +704,147 @@ pub fn content_list_row<'a, Message: Clone + 'a>(
     selected: bool,
     on_press: Option<Message>,
 ) -> Button<'a, Message> {
-    let label = label.into_fragment();
+    list_row_button(
+        content_row(leading, label.into_fragment(), indent),
+        selected,
+        on_press,
+    )
+}
+
+fn content_row<'a, Message: 'a>(
+    leading: Option<Icon>,
+    label: text::Fragment<'a>,
+    indent: f32,
+) -> iced::widget::Row<'a, Message> {
     let right_to_left = super::dir::text_is_rtl(&label);
     let mut children = list_row_children(leading, label, None, indent);
     if right_to_left {
         children.reverse();
     }
-    list_row_button(
-        iced::widget::Row::with_children(children),
-        selected,
-        on_press,
-    )
+    iced::widget::Row::with_children(children)
+}
+
+/// A fixed-height contents entry. Keep the ordinary button for every entry,
+/// including its keyboard focus, but only shape a title when it is drawn.
+pub fn outline_row<'a, Message: Clone + 'a>(
+    title: &'a str,
+    indent: f32,
+    selected: bool,
+    on_press: Option<Message>,
+) -> Button<'a, Message> {
+    button::custom(Kind::Row, Element::new(outline::Label { title, indent }))
+        .selected(selected)
+        .width(Fill)
+        .on_press_maybe(on_press)
+}
+
+mod outline {
+    use std::cell::RefCell;
+
+    use iced::advanced::layout::{self, Layout};
+    use iced::advanced::renderer;
+    use iced::advanced::widget::{Operation, Tree, Widget, tree};
+    use iced::advanced::{Clipboard, Shell};
+    use iced::mouse::Cursor;
+    use iced::{Center, Element, Event, Fill, Length, Rectangle, Size, Theme, Vector};
+
+    pub(super) struct Label<'a> {
+        pub title: &'a str,
+        pub indent: f32,
+    }
+
+    // A draw can be the first time this label is visible, even after a
+    // scrollbar jump without a layout. Keep the paragraph alive until the
+    // renderer consumes it, and reuse it on subsequent frames.
+    #[derive(Default)]
+    struct State(RefCell<Option<Tree>>);
+
+    impl<Message> Widget<Message, Theme, iced::Renderer> for Label<'_> {
+        fn tag(&self) -> tree::Tag {
+            tree::Tag::of::<State>()
+        }
+
+        fn state(&self) -> tree::State {
+            tree::State::new(State::default())
+        }
+
+        fn size(&self) -> Size<Length> {
+            Size::new(Fill, Fill)
+        }
+
+        fn layout(
+            &mut self,
+            _: &mut Tree,
+            _: &iced::Renderer,
+            limits: &layout::Limits,
+        ) -> layout::Node {
+            layout::Node::new(limits.max())
+        }
+
+        fn operate(
+            &mut self,
+            _: &mut Tree,
+            layout: Layout<'_>,
+            _: &iced::Renderer,
+            operation: &mut dyn Operation,
+        ) {
+            operation.text(None, layout.bounds(), self.title);
+        }
+
+        fn update(
+            &mut self,
+            tree: &mut Tree,
+            _: &Event,
+            layout: Layout<'_>,
+            _: Cursor,
+            _: &iced::Renderer,
+            _: &mut dyn Clipboard,
+            _: &mut Shell<'_, Message>,
+            viewport: &Rectangle,
+        ) {
+            if !layout.bounds().intersects(viewport) {
+                tree.state.downcast_mut::<State>().0.get_mut().take();
+            }
+        }
+
+        fn draw(
+            &self,
+            tree: &Tree,
+            renderer: &mut iced::Renderer,
+            theme: &Theme,
+            style: &renderer::Style,
+            layout: Layout<'_>,
+            cursor: Cursor,
+            viewport: &Rectangle,
+        ) {
+            let bounds = layout.bounds();
+            if !bounds.intersects(viewport) {
+                return;
+            }
+            let mut row: Element<'_, ()> = super::content_row(None, self.title.into(), self.indent)
+                .spacing(super::ROW_GAP)
+                .align_y(Center)
+                .width(Fill)
+                .into();
+            let mut state = tree.state.downcast_ref::<State>().0.borrow_mut();
+            let inner = state.get_or_insert_with(Tree::empty);
+            inner.diff(&row);
+            let limits = layout::Limits::new(Size::ZERO, bounds.size());
+            let node = row.as_widget_mut().layout(inner, renderer, &limits);
+            // Match the vertical centering inside a regular row button.
+            let dy = crate::motion::snap(((bounds.height - node.size().height) / 2.0).max(0.0));
+            let origin = Vector::new(bounds.x, bounds.y + dy);
+            row.as_widget().draw(
+                inner,
+                renderer,
+                theme,
+                style,
+                Layout::with_offset(origin, &node),
+                cursor,
+                viewport,
+            );
+        }
+    }
 }
 
 /// A list row's parts in reading order: indent, icon, label, badge, then a

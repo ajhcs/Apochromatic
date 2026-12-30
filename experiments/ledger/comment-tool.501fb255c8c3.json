@@ -1,0 +1,9 @@
+{
+  "topic": "comment-tool",
+  "kind": "test",
+  "text": "Negative control for dark 125 percent and light rotated pages with nonzero crop origin",
+  "at": "2026-12-28T00:55:33.903551+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 1,
+  "elapsed_ms": 4599
+}

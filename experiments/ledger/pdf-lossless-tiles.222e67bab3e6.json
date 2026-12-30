@@ -1,0 +1,9 @@
+{
+  "topic": "pdf-lossless-tiles",
+  "kind": "test",
+  "text": "Earth at Night NASA photo read and return zoom against unmodified",
+  "at": "2026-12-28T00:15:45.113622+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 29851
+}

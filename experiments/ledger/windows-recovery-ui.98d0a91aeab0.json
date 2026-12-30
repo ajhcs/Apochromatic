@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-ui",
+  "kind": "test",
+  "text": "all cases on the CPU and the GPU, quick build of 0620460",
+  "at": "2026-12-28T19:35:50.345614+00:00",
+  "rev": "bb28ca845fe6-dirty",
+  "exit": 1,
+  "elapsed_ms": 475874
+}

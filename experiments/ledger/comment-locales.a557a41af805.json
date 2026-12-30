@@ -1,0 +1,9 @@
+{
+  "topic": "comment-locales",
+  "kind": "test",
+  "text": "Ensure non-English patch applies cleanly to the checkout",
+  "at": "2026-12-27T23:18:28.946201+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 6
+}

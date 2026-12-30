@@ -1,0 +1,12 @@
+{
+  "topic": "pdf-last-check",
+  "kind": "failed",
+  "text": "The combined Linux build also overwrites a late outside save. Both earlier controls keep it and save the draft separately. Confirmed on disk, independent of the notice detector.",
+  "at": "2026-12-29T02:07:23.593069+00:00",
+  "rev": "c4305e6b99ca",
+  "tests": "Release build of 5ac7dbb, ext4, generated 12-page PDF, 1060x760. Before and after on CPU and Vulkan llvmpipe, one per combination. 2 passes, 2 defects, 0 harness errors. Same outcome on 5603f3c. SHA-256 in the linked report.",
+  "evidence": "experiments/pdf-last-check/README.md",
+  "speed": "unmeasured",
+  "formats": "Original matched the outside PDF byte for byte in both controls. Both late files held only the inside comment in PyMuPDF and pypdf. No file beside the document matched the outside version.",
+  "resources": "unmeasured"
+}

@@ -1,0 +1,9 @@
+{
+  "topic": "windows-recovery-checks",
+  "kind": "test",
+  "text": "PDF worker tests",
+  "at": "2026-12-28T19:04:11.034311+00:00",
+  "rev": "b5f94cff3d84",
+  "exit": 101,
+  "elapsed_ms": 153683
+}

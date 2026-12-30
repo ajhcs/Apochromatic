@@ -1,0 +1,8 @@
+{
+  "topic": "glibc-large-images",
+  "kind": "idea",
+  "text": "Can a fixed glibc mmap threshold let Linux promptly unmap large picture buffers, without changing other platforms, user allocator choices, opening latency or rendering?",
+  "at": "2026-12-27T23:15:07.894170+00:00",
+  "rev": "a8a1ce1239a8",
+  "parent": "memory-arenas"
+}

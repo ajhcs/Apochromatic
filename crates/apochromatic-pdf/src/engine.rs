@@ -25,6 +25,11 @@ pub enum Error {
     Closed,
     /// The document was saved, but the saved file does not open.
     SavedUnreadable,
+    /// Another program changed the file before anything was edited, so the
+    /// version on screen is not to be had any more.
+    Overwritten,
+    /// There is no room for the private copy that edits are based on.
+    Unprotected(String),
     /// Writing the file failed.
     Write(String),
 }
@@ -42,6 +47,10 @@ impl std::fmt::Display for Error {
             Self::CropOutsidePage => formatter.write_str("the crop area is outside the page"),
             Self::Closed => formatter.write_str("document closed"),
             Self::SavedUnreadable => formatter.write_str("the saved document no longer opens"),
+            Self::Overwritten => formatter.write_str("another program changed the document"),
+            Self::Unprotected(detail) => {
+                write!(formatter, "cannot make a private copy to edit: {detail}")
+            }
             Self::Write(message) => formatter.write_str(message),
         }
     }
@@ -54,6 +63,12 @@ pub type Result<T> = std::result::Result<T, Error>;
 /// Creates documents. Shared between threads.
 pub trait Engine: Send + Sync + 'static {
     fn open(&self, path: &Path) -> Result<Box<dyn Document>>;
+    /// Opens a private copy of a PDF, whatever its name.
+    fn open_copy(&self, path: &Path) -> Result<Box<dyn Document>> {
+        self.open(path)
+    }
+    /// Opens what [`Document::save`] returned.
+    fn open_bytes(&self, bytes: &[u8]) -> Result<Box<dyn Document>>;
 }
 
 /// What is left to do after [`Document::grow`].
@@ -166,6 +181,20 @@ pub trait Document {
     /// redaction it is always rewritten whole, so nothing removed survives
     /// in an earlier revision.
     fn save(&mut self) -> Result<Vec<u8>>;
+    /// Whether the next save adds to the file as it is. Not if the file had
+    /// to be repaired, for one.
+    fn is_sound(&self) -> bool {
+        true
+    }
+    /// Whether it goes on reading from the file it was opened from, so a
+    /// change of that file would show in the document.
+    fn reads_file(&self) -> bool {
+        false
+    }
+    /// The file's contents, once, if opening it read all of them.
+    fn take_source(&mut self) -> Option<Vec<u8>> {
+        None
+    }
 
     /// Turns a page clockwise by `quarter_turns` quarter turns.
     fn rotate_page(&mut self, page: usize, quarter_turns: i32) -> Result<()>;
@@ -287,6 +316,20 @@ impl Reduce {
     };
 }
 
+/// One stop in Find. Keep a single highlight inline, with extra rectangles
+/// only for matches that span lines or text runs.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SearchHit {
+    pub first: Rect,
+    pub rest: Box<[Rect]>,
+}
+
+impl SearchHit {
+    pub fn rectangles(&self) -> impl Iterator<Item = Rect> + '_ {
+        std::iter::once(self.first).chain(self.rest.iter().copied())
+    }
+}
+
 /// A parsed page, safe to share with render threads.
 pub trait PageDisplay: Send + Sync {
     /// Page bounds in points; the origin is the page's top-left.
@@ -294,8 +337,19 @@ pub trait PageDisplay: Send + Sync {
     /// Renders `area` of the page at `scale` device pixels per point.
     fn render(&self, scale: f32, area: PixelRect) -> Result<Bitmap>;
     fn text(&self) -> Result<TextLayout>;
-    /// Every match of `needle`, ignoring case, in reading order.
+    /// All highlighted quads in reading order, ignoring case.
     fn search(&self, needle: &str) -> Result<Vec<Quad>>;
+    /// Group the highlights of each occurrence for navigation.
+    fn search_hits(&self, needle: &str) -> Result<Vec<SearchHit>> {
+        Ok(self
+            .search(needle)?
+            .into_iter()
+            .map(|quad| SearchHit {
+                first: quad.bounds(),
+                rest: Box::default(),
+            })
+            .collect())
+    }
 }
 
 /// An RGBA image, 8 bits per channel, not premultiplied.

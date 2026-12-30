@@ -1,0 +1,8 @@
+{
+  "topic": "desktop-280-retention",
+  "kind": "idea",
+  "text": "2.8.0 retained more memory after each of three batches. Does that continue through 15 cycles of the same five files? Track memory, CPU time, mapped windows and idle recovery.",
+  "at": "2026-12-27T22:43:00.300858+00:00",
+  "rev": "a8a1ce1239a8",
+  "parent": "close-ram"
+}

@@ -1,0 +1,9 @@
+{
+  "topic": "slides-281",
+  "kind": "test",
+  "text": "Measure immediate second-slide response on two decks and 2048 slide control",
+  "at": "2026-12-27T23:31:43.270074+00:00",
+  "rev": "a8a1ce1239a8-dirty",
+  "exit": 0,
+  "elapsed_ms": 1272846
+}

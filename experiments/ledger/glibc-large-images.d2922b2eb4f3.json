@@ -1,0 +1,9 @@
+{
+  "topic": "glibc-large-images",
+  "kind": "test",
+  "text": "Integrated five groups with custom settings disabling both heap hints",
+  "at": "2026-12-28T01:14:11.061387+00:00",
+  "rev": "d2ae3c74bd03-dirty",
+  "exit": 0,
+  "elapsed_ms": 13574
+}
