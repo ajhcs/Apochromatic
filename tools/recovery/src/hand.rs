@@ -75,6 +75,40 @@ pub struct Shot {
 }
 
 impl Shot {
+    /// Windows OCR can read the caret as part of a word. Only retry on
+    /// an input field, on a copy of the capture. A caret is one logical
+    /// pixel wide (sometimes split across two columns) and a full line tall.
+    fn clear_caret(&mut self, scale: f64) {
+        let (w, h) = (self.width as usize, self.height as usize);
+        let height = (20.0 * scale).round() as usize;
+        let margin = scale.ceil() as usize + 1;
+        let pixels = self.pixels.as_chunks_mut::<4>().0;
+        let mut bars = vec![];
+        for y in 1..h.saturating_sub(height) {
+            for x in margin..w.saturating_sub(margin) {
+                let i = y * w + x;
+                if pixels[i][0] > 190 || pixels[i - w][0] < 220 || pixels[i + height * w][0] < 220 {
+                    continue;
+                }
+                // Leave wider shapes such as the checkbox alone.
+                if pixels[i - margin][0] < 220 || pixels[i + margin][0] < 220 {
+                    continue;
+                }
+                if (0..height).all(|row| {
+                    let [b, g, r, _] = pixels[i + row * w];
+                    b <= 190 && b == g && g == r
+                }) {
+                    bars.push(i);
+                }
+            }
+        }
+        for i in bars {
+            for row in 0..height {
+                pixels[i + row * w] = [255; 4];
+            }
+        }
+    }
+
     pub fn save(&self, path: &Path) -> Result<()> {
         let mut rgb = Vec::with_capacity(self.pixels.len() / 4 * 3);
         self.pixels
@@ -367,11 +401,16 @@ impl Hand {
 
     /// Waits until the window has stopped changing. A caret may blink.
     pub fn still(self) -> Result<Shot> {
-        let (end, mut since) = (Instant::now() + Duration::from_secs(8), Instant::now());
+        self.still_for(Duration::from_millis(250))
+    }
+
+    pub fn still_for(self, quiet: Duration) -> Result<Shot> {
+        let limit = Duration::from_secs(8).max(quiet * 24);
+        let (end, mut since) = (Instant::now() + limit, Instant::now());
         let mut last = self.shot()?;
-        while since.elapsed() < Duration::from_millis(250) {
+        while since.elapsed() < quiet {
             if Instant::now() > end {
-                return Err("the window kept changing for 8 s".into());
+                return Err(format!("the window kept changing for {limit:?}"));
             }
             sleep(Duration::from_millis(50));
             let now = self.shot()?;
@@ -386,11 +425,34 @@ impl Hand {
     /// The text on screen, read by Windows.
     pub fn lines(self, shot: &Shot) -> Result<Vec<Line>> {
         let scale = f64::from(self.dpi()) / 96.0;
+        shot.lines(scale)
+    }
+
+    pub fn entry(self, text: &str) -> Result<bool> {
+        self.shot()?.entry(text, f64::from(self.dpi()) / 96.0)
+    }
+}
+
+impl Shot {
+    fn entry(mut self, text: &str, scale: f64) -> Result<bool> {
+        let found = |shot: &Self| -> Result<bool> {
+            Ok(crate::view::places(&shot.lines(scale)?, text)
+                .next()
+                .is_some())
+        };
+        if found(&self)? {
+            return Ok(true);
+        }
+        self.clear_caret(scale);
+        found(&self)
+    }
+
+    fn lines(&self, scale: f64) -> Result<Vec<Line>> {
         let read = || -> windows::core::Result<Vec<Line>> {
-            let buffer = read::buffer(&shot.pixels)?;
+            let buffer = read::buffer(&self.pixels)?;
             let format = BitmapPixelFormat::Bgra8;
             let picture =
-                SoftwareBitmap::CreateCopyFromBuffer(&buffer, format, shot.width, shot.height)?;
+                SoftwareBitmap::CreateCopyFromBuffer(&buffer, format, self.width, self.height)?;
             let engine = OcrEngine::TryCreateFromUserProfileLanguages()?;
             let mut lines = vec![];
             for line in engine.RecognizeAsync(&picture)?.join()?.Lines()? {
@@ -414,5 +476,42 @@ impl Hand {
             Ok(lines)
         };
         read().map_err(|error| format!("reading the screen: {error}"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn capture(bytes: &[u8]) -> Shot {
+        let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes))
+            .read_info()
+            .unwrap();
+        let mut pixels = vec![0; decoder.output_buffer_size().unwrap()];
+        let info = decoder.next_frame(&mut pixels).unwrap();
+        assert_eq!(info.color_type, png::ColorType::Rgb);
+        Shot {
+            width: info.width as i32,
+            height: info.height as i32,
+            pixels: pixels
+                .as_chunks::<3>()
+                .0
+                .iter()
+                .flat_map(|p| [p[2], p[1], p[0], 255])
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn caret_does_not_change_the_text_of_the_card() {
+        let two = include_bytes!("../../../experiments/windows-recovery/controls/two.png");
+        let empty = include_bytes!("../../../experiments/windows-recovery/controls/empty.png");
+        for (bytes, yes, no) in [
+            (two.as_slice(), "two", "Add a comment"),
+            (empty.as_slice(), "Add a comment", "two"),
+        ] {
+            assert!(capture(bytes).entry(yes, 1.0).unwrap());
+            assert!(!capture(bytes).entry(no, 1.0).unwrap());
+        }
     }
 }

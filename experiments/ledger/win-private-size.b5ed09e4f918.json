@@ -1,0 +1,9 @@
+{
+  "topic": "win-private-size",
+  "kind": "test",
+  "text": "Validate synthetic card fixtures at full size and identify the caret columns in the two failed reads",
+  "at": "2026-12-30T00:50:13.042756+00:00",
+  "rev": "9112acd18477-dirty",
+  "exit": 0,
+  "elapsed_ms": 107
+}

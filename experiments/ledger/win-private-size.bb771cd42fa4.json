@@ -1,0 +1,12 @@
+{
+  "topic": "win-private-size",
+  "kind": "mixed",
+  "text": "Keep the full 1060 by 760 window. Retry comment text recognition on a copy without the caret and allow slower software frames when editing. Verify both renderers on Windows.",
+  "at": "2026-12-30T00:50:27.367845+00:00",
+  "rev": "9112acd18477-dirty",
+  "tests": "620e911 could not fit 1024 by 720. At 9112acd, 15/38 passed, 5 CPU and 18 WARP cases failed. Detector identified only the caret columns. Windows MSVC Clippy rejected chunks_exact and passed after the correction.",
+  "evidence": "https://github.com/ajhcs/Apochromatic/actions/runs/52642743779/job/162919865904",
+  "speed": "No file opening change. The test driver runs outside the app.",
+  "formats": "Generated six-page PDF. Both crash cases passed. Five CPU screenshots contained the missing text. Of 15 WARP placeholder pairs, 12 differed only at the caret and 3 were identical.",
+  "resources": "Microsoft Basic Render Driver took about half a second per frame. The previous quarter-second quiet period was shorter than a frame. No RAM comparison."
+}

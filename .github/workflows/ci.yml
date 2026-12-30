@@ -153,7 +153,11 @@ jobs:
     if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'release/')
     needs: windows
     runs-on: windows-2025
-    timeout-minutes: 30
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        renderer: [cpu, wgpu]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -171,11 +175,11 @@ jobs:
         run: |
           $driver = 'tools\recovery\target\release\apo-recovery.exe'
           Get-FileHash -Algorithm SHA256 $driver, 'dist\Apochromatic.exe' | Format-List
-          & $driver --exe dist\Apochromatic.exe --out recovery
+          & $driver --exe dist\Apochromatic.exe --out recovery --renderer ${{ matrix.renderer }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: windows-recovery-diagnostics
+          name: windows-recovery-diagnostics-${{ matrix.renderer }}
           path: |
             recovery/**/*.png
             recovery/**/*.log

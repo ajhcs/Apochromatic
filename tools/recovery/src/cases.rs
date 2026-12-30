@@ -200,14 +200,14 @@ fn open_card(v: &mut View, at: usize, home: Option<&str>) -> Result<()> {
     if let Some(home) = home {
         v.press(home)?;
     }
-    v.wait_for("Add a comment", 5.0)?;
+    v.wait_entry("Add a comment")?;
     v.hand.still().map(drop)
 }
 
 fn type_comment(v: &mut View, at: usize, text: &str, home: Option<&str>) -> Result<()> {
     open_card(v, at, home)?;
     v.hand.text(text)?;
-    v.wait_for(text, 5.0).map(drop)
+    v.wait_entry(text)
 }
 
 fn post(v: &mut View) -> Result<()> {
@@ -230,26 +230,27 @@ fn comment(v: &mut View, at: usize, text: &str) -> Result<()> {
 
 fn fill_form(v: &View) -> Result<()> {
     v.hand.click((186, 417))?;
-    v.hand.still()?;
+    v.after_edit()?;
     v.hand.key(hand::END)?;
     (0.."before".len()).try_for_each(|_| v.hand.key(hand::BACK))?;
     v.hand.text("after")?;
     v.hand.key(hand::TAB)?;
+    // Keep both edits within the autosave interval in the draft case.
     v.hand.still()?;
     v.hand.click((605, 413))?;
-    v.hand.still().map(drop)
+    Ok(())
 }
 
 fn draw(v: &View) -> Result<()> {
     v.hand.key(hand::F7)?;
-    v.hand.still()?;
+    v.after_edit()?;
     v.hand.click((103, 64))?;
-    v.hand.still()?;
+    v.after_edit()?;
     v.hand.drag((200, 560), (420, 600), 12)?;
-    v.hand.still()?;
+    v.after_edit()?;
     for key in [hand::ESCAPE, hand::ESCAPE, hand::F7] {
         v.hand.key(key)?;
-        v.hand.still()?;
+        v.after_edit()?;
     }
     Ok(())
 }
@@ -257,11 +258,11 @@ fn draw(v: &View) -> Result<()> {
 /// Drags the first page behind the second in the sidebar.
 fn move_page(v: &View) -> Result<()> {
     v.hand.key(hand::F8)?;
-    v.hand.still()?;
+    v.after_edit()?;
     v.hand.drag((110, 150), (110, 560), 12)?;
-    v.hand.still()?;
+    v.after_edit()?;
     v.hand.key(hand::F9)?;
-    v.hand.still().map(drop)
+    v.after_edit()
 }
 
 /// What the document has after all of these.
@@ -306,6 +307,7 @@ fn control(t: &mut Case<'_>) -> Result<()> {
     let mut v = t.start()?;
     v.snap("opened")?;
     fill_form(&v)?;
+    v.after_edit()?;
     draw(&v)?;
     comment(&mut v, 0, "inside")?;
     move_page(&v)?;
@@ -906,9 +908,19 @@ fn close(t: &mut Case<'_>) -> Result<()> {
 fn edited_copy(t: &mut Case<'_>) -> Result<Vec<u8>> {
     let mut v = t.start()?;
     fill_form(&v)?;
+    v.after_edit()?;
     draw(&v)?;
     t.stored("the form and the drawing", |all| {
         all.drawings() == 1 && all.form["agree"] == "Yes" && all.form["name"] == "after"
+    })
+    .inspect_err(|_| {
+        let _ = v.snap("form-drawing");
+        if let Ok(bytes) = t.bytes()
+            && let Ok(pdf) = read::contents(&bytes)
+        {
+            t.facts
+                .push(format!("form {:?}, drawings {}", pdf.form, pdf.drawings()));
+        }
     })?;
     sleep(Duration::from_millis(400));
     let external = fixture::unrelated();
@@ -993,15 +1005,15 @@ fn draft(t: &mut Case<'_>) -> Result<()> {
     asked(&mut v, "asked-over-draft")?;
     v.press(ASKED)?;
     v.wait_for("Save or cancel your comment first", 5.0)?;
-    v.wait_for("draft", 5.0)?;
+    v.wait_entry("draft")?;
     v.snap("refused")?;
     t.untouched(&external, &[])?;
     v.hand.close()?;
     sleep(Duration::from_secs(1));
     check(v.running(), "Close lost the draft")?;
-    v.wait_for("draft", 5.0)?;
+    v.wait_entry("draft")?;
     v.hand.text(" kept")?;
-    v.wait_for("draft kept", 5.0)?;
+    v.wait_entry("draft kept")?;
     post(&mut v)?;
     t.untouched(&external, &[])?;
     close_into_copy(&mut v)?;
@@ -1073,7 +1085,7 @@ fn local(t: &mut Case<'_>) -> Result<()> {
     v.snap("after-another-version")?;
     let stored = reviews(&t.folder).contains("second");
     // A caret next to a word can make it another one.
-    let shown = v.wait_for("second", 5.0).is_ok();
+    let shown = v.wait_entry("second").is_ok();
     t.facts.push(format!(
         "a comment made over another version: in the review {stored}, in the window {shown}"
     ));

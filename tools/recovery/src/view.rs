@@ -207,6 +207,31 @@ impl View {
         Ok(places(&self.lines()?, text).next().is_some())
     }
 
+    /// On WARP a single frame took 450–700 ms in CI. A quarter second of
+    /// unchanged pixels can still be the frame before a form or toolbar edit.
+    pub fn after_edit(&self) -> Result<()> {
+        if self.log()?.contains("Microsoft Basic Render Driver") {
+            self.hand.still_for(Duration::from_millis(1500))?;
+        } else {
+            self.hand.still()?;
+        }
+        Ok(())
+    }
+
+    /// Check text under a caret, keeping the unmodified frame as evidence.
+    /// Buttons and transient notices always use the ordinary screen reader.
+    pub fn wait_entry(&mut self, text: &str) -> Result<()> {
+        until(&format!("“{text}” in the comment"), 12.0, || {
+            if !self.running() {
+                return Err("the app closed while typing".into());
+            }
+            Ok(self.hand.entry(text)?.then_some(()))
+        })
+        .inspect_err(|_| {
+            let _ = self.snap("missing-entry");
+        })
+    }
+
     pub fn wait_for(&mut self, text: &str, seconds: f64) -> Result<Vec<Line>> {
         let found = until(&format!("“{text}” on screen"), seconds, || {
             if !self.running() {
